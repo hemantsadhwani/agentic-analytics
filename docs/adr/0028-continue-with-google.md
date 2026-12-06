@@ -52,7 +52,7 @@ flowchart LR
 | Map `email_verified` | E-mail is a sign-in alias here; a verified copy of a test user's address would take that alias away from the test user |
 
 ## What it cannot do yet
-- Not checked on AWS or with a real Google account yet (to do after the first apply).
+- Checked on prod with a real Google account on 6 Dec 2026: the first sign-in created a `google_...` user (status `EXTERNAL_PROVIDER`) in the prod user pool.
 - A Google user who changes their first name is shown the old one for up to 30 days.
 - The button text uses Arial or Roboto: Google Sans is not loaded (no third-party fonts).
 

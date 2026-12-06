@@ -45,8 +45,8 @@ Open the [live site](https://d3qg87rr4x62it.cloudfront.net) and type one of thes
 | What was the profit on Mountain Bikes this quarter vs last year? | 652,009.1 vs 371,726.6, +75.4% |
 | What is the forecast for Bikes in Germany next quarter? | 256 a month, with a low and a high |
 
-Each answer costs a fraction of a US cent. Signing in needs an account that an admin made;
-there is no self sign-up.
+Each answer costs a fraction of a US cent. Sign in with any Google account, or with an account that an admin made; there is no
+self sign-up for passwords. Approvers are named by an admin, never by Google.
 
 <details>
 <summary>Run it with no cloud and no key (commands)</summary>
@@ -202,7 +202,7 @@ python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry ru
 
 ## What it cannot do yet
 
-- The sign-in page has not been checked in a real browser yet; it was checked from a script.
+- The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
 - The checker proves each number came from the data. It cannot prove a sentence made of true numbers is true; the reviewer must read it.
 
