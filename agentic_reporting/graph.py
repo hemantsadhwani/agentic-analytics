@@ -25,6 +25,10 @@
 
 State is plain JSON, so ``SqliteSaver`` round-trips it. The provider object is not
 checkpointed: nodes rebuild it from ``state["provider"]`` unless one is injected (tests).
+
+With Langfuse configured (``tracing``), every node but the gate is a span and ``check`` is a
+``guardrail`` span. The gate is left out: its ``interrupt()`` ends the process step, and the
+run's root span records whether the report paused, published or was rejected.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy, interrupt
 
-from agentic_reporting import audit
+from agentic_reporting import audit, tracing
 from agentic_reporting.check import check_section, row_labels
 from agentic_reporting.data import run_query
 from agentic_reporting.draft import draft_section
@@ -279,6 +283,25 @@ def route_after_gate(state: ReportState) -> str:
     return "reject" if state.get("approval") == "rejected" else "render"
 
 
+# ------------------------------------------------------------------ trace summaries
+# What a node's span shows: counts and ids, never the facts or the whole state.
+def _query_summary(out: dict[str, Any]) -> dict[str, Any]:
+    return {sid: {"rows": len(q.get("rows") or []), "facts": len(q.get("facts") or [])}
+            for sid, q in (out.get("queries") or {}).items()}
+
+
+def _draft_summary(out: dict[str, Any]) -> dict[str, Any]:
+    return {"cursor": out.get("cursor"), "draft_failures": out.get("draft_failures") or {},
+            "llm_calls": (out.get("budget") or {}).get("llm_calls"),
+            "spent_usd": (out.get("budget") or {}).get("spent_usd")}
+
+
+def _check_summary(out: dict[str, Any]) -> dict[str, Any]:
+    return {sid: {"ok": c.get("ok"), "numbers_checked": c.get("numbers_checked"),
+                  "unsupported": c.get("unsupported")}
+            for sid, c in (out.get("checks") or {}).items()}
+
+
 # ------------------------------------------------------------------ build
 # Transient provider errors (connection resets, SDK API errors) are retried; LangGraph's
 # default retry_on skips ValueError / RuntimeError / OSError-style failures, and
@@ -293,22 +316,32 @@ def build_graph(checkpointer=None, provider: Any = None):
         from langgraph.checkpoint.memory import InMemorySaver
         checkpointer = InMemorySaver()
 
+    provider = tracing.wrap(provider)
+
     def draft(state: ReportState) -> dict[str, Any]:
         return draft_node(state, provider)
 
     def repair(state: ReportState) -> dict[str, Any]:
         return repair_node(state, provider)
 
+    t = tracing.traced_node
     g = StateGraph(ReportState)
-    g.add_node("load", load_node)
-    g.add_node("query_all", query_all_node)
-    g.add_node("draft", draft, retry_policy=DRAFT_RETRY)
-    g.add_node("check", check_node)
-    g.add_node("repair", repair, retry_policy=DRAFT_RETRY)
+    g.add_node("load", t("load", load_node))
+    g.add_node("query_all", t("query_all", query_all_node, as_type="tool",
+                              summary=_query_summary))
+    g.add_node("draft", t("draft", draft, as_type="chain", summary=_draft_summary),
+               retry_policy=DRAFT_RETRY)
+    g.add_node("check", t("check", check_node, as_type="guardrail", summary=_check_summary))
+    g.add_node("repair", t("repair", repair, as_type="chain",
+                           summary=lambda o: {"repaired": o.get("repaired")}),
+               retry_policy=DRAFT_RETRY)
     g.add_node("gate", gate_node)
-    g.add_node("render", render_node)
-    g.add_node("publish", publish_node)
-    g.add_node("reject", reject_node)
+    g.add_node("render", t("render", render_node,
+                           summary=lambda o: {"numbers_checked": o.get("numbers_checked"),
+                                              "unverified": len(o.get("unverified") or [])}))
+    g.add_node("publish", t("publish", publish_node,
+                            summary=lambda o: {"published_path": o.get("published_path")}))
+    g.add_node("reject", t("reject", reject_node))
 
     g.add_edge(START, "load")
     g.add_edge("load", "query_all")

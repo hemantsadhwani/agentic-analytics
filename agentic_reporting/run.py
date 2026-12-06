@@ -27,7 +27,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from langgraph.types import Command
 
-from agentic_reporting import audit
+from agentic_reporting import audit, tracing
 from agentic_reporting.budget import footer as budget_footer
 from agentic_reporting.checkpoint import DEFAULT_CHECKPOINT_DB, default_checkpointer
 from agentic_reporting.graph import (
@@ -67,7 +67,45 @@ def _paused(snap) -> bool:
 
 def _stream(graph, payload, cfg) -> None:
     """Run to the next stop. ``durability="sync"`` persists each step's checkpoint before
-    the next step starts, so a crash loses at most the section in flight."""
+    the next step starts, so a crash loses at most the section in flight.
+
+    With Langfuse configured this step is one trace; every step of a thread shares one
+    session (the thread id), so the run to the gate and the approval read as one story."""
+    thread = cfg["configurable"]["thread_id"]
+    step = ("start" if isinstance(payload, dict) else
+            "decision" if isinstance(payload, Command) else "continue")
+    try:
+        with tracing.trace("report", session_id=thread, tags=["report", step],
+                           metadata={"thread": thread, "step": step}) as root:
+            _stream_updates(graph, payload, cfg)
+            if tracing.enabled():
+                _trace_outcome(root, graph, cfg)
+    finally:
+        tracing.flush()
+
+
+def _trace_outcome(root: Any, graph, cfg) -> None:
+    """Where the step ended, and the checker's counts as trace scores (dashboards chart them)."""
+    snap = graph.get_state(cfg)
+    state = snap.values
+    outcome = ("paused" if _paused(snap) else
+               "published" if state.get("published_path") else
+               "rejected" if state.get("approval") == "rejected" else "stopped")
+    _, checked, unverified = _summary(state)
+    budget = state.get("budget", {})
+    root.update(input={"spec": state.get("spec_name"), "thread": state.get("thread")},
+                output={"outcome": outcome, "published_path": state.get("published_path"),
+                        "decided_by": state.get("decided_by")},
+                metadata={"spec_version": state.get("spec_version"),
+                          "model": state.get("model_label"),
+                          "llm_calls": budget.get("llm_calls"),
+                          "spent_usd": budget.get("spent_usd")})
+    root.score_trace(name="numbers_checked", value=checked)
+    root.score_trace(name="unverified_numbers", value=unverified)
+    root.score_trace(name="outcome", value=outcome)
+
+
+def _stream_updates(graph, payload, cfg) -> None:
     for chunk in graph.stream(payload, cfg, stream_mode="updates", durability="sync"):
         for node, update in chunk.items():
             if not isinstance(update, dict):

@@ -82,6 +82,7 @@ unreliable numbers. This repo splits the two jobs:
 | Provider-agnostic | `LLM_PROVIDER=fake\|anthropic\|bedrock\|bedrock-converse\|ollama`, one interface. `bedrock-converse` reaches any Bedrock model; default Gemma 3 12B in `ap-south-1`, chosen by `eval/model_bench.py` (6/6 golden reports, about $0.0006 per report). Unpriced models are refused before any call | `providers/`, `tests/test_router.py`, `tests/test_converse_provider.py`, `eval/results/` |
 | Private mode | Ollama run with every socket connect patched to fail: zero attempts | `tests/test_private_mode.py`, `docker-compose.yml` |
 | Crash-safe | One section per checkpointed step; `--resume` continues without re-drafting | `tests/test_cli.py::test_crash_then_resume_completes_without_redrafting` |
+| Traced (optional) | Langfuse, off unless keys are set: one trace per report step, grouped by thread; a span per node, the checker as a guardrail; every model call with tokens and cost; checker counts as scores. Fails open; `AR_TRACE_CONTENT=0` sends no prompt text. Tested against the real SDK offline; not yet run on a live Langfuse server | `tracing.py`, `tests/test_tracing.py`, [ADR-0009](docs/adr/0009-tracing-with-langfuse.md) |
 | Schema graph linking | Deterministic question → tables, join path, governed metric; the model sees only that subset; SQL guarded, read-only, linked tables only | `schema_graph.py`, `sql_writer.py`, `specs/metrics.yaml`, `tests/test_schema_graph.py`, `eval/schema_linking_eval.py` |
 
 ## Quickstart (offline, $0, no key)
@@ -313,6 +314,7 @@ reads an unlinked table; CI fails if a golden question links or answers wrongly.
 [0002 deterministic number checker](docs/adr/0002-deterministic-number-checker.md),
 [0003 human publish gate and audit](docs/adr/0003-human-publish-gate-and-audit.md),
 [0004 provider-agnostic and private mode](docs/adr/0004-provider-agnostic-and-private-mode.md),
-[0005 schema graph for schema linking](docs/adr/0005-schema-graph-for-schema-linking.md).
+[0005 schema graph for schema linking](docs/adr/0005-schema-graph-for-schema-linking.md),
+[0009 tracing with Langfuse](docs/adr/0009-tracing-with-langfuse.md).
 
 MIT licence. © 2026 Hemant Sadhwani.

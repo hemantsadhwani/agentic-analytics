@@ -37,6 +37,10 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
+agentic_reporting/tracing.py   optional Langfuse tracing (extra [observe], ADR-0009): off unless
+                       LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY are set; get_provider() wraps every model call as a
+                       generation; report step = one trace, session = thread; fails open; AR_TRACE_CONTENT=0 drops text.
+                       tests/test_tracing.py = real SDK, in-memory exporter. Not yet run against a live server
 ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
                        or metrics.yaml, run `make ontology`; `make ontology-check` and CI job `ontology` fail on drift
@@ -70,6 +74,7 @@ CLI and the eval use `:AgenticKG`. Built against Neo4j 5.26 Community, localhost
 the env file outside the repo.
 
 Run anything that could reach a model with `ANTHROPIC_API_KEY= LOGFIRE_TOKEN=` prefixed
+(and `AR_TRACING=off` if Langfuse keys are in the shell)
 unless a real call is intended. No key set = the offline `fake` provider.
 
 ## Rules

@@ -2,7 +2,8 @@ name: ci
 
 # Every job is offline and deterministic: the fake provider, synthetic data, no keys.
 #
-#   test (3.12, 3.13) ── pytest over the whole pipeline, private-mode test included
+#   test (3.12, 3.13) ── pytest over the whole pipeline, private-mode test included,
+#                         Langfuse tracing tested against the real SDK (in-memory exporter)
 #   eval               ── golden reports: every section present, 0 unverified, fabrication caught;
 #                         golden schema questions: linking + execution accuracy, unsafe SQL refused
 #   chat-eval          ── golden chatbot questions on AdventureWorks (downloaded, sha256-pinned):
@@ -46,7 +47,9 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev]"
+      # [observe] = the Langfuse SDK, so tests/test_tracing.py runs (spans go to an
+      # in-memory exporter; no keys, no server, no network).
+      - run: pip install -e ".[dev,observe]"
       - run: make samples PY=python
       - run: pytest -q
 

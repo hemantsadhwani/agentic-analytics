@@ -48,6 +48,7 @@ from typing import Any, Literal
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+from agentic_reporting import tracing
 from agentic_reporting.check import check_section, row_labels
 from agentic_reporting.data import QueryResult, is_number, run_query
 from agentic_reporting.draft import SectionDraft
@@ -258,10 +259,18 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
         audit: Path | None = None, documents: Documents | None = None) -> ChatAnswer:
     t0 = time.perf_counter()
-    out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric, metrics_path,
-               documents)
-    out.latency_ms = int((time.perf_counter() - t0) * 1000)
-    _Audit(audit).write(out)
+    with tracing.trace("chat", tags=["chat"], input={"question": question, "metric": metric}
+                       ) as tr:
+        out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
+                   metrics_path, documents)
+        out.latency_ms = int((time.perf_counter() - t0) * 1000)
+        _Audit(audit).write(out)
+        tr.update(output={"text": out.text, "sql": out.sql},
+                  metadata={"status": out.status, "route": out.route,
+                            "answer_mode": out.answer_mode, "tables": out.tables,
+                            "sql_repaired": out.sql_repaired, "model": out.model,
+                            "cost_usd": out.cost_usd, "latency_ms": out.latency_ms})
+        tr.score_trace(name="answered", value=1 if out.status == "answered" else 0)
     return out
 
 

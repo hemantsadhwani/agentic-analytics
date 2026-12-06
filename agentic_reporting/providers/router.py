@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import sys
 
+from agentic_reporting import tracing
 from agentic_reporting.providers.base import Provider
 
 PROVIDERS = ("fake", "anthropic", "bedrock", "bedrock-converse", "ollama")
@@ -38,10 +39,15 @@ def get_provider(name: str | None = None, model: str | None = None) -> Provider:
     """Build the provider named by ``name`` / ``$LLM_PROVIDER`` (see the module docstring).
 
     ``model`` (or ``$LLM_MODEL``) overrides the provider's default model. No network
-    call happens here; credentials are checked on the first ``complete``.
+    call happens here; credentials are checked on the first ``complete``. When Langfuse
+    is configured, the provider comes back wrapped so every call is traced (``tracing``).
     """
     chosen = resolve_name(name)
-    model = model or os.environ.get("LLM_MODEL") or None
+    provider = _build(chosen, model or os.environ.get("LLM_MODEL") or None)
+    return tracing.wrap(provider)   # a no-op unless Langfuse is configured
+
+
+def _build(chosen: str, model: str | None) -> Provider:
     if chosen == "fake":
         from agentic_reporting.providers.fake import FactsFakeProvider
         return FactsFakeProvider()

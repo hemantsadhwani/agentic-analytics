@@ -256,6 +256,8 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
             try:
                 parsed = json.loads(raw)
                 code, body = _DEMO.ask(parsed if isinstance(parsed, dict) else {})
+                from agentic_reporting import tracing
+                tracing.flush()   # Lambda freezes after the response; send spans first
             except json.JSONDecodeError:
                 code, body = 400, {"error": "bad_request", "message": "Send JSON."}
     else:

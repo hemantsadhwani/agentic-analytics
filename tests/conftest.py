@@ -30,5 +30,11 @@ def ops_db(tmp_path_factory) -> Path:
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for var in ("ANTHROPIC_API_KEY", "LLM_PROVIDER", "LLM_MODEL", "REPORT_CHECKPOINT_DB",
-                "REPORT_APPROVER", "LOGFIRE_TOKEN"):
+                "REPORT_APPROVER", "LOGFIRE_TOKEN", "LANGFUSE_PUBLIC_KEY",
+                "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "LANGFUSE_HOST", "AR_TRACING",
+                "AR_TRACE_CONTENT"):
         monkeypatch.delenv(var, raising=False)
+    from agentic_reporting import tracing
+    tracing.reset()     # a developer's Langfuse keys must never make a test send traces
+    yield
+    tracing.reset()
