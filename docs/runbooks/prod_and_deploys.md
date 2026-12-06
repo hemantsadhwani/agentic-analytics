@@ -425,7 +425,7 @@ would then fail. Destroy prod first (step 31), or leave dev up.
 | Prod plan count and apply time (steps 18, 19) | `65 to add` (5 Dec 2026); apply time: |
 | Prod pipeline first run: `Duration`, gate result (step 20) | |
 | Prod smoke test (step 20) | all checks passed, 6 Dec 2026: company total, two-period profit (+75.4%), forecast; model cost $0.000449 |
-| First deploy run: build minutes, `build=` value, dev plan count, release name (steps 24–25) | |
-| First promotion: release, prod plan count, smoke test (steps 27–28) | |
-| Same build: chat `CodeSha256` dev / prod, pipeline digest dev / prod (step 29) | 6 Dec 2026: pipeline image `ad6ab463…` in both; chat zip differs (dev was redeployed after the promotion, as expected) |
+| First deploy run: build minutes, `build=` value, dev plan count, release name (steps 24–25) | 6 Dec 2026, deploy #1 from this repository: about 6 minutes end to end, tests, dev apply and dev smoke test all passed; release `release-3c60528` |
+| First promotion: release, prod plan count, smoke test (steps 27–28) | 6 Dec 2026, Promote to prod #1: `release-3c60528`, approved by the required reviewer on the `prod` environment; plan check (no delete or replace), apply and prod smoke test all passed; about 3 minutes after approval |
+| Same build: chat `CodeSha256` dev / prod, pipeline digest dev / prod (step 29) | 6 Dec 2026, after promotion #1: chat `wIWV7fJ7…` in both; pipeline image `ad6ab463…` in both |
 | Cost seen in the bill for the day | |
