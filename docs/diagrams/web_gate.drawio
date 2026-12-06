@@ -1,0 +1,34 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="web-gate" name="Sign-in and the web gate (ADR-0025)">
+    <mxGraphModel dx="1000" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="aref-dev: sign-in and the web gate. Who you are comes from the token only." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="10" width="700" height="30" as="geometry" /></mxCell>
+        <mxCell id="browser" value="Browser&#xa;web.js: code flow + PKCE&#xa;token in sessionStorage" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="40" y="90" width="180" height="70" as="geometry" /></mxCell>
+        <mxCell id="cognito" value="Cognito user pool (Lite)&#xa;hosted sign-in page&#xa;group: approver; no self sign-up" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="40" y="250" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="cf" value="CloudFront&#xa;/api/*: all viewer headers,&#xa;no caching, secret header" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="300" y="90" width="190" height="70" as="geometry" /></mxCell>
+        <mxCell id="api" value="API Gateway HTTP API&#xa;public: /api/ask, /api/health&#xa;JWT authorizer: /api/me/*, /api/reports*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="560" y="85" width="230" height="80" as="geometry" /></mxCell>
+        <mxCell id="chat" value="Lambda chat (29 s)&#xa;web_api: user_from_claims,&#xa;ask_as, threads, memory, decide()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="560" y="250" width="230" height="80" as="geometry" /></mxCell>
+        <mxCell id="report" value="Lambda report (up to 300 s)&#xa;report_worker: graph to the gate,&#xa;writes the preview" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="560" y="430" width="230" height="80" as="geometry" /></mxCell>
+        <mxCell id="bedrock" value="Bedrock (Mumbai)&#xa;Gemma 3 12B&#xa;about 7 calls per report" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="870" y="435" width="190" height="70" as="geometry" /></mxCell>
+        <mxCell id="state" value="DynamoDB aref-dev-state&#xa;u:&lt;sub&gt;: threads, memory, limits&#xa;org: report runs, audit" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="870" y="230" width="210" height="90" as="geometry" /></mxCell>
+        <mxCell id="cp" value="DynamoDB aref-dev-checkpoints&#xa;paused report runs&#xa;(LangGraph DynamoDBSaver)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="300" y="420" width="210" height="90" as="geometry" /></mxCell>
+        <mxCell id="s3" value="S3 artifacts, reports/&#xa;previews/&lt;thread&gt;.html&#xa;reports/&lt;skill&gt;/&lt;thread&gt;.md|.html" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="560" y="600" width="230" height="90" as="geometry" /></mxCell>
+        <mxCell id="e1" value="1. sign in (redirect)" style="endArrow=classic;html=1;" edge="1" parent="1" source="browser" target="cognito"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" value="Bearer access token" style="endArrow=classic;html=1;" edge="1" parent="1" source="browser" target="cf"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="endArrow=classic;html=1;" edge="1" parent="1" source="cf" target="api"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" value="claims (strings)" style="endArrow=classic;html=1;" edge="1" parent="1" source="api" target="chat"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" value="keys (JWKS)" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="api" target="cognito"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" style="endArrow=classic;html=1;" edge="1" parent="1" source="chat" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" value="async invoke&#xa;(InvocationType=Event)" style="endArrow=classic;html=1;" edge="1" parent="1" source="chat" target="report"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="endArrow=classic;html=1;" edge="1" parent="1" source="report" target="bedrock"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" value="pause" style="endArrow=classic;html=1;" edge="1" parent="1" source="report" target="cp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" value="resume on decision" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="chat" target="cp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" value="preview" style="endArrow=classic;html=1;" edge="1" parent="1" source="report" target="s3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" value="run row + summary" style="endArrow=classic;html=1;" edge="1" parent="1" source="report" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="note" value="Approve: only the approver group, and not the person who started the run (four-eyes). The server checks; the page only hides the button." style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1"><mxGeometry x="40" y="600" width="460" height="50" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

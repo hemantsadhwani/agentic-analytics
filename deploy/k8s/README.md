@@ -8,7 +8,8 @@ kubectl apply -k deploy/k8s             # namespace, PVC, ConfigMap, CronJob, ap
 Rendered in CI on every push, and **verified once on a local kind cluster (30 Sep 2026)**: the
 CronJob was triggered by hand, logged `PAUSED thread=sales_mbr-… (publish?)`, the approve ran from the
 approver pod as `REPORT_APPROVER=hemant`, `/data/reports/sales_mbr/2026-09-30.md` appeared on the PVC,
-and `--list` showed one `approved by hemant` audit row. It has not run on a shared or managed cluster. The image
+and `--list` showed one `approved by hemant` audit row (that run predates ADR-0024: the approver is now
+`--user <id> --role approver`, and files are named by thread). It has not run on a shared or managed cluster. The image
 is `agentic-reporting:0.1.0` built from the root `Dockerfile`; push it to your registry and
 change the `image:` lines (or add a kustomize `images:` override).
 
@@ -18,8 +19,8 @@ change the `image:` lines (or add a kustomize `images:` override).
 |---|---|
 | `CronJob agentic-reporting-sales-mbr` | Mondays 06:00: runs `specs/sales_mbr.yaml` up to the human gate, logs `PAUSED thread=<t> (publish?)` with a preview, exits 0. |
 | `Deployment agentic-reporting-approver` | One idle pod (`sleep infinity`) on the same volume. Humans `kubectl exec` into it to list and answer paused runs. No Service, no port. |
-| `PersistentVolumeClaim agentic-reporting-data` | `/data/state/checkpoints.sqlite` (run state + `audit` table) and `/data/reports/`. |
-| `ConfigMap agentic-reporting-config` | Provider choice, Ollama host, approver default. |
+| `PersistentVolumeClaim agentic-reporting-data` | `/data/state/checkpoints.sqlite` (run state), `/data/state/state.sqlite` (the audit log) and `/data/reports/` (`reports/<name>/<thread>.md`, `previews/<thread>.html`). |
+| `ConfigMap agentic-reporting-config` | Provider choice, Ollama host, `REPORT_USER=scheduler` (who started a scheduled run). |
 | `secret.example.yaml` | An example only. Not applied. Create the real Secret out of band. |
 
 Both pods: non-root (uid 10001), read-only root filesystem, all capabilities dropped,
@@ -32,11 +33,12 @@ kubectl -n agentic-reporting logs job/<job-name>              # shows PAUSED thr
 kubectl -n agentic-reporting exec deploy/agentic-reporting-approver -- \
   python -m agentic_reporting.run --list                      # audit rows + open threads
 kubectl -n agentic-reporting exec deploy/agentic-reporting-approver -- \
-  env REPORT_APPROVER=alice python -m agentic_reporting.run --resume --thread <t> --decision approve
+  python -m agentic_reporting.run --resume --thread <t> --decision approve --user alice --role approver
 ```
 
-The approve step renders and writes `/data/reports/sales_mbr/<YYYY-MM-DD>.md` and one audit
-row with `decided_by=alice`. `--decision reject` writes the audit row and no file.
+The approve step renders and writes `/data/reports/reports/sales_mbr/<thread>.md` and one audit
+row with `started_by=scheduler` and `decided_by=alice`. `--decision reject` writes the audit row and no
+file. Without `--role approver` the command is refused (exit 3) and nothing changes.
 
 ## The trade-off: unattended vs gated
 
@@ -50,7 +52,7 @@ An unattended job and a human gate pull in opposite directions. This deployment 
   show up under "open threads" in `--list`.
 * **What is missing for production.** No notification when a run pauses (wire the job log
   to Slack/Teams/email). No auth or RBAC on who may approve beyond Kubernetes
-  `pods/exec` permission; `REPORT_APPROVER` is self-declared. A web approval UI with SSO
+  `pods/exec` permission; `--user` and `--role` are self-declared (ADR-0024). A web approval UI with SSO
   would replace the `kubectl exec` step.
 * **Storage.** SQLite on a PVC keeps the state portable and inspectable. A multi-node
   cluster needs a ReadWriteMany class (or node pinning) so both pods see the same file. A

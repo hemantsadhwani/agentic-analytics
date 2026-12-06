@@ -155,6 +155,11 @@ ar:timeColumn a owl:DatatypeProperty ;
     rdfs:domain ar:Metric ;
     rdfs:range xsd:string .
 
+ar:unit a owl:DatatypeProperty ;
+    rdfs:label "unit"@en ;
+    rdfs:domain ar:Metric ;
+    rdfs:range xsd:string .
+
 ar:Colour a owl:Class ;
     rdfs:label "colour"@en ;
     rdfs:comment "Values of DimProduct.Color."@en ;

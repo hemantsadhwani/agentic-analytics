@@ -1,0 +1,333 @@
+{
+ "headline": {
+  "columns": [
+   "month",
+   "sales",
+   "sales_vs_prior_pct",
+   "sales_vs_year_pct",
+   "margin_pct",
+   "margin_vs_prior_pts",
+   "margin_vs_year_pts",
+   "orders",
+   "orders_vs_prior_pct",
+   "orders_vs_year_pct",
+   "internet_share_pct",
+   "internet_share_vs_prior_pts",
+   "internet_share_vs_year_pts"
+  ],
+  "rows": [
+   [
+    "2013-11",
+    5197154.91,
+    4.2,
+    105.8,
+    13.9,
+    0.6,
+    0.9,
+    2267,
+    -1.9,
+    432.2,
+    34.3,
+    0.8,
+    13.0
+   ]
+  ]
+ },
+ "decisions": {
+  "columns": [
+   "severity",
+   "area",
+   "issue",
+   "sales",
+   "margin_pct",
+   "change_pct",
+   "threshold"
+  ],
+  "rows": [
+   [
+    "critical",
+    "Reseller channel, Bikes",
+    "Sold below cost: gross margin is negative",
+    2716128.86,
+    -2.7,
+    null,
+    0
+   ],
+   [
+    "warning",
+    "Germany territory",
+    "Sales fell more than 10% on last month",
+    332627.82,
+    null,
+    -12.8,
+    -10
+   ],
+   [
+    "warning",
+    "France territory",
+    "Sales fell more than 10% on last month",
+    273799.14,
+    null,
+    -64.5,
+    -10
+   ]
+  ]
+ },
+ "trend": {
+  "columns": [
+   "month",
+   "internet_sales",
+   "reseller_sales",
+   "internet_note",
+   "reseller_note"
+  ],
+  "rows": [
+   [
+    "2012-11",
+    537955.52,
+    1987872.71,
+    "lowest internet month",
+    ""
+   ],
+   [
+    "2012-12",
+    624502.17,
+    2665650.54,
+    "",
+    ""
+   ],
+   [
+    "2013-01",
+    857689.91,
+    4212971.51,
+    "",
+    "highest reseller month"
+   ],
+   [
+    "2013-02",
+    771348.74,
+    4047574.04,
+    "",
+    ""
+   ],
+   [
+    "2013-03",
+    1049907.39,
+    2282115.88,
+    "",
+    ""
+   ],
+   [
+    "2013-04",
+    1046022.77,
+    3483161.4,
+    "",
+    ""
+   ],
+   [
+    "2013-05",
+    1284592.93,
+    3510948.73,
+    "",
+    ""
+   ],
+   [
+    "2013-06",
+    1643177.78,
+    1662547.32,
+    "",
+    "lowest reseller month"
+   ],
+   [
+    "2013-07",
+    1371675.81,
+    2699300.79,
+    "",
+    ""
+   ],
+   [
+    "2013-08",
+    1551065.56,
+    2738653.62,
+    "",
+    ""
+   ],
+   [
+    "2013-09",
+    1447495.69,
+    2206725.22,
+    "",
+    ""
+   ],
+   [
+    "2013-10",
+    1673293.41,
+    3314600.78,
+    "",
+    ""
+   ],
+   [
+    "2013-11",
+    1780920.06,
+    3416234.85,
+    "highest internet month",
+    ""
+   ]
+  ]
+ },
+ "territories": {
+  "columns": [
+   "territory",
+   "sales",
+   "sales_year_ago",
+   "change_pct",
+   "note"
+  ],
+  "rows": [
+   [
+    "Southwest",
+    993840.24,
+    708845.12,
+    40.2,
+    "top sales"
+   ],
+   [
+    "Northwest",
+    792892.84,
+    145932.18,
+    443.3,
+    ""
+   ],
+   [
+    "Canada",
+    721444.34,
+    463909.52,
+    55.5,
+    ""
+   ],
+   [
+    "Australia",
+    642381.0,
+    197702.57,
+    224.9,
+    ""
+   ],
+   [
+    "United Kingdom",
+    626859.86,
+    201700.69,
+    210.8,
+    ""
+   ],
+   [
+    "Germany",
+    332627.82,
+    52233.34,
+    536.8,
+    "fastest growth"
+   ],
+   [
+    "Central",
+    298183.67,
+    220321.84,
+    35.3,
+    ""
+   ],
+   [
+    "France",
+    273799.14,
+    147208.26,
+    86.0,
+    ""
+   ],
+   [
+    "Southeast",
+    272044.48,
+    209090.14,
+    30.1,
+    "slowest growth"
+   ],
+   [
+    "Northeast",
+    243081.53,
+    178884.55,
+    35.9,
+    ""
+   ]
+  ]
+ },
+ "categories": {
+  "columns": [
+   "category",
+   "sales",
+   "margin_pct",
+   "note"
+  ],
+  "rows": [
+   [
+    "Bikes",
+    4399626.89,
+    13.9,
+    "most sales"
+   ],
+   [
+    "Components",
+    577852.35,
+    6.4,
+    "lowest margin"
+   ],
+   [
+    "Clothing",
+    113796.83,
+    16.1,
+    ""
+   ],
+   [
+    "Accessories",
+    105878.84,
+    53.1,
+    "highest margin"
+   ]
+  ]
+ },
+ "top_models": {
+  "columns": [
+   "model",
+   "sales",
+   "margin_pct",
+   "note"
+  ],
+  "rows": [
+   [
+    "Mountain-200",
+    1349783.15,
+    27.1,
+    "highest margin of the five"
+   ],
+   [
+    "Touring-1000",
+    1092430.46,
+    8.4,
+    ""
+   ],
+   [
+    "Road-350-W",
+    474033.25,
+    9.6,
+    ""
+   ],
+   [
+    "Road-250",
+    355263.09,
+    6.8,
+    ""
+   ],
+   [
+    "Touring-3000",
+    296830.43,
+    2.8,
+    "lowest margin of the five"
+   ]
+  ]
+ }
+}

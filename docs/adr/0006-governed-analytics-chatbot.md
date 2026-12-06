@@ -1,8 +1,79 @@
-# ADR-0006: The analytics chatbot understands in code, asks when unsure, and shows its work
+# 6. How does the chatbot understand a question without guessing?
+
+**In one line:** Code finds exact names and dates first, asks back when unsure, and every answer shows its work.
+
+## The problem
+On a real sales database, text-to-SQL fails quietly.
+A name spelled wrong gives zero rows. A dropped word answers a bigger question.
+"Last 10 days" counted from today misses data that ends in 2014.
+None of these shows up as an error.
+
+## What we chose
+
+```mermaid
+flowchart LR
+    A[User question] --> B[Find exact names in the data]
+    B --> C[Turn time words into exact dates]
+    C --> D{Every word known and clear?}
+    D -- no --> E[Ask the user back]
+    D -- yes --> F["Model writes SQL, code checks it"]
+    F --> G[Answer checked like a report]
+```
+
+- A value list turns names like "Mountain-200 Black, 38" into exact filters.
+- Time words count back from the last date in the data, not from today.
+- An unknown word, or a word with two meanings, stops the run and asks back.
+- The SQL must contain every filter and both dates. Else one repair, then refused.
+- A one-row answer uses a fill-in sentence, with no model call at all.
+
+## Why not another way
+| Other way | Why we did not pick it |
+|---|---|
+| Let the model guess spellings and dates | Wrong rows come back with no error |
+| Pick the likely meaning of "sales" | Two tables could match; asking is safer |
+| A different prompt wording (metric as a ready column) | Measured: at least 10 of 48 wrong; reverted |
+
+## What it cannot do yet
+- It knows only the database's own words and synonyms. It asks about the rest.
+- Follow-ups like "and in France?" need a named user, and use only the last turn.
+- "Orders in France and Germany" can mean one total or one per country.
+
+## Try it
+```
+python -m agentic_reporting.chat --db samples/adventureworks.sqlite --provider fake "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
+python -m eval.chat_eval --fake
+```
+
+## In short
+> "Everything that can be decided in code is decided before the model is called. That means
+> exact values, exact dates, and whether to ask back. The model only writes SQL from a small linked
+> piece. With Gemma 3 12B on Bedrock it got 48 of 48 executions right, at about $0.00024 per
+> answered question."
+
+## New words
+| Word | Meaning |
+|---|---|
+| text-to-SQL | A model turning a plain question into SQL |
+| value list (value index) | All allowed names in chosen columns, for exact matching |
+| filter | A condition such as Region = 'Northwest' |
+| time anchor | The date that "last month" counts back from |
+| ask back (clarify) | The bot asks a question instead of guessing |
+| follow-up | A short next question; code rewrites it into one full question |
+| double counting (fan trap) | A join that repeats rows, so totals come out too big |
+| Gemma, Bedrock | A small open model, and the AWS service that runs it |
+| SQL | The language for asking a database questions |
+| prompt | The text we send to the model |
+
+<details>
+<summary>Exact rules and numbers (open when you need them)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
 
 **Status:** accepted · 2026-11-15
 
-## Context
+**Original title:** ADR-0006: The analytics chatbot understands in code, asks when unsure, and shows its work
+
+### Context
 ADR-0005 linked a question to the schema. That is not enough to answer
 "What were internet sales of Mountain-200 Black, 38 in the Northwest in the last 10 days?"
 on a real warehouse (AdventureWorks DW: two fact tables, eleven dimensions). Text-to-SQL
@@ -18,7 +89,7 @@ fails in five quiet ways, and none of them is a syntax error:
 5. **A join that double-counts.** Internet sales "by reseller" can only be joined back
    through a shared dimension (geography) to the other fact table: every row repeats.
 
-## Decision
+### Decision
 **Everything that can be decided in code is decided in code, before the model is called.**
 `agentic_reporting/chat.py` runs, in order:
 
@@ -53,7 +124,7 @@ same deterministic checker (digits inside a name from the data, like the 38 in
 filters, the data's last date, the check result, tokens and cost; and is appended to a
 hash-chained audit log (`.agentic_reporting/chat_audit.jsonl`).
 
-## Evidence
+### Evidence
 * `eval/chat_eval.py` over `eval/datasets/golden/chat_questions_adventureworks.json`: 22
   questions (16 answered, 2 clarify, 3 not understood, 1 refused), reference SQL with the
   dates and values written out, re-run every time so the golden answers cannot drift.
@@ -73,7 +144,7 @@ hash-chained audit log (`.agentic_reporting/chat_audit.jsonl`).
   of 48 wrong, against none); it was reverted. Prompt wording is changed only when the benchmark says so.
 * Unit tests on a tiny AdventureWorks-shaped database: `tests/test_chat.py`.
 
-## Consequences
+### Consequences
 * The linker is lexical. It understands the words of the warehouse (table, column, metric
   and value names, synonyms) and asks about everything else. That is strict by design; the
   demo page lists example questions, and new phrasings are added as synonyms in review.
@@ -81,3 +152,5 @@ hash-chained audit log (`.agentic_reporting/chat_audit.jsonl`).
 * A question the golden set does not cover is measured only by the benchmark, not by CI.
 * "How many orders in France and Germany" is ambiguous (one total or one per country). The
   model chose per country in earlier runs; the golden answer is the total. Recorded, not hidden.
+
+</details>

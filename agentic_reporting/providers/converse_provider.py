@@ -26,6 +26,10 @@ Structured output ladder, strongest first (``LLMResponse.structured_mode``):
 
 The cost is estimated from the token counts Bedrock returns, at the price row for the model.
 A model with no price row is refused before any call (``pricing.require_price``).
+
+``pick_tool`` (the chatbot's forecast route, ADR-0018) is native tool calling: every MCP
+tool becomes a ``toolSpec`` and ``toolChoice: {"any": {}}`` makes the model call one. It has
+been tested only against a stub client, never against a real model.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from agentic_reporting.providers.base import (
     LLMResponse,
     ProviderUnavailable,
     StructuredMode,
+    ToolChoice,
     schema_instruction,
     short_error,
     validate_text,
@@ -61,11 +66,39 @@ def _text(resp: dict[str, Any]) -> str:
     return "".join(p.get("text", "") for p in parts if "text" in p)
 
 
-def _tool_input(resp: dict[str, Any]) -> dict[str, Any] | None:
+def _tool_use(resp: dict[str, Any]) -> dict[str, Any] | None:
     for p in resp.get("output", {}).get("message", {}).get("content", []):
         if "toolUse" in p:
-            return p["toolUse"].get("input")
+            return p["toolUse"]
     return None
+
+
+def _tool_input(resp: dict[str, Any]) -> dict[str, Any] | None:
+    use = _tool_use(resp)
+    return use.get("input") if use else None
+
+
+def input_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """An MCP tool's input schema, made small for a ``toolSpec``.
+
+    Unlike ``tool_schema`` (a reply the model MUST fill in full), an input schema keeps its
+    optional arguments optional: a left-out argument means the tool's default. ``title``
+    keys go, and ``anyOf: [X, null]`` becomes plain ``X`` (optional already says "may be
+    absent"). Defaults and descriptions stay: they tell the model what leaving it out means.
+    """
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(x) for x in node]
+        if not isinstance(node, dict):
+            return node
+        out = {k: walk(v) for k, v in node.items() if k != "title"}
+        alts = [a for a in out.get("anyOf", []) if a != {"type": "null"}]
+        if "anyOf" in out and len(alts) == 1:
+            out.pop("anyOf")
+            out = {**alts[0], **out}
+        return out
+
+    return walk(schema)
 
 
 def tool_schema(schema: type[BaseModel]) -> dict[str, Any]:
@@ -182,6 +215,32 @@ class BedrockConverseProvider:
             resp = call(prompt_system, repair)
             text = _text(resp)
             return self._response(text, validate_text(schema, text), usage, "prompt")
+
+    def pick_tool(self, *, system: str, messages: list[dict], tools: list[dict[str, Any]],
+                  max_tokens: int) -> ToolChoice:
+        """Native tool calling: the model must call one of ``tools``. ``tool=None`` in the
+        result (a model that refuses tool use, or answers in text) tells ``pick_tool`` in
+        ``base.py`` to fall back to the structured path. Never run against a real model."""
+        pricing.require_price(self.model)
+        config = {"tools": [{"toolSpec": {"name": t["name"], "description": t["description"],
+                                          "inputSchema": {"json": input_schema(t["input_schema"])}}}
+                            for t in tools],
+                  "toolChoice": {"any": {}}}
+        try:
+            resp = self._call(system=[{"text": system}], messages=_messages(messages),
+                              max_tokens=max_tokens, toolConfig=config)
+        except Exception as e:
+            if not _is_unsupported(e):
+                raise
+            return ToolChoice(tool=None, path="native", provider=self.name, model=self.model)
+        u = resp.get("usage", {})
+        usage = [int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0))]
+        use = _tool_use(resp)
+        return ToolChoice(tool=use.get("name") if use else None,
+                          arguments=(use or {}).get("input") or {}, path="native",
+                          provider=self.name, model=self.model, input_tokens=usage[0],
+                          output_tokens=usage[1],
+                          cost_usd=pricing.estimate_cost(self.model, usage[0], usage[1]))
 
     def _response(self, text: str, parsed: Any, usage: list[int],
                   mode: StructuredMode) -> LLMResponse:

@@ -1,8 +1,76 @@
-# ADR-0005: A graph of the schema for schema linking; the LLM writes only the SQL text
+# 5. How does a question find the right tables?
+
+**In one line:** Code finds the tables and the agreed metric first. The model only writes the query text.
+
+## The problem
+People will ask questions in plain English and expect a SQL answer.
+Text-to-SQL rarely fails on grammar.
+It fails on the wrong table, a join that is not allowed, or "revenue" meaning something new each time.
+Giving the model the whole database makes all three worse.
+
+## What we chose
+
+```mermaid
+flowchart LR
+    A[Question in plain English] --> B["Map of tables, columns and joins"]
+    B --> C[Code picks the tables and the agreed metric]
+    C --> D{Confident enough?}
+    D -- no --> E["Stop, no model call"]
+    D -- yes --> F[Model writes SQL from that small piece]
+    F --> G["Checked, then run read-only"]
+```
+
+- The map is built from the database's structure only. No data row is read.
+- Agreed metrics, like net revenue, are defined once, in a reviewed file.
+- Code matches the question's words to tables, columns and metrics. No model.
+- A score below 0.5 stops the run before any model call.
+- The SQL may read only the matched tables. Anything else fails to run.
+
+## Why not another way
+| Other way | Why we did not pick it |
+|---|---|
+| Give the model the whole schema | More wrong tables; a big database does not fit in a prompt |
+| Find tables with embeddings | Not needed for two small databases; word matching stays repeatable |
+| Let the model define "revenue" each time | Same word, a different answer each time |
+
+## What it cannot do yet
+- A word nobody added to the map or the synonyms links nothing, or the wrong column.
+- One main metric per question. "Revenue and MTTR" is not supported.
+- The test uses hand-written SQL. A real model's SQL is not measured here.
+
+## Try it
+```
+python -m agentic_reporting.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
+python -m eval.schema_linking_eval --fake
+```
+
+## In short
+> "I never hand the model the whole schema. Code links the question's words to tables and an
+> agreed metric, using a graph built from metadata only. The model sees a few columns and
+> writes only the SQL text. A database guard lets it read just the linked tables."
+
+## New words
+| Word | Meaning |
+|---|---|
+| SQL | The language for asking a database questions |
+| text-to-SQL | A model turning a plain question into SQL |
+| schema | The list of tables and columns in a database |
+| join | Linking two tables by a shared key |
+| metric | A business number with one agreed formula, like net revenue |
+| synonym | Another word for a metric, such as "sales" for revenue |
+| graph (map) | Boxes and links: here tables, columns, joins and metrics |
+| metadata | Data about the data: names and keys, not rows |
+| embeddings | Number lists that place similar texts close together |
+| MTTR | Mean time to repair: average time to fix an incident |
+
+<details>
+<summary>Exact rules and numbers (open when you need them)</summary>
 
 **Status:** accepted · 2026-09-30
 
-## Context
+**Original title:** ADR-0005: A graph of the schema for schema linking; the LLM writes only the SQL text
+
+### Context
 Until now a human wrote every section's SQL. The next step is a question in plain English
 ("Which region had the highest net revenue last month?") answered with SQL. The usual
 failures of text-to-SQL are not syntax. They are: the wrong table, a join the schema does
@@ -10,7 +78,7 @@ not support, and a business number computed a new way each time ("revenue" gross
 answer, net in the next). Handing a model the whole schema makes all three more likely,
 and on a real warehouse the whole schema does not fit in a prompt anyway.
 
-## Decision
+### Decision
 **The graph holds the map; the warehouse holds the rows.** `agentic_reporting/schema_graph.py`
 builds a `networkx` graph from SQLite metadata only (`sqlite_master`, `PRAGMA table_info`,
 `PRAGMA foreign_key_list`). No data row is read; `tests/test_schema_graph.py` proves it with
@@ -53,7 +121,7 @@ within 0.5% of a reference SQL that hard-codes the month). Two negative controls
 gates can fail: an `UPDATE`-writing provider (all refused, none executed) and SQL that
 returns no rows (zero matches). It runs in CI.
 
-## Consequences
+### Consequences
 * Linking is explainable and repeatable. Every linked node carries the word that linked it.
   The same question always gives the same subset, so a linking regression is a test failure.
 * A metric's definition changes in one reviewed file, not in prompts.
@@ -65,7 +133,7 @@ returns no rows (zero matches). It runs in CI.
 * The `--fake` eval uses hand-written SQL. It proves linking, the guards, the read-only path
   and the comparison, not a model's SQL. A real-model schema eval is not built.
 
-## Not built
+### Not built
 * Embeddings for candidate retrieval (the lexical rule is enough for two small schemas and
   keeps the step deterministic and offline).
 * Cross-database linking or federated joins: one graph per database.
@@ -73,3 +141,5 @@ returns no rows (zero matches). It runs in CI.
   foreign keys and the `*_id` name rule.
 * Column-level read control (the authorizer is per table), and sample values in the graph.
 * Text-to-SQL inside the report pipeline: specs are still written by a human.
+
+</details>

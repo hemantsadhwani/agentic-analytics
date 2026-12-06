@@ -1,0 +1,543 @@
+"""Forecast questions in the chatbot: a model picks the MCP tool, code checks the pick.
+
+    "What demand do we expect for Bikes in Germany next quarter?"
+
+The rule of this route: **the model chooses the tool and the slots; code supplies and
+verifies every value** (ADR-0018). It mirrors the SQL route, where the model writes SQL and
+code resolves the filters and dates first and checks they are in the SQL.
+
+1. **Is it a forecast question?** A word list, no model (``is_forecast_question``). A
+   forecast-worded question never goes to the SQL route, so it is never answered from history.
+2. **Understand, in code.** Names come from the value index. Forecasts exist by product
+   category and sales territory region only; any other name (a subcategory, a model, a
+   country) is refused, with its parent category or region offered when the hierarchy has
+   exactly one. The unit is units sold; a money word ("sales") is refused with a "units"
+   rephrase. Words nobody understood stop the run, as on the SQL route. Time words become a
+   horizon ("next quarter" = 3 months) or months (YYYY-MM), counted from the last month the
+   model saw (read from the store, not from today).
+3. **The model picks** one tool from the server's own list (``forecasting.client.list_tools``)
+   and fills its arguments from the RESOLVED block.
+4. **Code checks the pick** (``check_pick``): a listed tool, arguments that fit its schema,
+   every value one code resolved, nothing resolved left out. One repair turn, then refuse.
+5. **Call the tool over MCP.** A status other than ``ok`` is a plain refusal.
+6. **Answer, checked.** One row: a template sentence. More rows: the model writes one or two
+   sentences, checked by the number checker and a hedge rule; one repair; else template lines.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from agentic_reporting.chat import (
+    ChatAnswer,
+    _fmt,
+    _time_words,
+    _without_spans,
+    not_understood,
+)
+from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.data import QueryResult, is_number, table_result
+from agentic_reporting.draft import SectionDraft
+from agentic_reporting.draft import user_message as draft_message
+from agentic_reporting.providers.base import ProviderUnavailable, ToolChoice, pick_tool
+from agentic_reporting.schema_graph import link, stem, tokens
+from agentic_reporting.skill_checks import has_word
+from agentic_reporting.timeframe import NUM_WORDS, resolve
+
+# --- step 1: is it a forecast question? -------------------------------------------------------
+
+_N = r"(\d{1,2}|" + "|".join(NUM_WORDS) + r")"
+NEXT_RE = re.compile(rf"\bnext\s+(?:{_N}\s+)?(month|quarter|year)s?\b", re.I)
+ROUTE_RE = re.compile(r"\b(?:forecast\w*|predict\w*|projection\w*|projected|expect\w*|outlook"
+                      r"|backtest\w*)\b", re.I)
+
+
+def is_forecast_question(question: str) -> bool:
+    """Forecast words (forecast, predicted, projection, projected, expect(ed), outlook,
+    backtest) or a future time phrase ("next month", "next quarter", "next 2 months",
+    "next year"). Whole words, any case. No model.
+
+    "Demand" alone does not route here: "demand for Bikes last month" is about the past, and
+    is answered from the warehouse as units sold (``demand`` is a synonym of ``total_units``)."""
+    return bool(ROUTE_RE.search(question) or NEXT_RE.search(question))
+
+
+# --- the route's configuration --------------------------------------------------------------
+
+@dataclass
+class Forecasts:
+    """Where the forecasts are and who picks the tool. ``store=None``: the client's default
+    (``FORECAST_STORE``, else ``forecasting/out/forecast_store.sqlite``)."""
+    store: str | None
+    picker: Any
+    transport: str = "inprocess"
+
+
+NOT_SET_UP = ("Forecasts are not set up here, so I cannot answer a forecast question. I will "
+              "not answer it from past sales instead: history is not a forecast.")
+CATEGORY = "DimProductCategory.EnglishProductCategoryName"
+TERRITORY = "DimSalesTerritory.SalesTerritoryRegion"
+KEYS = {CATEGORY: "category", TERRITORY: "territory"}     # the two names a series is keyed by
+UNIT_METRIC = "total_units"
+TIME_KEYS = ("horizon_months", "period", "from_period", "to_period")
+INFERRED = {"level"}           # worked out by code, not named by the user
+# Words this route understands besides names and time phrases (so they are not "unknown").
+VOCAB = set(tokens(
+    "forecast forecasts forecasted forecasting predict predicted prediction predictions "
+    "projection projections projected expect expected expecting outlook demand next upcoming "
+    "coming ahead accuracy accurate error errors good well explain explained why driver "
+    "drivers series actual actuals backtest you sell sold selling be will going"))
+
+
+# --- step 2: understand, in code ------------------------------------------------------------
+
+@dataclass
+class Understood:
+    resolved: dict[str, Any]           # tool-argument names → values code found
+    notes: list[str]                   # how each name was read, for the assumptions
+    rest: str                          # the question's words without the names
+
+
+def understand(question: str, g: Any, idx: Any) -> Understood | ChatAnswer:
+    """Names, the unit and unknown words; a refusal or an ask-back as a ``ChatAnswer``."""
+    matches = idx.match(question)
+    for m in matches:
+        if m.column not in KEYS:
+            return refuse_name(question, m, idx)
+    found: dict[str, list[Any]] = {}
+    for m in matches:
+        found.setdefault(KEYS[m.column], []).append(m)
+    if any(len({m.value for m in ms}) > 1 for ms in found.values()):
+        return ChatAnswer("refused", question, "Ask about one category and one territory at a "
+                          "time: each forecast is one series.", route="forecast")
+    rest = _without_spans(question, [(m.start, m.end) for m in matches])
+    nxt = NEXT_RE.search(rest)
+    explained = idx.explained(matches) | VOCAB | _time_words(rest)
+    explained |= set(tokens(nxt.group(0))) if nxt else set()
+    lr = link(question, g, filter_columns=[m.column for m in matches], explained_words=explained)
+    if lr.clarify or (lr.metrics and lr.metrics[0] != UNIT_METRIC):
+        return refuse_unit(question, lr)
+    if lr.unexplained:
+        out = not_understood(question, lr, idx)
+        out.route = "forecast"
+        return out
+    cat = found["category"][0] if "category" in found else None
+    ter = found["territory"][0] if "territory" in found else None
+    return Understood(series_slots(cat and cat.value, ter and ter.value),
+                      [name_note(m) for m in (cat, ter) if m], rest)
+
+
+def series_slots(category: str | None, territory: str | None) -> dict[str, Any]:
+    """The level that fits the names, the names, and the series id when one exists.
+    A territory alone has no series of its own (``contracts.series_id`` refuses it)."""
+    from forecasting.contracts import series_id
+    level = "category_territory" if territory else "category" if category else "total"
+    out: dict[str, Any] = {"level": level}
+    if category:
+        out["category"] = category
+    if territory:
+        out["territory"] = territory
+    if category or not territory:
+        out["series_id"] = series_id(category, territory)
+    return out
+
+
+def name_note(m: Any) -> str:
+    note = f"'{m.phrase}' read as {m.label} = {m.value!r}"
+    return note + "".join(f" (the same words are also a {a})" for a in m.alternatives)
+
+
+def refuse_name(question: str, m: Any, idx: Any) -> ChatAnswer:
+    """A name that is not a category or a region: refuse, and offer its parent if unique."""
+    text = (f"Forecasts exist by product category and by sales territory region only. "
+            f"{m.value} is a {m.label}, so there is no forecast for it.")
+    options = []
+    parent = parent_key(idx, m.column, m.value)
+    if parent:
+        col, value = parent
+        text += f" It belongs to the {idx.label(col)} {value}."
+        options.append({"label": f"{value} ({idx.label(col)})",
+                        "rephrase": swap_phrase(question, m.phrase, value)})
+    return ChatAnswer("refused", question, text, options=options, route="forecast")
+
+
+def parent_key(idx: Any, column: str, value: str, hops: int = 3) -> tuple[str, str] | None:
+    """Walk up the value hierarchy the value index already holds (``belongs_to`` pairs, read
+    from foreign keys) to a category or a region. Only one parent counts; several is no offer."""
+    frontier = {(column, value)}
+    for _ in range(hops):
+        frontier = {(b, y) for (a, b), rows in idx.pairs.items() for c, v in frontier
+                    if a == c for x, y in rows if x == v}
+        hits = {(c, v) for c, v in frontier if c in KEYS}
+        if hits or not frontier:
+            return hits.pop() if len(hits) == 1 else None
+    return None
+
+
+def swap_phrase(question: str, phrase: str, new: str) -> str:
+    """Replace the user's words for ``phrase`` ("mountain bikes") with ``new``, any case."""
+    pattern = r"\W+".join(re.escape(w) for w in phrase.split())
+    return re.sub(rf"(?<!\w){pattern}(?!\w)", new, question, count=1, flags=re.I)
+
+
+def refuse_unit(question: str, lr: Any) -> ChatAnswer:
+    """The forecasts are units sold; a money or channel word is refused, with a rephrase."""
+    if lr.clarify:
+        label, words = lr.clarify["phrase"], set(tokens(lr.clarify["phrase"]))
+    else:
+        d = lr.metric_definitions[lr.metrics[0]]
+        label = d["label"]
+        words = set(tokens(lr.evidence.get(f"metric:{lr.metrics[0]}", "").removeprefix("matched ")))
+    text = (f"Forecasts are in units sold (internet and reseller orders together), not "
+            f"{label}. I will not turn a units forecast into another measure.")
+    rephrase = swap_words(question, words, "units")
+    options = [{"label": "units sold", "rephrase": rephrase}] if rephrase != question else []
+    return ChatAnswer("refused", question, text, options=options, route="forecast")
+
+
+def swap_words(question: str, stems: set[str], new: str) -> str:
+    """Replace the first run of words whose stem is in ``stems`` ("gross margin") with ``new``."""
+    hits = [m for m in re.finditer(r"[A-Za-z]+", question) if stem(m.group(0).lower()) in stems]
+    if not hits:
+        return question
+    end = hits[0].end()
+    for m in hits[1:]:
+        if question[end:m.start()].strip():
+            break
+        end = m.end()
+    return question[:hits[0].start()] + new + question[end:]
+
+
+# --- time: a horizon or months, counted from the last month the model saw ------------------
+
+def add_months(month: str, n: int) -> str:
+    y, m = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + n, 12)
+    return f"{y:04d}-{m + 1:02d}"
+
+
+def time_slots(rest: str, anchor: str) -> tuple[dict[str, Any], str | None]:
+    """``next quarter`` → horizon 3; ``next month`` → horizon 1 and that month; a past or
+    named period ("last month", "Q4 2013", "January 2014") → from/to months. ``anchor`` is
+    the store's ``trained_through`` month: "next month" is the month after it."""
+    if m := NEXT_RE.search(rest):
+        n = (int(m.group(1)) if (m.group(1) or "").isdigit() else NUM_WORDS.get(m.group(1), 1)
+             ) * {"month": 1, "quarter": 3, "year": 12}[m.group(2).lower()]
+        first, last = add_months(anchor, 1), add_months(anchor, n)
+        slots: dict[str, Any] = {"horizon_months": n, **({"period": first} if n == 1 else {})}
+        span = first if n == 1 else f"{first} to {last}"
+        return slots, (f"'{m.group(0)}' read as {n} month(s) after {anchor}, the last month "
+                       f"the model saw: {span}")
+    y, mo = int(anchor[:4]), int(anchor[5:7])
+    end = date(y + mo // 12, mo % 12 + 1, 1).toordinal() - 1      # last day of the anchor month
+    tr = resolve(rest, date.fromordinal(end))
+    if not tr:
+        return {}, None
+    first, last = tr.start[:7], tr.end[:7]
+    slots = {"from_period": first, "to_period": last, **({"period": first} if first == last
+                                                          else {})}
+    return slots, (f"'{tr.phrase}' read as {first}" + (f" to {last}" if last != first else "")
+                   + f" ({tr.rule}; relative words count back from {anchor})")
+
+
+# --- steps 3 and 4: the model picks, code checks ------------------------------------------
+
+QUESTION_MARKER = "QUESTION:"
+RESOLVED_MARKER = "RESOLVED_JSON:"
+PICK_MAX_TOKENS = 300
+PICK_SYSTEM = """You choose one forecast tool to answer a business question, and its arguments.
+
+Rules, in order of importance:
+1. Choose exactly one tool from the tool list. Use its name exactly as listed.
+2. Take every argument value from the RESOLVED block, exactly as written. Never invent,
+   respell or change a value. RESOLVED uses the tools' own argument names.
+3. Pass every RESOLVED value that the chosen tool can take. You may leave one out only if
+   the tool's default is the same value.
+4. Leave out every argument that RESOLVED does not give: the tool's default then applies.
+5. If the question names a place or a period the tool cannot take, choose a tool that can.
+
+In RESOLVED: level, category, territory and series_id name the forecast series;
+horizon_months is how many months ahead; period is one month (YYYY-MM); from_period and
+to_period are a range of past months."""
+
+
+def pick_message(question: str, resolved: dict[str, Any], problems: list[str] | None = None,
+                 previous: dict[str, Any] | None = None) -> str:
+    parts = [QUESTION_MARKER, question, "", RESOLVED_MARKER, json.dumps(resolved, sort_keys=True)]
+    if problems:
+        parts += ["", "REPAIR: your previous choice was rejected by the code check.",
+                  f"Previous choice: {json.dumps(previous, sort_keys=True)}",
+                  "Problems: " + " ".join(problems), "Choose again, following the rules."]
+    return "\n".join(parts)
+
+
+def check_pick(tool: str | None, args: dict[str, Any], tools: list[dict[str, Any]],
+               resolved: dict[str, Any]) -> list[str]:
+    """Every reason the pick is not safe to call, as plain sentences. Pure: no MCP, no model.
+
+    The tool must be listed; the arguments must fit its JSON schema; every argument must be
+    a value code resolved (or the tool's own default); nothing resolved may be dropped."""
+    listed = {t["name"]: t for t in tools}
+    if tool not in listed:
+        return [f"'{tool}' is not a tool the forecast server lists ({', '.join(listed)})."]
+    schema = listed[tool]["input_schema"]
+    props = schema.get("properties", {})
+    problems = schema_problems(args, schema)
+    for k, v in args.items():
+        if k in resolved and v != resolved[k]:
+            problems.append(f"{k} is {v!r}, but the question gives {resolved[k]!r}.")
+        elif k not in resolved and v != props.get(k, {}).get("default"):
+            problems.append(f"{k} is {v!r}, but the question gives no {k}; leave it out.")
+    for k, v in resolved.items():
+        default = props.get(k, {}).get("default")
+        if k in props and k not in args and default != v and not (k in INFERRED and default is None):
+            problems.append(f"{k} {v!r} was left out, so the tool would use {default!r} instead.")
+    for what, carriers in carriers_of(resolved).items():
+        if not set(carriers) & set(props):
+            problems.append(f"{tool} cannot take {what}; its answer would be about more than "
+                            "was asked.")
+    return problems
+
+
+def schema_problems(args: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """The arguments against the tool's own JSON schema (as the server lists it)."""
+    from jsonschema import Draft202012Validator
+    return [f"arguments: {e.message}." for e in Draft202012Validator(schema).iter_errors(args)]
+
+
+def fitting_tools(tools: list[dict[str, Any]], resolved: dict[str, Any]) -> list[dict[str, Any]]:
+    """The tools that could answer this question: each can take everything the user named,
+    and needs nothing the question does not give. The model then picks among these only.
+
+    Found on 5 Dec 2026, live on AWS: for "Bikes in Germany next quarter" Gemma 3 12B chose
+    forecast_vs_actual (a tool about past months) and invented a month, twice. The check
+    refused, correctly, but the user got no answer. Code already knows which tools cannot
+    fit, so it does not offer them. If none fit, the full list goes on and the check refuses."""
+    named = carriers_of(resolved).values()
+    fit = []
+    for t in tools:
+        schema = t["input_schema"]
+        props = schema.get("properties", {})
+        needs = [k for k in schema.get("required", []) if k not in resolved]
+        if not needs and all(set(c) & set(props) for c in named):
+            fit.append(t)
+    return fit or tools
+
+
+def carriers_of(resolved: dict[str, Any]) -> dict[str, list[str]]:
+    """Each thing the user named, and the resolved arguments that can carry it."""
+    out = {}
+    ids = ["series_id"] if "series_id" in resolved else []
+    for key in ("category", "territory"):
+        if key in resolved:
+            out[f"the {key} {resolved[key]!r}"] = [key, *ids]
+    times = [k for k in TIME_KEYS if k in resolved]
+    if times:
+        out["the period asked for"] = times
+    return out
+
+
+def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, Any]],
+                 picker: Any) -> tuple[ToolChoice, list[str], bool, list[int | float]]:
+    """One pick, checked; one repair turn naming what was wrong. Returns the last choice,
+    its problems (empty = safe), whether a repair was needed, and the usage spent."""
+    problems: list[str] = []
+    previous: dict[str, Any] | None = None
+    spent: list[int | float] = [0, 0, 0.0]
+    for attempt in range(2):
+        msg = pick_message(question, resolved, problems or None, previous)
+        choice = pick_tool(picker, system=PICK_SYSTEM, max_tokens=PICK_MAX_TOKENS,
+                           messages=[{"role": "user", "content": msg}], tools=tools)
+        spent = [spent[0] + choice.input_tokens, spent[1] + choice.output_tokens,
+                 spent[2] + choice.cost_usd]
+        problems = check_pick(choice.tool, choice.arguments, tools, resolved)
+        if not problems:
+            return choice, [], attempt == 1, spent
+        previous = {"tool": choice.tool, "arguments": choice.arguments}
+    return choice, problems, True, spent
+
+
+# --- step 5: the MCP calls ------------------------------------------------------------------
+
+def list_tools(fc: Forecasts) -> list[dict[str, Any]]:
+    from forecasting.client import list_tools as listed
+    return listed(store=fc.store, transport=fc.transport)
+
+
+def call(fc: Forecasts, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    from forecasting.client import call_tool
+    return call_tool(name, args, store=fc.store, transport=fc.transport)
+
+
+def store_meta(fc: Forecasts) -> dict[str, Any]:
+    """The store's provenance (run, model, trained through): every tool returns it; the
+    smallest call is the one total series."""
+    return call(fc, "list_series", {"level": "total"})["meta"]
+
+
+# --- the route ------------------------------------------------------------------------------
+
+def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
+                    answer_provider: Any) -> ChatAnswer:
+    if fc is None:
+        return ChatAnswer("unavailable", question, NOT_SET_UP, route="forecast")
+    got = understand(question, g, idx)
+    if isinstance(got, ChatAnswer):
+        return got
+    try:
+        tools, meta = list_tools(fc), store_meta(fc)
+    except (ImportError, RuntimeError, OSError) as e:
+        return ChatAnswer("unavailable", question, f"Forecasts are not available here: {e}",
+                          route="forecast")
+    slots, time_note = time_slots(got.rest, meta["trained_through"])
+    resolved = {**got.resolved, **slots}
+    notes = got.notes + ([time_note] if time_note else [])
+    try:
+        offered = fitting_tools(tools, resolved)
+        choice, problems, repaired, spent = pick_checked(question, resolved, offered, fc.picker)
+    except (ValueError, ProviderUnavailable) as e:
+        return ChatAnswer("unavailable", question, f"The tool picker is not available: {e}",
+                          route="forecast")
+    ans = ChatAnswer("refused", question, "", route="forecast",
+                     model=f"{choice.provider}/{choice.model}", input_tokens=int(spent[0]),
+                     output_tokens=int(spent[1]), cost_usd=float(spent[2]),
+                     tool={"name": choice.tool, "arguments": choice.arguments, "path": choice.path,
+                           "repaired": repaired, "problems": problems, "resolved": resolved})
+    if problems:
+        ans.text = "I will not call a forecast tool I cannot check: " + " ".join(problems)
+        if "from_period" in resolved:
+            ans.text += (" Ask for future months as 'next month', 'next quarter' or 'next N "
+                         "months'; past months can be compared as 'forecast vs actual'.")
+        return ans
+    return run_tool(ans, fc, choice, resolved, notes, answer_provider)
+
+
+def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[str, Any],
+             notes: list[str], answer_provider: Any) -> ChatAnswer:
+    from agentic_reporting.forecast_source import refusal_reason
+    try:
+        table = call(fc, str(choice.tool), choice.arguments)
+    except (RuntimeError, ValueError) as e:
+        ans.status, ans.text = "unavailable", f"The forecast tool failed: {e}"
+        return ans
+    ans.forecast_meta = table["meta"]
+    ans.assumptions = assumptions(table["meta"], notes, resolved)
+    if table["status"] != "ok":
+        ans.text = f"No forecast for this. {refusal_reason(table).rstrip('.')}."
+        if table["status"] == "out_of_horizon":
+            from forecasting.contracts import HORIZON
+            ans.text += f" The store holds {HORIZON} months ahead of {table['meta']['trained_through']}."
+        return ans
+    result = table_result(table["columns"], table["rows"])
+    ans.status, ans.columns, ans.rows = "answered", result.columns, result.rows
+    if len(result.rows) == 1:
+        ans.text, ans.answer_mode = row_sentence(result.columns, result.rows[0]), "template"
+        return ans
+    write_answer(ans, result, answer_provider, resolved)
+    return ans
+
+
+def assumptions(meta: dict[str, Any], notes: list[str], resolved: dict[str, Any]) -> list[str]:
+    from agentic_reporting.render import forecast_line
+    out = ["the forecasts are units sold, internet and reseller orders together (the governed "
+           f"metric {UNIT_METRIC})",
+           f"model {meta['model_name']} version {meta['model_version']}, trained on actuals "
+           f"through {meta['trained_through']}",
+           "p10 and p90 are the low and high ends of an 80% range: the actual month should land "
+           "inside it about 8 times in 10 by design; p50 is the middle forecast. Ask 'How "
+           "accurate is the forecast?' for how often the range held in backtests", *notes]
+    if "series_id" not in resolved:
+        out.append("a territory has no forecast of its own: each category in it is shown, and "
+                   "the p10 and p90 of different categories do not add up")
+    if meta.get("source") == "backtest":
+        out.append("these past forecasts come from the backtest (made as if at each past "
+                   "month), not from forecasts published at the time")
+    return [*out, f"provenance: {forecast_line(meta)}"]
+
+
+# --- step 6: the answer, checked --------------------------------------------------------------
+
+HEDGE_ANY = ("forecast", "expected", "projected")
+HEDGE_NONE = ("will",)
+ANSWER_MAX_WORDS = 60
+ANSWER_MAX_TOKENS = 500
+
+
+def row_sentence(columns: list[str], row: list[Any]) -> str:
+    """One row, no model: "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, ..."."""
+    names = list(dict.fromkeys(str(v) for v in row if isinstance(v, str)))
+    nums = [f"{c.replace('_', ' ')} {_fmt(v)}" for c, v in zip(columns, row, strict=True)
+            if is_number(v)]
+    lead = "Forecast for " if "p50" in columns else ""
+    return f"{lead}{', '.join(names)}: {', '.join(nums)}."
+
+
+def hedge_problems(text: str, columns: list[str]) -> list[str]:
+    """Numbers about the future (a ``p50`` column) must sound like a forecast, never a fact."""
+    if "p50" not in columns:
+        return []
+    out = [] if any(has_word(text, w) for w in HEDGE_ANY) else [
+        "this is a forecast; use one of the words " + ", ".join(f"'{w}'" for w in HEDGE_ANY)]
+    return out + [f"this is a forecast; do not use the word '{w}'"
+                  for w in HEDGE_NONE if has_word(text, w)]
+
+
+def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
+                 resolved: dict[str, Any]) -> None:
+    """The model writes one or two sentences; numbers and hedge checked; one repair; else
+    one template line per row (first ten)."""
+    section = {"heading": "Answer", "max_words": ANSWER_MAX_WORDS,
+               "prompt": f"Answer this question from the forecast table: {ans.question}"}
+    query = {"columns": result.columns, "rows": result.rows, "facts": result.facts,
+             "truncated": result.truncated}
+    # Names come from the data and the tool's contract, never from the model: text cells,
+    # the resolved values, and column names (coverage_80_pct holds a digit that is no claim).
+    names = [v for r in result.rows for v in r if isinstance(v, str)] + [
+        v for k, v in resolved.items() if k in ("category", "territory", "series_id")]
+    names += [form for c in result.columns for form in (c, c.replace("_", " "))]
+    problems: list[str] | None = None
+    previous = None
+    for _ in range(2):
+        try:
+            resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+                                     schema=SectionDraft, messages=[{"role": "user", "content":
+                                     draft_message(section, query, problems, previous)}])
+        except (ValueError, ProviderUnavailable):
+            break
+        ans.input_tokens += resp.input_tokens
+        ans.output_tokens += resp.output_tokens
+        ans.cost_usd += resp.cost_usd
+        d = resp.parsed if isinstance(resp.parsed, SectionDraft) else None
+        if d is None:
+            break
+        chk = check_section(d.text, result.facts, result.dates_ok,
+                            [n.model_dump() for n in d.numbers_used],
+                            row_labels(result.columns, result.rows), names=names)
+        ans.check = chk.to_dict()
+        problems = chk.problems() + hedge_problems(d.text, result.columns)
+        if not problems:
+            ans.text, ans.answer_mode = d.text, "model"
+            return
+        previous = d.text
+    lines = [row_sentence(result.columns, r) for r in result.rows[:10]]
+    more = f" (and {len(result.rows) - 10} more rows in the table)" if len(result.rows) > 10 else ""
+    ans.text, ans.answer_mode = " ".join(lines) + more, "template"
+
+
+ANSWER_SYSTEM = """You answer a business question in one or two plain sentences, from a table
+that a forecast tool returned. The table is already checked.
+
+Rules, in order of importance:
+1. Use ONLY numbers that appear in the facts table. Never compute, add up, estimate or invent
+   a number. Copy each value as given.
+2. Cite every number you write in numbers_used, as {"value": <number>, "fact_key": "<key>"},
+   using the exact key from the facts table.
+3. A forecast is not a fact. Say "forecast", "expected" or "projected"; never "will".
+4. Months may be written only as they appear in the rows (YYYY-MM). Write no other number.
+5. No headings, no lists, no markdown. Stay within the word limit.
+
+Respond with ONLY a JSON object: {"text": "<answer>", "numbers_used": [{"value": <number>,
+"fact_key": "<key>"}, ...]}"""

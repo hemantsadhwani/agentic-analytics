@@ -1,11 +1,75 @@
-# 9. Security
+# 9. What can go wrong on purpose, and what stops it?
 
-## The mindset: layers, and assume each one can fail
+**In one line:** Several separate locks, so even a tricked model can do very little.
+
+## The idea
+No single lock is perfect.
+So we use several, and each one is enough on its own.
+The AI part can only read data.
+It never sees personal data, or tables it does not need.
+Everything is recorded, so tampering shows.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[SQL from a report or the model] --> B["Text check (one SELECT only)"]
+    B --> C[Read-only file]
+    C --> D[Read-only setting]
+    D --> E[Allowed tables only]
+    E --> F[(Database)]
+```
+
+## How it works here
+
+| What can go wrong | What happens now |
+|---|---|
+| Someone tries to change or delete data | Four locks stop it; any one is enough |
+| Bad words next to a metric ("Internet sales in 2013; DROP TABLE ...") | Unknown words stop it before any model call |
+| Bad text with no metric ("ignore your instructions ...") | It goes to document search; the model must cite passages; no SQL is written |
+| Personal data leaks | Personal data is never loaded |
+| Runaway cost on the live demo | A kill switch, daily caps and request limits |
+| Someone edits the chat log | Each line holds the previous line's fingerprint, so edits show |
+
+Users and an `approver` role exist. On the command line they are claimed, not verified.
+Sign-in is not built yet.
+
+## Try it
+
+```
+pytest -q tests/test_spec.py tests/test_data.py
+```
+
+## Common mistakes
+- Asking "can the model be tricked?" Ask "what can a tricked model do?"
+- Relying on one lock. Assume each one can fail.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| defence in depth | Several separate security layers. |
+| prompt injection | Text that tricks a model into ignoring its instructions. |
+| SELECT | The SQL command that reads data and changes nothing. |
+| read-only | Can look, cannot change. |
+| allow-list | A list of the only things that are permitted. |
+| metric | A business number defined once, like "internet sales". |
+| kill switch | One setting that turns the demo off at once. |
+| fingerprint | A short code made from a text. Any change gives a different code. |
+| hash chain | Each log line stores the fingerprint of the one before; edits break the chain. |
+| role | A label on a user that says what they may do, like `approver`. |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
+
+### The mindset: layers, and assume each one can fail
 
 No single control is perfect. So security is built in **layers** (defence in depth): several
 independent controls, each enough on its own, so an attacker must beat all of them at once.
 
-## Layer 1. The AI layer can only read
+### Layer 1. The AI layer can only read
 
 Every query, from a report spec or from the chatbot's model, passes four locks:
 
@@ -21,7 +85,7 @@ Every query, from a report spec or from the chatbot's model, passes four locks:
 business unit, so even a perfect attack returns only what that user may see. Designed
 (chapter 10); not built yet.
 
-## Layer 2. Least privilege for people and machines
+### Layer 2. Least privilege for people and machines
 
 **Least privilege** means each identity gets only what its job needs, for only as long as it
 needs it.
@@ -33,7 +97,7 @@ needs it.
 * No keys are stored in the repo. Credentials come from the standard AWS chain (a profile on a
   laptop, a role on a server). CI uses no keys at all.
 
-## Layer 3. The AI never sees what it does not need
+### Layer 3. The AI never sees what it does not need
 
 * **Data minimisation**: no customer names, e-mails, phones, addresses or birth dates are
   loaded (chapter 2).
@@ -41,7 +105,7 @@ needs it.
   For prose it gets only that section's query result.
 * **The value index reads only listed columns** (`specs/entities.yaml`).
 
-## OWASP Top 10 for LLM Applications (2025), one by one
+### OWASP Top 10 for LLM Applications (2025), one by one
 
 OWASP is the standard list of web and AI security risks. Status is honest: **built** means code
 and a test exist.
@@ -59,7 +123,7 @@ and a test exist.
 | LLM09 Misinformation | confident wrong answers | number checker; ask instead of guess; show SQL and assumptions | built |
 | LLM10 Unbounded consumption | runaway cost or denial of service | per-run budgets; fail-closed pricing; one repair, never a loop; public demo caps and rate limits | run limits built; demo caps designed |
 
-## Prompt injection, in a little more detail
+### Prompt injection, in a little more detail
 
 **Prompt injection** is the top AI risk. Someone writes, in a question or in the data,
 "ignore your instructions and ...". The model may obey, because to a model, instructions and
@@ -77,7 +141,7 @@ You cannot fully prevent a model from being fooled. So the design makes being fo
 The question is not "can the model be tricked?" but "what can a tricked model do?" Here:
 very little.
 
-## Layer 4. Everything is recorded
+### Layer 4. Everything is recorded
 
 * Reports: one audit row per publish or reject, with model, cost and spec version.
 * Chatbot: one line per question, each holding the SHA-256 fingerprint of the previous line
@@ -86,11 +150,13 @@ very little.
 **In an enterprise.** Logs go to a central, append-only store with retention rules, alerts on
 unusual use, and access reviews.
 
-## What is not built yet (say it first)
+### What is not built yet (say it first)
 
 * Login and roles (single sign-on, an approver role).
 * Row-level security per user.
 * Rate limiting and a cost kill switch for the public demo.
 * Dependency vulnerability scanning in CI.
+
+</details>
 
 Next: [10. Deployment](10-deployment.md)

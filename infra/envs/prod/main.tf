@@ -1,0 +1,64 @@
+# The prod environment: the SAME app module as dev, with prod settings (ADR-0026).
+#
+#   one commit --> chat zip + pipeline image, built ONCE --> dev (apply, smoke test)
+#              --> a person approves (GitHub environment "prod") --> prod (same zip, same image)
+#
+# What differs from dev, and only this:
+#   * names aref-prod-*, tag env = prod
+#   * force_destroy = false: destroy refuses non-empty buckets, Cognito deletion protection is on
+#     (destroy.yml first applies allow_destroy = true, after a typed confirmation and an approval)
+#   * no image build: no ECR repository, no CodeBuild. The pipeline Lambda runs the image dev
+#     built, pinned by digest (var.pipeline_image_uri), so prod runs bytes dev already ran.
+#   * the monthly pipeline schedule is ON; alarm e-mails go to var.alarm_email (if set)
+#   * no MLflow App: the pipeline keeps its run history in s3://<artifacts>/forecast/mlflow.db
+#
+# State: S3, key aref/prod/terraform.tfstate, its own lock. Bucket given at init:
+#   terraform -chdir=infra/envs/prod init -backend-config="bucket=aref-tfstate-<account>"
+terraform {
+  required_version = ">= 1.11" # use_lockfile: S3-native state locking, generally available in 1.11
+
+  backend "s3" {
+    key          = "aref/prod/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+
+  required_providers {
+    aws    = { source = "hashicorp/aws", version = "~> 5.70" }
+    random = { source = "hashicorp/random", version = "~> 3.6" }
+  }
+}
+
+provider "aws" {
+  region  = var.region
+  profile = var.aws_profile == "" ? null : var.aws_profile # "" in CI: OIDC credentials from the environment
+  default_tags {
+    tags = {
+      project    = "agentic-ref"
+      env        = "prod"
+      managed_by = "terraform"
+    }
+  }
+}
+
+module "app" {
+  source          = "../../modules/app"
+  name            = "aref-prod"
+  chat_lambda_zip = abspath("${path.module}/../../build/chat_lambda.zip") # the zip dev ran
+  site_dir        = abspath("${path.module}/../../site")
+  force_destroy   = var.allow_destroy # false: prod data is not deleted by accident
+  api_enabled     = var.api_enabled
+  auth_enabled    = true
+
+  google_client_id     = var.google_client_id # "Continue with Google" (ADR-0028)
+  google_client_secret = var.google_client_secret
+
+  pipeline_build_enabled    = false
+  pipeline_image_uri        = var.pipeline_image_uri
+  pipeline_schedule_enabled = var.pipeline_schedule_enabled
+  alarm_email               = var.alarm_email
+
+  permissions_boundary = "aref-workload-boundary"
+  log_retention_days   = 30
+}

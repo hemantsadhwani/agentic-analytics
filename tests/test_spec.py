@@ -73,3 +73,9 @@ def test_unknown_key_and_duplicate_ids_refused(tmp_path):
                              "  - {id: a, heading: B, sql: SELECT 2, prompt: p}\n")
     with pytest.raises(ValidationError, match="duplicate"):
         load_spec(dupes)
+
+
+def test_a_section_without_sql_or_source_is_refused_naming_it(tmp_path):
+    p = _write(tmp_path, "title: t\nsections:\n  - {id: lonely, heading: A, prompt: p}\n")
+    with pytest.raises(ValidationError, match="section lonely: give exactly one of sql or source"):
+        load_spec(p)

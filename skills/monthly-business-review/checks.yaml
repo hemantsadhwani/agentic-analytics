@@ -1,0 +1,25 @@
+# Extra rules for this report, checked after the number checker (ADR-0017).
+# A skill can only ADD rules. It cannot switch off or loosen the number checker: there is
+# no key for that, and an unknown key is an error.
+#
+# Every section in report.yaml is listed here. An empty entry ({}) means "no extra rules",
+# written down so that leaving a section unchecked is a visible decision.
+#
+#   forbidden_words  whole words (any case) that must not appear in any section
+#   required_facts   columns the prose must cite at least once (a checked number from that column)
+#   hedge            words for forecast prose: at least one of any_of, none of none_of
+all_sections:
+  forbidden_words: [guarantee, guaranteed]
+sections:
+  headline:
+    required_facts: [sales, margin_pct]
+  decisions: {}
+  trend: {}
+  territories: {}
+  categories: {}
+  top_models: {}
+  demand_outlook:
+    required_facts: [p50]
+    hedge:
+      any_of: [forecast, expected, projected]
+      none_of: [will]

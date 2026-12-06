@@ -18,6 +18,7 @@ from agentic_reporting import audit  # noqa: E402
 from agentic_reporting.providers.fake import payload_from, prose  # noqa: E402
 from agentic_reporting.providers.ollama_provider import OllamaProvider  # noqa: E402
 from agentic_reporting.run import main  # noqa: E402
+from agentic_reporting.store import open_store  # noqa: E402
 from conftest import OPS_SPEC  # noqa: E402
 
 
@@ -48,12 +49,13 @@ def test_ollama_run_attempts_no_other_connection(tmp_path, ops_db, monkeypatch, 
 
     assert main(["--spec", str(OPS_SPEC), "--db", str(ops_db), "--thread", "p1", *cp]) == 0
     assert "PAUSED thread=p1" in capsys.readouterr().out
-    assert main(["--resume", "--thread", "p1", "--decision", "approve", *cp]) == 0
+    assert main(["--resume", "--thread", "p1", "--decision", "approve", "--role", "approver",
+                 *cp]) == 0
     assert "PUBLISHED " in capsys.readouterr().out
 
     assert attempts == []                                # nothing tried the network
     assert chats == ["qwen2.5:7b-instruct"] * 4          # one local call per section
-    [row] = audit.recent(tmp_path / "cp.sqlite")
+    [row] = audit.recent(open_store(f"sqlite:///{tmp_path / 'state.sqlite'}"))
     assert (row["provider"], row["model"], row["usd"], row["unverified"]) == \
         ("ollama", "qwen2.5:7b-instruct", 0.0, 0)
 

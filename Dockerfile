@@ -11,9 +11,12 @@ WORKDIR /app
 # Dependencies first (better layer cache), then the code.
 COPY pyproject.toml README.md LICENSE ./
 COPY agentic_reporting ./agentic_reporting
+COPY forecasting ./forecasting
+COPY finetuning ./finetuning
 RUN pip install ".[llm]"
 
 COPY specs ./specs
+COPY skills ./skills
 COPY samples ./samples
 RUN python samples/make_sales_db.py && python samples/make_ops_db.py
 
@@ -24,7 +27,7 @@ RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin reporter \
 USER 10001
 
 ENV REPORT_CHECKPOINT_DB=/app/.agentic_reporting/checkpoints.sqlite \
-    REPORT_APPROVER=container-user
+    REPORT_USER=container-user
 
 ENTRYPOINT ["python", "-m", "agentic_reporting.run"]
 CMD ["--help"]

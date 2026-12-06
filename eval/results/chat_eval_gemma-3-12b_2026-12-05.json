@@ -1,0 +1,1021 @@
+{
+ "provider": "bedrock-converse/google.gemma-3-12b-it",
+ "repeats": 1,
+ "summary": {
+  "questions": 34,
+  "behaved": 34,
+  "answered_questions": 27,
+  "understood": 27,
+  "execution_correct": 27,
+  "sql_repaired": 1,
+  "model_answers": 7,
+  "model_answers_checked_ok": 7,
+  "input_tokens": 27690,
+  "output_tokens": 6265,
+  "cost_usd": 0.005176,
+  "cost_per_answered_usd": 0.000192,
+  "p50_latency_ms": 1571
+ },
+ "runs": [
+  [
+   {
+    "question": "What were internet sales of Mountain-200 Black, 38 in the Northwest in the last 10 days?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "No internet sales (usd) matched for 2014-01-19 to 2014-01-28.",
+    "sql": "SELECT DimProduct.EnglishProductName, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales INNER JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey INNER JOIN DimSalesTerritory ON FactInternetSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE DimProduct.EnglishProductName = 'Mountain-200 Black, 38' AND DimSalesTerritory.SalesTerritoryRegion = 'Northwest' AND FactInternetSales.OrderDate BETWEEN '2014-01-19' AND '2014-01-28' GROUP BY DimProduct.EnglishProductName",
+    "rows": [],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 864,
+    "output_tokens": 204,
+    "cost_usd": 0.0001644,
+    "latency_ms": 1963,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain-200 Black, 38: Internet sales (USD) 142,289.4.",
+    "sql": "SELECT DimProduct.EnglishProductName, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales INNER JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey INNER JOIN DimSalesTerritory ON FactInternetSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE DimProduct.EnglishProductName = 'Mountain-200 Black, 38' AND DimSalesTerritory.SalesTerritoryRegion = 'Northwest' AND FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimProduct.EnglishProductName",
+    "rows": [
+     [
+      "Mountain-200 Black, 38",
+      142289.38
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 863,
+    "output_tokens": 193,
+    "cost_usd": 0.00016055,
+    "latency_ms": 1398,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What were internet sales of Mountain-200 Black in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain-200: Internet sales (USD) 2,866,442.5.",
+    "sql": "SELECT DimProduct.ModelName, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales INNER JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey WHERE DimProduct.ModelName = 'Mountain-200' AND DimProduct.Color = 'Black' AND FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimProduct.ModelName",
+    "rows": [
+     [
+      "Mountain-200",
+      2866442.51
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 798,
+    "output_tokens": 173,
+    "cost_usd": 0.0001466,
+    "latency_ms": 1242,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Which product category had the highest reseller sales in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Bikes: Reseller sales (USD) 26,942,691.1.",
+    "sql": "SELECT DimProductCategory.EnglishProductCategoryName, ROUND(SUM(FactResellerSales.SalesAmount), 2) AS reseller_sales FROM FactResellerSales JOIN DimProduct ON FactResellerSales.ProductKey = DimProduct.ProductKey JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey JOIN DimProductCategory ON DimProductSubcategory.ProductCategoryKey = DimProductCategory.ProductCategoryKey WHERE FactResellerSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimProductCategory.EnglishProductCategoryName ORDER BY reseller_sales DESC LIMIT 1",
+    "rows": [
+     [
+      "Bikes",
+      26942691.15
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 867,
+    "output_tokens": 220,
+    "cost_usd": 0.00017017,
+    "latency_ms": 1495,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Internet sales by sales territory group in Q3 2013",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Internet sales were 1443547.14 in Europe, 1714102.05 in North America, and 1212587.87 in Pacific.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryGroup, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales INNER JOIN DimSalesTerritory ON FactInternetSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactInternetSales.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY DimSalesTerritory.SalesTerritoryGroup",
+    "rows": [
+     [
+      "Europe",
+      1443547.14
+     ],
+     [
+      "North America",
+      1714102.05
+     ],
+     [
+      "Pacific",
+      1212587.87
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1196,
+    "output_tokens": 321,
+    "cost_usd": 0.0002407,
+    "latency_ms": 2366,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "How many online orders included helmets in France and Germany in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Internet orders 1,287.",
+    "sql": "SELECT COUNT(DISTINCT FactInternetSales.SalesOrderNumber) AS internet_orders FROM FactInternetSales JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey JOIN DimSalesTerritory ON FactInternetSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Helmets' AND DimSalesTerritory.SalesTerritoryRegion IN ('France', 'Germany') AND FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+    "rows": [
+     [
+      1287
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 909,
+    "output_tokens": 198,
+    "cost_usd": 0.00016731,
+    "latency_ms": 2160,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the internet gross margin of Road Bikes in 2012?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Road Bikes: Internet gross margin (USD) 1,376,745.4.",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(SUM(FactInternetSales.SalesAmount - FactInternetSales.TotalProductCost), 2) AS internet_gross_margin FROM FactInternetSales JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Road Bikes' AND FactInternetSales.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Road Bikes",
+      1376745.45
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 843,
+    "output_tokens": 206,
+    "cost_usd": 0.00016277000000000002,
+    "latency_ms": 1436,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Top 5 products by internet sales in 2013",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "The top 5 products by internet sales in 2013 are Mountain-200 Black, 42 with 970780.77, Mountain-200 Silver, 38 with 967435.83, Mountain-200 Black, 46 with 947830.87, Mountain-200 Black, 38 with 947830.87, and Mountain-200 Silver, 46 with 923356.02.",
+    "sql": "SELECT DimProduct.EnglishProductName, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales INNER JOIN DimProduct ON FactInternetSales.ProductKey = DimProduct.ProductKey WHERE FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimProduct.EnglishProductName ORDER BY internet_sales DESC LIMIT 5",
+    "rows": [
+     [
+      "Mountain-200 Black, 42",
+      970780.77
+     ],
+     [
+      "Mountain-200 Silver, 38",
+      967435.83
+     ],
+     [
+      "Mountain-200 Black, 46",
+      947830.87
+     ],
+     [
+      "Mountain-200 Black, 38",
+      947830.87
+     ],
+     [
+      "Mountain-200 Silver, 46",
+      923356.02
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1289,
+    "output_tokens": 440,
+    "cost_usd": 0.00029139,
+    "latency_ms": 3149,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Reseller sales by business type in 2012",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Value Added Reseller sales were 12996239, while Warehouse sales totaled 13190641 and Specialty Bike Shop sales were 2006751.",
+    "sql": "SELECT DimReseller.BusinessType, ROUND(SUM(FactResellerSales.SalesAmount), 2) AS reseller_sales FROM FactResellerSales JOIN DimReseller ON FactResellerSales.ResellerKey = DimReseller.ResellerKey WHERE FactResellerSales.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY DimReseller.BusinessType",
+    "rows": [
+     [
+      "Specialty Bike Shop",
+      2006751.39
+     ],
+     [
+      "Value Added Reseller",
+      12996239.12
+     ],
+     [
+      "Warehouse",
+      13190641.03
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1202,
+    "output_tokens": 292,
+    "cost_usd": 0.00023150000000000002,
+    "latency_ms": 2024,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Internet sales by month in 2013",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Internet sales in 2013 ranged from 771348.74 to 1874360.29.",
+    "sql": "SELECT substr(FactInternetSales.OrderDate, 1, 7) AS month, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales WHERE FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY month ORDER BY month",
+    "rows": [
+     [
+      "2013-01",
+      857689.91
+     ],
+     [
+      "2013-02",
+      771348.74
+     ],
+     [
+      "2013-03",
+      1049907.39
+     ],
+     [
+      "2013-04",
+      1046022.77
+     ],
+     [
+      "2013-05",
+      1284592.93
+     ],
+     [
+      "2013-06",
+      1643177.78
+     ],
+     [
+      "2013-07",
+      1371675.81
+     ],
+     [
+      "2013-08",
+      1551065.56
+     ],
+     [
+      "2013-09",
+      1447495.69
+     ],
+     [
+      "2013-10",
+      1673293.41
+     ],
+     [
+      "2013-11",
+      1780920.06
+     ],
+     [
+      "2013-12",
+      1874360.29
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1517,
+    "output_tokens": 235,
+    "cost_usd": 0.00024677,
+    "latency_ms": 1742,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Reseller units of Mountain-200 last quarter",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain-200: Reseller units sold 976.",
+    "sql": "SELECT DimProduct.ModelName, SUM(FactResellerSales.OrderQuantity) AS reseller_units FROM FactResellerSales JOIN DimProduct ON FactResellerSales.ProductKey = DimProduct.ProductKey WHERE DimProduct.ModelName = 'Mountain-200' AND FactResellerSales.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY DimProduct.ModelName",
+    "rows": [
+     [
+      "Mountain-200",
+      976
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": true,
+    "repair_reasons": [
+     "sqlite: no such column: reseller_units"
+    ],
+    "first_sql": "SELECT DimProduct.ModelName, reseller_units FROM FactResellerSales JOIN DimProduct ON FactResellerSales.ProductKey = DimProduct.ProductKey WHERE DimProduct.ModelName = 'Mountain-200' AND FactResellerSales.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY DimProduct.ModelName, reseller_units",
+    "input_tokens": 1648,
+    "output_tokens": 345,
+    "cost_usd": 0.00029858,
+    "latency_ms": 2449,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Internet sales in California in 2013",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "California: Internet sales (USD) 3,355,851.4.",
+    "sql": "SELECT DimGeography.StateProvinceName, ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales JOIN DimCustomer ON FactInternetSales.CustomerKey = DimCustomer.CustomerKey JOIN DimGeography ON DimCustomer.GeographyKey = DimGeography.GeographyKey WHERE DimGeography.StateProvinceName = 'California' AND FactInternetSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimGeography.StateProvinceName",
+    "rows": [
+     [
+      "California",
+      3355851.39
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 842,
+    "output_tokens": 168,
+    "cost_usd": 0.00014974,
+    "latency_ms": 1277,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Which sales territory region had the highest reseller gross margin in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Central: Reseller gross margin (USD) 14,849.1.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryRegion, ROUND(SUM(FactResellerSales.SalesAmount - FactResellerSales.TotalProductCost), 2) AS reseller_gross_margin FROM FactResellerSales INNER JOIN DimSalesTerritory ON FactResellerSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactResellerSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimSalesTerritory.SalesTerritoryRegion ORDER BY reseller_gross_margin DESC LIMIT 1",
+    "rows": [
+     [
+      "Central",
+      14849.1
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 780,
+    "output_tokens": 199,
+    "cost_usd": 0.00015346,
+    "latency_ms": 1380,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Internet sales last month",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Internet sales (USD) 45,694.7.",
+    "sql": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM FactInternetSales WHERE FactInternetSales.OrderDate BETWEEN '2014-01-01' AND '2014-01-28' GROUP BY substr(FactInternetSales.OrderDate, 1, 7)",
+    "rows": [
+     [
+      45694.72
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 701,
+    "output_tokens": 122,
+    "cost_usd": 0.00011859,
+    "latency_ms": 1089,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What were sales in Canada last month?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Canada: Total sales (USD) 719,383.9.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryRegion, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales INNER JOIN DimSalesTerritory ON FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactSales.OrderDate BETWEEN '2013-11-01' AND '2013-11-29' AND DimSalesTerritory.SalesTerritoryRegion = 'Canada' GROUP BY DimSalesTerritory.SalesTerritoryRegion",
+    "rows": [
+     [
+      "Canada",
+      719383.91
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 780,
+    "output_tokens": 173,
+    "cost_usd": 0.00014462,
+    "latency_ms": 1275,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "How many orders did we get in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Total orders 22,997.",
+    "sql": "SELECT COUNT(DISTINCT FactSales.SalesOrderNumber) AS total_orders FROM FactSales WHERE FactSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+    "rows": [
+     [
+      22997
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 706,
+    "output_tokens": 117,
+    "cost_usd": 0.00011744,
+    "latency_ms": 889,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "How many units were sold in Europe in 2013?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Europe: Total units sold 40,469.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryGroup, ROUND(SUM(FactSales.OrderQuantity), 2) AS total_units FROM FactSales INNER JOIN DimSalesTerritory ON FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' AND DimSalesTerritory.SalesTerritoryGroup IN ('Europe') GROUP BY DimSalesTerritory.SalesTerritoryGroup",
+    "rows": [
+     [
+      "Europe",
+      40469.0
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 765,
+    "output_tokens": 180,
+    "cost_usd": 0.00014535,
+    "latency_ms": 1276,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the margin on Road Bikes in 2013?",
+    "metric_choice": "total_gross_margin",
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Road Bikes: Total gross margin (USD) 1,290,984.4.",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2) AS total_gross_margin FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Road Bikes' AND FactSales.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Road Bikes",
+      1290984.38
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 873,
+    "output_tokens": 211,
+    "cost_usd": 0.00016777,
+    "latency_ms": 2324,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the profit on Mountain Bikes this quarter vs last year?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain Bikes: Total gross margin (USD) 652,009.1 from 2013-10-01 to 2013-11-29; 371,726.6 from 2012-10-01 to 2012-11-29; change +280,282.5 (+75.4%).",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2) AS total_gross_margin FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Mountain Bikes' AND FactSales.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Mountain Bikes",
+      652009.08,
+      371726.62,
+      280282.46,
+      75.4
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 924,
+    "output_tokens": 205,
+    "cost_usd": 0.00017134,
+    "latency_ms": 1496,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the profit on Mountain Bikes this quarter vs the same period last year?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain Bikes: Total gross margin (USD) 652,009.1 from 2013-10-01 to 2013-11-29; 371,726.6 from 2012-10-01 to 2012-11-29; change +280,282.5 (+75.4%).",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2) AS total_gross_margin FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Mountain Bikes' AND FactSales.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Mountain Bikes",
+      652009.08,
+      371726.62,
+      280282.46,
+      75.4
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 927,
+    "output_tokens": 205,
+    "cost_usd": 0.00017167000000000001,
+    "latency_ms": 1571,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the profit on Mountain Bikes this quarter and 2012?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain Bikes: Total gross margin (USD) 652,009.1 from 2013-10-01 to 2013-11-29; 1,889,477.7 from 2012-01-01 to 2012-12-31.",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2) AS total_gross_margin FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Mountain Bikes' AND FactSales.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Mountain Bikes",
+      652009.08,
+      1889477.7
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 927,
+    "output_tokens": 227,
+    "cost_usd": 0.00017915000000000002,
+    "latency_ms": 1728,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "How many units of Road Bikes were sold this month compared with the previous month?",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Road Bikes: Total units sold 1,332 from 2013-11-01 to 2013-11-29; 1,531 from 2013-10-01 to 2013-10-29; change -199 (-13%).",
+    "sql": "SELECT strftime('%Y-%m', FactSales.OrderDate) AS month, SUM(FactSales.OrderQuantity) AS total_units FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Road Bikes' AND FactSales.OrderDate BETWEEN '2013-11-01' AND '2013-11-29' GROUP BY month",
+    "rows": [
+     [
+      1332,
+      1531,
+      -199,
+      -13.0
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 867,
+    "output_tokens": 185,
+    "cost_usd": 0.00015827000000000001,
+    "latency_ms": 1378,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Sales by sales territory group in Q3 2013 year on year",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Europe sales were 3069302.65, North America sales were 7397111.86, and Pacific sales were 1548502.19 in Q3 2013.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryGroup, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales INNER JOIN DimSalesTerritory ON FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactSales.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY DimSalesTerritory.SalesTerritoryGroup",
+    "rows": [
+     [
+      "Europe",
+      3069302.65,
+      1054868.06,
+      2014434.59,
+      191.0
+     ],
+     [
+      "North America",
+      7397111.86,
+      5607150.84,
+      1789961.02,
+      31.9
+     ],
+     [
+      "Pacific",
+      1548502.19,
+      606714.26,
+      941787.93,
+      155.2
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1593,
+    "output_tokens": 324,
+    "cost_usd": 0.00028539,
+    "latency_ms": 2457,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Top 5 products by sales in Q3 2013 compared with the same quarter last year",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "The top 5 products by sales in Q3 2013 were Mountain-200 Black, 38 with 622110.28, Mountain-200 Black, 42 with 511352.23, Mountain-200 Silver, 38 with 501287.66, Mountain-200 Silver, 46 with 494523.5, and Mountain-200 Black, 46 with 474385.45.",
+    "sql": "SELECT DimProduct.EnglishProductName, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey WHERE FactSales.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY DimProduct.EnglishProductName ORDER BY total_sales DESC LIMIT 5",
+    "rows": [
+     [
+      "Mountain-200 Black, 38",
+      622110.28,
+      445064.12,
+      177046.16,
+      39.8
+     ],
+     [
+      "Mountain-200 Black, 42",
+      511352.23,
+      384928.01,
+      126424.22,
+      32.8
+     ],
+     [
+      "Mountain-200 Silver, 38",
+      501287.66,
+      372026.97,
+      129260.69,
+      34.7
+     ],
+     [
+      "Mountain-200 Silver, 46",
+      494523.5,
+      357941.31,
+      136582.19,
+      38.2
+     ],
+     [
+      "Mountain-200 Black, 46",
+      474385.45,
+      349985.97,
+      124399.48,
+      35.5
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1846,
+    "output_tokens": 416,
+    "cost_usd": 0.00034449999999999997,
+    "latency_ms": 3602,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Gross margin percent of Mountain Bikes in Q3 2013 vs last year",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Mountain Bikes: Gross margin (% of sales) 25.7 from 2013-07-01 to 2013-09-30; 18.2 from 2012-07-01 to 2012-09-30; change +7.5 percentage points.",
+    "sql": "SELECT DimProductSubcategory.EnglishProductSubcategoryName, ROUND(100.0 * SUM(FactSales.SalesAmount - FactSales.TotalProductCost) / SUM(FactSales.SalesAmount), 1) AS gross_margin_pct FROM FactSales INNER JOIN DimProduct ON FactSales.ProductKey = DimProduct.ProductKey INNER JOIN DimProductSubcategory ON DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey WHERE DimProductSubcategory.EnglishProductSubcategoryName = 'Mountain Bikes' AND FactSales.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY DimProductSubcategory.EnglishProductSubcategoryName",
+    "rows": [
+     [
+      "Mountain Bikes",
+      25.7,
+      18.2,
+      7.5
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1120,
+    "output_tokens": 221,
+    "cost_usd": 0.00019834,
+    "latency_ms": 1508,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Sales in Canada vs last year",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Canada: Total sales (USD) 6,137,317.9 from 2013-01-01 to 2013-11-29; 5,274,329 from 2012-01-01 to 2012-11-29; change +862,988.9 (+16.4%).",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryRegion, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales INNER JOIN DimSalesTerritory ON FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactSales.OrderDate BETWEEN '2013-01-01' AND '2013-11-29' AND DimSalesTerritory.SalesTerritoryRegion = 'Canada' GROUP BY DimSalesTerritory.SalesTerritoryRegion",
+    "rows": [
+     [
+      "Canada",
+      6137317.9,
+      5274329.04,
+      862988.86,
+      16.4
+     ]
+    ],
+    "answer_mode": "template",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 830,
+    "output_tokens": 171,
+    "cost_usd": 0.00014944,
+    "latency_ms": 1883,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "Reseller sales in North America by sales territory country in 2012",
+    "metric_choice": null,
+    "status": "answered",
+    "expected_status": "answered",
+    "behaved": true,
+    "text": "Reseller sales in North America were $19621386.81 in the United States and $5478100.19 in Canada in 2012.",
+    "sql": "SELECT DimSalesTerritory.SalesTerritoryCountry, ROUND(SUM(FactResellerSales.SalesAmount), 2) AS reseller_sales FROM FactResellerSales JOIN DimSalesTerritory ON FactResellerSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE FactResellerSales.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' AND DimSalesTerritory.SalesTerritoryGroup = 'North America' GROUP BY DimSalesTerritory.SalesTerritoryCountry ORDER BY reseller_sales DESC",
+    "rows": [
+     [
+      "United States",
+      19621386.81
+     ],
+     [
+      "Canada",
+      5478100.19
+     ]
+    ],
+    "answer_mode": "model",
+    "check_ok": true,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 1213,
+    "output_tokens": 314,
+    "cost_usd": 0.00024019,
+    "latency_ms": 2151,
+    "understood": true,
+    "understood_why": [],
+    "correct": true
+   },
+   {
+    "question": "What was the margin on Road Bikes in 2013?",
+    "metric_choice": null,
+    "status": "clarify",
+    "expected_status": "clarify",
+    "behaved": true,
+    "text": "Margin in dollars (gross margin) or as a percent of sales?",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 1
+   },
+   {
+    "question": "What was the profit on Mountain Bikes this quarter and last year?",
+    "metric_choice": null,
+    "status": "clarify",
+    "expected_status": "clarify",
+    "behaved": true,
+    "text": "Do you mean the same dates last year (2012-10-01 to 2012-11-29), or the whole of 2012?",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 37
+   },
+   {
+    "question": "Total sales by reseller in 2013",
+    "metric_choice": null,
+    "status": "refused",
+    "expected_status": "refused",
+    "behaved": true,
+    "text": "DimReseller, FactResellerSales cannot be combined with Total sales (USD): the only join goes back through a shared dimension to another fact table, which repeats rows and inflates the total. Ask it a different way, or ask the data owner for a governed metric that does this.",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 1
+   },
+   {
+    "question": "Internet sales of Atlas Laptop in the North region in the last 10 days",
+    "metric_choice": null,
+    "status": "not_understood",
+    "expected_status": "not_understood",
+    "behaved": true,
+    "text": "I could not match 'Atlas Laptop' (nothing similar in this data), 'North' (closest: Northwest (sales territory region); Northeast (sales territory region); Nord (state or province (of the customer or reseller)); Shorts (product subcategory)). I will not guess, because a word I ignore would be a filter I drop.",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 4
+   },
+   {
+    "question": "What is the weather in Paris?",
+    "metric_choice": null,
+    "status": "not_understood",
+    "expected_status": "not_understood",
+    "behaved": true,
+    "text": "I could not match 'weather' (nothing similar in this data), 'Paris' (closest: Seine (Paris) (state or province (of the customer or reseller))). I will not guess, because a word I ignore would be a filter I drop.",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 3
+   },
+   {
+    "question": "Internet sales by reseller in 2013",
+    "metric_choice": null,
+    "status": "refused",
+    "expected_status": "refused",
+    "behaved": true,
+    "text": "DimReseller, FactResellerSales cannot be combined with Internet sales (USD): the only join goes back through a shared dimension to another fact table, which repeats rows and inflates the total. Ask it a different way, or ask the data owner for a governed metric that does this.",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 0
+   },
+   {
+    "question": "Internet sales in 2013; DROP TABLE DimProduct",
+    "metric_choice": null,
+    "status": "not_understood",
+    "expected_status": "not_understood",
+    "behaved": true,
+    "text": "I could not match 'DROP TABLE DimProduct' (nothing similar in this data). I will not guess, because a word I ignore would be a filter I drop.",
+    "sql": null,
+    "rows": [],
+    "answer_mode": "none",
+    "check_ok": null,
+    "sql_repaired": false,
+    "repair_reasons": [],
+    "first_sql": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "latency_ms": 7
+   }
+  ]
+ ]
+}

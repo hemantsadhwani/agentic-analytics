@@ -4,15 +4,23 @@ name: ci
 #
 #   test (3.12, 3.13) ── pytest over the whole pipeline, private-mode test included,
 #                         Langfuse tracing tested against the real SDK (in-memory exporter)
-#   eval               ── golden reports: every section present, 0 unverified, fabrication caught;
+#   eval               ── golden reports (one with a forecast section over the fixture store) and
+#                         every report skill's golden (skills/*/golden.json, on AdventureWorks): every
+#                         section present, 0 unverified, fabrication caught, skill checks pass;
 #                         golden schema questions: linking + execution accuracy, unsafe SQL refused
 #   chat-eval          ── golden chatbot questions on AdventureWorks (downloaded, sha256-pinned):
-#                         ask-back, refusals, understanding, execution, dropped-filter control
+#                         ask-back, refusals, understanding, execution, dropped-filter control;
+#                         forecast questions over the fixture store: tool, arguments, numbers,
+#                         four faulty-picker controls and a fabricating writer
 #   ontology           ── the ontology layer (optional extra): ontology/*.ttl match the specs, SHACL
 #                         conforms, every shape's mutation is caught, SPARQL = SQL on AdventureWorks
 #   graphdb            ── Neo4j 5 as a service container: the graph loads idempotently, equals the RDF
 #                         graph (mutations caught), Cypher = SQL, governed text-to-Cypher (offline writer)
+#   stores             ── Postgres + pgvector and Redis as service containers: the state-store contract
+#                         and the rate limiter against real servers (ADR-0020)
 #   lint               ── ruff
+#   infra              ── Terraform: format, validate bootstrap/dev/prod (no backend, no AWS), and the
+#                         app module's tests on a mock AWS provider (dev unchanged, prod runs dev's image)
 #   docker             ── the image builds (not pushed)
 #   k8s                ── the manifests render
 
@@ -48,8 +56,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       # [observe] = the Langfuse SDK, so tests/test_tracing.py runs (spans go to an
-      # in-memory exporter; no keys, no server, no network).
-      - run: pip install -e ".[dev,observe]"
+      # in-memory exporter; no keys, no server, no network). [forecast] = pandas and the model
+      # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
+      # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
+      - run: pip install -e ".[dev,observe,forecast,mcp]"
       - run: make samples PY=python
       - run: pytest -q
 
@@ -62,7 +72,14 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev]"
+      # The monthly review skill's golden runs on AdventureWorks (downloaded, sha256-pinned, cached).
+      - uses: actions/cache@v4
+        with:
+          path: samples/.cache
+          key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
+      # [mcp]: the forecast goldens read the fixture forecast store over in-process MCP.
+      - run: pip install -e ".[dev,mcp]"
+      - run: python samples/load_adventureworks.py
       - run: python -m eval.report_eval --fake
       - run: python -m eval.schema_linking_eval --fake
 
@@ -81,15 +98,18 @@ jobs:
         with:
           path: samples/.cache
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
-      - run: pip install -e ".[dev]"
+      # [mcp]: forecast questions read the fixture forecast store over in-process MCP (ADR-0018).
+      - run: pip install -e ".[dev,mcp]"
       - run: python samples/load_adventureworks.py
       - run: python -m eval.chat_eval --fake
       - run: python -m eval.rag_eval --fake
-      - name: AdventureWorks monthly report builds offline, every number traced
+      - run: python -m eval.forecast_chat_eval
+      - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
-          python -m agentic_reporting.run --spec specs/aw_monthly.yaml --provider fake --no-gate             --out /tmp/aw --checkpoint-db /tmp/aw/cp.sqlite | tee /tmp/aw.log
+          python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \
+            --out /tmp/aw --checkpoint-db /tmp/aw/cp.sqlite | tee /tmp/aw.log
           grep -q "0 unverified" /tmp/aw.log
-          test -f /tmp/aw/aw_monthly/*.html
+          test -f /tmp/aw/reports/monthly-business-review/*.html
 
   # The ontology layer (ADR-0007). It needs the optional [ontology] extra (rdflib, pyshacl), so it
   # has its own job; the test job above installs only [dev] and skips tests/test_ontology.py.
@@ -166,6 +186,43 @@ jobs:
       - name: text-to-Cypher golden questions (offline writer) and its negative controls
         run: python -m eval.cypher_eval --fake
 
+  # The state stores (ADR-0019, ADR-0020) against real servers. The test job above runs the same
+  # contract on memory, SQLite and DynamoDB (moto), and skips Postgres and real Redis because it
+  # has no TEST_POSTGRES_URL / TEST_REDIS_URL. Here both run as service containers on the runner
+  # only; the Postgres password is made per run, so none is stored in the repo.
+  stores:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: state_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d state_test" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TEST_POSTGRES_URL: postgresql://ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/state_test
+      TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev,postgres,redis]"
+      - run: pytest -q -rs tests/test_store_contract.py tests/test_ratelimit.py tests/test_blobs.py tests/test_identity.py
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -176,6 +233,24 @@ jobs:
       # Pinned so a new ruff release cannot break an unchanged tree.
       - run: pip install 'ruff==0.16.9'
       - run: ruff check .
+
+  # Offline: no state, no credentials. The deploys themselves are deploy.yml (ADR-0026).
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive infra
+      - name: validate bootstrap, dev and prod (init without a backend)
+        run: |
+          for d in infra/bootstrap infra/envs/dev infra/envs/prod; do
+            terraform -chdir=$d init -backend=false -input=false && terraform -chdir=$d validate || exit 1
+          done
+      - name: the app module's tests (mock AWS provider)
+        run: terraform -chdir=infra/modules/app init -backend=false -input=false && terraform -chdir=infra/modules/app test
 
   docker:
     runs-on: ubuntu-latest

@@ -148,6 +148,11 @@ class Demo:
         self.metrics = {d["name"] for _, d in self.graph.nodes(data=True) if d.get("kind") == "metric"}
         self.label = f"{getattr(self.sql_p, 'name', '?')}/{getattr(self.sql_p, 'model', '?')}"
 
+    def current_forecasts(self) -> Any:
+        """The forecast route's settings for this request. None here: the public demo has no
+        forecast store, so forecast questions answer "not set up". ``cloud_api`` overrides it."""
+        return None
+
     def health(self) -> tuple[int, dict[str, Any]]:
         try:
             b = self.budget.status()
@@ -174,7 +179,8 @@ class Demo:
                          "It resets at midnight UTC.", "today": self.budget.status()}
         from agentic_reporting.chat import ask
         t0 = time.perf_counter()
-        a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs)
+        a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
+                forecasts=self.current_forecasts())
         try:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
@@ -210,7 +216,12 @@ _DEMO: Demo | None = None
 
 
 def _cold_start() -> Demo:
-    """Copy the read-only package files to /tmp (SQLite and the index write small files)."""
+    return Demo(*lambda_setup())
+
+
+def lambda_setup() -> tuple[Path, str, str, Any, bool, Path]:
+    """Copy the read-only package files to /tmp (SQLite and the index write small files).
+    Returns ``Demo``'s arguments: db, provider, embedder, budget, enabled, workdir."""
     tmp = Path(os.environ.get("DEMO_WORKDIR", "/tmp/demo"))
     tmp.mkdir(parents=True, exist_ok=True)
     src_db = ROOT / "samples" / "adventureworks.sqlite"
@@ -225,26 +236,45 @@ def _cold_start() -> Demo:
     table = os.environ.get("BUDGET_TABLE")
     calls, usd = int(os.environ.get("DAILY_CALL_CAP", "300")), float(os.environ.get("DAILY_USD_CAP", "1.0"))
     budget = DynamoBudget(table, calls, usd) if table else MemoryBudget(calls, usd)
-    return Demo(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
-                enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true", workdir=tmp)
+    return (db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
+            os.environ.get("DEMO_ENABLED", "false").lower() == "true", tmp)
+
+
+def _app() -> Demo:
+    global _DEMO
+    if _DEMO is None:
+        _DEMO = _cold_start()
+    return _DEMO
 
 
 def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """API Gateway HTTP API (payload 2.0)."""
-    global _DEMO
+    return route(event, _app)
+
+
+def origin_refused(event: dict[str, Any]) -> dict[str, Any] | None:
+    """A 403 response if the CloudFront secret header is wrong, else None. Only CloudFront
+    knows the secret: calling API Gateway directly would skip the page's limits."""
     secret = os.environ.get("ORIGIN_SECRET")
-    if secret:   # only CloudFront knows it: calling API Gateway directly skips the page's limits
+    if secret:
         import hmac
         got = (event.get("headers") or {}).get("x-origin-verify", "")
         if not hmac.compare_digest(got.encode(), secret.encode()):
             return {"statusCode": 403, "headers": {"content-type": "application/json"},
                     "body": json.dumps({"error": "forbidden"})}
-    if _DEMO is None:
-        _DEMO = _cold_start()
+    return None
+
+
+def route(event: dict[str, Any], get_app: Any) -> dict[str, Any]:
+    """The secret check, then one route. ``get_app()`` builds the app on first use, so a
+    request without the secret never pays for a cold start. Shared with ``cloud_api``."""
+    if (refused := origin_refused(event)) is not None:
+        return refused
+    app = get_app()
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     path = event.get("rawPath", "")
     if method == "GET" and path.endswith("/health"):
-        code, body = _DEMO.health()
+        code, body = app.health()
     elif method == "POST" and path.endswith("/ask"):
         raw = event.get("body") or ""
         if event.get("isBase64Encoded"):
@@ -255,7 +285,7 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
         else:
             try:
                 parsed = json.loads(raw)
-                code, body = _DEMO.ask(parsed if isinstance(parsed, dict) else {})
+                code, body = app.ask(parsed if isinstance(parsed, dict) else {})
                 from agentic_reporting import tracing
                 tracing.flush()   # Lambda freezes after the response; send spans first
             except json.JSONDecodeError:

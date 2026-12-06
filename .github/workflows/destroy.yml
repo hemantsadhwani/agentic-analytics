@@ -1,0 +1,112 @@
+name: destroy-prod
+
+# Deletes the whole prod stack (ADR-0026). Manual only, and guarded three times:
+#   1. a person presses "Run workflow" and types the exact sentence below. THAT is the approval:
+#      GitHub's "required reviewer" rule is not offered for private repositories on Free, Pro or
+#      Team plans, so no job can wait for a second person here;
+#   2. the job runs in the GitHub environment "prod", which allows only main (deployment branch
+#      rule), records the deployment, and gives the OIDC sub ...:environment:prod;
+#   3. prod refuses to lose data by accident (force_destroy = false, Cognito deletion protection),
+#      so this workflow first applies allow_destroy = true to those three resources only.
+# Everything in prod is deleted: users, threads, report records, forecasts. dev is not touched,
+# and neither is the image prod ran (it lives in dev's repository, tagged release-*).
+# Re-creating prod afterwards is a person's job (docs/runbooks/prod_and_deploys.md, "First prod apply"):
+# the deploy role may change prod, but it may not create a new CloudFront distribution, HTTP API or
+# user pool, because those have random ids and can only be guarded by their tags.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type exactly: destroy aref-prod'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aref # never at the same time as a deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  TF_VERSION: 1.17.3
+  TF_IN_AUTOMATION: '1'
+  TF_INPUT: '0'
+  TF_VAR_aws_profile: ''
+
+jobs:
+  confirm:
+    name: Check the typed confirmation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7 # nothing is read from it; every step runs inside the checkout
+        with:
+          persist-credentials: false
+      - name: Refuse unless it says exactly "destroy aref-prod"
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "destroy aref-prod" ]; then
+            echo "Not confirmed. Nothing was done. Type exactly: destroy aref-prod"
+            exit 1
+          fi
+          echo "Confirmed by ${GITHUB_ACTOR}. Destroying prod now."
+
+  destroy:
+    name: Destroy prod
+    needs: confirm
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: prod
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: destroy-prod-${{ github.run_id }}
+
+      # Terraform reads every file the config names, even to delete. The chat Lambda's zip is
+      # deleted, never uploaded, so an empty stand-in is enough.
+      - name: A stand-in zip, and the image prod runs now (read from prod's own state)
+        run: |
+          mkdir -p infra/build
+          python -c "import zipfile; zipfile.ZipFile('infra/build/chat_lambda.zip', 'w').close()"
+          terraform -chdir=infra/envs/prod init -backend-config="bucket=$STATE_BUCKET"
+          echo "IMAGE_URI=$(terraform -chdir=infra/envs/prod output -raw pipeline_image)" >> "$GITHUB_ENV"
+
+      - name: Lift the data guards (deletion protection, non-empty buckets), nothing else
+        run: |
+          terraform -chdir=infra/envs/prod apply -auto-approve -var allow_destroy=true \
+            -var "pipeline_image_uri=$IMAGE_URI" \
+            -target=module.app.aws_cognito_user_pool.users \
+            -target=module.app.aws_s3_bucket.artifacts \
+            -target=module.app.aws_s3_bucket.site
+
+      - name: Plan the destroy and print every resource it deletes
+        run: |
+          terraform -chdir=infra/envs/prod plan -destroy -out=tfplan -var allow_destroy=true \
+            -var "pipeline_image_uri=$IMAGE_URI"
+          terraform -chdir=infra/envs/prod show -json tfplan > plan-destroy.json
+          python infra/plan_guard.py plan-destroy.json --allow-destroy --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Destroy prod
+        run: terraform -chdir=infra/envs/prod apply tfplan

@@ -76,15 +76,21 @@ def only_tables(allowed: set[str] | frozenset[str]):
 
     SQLite reports every column read against the real table (CTEs and subqueries resolved),
     so a query that touches any other table, or tries anything but a read, fails to prepare.
+
+    A view is the one exception. A read made through a view is reported against the table
+    underneath, with the view's name in the last argument. So a read is allowed when its
+    table is allowed, or when it is made through an allowed view. With only ``FactSales``
+    allowed, the view can be read, but ``FactInternetSales`` cannot be read directly.
     """
     allow = {t.lower() for t in allowed}
     ok_actions = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
     def authorize(action: int, arg1: str | None, arg2: str | None, db: str | None,
-                  trigger: str | None) -> int:
+                  view: str | None) -> int:
         if action in ok_actions:
             return sqlite3.SQLITE_OK
-        if action == sqlite3.SQLITE_READ and (arg1 or "").lower() in allow:
+        if action == sqlite3.SQLITE_READ and ((arg1 or "").lower() in allow
+                                              or (view or "").lower() in allow):
             return sqlite3.SQLITE_OK
         return sqlite3.SQLITE_DENY
 
@@ -104,7 +110,15 @@ def run_query(db_path: str | Path, sql: str, row_cap: int = ROW_CAP,
         fetched = cur.fetchmany(row_cap + 1)
     finally:
         conn.close()
-    truncated = len(fetched) > row_cap
-    rows = [[_cell(v) for v in r] for r in fetched[:row_cap]]
-    return QueryResult(columns=columns, rows=rows, facts=facts_from(columns, rows),
-                       truncated=truncated, dates_ok=years_from(rows))
+    return table_result(columns, fetched, row_cap)
+
+
+def table_result(columns: list[str], rows: list[Any], row_cap: int = ROW_CAP) -> QueryResult:
+    """Any table (SQL rows, or a forecast tool's rows) as a ``QueryResult``.
+
+    One function for both, so a forecast number becomes a fact exactly the way a query
+    number does: same cell cleaning, same row cap, same fact keys, same date years.
+    """
+    kept = [[_cell(v) for v in r] for r in rows[:row_cap]]
+    return QueryResult(columns=columns, rows=kept, facts=facts_from(columns, kept),
+                       truncated=len(rows) > row_cap, dates_ok=years_from(kept))

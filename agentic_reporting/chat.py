@@ -11,8 +11,13 @@ The same governed path as a scheduled report, one question at a time:
    ("Northwest" → ``DimSalesTerritory.SalesTerritoryRegion = 'Northwest'``). Time words become
    exact dates, anchored on the latest date in the data. Schema linking picks the governed
    metric, the tables and the join path (fact → dimension only).
-2. **Ask back instead of guessing.** A word that names two metrics ("sales": internet or
-   reseller?) returns a clarifying question with options. Any content word that matched
+   A plain "sales" or "profit" means the company total (the ``FactSales`` view, both
+   channels); "internet sales" means one channel. A metric read from a view of several
+   sources is anchored on the date ALL sources have reached ("complete through"), so a
+   combined number never silently stops being combined.
+2. **Ask back instead of guessing.** A word that names two metrics ("margin": dollars or
+   percent?) returns a clarifying question with options. So does "this quarter and last
+   year" (the same dates last year, or the whole year?). Any content word that matched
    nothing ("Atlas Laptop") stops the run with the closest known values: a dropped word is a
    dropped filter, and a dropped filter answers a bigger question than the one asked.
    A table that can only be reached by going back from a dimension to a fact (internet sales
@@ -24,11 +29,22 @@ The same governed path as a scheduled report, one question at a time:
    and it cannot misstate the number). A larger result is summarised by the model in the
    report's ``{text, numbers_used}`` envelope and run through the same deterministic
    checker; one repair, then the template is used instead.
-5. **Show the work.** Every answer carries its SQL, the metric definition and owner, the date
+5. **Two periods** ("this quarter vs last year"; ``compare``, ADR-0015). The model writes one
+   query, for the first period. Code swaps its two date literals for the second period,
+   runs it through the same guarded path, aligns the rows by label and does the subtraction.
+6. **Show the work.** Every answer carries its SQL, the metric definition and owner, the date
    range, the filters, the data's last date, the check result, tokens and cost; each is
    appended to a hash-chained audit log.
+7. **Forecast questions** ("what demand do we expect next quarter?") never reach the SQL
+   route. They go to ``forecast_chat`` (ADR-0018): a model picks a forecast MCP tool and its
+   arguments, code checks the pick, the tool's table is answered like a SQL result.
 
-Exit codes: 0 answered · 2 clarify / not understood · 3 refused · 4 provider unavailable.
+Exit codes: 0 answered · 2 clarify / not understood · 3 refused · 4 provider unavailable ·
+5 limited (a per-user rate or daily limit; only with ``--user``, see ``session``).
+
+With ``--user`` (or ``$REPORT_USER``) the question goes through ``session.ask_as``: a thread,
+saved terms, follow-ups and a default scope, each shown as a rewrite of the question
+(ADR-0021, ADR-0022). Without it the CLI is stateless, one question at a time.
 """
 
 from __future__ import annotations
@@ -38,9 +54,10 @@ import calendar
 import hashlib
 import json
 import re
+import sqlite3
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -50,7 +67,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from agentic_reporting import tracing
 from agentic_reporting.check import check_section, row_labels
-from agentic_reporting.data import QueryResult, is_number, run_query
+from agentic_reporting.compare import CannotCompare, combine, signed, strip_limit, swap_dates
+from agentic_reporting.data import QueryResult, is_number, run_query, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
 from agentic_reporting.providers.base import ProviderUnavailable
@@ -61,11 +79,18 @@ from agentic_reporting.schema_graph import (
     link,
     tokens,
 )
-from agentic_reporting.sql_writer import SQLRefused, write_and_execute
-from agentic_reporting.timeframe import TimeRange, resolve
+from agentic_reporting.sql_writer import SQLRefused, WrittenSQL, execute, write_and_execute
+from agentic_reporting.timeframe import (
+    AND_LAST_YEAR_RE,
+    TimeRange,
+    TwoRanges,
+    fix_spelling,
+    resolve,
+    resolve_two,
+)
 from agentic_reporting.values import ValueIndex, build_value_index, filters_from
 
-Status = Literal["answered", "clarify", "not_understood", "refused", "unavailable"]
+Status = Literal["answered", "clarify", "not_understood", "refused", "unavailable", "limited"]
 ANSWER_MAX_TOKENS = 400
 ANSWER_MAX_WORDS = 60
 DEFAULT_AUDIT = Path(".agentic_reporting") / "chat_audit.jsonl"
@@ -104,9 +129,10 @@ class ChatAnswer:
     metric: dict[str, Any] | None = None
     filters: list[dict[str, Any]] = field(default_factory=list)
     time_range: dict[str, Any] | None = None
+    compare: dict[str, Any] | None = None     # relation, rule, second_range, second_sql
     data_as_of: str | None = None
     answer_mode: Literal["template", "model", "quote", "none"] = "none"
-    route: Literal["sql", "documents", "none"] = "none"
+    route: Literal["sql", "documents", "forecast", "memory", "none"] = "none"
     citations: list[dict[str, str]] = field(default_factory=list)   # documents: {"id", "title"}
     check: dict[str, Any] | None = None
     sql_repaired: bool = False
@@ -114,6 +140,8 @@ class ChatAnswer:
     first_sql: str | None = None
     tables: list[str] = field(default_factory=list)
     join_path: list[str] = field(default_factory=list)
+    tool: dict[str, Any] | None = None          # forecast route: name, arguments, path, repaired
+    forecast_meta: dict[str, Any] | None = None  # forecast route: the tool's provenance
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
@@ -146,14 +174,44 @@ def _without_spans(question: str, spans: list[tuple[int, int]]) -> str:
     return " ".join(w for i, w in enumerate(words) if not any(a <= i < b for a, b in spans))
 
 
-def _anchor(db: str | Path, column: str) -> date | None:
-    t, c = column.split(".", 1)
-    rows = run_query(db, f'SELECT MAX("{c}") FROM "{t}"').rows
-    v = rows[0][0] if rows else None
+def _iso(v: Any) -> date | None:
     try:
         return date.fromisoformat(str(v)[:10]) if v else None
     except ValueError:
         return None
+
+
+def last_dates(db: str | Path, column: str, g: Any) -> dict[str, date]:
+    """The last date in ``column``: one per value of the dataset's ``complete_by`` column
+    (``{"Internet": ..., "Reseller": ...}``), or ``{"": ...}`` for a plain table."""
+    t, c = column.split(".", 1)
+    ds = next((d for d in g.graph.get("datasets", []) if d["name"] == t and d["complete_by"]),
+              None)
+    by = f'"{ds["complete_by"]}"' if ds else "''"
+    rows = run_query(db, f'SELECT {by}, MAX("{c}") FROM "{t}" GROUP BY 1').rows
+    return {str(k): d for k, v in rows if (d := _iso(v))}
+
+
+def _anchor(db: str | Path, column: str, g: Any) -> tuple[date | None, dict[str, date]]:
+    """Complete through: the EARLIEST of the per-source last dates (ADR-0014)."""
+    last = last_dates(db, column, g)
+    return (min(last.values()) if last else None), last
+
+
+def completeness_notes(last: dict[str, date], ranges: list[TimeRange]) -> list[str]:
+    """Plain words when sources end on different days, and when a range runs past the end."""
+    if len(set(last.values())) < 2:
+        return []
+    parts = sorted(last.items(), key=lambda kv: kv[1])
+    anchor = parts[0][1]
+    out = [f"{parts[0][0].lower()} data ends on {anchor}, "
+           + ", ".join(f"{k.lower()} data on {d}" for k, d in parts[1:])
+           + f"; combined numbers stop at {anchor}"]
+    for tr in ranges:
+        missing = [f"{k.lower()} data after {d}" for k, d in parts if d.isoformat() < tr.end]
+        if missing:
+            out.append(f"{tr.label} runs past {anchor}: it has no {', '.join(missing)}")
+    return out
 
 
 def _unexplained_phrases(question: str, unexplained: list[str]) -> list[str]:
@@ -192,13 +250,18 @@ def template_answer(label: str, columns: list[str], row: list[Any]) -> str:
     return lead + ", ".join([first, *rest]) + "."
 
 
-def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None) -> list[str]:
+def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None,
+                 last: dict[str, date] | None = None, two: TwoRanges | None = None) -> list[str]:
     out = []
     if lr.metrics:
         d = lr.metric_definitions[lr.metrics[0]]
-        out.append(f"{d['label']} = {d['expression']} (owner: {d['owner']})")
+        out.append(f"{d['label']} = {d['expression']} (owner: {d['owner']}). {d['description']}")
     if tr:
-        out.append(f"'{tr.phrase}' read as {tr.label} ({tr.rule})")
+        out.append(f"'{tr.phrase}' read as {tr.label} ({tr.rule})" if tr.phrase
+                   else f"{tr.label} ({tr.rule})")
+    if two:
+        out.append(f"{two.rule} [rule: {two.relation}]")
+    out += completeness_notes(last or {}, [tr, *([two.second] if two else [])] if tr else [])
     if anchor:
         out.append(f"the data ends on {anchor.isoformat()}; relative dates count back from it")
         last_day = calendar.monthrange(anchor.year, anchor.month)[1]
@@ -215,13 +278,23 @@ def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None) -> l
     return out
 
 
+def _audit_compare(c: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A comparison in the audit line: its rule, the second range and the second SQL's hash."""
+    if not c:
+        return None
+    return {"relation": c["relation"], "second_range": [c["second_range"]["start"],
+                                                        c["second_range"]["end"]],
+            "second_sql_sha256": hashlib.sha256(c["second_sql"].encode("utf-8")).hexdigest()}
+
+
 class _Audit:
     """Append-only JSONL; each line carries the sha256 of the line before it."""
 
     def __init__(self, path: Path | None) -> None:
         self.path = path
 
-    def write(self, answer: ChatAnswer) -> None:
+    def write(self, answer: ChatAnswer, extra: dict[str, Any] | None = None) -> None:
+        """``extra``: who asked and where (user, thread, turn, raw message), from ``session``."""
         if self.path is None:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -235,7 +308,12 @@ class _Audit:
                "question": answer.question, "status": answer.status, "sql": answer.sql,
                "metric": (answer.metric or {}).get("name"), "model": answer.model,
                "check_ok": (answer.check or {}).get("ok"), "answer_mode": answer.answer_mode,
-               "rows": len(answer.rows), "cost_usd": round(answer.cost_usd, 6)}
+               "rows": len(answer.rows), "cost_usd": round(answer.cost_usd, 6),
+               "compare": _audit_compare(answer.compare)}
+        if answer.tool:
+            rec["tool"] = {k: answer.tool[k] for k in ("name", "arguments", "repaired")}
+            rec["forecast_run"] = (answer.forecast_meta or {}).get("run_id")
+        rec.update(extra or {})
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
 
@@ -257,14 +335,25 @@ class Documents:
 
 def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any = None, *,
         metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
-        audit: Path | None = None, documents: Documents | None = None) -> ChatAnswer:
+        audit: Path | None = None, documents: Documents | None = None,
+        forecasts: Any = None, audit_extra: dict[str, Any] | None = None) -> ChatAnswer:
+    """``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
+    questions then get a plain "not set up here" answer, never a SQL answer.
+    ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
+    the raw message); the pipeline itself never reads them."""
     t0 = time.perf_counter()
     with tracing.trace("chat", tags=["chat"], input={"question": question, "metric": metric}
                        ) as tr:
+        asked = question
+        question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
         out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
-                   metrics_path, documents)
+                   metrics_path, documents, forecasts)
+        if fixes:
+            out.assumptions = [f"spelling: read '{asked}' as '{question}' ("
+                               + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
+                               ] + out.assumptions
         out.latency_ms = int((time.perf_counter() - t0) * 1000)
-        _Audit(audit).write(out)
+        _Audit(audit).write(out, audit_extra)
         tr.update(output={"text": out.text, "sql": out.sql},
                   metadata={"status": out.status, "route": out.route,
                             "answer_mode": out.answer_mode, "tables": out.tables,
@@ -276,12 +365,14 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
 
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
          metric: str | None, metrics_path: str | Path,
-         documents: Documents | None = None) -> ChatAnswer:
+         documents: Documents | None = None, forecasts: Any = None) -> ChatAnswer:
     g, idx = knowledge(db, metrics_path)
+    from agentic_reporting import forecast_chat
+    if forecast_chat.is_forecast_question(question):
+        return forecast_chat.forecast_answer(question, g, idx, forecasts, answer_provider)
     matches = idx.match(question)
     rest = _without_spans(question, [(m.start, m.end) for m in matches])
-    probe = resolve(rest, date(2000, 1, 1))            # only for which words are time words
-    explained = idx.explained(matches) | set(tokens(probe.phrase) if probe else ())
+    explained = idx.explained(matches) | _time_words(rest)
     explained |= {m.group(1) for m in _TOP_N_RE.finditer(question)}
     try:
         lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
@@ -299,20 +390,7 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
         return _documents_answer(question, matches, documents)
 
     if lr.unexplained:
-        parts, options = [], []
-        for phrase in _unexplained_phrases(question, lr.unexplained):
-            sugg = idx.suggest(phrase)
-            if sugg:
-                parts.append(f"'{phrase}' (closest: "
-                             + "; ".join(f"{s['value']} ({s['label']})" for s in sugg) + ")")
-                options += [{"label": f"{s['value']} ({s['label']})",
-                             "rephrase": re.sub(re.escape(phrase), s["value"], question,
-                                                flags=re.I)} for s in sugg]
-            else:
-                parts.append(f"'{phrase}' (nothing similar in this data)")
-        return ChatAnswer("not_understood", question,
-                          "I could not match " + ", ".join(parts) + ". I will not guess, "
-                          "because a word I ignore would be a filter I drop.", options=options)
+        return not_understood(question, lr, idx)
 
     if not lr.metrics:
         labels = sorted(d["label"] for _, d in g.nodes(data=True) if d["kind"] == "metric")
@@ -327,21 +405,52 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
                           "rows and inflates the total. Ask it a different way, or ask the data "
                           "owner for a governed metric that does this.",
                           tables=lr.tables)
+    return _answer_sql(question, db, g, lr, matches, rest, sql_provider, answer_provider)
 
+
+def not_understood(question: str, lr: LinkResult, idx: ValueIndex) -> ChatAnswer:
+    """Words that matched nothing stop the run, with the closest known values as options."""
+    parts, options = [], []
+    for phrase in _unexplained_phrases(question, lr.unexplained):
+        sugg = idx.suggest(phrase)
+        if sugg:
+            parts.append(f"'{phrase}' (closest: "
+                         + "; ".join(f"{s['value']} ({s['label']})" for s in sugg) + ")")
+            options += [{"label": f"{s['value']} ({s['label']})",
+                         "rephrase": re.sub(re.escape(phrase), s["value"], question,
+                                            flags=re.I)} for s in sugg]
+        else:
+            parts.append(f"'{phrase}' (nothing similar in this data)")
+    return ChatAnswer("not_understood", question,
+                      "I could not match " + ", ".join(parts) + ". I will not guess, "
+                      "because a word I ignore would be a filter I drop.", options=options)
+
+
+def _time_words(rest: str) -> set[str]:
+    """Word stems the time rules understand (only which words; the dates come later)."""
+    probe, two = resolve(rest, date(2000, 1, 1)), resolve_two(rest, date(2000, 1, 1))
+    return set(tokens(probe.phrase) if probe else ()) | set(tokens(two.words) if two else ())
+
+
+def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: list[Any],
+                rest: str, sql_provider: Any, answer_provider: Any) -> ChatAnswer:
     lr.filters = filters_from(matches)
     mdef = lr.metric_definitions[lr.metrics[0]]
-    anchor = _anchor(db, mdef["time_column"]) if mdef.get("time_column") else None
-    tr = resolve(rest, anchor) if anchor else None
+    anchor, last = _anchor(db, mdef["time_column"], g) if mdef.get("time_column") else (None, {})
+    two = resolve_two(rest, anchor) if anchor else None
+    if two and two.relation == "ambiguous":
+        return _ask_back(question, two)
+    tr = two.primary if two else (resolve(rest, anchor) if anchor else None)
     if tr:
         tr.column = mdef["time_column"]
         lr.time_range = tr.to_dict()
+    lr.compare_periods = two is not None      # the writer is told: totals, no grouping by time
     lr.data_as_of = anchor.isoformat() if anchor else None
     base = dict(metric={"name": lr.metrics[0], **mdef}, filters=lr.filters,
                 time_range=lr.time_range, data_as_of=lr.data_as_of,
-                assumptions=_assumptions(lr, anchor, tr), tables=lr.tables,
+                assumptions=_assumptions(lr, anchor, tr, last, two), tables=lr.tables,
                 join_path=[f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
                            for j in lr.join_path])
-
     try:
         written, result = write_and_execute(question, lr, sql_provider, db)
     except SQLRefused as e:
@@ -360,6 +469,8 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
                     + (f" for {tr.label}" if tr else "") + ".")
         ans.answer_mode = "template"
         return ans
+    if two:
+        return _compare(ans, question, db, lr, two, written, result, answer_provider)
     if len(result.rows) == 1:
         ans.text = template_answer(mdef["label"], result.columns, result.rows[0])
         ans.answer_mode = "template"
@@ -368,17 +479,85 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
     return ans
 
 
+def _ask_back(question: str, two: TwoRanges) -> ChatAnswer:
+    """"this quarter and last year": two readings, two rephrased questions. Never a guess."""
+    y = two.whole_year.phrase if two.whole_year else ""
+    sub = re.compile(AND_LAST_YEAR_RE.pattern, re.I).sub
+    return ChatAnswer("clarify", question, f"Do you mean the same dates last year "
+                      f"({two.second.label}), or the whole of {y}?", options=[
+                          {"label": f"the same dates last year ({two.second.label})",
+                           "rephrase": sub("vs the same period last year", question, count=1)},
+                          {"label": f"the whole of {y}",
+                           "rephrase": sub(f"and {y}", question, count=1)}])
+
+
+def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two: TwoRanges,
+             written: WrittenSQL, result: QueryResult, provider: Any) -> ChatAnswer:
+    """The second period: same SQL, dates swapped in code, same guarded execution; then align
+    by label and subtract in Python. Refuses rather than show a misleading table."""
+    name, mdef = lr.metrics[0], lr.metric_definitions[lr.metrics[0]]
+    p, s = two.primary, two.second
+    try:
+        sql2 = strip_limit(swap_dates(written.sql, (p.start, p.end), (s.start, s.end)))
+        second = execute(db, replace(written, sql=sql2), lr)
+        cols, rows = combine(result.columns, result.rows, second.columns, second.rows, name,
+                             two.relation, mdef.get("unit"))
+    except (CannotCompare, SQLRefused, sqlite3.DatabaseError) as e:
+        ans.status, ans.text, ans.columns, ans.rows = "refused", f"Refused: {e}", [], []
+        return ans
+    combined = table_result(cols, rows)
+    ans.columns, ans.rows = combined.columns, combined.rows
+    ans.truncated = result.truncated or second.truncated
+    ans.compare = {"relation": two.relation, "rule": two.rule, "second_range": s.to_dict(),
+                   "second_sql": sql2}
+    if second.truncated:
+        ans.assumptions.append(f"the second period has more than {len(second.rows)} rows; "
+                               "a label not among them shows no earlier value")
+    if len(rows) == 1:
+        ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
+        ans.answer_mode = "template"
+        return ans
+    _model_answer(ans, question, combined, provider, lr, p, s)
+    return ans
+
+
+def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
+                     ranges: tuple[TimeRange, TimeRange], filters: list[dict[str, Any]]) -> str:
+    """One compared row, no model call: both values, then the change with its sign.
+    "Mountain Bikes: Total gross margin (USD) 1,234.5 from ... to ...; 987.6 from ... to ...;
+    change +246.9 (+25.0%)." The lead is the row's label, else the filter values."""
+    cell = dict(zip(columns, row, strict=True))
+    names = [str(v) for v in row if isinstance(v, str)] or [
+        v for f in filters for v in f["values"]]
+    now, before = cell[name], cell[f"{name}_earlier"]
+    (p, s) = ranges
+    part = (f"{label} {_fmt(now) if is_number(now) else 'no data'} from {p.start} to {p.end}; "
+            + (_fmt(before) if is_number(before) else "no data") + f" from {s.start} to {s.end}")
+    if cell.get("change_pts") is not None:
+        part += f"; change {signed(_fmt(cell['change_pts']))} percentage points"
+    elif cell.get("change") is not None:
+        pct = cell.get("change_pct")
+        part += (f"; change {signed(_fmt(cell['change']))}"
+                 + (f" ({signed(_fmt(pct))}%)" if pct is not None else ""))
+    return (f"{', '.join(names)}: " if names else "") + part + "."
+
+
 def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider: Any,
-                  lr: LinkResult, tr: TimeRange | None) -> None:
+                  lr: LinkResult, tr: TimeRange | None, second: TimeRange | None = None) -> None:
     """Prose over a multi-row result, checked; one repair; else the template per row."""
-    section = {"heading": "Answer", "max_words": ANSWER_MAX_WORDS,
-               "prompt": f"Answer this question: {question}"}
+    prompt = f"Answer this question: {question}"
+    if second and tr:
+        name = lr.metrics[0]
+        prompt += (f" Column {name} is {tr.label}; {name}_earlier is {second.label}; any change "
+                   "columns were computed by code from those two.")
+    section = {"heading": "Answer", "max_words": ANSWER_MAX_WORDS, "prompt": prompt}
     query = {"columns": result.columns, "rows": result.rows, "facts": result.facts,
              "truncated": result.truncated}
     labels = row_labels(result.columns, result.rows)
     names = [v for r in result.rows for v in r if isinstance(v, str)]
     names += [v for f in lr.filters for v in f["values"]]
-    years = sorted(set(result.dates_ok) | ({int(tr.start[:4]), int(tr.end[:4])} if tr else set()))
+    spans = [r for r in (tr, second) if r]
+    years = sorted(set(result.dates_ok) | {int(d[:4]) for r in spans for d in (r.start, r.end)})
     problems: list[str] | None = None
     previous = None
     for _ in range(2):
@@ -500,16 +679,27 @@ def render(a: ChatAnswer) -> str:
     lines = [f"[{a.status}] {a.text}"]
     for o in a.options:
         lines.append(f"   option: {o['label']}"
-                     + (f"   (--metric {o['metric']})" if "metric" in o else ""))
+                     + (f"   (--metric {o['metric']})" if "metric" in o else "")
+                     + (f"   (ask: {o['rephrase']})" if "rephrase" in o else ""))
     for s in a.assumptions:
         lines.append(f"   assumed: {s}")
     if a.join_path:
         lines.append(f"   joins: {'; '.join(a.join_path)}")
     for c in a.citations:
         lines.append(f"   source: [{c['id']}] {c['title']}")
+    if a.tool:
+        lines.append(f"   tool ({a.tool['path']}, {a.model}"
+                     f"{', repaired once' if a.tool['repaired'] else ''}): {a.tool['name']} "
+                     f"{json.dumps(a.tool['arguments'], sort_keys=True)}"
+                     f"{' over MCP' if a.forecast_meta else ' (not called)'}")
     if a.sql:
         lines.append(f"   sql ({a.model}{', repaired once' if a.sql_repaired else ''}):")
         lines.append(pretty_sql(a.sql))
+    if a.compare:
+        r = a.compare["second_range"]
+        lines.append(f"   second period: {r['start']} to {r['end']} ({a.compare['relation']}); "
+                     "the same SQL with its dates swapped in code:")
+        lines.append(pretty_sql(a.compare["second_sql"]))
     if a.columns:
         lines.append(f"   result ({len(a.rows)} rows{', capped' if a.truncated else ''}):")
         lines.append(table(a.columns, a.rows))
@@ -523,7 +713,28 @@ def render(a: ChatAnswer) -> str:
     return "\n".join(lines)
 
 
-EXIT = {"answered": 0, "clarify": 2, "not_understood": 2, "refused": 3, "unavailable": 4}
+def default_forecast_store() -> str:
+    import os
+    if os.environ.get("FORECAST_STORE"):
+        return os.environ["FORECAST_STORE"]
+    path = Path(__file__).resolve().parent.parent / "forecasting" / "out" / "forecast_store.sqlite"
+    return str(path) if path.is_file() else "off"
+
+
+def forecasts_for(store: str, provider: str, model: Any) -> Any:
+    """The forecast route's settings: the store, and who picks the tool (the offline fake
+    picker with ``--provider fake``, else the same model that writes SQL)."""
+    if not store or store == "off":
+        return None
+    from agentic_reporting.forecast_chat import Forecasts
+    if provider == "fake":
+        from agentic_reporting.providers.fake import FakeToolPicker
+        return Forecasts(store, FakeToolPicker())
+    return Forecasts(store, model)
+
+
+EXIT = {"answered": 0, "clarify": 2, "not_understood": 2, "refused": 3, "unavailable": 4,
+        "limited": 5}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -539,7 +750,24 @@ def main(argv: list[str] | None = None) -> int:
                     help="documents route: hybrid retrieval (default), the whole corpus in the "
                          "prompt (baseline), or off")
     ap.add_argument("--embedder", default="fake", help="fake | titan | cohere | cohere-multilingual")
+    ap.add_argument("--forecast-store", default=default_forecast_store(),
+                    help="forecast store for forecast questions (default: $FORECAST_STORE, else "
+                         "forecasting/out/forecast_store.sqlite if it exists; 'off' to disable)")
+    ap.add_argument("--user", help="ask as this user, in a thread (default: $REPORT_USER; none: "
+                                   "stateless). Claimed, not verified (ADR-0019)")
+    ap.add_argument("--role", help="the user's roles, comma separated (default: $REPORT_ROLES)")
+    ap.add_argument("--thread", help="continue this thread of yours (with --user)")
+    ap.add_argument("--new-thread", action="store_true",
+                    help="start a new thread (the default when --thread is not given)")
+    ap.add_argument("--state", help="state store URL (default: $STATE_STORE, else a local "
+                                    "SQLite file)")
     args = ap.parse_args(argv)
+    import os
+    user_id = args.user or os.environ.get("REPORT_USER")
+    if user_id and args.metric:
+        ap.error("--metric is for the stateless path; in a thread, reply with the option number")
+    if args.thread and args.new_thread:
+        ap.error("give --thread or --new-thread, not both")
     sql_p, ans_p = get_providers(args.provider, args.db)
     if args.provider == "fake":
         from agentic_reporting.rag import FakeRagProvider
@@ -547,8 +775,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         doc_p = sql_p
     docs = documents_for(args.db, args.docs, doc_p, args.embedder)
+    if user_id:
+        from agentic_reporting import session
+        return session.cli_turn(args, user_id, sql_p, ans_p, docs,
+                                forecasts_for(args.forecast_store, args.provider, sql_p))
     a = ask(args.question, args.db, sql_p, ans_p, metric=args.metric,
-            audit=Path(args.audit) if args.audit else None, documents=docs)
+            audit=Path(args.audit) if args.audit else None, documents=docs,
+            forecasts=forecasts_for(args.forecast_store, args.provider, sql_p))
     print(json.dumps(a.to_dict(), indent=2, default=str) if args.json else render(a))
     return EXIT[a.status]
 

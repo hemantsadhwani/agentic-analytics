@@ -1,0 +1,34 @@
+# CodeBuild: build the forecasting pipeline image and push it to ECR (ADR-0023).
+#
+# Source: s3://<artifacts>/build/pipeline_source.zip (infra/package_pipeline_source.py).
+# Set by the CodeBuild project (infra/modules/app/pipeline.tf): REPO_URI, IMAGE_TAG (default
+# "latest"; the runbook overrides it per build), AWS_DEFAULT_REGION (CodeBuild sets it).
+# Runs on an ARM build machine, so the image is arm64 like the Lambda that runs it.
+version: 0.2
+
+phases:
+  pre_build:
+    commands:
+      - echo "logging in to ${REPO_URI%%/*}"
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "${REPO_URI%%/*}"
+      # the commit label comes from the source zip's manifest; never fail the build over it
+      - GIT_COMMIT=$(python3 -c "import json; print(json.load(open('source_manifest.json'))['git_commit'])" 2>/dev/null || echo unknown)
+      - echo "commit ${GIT_COMMIT}, tag ${IMAGE_TAG}"
+  build:
+    commands:
+      # Lambda rejects images with build attestations (an image index), which buildx adds by
+      # default. With buildx: --provenance=false --load. Without it: the classic builder adds none.
+      - |
+        if docker buildx version >/dev/null 2>&1; then
+          BUILD="docker buildx build --provenance=false --load"
+        else
+          BUILD="docker build"
+        fi
+        $BUILD -f forecasting/Dockerfile.lambda --build-arg GIT_COMMIT="$GIT_COMMIT" \
+          -t "$REPO_URI:$IMAGE_TAG" -t "$REPO_URI:latest" .
+  post_build:
+    commands:
+      - test "$CODEBUILD_BUILD_SUCCEEDING" = "1"
+      - docker push "$REPO_URI:$IMAGE_TAG"
+      - docker push "$REPO_URI:latest"
+      - echo "pushed $REPO_URI:$IMAGE_TAG"

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy: Agentic Analytics</title>
+<meta name="description" content="What Agentic Analytics keeps about you, where, and how to delete it.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M9 17l4.5 4.5L23 11"/></svg>
+      <span>Agentic Analytics</span>
+    </a>
+    <nav aria-label="Main"><a href="./">Back to the assistant</a></nav>
+  </div>
+</header>
+
+<main class="wrap sec privacy">
+  <p class="kicker">Privacy</p>
+  <h1>What we keep about you</h1>
+  <p class="sub">This is a demo of an AI sales assistant. It runs on public sample data. Here is what it keeps,
+    where, and how to delete it.</p>
+
+  <h2>What we keep</h2>
+  <table>
+    <thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead>
+    <tbody>
+      <tr><td>Your id: the <code>sub</code> in your sign-in token, a random string</td><td>To keep your chat and memory apart from everyone else's</td><td>As long as your threads or records are kept</td></tr>
+      <tr><td>Your first name, if you sign in with Google</td><td>Shown as "Started by" or "Decided by" next to report runs</td><td>With those report runs. Our copy is read again from Cognito every 30 days</td></tr>
+      <tr><td>Your chat threads and the terms you ask it to remember</td><td>So you can come back to them</td><td>Until you delete them</td></tr>
+      <tr><td>Report runs and the audit trail (who started, approved or rejected a report)</td><td>A report is published only after a person approves it; the record shows who did what</td><td>Kept as the record</td></tr>
+      <tr><td>Questions typed in the public ask box</td><td>To find faults and watch the cost. Your IP address is not logged</td><td>14 days on the development site, 30 days on the production site</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What we do not keep or show</h2>
+  <ul class="list">
+    <li>Your e-mail address is never shown on shared pages. Other people see only your first name, or "Google user".</li>
+    <li>We never see your password. If you sign in with Google, Google holds it.</li>
+    <li>Signing in with Google gives you no special rights. Only a few people, added by hand, can publish a report.</li>
+  </ul>
+
+  <h2>Where it is kept</h2>
+  <p>On Amazon Web Services in Mumbai, India (region ap-south-1). Sign-in is Amazon Cognito. The sales data is
+    Microsoft's public AdventureWorks sample, not real customers. Please do not type personal data into a question.</p>
+
+  <h2>How to delete it</h2>
+  <ul class="list">
+    <li>In your chat, say <b>forget everything</b>, then <b>yes</b>. It deletes your saved terms, your default scope,
+      your past questions and your other threads.</li>
+    <li>For anything else, such as your account, contact the site owner. Use the support address shown on Google's
+      sign-in consent screen for this app.</li>
+  </ul>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><p><a href="./">Agentic Analytics</a> · public sample data: Microsoft AdventureWorks DW (MIT licence).</p></div>
+</footer>
+</body>
+</html>

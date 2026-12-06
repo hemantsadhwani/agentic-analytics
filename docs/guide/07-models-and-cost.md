@@ -1,6 +1,64 @@
-# 7. Models and cost
+# 7. Which model, where does it run, and what does it cost?
 
-## Decision: the code never depends on one model vendor
+**In one line:** Test models fairly, keep data in India, and never call a model without a price.
+
+## The idea
+Every model call goes through one small interface.
+So changing the model is a setting, not new code.
+We ran the same test reports through eight models in AWS Mumbai.
+Gemma 3 12B passed every report and is among the cheapest.
+A stronger model is kept as the backup.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Report or chatbot] --> B["Provider (one interface)"]
+    B --> C["Fake model (tests, no network)"]
+    B --> D["Bedrock in Mumbai (Gemma)"]
+    B --> E["Local model (Ollama)"]
+```
+
+## How it works here
+- Gemma 3 12B passes 6 of 6 test reports, about $0.00058 each.
+- DeepSeek V3.2 is the backup, used only if a test shows Gemma failing.
+- Data stays in Mumbai. Models served from any region are not used.
+- The model must reply in a fixed JSON shape, forced through a tool call.
+- A model with no price on file is refused before any call.
+- Private mode runs a model on your own machine, with no network.
+
+## Try it
+
+```
+pytest -q tests/test_router.py tests/test_private_mode.py tests/test_converse_provider.py
+```
+
+## Common mistakes
+- Picking the most famous model. You may pay 10 times more for the same result.
+- Reading only the price list. Some models bill hidden "thinking" tokens.
+- Costing an unknown model at $0. Then a spending cap never triggers.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| provider | The one piece of code every model call goes through. |
+| Amazon Bedrock | An AWS service that runs many companies' models. |
+| in-region | The model runs in the same cloud region as the data. |
+| benchmark | Running real models on a test set and measuring accuracy, cost and speed. |
+| escalation tier | A stronger, pricier model used only when the default fails. |
+| token | A small piece of text. Models are billed per token. |
+| fail closed | When unsure, refuse. An unknown price stops the call. |
+| Ollama | A tool that runs a model on your own computer. |
+| JSON | A simple text format for structured data. |
+| AWS | Amazon Web Services, a cloud provider. |
+| interface | A fixed way for one part of the code to call another. |
+| tool call | The model fills in a fixed form, sent to it as a "tool". |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+### Decision: the code never depends on one model vendor
 
 **The simple way.** Call one vendor's SDK directly from every place that needs a model.
 
@@ -23,7 +81,7 @@ Switching model is a setting (`LLM_MODEL=...`), not a code change.
 **In an enterprise.** This is an **LLM gateway**: one place for model access, keys, logging,
 cost tracking and limits. Products like LiteLLM or a cloud API gateway play this role at scale.
 
-## Decision: data stays in the country
+### Decision: data stays in the country
 
 The build runs in AWS Mumbai (`ap-south-1`). On Amazon Bedrock a model can be served three ways:
 
@@ -36,7 +94,7 @@ The build runs in AWS Mumbai (`ap-south-1`). On Amazon Bedrock a model can be se
 India's DPDP Act and many company policies care where personal and business data is
 processed. Choosing in-region serving makes that an easy yes.
 
-## Decision: choose the model by measurement, not by brand
+### Decision: choose the model by measurement, not by brand
 
 **The simple way.** Use the most famous model.
 
@@ -71,14 +129,14 @@ wrote in 50, and refused the `temperature` setting. Another (gpt-oss) spent its 
 on reasoning and returned cut-off JSON. Measuring end to end catches this; reading a price
 list does not.
 
-## Why Claude is not used, and what "the Anthropic form" was
+### Why Claude is not used, and what "the Anthropic form" was
 
 Claude models on Bedrock need a one-time use-case form per AWS account before the first call.
 We did not submit it, because the cheaper in-region models passed every benchmark. Claude stays
 supported in code as a third tier, to be used only if a benchmark shows both Gemma and DeepSeek
 failing. This is the general rule: **escalate by evidence**, not by habit.
 
-## Decision: structured output that is guaranteed, not hoped for
+### Decision: structured output that is guaranteed, not hoped for
 
 The model must return JSON in a fixed shape (chapter 4). The Converse provider uses a ladder:
 
@@ -88,7 +146,7 @@ The model must return JSON in a fixed shape (chapter 4). The Converse provider u
 2. **Prompt**: if a model cannot do tools, the shape goes in the prompt and the reply is
    validated, with one repair round-trip.
 
-## Decision: unknown price means no call (fail closed)
+### Decision: unknown price means no call (fail closed)
 
 **What goes wrong otherwise.** A new model with no price row is costed at $0. A spending cap of
 $1 can then never trigger.
@@ -97,19 +155,21 @@ $1 can then never trigger.
 Mumbai. A model without a price row is refused **before** any call. Costs are list-price
 estimates from the token counts the provider returns.
 
-## Decision: a private mode with no network at all
+### Decision: a private mode with no network at all
 
 For data that may not go to any cloud, `LLM_PROVIDER=ollama` runs the same pipeline against a
 model on your own machine. A test patches every network connection to fail and proves that the
 whole run (queries, checker, checkpoint, audit, publish) makes none. The model call itself is
 stubbed in that test, so it proves the plumbing, not a local model's quality.
 
-## What a release has to freeze
+### What a release has to freeze
 
 An AI feature has more moving parts than code: the model ID, the prompts, the specs, the
 metric definitions, the data, the eval results. In an enterprise a **release manifest** records
 all of them together (image digest, model ID, prompt hash, spec hash, eval scores), so a past
 answer can be reproduced and a bad release rolled back. Here, the spec hash and model are in
 every audit row and report footer; a full manifest is **designed, not built**.
+
+</details>
 
 Next: [8. Testing and evaluation](08-testing-and-evaluation.md)

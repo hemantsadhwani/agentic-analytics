@@ -1,0 +1,82 @@
+# GitHub OIDC: a workflow logs in to AWS with a short-lived token, never a stored key.
+# GitHub signs a token that says which repository and branch (or environment) the job runs for;
+# AWS checks the signature and the two claims below, then hands out one-hour credentials for
+# ONE role, aref-deploy.
+
+locals {
+  github_url = "https://token.actions.githubusercontent.com"
+  # The only two subjects that may take the role on:
+  #   <repo>:ref:refs/heads/main     a job on main with no environment (build, dev)
+  #   <repo>:environment:prod        a job in the "prod" environment, which waits for a reviewer
+  # A job that names an environment gets the environment form, never the branch form (GitHub docs).
+  github_subjects = [
+    "${var.github_subject}:ref:refs/heads/${var.deploy_branch}",
+    "${var.github_subject}:environment:${var.prod_environment}",
+  ]
+  oidc_provider_arn = (var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn
+  : data.aws_iam_openid_connect_provider.github[0].arn)
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count          = var.create_oidc_provider ? 1 : 0
+  url            = local.github_url
+  client_id_list = ["sts.amazonaws.com"] # the "aud" claim configure-aws-credentials asks for
+  # No thumbprint: AWS trusts GitHub's certificate authority itself (configure-aws-credentials README).
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  count = var.create_oidc_provider ? 0 : 1
+  url   = local.github_url
+}
+
+data "aws_iam_policy_document" "github_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.oidc_provider_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals" # exact: no other repository, branch, fork or pull request
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = local.github_subjects
+    }
+  }
+}
+
+# --- the workload boundary: the ceiling for every role the app module makes ----------------
+# The deploy role may create or change an aref-dev-* / aref-prod-* role only if that role wears
+# this boundary (deploy_policy.json.tftpl), and it may never edit or remove the boundary.
+resource "aws_iam_policy" "workload_boundary" {
+  name        = local.boundary_name
+  description = "Ceiling for every aref-dev-* and aref-prod-* role: this product's resources only."
+  policy = templatefile("${path.module}/boundary.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+# --- the deploy role ------------------------------------------------------------------------
+resource "aws_iam_role" "deploy" {
+  name                 = "aref-deploy"
+  description          = "GitHub Actions deploys of agentic-reporting (dev and prod) by OIDC."
+  assume_role_policy   = data.aws_iam_policy_document.github_trust.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy" "deploy" {
+  name = "aref-deploy"
+  role = aws_iam_role.deploy.id
+  policy = templatefile("${path.module}/deploy_policy.json.tftpl", {
+    account_id    = local.account_id
+    region        = var.region
+    state_bucket  = local.state_bucket
+    boundary_name = local.boundary_name
+    embed_model   = var.embed_model
+  })
+}

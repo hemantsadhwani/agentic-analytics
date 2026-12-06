@@ -1,4 +1,65 @@
-# 13. RAG in this build: the choices and what we measured
+# 13. How does this project use RAG, and what did we measure?
+
+**In one line:** Search the product descriptions by words and meaning, give the top 5, check the answer.
+
+## The idea
+Our documents are small: 118 product descriptions.
+We tried two ways: all in the prompt, or only the top 5.
+Search won: more answers right, 11 times cheaper, and faster.
+Every number in an answer is still checked against its source.
+Published reports are a second source in the settings; none exist here yet.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Question with no metric] --> B[Keyword search]
+    A --> C[Meaning search]
+    B --> D[Join the two lists]
+    C --> D
+    D --> E[Top 5 passages to the model]
+    E --> F[Code checks sources and numbers]
+```
+
+## How it works here
+
+| Measure (19 questions, 3 runs) | All text in the prompt | Top 5 passages |
+|---|---|---|
+| Correct answers | 18 of 19 | 19 of 19 |
+| Input tokens per question | 5,967 | 401 |
+| Cost per question | $0.000668 | $0.000059 |
+| Typical time (p50) | 542 to 573 ms | 437 to 489 ms |
+
+## Try it
+
+```
+python -m eval.rag_eval --fake
+pytest -q tests/test_rag.py
+python -m agentic_reporting.chat --db samples/adventureworks.sqlite "Which road frame is the lightest?"
+```
+
+## Common mistakes
+- Using a broad word, like a category, as a filter. It hid the right product.
+- Picking a model without checking how it is billed. One needed a separate payment setup.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| RAG | Retrieval-augmented generation: find relevant passages, then answer from them. |
+| chunk (passage) | A piece of a document, indexed and found on its own. |
+| prompt | The text you send to a model. |
+| token | A small piece of text. Models are billed per token. |
+| keyword search | Search by shared words. |
+| embedding | A list of numbers for a text's meaning; similar meanings are close. |
+| meaning search (vector search) | Search by closeness of meaning, using embeddings. |
+| p50 | The middle time: half the answers are faster. |
+| metric | A business number defined once, like "internet sales". |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
 
 Chapter 12 gave the general decisions. This chapter applies them to agentic-analytics, with the
 real numbers that drive each choice.
@@ -9,7 +70,7 @@ real numbers that drive each choice.
 > `eval/results/rag_bench_gemma-3-12b_titan_2026-11-16.json`. **Not built yet:** the archive of
 > published reports as a second source, and questions that need SQL and documents together.
 
-## Start from the facts
+### Start from the facts
 
 | Fact (checked 16 Nov 2026) | Why it matters |
 |---|---|
@@ -20,7 +81,7 @@ real numbers that drive each choice.
 | In Mumbai, Bedrock serves no reranking model; Cohere Embed v4 is offered only through a global route | in-region rules out a hosted reranker and Embed v4 |
 | The chatbot already resolves products and territories (value index, chapter 6) | entity resolution is already built |
 
-## Decision 0: do we need RAG? We measured it
+### Decision 0: do we need RAG? We measured it
 
 With a corpus this small, the honest first answer is: put it all in the prompt. So we built
 that **baseline** first (A), then retrieval (B), and ran both on the same 19 golden questions,
@@ -44,7 +105,7 @@ right name. With 5 passages it named the product every time.
 **Conclusion:** retrieval wins already: better quality, an eleventh of the cost, faster. Re-running
 the sync embedded nothing (the content hash skipped every unchanged chunk).
 
-## The decisions
+### The decisions
 
 | # | Decision | Our choice | Why |
 |---|---|---|---|
@@ -61,7 +122,7 @@ OpenSearch (an always-on minimum cost for a tiny corpus); S3 Vectors (built for 
 queried collections, and this one is small and busy); LLM-extracted GraphRAG (our entities
 already exist as data); a hosted reranker (not in-region).
 
-## Two lessons from the build
+### Two lessons from the build
 
 **1. A broad entity is noise, not a filter.** At first every entity in the question filtered the
 search. "How many bikes does the Hitch Rack carry?" then searched only the *Bikes* category, and
@@ -80,7 +141,7 @@ quality, with no extra contract. A single Titan query embedding takes about 83 m
 90 ms; `eval/results/embed_latency_2026-11-16.json`), about a sixth of a 500 ms answer. Batching
 matters for bulk ingestion, not for one user's question.
 
-## How an answer is checked
+### How an answer is checked
 
 The rule from chapter 1 does not relax for documents: **no number reaches a person unless code
 traced it to a source.**
@@ -95,7 +156,7 @@ traced it to a source.**
    this in the documents", and nothing else.
 6. The audit line records the route and the chunk IDs used.
 
-## How it is measured
+### How it is measured
 
 `python -m eval.rag_eval` runs the golden set (`eval/datasets/golden/rag_questions_adventureworks.json`):
 
@@ -113,14 +174,14 @@ model. It proves the plumbing and the checks, not reading quality, and it gates 
 unanswerable 100% "not found" (yes); 95% of answers under 3 seconds (slowest p95 784 ms); under
 $0.0005 per answer (got $0.000059).
 
-## What it will look like in an enterprise
+### What it will look like in an enterprise
 
 The same design, with the swaps from chapter 11: Postgres with pgvector and row-level security on
 chunks; S3 as the landing bucket for documents; a parser that handles PDFs and scans; a personal-data
 scan before indexing; the index rebuilt as a new version and switched only after the golden set
 passes; and the router's decisions logged so that the "not sure" rate shows where to improve.
 
-## The interview version
+### The interview version
 
 "I measured whether we needed RAG before building it. The baseline put all 118 product
 descriptions in the prompt. Retrieval beat it on all three counts: 19 of 19 correct against
@@ -129,5 +190,7 @@ fusion, because product names need exact matches. There's no reranker, because n
 in-region, and recall was already perfect. Entities come from the warehouse, not an LLM, and I
 learned that a broad entity like a category must not filter. Every number in a document answer
 is checked against the cited text, just like the reports."
+
+</details>
 
 Back to the [guide index](README.md)

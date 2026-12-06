@@ -1,4 +1,71 @@
-# 4. Scheduled reports
+# 4. How does a scheduled report get made?
+
+**In one line:** Fixed steps; the model writes each section; a person approves at the end.
+
+## The idea
+A report run follows fixed steps.
+It runs each query, and fetches forecasts if the report has a forecast section.
+Then the model writes one section at a time, and code checks every number.
+A section with a bad number gets one more try.
+Then the run pauses until an approver approves or rejects it.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Load the report] --> B[Run queries and fetch forecasts]
+    B --> C[Model writes a section]
+    C --> D[Code checks numbers]
+    D -- a number fails --> E[Fix it once]
+    E --> D
+    D --> F{Approver says yes?}
+    F -- yes --> G[Publish and record]
+    F -- no --> H[Record only]
+```
+
+## How it works here
+- The steps are a LangGraph graph in `agentic_reporting/graph.py`.
+- The model replies in a fixed JSON shape, naming the source of each number.
+- The run saves its state after every step, so a crash can resume.
+- Only a user with the `approver` role may approve or reject.
+- Every publish or reject writes one audit row.
+- A budget caps the money and the number of model calls.
+
+## Try it
+
+```
+python -m agentic_reporting.run --skill monthly-business-review --provider fake
+python -m agentic_reporting.run --resume --thread <thread> --decision approve --role approver
+pytest -q tests/test_graph.py tests/test_cli.py
+```
+
+## Common mistakes
+- Writing all sections in one call. A crash loses everything.
+- Asking the model again and again until it passes. It may never pass.
+- Publishing as soon as the checks pass. Checks cannot judge if a sentence is fair.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| LangGraph | A library for building model workflows as graphs, with saves and pauses. |
+| node | One step (one box) in the graph. |
+| fact | One number from a query result, named by column and row: `revenue[0]`. |
+| JSON | A simple text format for structured data. |
+| structured output | The model must reply in a fixed JSON shape. |
+| checkpoint | Saved state after each step, so a crashed run can resume. |
+| human-in-the-loop | A person approves before an AI result takes effect. |
+| role | A label on a user that says what they may do, like `approver`. |
+| audit row | One record of a decision: who, what, when, which model, what cost. |
+| budget | A limit on money and model calls for one run. |
+| report (skill) | A folder under `skills/` with one query and one instruction per section. |
+| query | One request to a database for data. |
+| forecast | A number for a future month, made by the forecasting code. |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
 
 A report run takes a spec (chapter 3), runs its queries, has the model write each section,
 checks every number, waits for a person, then publishes and records the decision.
@@ -19,7 +86,7 @@ flowchart LR
 The steps are wired as a **LangGraph** graph (`agentic_reporting/graph.py`). LangGraph is a
 library for workflows that call models. Each box is a **node**; the arrows are **edges**.
 
-## Step by step
+### Step by step
 
 1. **load**: validate the spec, compute its version (SHA-256), fix the report's timestamp.
 2. **query_all**: run each section's SQL through the read-only path. Each result becomes a
@@ -30,7 +97,7 @@ library for workflows that call models. Each box is a **node**; the arrows are *
 6. **gate**: the run pauses for a person.
 7. **render / publish**: write the report file and one audit row. **reject** writes only the row.
 
-## Decision: the model returns structured output, not loose text
+### Decision: the model returns structured output, not loose text
 
 **The simple way.** Ask for a paragraph and use whatever comes back.
 
@@ -57,7 +124,7 @@ one repair round-trip. (Chapter 7.)
 
 **Where.** `agentic_reporting/draft.py`, `providers/converse_provider.py`.
 
-## Decision: one section per step, saved after each step
+### Decision: one section per step, saved after each step
 
 **The simple way.** Draft all sections in one long call or one loop in memory.
 
@@ -74,7 +141,7 @@ worker can resume any run.
 
 **Proof.** `tests/test_cli.py::test_crash_then_resume_completes_without_redrafting`.
 
-## Decision: repair once, then mark, never loop
+### Decision: repair once, then mark, never loop
 
 **The simple way.** If a number fails, ask the model again until it passes.
 
@@ -84,7 +151,7 @@ worker can resume any run.
 fails, the section goes to the person with the problem shown. If published anyway, each
 unsupported number is replaced with `[unverified]`, visibly.
 
-## Decision: a person approves every publish
+### Decision: a person approves every publish
 
 **The simple way.** Publish automatically once the checks pass.
 
@@ -97,30 +164,33 @@ unsupported numbers and any "this number's row or column is not named in its sen
 warnings. They approve or reject, from another process or another day:
 
 ```
-python -m agentic_reporting.run --resume --thread <thread> --decision approve
+python -m agentic_reporting.run --resume --thread <thread> --decision approve --role approver
 ```
 
 This is **human-in-the-loop**. A `--no-gate` switch exists for tests and CI only.
 
-**Honest gap.** Today the approver's name is self-declared (`REPORT_APPROVER`). In an
-enterprise the approval comes through single sign-on, and only a role such as
-`report-approver` may approve. That is designed (chapter 10), not built.
+**Who may approve.** Only a user with the `approver` role. One function,
+`approval.decide`, checks it before the run moves; an optional four-eyes rule stops the
+person who started a run from approving it (ADR-0024). **Honest gap:** on the command
+line, `--user` and `--role` are claimed, not verified. Sign-in comes later.
 
-**Proof.** `tests/test_graph.py` (pause; approve writes a file and one row; reject writes no file).
+**Proof.** `tests/test_graph.py` (pause; approve writes a file and one row; reject writes no file),
+`tests/test_report_users.py` (role, four-eyes, refusals change nothing).
 
-## Decision: every decision leaves an audit row
+### Decision: every decision leaves an audit row
 
 Each publish or reject writes one row: the report, the spec version, the model, the cost, the
 number of model calls, how many numbers were checked, how many were unverified, who decided,
-and when. The run's ID is the row's key and the insert ignores duplicates, so a step replayed
-after a crash cannot write a second row.
+who started the run, and when. The run's ID is the row's key and the write is "create only", so
+a step replayed after a crash cannot write a second row. The row goes to the state store
+(SQLite locally, DynamoDB in the cloud).
 
 **In an enterprise.** An append-only table that the application cannot update or delete
 (database permissions), or a ledger database, shipped to the central log store.
 
 **Where.** `agentic_reporting/audit.py`.
 
-## Decision: a budget the run cannot exceed
+### Decision: a budget the run cannot exceed
 
 `--max-usd` and `--max-llm-calls` cap a run. The budget is checked before every model call.
 When it runs out, the remaining sections are marked "not drafted" and the run still goes to
@@ -128,5 +198,7 @@ the person, who sees exactly what was skipped. That is bounded autonomy for mone
 
 **Where.** `agentic_reporting/budget.py`. **Proof.**
 `tests/test_graph.py::test_budget_stops_drafting_and_says_so`.
+
+</details>
 
 Next: [5. The number checker](05-the-number-checker.md)

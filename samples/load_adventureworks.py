@@ -21,8 +21,13 @@ Curation, deliberately:
 * foreign keys declared, so the schema graph can find the join paths;
 * dates stored as ISO ``YYYY-MM-DD`` text.
 
-    python samples/load_adventureworks.py            # build (downloads ~45 MB once)
-    python samples/load_adventureworks.py --offline  # build from the cache only
+* one conformed view, ``FactSales``: internet and reseller sales lines in one shape, with a
+  ``Channel`` column. The chatbot's company totals and the demand forecast read it, so
+  "sales" means the same rows everywhere (ADR-0014).
+
+    python samples/load_adventureworks.py               # build (downloads ~45 MB once)
+    python samples/load_adventureworks.py --offline     # build from the cache only
+    python -m samples.load_adventureworks --views-only  # add the views to an existing file
 """
 
 from __future__ import annotations
@@ -183,6 +188,13 @@ SCHEMA["FactInternetSalesReason"] = {
     "cols": [("SalesOrderNumber", T), ("SalesOrderLineNumber", I), ("SalesReasonKey", I)],
     "fks": {"SalesReasonKey": "DimSalesReason"}}
 
+# The conformed sales view: the columns both fact tables share, in this order, after Channel.
+SALES_VIEW = "FactSales"
+SALES_VIEW_COLUMNS = ["ProductKey", "OrderDateKey", "PromotionKey", "CurrencyKey",
+                      "SalesTerritoryKey", "SalesOrderNumber", "SalesOrderLineNumber",
+                      "OrderQuantity", "UnitPrice", "DiscountAmount", "TotalProductCost",
+                      "SalesAmount", "OrderDate"]
+
 DATE_COLS = {"FullDateAlternateKey", "DateFirstPurchase", "StartDate", "EndDate", "OrderDate",
              "ShipDate"}
 
@@ -215,6 +227,28 @@ def _value(raw: str, typ: str, col: str) -> object:
     return raw
 
 
+def create_views(con: sqlite3.Connection) -> None:
+    """(Re)create ``FactSales`` = internet lines UNION ALL reseller lines. Safe to run twice."""
+    cols = ", ".join(f'"{c}"' for c in SALES_VIEW_COLUMNS)
+    con.execute(f'DROP VIEW IF EXISTS "{SALES_VIEW}"')
+    con.execute(f'CREATE VIEW "{SALES_VIEW}" AS '
+                f"SELECT 'Internet' AS \"Channel\", {cols} FROM \"FactInternetSales\" UNION ALL "
+                f"SELECT 'Reseller' AS \"Channel\", {cols} FROM \"FactResellerSales\"")
+
+
+def add_views(db: Path = DEFAULT_DB) -> Path:
+    """Add the views to an already built database, without reloading any data."""
+    if not db.is_file():
+        raise SystemExit(f"{db} does not exist; build it first (python samples/load_adventureworks.py)")
+    con = sqlite3.connect(db)
+    try:
+        create_views(con)
+        con.commit()
+    finally:
+        con.close()
+    return db
+
+
 def build(db: Path = DEFAULT_DB, offline: bool = False) -> Path:
     csv.field_size_limit(sys.maxsize if sys.maxsize < 2**31 else 2**31 - 1)
     tmp = db.with_suffix(".tmp")
@@ -245,6 +279,7 @@ def build(db: Path = DEFAULT_DB, offline: bool = False) -> Path:
     bad = con.execute("PRAGMA foreign_key_check").fetchall()
     if bad:
         raise SystemExit(f"foreign key violations: {bad[:5]}")
+    create_views(con)
     con.commit()
     con.close()
     tmp.replace(db)
@@ -255,14 +290,20 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", default=str(DEFAULT_DB))
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--views-only", action="store_true",
+                    help="only (re)create the views in an existing database; no download, no reload")
     a = ap.parse_args(argv)
-    db = build(Path(a.db), a.offline)
+    db = add_views(Path(a.db)) if a.views_only else build(Path(a.db), a.offline)
     con = sqlite3.connect(db)
     for t in SCHEMA:
         print(f"{t:26s} {con.execute(f'SELECT COUNT(*) FROM \"{t}\"').fetchone()[0]:>7,} rows")
     for fact in ("FactInternetSales", "FactResellerSales"):
         lo, hi = con.execute(f'SELECT MIN(OrderDate), MAX(OrderDate) FROM "{fact}"').fetchone()
         print(f"{fact}: orders {lo} .. {hi}")
+    for ch, n, hi in con.execute(f'SELECT "Channel", COUNT(*), MAX("OrderDate") FROM "{SALES_VIEW}" '
+                                 'GROUP BY 1 ORDER BY 1'):
+        print(f"{SALES_VIEW} (view) {ch:9s} {n:>7,} rows, last order {hi}")
+    con.close()
     print(f"wrote {db}")
     return 0
 

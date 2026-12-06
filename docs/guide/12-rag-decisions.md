@@ -1,4 +1,69 @@
-# 12. RAG: the architecture decisions
+# 12. RAG: which choices matter, and how do you pick?
+
+**In one line:** Find the right passages, give only those to the model, and check its answer.
+
+## The idea
+RAG means: find the passages in your documents that fit a question.
+Give only those passages to the model.
+It answers from them, and says where each fact came from.
+A good RAG system for many users takes a series of choices, listed below.
+This project has built it over product descriptions (page 13).
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Question] --> B{What kind?}
+    B -- a number --> C[Text-to-SQL]
+    B -- a fact in a document --> D["Search by words and meaning"]
+    D --> E[Top passages]
+    E --> F[Model answers with sources]
+    F --> G[Code checks the answer]
+```
+
+## How it works here
+
+| Choice | Rule of thumb |
+|---|---|
+| Do you need RAG at all? | Not for numbers in tables, or if all text fits in the prompt |
+| Words, meaning, or both? | Both, joined by rank fusion; add a reranker only if tests show a gain |
+| Send each question down one path? | Yes, cheapest path first: rules, then a small classifier |
+| Do you need a graph? | Only if text is full of names and codes, or questions hop documents |
+| Where to keep the vectors? | Start simple; Postgres fits millions; a vector database fits far more |
+| Cost, quality or speed? | Set targets first, then measure every change |
+
+## Try it
+
+```
+python -m eval.rag_eval --fake
+```
+
+## Common mistakes
+- Checking permissions after ranking. It can leak titles, or leave no results.
+- Mixing vectors from two embedding models. They cannot be compared.
+- Letting the model fill a gap when nothing good was found.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| RAG | Retrieval-augmented generation: find relevant passages, then answer from them. |
+| chunk (passage) | A piece of a document, indexed and found on its own. |
+| embedding (vector) | A list of numbers for a text's meaning; similar meanings are close. |
+| keyword search (BM25) | Classic search: shared words, weighted by how rare they are. |
+| rank fusion (RRF) | Joining ranked lists by adding up 1/(60 + rank). No model needed. |
+| reranker | A model that reads the question and a passage together and scores them. |
+| router | Code or a small model that picks the cheapest path for a question. |
+| classifier | A small model that sorts inputs into groups. |
+| knowledge graph | Business things (products, regions) and how they link, as a graph. |
+| vector database | A system built to store embeddings and find the nearest ones fast. |
+| prompt | The text you send to a model. |
+| Postgres | A popular, free, full-size database. |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
 
 **RAG** (retrieval-augmented generation) means: find the passages of your documents that are
 relevant to a question, give only those to a model, and have it answer from them, with
@@ -11,7 +76,7 @@ choosing. Chapter 13 applies them to this project.
 > **Status.** This chapter is a decision framework. RAG in this repo is **designed, not
 > built yet**; chapter 13 says what will be built and how it will be measured.
 
-## The pipeline, so the words make sense
+### The pipeline, so the words make sense
 
 ```mermaid
 flowchart LR
@@ -32,7 +97,7 @@ flowchart LR
 * **Vector search**: find chunks whose vectors are nearest the question's vector.
 * **Keyword search (BM25)**: the classic search-engine score, based on shared words.
 
-## Decision 0. Do you need RAG at all?
+### Decision 0. Do you need RAG at all?
 
 Ask this first. Two cases where the answer is no:
 
@@ -45,7 +110,7 @@ RAG is for knowledge that lives in text: policies, manuals, contracts, product d
 research, past reports. Many real questions need both: "Why did reseller sales fall in Q3?"
 wants the number from SQL and the explanation from a report. Plan for both from the start.
 
-## Decision 1. Keyword, vector, or both, and do you rerank?
+### Decision 1. Keyword, vector, or both, and do you rerank?
 
 **The simple way.** Vector search only.
 
@@ -73,7 +138,7 @@ reranking model. Using Cohere Rerank on Bedrock would send passages to another r
 RRF only; host an open reranker model yourself in-region; or ask the in-region LLM to rerank
 (costlier per question). Data residency can decide this before accuracy does.
 
-## Decision 2. Route each question before answering it
+### Decision 2. Route each question before answering it
 
 Not every question needs the same, expensive path. A **router** sends each question down the
 cheapest path that can answer it:
@@ -107,7 +172,7 @@ most are simpler than the most expensive path.
 text, possibly stale. Give the router a "not sure" output that takes the safe path (or asks),
 and track routing accuracy on a golden set like any other model.
 
-## Decision 3. Text only, or text with numbers, codes and entities? (Do you need a graph?)
+### Decision 3. Text only, or text with numbers, codes and entities? (Do you need a graph?)
 
 | Your documents | Example | Graph needed? |
 |---|---|---|
@@ -129,7 +194,7 @@ about that product and its parents, and new tables or markets slot in as new nod
   chunk at ingestion and the graph is only as good as the extraction. Use it when the
   relationships exist only in the text.
 
-## Decision 4. Where to store the vectors
+### Decision 4. Where to store the vectors
 
 | Store | Good for | Watch out for |
 |---|---|---|
@@ -153,7 +218,7 @@ about that product and its parents, and new tables or markets slot in as new nod
 
 **HNSW** is the usual index for fast approximate nearest-neighbour search; most stores offer it.
 
-## Decision 5. What kind of application? The corpus decides the architecture
+### Decision 5. What kind of application? The corpus decides the architecture
 
 | Situation | Architecture |
 |---|---|
@@ -186,7 +251,7 @@ volume; retrieval wins as either grows.
 Every step must be safe to re-run (**idempotent**): a crash at 2am and a re-run must not
 duplicate chunks.
 
-## Decision 6. Balancing cost, quality and latency
+### Decision 6. Balancing cost, quality and latency
 
 Every option above moves one of three dials. A useful order of operations:
 
@@ -202,7 +267,7 @@ Every option above moves one of three dials. A useful order of operations:
    instructions.
 6. **Measure every change** on the golden set: quality, p95 latency, cost per answer.
 
-## Decisions that are easy to forget
+### Decisions that are easy to forget
 
 * **Chunk size.** Too small loses context; too large dilutes the match and costs tokens. A good
   default is a paragraph or a section, with its document title and heading attached to the chunk
@@ -232,5 +297,7 @@ Every option above moves one of three dials. A useful order of operations:
   the gate for numbers.
 * **Log what was retrieved.** Store chunk IDs with every answer in the audit log, so a wrong
   answer can be traced to a bad chunk, a bad search, or a bad model.
+
+</details>
 
 Next: [13. RAG in this build](13-rag-in-this-build.md)

@@ -17,3 +17,29 @@ infra/demo/build/
 infra/demo/.terraform/
 infra/demo/*.tfstate*
 infra/demo/.terraform.lock.hcl.bak
+
+# forecasting run outputs (store, MLflow files, model card); rebuilt by the pipeline
+forecasting/out/
+
+# fine-tuning work files (as-of copies, bronze, data sets, results); docs/runbooks/fine_tuning.md
+.finetune/
+
+# cloud dev stack (infra/modules, infra/envs): build outputs, provider plugins, local state
+infra/**/build/
+infra/**/.terraform/
+infra/**/*.tfstate
+infra/**/*.tfstate.*
+infra/**/*.tfplan
+infra/build/
+infra/envs/*/image.auto.tfvars
+infra/envs/*/mlflow.auto.tfvars
+# Google sign-in client id and secret (ADR-0028)
+infra/envs/*/google.auto.tfvars
+
+# prod and deploys (ADR-0026): plans and plan JSON from a run, the module test's own lock file,
+# the bootstrap's local state (covered above) and its settings
+infra/envs/*/tfplan
+infra/envs/*/plan-*.json
+plan-*.json
+infra/modules/app/.terraform.lock.hcl
+infra/bootstrap/terraform.tfvars

@@ -1,0 +1,16 @@
+# Extra rules for this report, checked after the number checker (ADR-0017). A skill can only
+# ADD rules; an unknown key is an error. Every section is listed; {} means no extra rules.
+all_sections:
+  forbidden_words: [guarantee, guaranteed]
+sections:
+  headline:
+    required_facts: [sales, margin_pct, orders]
+  trend: {}
+  categories:
+    required_facts: [sales]
+  territories: {}
+  demand_outlook:
+    required_facts: [p50]
+    hedge:
+      any_of: [forecast, expected, projected]
+      none_of: [will]

@@ -1,0 +1,31 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="skill-load" name="Report skills: catalog, select, load, same graph">
+    <mxGraphModel dx="900" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="folder" value="skills/monthly-business-review/&#xa;SKILL.md · report.yaml · sql/ · prompts/&#xa;checks.yaml · golden.json · CHANGELOG.md" style="shape=folder;whiteSpace=wrap;html=1;tabWidth=60;tabHeight=14;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="340" height="80" as="geometry" /></mxCell>
+        <mxCell id="catalog" value="1. Catalog&#xa;reads only SKILL.md frontmatter&#xa;(name, description, owner, schedule, audience)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="480" y="40" width="340" height="80" as="geometry" /></mxCell>
+        <mxCell id="select" value="2. Select by name&#xa;run --skill monthly-business-review&#xa;(a person or a schedule; no model picks)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="480" y="170" width="340" height="80" as="geometry" /></mxCell>
+        <mxCell id="load" value="3. Load (skills.py)&#xa;resolve sql/ and prompts/ files (inside the folder only)&#xa;expand {{ include: ... }} (skill sql/, then _shared/sql/)&#xa;and {{ metric: ... }} (specs/metrics.yaml, the chatbot's definitions)&#xa;add prompts/style.md · version = hash of files + metrics used" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="240" y="300" width="460" height="100" as="geometry" /></mxCell>
+        <mxCell id="spec" value="ReportSpec (same model as a YAML spec)&#xa;SQL guard · extra=&quot;forbid&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="140" y="440" width="300" height="60" as="geometry" /></mxCell>
+        <mxCell id="checksyaml" value="SkillChecks (checks.yaml)&#xa;add rules only; no key loosens the checker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="480" y="440" width="300" height="60" as="geometry" /></mxCell>
+        <mxCell id="graph" value="4. The same report graph as before&#xa;load → query_all → fetch → draft ⟲ → check → repair (once) → gate → render → publish&#xa;(state keeps spec, version and checks: a resumed run uses what was loaded)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="140" y="550" width="640" height="80" as="geometry" /></mxCell>
+        <mxCell id="check" value="check = number checker (check.py, unchanged)&#xa;THEN the skill's rules; both feed one problem list" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="260" y="680" width="400" height="110" as="geometry" /></mxCell>
+        <mxCell id="model" value="model sees: system prompt (unchanged)&#xa;+ section prompt + style.md + rows&#xa;never SKILL.md" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;" vertex="1" parent="1"><mxGeometry x="40" y="690" width="190" height="90" as="geometry" /></mxCell>
+        <mxCell id="out" value="report footer + audit row:&#xa;skill monthly-business-review · version sha256:…" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#d5e8d4;" vertex="1" parent="1"><mxGeometry x="300" y="830" width="320" height="70" as="geometry" /></mxCell>
+        <mxCell id="e_folder_catalog" style="endArrow=classic;html=1;" edge="1" parent="1" source="folder" target="catalog"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_catalog_select" style="endArrow=classic;html=1;" edge="1" parent="1" source="catalog" target="select"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_select_load" style="endArrow=classic;html=1;" edge="1" parent="1" source="select" target="load"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_folder_load" value="read only when this report runs" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="folder" target="load"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_load_spec" style="endArrow=classic;html=1;" edge="1" parent="1" source="load" target="spec"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_load_checks" style="endArrow=classic;html=1;" edge="1" parent="1" source="load" target="checksyaml"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_spec_graph" style="endArrow=classic;html=1;" edge="1" parent="1" source="spec" target="graph"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_checks_graph" style="endArrow=classic;html=1;" edge="1" parent="1" source="checksyaml" target="graph"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_graph_check" style="endArrow=classic;html=1;" edge="1" parent="1" source="graph" target="check"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_model_graph" value="draft" style="endArrow=classic;html=1;" edge="1" parent="1" source="model" target="graph"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_check_out" value="approved at the gate" style="endArrow=classic;html=1;" edge="1" parent="1" source="check" target="out"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

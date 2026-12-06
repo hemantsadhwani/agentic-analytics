@@ -1,0 +1,30 @@
+# Golden-eval spec (eval/datasets/golden/forecast_outlook.json): one SQL section over the
+# SYNTHETIC sales sample and one forecast section over the fixture forecast store
+# (forecasting/fixture_store.py: literal numbers, built in a temp folder by the eval).
+# It proves forecast numbers reach a report through the same checker as SQL numbers, and
+# that a made-up forecast number is caught.
+title: Forecast outlook (golden eval)
+description: Revenue by region this month, and the bikes forecast for the next three months.
+sections:
+  - id: revenue_by_region
+    heading: Revenue by region
+    sql: |
+      WITH latest AS (SELECT MAX(substr(order_date, 1, 7)) AS m FROM orders)
+      SELECT region, ROUND(SUM(revenue), 2) AS revenue, SUM(units) AS units
+      FROM orders JOIN latest ON substr(order_date, 1, 7) = latest.m
+      GROUP BY region ORDER BY revenue DESC
+    prompt: >-
+      For the latest month, say which region led on revenue and how the other regions
+      compare. Give each region's revenue and units.
+    max_words: 110
+
+  - id: bikes_outlook
+    heading: "Bikes outlook: next three months (units)"
+    source: {tool: forecast.get_forecast, args: {level: category, category: Bikes, horizon_months: 3}}
+    chart: {type: band, x: period, y: [p50, same_period_last_year], band: [p10, p90], labels: {p50: Forecast, same_period_last_year: Same month last year}, format: count, style: emphasis}
+    prompt: >-
+      Each row is one forecast month for bike units sold. Write two or three sentences. For
+      each month give the forecast, which is the p50 column, with its likely range from p10
+      to p90, and its change in percent against the same month last year. A forecast is an
+      expectation: write "is expected to", never "will" or "guaranteed". Do not explain why.
+    max_words: 90

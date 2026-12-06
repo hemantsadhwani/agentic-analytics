@@ -1,5 +1,8 @@
 """The chatbot path on a tiny AdventureWorks-shaped database (offline, no download).
 
+The tiny database has the ``FactSales`` view too, so company totals work here; the ontology
+spine's own tests (views, totals, complete-through, two periods) are in ``test_spine.py``.
+
 Covers: the time resolver, the value index, the linker's star-schema rules (CamelCase, *Key,
 one-way joins, ambiguity), the chat pipeline's ask-back / refuse / repair behaviour, the
 checker's name masking, and the hash-chained audit log.
@@ -56,6 +59,12 @@ INSERT INTO FactInternetSales VALUES (1,1,1,'SO1',1,100.0,60.0,'2014-01-20'),
   (1,1,1,'SO2',2,200.0,120.0,'2014-01-28'), (2,2,2,'SO3',1,50.0,30.0,'2014-01-10'),
   (2,2,3,'SO4',1,70.0,40.0,'2013-12-15');
 INSERT INTO FactResellerSales VALUES (1,1,1,'SO9',5,500.0,450.0,'2013-11-29');
+CREATE VIEW FactSales AS
+  SELECT 'Internet' AS Channel, ProductKey, SalesTerritoryKey, SalesOrderNumber, OrderQuantity,
+         SalesAmount, TotalProductCost, OrderDate FROM FactInternetSales
+  UNION ALL
+  SELECT 'Reseller' AS Channel, ProductKey, SalesTerritoryKey, SalesOrderNumber, OrderQuantity,
+         SalesAmount, TotalProductCost, OrderDate FROM FactResellerSales;
 """
 
 
@@ -140,10 +149,13 @@ def test_joins_go_from_fact_to_dimension_only(aw: Path) -> None:
 
 def test_a_word_with_two_governed_meanings_asks(aw: Path) -> None:
     g = build_schema_graph(aw)
-    lr = link("sales last month", g)
+    lr = link("margin last month", g)
     assert lr.clarify and {o["metric"] for o in lr.clarify["options"]} == {
-        "internet_sales", "reseller_sales"}
-    assert not link("internet sales last month", g).clarify
+        "total_gross_margin", "gross_margin_pct"}
+    assert not link("gross margin last month", g).clarify
+    assert link("margin last month", g, metric="gross_margin_pct").metrics[0] == "gross_margin_pct"
+    # a plain "sales" is the company total now (ADR-0014), not a question back
+    assert link("sales last month", g).metrics[0] == "total_sales"
     assert link("sales last month", g, metric="reseller_sales").metrics[0] == "reseller_sales"
 
 
@@ -202,14 +214,16 @@ def test_answered_with_filters_dates_and_a_template(aw: Path) -> None:
 
 def test_clarify_then_answer(aw: Path) -> None:
     p = Scripted(NW_10)
-    a = ask("What were sales in Canada last month?", aw, p)
+    a = ask("What was the margin in the Northwest in 2013?", aw, p)
     assert a.status == "clarify" and not p.calls and {o["metric"] for o in a.options} == {
-        "internet_sales", "reseller_sales"}
-    sql = ("SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales FROM "
-           "FactInternetSales JOIN DimSalesTerritory ON FactInternetSales.SalesTerritoryKey = "
-           "DimSalesTerritory.SalesTerritoryKey WHERE DimSalesTerritory.SalesTerritoryRegion = "
-           "'Canada' AND FactInternetSales.OrderDate BETWEEN '2014-01-01' AND '2014-01-28'")
-    a = ask("What were sales in Canada last month?", aw, Scripted(sql), metric="internet_sales")
+        "total_gross_margin", "gross_margin_pct"}
+    sql = ("SELECT ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2) AS "
+           "total_gross_margin FROM FactSales JOIN DimSalesTerritory ON "
+           "FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE "
+           "DimSalesTerritory.SalesTerritoryRegion = 'Northwest' AND FactSales.OrderDate "
+           "BETWEEN '2013-01-01' AND '2013-12-31'")
+    a = ask("What was the margin in the Northwest in 2013?", aw,
+            Scripted(sql, metric="total_gross_margin"), metric="total_gross_margin")
     assert a.status == "answered" and a.rows == [[50.0]]
 
 
@@ -269,7 +283,7 @@ def test_audit_log_is_hash_chained(aw: Path, tmp_path: Path) -> None:
     import hashlib
     log = tmp_path / "audit.jsonl"
     ask(Q_NW, aw, Scripted(NW_10), audit=log)
-    ask("sales last month", aw, Scripted(NW_10), audit=log)
+    ask("margin last month", aw, Scripted(NW_10), audit=log)
     lines = log.read_text(encoding="utf-8").splitlines()
     assert json.loads(lines[0])["prev"] == "0" * 64
     assert json.loads(lines[1])["prev"] == hashlib.sha256(lines[0].encode()).hexdigest()

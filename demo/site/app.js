@@ -68,7 +68,7 @@
       var opts = el("div", "options");
       a.options.forEach(function (o) {
         var b = el("button", "btn", o.label); b.type = "button";
-        b.addEventListener("click", function () { ask(question, o.metric); });
+        b.addEventListener("click", function () { ask(o.rephrase || question, o.metric); });
         opts.appendChild(b);
       });
       box.appendChild(opts);

@@ -3,7 +3,9 @@
 ``FactsFakeProvider`` implements the ``Provider`` protocol and sees exactly what a real
 model sees: it parses the ``QUERY_RESULT_JSON:`` block out of the user message and writes
 one sentence per row ("North: revenue 1,234.5, units 310."). Every number it writes comes
-from the facts table and is cited, so a clean run shows zero unsupported numbers.
+from the facts table and is cited, so a clean run shows zero unsupported numbers. Rows with
+a ``p50`` column are a forecast, so it opens with "The forecast for each month follows.",
+as a real model is asked to (a skill's hedge-word check reads it, ADR-0017).
 
 ``FabricatingProvider`` wraps it and appends a made-up number to the draft. It is the
 negative control for the checker:
@@ -28,6 +30,7 @@ from agentic_reporting.providers.base import LLMResponse
 
 MAX_ROWS = 6
 FABRICATED = "987,654.3"
+FORECAST_LEAD = "The forecast for each month follows."
 
 
 def fmt(v: float) -> str:
@@ -48,7 +51,7 @@ def prose(columns: list[str], rows: list[list[Any]]) -> tuple[str, list[dict[str
     """One sentence per row (first ``MAX_ROWS``), every number cited by fact key."""
     if not rows:
         return "The query returned no rows for this period.", []
-    sentences: list[str] = []
+    sentences: list[str] = [FORECAST_LEAD] if "p50" in columns else []
     used: list[dict[str, Any]] = []
     for i, row in enumerate(rows[:MAX_ROWS]):
         cells = list(zip(columns, row, strict=True))
@@ -270,3 +273,128 @@ class FakeCypherProvider:
         return LLMResponse(text=answer.model_dump_json(), parsed=answer, provider=self.name,
                            model=self.model, input_tokens=in_tok, output_tokens=len(answer.cypher) // 4,
                            cost_usd=0.0, structured_mode="native")
+
+
+# --- picking a forecast tool (the chatbot's forecast route, ADR-0018) ---------------------
+
+def block_after(messages: list[dict], marker: str) -> str | None:
+    """The line after ``marker`` in the first user turn (the question, RESOLVED, TOOLS)."""
+    for m in messages:
+        lines = str(m.get("content", "")).splitlines()
+        for n, line in enumerate(lines):
+            if line.strip() == marker and n + 1 < len(lines):
+                return lines[n + 1]
+    return None
+
+
+# First rule that matches wins. Phrases are matched as whole words in the lower-cased question.
+PICK_RULES: list[tuple[tuple[str, ...], str]] = [
+    (("forecast vs actual", "forecast versus actual", "how did the forecast do",
+      "against actual"), "forecast_vs_actual"),
+    (("why", "explain", "driver", "drivers"), "explain_forecast"),
+    (("accuracy", "accurate", "error", "how good"), "backtest_report"),
+    (("which series", "what can you forecast"), "list_series"),
+]
+DEFAULT_TOOL = "get_forecast"
+
+
+class FakeToolPicker:
+    """Offline tool picker: a fixed word table chooses the tool, RESOLVED fills the slots.
+
+    It proves the plumbing (tool discovery, the structured path, the pick check, the MCP
+    call, the answer check), NOT a model's choice: a real model reads the tool descriptions;
+    this reads a word list. Argument values come only from the RESOLVED block, never from
+    the question. It sets ``level`` only for a tool that also takes ``category`` (there,
+    level and category pick a series; alone, ``level`` would narrow a listing).
+    """
+
+    name = "fake"
+    model = "tool-picker-fake-1"
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    def choose(self, question: str) -> str:
+        from agentic_reporting.skill_checks import has_word
+        return next((tool for words, tool in PICK_RULES
+                     if any(has_word(question, w) for w in words)), DEFAULT_TOOL)
+
+    def arguments(self, tool: dict[str, Any] | None, resolved: dict[str, Any]) -> dict[str, Any]:
+        props = (tool or {}).get("input_schema", {}).get("properties", {})
+        return {k: v for k, v in resolved.items()
+                if k in props and (k != "level" or "category" in props)}
+
+    def alter(self, pick: dict[str, Any], resolved: dict[str, Any],
+              tool: dict[str, Any] | None) -> dict[str, Any]:
+        return pick
+
+    def complete(self, *, system: str, messages: list[dict], max_tokens: int,
+                 schema: Any = None, cache_system: bool = True) -> LLMResponse:
+        from agentic_reporting.forecast_chat import QUESTION_MARKER, RESOLVED_MARKER
+        from agentic_reporting.providers.base import TOOLS_MARKER, ToolPick
+
+        self.calls.append({"system": system, "messages": messages})
+        question = block_after(messages, QUESTION_MARKER) or ""
+        resolved = json.loads(block_after(messages, RESOLVED_MARKER) or "{}")
+        tools = {t["name"]: t for t in json.loads(block_after(messages, TOOLS_MARKER) or "[]")}
+        name = self.choose(question)
+        pick = {"tool": name, "arguments": self.arguments(tools.get(name), resolved)}
+        pick = self.alter(pick, resolved, tools.get(name))
+        parsed = ToolPick.model_validate(pick)
+        in_tok = (len(system) + sum(len(str(m.get("content", ""))) for m in messages)) // 4
+        return LLMResponse(text=parsed.model_dump_json(), parsed=parsed, provider=self.name,
+                           model=self.model, input_tokens=in_tok, output_tokens=20,
+                           cost_usd=0.0, structured_mode="native")
+
+
+# Negative controls for the pick check: each makes one kind of mistake, every time
+# (the repair turn included), so every answered question must end refused.
+
+class DropsValuePicker(FakeToolPicker):
+    """Leaves out a value code resolved (a dropped filter in tool form). It drops the first
+    one whose tool default is different, so the drop really changes the question."""
+    model = "drops-value-fake-1"
+
+    def alter(self, pick, resolved, tool):
+        props = (tool or {}).get("input_schema", {}).get("properties", {})
+        args = dict(pick["arguments"])
+        for key in ("category", "territory", "series_id", "period", "horizon_months", "level"):
+            if key in args and args[key] != props.get(key, {}).get("default"):
+                args.pop(key)
+                break
+        return {**pick, "arguments": args}
+
+
+class InventsValuePicker(FakeToolPicker):
+    """Puts a value in an argument that code never resolved (a guess)."""
+    model = "invents-value-fake-1"
+
+    def alter(self, pick, resolved, tool):
+        props = (tool or {}).get("input_schema", {}).get("properties", {})
+        args = dict(pick["arguments"])
+        if "category" in props:
+            args["category"] = "Bikes" if resolved.get("category") == "Components" else "Components"
+            args.setdefault("level", "category")
+        elif "model_name" in props:
+            args["model_name"] = "seasonal_naive"
+        elif "series_id" in props:
+            args["series_id"] = "Components"
+        elif "level" in props:
+            args["level"] = "category" if resolved.get("level") != "category" else "total"
+        return {**pick, "arguments": args}
+
+
+class UnknownToolPicker(FakeToolPicker):
+    """Names a tool the server never listed."""
+    model = "unknown-tool-fake-1"
+
+    def alter(self, pick, resolved, tool):
+        return {**pick, "tool": "get_forecast_v2"}
+
+
+class SetsAsOfPicker(FakeToolPicker):
+    """Asks for forecasts "as of" a month nobody named."""
+    model = "sets-as-of-fake-1"
+
+    def alter(self, pick, resolved, tool):
+        return {**pick, "arguments": {**pick["arguments"], "as_of": "2013-10"}}

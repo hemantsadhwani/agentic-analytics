@@ -4,7 +4,7 @@ variable "region" {
 }
 
 variable "aws_profile" {
-  description = "CLI profile of the builder user (never the trading bot's profile)."
+  description = "CLI profile of the builder user (never another project's profile)."
   type        = string
   default     = "agentic"
 }

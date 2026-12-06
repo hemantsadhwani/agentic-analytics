@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 StructuredMode = Literal["native", "json_schema", "prompt", "none"]
 
@@ -91,3 +91,68 @@ def short_error(err: ValidationError) -> str:
         f"{'.'.join(str(p) for p in e['loc']) or '<root>'}: {e['msg']}"
         for e in err.errors()[:5]
     )
+
+
+# --- picking a tool (the chatbot's forecast route, ADR-0018) ------------------------------
+
+TOOLS_MARKER = "TOOLS_JSON:"
+
+
+class ToolPick(BaseModel):
+    """What a model returns when it picks a tool: the name and the arguments."""
+
+    tool: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolChoice(BaseModel):
+    """The picked tool, which path picked it, and what the pick cost.
+
+    ``path``: ``native`` (the provider's own tool calling), ``structured`` (the tool list in
+    the prompt, the reply validated as a ``ToolPick``) or ``fake`` (the offline picker,
+    through the structured path). ``tool`` is None only when a native call returned no tool
+    use; ``pick_tool`` then falls back to the structured path."""
+
+    tool: str | None
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    path: Literal["native", "structured", "fake"]
+    provider: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+
+
+def tools_message(messages: list[dict], tools: list[dict[str, Any]]) -> list[dict]:
+    """The structured path: the tool list goes into the last user turn, as one JSON line."""
+    listing = [{"name": t["name"], "description": t["description"],
+                "input_schema": t["input_schema"]} for t in tools]
+    last = dict(messages[-1])
+    last["content"] = f"{last.get('content', '')}\n\n{TOOLS_MARKER}\n{json.dumps(listing)}"
+    return [*messages[:-1], last]
+
+
+def pick_tool(provider: Any, *, system: str, messages: list[dict],
+              tools: list[dict[str, Any]], max_tokens: int) -> ToolChoice:
+    """One tool pick. Native tool calling if the provider has its own ``pick_tool``;
+    otherwise (or if the native call gave no tool use) ``complete(schema=ToolPick)``.
+
+    The result is only a proposal: the caller checks the tool and every argument
+    (``forecast_chat.check_pick``) before anything is called."""
+    spent = (0, 0, 0.0)
+    native = getattr(provider, "pick_tool", None)
+    if callable(native):
+        got = native(system=system, messages=messages, tools=tools, max_tokens=max_tokens)
+        if got.tool is not None:
+            return got
+        spent = (got.input_tokens, got.output_tokens, got.cost_usd)
+    resp = provider.complete(system=system, messages=tools_message(messages, tools),
+                             max_tokens=max_tokens, schema=ToolPick)
+    pick = resp.parsed if isinstance(resp.parsed, ToolPick) else ToolPick.model_validate_json(
+        extract_json(resp.text))
+    return ToolChoice(tool=pick.tool, arguments=pick.arguments,
+                      path="fake" if resp.provider == "fake" else "structured",
+                      provider=resp.provider, model=resp.model,
+                      input_tokens=spent[0] + resp.input_tokens,
+                      output_tokens=spent[1] + resp.output_tokens,
+                      cost_usd=spent[2] + resp.cost_usd)

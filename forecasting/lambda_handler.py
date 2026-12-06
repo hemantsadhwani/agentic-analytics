@@ -1,0 +1,135 @@
+"""The forecasting pipeline as a Lambda function (container image): S3 in, pipeline, S3 out.
+
+    event {}                                        the monthly schedule: every model, all data
+    event {"as_of": "2013-11", "models": "baselines"}   a run by hand (both keys optional)
+
+Environment (set by Terraform, ``infra/modules/app/pipeline.tf``):
+
+    ARTIFACTS_BUCKET   the artifacts bucket (required)
+    DATA_KEY           the warehouse file          default data/adventureworks.sqlite
+    FORECAST_PREFIX    where the outputs go        default forecast/
+    WORK_DIR           scratch space in /tmp       default /tmp/pipeline
+    GIT_COMMIT         the code's commit, baked into the image at build time (pipeline.git_commit)
+    MLFLOW_TRACKING_URI  optional: a SageMaker MLflow App ARN. Set: MLflow logs there, and
+                       steps 2 and 4 skip mlflow.db. Unset: the SQLite file in S3, as below.
+
+Steps:
+
+1. Download the warehouse to ``/tmp`` (Lambda's only writable disk).
+2. Restore the last run's MLflow file, if there is one, so the registry's version numbers
+   keep counting up from run to run instead of starting at 1 every time.
+3. Run the pipeline exactly as on a laptop (``pipeline.run``), outputs in ``/tmp``.
+4. Upload, **the store last**: the model card, the manifest, the metrics CSV, the MLflow
+   file, then ``forecast_store.sqlite``.
+
+Why the store last? Readers (the chat Lambda) look only at the store. Once they can see a
+new store, everything else from the same run is already there. The other order could show
+a new store beside an old model card.
+
+Why no "write to a temporary key, then copy"? An S3 PUT of one object is atomic: a reader
+gets the old object or the new one, never half of one, and since December 2020 S3 reads
+are strongly consistent after a write. A copy step would add a request and nothing else.
+What S3 does NOT give is an atomic change of several objects; the order above handles that.
+
+The return value (shown by ``aws lambda invoke``) is the gate's decision and the keys written.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from forecasting.remote_store import MISSING, error_code
+
+# Upload order matters: the store is LAST (see the module docstring).
+UPLOAD_ORDER = ("model_card.md", "manifest.json", "backtest_metrics.csv", "mlflow.db",
+                "forecast_store.sqlite")
+CONTENT_TYPES = {".md": "text/markdown; charset=utf-8", ".json": "application/json",
+                 ".csv": "text/csv; charset=utf-8"}
+CHUNK = 1 << 20
+
+
+def log(rec: dict[str, Any]) -> None:
+    print(json.dumps({"event": "pipeline", **rec}, default=str), flush=True)
+
+
+def settings() -> dict[str, str]:
+    bucket = os.environ.get("ARTIFACTS_BUCKET")
+    if not bucket:
+        raise RuntimeError("ARTIFACTS_BUCKET is not set")
+    prefix = os.environ.get("FORECAST_PREFIX", "forecast/")
+    return {"bucket": bucket, "data_key": os.environ.get("DATA_KEY", "data/adventureworks.sqlite"),
+            "prefix": prefix if prefix.endswith("/") else prefix + "/",
+            "work": os.environ.get("WORK_DIR", "/tmp/pipeline")}
+
+
+def download(client: Any, bucket: str, key: str, path: Path) -> bool:
+    """GET one object to ``path``. False if there is no such object (any other error raises)."""
+    try:
+        obj = client.get_object(Bucket=bucket, Key=key)
+    except Exception as exc:
+        if error_code(exc) in MISSING:
+            return False
+        raise
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as fh:
+        for chunk in iter(lambda: obj["Body"].read(CHUNK), b""):
+            fh.write(chunk)
+    return True
+
+
+def upload_outputs(client: Any, out: Path, bucket: str, prefix: str, run_id: str,
+                   names: tuple[str, ...] = UPLOAD_ORDER) -> list[str]:
+    """PUT the outputs that exist, in ``names`` order. The store must exist."""
+    if not (out / "forecast_store.sqlite").is_file():
+        raise RuntimeError(f"the pipeline wrote no store in {out}")
+    keys = []
+    for name in names:
+        path = out / name
+        if not path.is_file():
+            continue                       # manifest and mlflow.db exist only when tracking is on
+        key = prefix + name
+        client.put_object(Bucket=bucket, Key=key, Body=path.read_bytes(),
+                          ContentType=CONTENT_TYPES.get(path.suffix, "application/octet-stream"),
+                          Metadata={"run-id": run_id})
+        keys.append(key)
+        log({"status": "uploaded", "key": key, "bytes": path.stat().st_size})
+    return keys
+
+
+def handler(event: dict[str, Any] | None, context: Any = None, *, client: Any = None,
+            run: Any = None) -> dict[str, Any]:
+    """Lambda entry point. ``client`` and ``run`` are for tests (a stub S3, a fake pipeline)."""
+    event = event or {}
+    cfg = settings()
+    if client is None:
+        import boto3
+        client = boto3.client("s3")
+    if run is None:
+        from forecasting.pipeline import run
+    work = Path(cfg["work"])
+    db, out = work / "adventureworks.sqlite", work / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    if not download(client, cfg["bucket"], cfg["data_key"], db):
+        raise RuntimeError(f"no warehouse at s3://{cfg['bucket']}/{cfg['data_key']}; upload it first")
+    # A remote MLflow server keeps the history itself: no SQLite file to restore or upload.
+    remote = bool(os.environ.get("MLFLOW_TRACKING_URI", "").strip())
+    names = tuple(n for n in UPLOAD_ORDER if not (remote and n == "mlflow.db"))
+    restored = (not remote) and download(client, cfg["bucket"], cfg["prefix"] + "mlflow.db",
+                                         out / "mlflow.db")
+    log({"status": "inputs_ready", "warehouse_bytes": db.stat().st_size,
+         "mlflow": "remote" if remote else "s3-sqlite", "mlflow_restored": restored})
+    result = run(db, out, event.get("as_of"), event.get("models", "all"), track=True, quiet=True)
+    info, decision = result["run"], result["decision"]
+    keys = upload_outputs(client, out, cfg["bucket"], cfg["prefix"], info["run_id"], names)
+    summary = {"run_id": info["run_id"], "trained_through": info["trained_through"],
+               "git_commit": info["git_commit"], "model_version": info["model_version"],
+               "gate": asdict(decision), "uploaded": keys,
+               "seconds": round(time.perf_counter() - started, 1)}
+    log({"status": "done", **summary})
+    return summary

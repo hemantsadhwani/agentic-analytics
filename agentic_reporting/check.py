@@ -323,7 +323,7 @@ def _sentence(text: str, start: int) -> str:
 
 
 def _names_column(col: str, sentence: str) -> bool:
-    words = {w[:4] for w in re.findall(r"[a-z]+", sentence.lower())}
+    words = {w[:4] for w in re.findall(r"[a-z][a-z0-9]*", sentence.lower())}
     toks = [t for t in col.lower().split("_") if len(t) >= 3 and t not in GENERIC]
     if not toks:
         return True

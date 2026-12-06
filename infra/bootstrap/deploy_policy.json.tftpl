@@ -1,0 +1,306 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StateBucketList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::${state_bucket}"
+    },
+    {
+      "Sid": "StateFiles",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::${state_bucket}/aref/*"
+    },
+    {
+      "Sid": "StateLockFiles",
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": "arn:aws:s3:::${state_bucket}/aref/*.tflock"
+    },
+    {
+      "Sid": "AppBuckets",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::aref-dev-*",
+        "arn:aws:s3:::aref-dev-*/*",
+        "arn:aws:s3:::aref-prod-*",
+        "arn:aws:s3:::aref-prod-*/*"
+      ]
+    },
+    {
+      "Sid": "AppTables",
+      "Effect": "Allow",
+      "Action": "dynamodb:*",
+      "Resource": [
+        "arn:aws:dynamodb:${region}:${account_id}:table/aref-dev-*",
+        "arn:aws:dynamodb:${region}:${account_id}:table/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppFunctions",
+      "Effect": "Allow",
+      "Action": "lambda:*",
+      "Resource": [
+        "arn:aws:lambda:${region}:${account_id}:function:aref-dev-*",
+        "arn:aws:lambda:${region}:${account_id}:function:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppRolesRead",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListRoleTags"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/aref-dev-*",
+        "arn:aws:iam::${account_id}:role/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppRolesOnlyWithTheBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:PutRolePermissionsBoundary"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/aref-dev-*",
+        "arn:aws:iam::${account_id}:role/aref-prod-*"
+      ],
+      "Condition": {
+        "StringEquals": {"iam:PermissionsBoundary": "arn:aws:iam::${account_id}:policy/${boundary_name}"}
+      }
+    },
+    {
+      "Sid": "AppRolesChange",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateRole",
+        "iam:UpdateRoleDescription",
+        "iam:UpdateAssumeRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/aref-dev-*",
+        "arn:aws:iam::${account_id}:role/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "PassAppRolesToTheirServicesOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/aref-dev-*",
+        "arn:aws:iam::${account_id}:role/aref-prod-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": ["lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com"]
+        }
+      }
+    },
+    {
+      "Sid": "AppLogGroups",
+      "Effect": "Allow",
+      "Action": "logs:*",
+      "Resource": [
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/lambda/aref-dev-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/lambda/aref-prod-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/codebuild/aref-dev-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/codebuild/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "ReadLogGroupList",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "arn:aws:logs:${region}:${account_id}:log-group:*"
+    },
+    {
+      "Sid": "AppImageRepositories",
+      "Effect": "Allow",
+      "Action": "ecr:*",
+      "Resource": [
+        "arn:aws:ecr:${region}:${account_id}:repository/aref-dev-*",
+        "arn:aws:ecr:${region}:${account_id}:repository/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppImageBuilds",
+      "Effect": "Allow",
+      "Action": "codebuild:*",
+      "Resource": [
+        "arn:aws:codebuild:${region}:${account_id}:project/aref-dev-*",
+        "arn:aws:codebuild:${region}:${account_id}:project/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppSchedules",
+      "Effect": "Allow",
+      "Action": "scheduler:*",
+      "Resource": [
+        "arn:aws:scheduler:${region}:${account_id}:schedule/default/aref-dev-*",
+        "arn:aws:scheduler:${region}:${account_id}:schedule/default/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppAlarmTopics",
+      "Effect": "Allow",
+      "Action": "sns:*",
+      "Resource": [
+        "arn:aws:sns:${region}:${account_id}:aref-dev-*",
+        "arn:aws:sns:${region}:${account_id}:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:cloudwatch:${region}:${account_id}:alarm:aref-dev-*",
+        "arn:aws:cloudwatch:${region}:${account_id}:alarm:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "ReadAlarmList",
+      "Effect": "Allow",
+      "Action": "cloudwatch:DescribeAlarms",
+      "Resource": "*"
+    },
+    {
+      "Sid": "TaggedHttpApisOnly",
+      "Effect": "Allow",
+      "Action": ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"],
+      "Resource": "arn:aws:apigateway:${region}::/apis/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "TaggedDistributionsOnly",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:CreateInvalidation",
+        "cloudfront:GetInvalidation",
+        "cloudfront:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:cloudfront::${account_id}:distribution/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "ReadCloudFrontPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:ListCachePolicies",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:ListOriginRequestPolicies",
+        "cloudfront:GetOriginRequestPolicy",
+        "cloudfront:ListResponseHeadersPolicies",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:ListOriginAccessControls",
+        "cloudfront:GetOriginAccessControl"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DeleteUnusedOriginAccessControl",
+      "Effect": "Allow",
+      "Action": "cloudfront:DeleteOriginAccessControl",
+      "Resource": "arn:aws:cloudfront::${account_id}:origin-access-control/*"
+    },
+    {
+      "Sid": "TaggedUserPoolsOnly",
+      "Effect": "Allow",
+      "Action": "cognito-idp:*",
+      "Resource": "arn:aws:cognito-idp:${region}:${account_id}:userpool/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "ReadSignInDomains",
+      "Effect": "Allow",
+      "Action": "cognito-idp:DescribeUserPoolDomain",
+      "Resource": "*"
+    },
+    {
+      "Sid": "TitanForTheChatIndex",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:${region}::foundation-model/${embed_model}"
+    },
+    {
+      "Sid": "DenyOutsideTheRegion",
+      "Effect": "Deny",
+      "NotAction": ["iam:*", "sts:*", "cloudfront:*"],
+      "Resource": "*",
+      "Condition": {"StringNotEquals": {"aws:RequestedRegion": "${region}"}}
+    },
+    {
+      "Sid": "DenyIamOutsideTheAppRoles",
+      "Effect": "Deny",
+      "Action": "iam:*",
+      "NotResource": [
+        "arn:aws:iam::${account_id}:role/aref-dev-*",
+        "arn:aws:iam::${account_id}:role/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "DenyManagedPoliciesAndBoundaryRemoval",
+      "Effect": "Deny",
+      "Action": ["iam:AttachRolePolicy", "iam:DeleteRolePermissionsBoundary"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyRetaggingWhereTagsAreTheGuard",
+      "Effect": "Deny",
+      "Action": [
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource",
+        "cognito-idp:TagResource",
+        "cognito-idp:UntagResource"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyApiGatewayTagChanges",
+      "Effect": "Deny",
+      "Action": ["apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"],
+      "Resource": "arn:aws:apigateway:${region}::/tags/*"
+    },
+    {
+      "Sid": "DenyStateBucketSettings",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteBucket",
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketVersioning",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": ["arn:aws:s3:::${state_bucket}", "arn:aws:s3:::${state_bucket}/*"]
+    }
+  ]
+}

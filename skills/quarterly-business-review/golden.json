@@ -1,0 +1,16 @@
+{
+  "sample": "adventureworks",
+  "forecast_store": "fixture",
+  "sections": [
+    {"id": "headline", "heading": "Headline",
+     "required_fact_prefixes": ["sales[", "margin_pct[", "orders[", "sales_vs_prior_pct[", "sales_vs_year_pct["]},
+    {"id": "trend", "heading": "Eight-quarter trend",
+     "required_fact_prefixes": ["sales[", "margin_pct["]},
+    {"id": "categories", "heading": "Product categories against the same quarter last year",
+     "required_fact_prefixes": ["sales[", "sales_year_ago[", "change_pct["]},
+    {"id": "territories", "heading": "Territories against the same quarter last year",
+     "required_fact_prefixes": ["sales[", "sales_year_ago[", "change_pct["]},
+    {"id": "demand_outlook", "heading": "Demand outlook by category: next three months (units)",
+     "required_fact_prefixes": ["p10[", "p50[", "p90[", "change_vs_last_year_pct["]}
+  ]
+}

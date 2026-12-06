@@ -1,0 +1,47 @@
+# The forecasting pipeline as a Lambda container image (arm64), ADR-0023.
+#
+# Built by CodeBuild from the source zip (infra/package_pipeline_source.py, infra/buildspec.yml),
+# never on a laptop: there is no Docker on the laptop, and the image must be Linux arm64 anyway.
+#
+# Why an image and not a zip: pandas + statsforecast + LightGBM + MLflow and their dependencies
+# are about 200 MB as wheels and several times that installed, far over a zip Lambda's 250 MB.
+# An image may be up to 10 GB.
+#
+# The AWS Lambda base image for Python 3.12 on arm64 (Amazon Linux 2023, glibc 2.34): it already
+# holds the Lambda runtime client and boto3, and runs CMD as the handler.
+FROM public.ecr.aws/lambda/python:3.12-arm64
+
+# The code's commit, from the source zip's manifest. pipeline.git_commit() reads it when there
+# is no git checkout (there is none in the image). "unknown" if the build did not pass one.
+ARG GIT_COMMIT=unknown
+
+# HOME and MPLCONFIGDIR: only /tmp is writable in a Lambda; MLflow and matplotlib write caches.
+# GIT_PYTHON_REFRESH=quiet: MLflow imports GitPython, which complains loudly when git is absent.
+ENV GIT_COMMIT=${GIT_COMMIT} \
+    HOME=/tmp \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    GIT_PYTHON_REFRESH=quiet \
+    MLFLOW_DISABLE_AGENT_HINT=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# LightGBM loads the OpenMP runtime (libgomp.so.1), which the base image does not have.
+# Found on the first cloud run, 5 Dec 2026: "libgomp.so.1: cannot open shared object file".
+RUN dnf install -y libgomp && dnf clean all
+
+# Dependencies first (their layer is reused while only the code changes). The list is pinned
+# and complete (infra/linux_deps.py), so --no-deps; --only-binary makes a missing wheel fail
+# here, loudly, instead of trying to compile with a compiler the image does not have.
+COPY forecasting/requirements-lambda.txt /tmp/requirements-lambda.txt
+RUN pip install --only-binary=:all: --no-deps -r /tmp/requirements-lambda.txt \
+        --target "${LAMBDA_TASK_ROOT}" \
+    && rm /tmp/requirements-lambda.txt
+
+# The code: the pipeline and the small part of agentic_reporting it uses (reading the warehouse).
+COPY agentic_reporting ${LAMBDA_TASK_ROOT}/agentic_reporting
+COPY forecasting ${LAMBDA_TASK_ROOT}/forecasting
+COPY specs ${LAMBDA_TASK_ROOT}/specs
+
+CMD ["forecasting.lambda_handler.handler"]

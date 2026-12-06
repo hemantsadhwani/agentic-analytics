@@ -1,0 +1,48 @@
+# The quarterly review: title, data source and sections. Each section names its query in
+# sql/ and its instruction in prompts/. The loader adds prompts/style.md to every prompt and
+# builds the same ReportSpec a plain YAML spec gives. Built with no Python change (ADR-0017).
+title: Quarterly business review (AdventureWorks)
+description: The latest complete quarter against the quarter before and the same quarter last year, with the eight-quarter trend, categories, territories and the demand outlook.
+db: samples/adventureworks.sqlite
+style: prompts/style.md
+sections:
+  - id: headline
+    heading: Headline
+    kind: kpis
+    sql: sql/headline.sql
+    prompt: prompts/headline.md
+    max_words: 80
+    tiles:
+      - {label: Sales, value: sales, format: usd, vs_prior: sales_vs_prior_pct, vs_year: sales_vs_year_pct}
+      - {label: Gross margin, value: margin_pct, format: pct, vs_prior: margin_vs_prior_pts, vs_year: margin_vs_year_pts, change_format: pts}
+      - {label: Orders, value: orders, format: count, vs_prior: orders_vs_prior_pct, vs_year: orders_vs_year_pct}
+
+  - id: trend
+    heading: Eight-quarter trend
+    sql: sql/trend.sql
+    prompt: prompts/trend.md
+    max_words: 90
+    chart: {type: bar, x: quarter, y: [sales], labels: {sales: Sales}, format: usd}
+
+  - id: categories
+    heading: Product categories against the same quarter last year
+    sql: sql/categories.sql
+    prompt: prompts/categories.md
+    max_words: 100
+    chart: {type: hbar, x: category, y: [sales, sales_year_ago], labels: {sales: This quarter, sales_year_ago: Same quarter last year}, format: usd, style: emphasis}
+
+  - id: territories
+    heading: Territories against the same quarter last year
+    sql: sql/territories.sql
+    prompt: prompts/territories.md
+    max_words: 90
+    chart: {type: hbar, x: territory, y: [sales, sales_year_ago], labels: {sales: This quarter, sales_year_ago: Same quarter last year}, format: usd, style: emphasis}
+
+  # Rows from the forecast store over MCP, not SQL (ADR-0013): every category, three months.
+  # No chart: a band chart draws one range, and four categories each have their own. The page
+  # shows the rows as a table under the text.
+  - id: demand_outlook
+    heading: "Demand outlook by category: next three months (units)"
+    source: {tool: forecast.get_forecast, args: {level: category, horizon_months: 3}}
+    prompt: prompts/demand_outlook.md
+    max_words: 110

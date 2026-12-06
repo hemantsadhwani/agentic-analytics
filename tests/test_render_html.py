@@ -100,6 +100,9 @@ def test_spec_parts_validate() -> None:
     with pytest.raises(ValidationError):
         SectionSpec(id="a", heading="A", sql="SELECT 1", prompt="p",
                     chart={"type": "line", "x": "a", "y": ["b", "c", "d", "e"]})
+    with pytest.raises(ValidationError, match="needs band"):
+        SectionSpec(id="a", heading="A", sql="SELECT 1", prompt="p",
+                    chart={"type": "band", "x": "a", "y": ["b"]})
 
 
 def test_a_missing_chart_column_is_said_not_crashed() -> None:
@@ -118,8 +121,38 @@ def test_publish_writes_html_beside_markdown(tmp_path: Path, sales_db: Path) -> 
     assert "Published without review" in pages[0].read_text(encoding="utf-8")
 
 
-def test_the_adventureworks_spec_is_valid() -> None:
-    from agentic_reporting.spec import load_spec
-    spec = load_spec(ROOT / "specs" / "aw_monthly.yaml")
+def test_the_adventureworks_skill_is_valid() -> None:
+    from agentic_reporting.skills import load_skill
+    spec = load_skill(ROOT / "skills" / "monthly-business-review").spec
     kinds = [s.kind for s in spec.sections]
     assert kinds[:2] == ["kpis", "decisions"] and sum(1 for s in spec.sections if s.chart) == 4
+    outlook = spec.sections[-1]                    # the forecast section (ADR-0013)
+    assert outlook.id == "demand_outlook" and outlook.sql is None
+    assert outlook.source.tool == "forecast.get_forecast"
+    assert outlook.source.args["level"] == "category"     # four categories: a table, no band chart
+    assert outlook.chart is None
+
+
+def test_page_period_comes_from_the_headline_row():
+    """A monthly report names its month; any other report may give a ``period`` label."""
+    from agentic_reporting.render_html import report_period
+
+    def sections(columns, row, kind="kpis"):
+        return [({"id": "h", "kind": kind}, None, {"columns": columns, "rows": [row]})]
+
+    assert report_period(sections(["month", "sales"], ["2013-11", 1.0])) == "November 2013"
+    assert report_period(sections(["period", "sales"], ["Q3 2013", 1.0])) == "Q3 2013"
+    assert report_period(sections(["sales"], [1.0])) is None
+    assert report_period(sections(["period"], ["Q3 2013"], kind="text")) is None
+
+
+def test_tiles_name_the_periods_a_report_gives():
+    from agentic_reporting.render_html import tiles_html
+
+    sec = {"tiles": [{"label": "Sales", "value": "sales", "format": "usd",
+                      "vs_prior": "vs_prior", "vs_year": "vs_year", "change_format": "pct",
+                      "up_is_good": True}]}
+    q = {"columns": ["period", "prior_period", "year_ago_period", "sales", "vs_prior", "vs_year"],
+         "rows": [["Q3 2013", "Q2 2013", "Q3 2012", 100.0, -4.9, 65.3]]}
+    html = tiles_html(sec, q)
+    assert "vs Q2 2013" in html and "vs Q3 2012" in html

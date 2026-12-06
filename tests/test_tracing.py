@@ -134,7 +134,7 @@ def test_report_run_is_one_trace_with_node_spans_and_costed_generations(
 
 def test_gate_pause_and_approval_share_one_session(tmp_path, sales_db, traces) -> None:
     assert _run(tmp_path, sales_db, "--thread", "tr2") == 0
-    assert main(["--resume", "--thread", "tr2", "--decision", "approve",
+    assert main(["--resume", "--thread", "tr2", "--decision", "approve", "--role", "approver",
                  "--checkpoint-db", str(tmp_path / "cp.sqlite")]) == 0
     roots = traces.named("report")
     assert len(roots) == 2

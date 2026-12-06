@@ -1,0 +1,403 @@
+{
+ "sample": "adventureworks",
+ "note": "Conversations for eval/chat_threads_eval.py. Each turn: the raw message, the standalone question the code must ask, the status, and for an answered SQL turn the hand-written reference SQL of the standalone question (the offline fake answers with it) and its result. Forecast numbers come from forecasting/fixture_store.py. Comparison turns list the first period's SQL; the bot computes the second period in code (ADR-0015).",
+ "conversations": [
+  {
+   "id": "slot-value-then-time",
+   "user": "asha",
+   "covers": [
+    "slot change: value",
+    "slot change: time"
+   ],
+   "turns": [
+    {
+     "message": "What were sales in Canada last month?",
+     "standalone": "What were sales in Canada last month?",
+     "status": "answered",
+     "metric": "total_sales",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Canada' AND f.OrderDate BETWEEN '2013-11-01' AND '2013-11-29'",
+     "expected": [
+      [
+       719383.91
+      ]
+     ]
+    },
+    {
+     "message": "and France?",
+     "standalone": "What were sales in France last month?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "total_sales",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'France' AND f.OrderDate BETWEEN '2013-11-01' AND '2013-11-29'",
+     "expected": [
+      [
+       270714.77
+      ]
+     ]
+    },
+    {
+     "message": "what about 2012?",
+     "standalone": "What were sales in France in 2012?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "total_sales",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'France' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+     "expected": [
+      [
+       2034055.03
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metric-change-then-value",
+   "user": "ravi",
+   "covers": [
+    "metric change",
+    "slot change: value"
+   ],
+   "turns": [
+    {
+     "message": "What was the profit on Mountain Bikes in 2013?",
+     "standalone": "What was the profit on Mountain Bikes in 2013?",
+     "status": "answered",
+     "metric": "total_gross_margin",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       3494107.58
+      ]
+     ]
+    },
+    {
+     "message": "what about the order count?",
+     "standalone": "What was the order count on Mountain Bikes in 2013?",
+     "status": "answered",
+     "rule": "metric",
+     "metric": "total_orders",
+     "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       3922
+      ]
+     ]
+    },
+    {
+     "message": "and Road Bikes?",
+     "standalone": "What was the order count on Road Bikes in 2013?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "total_orders",
+     "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       4560
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "option-pick-after-margin",
+   "user": "ravi",
+   "covers": [
+    "option pick",
+    "slot change keeps the picked metric"
+   ],
+   "turns": [
+    {
+     "message": "What was the margin on Road Bikes in 2013?",
+     "standalone": "What was the margin on Road Bikes in 2013?",
+     "status": "clarify"
+    },
+    {
+     "message": "percent",
+     "standalone": "What was the margin on Road Bikes in 2013?",
+     "status": "answered",
+     "rule": "option",
+     "metric": "gross_margin_pct",
+     "reference_sql": "SELECT ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "note": "the same text as turn 1, asked with metric=gross_margin_pct",
+     "expected": [
+      [
+       9.2
+      ]
+     ]
+    },
+    {
+     "message": "and 2012?",
+     "standalone": "What was the margin on Road Bikes in 2012?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "gross_margin_pct",
+     "reference_sql": "SELECT ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+     "expected": [
+      [
+       5.5
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forecast-follow-up",
+   "user": "asha",
+   "covers": [
+    "forecast follow-up"
+   ],
+   "turns": [
+    {
+     "message": "What demand do we expect for Bikes in Northwest next quarter?",
+     "standalone": "What demand do we expect for Bikes in Northwest next quarter?",
+     "status": "answered",
+     "expected": [
+      [
+       "Bikes|Northwest",
+       "Bikes",
+       "Northwest",
+       "2013-12",
+       360,
+       420,
+       485,
+       400,
+       5.0
+      ],
+      [
+       "Bikes|Northwest",
+       "Bikes",
+       "Northwest",
+       "2014-01",
+       342,
+       400,
+       462,
+       360,
+       11.1
+      ],
+      [
+       "Bikes|Northwest",
+       "Bikes",
+       "Northwest",
+       "2014-02",
+       368,
+       430,
+       496,
+       410,
+       4.9
+      ]
+     ],
+     "note": "numbers from forecasting/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
+    },
+    {
+     "message": "and in Canada?",
+     "standalone": "What demand do we expect for Bikes in Canada next quarter?",
+     "status": "answered",
+     "rule": "slot",
+     "expected": [
+      [
+       "Bikes|Canada",
+       "Bikes",
+       "Canada",
+       "2013-12",
+       120,
+       150,
+       185,
+       125,
+       20.0
+      ],
+      [
+       "Bikes|Canada",
+       "Bikes",
+       "Canada",
+       "2014-01",
+       112,
+       140,
+       172,
+       130,
+       7.7
+      ],
+      [
+       "Bikes|Canada",
+       "Bikes",
+       "Canada",
+       "2014-02",
+       128,
+       160,
+       196,
+       132,
+       21.2
+      ]
+     ],
+     "note": "numbers from forecasting/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
+    }
+   ]
+  },
+  {
+   "id": "saved-term-and-refused-redefinition",
+   "user": "ravi",
+   "covers": [
+    "saved term",
+    "refused redefinition"
+   ],
+   "turns": [
+    {
+     "message": "remember that MTB means Mountain Bikes",
+     "standalone": "remember that MTB means Mountain Bikes",
+     "status": "answered"
+    },
+    {
+     "message": "How many units of MTB were sold in 2013?",
+     "standalone": "How many units of Mountain Bikes were sold in 2013?",
+     "status": "answered",
+     "rule": "term",
+     "metric": "total_units",
+     "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       12739
+      ]
+     ]
+    },
+    {
+     "message": "remember that sales means internet sales",
+     "standalone": "remember that sales means internet sales",
+     "status": "refused"
+    }
+   ]
+  },
+  {
+   "id": "default-scope",
+   "user": "asha",
+   "covers": [
+    "default scope"
+   ],
+   "turns": [
+    {
+     "message": "set my default territory to Germany",
+     "standalone": "set my default territory to Germany",
+     "status": "answered"
+    },
+    {
+     "message": "How many units were sold in 2013?",
+     "standalone": "How many units were sold in 2013, for Germany?",
+     "status": "answered",
+     "rule": "default",
+     "metric": "total_units",
+     "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Germany' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       11561
+      ]
+     ]
+    },
+    {
+     "message": "How many units were sold in France in 2013?",
+     "standalone": "How many units were sold in France in 2013?",
+     "status": "answered",
+     "metric": "total_units",
+     "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'France' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "note": "names a region itself: the default is not added",
+     "expected": [
+      [
+       14423
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "comparison-time-change-asks",
+   "user": "ravi",
+   "covers": [
+    "time phrase inside a comparison",
+    "option pick of the edit"
+   ],
+   "turns": [
+    {
+     "message": "What was the profit on Mountain Bikes this quarter vs last year?",
+     "standalone": "What was the profit on Mountain Bikes this quarter vs last year?",
+     "status": "answered",
+     "metric": "total_gross_margin",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+     "expected": [
+      [
+       652009.08,
+       371726.62
+      ]
+     ],
+     "note": "a comparison: the bot runs this SQL for the first period and swaps the dates in code for the second (2012-10-01 to 2012-11-29, 371726.62, from the golden chat questions)"
+    },
+    {
+     "message": "and last quarter?",
+     "standalone": "and last quarter?",
+     "status": "clarify",
+     "rule": "cannot",
+     "note": "which of the two periods would 'last quarter' replace? The bot asks instead of guessing"
+    },
+    {
+     "message": "1",
+     "standalone": "What was the profit on Mountain Bikes this quarter vs last year?",
+     "status": "answered",
+     "rule": "option",
+     "metric": "total_gross_margin",
+     "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+     "expected": [
+      [
+       652009.08,
+       371726.62
+      ]
+     ],
+     "note": "a comparison: the bot runs this SQL for the first period and swaps the dates in code for the second (2012-10-01 to 2012-11-29, 371726.62, from the golden chat questions)"
+    }
+   ]
+  },
+  {
+   "id": "time-then-new-column",
+   "user": "asha",
+   "covers": [
+    "slot change: time",
+    "slot change: new column appended"
+   ],
+   "turns": [
+    {
+     "message": "How many orders did we get in 2013?",
+     "standalone": "How many orders did we get in 2013?",
+     "status": "answered",
+     "metric": "total_orders",
+     "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+     "expected": [
+      [
+       22997
+      ]
+     ]
+    },
+    {
+     "message": "and in 2012?",
+     "standalone": "How many orders did we get in 2012?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "total_orders",
+     "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+     "expected": [
+      [
+       4546
+      ]
+     ]
+    },
+    {
+     "message": "and Europe?",
+     "standalone": "How many orders did we get in 2012, for Europe?",
+     "status": "answered",
+     "rule": "slot",
+     "metric": "total_orders",
+     "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryGroup = 'Europe' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+     "expected": [
+      [
+       1246
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

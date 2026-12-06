@@ -1,15 +1,30 @@
 """CLI: draft a report from a spec, pause at the human gate, publish on approval.
 
     python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite
-    python -m agentic_reporting.run --resume --thread <t> --decision approve
+    python -m agentic_reporting.run --skill monthly-business-review   # a report skill (ADR-0017)
+    python -m agentic_reporting.run --resume --thread <t> --decision approve --role approver
+    python -m agentic_reporting.run --resume --thread <t> --drafts-out drafts/   # write each draft
+    python -m agentic_reporting.run --resume --thread <t> --decision approve --role approver
+        --edit headline drafts/headline.txt too_long             # ...with an edit (ADR-0027)
     python -m agentic_reporting.run --resume --thread <t>          # continue a crashed run
     python -m agentic_reporting.run --list                         # audit log + paused threads
     python -m agentic_reporting.run --spec ... --db ... --no-gate  # CI: auto-publish
 
 A fresh run executes until the human gate and stops with the exact resume command. The
-pause lives in the checkpoint SQLite (``--checkpoint-db``), so the approval can come from
-another shell, another pod, or tomorrow. ``--db`` is the *data source* (opened read-only);
-``--checkpoint-db`` is where the run state and the audit table live.
+pause lives in the checkpoint (``--checkpoint-db``), so the approval can come from another
+shell, another pod, or tomorrow. ``--db`` is the *data source* (opened read-only).
+
+Who: ``--user`` / ``--role`` name the person (``identity.local_user``: claimed, not
+verified). The user starts the run (``started_by``) and makes the decision; only a user with
+the ``approver`` role may decide, through ``approval.decide`` (ADR-0024).
+
+Where, locally, by default everything sits in the checkpoint file's folder
+(``.agentic_reporting/``): ``checkpoints.sqlite`` (run state), ``state.sqlite`` (the audit
+log; ``$STATE_STORE`` overrides), and ``blobs/`` with ``reports/<name>/<thread>.md|.html``
+and ``previews/<thread>.html`` (``--out <folder>`` or ``$BLOB_STORE`` overrides).
+``--forecast-store`` is the forecast store a section with a forecast ``source`` reads
+(default: ``$FORECAST_STORE``, else ``forecasting/out/forecast_store.sqlite``); without one,
+that section is not drafted.
 """
 
 from __future__ import annotations
@@ -25,34 +40,70 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from langgraph.types import Command
-
 from agentic_reporting import audit, tracing
+from agentic_reporting.approval import (
+    APPROVER,
+    REASON_CODES,
+    NotAllowed,
+    NotPaused,
+    decide,
+    four_eyes_on,
+    is_paused,
+)
 from agentic_reporting.budget import footer as budget_footer
-from agentic_reporting.checkpoint import DEFAULT_CHECKPOINT_DB, default_checkpointer
+from agentic_reporting.checkpoint import DEFAULT_CHECKPOINT_DB, checkpointer_for, sqlite_path
 from agentic_reporting.graph import (
-    DEFAULT_APPROVER,
-    DEFAULT_OUT,
     build_graph,
+    check_thread,
+    citation_problems_by_section,
     config,
-    failing_by_section,
     initial_state,
+    skill_problems_by_section,
     unsupported_by_section,
     warnings_by_section,
+    write_preview,
 )
+from agentic_reporting.identity import User, local_user
 from agentic_reporting.providers.router import PROVIDERS, resolve_name
-from agentic_reporting.render import render
-from agentic_reporting.render_html import render_html
+from agentic_reporting.render import render, rules_not_met_text
+from agentic_reporting.store import open_store
 
 PREVIEW_CHARS = 110
+REFUSED = 3          # exit code when the user may not make the decision
 
 
 def _db_path(arg: str | None) -> str:
     return arg or os.environ.get("REPORT_CHECKPOINT_DB") or str(DEFAULT_CHECKPOINT_DB)
 
 
-def _approver() -> str:
-    return os.environ.get("REPORT_APPROVER") or DEFAULT_APPROVER
+def _local_folder(db: str) -> Path:
+    """The folder that holds all local state: the checkpoint file's folder (``.agentic_reporting``
+    by default; the same default when the checkpoint is in DynamoDB)."""
+    path = sqlite_path(db)
+    return (path or DEFAULT_CHECKPOINT_DB).parent
+
+
+def _state_store_url(db: str) -> str:
+    """``$STATE_STORE``, else ``state.sqlite`` beside the checkpoint file."""
+    return os.environ.get("STATE_STORE") or f"sqlite:///{(_local_folder(db) / 'state.sqlite').as_posix()}"
+
+
+def _blob_location(db: str, out: str | None) -> tuple[str, str | None]:
+    """``(out_dir, blob_store URL)``: ``--out`` wins, then ``$BLOB_STORE``, then
+    ``blobs/`` beside the checkpoint file."""
+    if out:
+        return out, None
+    url = os.environ.get("BLOB_STORE")
+    return str(_local_folder(db) / "blobs"), url or None
+
+
+def _user(args) -> User | None:
+    """The person at the keyboard (claimed, not verified). None, with a message, if invalid."""
+    try:
+        return local_user(args.user, args.role)
+    except ValueError as e:
+        print(f"bad --user/--role: {e}", file=sys.stderr)
+        return None
 
 
 def _pending(snap) -> tuple[str, ...]:
@@ -61,23 +112,25 @@ def _pending(snap) -> tuple[str, ...]:
     return tuple(snap.next) or tuple(t.name for t in snap.tasks)
 
 
-def _paused(snap) -> bool:
-    return tuple(snap.next) == ("gate",) and any(t.interrupts for t in snap.tasks)
+_paused = is_paused
 
 
 def _stream(graph, payload, cfg) -> None:
     """Run to the next stop. ``durability="sync"`` persists each step's checkpoint before
-    the next step starts, so a crash loses at most the section in flight.
+    the next step starts, so a crash loses at most the section in flight."""
+    step = "start" if isinstance(payload, dict) else "continue"
+    _traced(graph, cfg, step, lambda: _stream_updates(graph, payload, cfg))
 
-    With Langfuse configured this step is one trace; every step of a thread shares one
-    session (the thread id), so the run to the gate and the approval read as one story."""
+
+def _traced(graph, cfg, step: str, run) -> None:
+    """Run one process step. With Langfuse configured the step is one trace; every step of a
+    thread shares one session (the thread id), so the run to the gate and the approval read
+    as one story."""
     thread = cfg["configurable"]["thread_id"]
-    step = ("start" if isinstance(payload, dict) else
-            "decision" if isinstance(payload, Command) else "continue")
     try:
         with tracing.trace("report", session_id=thread, tags=["report", step],
                            metadata={"thread": thread, "step": step}) as root:
-            _stream_updates(graph, payload, cfg)
+            run()
             if tracing.enabled():
                 _trace_outcome(root, graph, cfg)
     finally:
@@ -110,7 +163,9 @@ def _stream_updates(graph, payload, cfg) -> None:
         for node, update in chunk.items():
             if not isinstance(update, dict):
                 continue
-            if node == "draft":
+            if node == "fetch":
+                _print_fetch(update)
+            elif node == "draft":
                 state = graph.get_state(cfg).values
                 total = len(state["spec"]["sections"])
                 i = update.get("cursor", 0)
@@ -127,6 +182,16 @@ def _stream_updates(graph, payload, cfg) -> None:
                 print(f"  · repair: re-drafted {', '.join(update.get('repaired', [])) or '-'}")
 
 
+def _print_fetch(update: dict[str, Any]) -> None:
+    """One line per forecast section: how many rows came back, or why none did."""
+    failures = update.get("fetch_failures") or {}
+    for sid, why in failures.items():
+        print(f"  · fetch {sid}: forecast unavailable ({why})")
+    for sid in update.get("forecast_meta") or {}:
+        if sid not in failures:
+            print(f"  · fetch {sid}: {len(update['queries'][sid]['rows'])} forecast rows")
+
+
 def _summary(state: dict[str, Any]) -> tuple[int, int, int]:
     if state.get("report_md"):
         unverified, checked = state.get("unverified", []), state.get("numbers_checked", 0)
@@ -137,7 +202,8 @@ def _summary(state: dict[str, Any]) -> tuple[int, int, int]:
 
 def _print_report_line(state: dict[str, Any]) -> None:
     n, m, k = _summary(state)
-    print(f"report: {n} sections, {m} numbers checked, {k} unverified")
+    rules = f", {rules_not_met_text(state)}" if state.get("skill") else ""
+    print(f"report: {n} sections, {m} numbers checked, {k} unverified{rules}")
 
 
 def _preview(state: dict[str, Any]) -> None:
@@ -154,23 +220,19 @@ def _outcome(graph, cfg, thread: str, db: str) -> int:
     snap = graph.get_state(cfg)
     state = snap.values
     if _paused(snap):
-        print(f"PAUSED thread={thread} (publish?)")
+        print(f"PAUSED thread={thread} (publish?) started by {state.get('started_by') or '?'}")
         _preview(state)
-        try:    # the approver reads the same page; kept beside the checkpoint, never in --out
-            page = Path(db).parent / "previews" / f"{thread}.html"
-            page.parent.mkdir(parents=True, exist_ok=True)
-            page.write_text(render_html(state), encoding="utf-8")
-            print(f"  preview: {page}")
-        except OSError as e:
-            print(f"  preview not written: {e}")
+        try:    # the approver reads the same page; under previews/, never under reports/
+            print(f"  preview: {write_preview(state)}")
+        except Exception as e:   # noqa: BLE001 - a preview is a convenience; the pause stands
+            print(f"  preview not written: {type(e).__name__}: {e}")
         unsupported = unsupported_by_section(state)
         print(f"  unsupported: {unsupported or 'none'}"
               + ("  (will publish as [unverified] if approved)" if unsupported else ""))
-        cites = {s: [p for p in ps if p not in unsupported.get(s, [])]
-                 for s, ps in failing_by_section(state).items()}
-        cites = {s: ps for s, ps in cites.items() if ps}
+        cites = citation_problems_by_section(state)
         if cites:
             print(f"  citation problems after repair: {cites}")
+        _print_skill_problems(state)
         for sid, ws in warnings_by_section(state).items():
             for w in ws:
                 print(f"  check meaning [{sid}]: {w}")
@@ -178,9 +240,13 @@ def _outcome(graph, cfg, thread: str, db: str) -> int:
             print(f"  not drafted: {state['draft_failures']}")
         db_flag = "" if db == str(DEFAULT_CHECKPOINT_DB) else f" --checkpoint-db {db}"
         print(f"  approve: python -m agentic_reporting.run --resume --thread {thread} "
-              f"--decision approve{db_flag}   (or --decision reject)")
+              f"--decision approve --role {APPROVER}{db_flag}   (or --decision reject)")
+        if four_eyes_on():
+            print(f"  four-eyes rule is on: {state.get('started_by')} started this run, so "
+                  "another approver must approve it (add --user <their id>)")
     elif state.get("published_path"):
         print(f"PUBLISHED {state['published_path']}")
+        _print_skill_problems(state)        # --no-gate publishes them; say so
     elif state.get("approval") == "rejected":
         print(f"REJECTED thread={thread}")
     else:
@@ -189,6 +255,12 @@ def _outcome(graph, cfg, thread: str, db: str) -> int:
     stop = state.get("stop_reason") or ("paused" if _paused(snap) else None)
     print(budget_footer(state.get("budget", {}), stop))
     return 0
+
+
+def _print_skill_problems(state: dict[str, Any]) -> None:
+    """A skill's own rules (checks.yaml) that a section still breaks after the repair."""
+    for sid, problems in skill_problems_by_section(state).items():
+        print(f"  skill checks failed [{sid}]: {'; '.join(problems)}")
 
 
 def _crashed(thread: str, db: str, err: Exception) -> int:
@@ -200,21 +272,27 @@ def _crashed(thread: str, db: str, err: Exception) -> int:
 
 
 def _list(graph, saver, db: str) -> int:
-    rows = audit.recent(db)
-    print(f"audit ({db}):")
+    url = _state_store_url(db)
+    store = open_store(url)
+    rows = audit.recent(store)
+    print(f"audit ({url}, newest first, at most 20):")
     if not rows:
         print("  (no decisions yet)")
     for r in rows:
-        print(f"  {r['created_at']}  {r['thread']:<34} {r['decision']:<16} by {r['decided_by']:<12} "
+        print(f"  {r['created_at']}  {r['thread']:<34} {r['decision']:<16} "
+              f"started by {r.get('started_by') or '?':<12} decided by {r['decided_by']:<12} "
               f"spec {r['spec']}@{r['spec_version'][:8]}  {r['provider']}/{r['model']}  "
               f"${r['usd']:.4f} {r['llm_calls']} calls  {r['sections']} sections  "
               f"{r['numbers_checked']} checked  {r['unverified']} unverified")
-    decided = {r["thread"] for r in audit.recent(db, limit=10_000)}
     open_threads: list[str] = []
-    for tup in saver.list(None):
-        t = tup.config["configurable"]["thread_id"]
-        if t not in open_threads and t not in decided:
-            open_threads.append(t)
+    try:
+        for tup in saver.list(None):
+            t = tup.config["configurable"]["thread_id"]
+            if t not in open_threads and audit.find(store, t) is None:
+                open_threads.append(t)
+    except ValueError:      # the DynamoDB saver lists one thread at a time, never all of them
+        print("open threads: this checkpointer cannot list all threads")
+        return 0
     waiting = []
     for t in open_threads:
         snap = graph.get_state(config(t))
@@ -234,22 +312,47 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m agentic_reporting.run",
         description="Draft a report from read-only SQL facts, check every number, "
                     "pause for a human, publish, audit.")
-    ap.add_argument("--spec", help="report spec YAML (e.g. specs/sales_mbr.yaml)")
+    what = ap.add_mutually_exclusive_group()
+    what.add_argument("--spec", help="report spec YAML (e.g. specs/sales_mbr.yaml)")
+    what.add_argument("--skill", metavar="NAME",
+                      help="report skill: a folder under skills/ (e.g. monthly-business-review; "
+                           "python -m agentic_reporting.skills list)")
     ap.add_argument("--db", help="data source: SQLite file, opened read-only "
                                  "(default: the spec's `db:`)")
-    ap.add_argument("--out", default=DEFAULT_OUT,
-                    help="output directory; reports go to <out>/<spec>/<YYYY-MM-DD>.md")
+    ap.add_argument("--forecast-store", metavar="PATH",
+                    help="forecast store for sections with a forecast source (default: "
+                         "$FORECAST_STORE, else forecasting/out/forecast_store.sqlite)")
+    ap.add_argument("--out", metavar="FOLDER",
+                    help="local folder for published reports and previews: "
+                         "<out>/reports/<name>/<thread>.md|.html, <out>/previews/<thread>.html "
+                         "(default: $BLOB_STORE, file:// or s3://, else blobs/ beside the "
+                         "checkpoint file). Read when a run starts; kept in the run's state")
     ap.add_argument("--checkpoint-db", metavar="PATH",
-                    help="run state + audit table (default: $REPORT_CHECKPOINT_DB or "
-                         f"{DEFAULT_CHECKPOINT_DB})")
-    ap.add_argument("--thread", help="thread id (default: <spec>-<UTC timestamp>); "
+                    help="run state: a SQLite path or dynamodb://<table> (default: "
+                         f"$REPORT_CHECKPOINT_DB or {DEFAULT_CHECKPOINT_DB}). The audit log is in "
+                         "state.sqlite in the same folder, or $STATE_STORE")
+    ap.add_argument("--thread", help="thread id, [A-Za-z0-9._-] (default: <spec>-<UTC timestamp>); "
                                      "required with --resume")
     ap.add_argument("--resume", action="store_true",
                     help="with --decision: answer a thread paused at the gate; without: "
                          "continue a crashed or interrupted thread from its last checkpoint")
     ap.add_argument("--decision", choices=["approve", "reject"],
-                    help="with --resume; the approver name comes from $REPORT_APPROVER "
-                         f"(default {DEFAULT_APPROVER})")
+                    help="with --resume; needs a user with the approver role (--role approver). "
+                         "With $REPORT_FOUR_EYES=1 the user who started the run may not approve it")
+    ap.add_argument("--note", default="", help="with --decision: a short note kept in the audit row")
+    ap.add_argument("--edit", nargs=3, action="append", metavar=("SECTION", "FILE", "REASON"),
+                    help="with --decision approve: publish FILE's text for SECTION instead of the "
+                         "draft; REASON is one of " + ", ".join(REASON_CODES) + ". The text is "
+                         "checked like a draft. Repeat for more sections (ADR-0027)")
+    ap.add_argument("--drafts-out", metavar="FOLDER",
+                    help="with --resume on a paused thread: write each section's draft to "
+                         "FOLDER/<section>.txt (to edit), and change nothing")
+    ap.add_argument("--user", metavar="ID",
+                    help="who you are: starts a new run (started_by) or makes the decision "
+                         "(default: $REPORT_USER, else your login name). Claimed, not verified")
+    ap.add_argument("--role", metavar="ROLES",
+                    help="your roles, comma separated; 'approver' may decide at the gate "
+                         "(default: $REPORT_ROLES, else none). Claimed, not verified")
     ap.add_argument("--list", action="store_true",
                     help="print recent audit rows and threads still open")
     ap.add_argument("--no-gate", action="store_true",
@@ -271,7 +374,7 @@ def main(argv: list[str] | None = None, provider: Any = None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
     db = _db_path(args.checkpoint_db)
-    saver = default_checkpointer(db)
+    saver = checkpointer_for(db)
     graph = build_graph(saver, provider=provider)
 
     if args.list:
@@ -281,26 +384,42 @@ def main(argv: list[str] | None = None, provider: Any = None) -> int:
         if not args.thread:
             ap.error("--resume needs --thread <id> (see --list)")
         return _resume(graph, args, db)
-    if args.decision:
-        ap.error("--decision only makes sense with --resume --thread <id>")
-    if not args.spec:
-        ap.error("--spec is required for a new run")
+    if args.decision or args.edit or args.drafts_out:
+        ap.error("--decision, --edit and --drafts-out only make sense with --resume --thread <id>")
+    if not (args.spec or args.skill):
+        ap.error("--spec or --skill is required for a new run")
+    if args.skill:
+        from agentic_reporting.skills import SkillError, skill_dir
+        try:
+            skill_dir(args.skill)
+        except SkillError as e:
+            ap.error(f"{e} (python -m agentic_reporting.skills list)")
 
+    user = _user(args)
+    if user is None:
+        return 2
     name = getattr(provider, "name", "injected") if provider is not None else resolve_name(args.provider)
-    stem = Path(args.spec).stem
+    stem = Path(args.skill).name if args.skill else Path(args.spec).stem
     thread = args.thread or f"{stem}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    try:
+        check_thread(thread)
+    except ValueError as e:
+        ap.error(str(e))
     cfg = config(thread)
     if graph.get_state(cfg).values:
         print(f"thread {thread!r} already exists in {db}; pass a new --thread or --resume it",
               file=sys.stderr)
         return 2
-    print(f"run thread={thread} spec={args.spec} provider={name}"
+    what = f"skill={args.skill}" if args.skill else f"spec={args.spec}"
+    print(f"run thread={thread} {what} provider={name} started by {user.user_id}"
           + (" (no gate: auto-publish)" if args.no_gate else ""))
+    out_dir, blob_url = _blob_location(db, args.out)
     try:
         _stream(graph, initial_state(
-            args.spec, db_path=args.db, out_dir=args.out, provider=name,
-            no_gate=args.no_gate, max_usd=args.max_usd, max_llm_calls=args.max_llm_calls,
-            thread=thread, audit_db=db), cfg)
+            args.spec or "", db_path=args.db, out_dir=out_dir, blob_store=blob_url,
+            provider=name, no_gate=args.no_gate, max_usd=args.max_usd,
+            max_llm_calls=args.max_llm_calls, thread=thread, state_store=_state_store_url(db),
+            forecast_store=args.forecast_store, skill=args.skill, started_by=user.user_id), cfg)
     except Exception as e:   # noqa: BLE001 - report the crash and how to resume, exit 1
         return _crashed(thread, db, e)
     return _outcome(graph, cfg, thread, db)
@@ -313,12 +432,17 @@ def _resume(graph, args, db: str) -> int:
     if not snap.values:
         print(f"no thread {thread!r} in {db}", file=sys.stderr)
         return 2
+    if args.drafts_out:
+        if not _paused(snap):
+            print(f"thread {thread!r} is not paused at the gate", file=sys.stderr)
+            return 2
+        return _write_drafts(snap.values, Path(args.drafts_out))
     if args.decision:
         if not _paused(snap):
             hint = " (it is mid-run: drop --decision to continue it)" if _pending(snap) else ""
             print(f"thread {thread!r} is not paused at the gate{hint}", file=sys.stderr)
             return 2
-        payload: Any = Command(resume={"decision": args.decision, "by": _approver()})
+        return _decide(graph, args, db)
     else:
         if _paused(snap):
             print(f"thread {thread!r} is paused at the gate: pass --decision approve|reject",
@@ -331,12 +455,51 @@ def _resume(graph, args, db: str) -> int:
                   file=sys.stderr)
             return 2
         print(f"  · continuing thread {thread} from checkpoint (next: {', '.join(pending)})")
-        payload = None
     try:
-        _stream(graph, payload, cfg)
+        _stream(graph, None, cfg)
     except Exception as e:   # noqa: BLE001
         return _crashed(thread, db, e)
     return _outcome(graph, cfg, thread, db)
+
+
+def _decide(graph, args, db: str) -> int:
+    """Answer the gate through ``approval.decide``, the one door (the web API uses it too)."""
+    thread, cfg = args.thread, config(args.thread)
+    user = _user(args)
+    if user is None:
+        return 2
+    try:
+        edits = _read_edits(args.edit)
+        _traced(graph, cfg, "decision",
+                lambda: decide(graph, thread, user, args.decision, args.note, edits=edits))
+    except (NotAllowed, NotPaused, ValueError) as e:
+        print(f"REFUSED thread={thread}: {e}. Nothing was published or recorded.", file=sys.stderr)
+        return REFUSED
+    except Exception as e:   # noqa: BLE001
+        return _crashed(thread, db, e)
+    return _outcome(graph, cfg, thread, db)
+
+
+def _read_edits(triples: list[list[str]] | None) -> dict[str, dict[str, str]]:
+    """``--edit SECTION FILE REASON`` as ``{section: {"text", "reason"}}``. ``approval.decide``
+    checks them; a file that cannot be read is a ``ValueError`` here."""
+    out: dict[str, dict[str, str]] = {}
+    for sid, file, reason in triples or []:
+        try:
+            out[sid] = {"text": Path(file).read_text(encoding="utf-8"), "reason": reason}
+        except OSError as e:
+            raise ValueError(f"cannot read the edit for {sid!r}: {e}") from e
+    return out
+
+
+def _write_drafts(state: dict[str, Any], folder: Path) -> int:
+    """One file per drafted section: copy one, change it, and pass it with ``--edit``."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for sid, d in (state.get("drafts") or {}).items():
+        (folder / f"{sid}.txt").write_text(d["text"] + "\n", encoding="utf-8")
+        print(f"  {folder / f'{sid}.txt'}")
+    print(f"reasons for an edit: {', '.join(REASON_CODES)}")
+    return 0
 
 
 if __name__ == "__main__":

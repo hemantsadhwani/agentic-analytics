@@ -1,0 +1,38 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="chat-turn" name="One chat turn for one user (ADR-0021, ADR-0022)">
+    <mxGraphModel dx="900" dy="1300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="1300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="message" value="Message from one user&#xa;&quot;and France?&quot;   (user, thread)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="120" y="40" width="360" height="60" as="geometry" /></mxCell>
+        <mxCell id="limits" value="1. Limits&#xa;questions per minute, calls and $ per UTC day" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="140" y="130" width="320" height="90" as="geometry" /></mxCell>
+        <mxCell id="limited" value="limited&#xa;which limit, when it resets;&#xa;no model call" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;" vertex="1" parent="1"><mxGeometry x="560" y="145" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="thread" value="2. Thread: new, or the caller's own&#xa;(someone else's id = a made-up id)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="255" width="360" height="60" as="geometry" /></mxCell>
+        <mxCell id="command" value="3. Memory command?&#xa;remember / forget / what do you remember /&#xa;set or clear my default" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="120" y="345" width="360" height="110" as="geometry" /></mxCell>
+        <mxCell id="memory" value="Answered here&#xa;checked against the shared words;&#xa;never reaches the pipeline" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="560" y="370" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="terms" value="4a. Saved terms&#xa;MTB → Mountain Bikes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="490" width="360" height="50" as="geometry" /></mxCell>
+        <mxCell id="followup" value="4b. Follow-up (last turn only)&#xa;pick an option · change a slot · change the measure;&#xa;read back by the same code" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="570" width="360" height="70" as="geometry" /></mxCell>
+        <mxCell id="ask" value="Cannot carry it over safely:&#xa;ask for the full question" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;" vertex="1" parent="1"><mxGeometry x="560" y="575" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="scope" value="4c. Default scope&#xa;add &quot;, for Germany&quot; if no territory is named" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="670" width="360" height="50" as="geometry" /></mxCell>
+        <mxCell id="standalone" value="Standalone question, shown to the user&#xa;Read as: &quot;What were sales in France last month?&quot;" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="120" y="750" width="360" height="60" as="geometry" /></mxCell>
+        <mxCell id="pipeline" value="5. The shared pipeline: chat.ask&#xa;same for every user; sees no user state" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;" vertex="1" parent="1"><mxGeometry x="120" y="840" width="360" height="60" as="geometry" /></mxCell>
+        <mxCell id="save" value="6. Save the turn + audit line&#xa;turn: no rows, SQL sha256 only;&#xa;audit: user, thread, turn, raw message (hash chain)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="930" width="360" height="70" as="geometry" /></mxCell>
+        <mxCell id="store" value="State store&#xa;owner = u:&lt;user&gt;&#xa;(ADR-0019, ADR-0020)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="560" y="925" width="200" height="80" as="geometry" /></mxCell>
+        <mxCell id="e1" style="endArrow=classic;html=1;" edge="1" parent="1" source="message" target="limits"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" value="over" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="limits" target="limited"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" value="ok" style="endArrow=classic;html=1;" edge="1" parent="1" source="limits" target="thread"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="endArrow=classic;html=1;" edge="1" parent="1" source="thread" target="command"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" value="yes" style="endArrow=classic;html=1;" edge="1" parent="1" source="command" target="memory"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" value="no" style="endArrow=classic;html=1;" edge="1" parent="1" source="command" target="terms"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="endArrow=classic;html=1;" edge="1" parent="1" source="terms" target="followup"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" value="unsafe" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="followup" target="ask"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" style="endArrow=classic;html=1;" edge="1" parent="1" source="followup" target="scope"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" style="endArrow=classic;html=1;" edge="1" parent="1" source="scope" target="standalone"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" style="endArrow=classic;html=1;" edge="1" parent="1" source="standalone" target="pipeline"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" style="endArrow=classic;html=1;" edge="1" parent="1" source="pipeline" target="save"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e13" style="endArrow=classic;html=1;" edge="1" parent="1" source="save" target="store"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="rule" value="Everything personal becomes a visible rewrite of the question.&#xa;The shared pipeline never sees user state." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="560" y="750" width="320" height="60" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

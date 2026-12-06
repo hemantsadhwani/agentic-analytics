@@ -1,0 +1,11 @@
+{
+  "spec": "eval/datasets/specs/forecast_outlook.yaml",
+  "sample": "sales",
+  "forecast_store": "fixture",
+  "sections": [
+    {"id": "revenue_by_region", "heading": "Revenue by region",
+     "required_fact_prefixes": ["revenue[", "units["]},
+    {"id": "bikes_outlook", "heading": "Bikes outlook: next three months (units)",
+     "required_fact_prefixes": ["p10[", "p50[", "p90[", "same_period_last_year[", "change_vs_last_year_pct["]}
+  ]
+}

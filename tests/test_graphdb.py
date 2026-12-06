@@ -186,7 +186,9 @@ def test_adventureworks_counts() -> None:
     if not AW.is_file():
         pytest.skip("samples/adventureworks.sqlite not built")
     plan = graphdb.build_lpg(AW)
-    assert len(plan.nodes) == 1621 and len(plan.rels) == 3105
+    # 1621 / 3105 until ADR-0014: 5 company-total metrics added, 4 channel ambiguity groups
+    # became 1 ("margin"): +5 - 3 nodes; NARROWER 8 → 2 and DERIVES_FROM +2 relationships.
+    assert len(plan.nodes) == 1623 and len(plan.rels) == 3101
     c = plan.rel_counts()
     assert (c["LOCATED_IN"], c["HAS_BUSINESS_TYPE"], c["HAS_COLOUR"], c["MENTIONS"]) == (701, 701, 504, 354)
 

@@ -8,4 +8,4 @@ data:
   OLLAMA_MODEL: "qwen2.5:7b-instruct"
   AWS_REGION: "us-east-1"              # only used when LLM_PROVIDER=bedrock
   REPORT_CHECKPOINT_DB: "/data/state/checkpoints.sqlite"
-  REPORT_APPROVER: "k8s-approver"      # override per person: REPORT_APPROVER=alice ... --resume
+  REPORT_USER: "scheduler"             # the CronJob's runs: no person started them (ADR-0024)

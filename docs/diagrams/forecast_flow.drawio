@@ -1,0 +1,35 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="forecast-flow" name="Forecast pipeline">
+    <mxGraphModel dx="900" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="warehouse" value="AdventureWorks warehouse (SQLite)&#xa;read-only: run_query + validate_sql" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="120" y="40" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="panel" value="1. Build panel&#xa;sql/demand_monthly.sql, zero-fill, data_hash" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="140" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="checks" value="2. Data checks&#xa;columns, no negatives, no gaps, totals, mapping" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="240" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="backtest" value="3. Rolling-origin backtest&#xa;9 origins, horizon 3, ds &lt;= cutoff only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="340" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="metrics" value="4. Metrics per model x level&#xa;WAPE, MASE, bias, coverage, pinball, skill" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="440" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="gate" value="5. Promotion gate&#xa;challenger vs best baseline" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="120" y="540" width="320" height="80" as="geometry" /></mxCell>
+        <mxCell id="forecast" value="6. Production forecast&#xa;refit champion, round bottom, sum up, intervals" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="660" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="explain" value="7. Explanations&#xa;recent level + model change = p50" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="760" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="track" value="8. Track and register (MLflow)&#xa;run, manifest, aliases champion / challenger" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="860" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="store" value="9. Write forecast store&#xa;forecast_store.sqlite (read-only for the MCP server)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="120" y="960" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="card" value="10. Model card&#xa;model_card.md" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="120" y="1060" width="320" height="60" as="geometry" /></mxCell>
+        <mxCell id="e_warehouse_panel" style="endArrow=classic;html=1;" edge="1" parent="1" source="warehouse" target="panel"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_panel_checks" style="endArrow=classic;html=1;" edge="1" parent="1" source="panel" target="checks"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_checks_backtest" style="endArrow=classic;html=1;" edge="1" parent="1" source="checks" target="backtest"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_backtest_metrics" style="endArrow=classic;html=1;" edge="1" parent="1" source="backtest" target="metrics"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_metrics_gate" style="endArrow=classic;html=1;" edge="1" parent="1" source="metrics" target="gate"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_gate_forecast" style="endArrow=classic;html=1;" edge="1" parent="1" source="gate" target="forecast"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_forecast_explain" style="endArrow=classic;html=1;" edge="1" parent="1" source="forecast" target="explain"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_explain_track" style="endArrow=classic;html=1;" edge="1" parent="1" source="explain" target="track"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_track_store" style="endArrow=classic;html=1;" edge="1" parent="1" source="track" target="store"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_store_card" style="endArrow=classic;html=1;" edge="1" parent="1" source="store" target="card"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="stop" value="stop with a clear error" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;" vertex="1" parent="1"><mxGeometry x="520" y="240" width="180" height="40" as="geometry" /></mxCell>
+        <mxCell id="e_checks_stop" value="a check fails" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="checks" target="stop"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="keep" value="not promoted: the best baseline stays champion (a pass)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;" vertex="1" parent="1"><mxGeometry x="520" y="520" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="e_gate_keep" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="gate" target="keep"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

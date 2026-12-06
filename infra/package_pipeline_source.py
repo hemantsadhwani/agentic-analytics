@@ -1,0 +1,95 @@
+"""Make the source zip CodeBuild turns into the pipeline image.
+
+    python infra/package_pipeline_source.py              # -> infra/build/pipeline_source.zip
+    python infra/package_pipeline_source.py --commit abc1234
+
+It prints the image tag to use and the two commands that upload the zip and start the build
+(the runbook, ``docs/runbooks/dev_deploy.md``, has them in order).
+
+What goes in: ``forecasting/`` (the code, its SQL, ``Dockerfile.lambda`` and the pinned
+``requirements-lambda.txt``; never ``forecasting/out/``), ``agentic_reporting/``, ``specs/``,
+``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the files and a content
+hash). No data: the pipeline reads the warehouse from S3 when it runs.
+
+The zip is **reproducible**: files in a fixed order with a fixed date, so the same code gives
+the same bytes. The suggested tag ends with the content hash, so a new tag means new code,
+and the pipeline Lambda (which pins its image by tag) changes only when the code does.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+OUT = HERE / "build" / "pipeline_source.zip"
+FOLDERS = ("forecasting", "agentic_reporting", "specs")
+EXTRA = ("infra/buildspec.yml",)
+SKIP_PARTS = {"__pycache__", "out", ".pytest_cache"}
+FIXED_DATE = (1980, 1, 1, 0, 0, 0)       # the earliest date a zip can hold
+
+
+def git_commit() -> str:
+    try:
+        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                           timeout=10, cwd=ROOT)
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "unknown"
+
+
+def source_files() -> list[str]:
+    files = [p.relative_to(ROOT).as_posix() for folder in FOLDERS for p in (ROOT / folder).rglob("*")
+             if p.is_file() and not SKIP_PARTS & set(p.relative_to(ROOT).parts)
+             and p.suffix != ".pyc"]
+    return sorted(files + list(EXTRA))
+
+
+def build(out: Path, commit: str) -> dict[str, str]:
+    files = source_files()
+    for must in ("forecasting/Dockerfile.lambda", "forecasting/requirements-lambda.txt",
+                 "forecasting/sql/demand_monthly.sql", "infra/buildspec.yml"):
+        if must not in files:
+            raise SystemExit(f"missing {must}: the image cannot be built without it")
+    digest = hashlib.sha256()
+    for name in files:
+        digest.update(name.encode() + b"\0" + (ROOT / name).read_bytes() + b"\0")
+    content = digest.hexdigest()
+    manifest = {"git_commit": commit, "content_sha256": content, "files": files}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in files:
+            info = zipfile.ZipInfo(name, FIXED_DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, (ROOT / name).read_bytes())
+        info = zipfile.ZipInfo("source_manifest.json", FIXED_DATE)
+        info.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(info, json.dumps(manifest, indent=1, sort_keys=True))
+    return {"commit": commit, "content": content,
+            "tag": f"{commit if commit != 'unknown' else 'nogit'}-{content[:10]}"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--commit", default=None, help="commit label (default: git, else 'unknown')")
+    ap.add_argument("--out", type=Path, default=OUT)
+    args = ap.parse_args(argv)
+    info = build(args.out, args.commit or git_commit())
+    print(f"wrote {args.out} ({args.out.stat().st_size / 1e6:.2f} MB, "
+          f"{len(source_files())} files, commit {info['commit']})")
+    print(f"IMAGE_TAG={info['tag']}")
+    print("next (see docs/runbooks/dev_deploy.md):")
+    print(f'  aws s3 cp {args.out.relative_to(ROOT).as_posix()} "s3://$ART/build/pipeline_source.zip"')
+    print(f'  aws codebuild start-build --project-name "$CODEBUILD" '
+          f'--environment-variables-override name=IMAGE_TAG,value={info["tag"]},type=PLAINTEXT')
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

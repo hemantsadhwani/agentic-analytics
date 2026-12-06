@@ -1,0 +1,70 @@
+# The dev environment: the app module with dev settings, in Mumbai (ap-south-1). ADR-0023.
+#
+#   browser -> CloudFront ─┬─ /*      -> S3 (site; private, read through origin access control)
+#                          └─ /api/*  -> API Gateway HTTP API (throttled) -> Lambda chat
+#                                          -> Bedrock (Gemma 3 12B, Titan embeddings; in-region)
+#                                          -> DynamoDB (daily budget)
+#                                          -> S3 artifacts (forecast/forecast_store.sqlite)
+#
+# Nothing runs when nobody asks: no servers, no NAT, no load balancer.
+#
+# State: in S3 (the bucket infra/bootstrap made), key aref/dev/terraform.tfstate, with a lock
+# file next to it (use_lockfile), so two people, or a person and CI, never apply at once.
+# The bucket name holds the account id, so it is not written here; give it at init:
+#   terraform -chdir=infra/envs/dev init -backend-config="bucket=aref-tfstate-<account>"
+# Applied by .github/workflows/deploy.yml on every push to main (ADR-0026), or by hand
+# (docs/runbooks/dev_deploy.md, docs/runbooks/prod_and_deploys.md).
+terraform {
+  required_version = ">= 1.11" # use_lockfile: S3-native state locking, generally available in 1.11
+
+  backend "s3" {
+    key          = "aref/dev/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+
+  required_providers {
+    aws    = { source = "hashicorp/aws", version = "~> 5.70" }
+    random = { source = "hashicorp/random", version = "~> 3.6" }
+  }
+}
+
+provider "aws" {
+  region  = var.region
+  profile = var.aws_profile == "" ? null : var.aws_profile # "" in CI: OIDC credentials from the environment
+  default_tags {
+    tags = {
+      project    = "agentic-ref"
+      env        = "dev"
+      managed_by = "terraform"
+    }
+  }
+}
+
+module "app" {
+  source          = "../../modules/app"
+  name            = "aref-dev"
+  chat_lambda_zip = abspath("${path.module}/../../build/chat_lambda.zip")
+  site_dir        = abspath("${path.module}/../../site")
+  force_destroy   = true # dev is applied, checked and destroyed; destroy must not stop on objects
+  api_enabled     = var.api_enabled
+  auth_enabled    = var.auth_enabled
+
+  google_client_id     = var.google_client_id # "Continue with Google" (ADR-0028)
+  google_client_secret = var.google_client_secret
+
+  pipeline_image_tag        = var.pipeline_image_tag
+  pipeline_schedule_enabled = var.pipeline_schedule_enabled
+  alarm_email               = var.alarm_email
+  mcp_lambda_enabled        = var.mcp_lambda_enabled
+
+  mlflow_app_enabled  = var.mlflow_app_enabled
+  mlflow_tracking_arn = var.mlflow_tracking_arn
+
+  # ADR-0026: every role wears the boundary; dev builds the one image prod also runs, lets
+  # prod's functions pull it, and keeps every image tagged release-* (prod may run it).
+  permissions_boundary = "aref-workload-boundary"
+  ecr_pull_extra_names = ["aref-prod"]
+  ecr_keep_tag_prefix  = "release-"
+}

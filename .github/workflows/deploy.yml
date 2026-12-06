@@ -1,0 +1,282 @@
+name: deploy
+
+# Every push to main: one build, deployed to dev, tested, then kept as a release
+# (ADR-0026, docs/runbooks/prod_and_deploys.md). Prod is NOT deployed here: a person promotes a
+# release with promote.yml ("Promote to prod").
+#
+#   subject ── prints the OIDC "sub" this repository's jobs carry (no AWS call)
+#   build   ── tests, then ONE chat zip and ONE pipeline image for this commit
+#              (the image is built only when its source changed: same content, same image)
+#   dev     ── terraform plan, guard (no deletes), apply, smoke test, then the release:
+#              the image gets the tag release-<sha7> (same digest), and the exact chat zip, its
+#              sha256 and release.json go to s3://aref-dev-artifacts-<account>/releases/<sha7>/
+#
+# No AWS keys anywhere. GitHub signs a short-lived OIDC token; AWS trusts it for this repository
+# only, for branch main (build, dev) or the environment prod (promote, destroy), and hands out
+# one-hour credentials for ONE role, aref-deploy (infra/bootstrap). Set once, in the repository's
+# Settings -> Secrets and variables -> Actions -> Variables:
+#   AWS_DEPLOY_ROLE_ARN      terraform -chdir=infra/bootstrap output -raw deploy_role_arn
+#   TF_STATE_BUCKET          terraform -chdir=infra/bootstrap output -raw state_bucket
+#   DEV_MLFLOW_TRACKING_ARN  the dev MLflow App's ARN ("" if dev has no App)
+#   PROD_ALARM_EMAIL         optional: where prod alarm e-mails go (promote.yml)
+# and, under Secrets (not Variables), the one Google client dev and prod share (ADR-0028):
+#   GOOGLE_CLIENT_ID         the Google OAuth client id
+#   GOOGLE_CLIENT_SECRET     its secret
+# Until AWS_DEPLOY_ROLE_ARN is set, only the subject job runs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agentic_reporting/**'
+      - 'forecasting/**'
+      - 'specs/**'
+      - 'skills/**'
+      - 'samples/**'
+      - 'infra/**'
+      - 'pyproject.toml'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aref # one deploy (or destroy) at a time; a second one waits, never cancels
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  TF_VERSION: 1.17.3
+  TF_IN_AUTOMATION: '1'
+  TF_INPUT: '0'
+  TF_VAR_aws_profile: '' # the provider takes the OIDC credentials from the environment
+  PYTHONUTF8: '1'
+  ANTHROPIC_API_KEY: ''
+  LLM_PROVIDER: fake
+  DEV_REPOSITORY: aref-dev-pipeline
+  DEV_CODEBUILD: aref-dev-pipeline-image
+
+jobs:
+  subject:
+    name: Show the OIDC subject
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7 # nothing is read from it; every step runs inside the checkout
+        with:
+          persist-credentials: false
+      - name: Print the sub claim AWS will check (the claim only, never the token)
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com"
+          req = urllib.request.Request(url, headers={
+              "Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          token = json.load(urllib.request.urlopen(req))["value"]
+          body = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+          print("sub:", claims["sub"])
+          print("github_subject for infra/bootstrap:", claims["sub"].split(":ref:")[0].split(":environment:")[0])
+          EOF
+
+  build:
+    name: Test, then build the chat zip and the pipeline image once
+    needs: subject
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      zip_sha256: ${{ steps.zip.outputs.sha256 }}
+      image_tag: ${{ steps.image.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12' # the Lambda runtime's version
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
+      # tests below and the zip use the same versions.
+      - run: pip install -e ".[dev,observe,forecast,mcp,aws]"
+      - run: make samples PY=python && python samples/load_adventureworks.py
+      - run: pytest -q
+
+      - name: Log in to AWS with OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: build-${{ github.run_id }}
+
+      - name: Build the chat zip (one Titan call for the document index)
+        id: zip
+        run: |
+          python infra/build_chat_lambda.py
+          SHA=$(sha256sum infra/build/chat_lambda.zip | cut -d' ' -f1)
+          echo "chat zip sha256 $SHA"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Package the pipeline source; reuse the image if this content was built before
+        id: image
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          TAG=$(python infra/package_pipeline_source.py | sed -n 's/^IMAGE_TAG=//p')
+          python infra/image_promote.py find --repository "$DEV_REPOSITORY" --tag "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Build the pipeline image in CodeBuild (only when its source changed)
+        if: steps.image.outputs.build == 'true'
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          aws s3 cp infra/build/pipeline_source.zip "s3://aref-dev-artifacts-$ACCOUNT/build/pipeline_source.zip"
+          BUILD=$(aws codebuild start-build --project-name "$DEV_CODEBUILD" \
+            --environment-variables-override "name=IMAGE_TAG,value=$TAG,type=PLAINTEXT" \
+            --query build.id --output text)
+          echo "CodeBuild $BUILD"
+          for i in $(seq 1 90); do
+            S=$(aws codebuild batch-get-builds --ids "$BUILD" --query 'builds[0].buildStatus' --output text)
+            [ "$S" != IN_PROGRESS ] && break
+            sleep 20
+          done
+          echo "status $S"
+          if [ "$S" != SUCCEEDED ]; then
+            aws logs tail "/aws/codebuild/$DEV_CODEBUILD" --since 1h | tail -60
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chat-lambda-${{ github.sha }}
+          path: infra/build/chat_lambda.zip
+          if-no-files-found: error
+          retention-days: 7 # only for the dev job; the release keeps its own copy in S3
+
+  dev:
+    name: Deploy to dev and smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      release: ${{ steps.release.outputs.release }}
+      image_uri: ${{ steps.release.outputs.image_uri }}
+    env:
+      TAG: ${{ needs.build.outputs.image_tag }}
+      ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
+      STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      MLFLOW_ARN: ${{ vars.DEV_MLFLOW_TRACKING_ARN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install "boto3>=1.43.64"
+      - uses: actions/download-artifact@v8
+        with:
+          name: chat-lambda-${{ github.sha }}
+          path: infra/build
+      - name: The zip is the one the build job made
+        run: echo "$ZIP_SHA256  infra/build/chat_lambda.zip" | sha256sum -c -
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: dev-${{ github.run_id }}
+
+      # Without them the plan would quietly delete "Continue with Google". Say which one is missing.
+      - name: Check the Google sign-in secrets are set
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          MISSING=""
+          [ -n "$GOOGLE_CLIENT_ID" ] || MISSING="$MISSING GOOGLE_CLIENT_ID"
+          [ -n "$GOOGLE_CLIENT_SECRET" ] || MISSING="$MISSING GOOGLE_CLIENT_SECRET"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing GitHub secret(s):$MISSING. Nothing was planned or applied. Add them in Settings -> Secrets and variables -> Actions -> Secrets (docs/runbooks/dev_deploy.md, part E)."
+            exit 1
+          fi
+          echo "Both Google sign-in secrets are set."
+      - name: Plan dev, and refuse any delete or replace
+        env:
+          TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+          TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          MLFLOW=(-var mlflow_app_enabled=false)
+          [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
+          terraform -chdir=infra/envs/dev init -backend-config="bucket=$STATE_BUCKET"
+          terraform -chdir=infra/envs/dev plan -out=tfplan -var "pipeline_image_tag=$TAG" "${MLFLOW[@]}"
+          terraform -chdir=infra/envs/dev show -json tfplan > plan-dev.json
+          python infra/plan_guard.py plan-dev.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Apply dev
+        run: terraform -chdir=infra/envs/dev apply tfplan
+
+      - name: Clear the page cache; seed the warehouse and the first forecast if missing
+        id: env
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          OUT() { terraform -chdir=infra/envs/dev output -raw "$1"; }
+          URL=$(OUT site_url); ART=$(OUT artifacts_bucket); FN=$(OUT pipeline_function)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "art=$ART" >> "$GITHUB_OUTPUT"
+          aws cloudfront create-invalidation --distribution-id "$(OUT distribution_id)" --paths '/*' \
+            --query Invalidation.Status --output text
+          aws s3api head-object --bucket "$ART" --key data/adventureworks.sqlite >/dev/null 2>&1 || {
+            python samples/load_adventureworks.py
+            aws s3 cp samples/adventureworks.sqlite "s3://$ART/data/adventureworks.sqlite"; }
+          if ! aws s3api head-object --bucket "$ART" --key forecast/forecast_store.sqlite >/dev/null 2>&1; then
+            aws lambda invoke --function-name "$FN" --cli-read-timeout 960 \
+              --cli-binary-format raw-in-base64-out --payload '{}' pipeline-out.json | tee invoke.json
+            cat pipeline-out.json
+            ! grep -q FunctionError invoke.json # the first training run failed: read its log
+          fi
+
+      - name: Smoke test dev (three questions through the real API)
+        env:
+          URL: ${{ steps.env.outputs.url }}
+        run: python infra/smoke.py "$URL" || { sleep 30; python infra/smoke.py "$URL"; } # one retry: a cold start
+
+      # Only a build that passed dev's smoke test becomes a release. promote.yml reads it back.
+      - name: Release what dev just ran (image tag release-<sha7>, the zip and release.json in S3)
+        id: release
+        env:
+          ART: ${{ steps.env.outputs.art }}
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          REL="release-${GITHUB_SHA::7}"
+          python infra/image_promote.py release --repository "$DEV_REPOSITORY" --tag "$TAG" \
+            --release-tag "$REL" | tee release-image.txt
+          IMAGE_URI=$(sed -n 's/^image_uri=//p' release-image.txt)
+          DEST="s3://$ART/releases/${GITHUB_SHA::7}"
+          echo "$ZIP_SHA256  chat_lambda.zip" > chat_lambda.zip.sha256
+          python - "$REL" "$IMAGE_URI" "$ZIP_SHA256" > release.json <<'EOF'
+          import json, os, sys
+          rel, image, sha = sys.argv[1:4]
+          print(json.dumps({"release": rel, "commit": os.environ["GITHUB_SHA"], "image_uri": image,
+                            "zip_sha256": sha, "run_id": os.environ["GITHUB_RUN_ID"]}, indent=1))
+          EOF
+          aws s3 cp infra/build/chat_lambda.zip "$DEST/chat_lambda.zip"
+          aws s3 cp chat_lambda.zip.sha256 "$DEST/chat_lambda.zip.sha256"
+          aws s3 cp release.json "$DEST/release.json"
+          cat release.json
+          echo "release=$REL" >> "$GITHUB_OUTPUT"
+          echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "### Release $REL ready. Promote it with Actions -> Promote to prod." >> "$GITHUB_STEP_SUMMARY"

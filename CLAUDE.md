@@ -1,9 +1,15 @@
 # agentic-analytics (repo; Python package `agentic_reporting`): context for Claude
 
-Public repo. Agents draft a report section by section from read-only SQL facts; a
-deterministic checker rejects any number not returned by a query; a human approves
-before publish; an audit row records it; golden reports gate CI; the same pipeline runs
-on a local model with no network.
+Public repo, and the ONLY home of this product (6 Dec 2026): a sales assistant that writes
+reports, answers questions and forecasts demand. A model writes the words; a deterministic
+checker owns every number; an approver (not the person who started the run) publishes.
+Never build it in a second copy.
+
+**Live, deployed only from this repo by GitHub Actions** (role `aref-deploy` trusts this repo's
+`main` and environment `prod`): prod https://d3qg87rr4x62it.cloudfront.net,
+dev https://d1u48d0s5pms0q.cloudfront.net. Push to `main` deploys dev; "Promote to prod" (typed
+`promote` + required reviewer) deploys prod. Runbooks: `docs/runbooks/`. AWS profile `agentic`,
+ap-south-1. The bootstrap's local state is `infra/bootstrap/terraform.tfstate` (git-ignored, keep it).
 
 ## Layout
 
@@ -16,8 +22,14 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
                        screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked))
 agentic_reporting/providers/   Provider protocol + fake, anthropic, bedrock, ollama
-specs/                 report templates (YAML): sales_mbr, ops_weekly, aw_monthly (AdventureWorks; kinds kpis/decisions, charts;
-                       rankings are SQL labels, never model work); metrics.yaml = governed metric definitions
+specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.yaml = governed metric definitions
+skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review
+forecasting/           demand forecasting (ADR-0010..0013, 0018): data checks, backtest, promotion gate, MLflow,
+                       batch store read by the MCP server; the chat picks MCP tools, code checks the pick
+finetuning/            the fine-tuning gate (ADR-0027)
+agentic_reporting/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
+infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app + envs/dev + envs/prod (Terraform),
+                       site/ (the web app), plan_guard.py, image_promote.py, smoke.py
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)
@@ -28,10 +40,9 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        (NOT a CI gate; results committed in eval/results/)
 tests/                 pytest, offline only (fake providers, socket-patched private mode)
 deploy/k8s/            CronJob (runs to the gate) + approver pod + PVC, kustomize
-demo/site/ + infra/demo/   the PUBLIC demo: static page + Terraform (CloudFront, S3, API Gateway, Lambda =
-                       agentic_reporting/demo_api.py, DynamoDB daily budget). Build: python infra/demo/build_lambda.py;
-                       local: python -m agentic_reporting.demo_api --serve. Kill switch: -var demo_enabled=false.
-                       Live since 16 Nov 2026 at https://dz5iavwk61oau.cloudfront.net (profile agentic, ap-south-1)
+demo/site/ + infra/demo/   the OLD public demo (16 Nov 2026), RETIRED 6 Dec: demo_enabled=false, and its page
+                       (https://dz5iavwk61oau.cloudfront.net) redirects to prod. Local state infra/demo/terraform.tfstate.
+                       `terraform destroy` it once every job-site profile carries the prod link.
 docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the graph holds the map, the warehouse holds the rows;
                        0006 = the chatbot: understand in code, ask when unsure, show the work; 0007 = why a knowledge
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
@@ -56,7 +67,8 @@ agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/
 ## Commands
 
 ```
-source .venv/bin/activate          # pip install -e ".[all]" already done
+pip install -e ".[all]"             # every extra (forecasting, MLflow); on Windows set PYTHONUTF8=1
+# samples/adventureworks.sqlite must come from the current loader (it has FactSales).
 make samples test lint eval        # all offline, $0
 make demo                          # pauses at the gate; prints the thread
 make resume THREAD=<t> DECISION=approve

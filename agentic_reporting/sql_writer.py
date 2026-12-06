@@ -61,6 +61,10 @@ schema linking selected for this question. Rules, in order of importance:
 6. Return few columns: the dimension the question asks about, then the metric value.
    For "which ... most/highest", ORDER BY the metric DESC LIMIT 1; for "top N", LIMIT N.
    "By month" groups by substr(<time_column>, 1, 7).
+7. If compare_periods is true, code runs your query once for each of two periods and
+   compares the results itself. Return totals for the whole time_range. Never put the time
+   column, a month, a quarter or a year in SELECT or GROUP BY. Group only by a product or
+   place the question asks for.
 
 Respond with ONLY a JSON object: {"sql": "<one SELECT>", "uses_metrics": ["<metric>", ...],
 "rationale": "<one sentence>"}"""
@@ -121,10 +125,16 @@ def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
     return missing
 
 
+ONE_PERIOD_NOTE = ("NOTE: write the query for ONE period only, the time_range below. Do not "
+                   "write a second period. Ignore the words that compare (vs, last year, same "
+                   "period, previous): other code handles them.")
+
+
 def user_message(question: str, link_result: LinkResult) -> str:
     return "\n".join([
         QUESTION_MARKER,
         question.strip(),
+        *([ONE_PERIOD_NOTE] if link_result.compare_periods else []),
         "",
         SUBSET_MARKER,
         json.dumps(link_result.subset(), sort_keys=True),

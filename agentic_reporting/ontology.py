@@ -84,6 +84,7 @@ METRIC_FIELDS: dict[str, tuple[URIRef, str]] = {
     "derives_from": (AR.derivesFrom, "derives"),        # metric:x → ar:derivesFrom; else column
     "synonyms": (SKOS.altLabel, "lang"),
     "owner": (AR.owner, "string"),
+    "unit": (AR.unit, "string"),                         # usd | count | pct, optional
     "description": (SKOS.definition, "lang"),
 }
 

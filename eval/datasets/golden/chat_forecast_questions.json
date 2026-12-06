@@ -1,0 +1,146 @@
+{
+  "about": "Forecast questions in the chatbot (ADR-0018). Names resolve against samples/adventureworks.sqlite; every number comes from the fixture forecast store (forecasting/fixture_store.py), typed in by hand below, so the eval is hermetic. Run: python -m eval.forecast_chat_eval",
+  "questions": [
+    {
+      "question": "What demand do we expect next quarter?",
+      "expected_status": "answered",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "total", "horizon_months": 3},
+      "expected_rows": [
+        ["total", null, null, "2013-12", 1340, 1510, 1690, 1325, 14.0],
+        ["total", null, null, "2014-01", 1270, 1432, 1600, 490, 192.2],
+        ["total", null, null, "2014-02", 1345, 1514, 1695, 1397, 8.4]
+      ]
+    },
+    {
+      "question": "What is the forecast for Bikes next month?",
+      "expected_status": "answered",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category", "category": "Bikes", "horizon_months": 1},
+      "expected_rows": [["Bikes", "Bikes", null, "2013-12", 490, 570, 655, 525, 8.6]]
+    },
+    {
+      "question": "What units do we expect for Bikes next quarter?",
+      "expected_status": "answered",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category", "category": "Bikes", "horizon_months": 3},
+      "expected_rows": [
+        ["Bikes", "Bikes", null, "2013-12", 490, 570, 655, 525, 8.6],
+        ["Bikes", "Bikes", null, "2014-01", 465, 540, 620, 490, 10.2],
+        ["Bikes", "Bikes", null, "2014-02", 508, 590, 676, 542, 8.9]
+      ]
+    },
+    {
+      "question": "What demand do we expect for Bikes in Northwest next quarter?",
+      "expected_status": "answered",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category_territory", "category": "Bikes",
+                             "territory": "Northwest", "horizon_months": 3},
+      "expected_rows": [
+        ["Bikes|Northwest", "Bikes", "Northwest", "2013-12", 360, 420, 485, 400, 5.0],
+        ["Bikes|Northwest", "Bikes", "Northwest", "2014-01", 342, 400, 462, 360, 11.1],
+        ["Bikes|Northwest", "Bikes", "Northwest", "2014-02", 368, 430, 496, 410, 4.9]
+      ]
+    },
+    {
+      "question": "What demand do we expect in Northwest next month?",
+      "expected_status": "answered",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category_territory", "territory": "Northwest",
+                             "horizon_months": 1},
+      "expected_rows": [
+        ["Accessories|Northwest", "Accessories", "Northwest", "2013-12", 780, 900, 1030, 800, 12.5],
+        ["Bikes|Northwest", "Bikes", "Northwest", "2013-12", 360, 420, 485, 400, 5.0]
+      ]
+    },
+    {
+      "question": "How accurate is the forecast?",
+      "expected_status": "answered",
+      "expected_tool": "backtest_report",
+      "expected_arguments": {},
+      "expected_rows": [
+        ["lightgbm_global", "total", 1, 6, 8.1, 0.72, -1.2, 83.3, 21.4, "yes"],
+        ["lightgbm_global", "category", 2, 6, 10.4, 0.81, -2.1, 79.2, 18.7, "yes"],
+        ["lightgbm_global", "category_territory", 3, 6, 14.6, 0.88, -3.4, 77.8, 15.2, "yes"],
+        ["ets", "total", 1, 6, 9.3, 0.8, 1.8, 75.0, 9.7, "no"],
+        ["ets", "category", 2, 6, 11.9, 0.91, 2.5, 75.0, 7.1, "no"],
+        ["ets", "category_territory", 3, 6, 16.1, 0.97, 3.1, 72.2, 6.4, "no"],
+        ["seasonal_naive", "total", 1, 6, 10.3, 1.0, 4.4, 66.7, 0.0, "no"],
+        ["seasonal_naive", "category", 2, 6, 12.8, 1.0, 5.2, 66.7, 0.0, "no"],
+        ["seasonal_naive", "category_territory", 3, 6, 17.2, 1.0, 6.1, 63.9, 0.0, "no"]
+      ]
+    },
+    {
+      "question": "Why is the Bikes forecast for next month what it is?",
+      "expected_status": "answered",
+      "expected_tool": "explain_forecast",
+      "expected_arguments": {"series_id": "Bikes", "period": "2013-12"},
+      "expected_rows": [["recent_level", 593, "up"], ["seasonality", -38, "down"],
+                        ["trend", 15, "up"]]
+    },
+    {
+      "question": "Show the forecast vs actual for Bikes",
+      "expected_status": "answered",
+      "expected_tool": "forecast_vs_actual",
+      "expected_arguments": {"level": "category", "category": "Bikes"},
+      "expected_rows": [
+        ["Bikes", "2013-01", 520, 490, 30, 6.1, "yes"],
+        ["Bikes", "2013-10", 640, 586, 54, 9.2, "no"],
+        ["Bikes", "2013-11", 600, 593, 7, 1.2, "yes"]
+      ]
+    },
+    {
+      "question": "Which series can you forecast?",
+      "expected_status": "answered",
+      "expected_tool": "list_series",
+      "expected_arguments": {},
+      "expected_rows": [
+        ["total", "total", null, null, 25, "ok"],
+        ["Accessories", "category", "Accessories", null, 25, "ok"],
+        ["Bikes", "category", "Bikes", null, 25, "ok"],
+        ["Accessories|Canada", "category_territory", "Accessories", "Canada", 10, "too_short"],
+        ["Accessories|Northwest", "category_territory", "Accessories", "Northwest", 25, "ok"],
+        ["Bikes|Canada", "category_territory", "Bikes", "Canada", 25, "ok"],
+        ["Bikes|Northwest", "category_territory", "Bikes", "Northwest", 25, "ok"]
+      ]
+    },
+    {
+      "question": "What is the forecast for Mountain Bikes next month?",
+      "expected_status": "refused",
+      "expected_text": "product subcategory",
+      "expected_options": ["What is the forecast for Bikes next month?"]
+    },
+    {
+      "question": "What sales do we expect for Bikes next quarter?",
+      "expected_status": "refused",
+      "expected_text": "units sold",
+      "expected_options": ["What units do we expect for Bikes next quarter?"]
+    },
+    {
+      "question": "What is the forecast for Atlas Laptop next month?",
+      "expected_status": "not_understood",
+      "expected_text": "Atlas Laptop"
+    },
+    {
+      "question": "Forecast for Bikes for the next 6 months",
+      "expected_status": "refused",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category", "category": "Bikes", "horizon_months": 6},
+      "expected_text": "out_of_horizon"
+    },
+    {
+      "question": "What is the forecast for Accessories in Canada next month?",
+      "expected_status": "refused",
+      "expected_tool": "get_forecast",
+      "expected_arguments": {"level": "category_territory", "category": "Accessories",
+                             "territory": "Canada", "horizon_months": 1},
+      "expected_text": "too_short"
+    },
+    {
+      "question": "What demand do we expect for Bikes next quarter?",
+      "store": null,
+      "expected_status": "unavailable",
+      "expected_text": "not set up here"
+    }
+  ]
+}

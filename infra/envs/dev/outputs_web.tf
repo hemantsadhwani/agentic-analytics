@@ -1,0 +1,10 @@
+output "user_pool_id" { value = module.app.user_pool_id }
+output "user_pool_client_id" { value = module.app.user_pool_client_id }
+output "sign_in_domain" { value = module.app.sign_in_domain }
+output "sign_in_url" { value = module.app.sign_in_url }
+output "google_redirect_uri" { value = module.app.google_redirect_uri }
+output "google_sign_in_url" { value = module.app.google_sign_in_url }
+output "state_table" { value = module.app.state_table }
+output "checkpoint_table" { value = module.app.checkpoint_table }
+output "report_function" { value = module.app.report_function }
+output "report_log_group" { value = module.app.report_log_group }

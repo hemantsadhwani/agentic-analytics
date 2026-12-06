@@ -32,7 +32,8 @@ def _clean_env(monkeypatch):
     for var in ("ANTHROPIC_API_KEY", "LLM_PROVIDER", "LLM_MODEL", "REPORT_CHECKPOINT_DB",
                 "REPORT_APPROVER", "LOGFIRE_TOKEN", "LANGFUSE_PUBLIC_KEY",
                 "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "LANGFUSE_HOST", "AR_TRACING",
-                "AR_TRACE_CONTENT"):
+                "AR_TRACE_CONTENT", "REPORT_USER", "REPORT_ROLES", "REPORT_FOUR_EYES",
+                "STATE_STORE", "BLOB_STORE"):
         monkeypatch.delenv(var, raising=False)
     from agentic_reporting import tracing
     tracing.reset()     # a developer's Langfuse keys must never make a test send traces

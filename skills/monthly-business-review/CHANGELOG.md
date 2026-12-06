@@ -1,0 +1,5 @@
+# Changelog
+
+- 2026-12-05: converted from `specs/aw_monthly.yaml`. Same facts (a test compares every query's rows); the period block is written once in `sql/_period.sql`; the shared money and month rules moved to `prompts/style.md`; `checks.yaml` added.
+- 2026-12-05: moved onto the spine: every query reads the `FactSales` view; headline, territories, categories and top_models use governed metrics (`{{ metric: ... }}`); the complete-through date comes from `skills/_shared/sql/_complete_through.sql`. Facts unchanged (snapshot test).
+- 2026-12-05: demand_outlook shows the four product categories (`level: category`), not total units. A total adds bikes and water bottles together, which means little to a business; the quarterly review already shows categories. Heading "Demand outlook by category: next three months (units)"; no band chart (it draws one range, and each category has its own), so the rows show as a table under the text; the prompt asks for each category's first month; `max_words` 90 to 110. The six SQL sections are unchanged (snapshot test).

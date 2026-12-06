@@ -1,0 +1,68 @@
+{
+ "schema": "finetune-rehearsal/1",
+ "date": "2026-12-06",
+ "what": "Rehearsal on bronze only: no person has reviewed a month yet, so the gate says do not train.",
+ "bronze": {
+  "model": "bedrock-converse/deepseek.v3.2",
+  "region": "ap-south-1",
+  "reports": 30,
+  "sections_kept": 147,
+  "sections_possible": 166,
+  "repaired_then_kept": 11,
+  "usd_estimated": 0.27775,
+  "seconds": 528,
+  "kept_by_section": {
+   "monthly-business-review/categories": "23/23",
+   "monthly-business-review/decisions": "18/23",
+   "monthly-business-review/headline": "20/23",
+   "monthly-business-review/territories": "13/23",
+   "monthly-business-review/top_models": "23/23",
+   "monthly-business-review/trend": "23/23",
+   "quarterly-business-review/categories": "7/7",
+   "quarterly-business-review/headline": "7/7",
+   "quarterly-business-review/territories": "6/7",
+   "quarterly-business-review/trend": "7/7"
+  },
+  "why_rejected": "read on 3 re-run months ($0.046): money written as $0.9 million below $1 million (the skill says thousands); the 10% threshold used but not cited; one 'down' in front of two changes"
+ },
+ "dataset": {
+  "counts": {
+   "train": {
+    "gold": 0,
+    "silver": 0,
+    "bronze": 96,
+    "total": 96
+   },
+   "test": {
+    "gold": 0,
+    "silver": 0,
+    "bronze": 51,
+    "total": 51
+   }
+  },
+  "dropped": {
+   "count": 0,
+   "by_reason": {},
+   "rows": []
+  },
+  "content_sha256": "67d6f9c850a2d027771497ec8bd2486ed117afb664fe81177c3d584a1aae3d2a"
+ },
+ "gate_before_ft": [
+  "FAIL G1: 0 reviewed sections (needs at least 100)",
+  "FAIL G1: 0 edited (needs at least 30)",
+  "PASS G1: time split",
+  "PASS G2: B2 leaves 13.7% approved unchanged",
+  "FAIL G3: FT not measured",
+  "Training: keep reviewing; do not train on less"
+ ],
+ "dry_run": {
+  "records": 96,
+  "tokens": 91097,
+  "epochs": 2,
+  "tokens_trained": 182194,
+  "usd_train_estimate": 0.18,
+  "usd_storage_month": 1.95,
+  "prices_read": "2026-12-06, AWS Price List API, us-east-1"
+ },
+ "caveat": "The 'approved text' here is DeepSeek's own bronze draft, so B3 (DeepSeek) is compared with itself; its lead is not a result. Real arms need reviewed months."
+}

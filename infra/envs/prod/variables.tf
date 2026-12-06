@@ -1,0 +1,62 @@
+variable "region" {
+  type    = string
+  default = "ap-south-1"
+}
+
+variable "aws_profile" {
+  description = "CLI profile of the builder user. \"\" (CI): the credentials in the environment (OIDC)."
+  type        = string
+  default     = "agentic"
+}
+
+variable "pipeline_image_uri" {
+  description = <<-EOT
+    The pipeline image dev built and ran, by digest:
+    <account>.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-pipeline@sha256:<64 hex>.
+    No default on purpose: an apply without it would delete the pipeline Lambda.
+  EOT
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/aref-dev-pipeline@sha256:[0-9a-f]{64}$", var.pipeline_image_uri))
+    error_message = "pipeline_image_uri: <account>.dkr.ecr.<region>.amazonaws.com/aref-dev-pipeline@sha256:<64 hex>."
+  }
+}
+
+variable "api_enabled" {
+  description = "Kill switch: apply with api_enabled=false and every question gets 503, no model is called."
+  type        = bool
+  default     = true
+}
+
+variable "pipeline_schedule_enabled" {
+  description = "The monthly forecast run (02:00 UTC on the 1st). On in prod."
+  type        = bool
+  default     = true
+}
+
+variable "alarm_email" {
+  description = "Where prod alarm notices go (GitHub variable PROD_ALARM_EMAIL). \"\": no e-mail."
+  type        = string
+  default     = ""
+}
+
+variable "allow_destroy" {
+  description = "Only destroy.yml sets it: buckets may be emptied and the user pool deleted."
+  type        = bool
+  default     = false
+}
+
+# "Continue with Google" (ADR-0028). Put both in google.auto.tfvars in this folder (git-ignored);
+# CI passes TF_VAR_google_client_id / TF_VAR_google_client_secret from GitHub secrets.
+variable "google_client_id" {
+  description = "The Google OAuth client id. \"\": Google sign-in off."
+  type        = string
+  default     = ""
+}
+
+variable "google_client_secret" {
+  description = "The Google OAuth client secret. Never in a committed file."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

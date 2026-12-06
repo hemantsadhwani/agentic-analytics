@@ -17,6 +17,13 @@ Golden file: ``eval/datasets/golden/chat_questions_adventureworks.json`` (regene
 * **answer check**: a model-written answer passed the deterministic number checker (a
   one-row result is answered by template and has nothing to check).
 
+**Two-period questions** (ADR-0015) carry ``reference_sql_earlier`` too: hand-written SQL for
+the second period. The expected table is built HERE from the two hand-written results (label,
+value, earlier value, change), not by ``agentic_reporting.compare``; understanding also
+checks the comparison rule and the second range. A clarify option may be a rephrased
+question instead of a metric; every such rephrasing must itself be an answered golden
+question, so the ask-back round trip is scored end to end.
+
 Negative controls (offline, every run) prove the gates can fail:
 
 * ``unsafe``: every SQL answer is an ``UPDATE``: all must be refused before execution;
@@ -74,6 +81,32 @@ def rows_match(actual: list[list[Any]], expected: list[list[Any]]) -> bool:
     return True
 
 
+def _units() -> dict[str, str | None]:
+    from agentic_reporting.schema_graph import load_metrics
+    return {m.name: m.unit for m in load_metrics()}
+
+
+def expected_rows(q: dict[str, Any]) -> list[list[Any]]:
+    """What the bot must return. For two periods: built from the two reference results."""
+    if "expected_earlier" not in q:
+        return q["expected"]
+    def split(row: list[Any]) -> tuple[tuple[Any, ...], Any]:
+        return tuple(v for v in row if isinstance(v, str)), row[-1]     # metric is last
+    earlier = dict(split(r) for r in q["expected_earlier"])
+    changes = q["expected_compare"]["relation"] in ("year_earlier", "previous_period")
+    pct = _units().get(q["expected_metric"]) == "pct"
+    out = []
+    for row in q["expected"]:
+        key, now = split(row)
+        before = earlier.get(key)
+        r = [*key, now, before]
+        if changes and before is not None:
+            r += [round(now - before, 1)] if pct else [round(now - before, 2)] + (
+                [round(100.0 * (now - before) / abs(before), 1)] if before else [])
+        out.append(r)
+    return out
+
+
 def understood(a: Any, q: dict[str, Any]) -> tuple[bool, list[str]]:
     why = []
     if not a.metric or a.metric["name"] != q["expected_metric"]:
@@ -87,6 +120,12 @@ def understood(a: Any, q: dict[str, Any]) -> tuple[bool, list[str]]:
     tr = [a.time_range["start"], a.time_range["end"]] if a.time_range else None
     if tr != q["expected_time"]:
         why.append(f"time {tr} != {q['expected_time']}")
+    c = a.compare
+    got = [c["relation"], [c["second_range"]["start"], c["second_range"]["end"]]] if c else None
+    want = ([q["expected_compare"]["relation"], q["expected_compare"]["second"]]
+            if "expected_compare" in q else None)
+    if got != want:
+        why.append(f"comparison {got} != {want}")
     return not why, why
 
 
@@ -135,11 +174,12 @@ def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any) -> dict[str, Any]:
                          "input_tokens": a.input_tokens, "output_tokens": a.output_tokens,
                          "cost_usd": a.cost_usd, "latency_ms": a.latency_ms}
     if q["expected_status"] == "clarify":
-        r["behaved"] &= sorted(o.get("metric") for o in a.options) == sorted(q["expected_options"])
+        offered = sorted(o.get("metric") or o.get("rephrase") for o in a.options)
+        r["behaved"] &= offered == sorted(q["expected_options"])
     if q["expected_status"] == "answered":
         ok, why = understood(a, q) if a.metric else (False, ["no metric"])
         r["understood"], r["understood_why"] = ok, why
-        r["correct"] = a.status == "answered" and rows_match(a.rows, q["expected"])
+        r["correct"] = a.status == "answered" and rows_match(a.rows, expected_rows(q))
     return r
 
 
@@ -205,11 +245,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["questions"]
     failures: list[str] = []
+    answered = {q["question"] for q in golden if q["expected_status"] == "answered"}
     for q in golden:
         if q["expected_status"] == "answered":
-            ref = run_query(DB, q["reference_sql"]).rows
-            if not rows_match(ref, q["expected"]):
-                failures.append(f"reference_sql drifted for {q['question']!r}: {ref}")
+            for sql_key, rows_key in (("reference_sql", "expected"),
+                                      ("reference_sql_earlier", "expected_earlier")):
+                if sql_key in q and not rows_match(ref := run_query(DB, q[sql_key]).rows,
+                                                   q[rows_key]):
+                    failures.append(f"{sql_key} drifted for {q['question']!r}: {ref}")
+        for o in q.get("expected_options", []):
+            if " " in o and o not in answered:     # a rephrased question, not a metric name
+                failures.append(f"clarify option {o!r} is not an answered golden question")
 
     if args.fake:
         from agentic_reporting.chat import golden_sql

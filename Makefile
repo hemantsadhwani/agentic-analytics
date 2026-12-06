@@ -6,14 +6,16 @@ OLLAMA_MODEL ?= qwen2.5:7b-instruct
 IMAGE ?= agentic-reporting:0.1.0
 SPEC ?= specs/sales_mbr.yaml
 DATA ?= samples/sales.sqlite
+AW ?= samples/adventureworks.sqlite
 Q ?= Which region had the highest net revenue last month?
 
-.PHONY: help install samples test lint eval demo demo-ask demo-chat demo-report eval-chat resume list demo-private demo-bedrock \
-        docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher
+.PHONY: help install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume list demo-private demo-bedrock \
+        docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher forecast
 
 help:
-	@echo "install samples test lint eval demo demo-ask demo-chat demo-report eval-chat resume THREAD=.. DECISION=.. list"
+	@echo "install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume THREAD=.. DECISION=.. list"
 	@echo "demo-private demo-bedrock docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher"
+	@echo "forecast (writes forecasting/out/forecast_store.sqlite; demo-report then fills its demand outlook section)"
 
 install:
 	$(PY) -m pip install -e ".[all]"
@@ -28,7 +30,8 @@ test: samples
 lint:
 	$(PY) -m ruff check .
 
-eval:
+# The report goldens include every skills/*/golden.json; the monthly review skill runs on AdventureWorks.
+eval: $(AW)
 	$(PY) -m eval.report_eval --fake
 	$(PY) -m eval.schema_linking_eval --fake
 
@@ -44,7 +47,6 @@ demo-ask: samples
 # The analytics chatbot on AdventureWorks DW (downloads the pinned public sample once).
 # make demo-chat Q="What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
 # Offline the fake writer knows only the golden questions; add PROVIDER=bedrock-converse for Gemma.
-AW ?= samples/adventureworks.sqlite
 PROVIDER ?= fake
 samples/adventureworks.sqlite:
 	$(PY) samples/load_adventureworks.py
@@ -55,12 +57,24 @@ demo-chat: $(AW)
 eval-chat: $(AW)
 	$(PY) -m eval.chat_eval --fake
 	$(PY) -m eval.rag_eval --fake
+	$(PY) -m eval.forecast_chat_eval
 
-# The AdventureWorks monthly review as one HTML page (tiles, needs-a-decision, charts), paused at
-# the gate; the preview path is printed. Offline fake prose; PROVIDER=bedrock-converse
-# LLM_MODEL=deepseek.v3.2 for the model chosen for this report.
+# The AdventureWorks monthly review (the report skill skills/monthly-business-review/, ADR-0017) as
+# one HTML page (tiles, needs-a-decision, charts), paused at the gate; the preview path is printed.
+# Offline fake prose; PROVIDER=bedrock-converse LLM_MODEL=deepseek.v3.2 for the model chosen for this report. Its demand outlook section reads
+# the forecast store (run `make forecast` first); without one, that section says "Not drafted:
+# forecast unavailable" and the rest of the report is unchanged.
 demo-report: $(AW)
-	$(PY) -m agentic_reporting.run --spec specs/aw_monthly.yaml --provider $(PROVIDER)
+	$(PY) -m agentic_reporting.run --skill monthly-business-review --provider $(PROVIDER)
+
+# The report skill catalog (frontmatter of every skills/*/SKILL.md).
+skills:
+	$(PY) -m agentic_reporting.skills list
+
+# Demand forecasts (ADR-0010 to 0013; needs pip install -e ".[forecast,mcp]"): panel, backtest, gate,
+# forecast, then one read-only store file that the report's forecast sections read over MCP. $0.
+forecast: $(AW)
+	$(PY) -m forecasting.pipeline --db $(AW) --out forecasting/out
 
 # The ontology layer (ADR-0007; needs pip install -e ".[ontology]"): regenerate ontology/*.ttl from
 # specs/, and, when AdventureWorks is loaded, build its instance graph and validate it with SHACL.
@@ -91,7 +105,7 @@ eval-cypher: $(AW)
 # make resume THREAD=sales_mbr-20260930T101500Z DECISION=approve   (or reject)
 resume:
 	@test -n "$(THREAD)" || (echo "usage: make resume THREAD=<thread> DECISION=approve|reject" && exit 2)
-	$(PY) -m agentic_reporting.run --resume --thread $(THREAD) $(if $(DECISION),--decision $(DECISION),)
+	$(PY) -m agentic_reporting.run --resume --thread $(THREAD) $(if $(DECISION),--decision $(DECISION) --role approver,)
 
 list:
 	$(PY) -m agentic_reporting.run --list
@@ -116,8 +130,8 @@ docker-build:
 	docker build -t $(IMAGE) .
 
 docker-demo: docker-build
-	mkdir -p reports .agentic_reporting
-	docker run --rm --user "$$(id -u):$$(id -g)" -v "$$PWD/reports:/app/reports" -v "$$PWD/.agentic_reporting:/app/.agentic_reporting" \
+	mkdir -p .agentic_reporting
+	docker run --rm --user "$$(id -u):$$(id -g)" -v "$$PWD/.agentic_reporting:/app/.agentic_reporting" \
 		$(IMAGE) --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
 
 clean:

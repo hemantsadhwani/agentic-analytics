@@ -1,0 +1,39 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="stores" name="State, files and rate limits (ADR-0019, ADR-0020)">
+    <mxGraphModel dx="900" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="callers" value="Callers (wired in later packages)&#xa;report runs · audit · chat history · budget · report files" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="300" y="30" width="460" height="60" as="geometry" /></mxCell>
+        <mxCell id="user" value="User → owner&#xa;&quot;u:&lt;user_id&gt;&quot; or &quot;org&quot;&#xa;(identity.py, ADR-0019)" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="state" value="StateStore (store/base.py)&#xa;put · get · query · delete · add · nearest&#xa;owner first; check_names(); no cross-owner read" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="60" y="160" width="420" height="70" as="geometry" /></mxCell>
+        <mxCell id="blobs" value="BlobStore (blobs.py)&#xa;put · get · exists · keys&#xa;safe keys: no .., no absolute paths" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="560" y="160" width="230" height="70" as="geometry" /></mxCell>
+        <mxCell id="rl" value="RateLimiter (ratelimit.py)&#xa;allow(owner, name, limit, window_s)&#xa;fixed window" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="830" y="160" width="230" height="70" as="geometry" /></mxCell>
+        <mxCell id="mem" value="MemoryStore&#xa;memory://&#xa;tests" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="20" y="300" width="110" height="70" as="geometry" /></mxCell>
+        <mxCell id="sqlite" value="SqliteStore&#xa;sqlite:///…&#xa;local default" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="140" y="300" width="110" height="70" as="geometry" /></mxCell>
+        <mxCell id="dynamo" value="DynamoStore&#xa;dynamodb://table&#xa;cloud, pay per use&#xa;pk=owner, sk=kind#key" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="260" y="300" width="130" height="80" as="geometry" /></mxCell>
+        <mxCell id="pg" value="PostgresStore&#xa;postgresql://…&#xa;laptop / CI&#xa;pgvector nearest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="400" y="300" width="120" height="80" as="geometry" /></mxCell>
+        <mxCell id="local" value="LocalBlobs&#xa;file:///folder" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="560" y="300" width="110" height="70" as="geometry" /></mxCell>
+        <mxCell id="s3" value="S3Blobs&#xa;s3://bucket/prefix" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="680" y="300" width="110" height="70" as="geometry" /></mxCell>
+        <mxCell id="rlmem" value="MemoryRateLimiter&#xa;memory://&#xa;one process" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="815" y="300" width="85" height="80" as="geometry" /></mxCell>
+        <mxCell id="rldyn" value="DynamoRateLimiter&#xa;dynamodb://table&#xa;on AWS: ADD + TTL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="910" y="300" width="85" height="80" as="geometry" /></mxCell>
+        <mxCell id="redis" value="RedisRateLimiter&#xa;redis://…&#xa;optional: INCR + EXPIRE NX" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="1005" y="300" width="85" height="80" as="geometry" /></mxCell>
+        <mxCell id="e1" style="endArrow=classic;html=1;" edge="1" parent="1" source="callers" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="endArrow=classic;html=1;" edge="1" parent="1" source="callers" target="blobs"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="endArrow=classic;html=1;" edge="1" parent="1" source="callers" target="rl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e0" value="owner" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="user" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="endArrow=classic;html=1;" edge="1" parent="1" source="state" target="mem"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="endArrow=classic;html=1;" edge="1" parent="1" source="state" target="sqlite"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" style="endArrow=classic;html=1;" edge="1" parent="1" source="state" target="dynamo"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="endArrow=classic;html=1;" edge="1" parent="1" source="state" target="pg"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="endArrow=classic;html=1;" edge="1" parent="1" source="blobs" target="local"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" style="endArrow=classic;html=1;" edge="1" parent="1" source="blobs" target="s3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="rlmem"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="redis"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="rldyn"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="contract" value="One contract test runs against every StateStore back end (tests/test_store_contract.py)." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="20" y="410" width="500" height="30" as="geometry" /></mxCell>
+        <mxCell id="legend" value="Purple = cloud or server back end; white = local, no server." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="560" y="410" width="500" height="30" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

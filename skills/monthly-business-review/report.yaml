@@ -1,0 +1,71 @@
+# The report itself: title, data source and sections. Each section names files, not text:
+# its query in sql/ and its instruction in prompts/. The loader reads those files, adds
+# prompts/style.md to every prompt, and builds the same ReportSpec a plain YAML spec gives.
+# Every number on the page comes from one of these queries or the forecast tool: tiles and
+# charts are drawn by code from the rows, and the model's prose is checked.
+title: Monthly business review (AdventureWorks)
+description: Headline numbers, what needs a decision, and the trend, territories, categories and models behind them.
+db: samples/adventureworks.sqlite
+style: prompts/style.md
+sections:
+  - id: headline
+    heading: Headline
+    kind: kpis
+    sql: sql/headline.sql
+    prompt: prompts/headline.md
+    max_words: 70
+    tiles:
+      - {label: Sales, value: sales, format: usd, vs_prior: sales_vs_prior_pct, vs_year: sales_vs_year_pct}
+      - {label: Gross margin, value: margin_pct, format: pct, vs_prior: margin_vs_prior_pts, vs_year: margin_vs_year_pts, change_format: pts}
+      - {label: Orders, value: orders, format: count, vs_prior: orders_vs_prior_pct, vs_year: orders_vs_year_pct}
+      - {label: Internet share of sales, value: internet_share_pct, format: pct, vs_prior: internet_share_vs_prior_pts, vs_year: internet_share_vs_year_pts, change_format: pts}
+
+  # The "needs a decision" rules are SQL, reviewed like code: a rule changes in the SQL,
+  # never in a prompt. Each rule's limit is also a column (threshold), so prose that quotes
+  # the rule ("fell more than 10%") is traced to a query value like every other number.
+  - id: decisions
+    heading: Needs a decision
+    kind: decisions
+    sql: sql/decisions.sql
+    prompt: prompts/decisions.md
+    max_words: 70
+
+  - id: trend
+    heading: Thirteen-month trend by channel
+    sql: sql/trend.sql
+    prompt: prompts/trend.md
+    max_words: 90
+    chart: {type: line, x: month, y: [internet_sales, reseller_sales], labels: {internet_sales: Internet, reseller_sales: Reseller}, format: usd}
+
+  - id: territories
+    heading: Territories against the same month last year
+    sql: sql/territories.sql
+    prompt: prompts/territories.md
+    max_words: 90
+    chart: {type: hbar, x: territory, y: [sales, sales_year_ago], labels: {sales: This month, sales_year_ago: Same month last year}, format: usd, style: emphasis}
+
+  - id: categories
+    heading: Product categories
+    sql: sql/categories.sql
+    prompt: prompts/categories.md
+    max_words: 90
+    chart: {type: hbar, x: category, y: [sales], labels: {sales: Sales}, format: usd}
+
+  - id: top_models
+    heading: Top five product models
+    sql: sql/top_models.sql
+    prompt: prompts/top_models.md
+    max_words: 80
+    chart: {type: hbar, x: model, y: [sales], labels: {sales: Sales}, format: usd}
+
+  # Rows from the forecast store over MCP, not SQL (ADR-0013): every category, three months.
+  # Categories, not total units: a total adds bikes and water bottles together, which means
+  # little to a business. No chart: a band chart draws one range, and four categories each
+  # have their own. The page shows the rows as a table under the text. Without a store (no
+  # pipeline run yet), this one section says "Not drafted: forecast unavailable" and the
+  # report still publishes.
+  - id: demand_outlook
+    heading: "Demand outlook by category: next three months (units)"
+    source: {tool: forecast.get_forecast, args: {level: category, horizon_months: 3}}
+    prompt: prompts/demand_outlook.md
+    max_words: 110

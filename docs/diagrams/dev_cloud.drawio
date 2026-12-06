@@ -1,0 +1,41 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="dev-cloud" name="The dev stack on AWS (ADR-0023)">
+    <mxGraphModel dx="1000" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="aref-dev in ap-south-1 (Mumbai). Nothing runs when nobody asks." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="10" width="600" height="30" as="geometry" /></mxCell>
+        <mxCell id="browser" value="Browser" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;" vertex="1" parent="1"><mxGeometry x="40" y="80" width="140" height="50" as="geometry" /></mxCell>
+        <mxCell id="cf" value="CloudFront&#xa;one HTTPS address" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="240" y="75" width="180" height="60" as="geometry" /></mxCell>
+        <mxCell id="site" value="S3 site bucket (private)&#xa;index.html, app.js, style.css" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="490" y="40" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="api" value="API Gateway HTTP API&#xa;/api/ask, /api/health&#xa;2 req/s, burst 5" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="490" y="140" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="chat" value="Lambda chat (zip, arm64)&#xa;SQL, documents, forecast routes;&#xa;forecast tools over MCP, in-process" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="470" y="260" width="240" height="80" as="geometry" /></mxCell>
+        <mxCell id="bedrock" value="Bedrock (Mumbai)&#xa;Gemma 3 12B (Converse)&#xa;Titan embeddings" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;" vertex="1" parent="1"><mxGeometry x="800" y="250" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="ddb" value="DynamoDB&#xa;daily budget" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="800" y="350" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="art" value="S3 artifacts (versioned)&#xa;data/ · forecast/ · build/" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="470" y="430" width="240" height="80" as="geometry" /></mxCell>
+        <mxCell id="mcp" value="Option: Lambda mcp&#xa;function URL, IAM auth&#xa;(mcp_lambda_enabled)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;dashed=1;" vertex="1" parent="1"><mxGeometry x="190" y="270" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="sched" value="EventBridge Scheduler&#xa;monthly, off by default" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="40" y="570" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="pipe" value="Lambda pipeline (container image, arm64)&#xa;2048 MB, 900 s&#xa;uploads the store LAST" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;" vertex="1" parent="1"><mxGeometry x="300" y="565" width="260" height="70" as="geometry" /></mxCell>
+        <mxCell id="ecr" value="ECR&#xa;pipeline image, last 5 kept" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#dae8fc;" vertex="1" parent="1"><mxGeometry x="330" y="700" width="200" height="70" as="geometry" /></mxCell>
+        <mxCell id="cb" value="CodeBuild (ARM)&#xa;builds Dockerfile.lambda&#xa;from build/pipeline_source.zip" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;" vertex="1" parent="1"><mxGeometry x="620" y="700" width="220" height="70" as="geometry" /></mxCell>
+        <mxCell id="cw" value="CloudWatch&#xa;logs + 2 alarms → SNS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;" vertex="1" parent="1"><mxGeometry x="800" y="560" width="200" height="60" as="geometry" /></mxCell>
+        <mxCell id="e1" style="endArrow=classic;html=1;" edge="1" parent="1" source="browser" target="cf"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" value="/*" style="endArrow=classic;html=1;" edge="1" parent="1" source="cf" target="site"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" value="/api/* + secret header" style="endArrow=classic;html=1;" edge="1" parent="1" source="cf" target="api"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="endArrow=classic;html=1;" edge="1" parent="1" source="api" target="chat"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="endArrow=classic;html=1;" edge="1" parent="1" source="chat" target="bedrock"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" style="endArrow=classic;html=1;" edge="1" parent="1" source="chat" target="ddb"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" value="read store at cold start;&#xa;ETag check every 5 min" style="endArrow=classic;html=1;" edge="1" parent="1" source="art" target="chat"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" value="signed (SigV4)" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="chat" target="mcp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="art" target="mcp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" style="endArrow=classic;html=1;" edge="1" parent="1" source="sched" target="pipe"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" value="data/ in, forecast/ out" style="endArrow=classic;html=1;" edge="1" parent="1" source="pipe" target="art"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" value="image" style="endArrow=classic;html=1;" edge="1" parent="1" source="ecr" target="pipe"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e13" value="push" style="endArrow=classic;html=1;" edge="1" parent="1" source="cb" target="ecr"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e14" value="source zip" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="art" target="cb"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e15" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="1" source="pipe" target="cw"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="note" value="pipeline Lambda, schedule and pipeline alarm exist only once pipeline_image_tag is set (after the first CodeBuild run)" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="40" y="800" width="560" height="40" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

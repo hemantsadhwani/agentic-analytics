@@ -1,0 +1,16 @@
+output "site_url" { value = module.app.site_url }
+output "distribution_id" { value = module.app.distribution_id }
+output "api_endpoint" { value = module.app.api_endpoint }
+output "artifacts_bucket" { value = module.app.artifacts_bucket }
+output "forecast_store_uri" { value = module.app.forecast_store_uri }
+output "chat_function" { value = module.app.chat_function }
+output "report_function" { value = module.app.report_function }
+output "pipeline_function" { value = module.app.pipeline_function }
+output "pipeline_image" { value = module.app.pipeline_image }
+output "alarm_topic" { value = module.app.alarm_topic }
+output "user_pool_id" { value = module.app.user_pool_id }
+output "sign_in_url" { value = module.app.sign_in_url }
+output "sign_in_domain" { value = module.app.sign_in_domain }
+output "google_redirect_uri" { value = module.app.google_redirect_uri }
+output "google_sign_in_url" { value = module.app.google_sign_in_url }
+output "state_table" { value = module.app.state_table }

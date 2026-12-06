@@ -1,6 +1,74 @@
-# 10. Deployment
+# 10. Where does it run?
 
-## Two deployments for two jobs
+**In one line:** Serverless on AWS in Mumbai: it costs almost nothing when nobody uses it.
+
+## The idea
+The product runs on AWS, in Mumbai, with no servers to manage.
+Each part runs only when someone asks, so idle cost is close to zero.
+Terraform builds it all from code, in `infra/modules/app` and `infra/envs/dev`.
+It went live in Mumbai on 5 Dec 2026.
+The Kubernetes files in `deploy/k8s` are an older option, not the main path.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Browser] --> B[CloudFront]
+    B --> C["S3 (web page)"]
+    B --> D["API Gateway (request limits)"]
+    D --> E["Lambda (the chatbot)"]
+    E --> F["Bedrock (the model)"]
+    E --> G["DynamoDB (daily budget)"]
+```
+
+## How it works here
+
+| Part | Its job |
+|---|---|
+| CloudFront | The front door, over HTTPS |
+| S3 | Holds the web page, and the forecast file |
+| API Gateway | Takes questions, and limits how many |
+| Lambda | Runs the chatbot code, only when asked |
+| DynamoDB | Counts each day's calls and spend |
+| Bedrock | Runs the model (Gemma 3 12B) and embeddings, in Mumbai |
+
+## Try it
+
+```
+pytest -q tests/test_cloud_dev.py
+python -m agentic_reporting.demo_api --serve
+```
+
+The second command runs the same API on your machine, with a fake model.
+Deploy steps are in [the dev deploy runbook](../runbooks/dev_deploy.md).
+
+## Common mistakes
+- Building dev and prod in different ways. A test in dev then proves nothing.
+- Leaving a stack running when nobody uses it.
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| AWS | Amazon Web Services, a cloud provider. |
+| serverless | Cloud code that runs only when called, and costs nothing when idle. |
+| Terraform | A tool that builds cloud parts from code. |
+| CloudFront | AWS's network that serves web pages fast, over HTTPS. |
+| S3 | AWS file storage. |
+| API Gateway | The AWS front door for an API. It can limit requests. |
+| Lambda | AWS's serverless function: your code runs per request. |
+| DynamoDB | AWS's pay-per-use database for small records. |
+| Bedrock | An AWS service that runs many companies' models. |
+| embedding | A list of numbers for a text's meaning, used by document search. |
+| Kubernetes | A system that runs containers on a group of servers. |
+| runbook | Written steps for a known job or problem. |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
+
+### Two deployments for two jobs
 
 | | Public demo | Enterprise deployment |
 |---|---|---|
@@ -14,7 +82,7 @@
 Why two: a private, login-protected system cannot be opened by someone you send a link to.
 And keeping the full private stack running all month costs money for no one.
 
-## What runs today
+### What runs today
 
 * **On a laptop**: `make demo` (a report, pauses at the gate), `make demo-chat Q="..."` (a
   question). All offline with the fake model, or on Bedrock with `--provider bedrock-converse`.
@@ -23,7 +91,7 @@ And keeping the full private stack running all month costs money for no one.
   an approver pod, and storage for checkpoints. They render in CI and were verified on a local
   kind cluster. A CronJob is Kubernetes' timetable: "run this container at 6am on the 1st".
 
-## The public demo (designed)
+### The public demo (designed)
 
 ```mermaid
 flowchart LR
@@ -44,7 +112,7 @@ flowchart LR
 * **Budget alarm**: AWS Budgets e-mails when spending on the `project=agentic` tag passes a
   limit.
 
-## The enterprise deployment (designed)
+### The enterprise deployment (designed)
 
 ```mermaid
 flowchart LR
@@ -77,15 +145,17 @@ Each piece, and why:
 **SLO** (service level objective): a target such as "95% of answers in under 5 seconds".
 **Runbook**: the written steps for a known problem, so whoever is on call can fix it.
 
-## Decision: deploy, record evidence, destroy
+### Decision: deploy, record evidence, destroy
 
 For a reference build, the enterprise stack is created with Terraform, exercised, recorded
 (screenshots, logs, the evidence of each control working), and destroyed the same day. That
 proves it works without paying for idle servers. In a company it would simply stay up.
 
-## Decision: dev and prod differ only by settings
+### Decision: dev and prod differ only by settings
 
 The same Terraform code builds every environment. Only a variables file changes (sizes, names,
 which account). If dev and prod are built differently, a test in dev proves nothing about prod.
+
+</details>
 
 Next: [11. Rebuild it in your enterprise](11-rebuild-in-your-enterprise.md)

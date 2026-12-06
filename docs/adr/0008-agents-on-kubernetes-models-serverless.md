@@ -1,8 +1,78 @@
-# ADR-0008: Agents run as containers on Kubernetes; models stay serverless behind the provider gateway
+# 8. Where do the agents run, and where do the models run?
+
+**In one line:** Agents run as containers on Kubernetes. Models are a pay-per-call cloud service.
+
+## The problem
+We have two kinds of agent work: weekly reports and a live chatbot.
+Today the chatbot is one cloud function with a 29-second limit.
+A company needs one place for both, with each team kept apart.
+And the business code must not depend on one cloud's agent product.
+
+## What we chose
+
+```mermaid
+flowchart LR
+    A[Weekly report job] --> C[Kubernetes cluster in our own network]
+    B[Chatbot service] --> C
+    C --> D[Our provider gateway]
+    D --> E["Models on Bedrock, pay per call"]
+    C --> F[Postgres for saved run state]
+```
+
+- Agents are small containers. The same files run on a laptop cluster or on AWS.
+- Models stay serverless. No GPU machines until we host a model ourselves.
+- The approval pause stays inside the run's saved state. No workflow engine is needed yet.
+- Saved state moves from a SQLite file to Postgres in the cluster.
+- One shared cluster. Each team gets its own namespace, not its own cluster.
+
+## Why not another way
+| Other way | Why we did not pick it |
+|---|---|
+| AWS's managed agent platform (AgentCore) | Every part is an AWS-only API; leaving costs more than staying |
+| Amazon ECS | Containers move; its task and service setup does not |
+| Cloud functions for everything | 15 minutes at most, 29 s behind the gateway; kept for the public demo |
+
+## What it cannot do yet
+- Nothing here is deployed yet. The cluster has not been built.
+- A cluster costs about $0.28 an hour, about $205 a month, while it is on.
+- We must build sign-in, policy and memory ourselves.
+
+## Try it
+```
+kubectl kustomize deploy/k8s
+kubectl apply -k deploy/k8s
+```
+
+## In short
+> "Agents are containers on Kubernetes, so the business logic is not tied to one cloud's
+> agent API. Models stay serverless on Bedrock behind our own gateway, so there are no GPU
+> nodes. A four-hour evidence session costs about $1.20."
+
+## New words
+| Word | Meaning |
+|---|---|
+| agent | A program that uses a model to do a task in steps |
+| container | A packed app with everything it needs, that runs the same anywhere |
+| Kubernetes (EKS on AWS) | Open software that runs many containers on a group of machines |
+| cluster | The group of machines Kubernetes manages |
+| namespace | A walled-off part of a cluster for one team |
+| serverless | You pay per call; nothing runs while idle |
+| GPU | A chip for running models fast; costly to keep on |
+| Bedrock | The AWS service that runs models for us |
+| gateway | Our one door for every model call |
+| Postgres, SQLite | A database server, and a database in one file |
+| workflow engine | A tool that runs many-step jobs; not needed yet |
+| ECS | AWS's own container runner, which works only on AWS |
+| API | A way for one program to call another |
+
+<details>
+<summary>Exact rules and numbers (open when you need them)</summary>
 
 **Status:** accepted · 2026-11-26 · nothing below is deployed yet (see "Evidence")
 
-## Context
+**Original title:** ADR-0008: Agents run as containers on Kubernetes; models stay serverless behind the provider gateway
+
+### Context
 The assistant has two kinds of agent work:
 
 * **Scheduled reports** (built): fixed steps, weekly, paused at a human gate (ADR-0003).
@@ -22,7 +92,7 @@ shared state, traces. It must not tie the business logic to one cloud's agent AP
 | Lambda for everything | functions behind API Gateway | Fine for the public demo; 15 min max, 29 s behind API Gateway, no long sessions, no shared in-process state. **Kept for the public demo only.** |
 | **Kubernetes (EKS on AWS)** | the open container platform; same manifests on any cluster | Portable, one cluster serves many teams, manifests already exist. **Chosen.** |
 
-## Decision
+### Decision
 **1. Agents are containers on Kubernetes.** On AWS that is EKS in our own VPC. The chatbot is a
 `Deployment` with a `Service` and an ingress; the weekly report stays a `CronJob`; approvals stay
 with the approver. Nothing in `agentic_reporting/` imports a cloud SDK for hosting.
@@ -53,7 +123,7 @@ single point of loss and blocks more than one replica. LangGraph's Postgres chec
 Pod Security "restricted" (the pods already run non-root with a read-only root filesystem). A second
 project or team gets a namespace, not a cluster.
 
-### Keeping the platform portable
+#### Keeping the platform portable
 The lock-in that is left lives in the add-ons around the cluster. Each is chosen to stay portable:
 
 | Concern | AWS-only choice avoided | Choice |
@@ -67,14 +137,14 @@ The lock-in that is left lives in the add-ons around the cluster. Each is chosen
 | Tools | AgentCore Gateway | our own MCP server |
 | Ingress | controller-specific annotations | Gateway API where the controller supports it |
 
-## Consequences
+### Consequences
 * We own identity wiring, policy, memory and the gateway that AgentCore would have given us. That is
   more work, and it is the work an enterprise platform team does.
 * The cluster costs money while it is up, so it follows deploy → record evidence → destroy. The
   public demo stays on Lambda + CloudFront because it must be up at all times and costs almost nothing idle.
 * The same image and manifests run on kind (laptop), EKS, or any other conformant cluster.
 
-## Cost (ap-south-1, on-demand, AWS Price List API, 26 Nov 2026)
+### Cost (ap-south-1, on-demand, AWS Price List API, 26 Nov 2026)
 
 | Item | $/hour | ~$/month if left on |
 |---|---|---|
@@ -90,7 +160,7 @@ The lock-in that is left lives in the add-ons around the cluster. Each is chosen
 Bedrock is per call and small (benchmark: $0.00058 per report on the default model). A 4-hour
 evidence session costs about $1.20. A second namespace costs at most one more node, not a second cluster.
 
-## Evidence (to record when built)
+### Evidence (to record when built)
 Nothing here is built on EKS yet. The resume says "deployed on Kubernetes (EKS)" only after:
 1. `terraform apply` of the cluster, node group, RDS and ingress, then `kubectl apply -k`.
 2. A chatbot turn served from the cluster, with its trace in the OpenTelemetry backend.
@@ -98,3 +168,5 @@ Nothing here is built on EKS yet. The resume says "deployed on Kubernetes (EKS)"
 4. A NetworkPolicy test: a pod in another namespace cannot reach the chatbot or the database.
 5. A Cedar policy denial on a tool call, logged in the audit record.
 6. `terraform destroy`, with the bill for the session recorded.
+
+</details>

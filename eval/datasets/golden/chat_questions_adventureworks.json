@@ -420,10 +420,9 @@
     {
       "expected_status": "answered",
       "question": "What were sales in Canada last month?",
-      "metric": "internet_sales",
-      "expected_metric": "internet_sales",
+      "expected_metric": "total_sales",
       "expected_tables": [
-        "FactInternetSales",
+        "FactSales",
         "DimSalesTerritory"
       ],
       "expected_filters": {
@@ -432,14 +431,814 @@
         ]
       },
       "expected_time": [
-        "2014-01-01",
-        "2014-01-28"
+        "2013-11-01",
+        "2013-11-29"
       ],
-      "note": "the follow-up after the clarifying question: the user chose internet sales",
-      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactInternetSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Canada' AND f.OrderDate BETWEEN '2014-01-01' AND '2014-01-28'",
+      "note": "a plain 'sales' is the company total; 'last month' is the last month BOTH channels reached (complete through 2013-11-29), not internet's January",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Canada' AND f.OrderDate BETWEEN '2013-11-01' AND '2013-11-29'",
       "expected": [
         [
-          9457.62
+          719383.91
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "How many orders did we get in 2013?",
+      "expected_metric": "total_orders",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "note": "order numbers never repeat across channels, so COUNT(DISTINCT) over the view is safe",
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          22997
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "How many units were sold in Europe in 2013?",
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryGroup": [
+          "Europe"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryGroup = 'Europe' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          40469
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "What was the margin on Road Bikes in 2013?",
+      "metric": "total_gross_margin",
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Road Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "note": "the follow-up after the clarifying question: the user chose margin in dollars",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          1290984.38
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "What was the profit on Mountain Bikes this quarter vs last year?",
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Mountain Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-10-01",
+        "2013-11-29"
+      ],
+      "note": "the product's test question: profit = gross margin, both channels",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-10-01",
+          "2012-11-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2012-10-01' AND '2012-11-29'",
+      "expected": [
+        [
+          652009.08
+        ]
+      ],
+      "expected_earlier": [
+        [
+          371726.62
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "What was the profit on Mountain Bikes this quarter vs the same period last year?",
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Mountain Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-10-01",
+        "2013-11-29"
+      ],
+      "note": "the first rephrasing offered by the 'and last year' clarifying question",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-10-01",
+          "2012-11-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2012-10-01' AND '2012-11-29'",
+      "expected": [
+        [
+          652009.08
+        ]
+      ],
+      "expected_earlier": [
+        [
+          371726.62
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "What was the profit on Mountain Bikes this quarter and 2012?",
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Mountain Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-10-01",
+        "2013-11-29"
+      ],
+      "note": "the second rephrasing: two separate periods, no change computed",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+      "expected_compare": {
+        "relation": "separate",
+        "second": [
+          "2012-01-01",
+          "2012-12-31"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+      "expected": [
+        [
+          652009.08
+        ]
+      ],
+      "expected_earlier": [
+        [
+          1889477.7
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "How many units of Road Bikes were sold this month compared with the previous month?",
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Road Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-11-01",
+        "2013-11-29"
+      ],
+      "note": "month to date against the same days of the month before",
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2013-11-01' AND '2013-11-29'",
+      "expected_compare": {
+        "relation": "previous_period",
+        "second": [
+          "2013-10-01",
+          "2013-10-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Road Bikes' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-10-29'",
+      "expected": [
+        [
+          1332
+        ]
+      ],
+      "expected_earlier": [
+        [
+          1531
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "Sales by sales territory group in Q3 2013 year on year",
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-07-01",
+        "2013-09-30"
+      ],
+      "note": "several rows: the model writes the prose, the checker checks every number",
+      "reference_sql": "SELECT t.SalesTerritoryGroup, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE f.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY 1",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-07-01",
+          "2012-09-30"
+        ]
+      },
+      "reference_sql_earlier": "SELECT t.SalesTerritoryGroup, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE f.OrderDate BETWEEN '2012-07-01' AND '2012-09-30' GROUP BY 1",
+      "expected": [
+        [
+          "Europe",
+          3069302.65
+        ],
+        [
+          "North America",
+          7397111.86
+        ],
+        [
+          "Pacific",
+          1548502.19
+        ]
+      ],
+      "expected_earlier": [
+        [
+          "Europe",
+          1054868.06
+        ],
+        [
+          "North America",
+          5607150.84
+        ],
+        [
+          "Pacific",
+          606714.26
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "Top 5 products by sales in Q3 2013 compared with the same quarter last year",
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-07-01",
+        "2013-09-30"
+      ],
+      "note": "the earlier query drops LIMIT 5: this year's top 5, not last year's",
+      "reference_sql": "SELECT p.EnglishProductName, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE f.OrderDate BETWEEN '2013-07-01' AND '2013-09-30' GROUP BY 1 ORDER BY 2 DESC LIMIT 5",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-07-01",
+          "2012-09-30"
+        ]
+      },
+      "reference_sql_earlier": "SELECT p.EnglishProductName, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE f.OrderDate BETWEEN '2012-07-01' AND '2012-09-30' GROUP BY 1",
+      "expected": [
+        [
+          "Mountain-200 Black, 38",
+          622110.28
+        ],
+        [
+          "Mountain-200 Black, 42",
+          511352.23
+        ],
+        [
+          "Mountain-200 Silver, 38",
+          501287.66
+        ],
+        [
+          "Mountain-200 Silver, 46",
+          494523.5
+        ],
+        [
+          "Mountain-200 Black, 46",
+          474385.45
+        ]
+      ],
+      "expected_earlier": [
+        [
+          "AWC Logo Cap",
+          2094.25
+        ],
+        [
+          "Cable Lock",
+          2535.0
+        ],
+        [
+          "Full-Finger Gloves, L",
+          13955.54
+        ],
+        [
+          "Full-Finger Gloves, M",
+          9062.83
+        ],
+        [
+          "Full-Finger Gloves, S",
+          1846.31
+        ],
+        [
+          "HL Fork",
+          9500.89
+        ],
+        [
+          "HL Headset",
+          3891.58
+        ],
+        [
+          "HL Mountain Frame - Black, 38",
+          41960.29
+        ],
+        [
+          "HL Mountain Frame - Black, 42",
+          67725.39
+        ],
+        [
+          "HL Mountain Frame - Silver, 38",
+          72938.72
+        ],
+        [
+          "HL Mountain Frame - Silver, 42",
+          3721.36
+        ],
+        [
+          "HL Mountain Frame - Silver, 46",
+          37213.64
+        ],
+        [
+          "HL Mountain Front Wheel",
+          3062.19
+        ],
+        [
+          "HL Mountain Handlebars",
+          1640.05
+        ],
+        [
+          "HL Mountain Rear Wheel",
+          29253.02
+        ],
+        [
+          "HL Road Frame - Black, 44",
+          13273.91
+        ],
+        [
+          "HL Road Frame - Red, 44",
+          15616.36
+        ],
+        [
+          "HL Road Frame - Red, 62",
+          7808.18
+        ],
+        [
+          "HL Road Front Wheel",
+          10891.98
+        ],
+        [
+          "HL Road Handlebars",
+          918.43
+        ],
+        [
+          "Half-Finger Gloves, L",
+          508.64
+        ],
+        [
+          "Half-Finger Gloves, M",
+          2698.62
+        ],
+        [
+          "Half-Finger Gloves, S",
+          1596.57
+        ],
+        [
+          "LL Fork",
+          533.59
+        ],
+        [
+          "LL Mountain Front Wheel",
+          3462.47
+        ],
+        [
+          "LL Mountain Handlebars",
+          1676.32
+        ],
+        [
+          "LL Mountain Rear Wheel",
+          1263.53
+        ],
+        [
+          "LL Road Frame - Black, 44",
+          2207.26
+        ],
+        [
+          "LL Road Frame - Black, 52",
+          18577.76
+        ],
+        [
+          "LL Road Frame - Black, 58",
+          11036.29
+        ],
+        [
+          "LL Road Frame - Red, 44",
+          17198.22
+        ],
+        [
+          "LL Road Frame - Red, 48",
+          12949.25
+        ],
+        [
+          "LL Road Frame - Red, 52",
+          202.33
+        ],
+        [
+          "LL Road Frame - Red, 60",
+          15984.23
+        ],
+        [
+          "LL Road Frame - Red, 62",
+          12342.25
+        ],
+        [
+          "LL Road Rear Wheel",
+          12224.56
+        ],
+        [
+          "Long-Sleeve Logo Jersey, L",
+          12298.82
+        ],
+        [
+          "Long-Sleeve Logo Jersey, M",
+          5537.36
+        ],
+        [
+          "Long-Sleeve Logo Jersey, XL",
+          4845.19
+        ],
+        [
+          "ML Headset",
+          8101.37
+        ],
+        [
+          "ML Mountain Frame - Black, 38",
+          23645.93
+        ],
+        [
+          "ML Mountain Frame - Black, 44",
+          20716.34
+        ],
+        [
+          "ML Mountain Frame - Black, 48",
+          34185.73
+        ],
+        [
+          "ML Mountain Front Wheel",
+          3637.03
+        ],
+        [
+          "ML Mountain Handlebars",
+          4964.85
+        ],
+        [
+          "ML Mountain Rear Wheel",
+          21242.25
+        ],
+        [
+          "ML Road Frame-W - Yellow, 38",
+          29200.74
+        ],
+        [
+          "ML Road Frame-W - Yellow, 40",
+          1946.72
+        ],
+        [
+          "ML Road Frame-W - Yellow, 44",
+          34716.44
+        ],
+        [
+          "ML Road Frame-W - Yellow, 48",
+          23360.59
+        ],
+        [
+          "ML Road Front Wheel",
+          6110.27
+        ],
+        [
+          "Men's Bib-Shorts, L",
+          4589.49
+        ],
+        [
+          "Men's Bib-Shorts, M",
+          13629.2
+        ],
+        [
+          "Men's Bib-Shorts, S",
+          8153.09
+        ],
+        [
+          "Men's Sports Shorts, L",
+          2087.65
+        ],
+        [
+          "Men's Sports Shorts, M",
+          7354.13
+        ],
+        [
+          "Men's Sports Shorts, S",
+          4478.4
+        ],
+        [
+          "Minipump",
+          2098.95
+        ],
+        [
+          "Mountain-200 Black, 38",
+          445064.12
+        ],
+        [
+          "Mountain-200 Black, 42",
+          384928.01
+        ],
+        [
+          "Mountain-200 Black, 46",
+          349985.97
+        ],
+        [
+          "Mountain-200 Silver, 38",
+          372026.97
+        ],
+        [
+          "Mountain-200 Silver, 42",
+          320241.48
+        ],
+        [
+          "Mountain-200 Silver, 46",
+          357941.31
+        ],
+        [
+          "Mountain-300 Black, 38",
+          105247.62
+        ],
+        [
+          "Mountain-300 Black, 40",
+          121651.8
+        ],
+        [
+          "Mountain-300 Black, 44",
+          117286.91
+        ],
+        [
+          "Mountain-300 Black, 48",
+          114899.27
+        ],
+        [
+          "Road-250 Black, 44",
+          285348.38
+        ],
+        [
+          "Road-250 Black, 48",
+          259605.94
+        ],
+        [
+          "Road-250 Black, 52",
+          188487.0
+        ],
+        [
+          "Road-250 Black, 58",
+          178888.13
+        ],
+        [
+          "Road-250 Red, 44",
+          354285.75
+        ],
+        [
+          "Road-250 Red, 48",
+          306396.09
+        ],
+        [
+          "Road-250 Red, 52",
+          232118.25
+        ],
+        [
+          "Road-250 Red, 58",
+          181942.31
+        ],
+        [
+          "Road-550-W Yellow, 38",
+          120252.59
+        ],
+        [
+          "Road-550-W Yellow, 40",
+          100443.93
+        ],
+        [
+          "Road-550-W Yellow, 42",
+          69430.36
+        ],
+        [
+          "Road-550-W Yellow, 44",
+          78234.21
+        ],
+        [
+          "Road-550-W Yellow, 48",
+          116450.93
+        ],
+        [
+          "Road-650 Black, 44",
+          87554.57
+        ],
+        [
+          "Road-650 Black, 48",
+          46353.01
+        ],
+        [
+          "Road-650 Black, 52",
+          164754.72
+        ],
+        [
+          "Road-650 Black, 58",
+          148965.73
+        ],
+        [
+          "Road-650 Black, 60",
+          80491.37
+        ],
+        [
+          "Road-650 Black, 62",
+          42751.25
+        ],
+        [
+          "Road-650 Red, 44",
+          167487.43
+        ],
+        [
+          "Road-650 Red, 48",
+          147185.21
+        ],
+        [
+          "Road-650 Red, 52",
+          89574.06
+        ],
+        [
+          "Road-650 Red, 58",
+          44787.03
+        ],
+        [
+          "Road-650 Red, 60",
+          156795.0
+        ],
+        [
+          "Road-650 Red, 62",
+          140946.03
+        ],
+        [
+          "Sport-100 Helmet, Black",
+          5695.87
+        ],
+        [
+          "Sport-100 Helmet, Blue",
+          6016.76
+        ],
+        [
+          "Sport-100 Helmet, Red",
+          4185.17
+        ],
+        [
+          "Women's Tights, L",
+          16787.44
+        ],
+        [
+          "Women's Tights, M",
+          1529.8
+        ],
+        [
+          "Women's Tights, S",
+          15443.06
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "Gross margin percent of Mountain Bikes in Q3 2013 vs last year",
+      "expected_metric": "gross_margin_pct",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Mountain Bikes"
+        ]
+      },
+      "expected_time": [
+        "2013-07-01",
+        "2013-09-30"
+      ],
+      "note": "a percent metric: the change is in percentage points, no change_pct",
+      "reference_sql": "SELECT ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2013-07-01' AND '2013-09-30'",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-07-01",
+          "2012-09-30"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Mountain Bikes' AND f.OrderDate BETWEEN '2012-07-01' AND '2012-09-30'",
+      "expected": [
+        [
+          25.7
+        ]
+      ],
+      "expected_earlier": [
+        [
+          18.2
+        ]
+      ]
+    },
+    {
+      "expected_status": "answered",
+      "question": "Sales in Canada vs last year",
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryRegion": [
+          "Canada"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-11-29"
+      ],
+      "note": "no period named: this year to date against the same dates a year earlier",
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Canada' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-11-29'",
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-01-01",
+          "2012-11-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'Canada' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-11-29'",
+      "expected": [
+        [
+          6137317.9
+        ]
+      ],
+      "expected_earlier": [
+        [
+          5274329.04
         ]
       ]
     },
@@ -473,21 +1272,27 @@
       ]
     },
     {
-      "question": "What were sales in Canada last month?",
+      "question": "What was the margin on Road Bikes in 2013?",
       "expected_status": "clarify",
       "expected_options": [
-        "internet_sales",
-        "reseller_sales"
+        "total_gross_margin",
+        "gross_margin_pct"
       ],
-      "note": "'sales' is two governed metrics here; ask, never pick one"
+      "note": "a bare 'margin' is dollars or percent of sales; ask, never pick one"
     },
     {
-      "question": "How many orders did we get in 2013?",
+      "question": "What was the profit on Mountain Bikes this quarter and last year?",
       "expected_status": "clarify",
       "expected_options": [
-        "internet_orders",
-        "reseller_orders"
-      ]
+        "What was the profit on Mountain Bikes this quarter vs the same period last year?",
+        "What was the profit on Mountain Bikes this quarter and 2012?"
+      ],
+      "note": "'and last year': the same dates last year, or the whole of 2012? Each option is a rephrased question, and each rephrasing is an answered golden question above"
+    },
+    {
+      "question": "Total sales by reseller in 2013",
+      "expected_status": "refused",
+      "note": "DimReseller is not reachable from FactSales (internet sales have no reseller): the fan-trap rule refuses it"
     },
     {
       "question": "Internet sales of Atlas Laptop in the North region in the last 10 days",

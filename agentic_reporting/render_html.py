@@ -26,7 +26,15 @@ import math
 from typing import Any
 
 from agentic_reporting.data import is_number
-from agentic_reporting.render import MARK, checked_section
+from agentic_reporting.render import (
+    MARK,
+    RULE_PREFIX,
+    checked_section,
+    forecast_line,
+    rules_not_met,
+    rules_not_met_text,
+    source_label,
+)
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -126,12 +134,33 @@ def _tip(title: str, rows: list[tuple[str, str, str]]) -> str:
     return esc(json.dumps({"t": title, "r": rows}, ensure_ascii=False))
 
 
-def _legend(names: list[str], classes: list[str], kind: str) -> str:
-    if len(names) < 2:
+def _legend(names: list[str], classes: list[str], kind: str, band_label: str | None = None) -> str:
+    """Legend for two or more series. A band chart always has one, and names its band first."""
+    if len(names) < 2 and not band_label:
         return ""
-    items = "".join(f'<li><span class="key {kind} {c}"></span>{esc(n)}</li>'
-                    for n, c in zip(names, classes, strict=True))
+    items = f'<li><span class="key band"></span>{esc(band_label)}</li>' if band_label else ""
+    items += "".join(f'<li><span class="key {kind} {c}"></span>{esc(n)}</li>'
+                     for n, c in zip(names, classes, strict=True))
     return f'<ul class="legend">{items}</ul>'
+
+
+def band_values(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> list[tuple[float, float] | None]:
+    """``(low, high)`` per row for a band chart, None where either end is missing; [] if no band."""
+    if not ch.get("band"):
+        return []
+    lo, hi = cols.index(ch["band"][0]), cols.index(ch["band"][1])
+    return [(r[lo], r[hi]) if is_number(r[lo]) and is_number(r[hi]) else None for r in rows]
+
+
+def band_path(band: list[tuple[float, float] | None], X: Any, Y: Any) -> str:
+    """The shaded range as one closed shape: along the high ends left to right, then back
+    along the low ends. Drawn before the lines, so it sits behind them."""
+    pts = [(i, b) for i, b in enumerate(band) if b is not None]
+    if not pts:
+        return ""
+    top = [f"{X(i):.1f},{Y(high):.1f}" for i, (_, high) in pts]
+    bottom = [f"{X(i):.1f},{Y(low):.1f}" for i, (low, _) in reversed(pts)]
+    return f'<path class="band" d="M{"L".join(top + bottom)}Z"/>'
 
 
 def _bar_path(x0: float, y0: float, w: float, h: float, r: float = 4.0, horizontal: bool = True) -> str:
@@ -152,7 +181,8 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
     classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
                for i in range(len(ys))]
     vals = [[r[j] if is_number(r[j]) else None for r in rows] for j in ys]
-    hi = max((v for s in vals for v in s if v is not None), default=0.0)
+    band = band_values(cols, rows, ch)                 # [] unless the chart type is band
+    hi = max([*(v for s in vals for v in s if v is not None), *(b[1] for b in band if b)], default=0.0)
     ticks = nice_ticks(hi)
     L, R, T, B = 52, 76, 14, 30
     H = 240
@@ -178,6 +208,7 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
         lab = (MONTHS[ym[1] - 1] + (f" {str(ym[0])[2:]}" if i == 0 or ym[1] == 1 or i == n - 1 else "")
                ) if ym else str(r[xi])
         out.append(f'<text class="tick" x="{X(i):.1f}" y="{H - 10}" text-anchor="middle">{esc(lab)}</text>')
+    out.append(band_path(band, X, Y))
     for s, c in zip(vals, classes, strict=True):
         pts = [(X(i), Y(v)) for i, v in enumerate(s) if v is not None]
         if pts:
@@ -195,12 +226,14 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
     out.append(f'<line class="crosshair" x1="0" x2="0" y1="{T}" y2="{T + ph}" visibility="hidden"/>')
     for i, r in enumerate(rows):       # hit columns: the crosshair finds the X
         x0 = X(i) - (pw / (n - 1) / 2 if n > 1 else pw / 2)
-        tip = _tip(month_label(r[xi], long=True),
-                   [(full(s[i], fmt), nm, c) for s, nm, c in zip(vals, names, classes, strict=True)])
+        tip_rows = [(full(s[i], fmt), nm, c) for s, nm, c in zip(vals, names, classes, strict=True)]
+        if band and band[i]:
+            tip_rows.append((f"{full(band[i][0], fmt)} to {full(band[i][1], fmt)}", ch.get("band_label") or "range", "band"))
+        tip = _tip(month_label(r[xi], long=True), tip_rows)
         out.append(f'<rect class="hit" tabindex="0" x="{max(x0, L - 4):.1f}" y="{T}" width="{pw / max(n - 1, 1):.1f}" '
                    f'height="{ph}" data-x="{X(i):.1f}" data-tip="{tip}"/>')
     out.append("</svg>")
-    return _legend(names, classes, "line") + "".join(out)
+    return _legend(names, classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)
 
 
 def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
@@ -282,12 +315,12 @@ def bar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str
     return _legend(names, classes, "rect") + "".join(out)
 
 
-CHARTS = {"line": line_chart, "hbar": hbar_chart, "bar": bar_chart}
+CHARTS = {"line": line_chart, "band": line_chart, "hbar": hbar_chart, "bar": bar_chart}
 
 
 def chart_html(q: dict[str, Any], ch: dict[str, Any]) -> str:
     cols, rows = q.get("columns", []), q.get("rows", [])
-    missing = [c for c in [ch["x"], *ch["y"]] if c not in cols]
+    missing = [c for c in [ch["x"], *ch["y"], *(ch.get("band") or [])] if c not in cols]
     if missing:
         return f'<p class="note">Chart not drawn: the query has no column {esc(", ".join(missing))}.</p>'
     if not rows:
@@ -312,12 +345,28 @@ def table_html(q: dict[str, Any], fmt_hint: dict[str, str] | None = None) -> str
 
 # --- page parts ---------------------------------------------------------------------------
 
-def prose_html(text: str | None, failure: str | None) -> str:
+def prose_html(text: str | None, failure: str | None, rules: list[str] | None = None) -> str:
+    """The checked prose; under it, one "Rule not met" line per skill rule it still breaks."""
     if text is None:
         return f'<p class="note">Not drafted: {esc(failure)}.</p>'
     paras = [p.strip() for p in text.split("\n\n") if p.strip()]
     return "".join("<p>" + esc(p).replace(esc(MARK), f'<mark title="This number could not be traced to a query result">{esc(MARK)}</mark>') + "</p>"
-                   for p in paras)
+                   for p in paras) + "".join(
+        f'<p class="rule"><span aria-hidden="true">▲</span> {RULE_PREFIX}: {esc(r)}</p>' for r in rules or [])
+
+
+def report_period(sections: list[tuple[dict[str, Any], Any, dict[str, Any]]]) -> str | None:
+    """The page heading, from the first row of the headline (kpis) section: its ``month``
+    column ("2013-11" is shown as "November 2013"), else its ``period`` column, shown as
+    written ("Q3 2013"). None when there is neither; the caller then shows the run date."""
+    for sec, _, q in sections:
+        if sec.get("kind") == "kpis" and q.get("rows"):
+            row = dict(zip(q.get("columns", []), q["rows"][0], strict=True))
+            if _month(row.get("month")):
+                return month_label(row["month"], long=True)
+            if isinstance(row.get("period"), str) and row["period"].strip():
+                return row["period"].strip()
+    return None
 
 
 def tiles_html(sec: dict[str, Any], q: dict[str, Any]) -> str:
@@ -328,6 +377,10 @@ def tiles_html(sec: dict[str, Any], q: dict[str, Any]) -> str:
     month = row.get("month")
     prior_lab = f"vs {month_label(shift_month(month, -1))}" if _month(month) else "vs last period"
     year_lab = f"vs {month_label(shift_month(month, -12))}" if _month(month) else "vs a year ago"
+    if isinstance(row.get("prior_period"), str):          # a report that is not monthly names
+        prior_lab = f"vs {row['prior_period']}"           # its own periods ("Q2 2013")
+    if isinstance(row.get("year_ago_period"), str):
+        year_lab = f"vs {row['year_ago_period']}"
     out = []
     for t in sec["tiles"]:
         v = row.get(t["value"])
@@ -380,31 +433,39 @@ def status_html(state: dict[str, Any]) -> str:
     return '<span class="status warn">Draft, awaiting approval</span>'
 
 
+def card_html(state: dict[str, Any], sec: dict[str, Any], cs: dict[str, Any], q: dict[str, Any]) -> str:
+    """One section card: chart, checked prose, forecast provenance (if any), the numbers table.
+    A forecast section the server could not answer shows only its "Not drafted" line."""
+    ch = sec.get("chart")
+    unavailable = sec["id"] in (state.get("fetch_failures") or {})
+    fmt_hint = {c: ch.get("format", "count") for c in [*ch["y"], *(ch.get("band") or [])]} if ch else None
+    chart = chart_html(q, ch) if ch and not unavailable else ""
+    meta = (state.get("forecast_meta") or {}).get(sec["id"])
+    prov = f'<p class="prov">{esc(forecast_line(meta))}</p>' if meta else ""
+    return (f'<section class="card" aria-labelledby="h-{esc(sec["id"])}">'
+            f'<h2 id="h-{esc(sec["id"])}">{esc(sec["heading"])}</h2>{chart}'
+            f'<div class="prose">{prose_html(cs["text"], cs["failure"], cs["rules"])}</div>{prov}{table_html(q, fmt_hint)}</section>')
+
+
 def render_html(state: dict[str, Any]) -> str:
     spec = state["spec"]
     queries = state.get("queries", {})
     sections = [(sec, checked_section(state, sec), queries.get(sec["id"], {})) for sec in spec["sections"]]
     checked = sum(cs["checked"] for _, cs, _ in sections)
     unverified = sum(len(cs["removed"]) for _, cs, _ in sections)
-    month = next((dict(zip(q.get("columns", []), q["rows"][0], strict=True)).get("month")
-                  for s, _, q in sections if s.get("kind") == "kpis" and q.get("rows")), None)
-    period = month_label(month, long=True) if _month(month) else (state.get("generated_at") or "")[:10]
+    period = report_period(sections) or (state.get("generated_at") or "")[:10]
 
     lead, decide, cards = [], [], []
     for sec, cs, q in sections:
         if sec.get("kind") == "kpis":
-            lead.append(tiles_html(sec, q) + f'<div class="summary">{prose_html(cs["text"], cs["failure"])}</div>')
+            lead.append(tiles_html(sec, q) + f'<div class="summary">{prose_html(cs["text"], cs["failure"], cs["rules"])}</div>')
         elif sec.get("kind") == "decisions":
             n = len(q.get("rows", []))
             decide.append(f'<section class="card decide" aria-labelledby="h-{esc(sec["id"])}">'
                           f'<h2 id="h-{esc(sec["id"])}">{esc(sec["heading"])} <span class="count">{n}</span></h2>'
-                          f'{decisions_html(q)}<div class="prose">{prose_html(cs["text"], cs["failure"])}</div></section>')
+                          f'{decisions_html(q)}<div class="prose">{prose_html(cs["text"], cs["failure"], cs["rules"])}</div></section>')
         else:
-            fmt_hint = {y: sec["chart"].get("format", "count") for y in sec["chart"]["y"]} if sec.get("chart") else None
-            chart = chart_html(q, sec["chart"]) if sec.get("chart") else ""
-            cards.append(f'<section class="card" aria-labelledby="h-{esc(sec["id"])}">'
-                         f'<h2 id="h-{esc(sec["id"])}">{esc(sec["heading"])}</h2>{chart}'
-                         f'<div class="prose">{prose_html(cs["text"], cs["failure"])}</div>{table_html(q, fmt_hint)}</section>')
+            cards.append(card_html(state, sec, cs, q))
 
     sources = []
     for sec, cs, _ in sections:
@@ -414,7 +475,7 @@ def render_html(state: dict[str, Any]) -> str:
                 f'<tr><td><code>{esc(k)}</code></td><td class="num">{esc(repr(cs["facts"][k]) if isinstance(cs["facts"][k], float) else cs["facts"][k])}</td></tr>'
                 for k in used) + "</tbody></table>")
     budget = state.get("budget") or {}
-    prov = [f'spec <code>{esc(state.get("spec_name", "?"))}</code> version <code>sha256:{esc((state.get("spec_version") or "?")[:12])}</code>',
+    prov = [f'{source_label(state)} <code>{esc(state.get("spec_name", "?"))}</code> version <code>sha256:{esc((state.get("spec_version") or "?")[:12])}</code>',
             f'model <code>{esc(state.get("model_label") or state.get("provider") or "?")}</code>',
             f'cost ${float(budget.get("spent_usd") or 0.0):.4f} ({int(budget.get("llm_calls") or 0)} model calls, list-price estimate)',
             f'data <code>{esc(state.get("db_path", "?"))}</code> (read-only)',
@@ -423,11 +484,16 @@ def render_html(state: dict[str, Any]) -> str:
         prov.append(f'thread <code>{esc(state["thread"])}</code>')
     warn = (f'<p class="banner"><span aria-hidden="true">▲</span> {unverified} number(s) could not be traced to a query '
             f'result and were replaced with <mark>{esc(MARK)}</mark>.</p>') if unverified else ""
+    broken = rules_not_met(state)
+    if broken:
+        warn += (f'<p class="banner"><span aria-hidden="true">▲</span> {broken} rule(s) of this report were not '
+                 f'met; each is shown under its section ("{RULE_PREFIX}").</p>')
+    rules = f"<span>·</span><span>{rules_not_met_text(state)}</span>" if state.get("skill") else ""
     title = f"{spec['title']}, {period}" if period else spec["title"]
     return PAGE.format(
         title=esc(title), heading=esc(spec["title"]), period=esc(period),
         description=esc(spec.get("description") or ""), status=status_html(state),
-        checked=checked, unverified=unverified, warn=warn, lead="".join(lead),
+        checked=checked, unverified=unverified, rules=rules, warn=warn, lead="".join(lead),
         decide="".join(decide), cards="".join(cards),
         sources="".join(sources) or "<p>No numbers used.</p>",
         provenance=" · ".join(prov), css=CSS, js=JS)
@@ -455,6 +521,7 @@ header .desc{color:var(--ink2);margin:0 0 12px}
 .status.bad::before{content:"✕ ";color:var(--bad)}
 .banner{background:var(--wash-warning);border-radius:8px;padding:10px 14px;margin:16px 0 0}
 mark{background:var(--wash-warning);color:var(--ink);padding:0 3px;border-radius:3px}
+.rule{background:var(--wash-warning);border-radius:6px;padding:6px 10px;font-size:14px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0 12px}
 .tile{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px}
 .tlabel{color:var(--ink2);font-size:13px}
@@ -487,6 +554,8 @@ figcaption{color:var(--muted);font-size:12px}
 .legend li{display:flex;align-items:center;gap:6px}
 .key{display:inline-block}.key.line{width:16px;height:2px;border-radius:1px}.key.rect{width:10px;height:10px;border-radius:2px}
 .key.s1{background:var(--s1)}.key.s2{background:var(--s2)}.key.s3{background:var(--s3)}.key.ctx{background:var(--ctx)}
+.key.band{width:14px;height:10px;border-radius:2px;background:var(--s1);opacity:.28}
+.prov{color:var(--muted);font-size:12px;margin:2px 0 6px}
 svg.chart{width:100%;height:auto;display:block;overflow:visible}
 svg .grid{stroke:var(--grid);stroke-width:1} svg .axis{stroke:var(--axis);stroke-width:1}
 svg text{font:11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted);font-variant-numeric:tabular-nums}
@@ -498,6 +567,7 @@ svg .dot{stroke:var(--surface);stroke-width:2} svg .dot.s1,svg .bar.s1{fill:var(
 svg .dot.s3,svg .bar.s3{fill:var(--s3)} svg .dot.ctx,svg .bar.ctx{fill:var(--ctx)}
 svg .hit{fill:transparent;outline:none;cursor:default} svg .hit:focus-visible{stroke:var(--s1);stroke-width:1}
 svg .crosshair{stroke:var(--axis);stroke-width:1}
+svg .band{fill:var(--s1);fill-opacity:.16;stroke:none}
 .tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--ring);
 border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.12);z-index:9;max-width:260px}
 .tip .tt{color:var(--ink2);margin-bottom:4px} .tip .tr{display:flex;align-items:center;gap:8px}
@@ -538,10 +608,10 @@ PAGE = """<!doctype html>
 <title>{title}</title><style>{css}</style></head>
 <body><div class="wrap">
 <header><div class="eyebrow">{heading}</div><h1>{period}</h1><p class="desc">{description}</p>
-<div class="meta">{status}<span>{checked} numbers checked against the queries</span><span>·</span><span>{unverified} unverified</span></div>{warn}</header>
+<div class="meta">{status}<span>{checked} numbers checked against the queries</span><span>·</span><span>{unverified} unverified</span>{rules}</div>{warn}</header>
 <main>{lead}{decide}<div class="grid2">{cards}</div>
 <details class="sources"><summary>Sources: every number in the text, traced to its query cell</summary>
-<p>Each number in the text matched (within 0.5%) a cell returned by that section's read-only SQL query. Tiles, charts and tables are drawn by code from the same rows.</p>{sources}</details>
+<p>Each number in the text matched (within 0.5%) a cell returned by that section's read-only SQL query or forecast tool. Tiles, charts and tables are drawn by code from the same rows.</p>{sources}</details>
 </main>
 <footer>{provenance}<br>Generated by agentic-analytics: the model writes the prose; code draws every number.</footer>
 </div><script>{js}</script></body></html>

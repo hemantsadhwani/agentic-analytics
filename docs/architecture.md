@@ -1,4 +1,60 @@
-# Architecture
+# Architecture: how do the parts fit together?
+
+**In one line:** Reports and the chatbot share one database; code checks the model on both.
+
+## The idea
+There are two paths over one read-only database.
+A report runs fixed steps and pauses for an approver.
+The chatbot links a question to tables and metrics in code.
+Then a model writes one query, and code guards it.
+The tables in "More detail" show where each rule is enforced.
+
+## Picture
+
+```mermaid
+flowchart LR
+    A[Report skill or spec] --> B[Run SQL read-only]
+    B --> C[Model writes sections]
+    C --> D[Number checker]
+    D --> E[Approver decides]
+    F[Question] --> G["Linker (no model)"]
+    G --> H[Model writes SQL]
+    H --> B
+```
+
+## How it works here
+- `spec.py` and `skills.py` load a report; only one read-only SELECT per section.
+- `data.py` runs SQL read-only and caps results at 200 rows.
+- `graph.py` wires the steps: queries, forecast fetch, drafts, checks, the approver's pause.
+- `check.py` checks every number, with no model.
+- `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
+- `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
+
+## Try it
+
+```
+python -m agentic_reporting.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
+pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
+```
+
+## New words
+
+| Word | Meaning |
+|---|---|
+| spec | A YAML file: per section, one SQL query and one writing instruction. |
+| skill | A report as a folder under `skills/`, loaded into the same spec. |
+| read-only | Can look, cannot change. |
+| SELECT | The SQL command that reads data and changes nothing. |
+| linker | Code that matches question words to metrics, tables and joins. |
+| schema graph | A map of tables, columns, joins and metrics, built from metadata. |
+| provider | The one piece of code every model call goes through. |
+| module | One Python file with one job. |
+| SQL | The language used to ask a database for data. |
+
+<details>
+<summary>More detail (open when you need it)</summary>
+
+> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
 
 ```
  specs/sales_mbr.yaml ──► load ──► query_all ──► draft ⟲ ──► check ──┬──► repair ──► check
@@ -15,17 +71,18 @@
                                                   render (unsupported →        │
                                                   [unverified], Sources)       │
                                                            │                   │
-                                                  publish reports/<spec>/<date>.md
+                                         publish reports/<spec>/<thread>.md (blob store)
                                                            │                   │
                                                            ▼                   ▼
-                                         .agentic_reporting/checkpoints.sqlite
-                                         ├─ LangGraph checkpoints (durability="sync")
-                                         └─ audit table: one row per decision
+                                         .agentic_reporting/
+                                         ├─ checkpoints.sqlite: LangGraph checkpoints
+                                         ├─ state.sqlite: audit, one row per decision
+                                         └─ blobs/: reports/ and previews/  (ADR-0024)
 
  Provider (providers/): fake | anthropic | bedrock | ollama     Budget: --max-usd, --max-llm-calls
 ```
 
-## Question to SQL: the schema graph (ADR-0005)
+### Question to SQL: the schema graph (ADR-0005)
 
 ```
  SQLite metadata only                specs/metrics.yaml (governed metrics:
@@ -60,7 +117,7 @@
                                rows (printed by `python -m agentic_reporting.ask`)
 ```
 
-## Modules
+### Modules
 
 | Module | Role |
 |---|---|
@@ -70,15 +127,16 @@
 | `check.py` | Deterministic number checker and `redact`. |
 | `graph.py` | The LangGraph `StateGraph`: nodes, routing, `interrupt()` gate, publish, audit writes. |
 | `render.py` | Markdown report: sections, `[unverified]` marks, Sources table, provenance footer. |
-| `audit.py` | The `audit` table (stdlib `sqlite3`). |
+| `audit.py` | The audit log on the state store (owner `org`, kind `audit`, key = thread; ADR-0024). |
+| `approval.py` | `decide()`: the one door to the gate; approver role and the four-eyes rule. |
 | `run.py` | CLI: run, pause, resume, continue after a crash, list. |
 | `providers/` | `Provider` protocol, Anthropic, Bedrock, Ollama, `FactsFakeProvider`, `FabricatingProvider`, scripted `FakeProvider`. |
-| `budget.py` / `checkpoint.py` | Spend ceiling over the JSON state; the SQLite checkpointer. |
+| `budget.py` / `checkpoint.py` | Spend ceiling over the JSON state; the checkpointer (SQLite, or DynamoDB via `langgraph-checkpoint-aws`). |
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `ask.py` | CLI: question → linked subset → SQL → rows. |
 
-## Properties and where each one is enforced
+### Properties and where each one is enforced
 
 | Property | Enforced by | Proven by |
 |---|---|---|
@@ -96,3 +154,5 @@
 | Schema linking without an LLM | `schema_graph.link` (lexical + shortest join path) | `tests/test_schema_graph.py`, `eval/schema_linking_eval.py` (CI job `eval`) |
 | Model sees only the linked subset | `LinkResult.subset()` → `sql_writer.user_message` | `tests/test_schema_graph.py::test_prompt_carries_only_the_linked_subset` |
 | Text-to-SQL cannot write or reach outside the link | `validate_sql` + `mode=ro` + `query_only` + `data.only_tables` authorizer | `tests/test_schema_graph.py`, schema eval `control/unsafe` |
+
+</details>

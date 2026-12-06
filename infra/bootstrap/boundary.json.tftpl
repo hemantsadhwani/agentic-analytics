@@ -1,0 +1,91 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AppData",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketAcl"
+      ],
+      "Resource": [
+        "arn:aws:s3:::aref-dev-*",
+        "arn:aws:s3:::aref-dev-*/*",
+        "arn:aws:s3:::aref-prod-*",
+        "arn:aws:s3:::aref-prod-*/*"
+      ]
+    },
+    {
+      "Sid": "AppTables",
+      "Effect": "Allow",
+      "Action": "dynamodb:*",
+      "Resource": [
+        "arn:aws:dynamodb:${region}:${account_id}:table/aref-dev-*",
+        "arn:aws:dynamodb:${region}:${account_id}:table/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": [
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/lambda/aref-dev-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/lambda/aref-prod-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/codebuild/aref-dev-*",
+        "arn:aws:logs:${region}:${account_id}:log-group:/aws/codebuild/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "Models",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:${region}::foundation-model/*",
+        "arn:aws:bedrock:${region}:${account_id}:inference-profile/*"
+      ]
+    },
+    {
+      "Sid": "InvokeAppFunctions",
+      "Effect": "Allow",
+      "Action": ["lambda:InvokeFunction", "lambda:InvokeFunctionUrl"],
+      "Resource": [
+        "arn:aws:lambda:${region}:${account_id}:function:aref-dev-*",
+        "arn:aws:lambda:${region}:${account_id}:function:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "EcrLoginHasNoResource",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppImages",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage"
+      ],
+      "Resource": [
+        "arn:aws:ecr:${region}:${account_id}:repository/aref-dev-*",
+        "arn:aws:ecr:${region}:${account_id}:repository/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "MlflowApps",
+      "Effect": "Allow",
+      "Action": "sagemaker:CallMlflowAppApi",
+      "Resource": "arn:aws:sagemaker:${region}:${account_id}:mlflow-app/*"
+    }
+  ]
+}

@@ -6,74 +6,87 @@ import pytest
 
 pytest.importorskip("langgraph")
 
-from langgraph.types import Command  # noqa: E402
-
 from agentic_reporting import audit  # noqa: E402
+from agentic_reporting.approval import decide  # noqa: E402
 from agentic_reporting.graph import build_graph, config, initial_state  # noqa: E402
+from agentic_reporting.identity import User  # noqa: E402
 from agentic_reporting.providers.fake import (  # noqa: E402
     FABRICATED,
     FabricatingProvider,
     FactsFakeProvider,
 )
+from agentic_reporting.store import open_store  # noqa: E402
 from conftest import OPS_SPEC, SALES_SPEC  # noqa: E402
 
 
+def approver(name: str) -> User:
+    return User(name, roles={"approver"})
+
+
 def _start(tmp_path, db, provider, spec=SALES_SPEC, thread="t", **kw):
+    """Run to the gate (or to the end with no_gate). Returns the graph and the audit's store."""
     graph = build_graph(provider=provider)
-    audit_db = tmp_path / "cp.sqlite"
+    url = f"sqlite:///{tmp_path / 'state.sqlite'}"
     graph.invoke(initial_state(str(spec), db_path=str(db), out_dir=str(tmp_path / "out"),
-                               provider=provider.name, thread=thread, audit_db=str(audit_db),
+                               provider=provider.name, thread=thread, state_store=url,
                                **kw), config(thread))
-    return graph, audit_db
+    return graph, open_store(url)
+
+
+def _report(tmp_path, state, ext=".md"):
+    return tmp_path / "out" / "reports" / state["spec_name"] / f"{state['thread']}{ext}"
 
 
 def test_pauses_at_gate_and_writes_nothing(tmp_path, sales_db):
-    graph, audit_db = _start(tmp_path, sales_db, FactsFakeProvider())
+    graph, store = _start(tmp_path, sales_db, FactsFakeProvider())
     snap = graph.get_state(config("t"))
     assert snap.next == ("gate",)
     payload = snap.tasks[0].interrupts[0].value
     assert payload["question"] == "publish?" and payload["unsupported"] == {}
+    assert payload["started_by"] == "scheduler" and payload["thread"] == "t"
     assert "## Revenue by region" in payload["report_preview"]
     assert not (tmp_path / "out").exists()
-    assert audit.recent(audit_db) == []
+    assert audit.recent(store) == []
 
 
 def test_approve_publishes_file_and_one_audit_row(tmp_path, sales_db):
-    graph, audit_db = _start(tmp_path, sales_db, FactsFakeProvider())
-    graph.invoke(Command(resume={"decision": "approve", "by": "alice"}), config("t"))
-    state = graph.get_state(config("t")).values
-    path = tmp_path / "out" / "sales_mbr" / f"{state['generated_at'][:10]}.md"
-    assert state["published_path"] == str(path) and path.is_file()
+    graph, store = _start(tmp_path, sales_db, FactsFakeProvider())
+    state = decide(graph, "t", approver("alice"), "approve")
+    path = _report(tmp_path, state)
+    assert state["published_path"] == str(path.resolve()) and path.is_file()
+    assert _report(tmp_path, state, ".html").is_file()
     md = path.read_text(encoding="utf-8")
     assert "0 unverified" in md and "decision `approved` by `alice`" in md
     assert f"sha256:{state['spec_version'][:12]}" in md
-    rows = audit.recent(audit_db)
+    rows = audit.recent(store)
     assert len(rows) == 1
     r = rows[0]
     assert (r["thread"], r["decision"], r["decided_by"], r["provider"], r["model"]) == \
         ("t", "approved", "alice", "fake", "facts-fake-1")
+    assert r["started_by"] == "scheduler" and r["published_path"] == state["published_path"]
     assert r["sections"] == 4 and r["unverified"] == 0 and r["numbers_checked"] > 20
     assert r["spec_version"] == state["spec_version"] and r["llm_calls"] == 4
 
 
 def test_reject_writes_no_file_and_one_audit_row(tmp_path, ops_db):
-    graph, audit_db = _start(tmp_path, ops_db, FactsFakeProvider(), spec=OPS_SPEC)
-    graph.invoke(Command(resume={"decision": "reject", "by": "bob"}), config("t"))
-    state = graph.get_state(config("t")).values
+    graph, store = _start(tmp_path, ops_db, FactsFakeProvider(), spec=OPS_SPEC)
+    state = decide(graph, "t", approver("bob"), "reject")
     assert state["approval"] == "rejected" and state.get("published_path") is None
     assert not (tmp_path / "out").exists()
-    rows = audit.recent(audit_db)
+    rows = audit.recent(store)
     assert [(r["decision"], r["decided_by"], r["published_path"]) for r in rows] == \
         [("rejected", "bob", None)]
 
 
 def test_audit_insert_is_idempotent_per_thread(tmp_path):
+    store = open_store(f"sqlite:///{tmp_path / 'a.sqlite'}")
     row = {"thread": "x", "spec": "s", "spec_version": "v", "provider": "fake", "model": "m",
            "usd": 0.0, "llm_calls": 1, "sections": 1, "numbers_checked": 1, "unverified": 0,
-           "decision": "approved", "decided_by": "a", "published_path": None}
-    assert audit.record(tmp_path / "a.sqlite", row) is True
-    assert audit.record(tmp_path / "a.sqlite", row) is False     # a replay adds nothing
-    assert len(audit.recent(tmp_path / "a.sqlite")) == 1
+           "decision": "approved", "started_by": "s", "decided_by": "a", "published_path": None,
+           "created_at": "2026-12-05T10:00:00+00:00"}
+    assert audit.record(store, row) is True
+    assert audit.record(store, row) is False     # a replay adds nothing
+    assert len(audit.recent(store)) == 1
 
 
 def test_repair_clears_a_fabricated_number(tmp_path, sales_db):
@@ -89,12 +102,12 @@ def test_repair_clears_a_fabricated_number(tmp_path, sales_db):
 
 
 def test_persistent_fabrication_is_published_as_unverified(tmp_path, sales_db):
-    graph, audit_db = _start(tmp_path, sales_db, FabricatingProvider(), no_gate=True)
+    graph, store = _start(tmp_path, sales_db, FabricatingProvider(), no_gate=True)
     state = graph.get_state(config("t")).values
-    md = (tmp_path / "out" / "sales_mbr" / f"{state['generated_at'][:10]}.md").read_text()
+    md = _report(tmp_path, state).read_text(encoding="utf-8")
     assert FABRICATED not in md and md.count("[unverified]") >= 4
     assert len(state["unverified"]) == 4 and state["approval"] == "auto (--no-gate)"
-    assert audit.recent(audit_db)[0]["unverified"] == 4
+    assert audit.recent(store)[0]["unverified"] == 4
 
 
 def test_gate_shows_unsupported_when_repair_is_exhausted(tmp_path, sales_db):

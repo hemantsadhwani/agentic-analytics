@@ -6,6 +6,25 @@
 # sample databases. Schema linking finds a metric by its name or a synonym; the SQL writer
 # is told to use `expression` as written. Change a definition here, in review, never in a
 # prompt. `derives_from` lists columns (table.column) and other metrics (metric:<name>).
+#
+# `unit` (optional): usd | count | pct. A comparison across two periods gives a change in
+# percent for usd and count, and a change in percentage points for pct.
+#
+# `datasets` (optional): a SQL view that joins several tables into one shape. A view has no
+# foreign keys, so its joins are declared here (fact column → dimension key, the many side
+# first). `complete_by` names a column whose values each have their own last date; the data
+# is complete only up to the earliest of those dates (ADR-0014).
+datasets:
+  - name: FactSales
+    description: Internet and reseller sales lines in one shape, with a Channel column.
+    joins:          # only joins that are correct for both channels (no customer, no reseller)
+      - [FactSales.ProductKey, DimProduct.ProductKey]
+      - [FactSales.SalesTerritoryKey, DimSalesTerritory.SalesTerritoryKey]
+      - [FactSales.PromotionKey, DimPromotion.PromotionKey]
+      - [FactSales.CurrencyKey, DimCurrency.CurrencyKey]
+      - [FactSales.OrderDateKey, DimDate.DateKey]
+    complete_by: Channel
+
 metrics:
   # --- samples/sales.sqlite --------------------------------------------------------------
   - name: net_revenue
@@ -80,8 +99,80 @@ metrics:
     description: Percent of incidents whose severity is SEV1 (the worst).
 
   # --- samples/adventureworks.sqlite (Microsoft AdventureWorks DW, MIT; public sample) ----
-  # Two sales channels, two fact tables. A plain "sales" is ambiguous here, so it is listed
-  # under `ambiguous:` below and the bot asks which channel is meant.
+  # Company totals read the FactSales view (both channels). A plain word with no channel word
+  # means the company total: "sales" is total_sales, "profit" is total_gross_margin. A
+  # channel word picks the channel metric ("internet sales"): the longer phrase wins.
+  - name: total_sales
+    label: Total sales (USD)
+    table: FactSales
+    expression: ROUND(SUM(FactSales.SalesAmount), 2)
+    grain: order line, both channels; sum over any dimension (product, territory, promotion) or period
+    time_column: FactSales.OrderDate
+    derives_from: [FactSales.SalesAmount]
+    synonyms: [sales, revenue, turnover, total sales, total revenue, sale amount, sales amount,
+               company sales]
+    owner: Finance analytics (sample owner)
+    unit: usd
+    description: >-
+      Sales amount of internet and reseller orders together, after discounts, before tax and
+      freight.
+
+  - name: total_orders
+    label: Total orders
+    table: FactSales
+    expression: COUNT(DISTINCT FactSales.SalesOrderNumber)
+    grain: one order per SalesOrderNumber (order numbers never repeat across channels); count over any dimension or period
+    time_column: FactSales.OrderDate
+    derives_from: [FactSales.SalesOrderNumber]
+    synonyms: [orders, order count, number of orders, total orders]
+    owner: Sales operations (sample owner)
+    unit: count
+    description: Number of distinct orders, internet and reseller together (not order lines).
+
+  - name: total_units
+    label: Total units sold
+    table: FactSales
+    expression: SUM(FactSales.OrderQuantity)
+    grain: order line, both channels; sum over any dimension or period
+    time_column: FactSales.OrderDate
+    derives_from: [FactSales.OrderQuantity]
+    synonyms: [units, units sold, quantity, quantity sold, total units, demand]
+    owner: Sales operations (sample owner)
+    unit: count
+    description: Units sold through internet and reseller orders together.
+
+  - name: total_gross_margin
+    label: Total gross margin (USD)
+    table: FactSales
+    expression: ROUND(SUM(FactSales.SalesAmount - FactSales.TotalProductCost), 2)
+    grain: order line, both channels; sum over any dimension or period
+    time_column: FactSales.OrderDate
+    derives_from: [FactSales.SalesAmount, FactSales.TotalProductCost]
+    synonyms: [profit, gross profit, gross margin, total profit, total gross margin,
+               total gross profit]
+    owner: Finance analytics (sample owner)
+    unit: usd
+    description: >-
+      "Profit" here means gross margin: sales amount minus standard product cost, both
+      channels. No operating costs (staff, rent, marketing) are taken off, because this
+      warehouse holds none; tax and freight are not counted either.
+
+  - name: gross_margin_pct
+    label: Gross margin (% of sales)
+    table: FactSales
+    expression: >-
+      ROUND(100.0 * SUM(FactSales.SalesAmount - FactSales.TotalProductCost)
+      / SUM(FactSales.SalesAmount), 1)
+    grain: order line, both channels; a percentage over any dimension or period
+    time_column: FactSales.OrderDate
+    derives_from: [metric:total_gross_margin, metric:total_sales]
+    synonyms: [gross margin percent, gross margin percentage, gross margin pct, margin percent,
+               margin percentage, margin pct, margin rate, profit margin]
+    owner: Finance analytics (sample owner)
+    unit: pct
+    description: Gross margin as a percent of sales, both channels, one decimal.
+
+  # One metric per channel: used when the question names the channel.
   - name: internet_sales
     label: Internet sales (USD)
     table: FactInternetSales
@@ -92,6 +183,7 @@ metrics:
     synonyms: [internet sales, online sales, web sales, internet revenue, online revenue,
                ecommerce sales, internet sale amount]
     owner: Digital sales (sample owner)
+    unit: usd
     description: Sales amount of internet orders, after discounts, before tax and freight.
 
   - name: internet_orders
@@ -104,6 +196,7 @@ metrics:
     synonyms: [internet orders, online orders, web orders, number of internet orders,
                number of online orders]
     owner: Digital sales (sample owner)
+    unit: count
     description: Number of distinct internet orders (not order lines).
 
   - name: internet_units
@@ -116,6 +209,7 @@ metrics:
     synonyms: [internet units, online units, units sold online, units sold on the internet,
                online quantity]
     owner: Digital sales (sample owner)
+    unit: count
     description: Units sold through internet orders.
 
   - name: internet_gross_margin
@@ -128,6 +222,7 @@ metrics:
     synonyms: [internet gross margin, online gross margin, internet margin, online margin,
                internet profit, online profit, internet gross profit, online gross profit]
     owner: Finance analytics (sample owner)
+    unit: usd
     description: Sales amount minus standard product cost, internet orders.
 
   - name: reseller_sales
@@ -140,6 +235,7 @@ metrics:
     synonyms: [reseller sales, reseller revenue, channel sales, wholesale sales, dealer sales,
                store sales]
     owner: Channel sales (sample owner)
+    unit: usd
     description: Sales amount of reseller (bike shop) orders, after discounts, before tax.
 
   - name: reseller_orders
@@ -151,6 +247,7 @@ metrics:
     derives_from: [FactResellerSales.SalesOrderNumber]
     synonyms: [reseller orders, dealer orders, channel orders, number of reseller orders]
     owner: Channel sales (sample owner)
+    unit: count
     description: Number of distinct reseller orders (not order lines).
 
   - name: reseller_units
@@ -162,6 +259,7 @@ metrics:
     derives_from: [FactResellerSales.OrderQuantity]
     synonyms: [reseller units, units sold to resellers, dealer units, reseller quantity]
     owner: Channel sales (sample owner)
+    unit: count
     description: Units sold through reseller orders.
 
   - name: reseller_gross_margin
@@ -174,20 +272,13 @@ metrics:
     synonyms: [reseller gross margin, reseller margin, reseller profit, reseller gross profit,
                dealer margin]
     owner: Finance analytics (sample owner)
+    unit: usd
     description: Sales amount minus standard product cost, reseller orders.
 
 # Words that name several governed metrics in one database. Used only when no specific
 # metric matched and every option exists in that database; the bot then asks, it never guesses.
+# A plain "sales" or "profit" is NOT here: it means the company total (see above).
 ambiguous:
-  - phrases: [sales, revenue, turnover, sold, sell, sale amount]
-    options: [internet_sales, reseller_sales]
-    ask: This warehouse has two sales channels. Which sales do you mean?
-  - phrases: [orders, order count, number of orders]
-    options: [internet_orders, reseller_orders]
-    ask: Internet orders or reseller orders?
-  - phrases: [units, quantity, units sold]
-    options: [internet_units, reseller_units]
-    ask: Units sold online or to resellers?
-  - phrases: [margin, gross margin, profit, gross profit]
-    options: [internet_gross_margin, reseller_gross_margin]
-    ask: Gross margin on internet or reseller sales?
+  - phrases: [margin]
+    options: [total_gross_margin, gross_margin_pct]
+    ask: Margin in dollars (gross margin) or as a percent of sales?

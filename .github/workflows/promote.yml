@@ -1,0 +1,177 @@
+name: Promote to prod
+
+# Puts one release, one that dev already ran and smoke tested, into prod (ADR-0026).
+#
+# THE APPROVAL IS THIS: a person opens Actions -> "Promote to prod" -> Run workflow, names the
+# release and types "promote"; then the environment "prod" waits for its required reviewer (the
+# owner). Nothing reaches prod any other way: deploy.yml stops at dev. The environment also
+# records each prod deployment, allows only main (deployment branch rule), and its OIDC sub
+# (...:environment:prod) is one of the two the deploy role trusts.
+#
+# What it promotes, and how it checks it:
+#   release-<sha7>   the image tag in aref-dev-pipeline (dev's release step made it): its digest
+#                    is what prod's pipeline Lambda runs
+#   releases/<sha7>/ in dev's artifacts bucket: chat_lambda.zip, its sha256, release.json
+#                    (the commit). The zip must match its sha256, and the image digest must match
+#                    release.json, or nothing is applied.
+# The prod config (Terraform, site) is taken from the release's own commit, so prod gets what
+# dev tested, even when main has moved on. Promoting an older release is the rollback.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release to promote, e.g. release-a2ebb98 (see the deploy run summary)'
+        required: true
+        type: string
+      confirm:
+        description: 'Type exactly: promote'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aref # never at the same time as a deploy or a destroy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  TF_VERSION: 1.17.3
+  TF_IN_AUTOMATION: '1'
+  TF_INPUT: '0'
+  TF_VAR_aws_profile: ''
+  PYTHONUTF8: '1'
+  DEV_REPOSITORY: aref-dev-pipeline
+
+jobs:
+  check:
+    name: Check the typed confirmation and the release name
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7 # nothing is read from it; every step runs inside the checkout
+        with:
+          persist-credentials: false
+      - name: Refuse unless it says exactly "promote" and names a release
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "$CONFIRM" != "promote" ]; then
+            echo "Not confirmed. Nothing was done. Type exactly: promote"; exit 1
+          fi
+          if ! echo "$RELEASE" | grep -Eq '^release-[0-9a-f]{7}$'; then
+            echo "Not a release name: '$RELEASE'. Use release-<7 hex>, as the deploy run printed."; exit 1
+          fi
+          echo "Promotion of $RELEASE confirmed by ${GITHUB_ACTOR}."
+
+  prod:
+    name: Promote the release to prod
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: prod # deployment history + main-only branch rule; the OIDC sub becomes ...:environment:prod
+      url: ${{ steps.env.outputs.url }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RELEASE: ${{ inputs.release }}
+      STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the release's commit is checked out below
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install "boto3>=1.43.64"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: promote-${{ github.run_id }}
+
+      - name: Find the release (zip, sha256, image digest, commit); refuse if any is missing
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          SHA7="${RELEASE#release-}"
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          SRC="s3://aref-dev-artifacts-$ACCOUNT/releases/$SHA7"
+          aws s3 cp "$SRC/release.json" release.json || { echo "No release $RELEASE in S3 (no zip). Nothing was done."; exit 1; }
+          cat release.json
+          COMMIT=$(python -c "import json; print(json.load(open('release.json'))['commit'])")
+          WANT=$(python -c "import json; print(json.load(open('release.json'))['image_uri'])")
+          case "$COMMIT" in "$SHA7"*) ;; *) echo "release.json names commit $COMMIT, not $SHA7"; exit 1;; esac
+          git merge-base --is-ancestor "$COMMIT" HEAD || { echo "$COMMIT is not on main"; exit 1; }
+          python infra/image_promote.py resolve --repository "$DEV_REPOSITORY" --tag "$RELEASE" | tee image.txt
+          IMAGE_URI=$(sed -n 's/^image_uri=//p' image.txt)
+          [ "$IMAGE_URI" = "$WANT" ] || { echo "tag $RELEASE points at $IMAGE_URI, release.json says $WANT"; exit 1; }
+          git checkout --quiet --detach "$COMMIT" # prod gets the Terraform and the site this release was tested with
+          mkdir -p infra/build
+          aws s3 cp "$SRC/chat_lambda.zip" infra/build/chat_lambda.zip
+          aws s3 cp "$SRC/chat_lambda.zip.sha256" infra/build/chat_lambda.zip.sha256
+          (cd infra/build && sha256sum -c chat_lambda.zip.sha256)
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+          echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
+
+      # Without them the plan would quietly delete "Continue with Google". Say which one is missing.
+      - name: Check the Google sign-in secrets are set
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          MISSING=""
+          [ -n "$GOOGLE_CLIENT_ID" ] || MISSING="$MISSING GOOGLE_CLIENT_ID"
+          [ -n "$GOOGLE_CLIENT_SECRET" ] || MISSING="$MISSING GOOGLE_CLIENT_SECRET"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing GitHub secret(s):$MISSING. Nothing was planned or applied. Add them in Settings -> Secrets and variables -> Actions -> Secrets (docs/runbooks/dev_deploy.md, part E)."
+            exit 1
+          fi
+          echo "Both Google sign-in secrets are set."
+      - name: Plan prod with the release's zip and image digest, and refuse any delete or replace
+        env:
+          TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }} # one Google client for dev and prod
+          TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          terraform -chdir=infra/envs/prod init -backend-config="bucket=$STATE_BUCKET"
+          terraform -chdir=infra/envs/prod plan -out=tfplan -var "pipeline_image_uri=$IMAGE_URI" \
+            -var "alarm_email=$ALARM_EMAIL"
+          terraform -chdir=infra/envs/prod show -json tfplan > plan-prod.json
+          python infra/plan_guard.py plan-prod.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Apply prod
+        run: terraform -chdir=infra/envs/prod apply tfplan
+
+      - name: Clear the page cache; seed the warehouse and the first forecast if missing
+        id: env
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          OUT() { terraform -chdir=infra/envs/prod output -raw "$1"; }
+          URL=$(OUT site_url); ART=$(OUT artifacts_bucket); FN=$(OUT pipeline_function)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          aws cloudfront create-invalidation --distribution-id "$(OUT distribution_id)" --paths '/*' \
+            --query Invalidation.Status --output text
+          aws s3api head-object --bucket "$ART" --key data/adventureworks.sqlite >/dev/null 2>&1 || {
+            python samples/load_adventureworks.py
+            aws s3 cp samples/adventureworks.sqlite "s3://$ART/data/adventureworks.sqlite"; }
+          if ! aws s3api head-object --bucket "$ART" --key forecast/forecast_store.sqlite >/dev/null 2>&1; then
+            aws lambda invoke --function-name "$FN" --cli-read-timeout 960 \
+              --cli-binary-format raw-in-base64-out --payload '{}' pipeline-out.json | tee invoke.json
+            cat pipeline-out.json
+            ! grep -q FunctionError invoke.json # the first training run failed: read its log
+          fi
+
+      - name: Smoke test prod
+        env:
+          URL: ${{ steps.env.outputs.url }}
+        run: python infra/smoke.py "$URL" || { sleep 30; python infra/smoke.py "$URL"; } # one retry: a cold start

@@ -3,7 +3,7 @@
 #   docker compose up -d ollama
 #   docker compose exec ollama ollama pull qwen2.5:7b-instruct
 #   docker compose run --rm reporter --provider ollama --spec specs/sales_mbr.yaml --db samples/sales.sqlite
-#   docker compose run --rm reporter --resume --thread <thread> --decision approve
+#   docker compose run --rm reporter --resume --thread <thread> --decision approve --role approver
 #   docker compose run --rm reporter --list
 services:
   reporter:
@@ -13,7 +13,7 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
-      REPORT_APPROVER: ${REPORT_APPROVER:-compose-user}
+      REPORT_USER: ${REPORT_USER:-compose-user}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
     volumes:

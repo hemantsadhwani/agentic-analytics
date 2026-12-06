@@ -8,10 +8,12 @@
 ``PRAGMA foreign_key_list``) over the read-only connection. It never reads a data row.
 Nodes (``kind``):
 
-* ``table:<t>`` and ``column:<t>.<c>`` (type, primary key);
-* ``join:<t>.<c>=<t2>.<c2>``: a join key, from a declared foreign key or inferred when two
-  tables share a ``*_id`` column that is the primary key of one of them. The left side
-  holds the key (many rows), the right side is the table it points to (one row);
+* ``table:<t>`` and ``column:<t>.<c>`` (type, primary key). A SQL view is a table node too
+  (``view=True``): ``FactSales`` is internet and reseller sales in one shape;
+* ``join:<t>.<c>=<t2>.<c2>``: a join key, from a foreign key, from a ``datasets:`` entry in
+  the metrics file (a view has no foreign keys, so its joins are declared there), or
+  inferred when two tables share a ``*_id`` column that is the primary key of one of them.
+  The left side holds the key (many rows), the right side is the table it points to (one row);
 * ``metric:<name>``: a governed metric from ``specs/metrics.yaml`` (expression, grain,
   time column, owner), loaded only if its table and columns exist in this database;
 * ``term:<phrase>``: a metric synonym.
@@ -21,7 +23,10 @@ Edges (``kind``): ``has_column`` (table → column), ``joins_on`` (join → both
 
 **Link** is deterministic and has no LLM and no embeddings. Candidates come from lexical
 overlap between the question and table names, column names, metric names and synonyms
-(lower-cased, CamelCase and ``_`` split, plural ``s`` stripped). The best-scoring metric is
+(lower-cased, CamelCase and ``_`` split, plural ``s`` stripped). A metric phrase matches when
+its words appear in the question in the same order ("reseller sales" matches "reseller
+sales in 2013", not "total sales by reseller"); the longest phrase wins, so "internet sales"
+beats the company total "sales". The best-scoring metric is
 expanded along ``derives_from``. Every candidate table is then connected to the anchor table
 (the metric's table) by the shortest path that follows joins **from the many side to the one
 side only** (fact → dimension → parent dimension). A path that would go back from a
@@ -29,9 +34,9 @@ dimension to another fact table would repeat rows and inflate the sum (a fan tra
 table is reported ``unreachable`` instead. ``confidence`` is a documented heuristic, not a
 probability.
 
-A word that names several governed metrics ("sales" when the warehouse has internet and
-reseller sales) is listed under ``ambiguous:`` in the metrics file; if no specific metric
-matched, ``link`` returns ``clarify`` with the options instead of guessing.
+A word that names several governed metrics (a bare "margin": dollars or percent of sales?)
+is listed under ``ambiguous:`` in the metrics file; if no specific metric matched, ``link``
+returns ``clarify`` with the options instead of guessing.
 """
 
 from __future__ import annotations
@@ -42,7 +47,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import networkx as nx
 import yaml
@@ -132,6 +137,7 @@ class Metric(BaseModel):
     derives_from: list[str] = Field(min_length=1)
     synonyms: list[str] = Field(default_factory=list)
     owner: str
+    unit: Literal["usd", "count", "pct"] | None = None
     description: str
 
     @field_validator("expression")
@@ -151,6 +157,33 @@ class Ambiguous(BaseModel):
     phrases: list[str] = Field(min_length=1)
     options: list[str] = Field(min_length=2)
     ask: str
+
+
+class Dataset(BaseModel):
+    """A view that joins tables into one shape. A view has no foreign keys: joins are declared."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str
+    joins: list[tuple[str, str]] = Field(default_factory=list)   # [view.col, dim.key]
+    complete_by: str | None = None    # a column of the view: each value has its own last date
+
+    @field_validator("joins")
+    @classmethod
+    def _joins(cls, v: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        for left, right in v:
+            if "." not in left or "." not in right:
+                raise ValueError(f"a join side must be table.column: {left!r}, {right!r}")
+        return v
+
+
+def load_datasets(path: str | Path = DEFAULT_METRICS) -> list[Dataset]:
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    out = [Dataset.model_validate(d) for d in data.get("datasets", [])]
+    for d in out:
+        if bad := [j[0] for j in d.joins if j[0].split(".", 1)[0] != d.name]:
+            raise ValueError(f"dataset {d.name}: a join must start from the dataset, not {bad}")
+    return out
 
 
 def load_ambiguous(path: str | Path = DEFAULT_METRICS) -> list[Ambiguous]:
@@ -177,14 +210,41 @@ def _join_id(lt: str, lc: str, rt: str, rc: str) -> str:
     return f"join:{lt}.{lc}={rt}.{rc}"
 
 
+def _add_join(g: nx.DiGraph, lt: str, lc: str, rt: str, rc: str, source: str) -> None:
+    jid = _join_id(lt, lc, rt, rc)
+    if jid in g or _join_id(rt, rc, lt, lc) in g:
+        return
+    g.add_node(jid, kind="join", left_table=lt, left_column=lc, right_table=rt,
+               right_column=rc, source=source)
+    g.add_edge(jid, f"column:{lt}.{lc}", kind="joins_on")
+    g.add_edge(jid, f"column:{rt}.{rc}", kind="joins_on")
+
+
+def _add_datasets(g: nx.DiGraph, metrics_path: str | Path) -> None:
+    """Declared joins of each dataset whose view is in this database; the rest are skipped."""
+    kept = []
+    for d in load_datasets(metrics_path):
+        if f"table:{d.name}" not in g:
+            continue
+        if d.complete_by and f"column:{d.name}.{d.complete_by}" not in g:
+            raise ValueError(f"dataset {d.name}: complete_by column {d.complete_by} is not in the view")
+        for left, right in d.joins:
+            if f"column:{left}" in g and f"column:{right}" in g:
+                _add_join(g, *left.split(".", 1), *right.split(".", 1), "declared")
+        kept.append(d.model_dump())
+    g.graph["datasets"] = kept
+
+
 def build_schema_graph(db_path: str | Path, metrics_path: str | Path = DEFAULT_METRICS) -> nx.DiGraph:
-    """Tables, columns, join keys and governed metrics of one SQLite database, as a graph."""
+    """Tables, views, columns, join keys and governed metrics of one SQLite database, as a graph."""
     g = nx.DiGraph(db=Path(db_path).name, metrics_file=Path(metrics_path).name)
     conn = connect_ro(db_path)
     try:
-        tables = [r[0] for r in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
-            "ORDER BY name")]
+        listed = conn.execute(
+            "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+        tables = [r[0] for r in listed]
+        views = {r[0] for r in listed if r[1] == "view"}
         cols: dict[str, list[tuple[str, str, bool]]] = {}
         raw_fks: list[tuple[str, str, str, str | None]] = []
         for t in tables:
@@ -202,23 +262,14 @@ def build_schema_graph(db_path: str | Path, metrics_path: str | Path = DEFAULT_M
             fks.append((t, c, parent, pcol))
 
     for t in tables:
-        g.add_node(f"table:{t}", kind="table", name=t)
+        g.add_node(f"table:{t}", kind="table", name=t, view=t in views)
         for c, ctype, pk in cols[t]:
             g.add_node(f"column:{t}.{c}", kind="column", table=t, name=c, type=ctype, pk=pk)
             g.add_edge(f"table:{t}", f"column:{t}.{c}", kind="has_column")
 
-    def add_join(lt: str, lc: str, rt: str, rc: str, source: str) -> None:
-        jid = _join_id(lt, lc, rt, rc)
-        if jid in g or _join_id(rt, rc, lt, lc) in g:
-            return
-        g.add_node(jid, kind="join", left_table=lt, left_column=lc, right_table=rt,
-                   right_column=rc, source=source)
-        g.add_edge(jid, f"column:{lt}.{lc}", kind="joins_on")
-        g.add_edge(jid, f"column:{rt}.{rc}", kind="joins_on")
-
     for lt, lc, rt, rc in fks:
         if f"column:{lt}.{lc}" in g and f"column:{rt}.{rc}" in g:
-            add_join(lt, lc, rt, rc, "foreign_key")
+            _add_join(g, lt, lc, rt, rc, "foreign_key")
     # Inferred: a shared *_id column that is the primary key of exactly one side.
     for t in tables:
         for c, _, pk in cols[t]:
@@ -226,7 +277,8 @@ def build_schema_graph(db_path: str | Path, metrics_path: str | Path = DEFAULT_M
                 continue
             for t2 in tables:
                 if t2 != t and any(c2 == c and pk2 for c2, _, pk2 in cols[t2]):
-                    add_join(t, c, t2, c, "name")
+                    _add_join(g, t, c, t2, c, "name")
+    _add_datasets(g, metrics_path)
 
     loaded: list[Metric] = []
     for m in load_metrics(metrics_path):
@@ -309,6 +361,7 @@ class LinkResult:
     filters: list[dict[str, Any]] = field(default_factory=list)   # resolved values, applied =
     time_range: dict[str, Any] | None = None                  # resolved dates, time column
     data_as_of: str | None = None                             # latest date in the metric data
+    compare_periods: bool = False     # code runs the SQL once per period, then compares
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -329,7 +382,14 @@ class LinkResult:
             **({"time_range": {k: self.time_range[k] for k in ("column", "start", "end")}}
                if self.time_range else {}),
             **({"data_as_of": self.data_as_of} if self.data_as_of else {}),
+            **({"compare_periods": True} if self.compare_periods else {}),
         }
+
+
+def in_order(phrase: list[str], words: list[str]) -> bool:
+    """True if every word of ``phrase`` is in ``words``, in the same order (gaps allowed)."""
+    it = iter(words)
+    return bool(phrase) and all(w in it for w in phrase)
 
 
 def _metric_closure(g: nx.DiGraph, name: str) -> list[str]:
@@ -368,7 +428,7 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
         d = g.nodes[node]
         for phrase in [d["name"].replace("_", " "), *d["synonyms"]]:
             pt = set(tokens(phrase))
-            if pt and pt <= qset:
+            if in_order(tokens(phrase), q):
                 explained |= pt
                 cand = (len(pt), -order, d["name"], phrase)
                 if best is None or cand[:2] > best[:2]:
@@ -413,7 +473,7 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
             d = g.nodes[f"metric:{name}"]
             res.metrics.append(name)
             res.metric_definitions[name] = {k: d[k] for k in (
-                "label", "expression", "grain", "time_column", "description", "owner")}
+                "label", "expression", "grain", "time_column", "description", "owner", "unit")}
             add_table(d["table"])
             for ref in d["derives_from"]:
                 if not ref.startswith("metric:"):
@@ -429,7 +489,7 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
     lexical_hits: dict[str, int] = {}
     table_words: set[str] = set()
     for node, d in g.nodes(data=True):
-        if d["kind"] != "table":
+        if d["kind"] != "table" or d.get("view"):   # a view is reached through its metrics
             continue
         tt = set(tokens(d["name"])) - TABLE_PREFIXES
         if tt and tt <= metric_words:      # "reseller sales" names a metric, not DimReseller

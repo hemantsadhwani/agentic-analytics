@@ -15,6 +15,17 @@ publish, with ``--no-gate``) three times:
 3. ``FabricatingProvider()``: the model keeps fabricating through the repair; the made-up
    number must never reach the page. Every section must publish it as ``[unverified]``.
 
+A golden file with ``"forecast_store": "fixture"`` also gets the fixture forecast store
+(``forecasting/fixture_store.py``, literal numbers) in the temp dir, passed to the graph, so
+its forecast sections are fetched over the in-process MCP client. Their numbers go through the
+same checks, and each must show its provenance line.
+
+Report skills (ADR-0017) are evaluated the same way: every ``skills/<name>/golden.json`` runs
+that skill folder through the same three providers. A skill golden has no ``spec`` key (the
+folder is the spec), and its ``sample`` may be ``adventureworks``: the downloaded sample at
+``samples/adventureworks.sqlite`` (``python samples/load_adventureworks.py``), opened read-only.
+In the clean runs a skill's own rules (``checks.yaml``) must pass too.
+
 ``--fake`` proves the pipeline and the checker, not a model's prose. Exit 1 on any failure.
 """
 
@@ -33,13 +44,25 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = Path(__file__).resolve().parent / "datasets" / "golden"
+SKILLS_DIR = ROOT / "skills"
+AW_DB = ROOT / "samples" / "adventureworks.sqlite"
 SOURCE_ROW_RE = re.compile(r"^\| `([^`]+)` \| (.+) \|$")
+FORECAST_STORES = ("fixture",)
 
 
-def load_golden(path: Path) -> dict[str, Any]:
+def load_golden(path: Path, skill: Path | None = None) -> dict[str, Any]:
+    """A golden file. For a skill's ``golden.json`` pass its folder: the golden then names the
+    skill instead of a spec file, and may use the AdventureWorks sample."""
     g = json.loads(path.read_text(encoding="utf-8"))
+    if skill is not None:
+        g = {**g, "skill": str(skill), "name": skill.name}
     try:
-        assert isinstance(g["spec"], str) and g["sample"] in ("sales", "ops")
+        if skill is None:
+            assert isinstance(g["spec"], str) and g["sample"] in ("sales", "ops")
+            g["name"] = Path(g["spec"]).stem
+        else:
+            assert "spec" not in g and g["sample"] in ("sales", "ops", "adventureworks")
+        assert g.get("forecast_store") in (None, *FORECAST_STORES)
         for s in g["sections"]:
             assert isinstance(s["id"], str) and isinstance(s["heading"], str)
             assert all(isinstance(p, str) for p in s["required_fact_prefixes"])
@@ -49,9 +72,30 @@ def load_golden(path: Path) -> dict[str, Any]:
 
 
 def build_sample(kind: str, where: Path) -> Path:
+    """The synthetic samples are built fresh; AdventureWorks is the downloaded file, read-only."""
+    if kind == "adventureworks":
+        if not AW_DB.is_file():
+            raise FileNotFoundError(f"missing {AW_DB}: run python samples/load_adventureworks.py")
+        return AW_DB
     from samples import make_ops_db, make_sales_db
     builder = make_sales_db if kind == "sales" else make_ops_db
     return builder.build(where / f"{kind}.sqlite")
+
+
+def build_forecast_store(kind: str | None, where: Path) -> Path | None:
+    """The forecast store a golden asks for, or None. Only the fixture store exists today."""
+    if kind is None:
+        return None
+    from forecasting.fixture_store import build_store
+    return build_store(where / "forecast_store.sqlite")
+
+
+def without_provenance(text: str) -> str:
+    """Section text minus its forecast provenance line (run id, hash, months): that line is
+    drawn by code from the tool's meta, not written by the model, so it is not checked."""
+    from agentic_reporting.render import FORECAST_PREFIX
+    return "\n".join(line for line in text.splitlines()
+                     if not line.startswith(f"_{FORECAST_PREFIX} ")).strip()
 
 
 def parse_report(md: str) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
@@ -60,7 +104,7 @@ def parse_report(md: str) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
     sections: dict[str, str] = {}
     for block in re.split(r"(?m)^## ", body)[1:]:
         heading, _, text = block.partition("\n")
-        sections[heading.strip()] = text.strip()
+        sections[heading.strip()] = without_provenance(text)
     sources: dict[str, dict[str, float]] = {}
     current = None
     for line in rest.splitlines():
@@ -72,20 +116,26 @@ def parse_report(md: str) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
     return sections, sources
 
 
-def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any) -> dict[str, Any]:
+def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any,
+             forecast_store: Path | None = None) -> dict[str, Any]:
     from agentic_reporting.graph import build_graph, config, initial_state
 
     graph = build_graph(provider=provider)
-    thread = f"eval-{Path(golden['spec']).stem}-{type(provider).__name__}"
-    graph.invoke(initial_state(str(ROOT / golden["spec"]), db_path=str(db), out_dir=str(out),
+    thread = f"eval-{golden['name']}-{type(provider).__name__}"
+    spec = "" if golden.get("skill") else str(ROOT / golden["spec"])
+    graph.invoke(initial_state(spec, db_path=str(db), out_dir=str(out),
                                provider=provider.name, no_gate=True, thread=thread,
-                               audit_db=str(out / "audit.sqlite")), config(thread))
+                               state_store=f"sqlite:///{out / 'audit.sqlite'}",
+                               forecast_store=str(forecast_store) if forecast_store else None,
+                               skill=golden.get("skill")),
+                 config(thread))
     return graph.get_state(config(thread)).values
 
 
 def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> list[str]:
     """Failures for a run that must publish with zero unverified numbers."""
-    from agentic_reporting.check import scan
+    from agentic_reporting.check import scan, with_row_count
+    from agentic_reporting.graph import skill_problems_by_section
     from agentic_reporting.providers.fake import FABRICATED
 
     fails: list[str] = []
@@ -94,6 +144,8 @@ def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> li
         return [f"{label}: no published report"]
     md = Path(path).read_text(encoding="utf-8")
     sections, sources = parse_report(md)
+    for sid, problems in skill_problems_by_section(state).items():
+        fails.append(f"{label}: {sid}: skill checks failed: {problems}")
     ids = [s["id"] for s in state["spec"]["sections"]]
     want = [s["id"] for s in golden["sections"]]
     if ids != want:
@@ -107,14 +159,34 @@ def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> li
         if text is None:
             fails.append(f"{label}: section {g['id']!r} ({g['heading']}) missing")
             continue
-        facts = sources.get(g["heading"], {})
-        dates_ok = state["queries"][g["id"]]["dates_ok"]
+        # The row count is a fact the checker allows ("the five models" when five rows came
+        # back) but Sources do not list, so add it here too (with_row_count, as check.py does).
+        q = state["queries"][g["id"]]
+        facts = with_row_count(sources.get(g["heading"], {}), len(q.get("rows", [])))
+        dates_ok = q["dates_ok"]
         stray = [h.token for h in scan(text, facts, dates_ok) if h.fact_key is None]
         if stray:
             fails.append(f"{label}: {g['id']}: numbers not in Sources: {stray}")
         for prefix in g["required_fact_prefixes"]:
             if not any(k.startswith(prefix) for k in facts):
                 fails.append(f"{label}: {g['id']}: Sources cite no {prefix}…] fact")
+    return fails + check_provenance(state, md, label)
+
+
+def check_provenance(state: dict[str, Any], md: str, label: str) -> list[str]:
+    """Every forecast section was fetched and shows its provenance line on the page."""
+    from agentic_reporting.render import forecast_line
+
+    fails: list[str] = []
+    for sec in state["spec"]["sections"]:
+        if not sec.get("source"):
+            continue
+        meta = (state.get("forecast_meta") or {}).get(sec["id"])
+        why = (state.get("fetch_failures") or {}).get(sec["id"])
+        if meta is None or why:
+            fails.append(f"{label}: {sec['id']}: forecast not fetched ({why or 'no meta'})")
+        elif forecast_line(meta) not in md:
+            fails.append(f"{label}: {sec['id']}: no provenance line under the section")
     return fails
 
 
@@ -139,6 +211,17 @@ def check_fabricating(golden: dict[str, Any], state: dict[str, Any], label: str)
     return fails
 
 
+def report_goldens() -> list[tuple[Path, Path | None]]:
+    """Every golden REPORT: ``(file, None)`` for a plain spec, ``(file, skill folder)`` for a
+    skill. The golden folder also holds question sets for the other evals (chat, forecast
+    chat, schema linking, documents); their names all contain ``_questions``, and they are
+    not reports, so they are left out here."""
+    plain = [(p, None) for p in sorted(GOLDEN_DIR.glob("*.json")) if "_questions" not in p.name]
+    skills = [(p, p.parent) for p in sorted(SKILLS_DIR.glob("*/golden.json"))
+              if not p.parent.name.startswith("_")]
+    return [*plain, *skills]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true",
@@ -149,20 +232,23 @@ def main(argv: list[str] | None = None) -> int:
 
     from agentic_reporting.providers.fake import FabricatingProvider, FactsFakeProvider
 
-    # schema_questions_*.json belong to eval/schema_linking_eval.py, not to this gate.
-    goldens = sorted(p for p in GOLDEN_DIR.glob("*.json")
-                     if not p.name.startswith(("schema_questions_", "chat_questions_", "rag_questions_",
-                                                "cypher_questions_")))
+    goldens = report_goldens()
     if not goldens:
         print(f"REPORT-EVAL FAIL: no golden files in {GOLDEN_DIR}")
         return 1
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="report-eval-") as tmp:
         tmpdir = Path(tmp)
-        for gpath in goldens:
-            golden = load_golden(gpath)
-            name = Path(golden["spec"]).stem
-            db = build_sample(golden["sample"], tmpdir / "data")
+        for gpath, skill in goldens:
+            golden = load_golden(gpath, skill)
+            name = golden["name"]
+            try:
+                db = build_sample(golden["sample"], tmpdir / "data")
+            except FileNotFoundError as e:
+                failures.append(f"{name}: {e}")
+                print(f"  FAIL {name:<30} {e}")
+                continue
+            store = build_forecast_store(golden.get("forecast_store"), tmpdir / "forecast")
             runs = [
                 ("facts", FactsFakeProvider(), check_clean),
                 ("fabricate-once", FabricatingProvider(repairable=True), check_clean),
@@ -170,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
             for tag, provider, checker in runs:
                 label = f"{name}/{tag}"
-                state = run_once(golden, db, tmpdir / tag, provider)
+                state = run_once(golden, db, tmpdir / tag, provider, store)
                 fails = checker(golden, state, label)
                 failures += fails
                 print(f"  {'ok  ' if not fails else 'FAIL'} {label:<30} "

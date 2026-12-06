@@ -1,11 +1,80 @@
-# ADR-0007: Why the assistant needs a knowledge graph, and the ontology layer on top
+# 7. Why does the assistant need a map of business words?
+
+**In one line:** One shared model of products, places and metrics links words, data and documents.
+
+## The problem
+Users ask in their own words, not in column names.
+"MTB-200" and "Mountain-200" can be one product.
+"Bikes in Europe" must add up products and countries the right way.
+A model that guesses these gives wrong answers that nobody notices.
+
+## What we chose
+
+```mermaid
+flowchart LR
+    A[Agreed word lists in reviewed files] --> B[Generated standard files]
+    B --> C[Shape rules checked in every test run]
+    B --> D[Graph roll-ups equal the SQL answers]
+    B --> E[Same graph in a graph database]
+    E --> F["Model writes graph queries, a guard checks them"]
+```
+
+- Names, hierarchies and metrics come from the database's own master data, not a model.
+- The standard files are generated from the YAML specs. There is one place to edit.
+- Each shape rule has a test that breaks it on purpose, to prove the rule fires.
+- Every graph roll-up must equal the SQL answer.
+- The chatbot does not use these graphs yet.
+
+## Why not another way
+| Other way | Why we did not pick it |
+|---|---|
+| Vectors only (text that sounds similar) | They cannot know Road-150 belongs to Road Bikes |
+| Let a model pull entities out of text | The entities already exist as exact data |
+| Load sales numbers into the graph | The database keeps the numbers; the graph keeps the map |
+
+## What it cannot do yet
+- The chatbot and document search do not query either graph yet.
+- No version history of the vocabulary. Answers do not cite the concepts they used.
+- Resellers are keyed by name, and two names belong to two shops each.
+
+## Try it
+```
+python -m agentic_reporting.ontology --db samples/adventureworks.sqlite
+pytest -q tests/test_ontology.py
+```
+
+## In short
+> "The ontology is generated from reviewed YAML, never hand-written, and every SPARQL roll-up
+> must equal the SQL answer. In Neo4j, Gemma with DeepSeek as fallback answered 24 of 24
+> graph questions. The guard refused every bad query instead of answering wrong."
+
+## New words
+| Word | Meaning |
+|---|---|
+| ontology | The kinds of things and how they relate: Product belongs to Category |
+| knowledge graph | The real things as boxes and links: this product, this region |
+| hierarchy, roll-up | Levels like product, subcategory, category; adding up level by level |
+| master data | The reference lists in the database: products, territories |
+| YAML spec | A plain text file of settings, reviewed in git |
+| OWL, SKOS, SHACL | Web standards for classes, word lists, and shape rules |
+| SPARQL | The query language for these standard graphs |
+| graph database (Neo4j) | A database server made of boxes and links |
+| Cypher | Neo4j's query language |
+| vectors | Number lists that place similar texts close together |
+| guard | Code that refuses a query that breaks a rule |
+| DeepSeek | A larger model we use as a fallback |
+
+<details>
+<summary>Exact rules and numbers (open when you need them)</summary>
 
 **Status:** problem accepted · 2026-11-17. Ontology layer: OWL, SKOS, SHACL and SPARQL **built and tested**
 2026-11-19 (offline, generated from the specs). Graph database: Neo4j 5 with Cypher and a governed
 text-to-Cypher path **built and tested** 2026-11-19 (local Neo4j 5.26 Community; CI service container).
 The chatbot and RAG do **not** query either graph yet; Amazon Neptune is not tried.
 
-## Problem
+**Original title:** ADR-0007: Why the assistant needs a knowledge graph, and the ontology layer on top
+
+### Problem
 
 A sales-analytics assistant: sales directors and area teams ask in their own words. Numbers live in
 a warehouse (AdventureWorks DW here); explanations live in documents. Business words do not match
@@ -37,7 +106,7 @@ retrieval, link documents to rows, and explain every answer.
 recall@k holds on entity questions; every answer shows the concepts it used; the ontology passes
 validation in CI.
 
-## What is built (problems 1, 2, 4, 5)
+### What is built (problems 1, 2, 4, 5)
 
 | Need | Built in | Evidence |
 |---|---|---|
@@ -53,7 +122,7 @@ Entities come from the warehouse's master data, not from LLM extraction: that da
 and is exact. Category words are deliberately not used as filters (measured 16 Nov, see
 `doc_index.py`).
 
-## Decision: an ontology layer over the existing graph
+### Decision: an ontology layer over the existing graph
 
 Problem 6, and interoperability with other teams' data, need the graph expressed in standards.
 Each step is built, tested and measured against the success measures above before any claim of it
@@ -76,13 +145,13 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
 `owl:versionInfo` and a CI drift check); answers that cite the concepts they used; OWL reasoning
 (validation is SHACL; no reasoner runs).
 
-## Not doing (now)
+### Not doing (now)
 
 - LLM entity and relation extraction from text (GraphRAG): the entities exist as data. Revisit when
   a source holds relations that exist only in text (for example, a report archive).
 - Loading fact rows into the graph: the warehouse keeps the numbers; the graph keeps the map.
 
-## Consequences
+### Consequences
 
 - One vocabulary serves SQL filters, document filters and explanations.
 - The YAML specs stay the source of truth; the RDF is generated from them, so there is one place to
@@ -90,7 +159,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
 - A graph database adds infrastructure; it is justified only by traversals the in-memory graph
   cannot serve, so the networkx path stays.
 
-## Build note, 19 Nov 2026
+### Build note, 19 Nov 2026
 
 - `python -m agentic_reporting.ontology` writes the three `.ttl` files from the specs. `--check`
   fails when they are stale. `--db samples/adventureworks.sqlite` also builds the instance graph
@@ -107,7 +176,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
 - Found: the value graph's `belongs_to` edges follow every foreign key, so they also link colours
   and business types to subcategories and states. The ontology uses only the declared hierarchy.
 
-## Build note, 19 Nov 2026: step 5, Neo4j and Cypher
+### Build note, 19 Nov 2026: step 5, Neo4j and Cypher
 
 - Neo4j 5.26.33 Community (Windows zip) on Eclipse Temurin JDK 21.0.13, localhost only (bolt 7687,
   http 7474), auth on. The connection comes only from `NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD`;
@@ -148,3 +217,5 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
   types. A question that combines place and type then joins attributes of two resellers: the
   graph says Sports Products Store is a Southwest warehouse; SQL says no. The RDF graph has the
   same gap. The tests pin it; the fix is to key resellers by `ResellerKey` in the spec.
+
+</details>

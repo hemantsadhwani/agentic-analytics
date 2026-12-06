@@ -1,0 +1,503 @@
+"""The signed-in web API: your own chat, your memory, and the report gate (ADR-0025).
+
+    POST /api/me/ask                      {"message", "thread"?}   -> your turn, with "Read as"
+    GET  /api/me/threads                  -> your threads, newest first
+    GET  /api/me/threads/{id}             -> one of YOUR threads, turn by turn
+    GET  /api/me/memory                   -> what is remembered for you
+    POST /api/reports/run                 {"skill"}                -> 202: a run is queued
+    GET  /api/reports                     -> recent report runs (shared by the team)
+    GET  /api/reports/{thread}            -> one run: status, checks, its page
+    POST /api/reports/{thread}/decision   {"decision", "note"?, "edits"?} -> approve or reject
+
+``edits`` (optional, ADR-0027) is ``{section id: {"text", "reason"}}``, checked by
+``approval.decide``. The page has no editor yet; the 4 KB body cap fits one or two sections.
+
+**Who you are comes only from the token.** API Gateway's JWT authorizer checks the token
+(signature, issuer, audience, expiry) before this code runs, and puts its claims in
+``requestContext.authorizer.jwt.claims``. ``identity.user_from_claims`` turns them into a
+``User``. Nothing in the body or in a header the browser sets can change who you are: a
+``"user"`` field in the body is never read.
+
+**Below this file nothing is new.** A chat turn is ``session.ask_as`` (ADR-0021, 0022), a
+decision is ``approval.decide`` (ADR-0024). This file only checks input, picks the user from
+the token and turns exceptions into HTTP codes.
+
+**Why report runs go to a second Lambda.** A report run makes about 7 model calls and takes
+20 to 60 s. API Gateway gives up on a request after 30 s. So ``POST /api/reports/run`` only
+writes a "queued" row and invokes the report Lambda *asynchronously* (``InvocationType=
+Event``: AWS queues the call and answers at once). The report Lambda (``report_worker``)
+runs the graph to the gate, saves the pause in the DynamoDB checkpointer and writes the
+preview page. The page polls ``GET /api/reports/{thread}``. A decision makes no model call
+(render and publish only), so it runs here, inside the 30 s.
+
+Records:
+
+* report run rows: owner ``org``, kind ``report_run``, key = thread. The DynamoDB
+  checkpointer cannot list threads (ADR-0024), so this row is how the page finds runs.
+* daily counters: kind ``report_runs``, one per user and one for ``org`` (the caps).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import time
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from agentic_reporting.demo_api import MAX_QUESTION, log, origin_refused, public
+from agentic_reporting.identity import ORG, NotSignedIn, User, is_google, owner_of, user_from_claims
+from agentic_reporting.names import bearer_token, userinfo_from_env, with_first_name
+
+ROOT = Path(__file__).resolve().parent.parent
+RUN_KIND = "report_run"          # one row per report run started on the web (owner org)
+COUNT_KIND = "report_runs"       # daily counters for the report caps
+MAX_BODY = 4096
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")       # a thread id: one safe file-name segment
+_THREAD = re.compile(r"^/api/me/threads/([^/]+)$")
+_REPORT = re.compile(r"^/api/reports/([^/]+)$")
+_DECISION = re.compile(r"^/api/reports/([^/]+)/decision$")
+OPEN = ("queued", "running")      # a run the report Lambda may still work on
+
+
+def is_web_path(path: str) -> bool:
+    """True for the signed-in routes. Checked BEFORE the public routes, because
+    ``/api/me/ask`` also ends in ``/ask``."""
+    return path.startswith("/api/me/") or path == "/api/reports" or path.startswith("/api/reports/")
+
+
+def respond(code: int, body: dict[str, Any] | list[Any]) -> dict[str, Any]:
+    return {"statusCode": code, "headers": {"content-type": "application/json",
+                                            "cache-control": "no-store"},
+            "body": json.dumps(body, default=str)}
+
+
+def claims_of(event: dict[str, Any]) -> dict[str, Any] | None:
+    """The verified claims API Gateway passed in, or None.
+
+    Defence in depth: if ``AUTH_ISSUER`` / ``AUTH_CLIENT_ID`` are set, the claims must name
+    that issuer and app client. Then a route wired to the wrong authorizer still fails closed.
+    """
+    claims = (((event.get("requestContext") or {}).get("authorizer") or {}).get("jwt") or {}).get("claims")
+    if not isinstance(claims, dict):
+        return None
+    issuer, client = os.environ.get("AUTH_ISSUER"), os.environ.get("AUTH_CLIENT_ID")
+    if issuer and claims.get("iss") != issuer:
+        return None
+    if client and claims.get("client_id") != client:
+        return None
+    return claims
+
+
+def _now_iso(t: float) -> str:
+    return datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds")
+
+
+def lambda_invoker(function: str) -> Callable[[dict[str, Any]], None]:
+    """Start ``function`` asynchronously with ``payload``; AWS answers 202 at once."""
+    import boto3
+    client = boto3.client("lambda")
+
+    def invoke(payload: dict[str, Any]) -> None:
+        r = client.invoke(FunctionName=function, InvocationType="Event",
+                          Payload=json.dumps(payload).encode("utf-8"))
+        if r.get("StatusCode") != 202:
+            raise RuntimeError(f"report Lambda answered {r.get('StatusCode')}")
+    return invoke
+
+
+class Web:
+    """What the signed-in routes need, built once per cold start (``web_from_env``).
+
+    ``checkpointer`` holds paused report runs (DynamoDB in the cloud). ``blobs`` holds the
+    preview pages and published reports. ``invoke`` starts the report Lambda. ``limiter`` is
+    the per-minute question limit. On AWS it is ``RATE_LIMIT=dynamodb://<state table>``, so
+    every Lambda copy shares one count (ADR-0020). Not given: in memory, each copy counts on
+    its own (enough for tests and dev on one machine).
+    """
+
+    def __init__(self, store: Any, checkpointer: Any, blobs: Any, invoke: Callable[[dict], None],
+                 *, blob_url: str | None = None, store_url: str | None = None,
+                 limiter: Any = None, skills_root: Path = ROOT / "skills",
+                 runs_per_user: int = 3, runs_per_day: int = 20, enabled: bool = True,
+                 clock: Callable[[], float] = time.time, userinfo: Any = None) -> None:
+        from agentic_reporting.ratelimit import MemoryRateLimiter
+        self.store, self.checkpointer, self.blobs, self.invoke = store, checkpointer, blobs, invoke
+        self.userinfo = userinfo         # Cognito's userInfo, for a Google user's first name (names.py)
+        self.blob_url, self.store_url = blob_url, store_url
+        self.limiter = limiter or MemoryRateLimiter()
+        self.skills_root = Path(skills_root)
+        self.runs_per_user, self.runs_per_day = runs_per_user, runs_per_day
+        self.enabled = enabled           # the kill switch (DEMO_ENABLED) stops report runs too
+        self.clock = clock
+        self._graph: Any = None
+        self._deps: Any = None
+
+    # --- shared helpers ---------------------------------------------------------------------
+    def graph(self) -> Any:
+        """The report graph for decisions: no provider (a decision makes no model call)."""
+        if self._graph is None:
+            from agentic_reporting.graph import build_graph
+            self._graph = build_graph(self.checkpointer, store=self.store, blobs=self.blobs)
+        return self._graph
+
+    def skills(self) -> list[str]:
+        from agentic_reporting.skills import skill_folders
+        return [p.name for p in skill_folders(self.skills_root)]
+
+    def deps(self, app: Any) -> Any:
+        """``session.Deps`` from the chat app: the same database, models and documents as the
+        public page, plus this user's state store and limiter. ``embedder=None``: the "you
+        asked before" hint is off in the cloud (it would add a model call per question)."""
+        from agentic_reporting.session import Deps
+        if self._deps is None:
+            self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter,
+                              documents=app.docs, clock=self.clock)
+        self._deps.forecasts = app.current_forecasts()    # the store may have changed
+        return self._deps
+
+    # --- chat ---------------------------------------------------------------------------------
+    def ask(self, user: User, body: dict[str, Any], app: Any) -> tuple[int, dict[str, Any]]:
+        if not app.enabled:
+            return 503, {"error": "paused", "message": "The demo is paused by its owner."}
+        msg = body.get("message")
+        if not isinstance(msg, str) or not msg.strip():
+            return 400, {"error": "bad_request", "message": "Type a question."}
+        msg = " ".join(msg.split())
+        if len(msg) > MAX_QUESTION or _CONTROL.search(msg):
+            return 400, {"error": "bad_request",
+                         "message": f"Keep the question under {MAX_QUESTION} characters."}
+        thread = body.get("thread")
+        if thread is not None and (not isinstance(thread, str) or not 1 <= len(thread) <= 64):
+            return 400, {"error": "bad_request", "message": "Bad thread id."}
+        from agentic_reporting.session import ask_as
+        t0 = time.perf_counter()
+        t = ask_as(user, msg, self.deps(app), thread=thread)
+        log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
+             "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
+             "latency_ms": int((time.perf_counter() - t0) * 1000)})
+        return 200, {"thread": t.thread, "turn": t.turn, "message": msg,
+                     "standalone": t.standalone,
+                     "read_as": t.standalone if t.standalone != msg else None,
+                     "rewrites": t.rewrites, "answer": public(t.answer)}
+
+    def threads(self, user: User) -> tuple[int, dict[str, Any]]:
+        from agentic_reporting.session import threads
+        return 200, {"threads": [{"id": k, "title": b.get("title"), "turns": b.get("turns"),
+                                  "updated_at": b.get("updated_at")}
+                                 for k, b in threads(self.store, owner_of(user))]}
+
+    def thread(self, user: User, thread: str) -> tuple[int, dict[str, Any]]:
+        """One of the caller's threads. Someone else's id and a made-up id get the SAME 404,
+        so nobody can find out which thread ids exist."""
+        from agentic_reporting.session import get_thread, turn_key
+        owner = owner_of(user)
+        body = get_thread(self.store, owner, thread)
+        if body is None:
+            return 404, {"error": "not_found", "message": "No such thread among your threads."}
+        turns = []
+        for n in range(1, int(body.get("turns", 0)) + 1):
+            tb = self.store.get(owner, "turn", turn_key(thread, n)) or {}
+            turns.append({k: tb.get(k) for k in ("at", "message", "standalone", "status", "route",
+                                                 "text", "rewrites", "options")})
+        return 200, {"id": thread, "title": body.get("title"), "turns": turns}
+
+    def memory(self, user: User) -> tuple[int, dict[str, Any]]:
+        from agentic_reporting import memory, preferences
+        from agentic_reporting.session import remembered
+        owner = owner_of(user)
+        return 200, {"text": remembered(self.store, owner),
+                     "terms": [{"id": f"term:{k}", "phrase": b.get("phrase"),
+                                "target": b.get("target"), "label": b.get("label")}
+                               for k, b in memory.terms(self.store, owner)],
+                     "default_scope": preferences.scope(self.store, owner)}
+
+    # --- reports ------------------------------------------------------------------------------
+    def _count(self, owner: str, cap: int, now: float) -> bool:
+        """Count one run for ``owner`` today; False if today's cap is already reached."""
+        day = _now_iso(now)[:10]
+        midnight = (math.floor(now / 86400) + 1) * 86400
+        return self.store.add(owner, COUNT_KIND, day, {"runs": 1}, limits={"runs": cap},
+                              expires_at=int(midnight + 2 * 86400)) is not None
+
+    def run(self, user: User, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Queue a report run. Any signed-in user may start one (ADR-0025): starting costs a
+        few model calls and publishes nothing; only an approver can publish."""
+        if not self.enabled:
+            return 503, {"error": "paused", "message": "The demo is paused by its owner."}
+        skill = body.get("skill")
+        allowed = self.skills()
+        if skill not in allowed:
+            return 400, {"error": "bad_request", "message": f"Pick a report: {', '.join(allowed)}."}
+        now = self.clock()
+        if not self._count(owner_of(user), self.runs_per_user, now):
+            return 429, {"error": "limit", "message": f"You have started {self.runs_per_user} "
+                         "report runs today, the most allowed. It resets at 00:00 UTC."}
+        if not self._count(ORG, self.runs_per_day, now):
+            return 429, {"error": "limit", "message": f"The team has started {self.runs_per_day} "
+                         "report runs today, the most allowed. It resets at 00:00 UTC."}
+        stamp = datetime.fromtimestamp(now, UTC).strftime("%Y%m%dT%H%M%SZ")
+        thread = f"{skill}-{stamp}-{uuid.uuid4().hex[:6]}"
+        row = {"thread": thread, "skill": skill, "started_by": user.user_id,
+               "started_by_name": user.name, "started_at": _now_iso(now), "status": "queued"}
+        self.store.put(ORG, RUN_KIND, thread, row, create_only=True)
+        try:
+            self.invoke({"thread": thread})        # the worker reads everything else from the row
+        except Exception as e:  # noqa: BLE001  say it failed; never leave a run "queued" forever
+            row.update(status="failed", error=f"could not start: {type(e).__name__}")
+            self.store.put(ORG, RUN_KIND, thread, row)
+            return 502, {"error": "not_started", "message": "The report could not be started.",
+                         "run": row}
+        log({"event": "report_queued", "thread": thread, "skill": skill, "user": user.user_id})
+        return 202, row
+
+    def _fresh(self, row: dict[str, Any]) -> dict[str, Any]:
+        """A paused row may have been decided elsewhere (the command line): the audit says."""
+        if row.get("status") == "paused":
+            from agentic_reporting import audit
+            done = audit.find(self.store, row["thread"])
+            if done:
+                row = {**row, "status": done["decision"], "decided_by": done["decided_by"]}
+        return row
+
+    def reports(self, user: User) -> tuple[int, dict[str, Any]]:
+        items = [b for _, b in self.store.query(ORG, RUN_KIND, limit=200)]
+        items.sort(key=lambda b: b.get("started_at", ""), reverse=True)
+        rows = [self._fresh(b) for b in items[:50]]
+        for r in rows:
+            r["mine"] = r.get("started_by") == user.user_id
+        return 200, {"reports": rows, "skills": self.skills(),
+                     "you": {"user_id": user.user_id, "name": user.name, "roles": sorted(user.roles)}}
+
+    def report(self, user: User, thread: str) -> tuple[int, dict[str, Any]]:
+        """One run, with its page: the published report if there is one, else the preview."""
+        row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
+        if row is None:
+            return 404, {"error": "not_found", "message": "No such report run."}
+        row = self._fresh(row)
+        key = row.get("report") or row.get("preview")
+        page = self.blobs.get(key) if key else None
+        return 200, {**row, "mine": row.get("started_by") == user.user_id,
+                     "html": page.decode("utf-8") if page else None}
+
+    def decision(self, user: User, thread: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """``approval.decide`` with the user from the token. Every check is in there."""
+        from agentic_reporting.approval import NotAllowed, NotPaused, decide
+        from agentic_reporting.graph import report_key
+        what, note, edits = body.get("decision"), body.get("note", ""), body.get("edits")
+        if what not in ("approve", "reject") or not isinstance(note, str):
+            return 400, {"error": "bad_request", "message": "Send decision approve or reject."}
+        if edits is not None and not isinstance(edits, dict):
+            return 400, {"error": "bad_request", "message": "edits must be {section: {text, reason}}."}
+        row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
+        if row is None:
+            return 404, {"error": "not_found", "message": "No such report run."}
+        try:
+            state = decide(self.graph(), thread, user, what, note, edits=edits)
+        except NotAllowed as e:
+            log({"event": "report_refused", "thread": thread, "user": user.user_id})
+            return 403, {"error": "forbidden", "message": f"{e}. Nothing was published or recorded."}
+        except NotPaused as e:
+            return 409, {"error": "not_paused", "message": str(e)}
+        except ValueError as e:          # a bad edit (ADR-0027); nothing was resumed
+            return 400, {"error": "bad_request", "message": f"{e}. Nothing was published."}
+        row.update(status=state.get("approval"), decided_by=user.user_id,
+                   decided_by_name=user.name, decided_at=state.get("decided_at"))
+        if state.get("published_path"):
+            row["report"] = f"{report_key(state)}.html"
+        self.store.put(ORG, RUN_KIND, thread, row)
+        log({"event": "report_decided", "thread": thread, "user": user.user_id,
+             "decision": row["status"]})
+        return 200, row
+
+
+# --- the report Lambda -----------------------------------------------------------------------
+
+def _summary(state: dict[str, Any]) -> dict[str, Any]:
+    """What the approver sees next to the preview: the checker's counts and the cost."""
+    from agentic_reporting.graph import unsupported_by_section
+    from agentic_reporting.render import render
+    _, unverified, checked = render(state)
+    budget = state.get("budget") or {}
+    return {"sections": len(state.get("spec", {}).get("sections", [])),
+            "numbers_checked": checked, "unverified": len(unverified),
+            "unsupported": unsupported_by_section(state),
+            "not_drafted": state.get("draft_failures") or {},
+            "llm_calls": budget.get("llm_calls"), "usd": budget.get("spent_usd"),
+            "model": state.get("model_label")}
+
+
+def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
+               forecast_store: str | None = None) -> dict[str, Any]:
+    """Run one queued report to the gate. Called by the report Lambda (or a test).
+
+    The row written by ``Web.run`` says which skill and who started it; the event carries
+    only the thread id, so the worker never trusts a caller for "who". If the thread already
+    has a checkpoint (AWS retried after a timeout), it continues from the last saved step.
+    """
+    from agentic_reporting.approval import is_paused
+    from agentic_reporting.graph import build_graph, config, initial_state, preview_key, write_preview
+    row = web.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
+    if row is None or row.get("status") not in OPEN:
+        log({"event": "report_skipped", "thread": thread, "status": (row or {}).get("status")})
+        return row or {"thread": thread, "status": "unknown"}
+    name = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    why = ("paused by its owner (kill switch)" if not web.enabled else
+           "no real model is configured (LLM_PROVIDER)" if provider is None and name in ("", "fake")
+           else None)                     # the cloud never drafts with the fake model
+    if why:
+        row.update(status="failed", error=why)
+        web.store.put(ORG, RUN_KIND, thread, row)
+        return row
+    row["status"] = "running"
+    web.store.put(ORG, RUN_KIND, thread, row)
+    graph = build_graph(web.checkpointer, provider=provider, store=web.store, blobs=web.blobs)
+    cfg = config(thread)
+    try:
+        snap = graph.get_state(cfg)
+        if not is_paused(snap):            # a retry may find the run already at the gate
+            payload = None if snap.values else initial_state(
+                skill=str(web.skills_root / row["skill"]), db_path=str(db),
+                provider=getattr(provider, "name", None) or name, thread=thread,
+                started_by=row["started_by"], blob_store=web.blob_url, state_store=web.store_url,
+                forecast_store=forecast_store,
+                max_llm_calls=int(os.environ.get("REPORT_MAX_LLM_CALLS", "20")),
+                max_usd=float(os.environ.get("REPORT_MAX_USD", "0.05")))
+            for _ in graph.stream(payload, cfg, stream_mode="updates", durability="sync"):
+                pass
+            snap = graph.get_state(cfg)
+        if is_paused(snap):
+            write_preview(snap.values, web.blobs)
+            row.update(status="paused", preview=preview_key(thread), summary=_summary(snap.values))
+        else:
+            row.update(status="stopped", error=snap.values.get("stop_reason") or "did not reach the gate")
+    except Exception as e:  # noqa: BLE001  record the failure on the row the page reads
+        row.update(status="failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+    web.store.put(ORG, RUN_KIND, thread, row)
+    log({"event": "report_run", "thread": thread, "status": row["status"],
+         "summary": row.get("summary"), "error": row.get("error")})
+    return row
+
+
+# --- Lambda wiring -------------------------------------------------------------------------------
+
+_WEB: Web | None = None
+
+
+def web_from_env() -> Web | None:
+    """The cloud ``Web``: DynamoDB state, checkpoints and rate limit, S3 pages. None if not set up.
+
+    ``RATE_LIMIT`` (Terraform sets ``dynamodb://<state table>``) picks the shared limiter;
+    unset, the limit is counted in memory.
+    """
+    e = os.environ
+    if not (e.get("STATE_TABLE") and e.get("CHECKPOINT_TABLE") and e.get("BLOB_STORE")):
+        return None
+    from agentic_reporting.blobs import open_blobs
+    from agentic_reporting.checkpoint import checkpointer_for
+    from agentic_reporting.ratelimit import open_limiter
+    from agentic_reporting.store.dynamodb import DynamoStore
+    function = e.get("REPORT_FUNCTION", "")
+    return Web(DynamoStore(e["STATE_TABLE"]), checkpointer_for(f"dynamodb://{e['CHECKPOINT_TABLE']}"),
+               open_blobs(e["BLOB_STORE"]),
+               lambda_invoker(function) if function else _no_worker,
+               blob_url=e["BLOB_STORE"], store_url=f"dynamodb://{e['STATE_TABLE']}",
+               limiter=open_limiter(),          # $RATE_LIMIT, else in memory
+               runs_per_user=int(e.get("REPORT_RUNS_PER_USER", "3")),
+               runs_per_day=int(e.get("REPORT_RUNS_PER_DAY", "20")),
+               enabled=e.get("DEMO_ENABLED", "false").lower() == "true",
+               userinfo=userinfo_from_env())   # None unless Google sign-in is on
+
+
+def _no_worker(payload: dict[str, Any]) -> None:
+    raise RuntimeError("REPORT_FUNCTION is not set")
+
+
+def _web() -> Web | None:
+    global _WEB
+    if _WEB is None:
+        _WEB = web_from_env()
+    return _WEB
+
+
+def _body(event: dict[str, Any]) -> dict[str, Any] | None:
+    """The JSON body as a dict; {} if empty; None if too large or not JSON."""
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        import base64
+        raw = base64.b64decode(raw).decode("utf-8", "replace")
+    if len(raw) > MAX_BODY:
+        return None
+    try:
+        parsed = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def handle(event: dict[str, Any], get_app: Callable[[], Any], web: Web | None = None) -> dict[str, Any]:
+    """One signed-in request: the CloudFront secret, the token's user, then one route."""
+    if (refused := origin_refused(event)) is not None:
+        return refused
+    claims = claims_of(event)
+    try:
+        user = user_from_claims(claims)
+    except NotSignedIn as e:
+        return respond(401, {"error": "not_signed_in", "message": f"Please sign in ({e})."})
+    web = web or _web()
+    if web is None:
+        return respond(503, {"error": "not_set_up", "message": "Sign-in is not set up here."})
+    if is_google(claims):               # a first name, never the e-mail (names.py, ADR-0028)
+        user = with_first_name(user, web.store, bearer_token(event), web.userinfo, now=web.clock())
+    method = ((event.get("requestContext") or {}).get("http") or {}).get("method", "GET")
+    path = event.get("rawPath", "")
+    body: dict[str, Any] | None = {}
+    if method == "POST":
+        body = _body(event)
+        if body is None:
+            return respond(400, {"error": "bad_request", "message": "Send a small JSON object."})
+    if method == "POST" and path == "/api/me/ask":
+        code, out = web.ask(user, body, get_app())
+        from agentic_reporting import tracing
+        tracing.flush()
+    elif method == "GET" and path == "/api/me/threads":
+        code, out = web.threads(user)
+    elif method == "GET" and (m := _THREAD.match(path)):
+        code, out = web.thread(user, m.group(1))
+    elif method == "GET" and path == "/api/me/memory":
+        code, out = web.memory(user)
+    elif method == "POST" and path == "/api/reports/run":
+        code, out = web.run(user, body)
+    elif method == "GET" and path == "/api/reports":
+        code, out = web.reports(user)
+    elif method == "GET" and (m := _REPORT.match(path)):
+        code, out = web.report(user, m.group(1))
+    elif method == "POST" and (m := _DECISION.match(path)):
+        code, out = web.decision(user, m.group(1), body)
+    else:
+        code, out = 404, {"error": "not_found"}
+    return respond(code, out)
+
+
+def report_worker(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    """Handler of the report Lambda (``aref-dev-report``), invoked asynchronously."""
+    from agentic_reporting import tracing
+    from agentic_reporting.cloud_api import store_from_env
+    from agentic_reporting.demo_api import lambda_setup
+    thread = event.get("thread") if isinstance(event, dict) else None
+    web = _web()
+    if not isinstance(thread, str) or web is None:
+        log({"event": "report_run", "status": "bad_event"})
+        return {"ok": False}
+    db = lambda_setup()[0]                 # the warehouse, copied to /tmp
+    cache = store_from_env()               # the forecast store from S3, for forecast sections
+    path = cache.current() if cache is not None else None
+    row = run_report(thread, web, db=db, forecast_store=str(path) if path else None)
+    tracing.flush()
+    return {"thread": thread, "status": row.get("status")}

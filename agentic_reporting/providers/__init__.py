@@ -5,7 +5,7 @@
     resp = provider.complete(system=..., messages=[...], max_tokens=512, schema=MyModel)
     resp.parsed      # a validated MyModel instance, or the call raised
 
-Same interface and env names as the author's yantra-research-lab ``llm_gateway`` (ADR-0004):
+One gateway, several providers (ADR-0004):
 Anthropic direct, Claude on AWS Bedrock, or a local Ollama model, chosen by one env var.
 Every structured reply is validated against a Pydantic schema before a caller sees it.
 SDKs are imported lazily inside the provider that needs them.
