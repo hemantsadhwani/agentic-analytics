@@ -267,7 +267,7 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `infra/` | Terraform for AWS, the web page, the zip and image builders, the smoke test |
 | `docs/` | The guide, the decision pages, the runbook, diagrams (draw.io) |
 | `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
-| `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026); not the dev stack |
+| `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026, destroyed on 6 Dec 2026); kept as history, not the dev stack |
 
 Other built parts that are not on the main path: tracing with Langfuse (optional, off unless
 keys are set; [ADR-0009](docs/adr/0009-tracing-with-langfuse.md)); the same business graph in

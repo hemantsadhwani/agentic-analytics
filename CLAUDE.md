@@ -40,9 +40,8 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        (NOT a CI gate; results committed in eval/results/)
 tests/                 pytest, offline only (fake providers, socket-patched private mode)
 deploy/k8s/            CronJob (runs to the gate) + approver pod + PVC, kustomize
-demo/site/ + infra/demo/   the OLD public demo (16 Nov 2026), RETIRED 6 Dec: demo_enabled=false, and its page
-                       (https://dz5iavwk61oau.cloudfront.net) redirects to prod. Local state infra/demo/terraform.tfstate.
-                       `terraform destroy` it once every job-site profile carries the prod link.
+demo/site/ + infra/demo/   the OLD public demo (16 Nov 2026), DESTROYED 6 Dec 2026 (all 23 resources; its URL
+                       https://dz5iavwk61oau.cloudfront.net is dead). Code kept as history only; never apply it again.
 docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the graph holds the map, the warehouse holds the rows;
                        0006 = the chatbot: understand in code, ask when unsure, show the work; 0007 = why a knowledge
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
