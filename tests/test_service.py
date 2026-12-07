@@ -37,7 +37,15 @@ pytest.importorskip("moto")
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from session_helpers import Q_CANADA  # noqa: E402
-from test_web_api import ASHA_SUB, ISSUER, RAVI_SUB, StubInvoker, aws, chat_app, make_web  # noqa: E402,F401  # noqa: E402,F401  (pytest fixtures)
+from test_web_api import (  # noqa: E402,F401  (pytest fixtures)
+    ASHA_SUB,
+    ISSUER,
+    RAVI_SUB,
+    StubInvoker,
+    aws,
+    chat_app,
+    make_web,
+)
 
 from agentic_reporting import demo_api, service  # noqa: E402
 from agentic_reporting.tokens import TokenVerifier, bearer  # noqa: E402
