@@ -17,7 +17,6 @@ import pytest
 
 from agentic_reporting import graph_chat
 from agentic_reporting.graph_chat import answer_text, class_words, is_graph_question
-from agentic_reporting.graphdb import GraphError
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "eval" / "datasets" / "golden"
@@ -128,6 +127,8 @@ def test_refused_by_both_is_refused_and_never_run(aw_idx) -> None:
 
 
 def test_a_server_error_is_a_refusal_not_a_crash(aw_idx) -> None:
+    from agentic_reporting.graphdb import GraphError
+
     stub = StubGraph([], [], fail=GraphError("UnprocessableException: out of memory"))
     a = graph_chat.graph_answer(Q, aw_idx, graph_chat.Graph(stub, _fake_writer()), AW)
     assert a.status == "refused"
@@ -161,6 +162,7 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
 
 
 def test_the_cloud_app_builds_the_graph_route_from_the_environment(monkeypatch) -> None:
+    pytest.importorskip("rdflib")          # graphdb builds its schema from the ontology
     from agentic_reporting.cloud_api import CloudApp
     from agentic_reporting.graphdb import NeptuneBackend
 
