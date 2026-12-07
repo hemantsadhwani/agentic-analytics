@@ -34,9 +34,12 @@ flowchart LR
 | Fargate only, always on | Pays for idle hours; the public site has spiky, low traffic |
 | Stream tokens as the model writes | A wrong number would reach the reader before the checker saw it |
 
+## Where it runs
+Dev's `/api` runs the image since 7 Dec 2026 (`b2e180c`); prod's since the same day, when `release-b2e180c`
+was promoted (ADR-0026): the same digest, never rebuilt ([evidence](../evidence/service_on_ecs.md)).
+
 ## What it cannot do yet
 - On Fargate the tasks sit in public subnets with a public IP, to avoid a NAT gateway for an evidence run. Production uses private subnets and VPC endpoints.
-- Prod moves to the image only when a person promotes a release that carries it (ADR-0026). Dev runs it since 7 Dec 2026.
 
 ## Try it
 ```

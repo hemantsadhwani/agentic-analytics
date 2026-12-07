@@ -83,3 +83,17 @@ zip function) and moved the API Gateway integration to it. The zip function is k
 
 Prod gets this image only through "Promote to prod" (ADR-0026): promote resolves the release tag
 in `aref-dev-service`, checks the digest equals `release.json`, and prod's function runs that digest.
+
+## Live on prod: the same image, promoted (7 Dec 2026)
+
+`release-b2e180c` was promoted by Hemant (run `47769498017`, typed `promote`, required reviewer).
+The plan added prod's service function and its permission; nothing was destroyed.
+
+| Check | Result |
+|---|---|
+| API Gateway integration, prod | `function:aref-prod-service` (moved two minutes into the run) |
+| Image prod runs | `aref-dev-service@sha256:54901b52acb5…`: the digest dev ran and `release.json` names, pulled from dev's repository; nothing rebuilt |
+| Smoke test, prod, `--expect-service` | 4 of 4: company total (SQL, 1.8 s), two periods (SQL, 1.8 s), forecast for Bikes in Germany (MCP tool, 2.9 s), knowledge graph (Neptune, 2.2 s); $0.00066 for all four |
+| Run | green in 3 min 30 s |
+
+The zip function `aref-prod-chat` is kept, as in dev.
