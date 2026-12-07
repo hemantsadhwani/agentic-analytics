@@ -157,7 +157,9 @@ nobody asks, so an idle day costs about nothing.
   ran on ECS Fargate behind an ALB and CloudFront against dev's state: a question answered in 3.2 s
   for $0.00031, the event stream and the in-service token check worked, then the stack was
   destroyed ([evidence](docs/evidence/service_on_ecs.md), [runbook](docs/runbooks/service_on_ecs.md)).
-  The live dev and prod chat Lambdas still run the zip until the image path is deployed.
+  Since 7 Dec 2026 dev's `/api` runs on that image as a Lambda function (`aref-dev-service`, deployed by
+  GitHub Actions; 4 of 4 smoke questions, 0.95 s cold-start init); prod gets it when a release carrying it
+  is promoted.
 - **How it is deployed:** dev is deployed from GitHub on every push to `main`; prod is promoted
   by hand from a release, the same zip and image dev ran
   ([ADR-0026](docs/adr/0026-prod-and-deploys-from-github.md)).

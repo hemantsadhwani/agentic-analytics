@@ -30,7 +30,9 @@ agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn,
                        per process (SQLite handles); /api/ask/stream = SSE progress, never tokens. One image
                        (infra/service/Dockerfile, Lambda Web Adapter) for Lambda or ECS Fargate. infra/service_evidence/ =
                        the Fargate stack (own VPC 10.40/16, local state): applied, evidenced, DESTROYED 7 Dec 2026
-                       (docs/evidence/service_on_ecs.md). Live dev/prod chat Lambdas still run the zip.
+                       (docs/evidence/service_on_ecs.md). LIVE: dev /api = aref-dev-service (image Lambda, service.tf) since
+                       b2e180c; the zip function aref-dev-chat is kept; prod moves on promotion of a release with
+                       service_image_uri in release.json.
                        Local runs need a venv with mcp>=2.3: the shared .venv-win pins mcp<2 for yantra, so use
                        ../.venv-ar (made 7 Dec 2026)
 agentic_reporting/providers/   Provider protocol + fake, anthropic, bedrock, ollama

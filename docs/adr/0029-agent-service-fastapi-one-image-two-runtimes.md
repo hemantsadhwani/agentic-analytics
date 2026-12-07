@@ -36,7 +36,7 @@ flowchart LR
 
 ## What it cannot do yet
 - On Fargate the tasks sit in public subnets with a public IP, to avoid a NAT gateway for an evidence run. Production uses private subnets and VPC endpoints.
-- The live Lambda still runs the zip and the old router until the image path is deployed through `deploy.yml` and promoted to prod.
+- Prod moves to the image only when a person promotes a release that carries it (ADR-0026). Dev runs it since 7 Dec 2026.
 
 ## Try it
 ```
@@ -102,8 +102,13 @@ unreachable except through CloudFront. The same forecast questions gave the same
 Fargate and on the live Lambda. Image scan: 4 HIGH, all in `util-linux` (base OS, no fix yet),
 none in the Python dependencies. The stack was destroyed after the run.
 
-**Not done yet.** The live dev and prod chat Lambdas still run the zip. Moving them to this
-image goes through `deploy.yml` and "Promote to prod" (a new image function beside the zip one,
-then the API Gateway integration moves to it: no delete, so the plan guard passes).
+**Live on Lambda (7 Dec 2026).** `deploy.yml` builds the image once per content change
+(`package_service_source.py --index-from` the chat zip: the same index, no second Titan call),
+creates `aref-dev-service` beside the zip function and moves the API Gateway integration to it
+(`infra/modules/app/service.tf`; no delete, so the plan guard passes; switching back is one
+variable). Dev's smoke test then requires FastAPI to have answered (`X-Request-Id`). The release
+tags the image `release-<sha7>`; "Promote to prod" gives prod that digest. Measured on dev: 4 of 4
+smoke questions, cold start 0.95 s init after 21 minutes idle; the first start after the deploy
+hit the 10 s init limit once (first pull of the image) and still answered inside 29 s.
 
 </details>

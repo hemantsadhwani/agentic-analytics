@@ -1,4 +1,4 @@
-# Evidence: the agent service on ECS Fargate (ADR-0029), 7 Dec 2026
+# Evidence: the agent service on ECS Fargate and on the live Lambda (ADR-0029), 7 Dec 2026
 
 One image, `224348101366.dkr.ecr.ap-south-1.amazonaws.com/aref-svc-service:52dc2dd-0028f02492`
 (linux/arm64, built by CodeBuild from `infra/service/Dockerfile`), run as one Fargate task
@@ -59,3 +59,27 @@ scanning on push, and a smaller base (distroless) to drop `util-linux` altogethe
 Build: two CodeBuild runs on `BUILD_GENERAL1_SMALL` ARM (about 4 minutes each). Run: one
 Fargate task, ALB and CloudFront for under an hour. Bedrock: under $0.001 for every question
 above. The stack was destroyed after this record (`terraform destroy`, 37 resources).
+
+## Live on Lambda: dev's /api runs the same image (7 Dec 2026, afternoon)
+
+Deployed by GitHub Actions, never by hand: commit `9ae649b` made the repository `aref-dev-service`
+and the build project `aref-dev-service-image` (the API stayed on the zip); commit `b2e180c` built
+the image in CodeBuild (the build starts it and checks `/healthz` before it pushes), created the
+function `aref-dev-service` (`package_type = Image`, arm64, 1 GB, same role and environment as the
+zip function) and moved the API Gateway integration to it. The zip function is kept.
+
+| Check | Result |
+|---|---|
+| Release | `release-b2e180c`: `aref-dev-service@sha256:54901b52acb5…`, 115 MB; `release.json` names it as `service_image_uri` |
+| API Gateway integration | `function:aref-dev-service` |
+| Who answers | every `/api` response carries the service's `X-Request-Id`; the zip function never sends one (`smoke.py --expect-service`) |
+| Smoke test, dev (CI, then again by hand) | 4 of 4: company total (SQL, 1.1 s), two periods (SQL, 1.7 s), forecast for Bikes in Germany (MCP tool, 1.8 s), knowledge graph (Neptune, 1.7 s); $0.00066 for all four |
+| `GET /api/me/threads`, no token | 401 (the gateway's JWT check; the service checks the token again) |
+| `POST /api/ask` `{"question": 5}` | 400 `bad_request` from the FastAPI request model |
+| Cold start after 21 minutes idle | init 0.95 s (uvicorn up, `/healthz` ready); `/api/health` 2.3 s end to end; the next question 1.7 s |
+| First start after the deploy | once: init hit Lambda's 10 s limit (the new image's first pull), Lambda re-ran init in 1.1 s and answered in about 21 s, inside the 29 s limit. Not seen again |
+| Image scan | 4 HIGH, 2 MEDIUM: the same base-OS findings as the Fargate run, none in the Python packages |
+| Logs | `/aws/lambda/aref-dev-service`: one JSON line per request (`event: http`) and one per answer (`event: ask`) |
+
+Prod gets this image only through "Promote to prod" (ADR-0026): promote resolves the release tag
+in `aref-dev-service`, checks the digest equals `release.json`, and prod's function runs that digest.
