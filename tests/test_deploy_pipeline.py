@@ -202,6 +202,103 @@ def test_a_tag_without_a_content_hash_is_refused() -> None:
         image_promote.content_part("latest")
 
 
+class RepoNotFound(Exception):
+    pass
+
+
+class NoRepoECR(StubECR):
+    """ECR before dev's first apply made the repository: boto3 raises on describe_images."""
+
+    class exceptions(StubECR.exceptions):  # noqa: N801
+        RepositoryNotFoundException = RepoNotFound
+
+    def get_paginator(self, name: str) -> Any:
+        class Pager:
+            def paginate(self, **kw: Any) -> Any:
+                raise RepoNotFound(kw["repositoryName"])
+
+        return Pager()
+
+
+def test_find_missing_ok_says_nothing_to_build_before_the_repository_exists(
+        capsys: pytest.CaptureFixture) -> None:
+    """ADR-0029: the first deploy makes the service repository; that run builds no image and
+    leaves the API on the zip function (an empty tag), instead of failing the deploy."""
+    assert image_promote.main(["find", "--missing-ok", "--repository", "aref-dev-service",
+                               "--tag", "abc1234-0123456789"], ecr=NoRepoECR()) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == ["tag=", "build=false", "repository=missing"]
+    with pytest.raises(RepoNotFound):  # without the flag, a missing repository is an error
+        image_promote.main(["find", "--repository", "aref-dev-service", "--tag", "abc1234-0123456789"],
+                           ecr=NoRepoECR())
+
+
+def test_find_missing_ok_changes_nothing_when_the_repository_exists(capsys: pytest.CaptureFixture) -> None:
+    ecr = StubECR()
+    ecr.add("sha256:" + "a" * 64, ["1111111-0123456789"], 1)
+    image_promote.main(["find", "--missing-ok", "--repository", "aref-dev-service",
+                        "--tag", "2222222-0123456789"], ecr=ecr)
+    assert capsys.readouterr().out.splitlines() == ["tag=1111111-0123456789", "build=false"]
+
+
+# --- the agent service image's source and the smoke test's service check (ADR-0029) ------------
+
+import package_service_source  # noqa: E402
+import smoke  # noqa: E402
+
+
+def test_service_source_takes_the_index_from_the_chat_zip(tmp_path: Path) -> None:
+    import zipfile
+    chat = tmp_path / "chat_lambda.zip"
+    with zipfile.ZipFile(chat, "w") as z:
+        z.writestr(".agentic_reporting/", b"")
+        z.writestr(".agentic_reporting/docs_adventureworks_titan.sqlite", b"INDEX-BYTES")
+        z.writestr("agentic_reporting/__init__.py", b"")
+    app = tmp_path / "app"
+    app.mkdir()
+    names = package_service_source.index_from_zip(app, chat)
+    assert names == [".agentic_reporting/docs_adventureworks_titan.sqlite"]
+    assert (app / names[0]).read_bytes() == b"INDEX-BYTES"  # byte for byte: the zip's index
+    assert not (app / "agentic_reporting").exists()  # only the index, never the zip's packages
+    empty = tmp_path / "empty.zip"
+    with zipfile.ZipFile(empty, "w") as z:
+        z.writestr("x.py", b"")
+    with pytest.raises(SystemExit, match="no document index"):
+        package_service_source.index_from_zip(app, empty)
+
+
+def test_service_source_zip_entries_are_readable_by_any_user(tmp_path: Path) -> None:
+    """Built on Linux in CI, a mode-0 entry unzips as unreadable; the image runs as non-root."""
+    import zipfile
+    ctx = tmp_path / "ctx"
+    (ctx / "app").mkdir(parents=True)
+    (ctx / "app" / "x.py").write_text("x = 1", encoding="utf-8")
+    out = tmp_path / "s.zip"
+    package_service_source.write_zip(ctx, out, "abc1234")
+    for info in zipfile.ZipFile(out).infolist():
+        assert (info.external_attr >> 16) & 0o444 == 0o444, info.filename
+
+
+class _Resp:
+    def __init__(self, headers: dict[str, str]) -> None:
+        self.headers = headers
+
+    def __enter__(self) -> _Resp:
+        return self
+
+    def __exit__(self, *a: Any) -> None:
+        return None
+
+
+def test_smoke_tells_the_service_from_the_zip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The service stamps x-request-id on every /api response; the zip function never does."""
+    stamped = _Resp({"x-request-id": "c591f744b567"})
+    monkeypatch.setattr(smoke.urllib.request, "urlopen", lambda req, timeout: stamped)
+    assert smoke.served_by_service("https://example.invalid/api/health") is True
+    monkeypatch.setattr(smoke.urllib.request, "urlopen", lambda req, timeout: _Resp({}))
+    assert smoke.served_by_service("https://example.invalid/api/health") is False
+
+
 # --- the deploy role and the boundary, rendered as Terraform renders them ----------------------
 
 ACCOUNT = "111122223333"
@@ -377,6 +474,17 @@ def test_a_push_deploys_dev_only_and_keeps_a_release() -> None:
     assert 'DEST="s3://$ART/releases/${GITHUB_SHA::7}"' in release
     for name in ("chat_lambda.zip", "chat_lambda.zip.sha256", "release.json"):
         assert f'"$DEST/{name}"' in release
+    # ADR-0029: the service image is built once, released under the same tag, named in release.json,
+    # its tag reaches the dev plan, and the smoke test then demands FastAPI answered
+    build = jobs["build"]
+    service = next(st for st in build["steps"] if st.get("id") == "service")["run"]
+    assert "--index-from infra/build/chat_lambda.zip" in service and "find --missing-ok" in service
+    assert "linux_deps.py service --check --write" in service
+    assert build["outputs"]["service_tag"] == "${{ steps.service.outputs.tag }}"
+    assert '-var "service_image_tag=$SVC_TAG"' in text
+    assert '--repository "$DEV_SERVICE_REPOSITORY" --tag "$SVC_TAG"' in release
+    assert '"service_image_uri": service' in release
+    assert "--expect-service" in text
     smoke = [i for i, s in enumerate(jobs["dev"]["steps"]) if "smoke.py" in str(s.get("run", ""))][0]
     assert smoke < [i for i, s in enumerate(jobs["dev"]["steps"]) if s.get("id") == "release"][0]
 
@@ -398,6 +506,11 @@ def test_promote_is_manual_typed_and_checks_what_it_promotes() -> None:
     assert "No release $RELEASE in S3" in find  # no zip: refused
     assert "image_promote.py resolve" in find and '[ "$IMAGE_URI" = "$WANT" ]' in find  # no image: refused
     assert "sha256sum -c chat_lambda.zip.sha256" in find
+    # ADR-0029: a named service image must resolve to the digest release.json recorded
+    assert '--repository "$DEV_SERVICE_REPOSITORY" --tag "$RELEASE"' in find
+    assert '[ "$SVC_URI" = "$SVC_WANT" ]' in find and "TF_VAR_service_image_uri=" in find
+    # main's tools resolve it, before the checkout of the release's commit
+    assert find.index("SVC_WANT") < find.index("git checkout --quiet --detach")
     assert "git merge-base --is-ancestor" in find and "git checkout --quiet --detach" in find
     assert text.count("plan_guard.py") == 1 and "--allow-destroy" not in text
     assert re.findall(r"terraform -chdir=infra/envs/\w+ apply (\S+)", text) == ["tfplan"]

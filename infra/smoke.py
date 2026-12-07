@@ -7,6 +7,9 @@ Runs only when given a URL; it costs three to eight model calls (well under $0.0
 question (ADR-0030) is asked only when ``/api/health`` reports a knowledge graph.
 Standard library only. Exit code 0 = every check passed, 1 = something failed (it says what).
 
+``--expect-service``: the API must be answered by the agent service image (ADR-0029), which
+stamps every /api response with an ``x-request-id`` header; the zip function never sends one.
+
 Checks, per question: HTTP 200, status "answered", the expected route, and numbers present
 (rows, or digits in the text). The forecast answer must also carry p10/p50/p90 columns and
 its provenance (the run that made it). The cost per answer is printed from the response.
@@ -45,6 +48,16 @@ def call(url: str, body: dict | None = None, timeout: float = 35.0) -> tuple[int
             return e.code, {}
 
 
+def served_by_service(url: str, timeout: float = 35.0) -> bool:
+    """True when the response carries the service's ``x-request-id`` (ADR-0029)."""
+    req = urllib.request.Request(url, headers={"user-agent": "aref-smoke"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return bool(r.headers.get("x-request-id"))
+    except urllib.error.HTTPError as e:
+        return bool(e.headers.get("x-request-id"))
+
+
 def problems(a: dict, route: str) -> list[str]:
     out = []
     if a.get("status") != "answered":
@@ -65,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("base_url", help="the site_url output, e.g. https://dxxxx.cloudfront.net")
     ap.add_argument("--no-forecast", action="store_true", help="skip the forecast question")
+    ap.add_argument("--expect-service", action="store_true",
+                    help="fail unless the FastAPI service image answers (x-request-id header)")
     args = ap.parse_args(argv)
     base = args.base_url.rstrip("/")
     code, h = call(base + "/api/health")
@@ -72,6 +87,11 @@ def main(argv: list[str] | None = None) -> int:
           f"today {h.get('today')}, forecast store {h.get('forecast_store')}, "
           f"knowledge graph {h.get('knowledge_graph')}")
     failed = code != 200 or not h.get("enabled")
+    service = served_by_service(base + "/api/health")
+    print(f"served by: {'the agent service image (FastAPI)' if service else 'the zip chat function'}")
+    if args.expect_service and not service:
+        print("  problem: expected the agent service image (no x-request-id header)")
+        failed = True
     total = 0.0
     for label, q, route in QUESTIONS:
         if route == "forecast" and args.no_forecast:

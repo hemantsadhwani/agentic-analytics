@@ -7,7 +7,9 @@
 ``find``: the tag from ``infra/package_pipeline_source.py`` is ``<commit>-<content hash>``. If an
 image built from the same content is already in ECR (under any commit), print its tag and
 ``build=false``: the source did not change, so the image is not built again. Otherwise print the
-new tag and ``build=true``.
+new tag and ``build=true``. With ``--missing-ok`` and no such repository yet (the first deploy
+creates it), print ``tag=`` (empty), ``build=false`` and ``repository=missing``: nothing to build
+into, and an empty tag keeps that environment as it was.
 
 ``release``: look up the image's digest, add a second tag ``release-...`` to the SAME image (the
 manifest is copied byte for byte, so the digest does not change), and print
@@ -105,7 +107,9 @@ def main(argv: list[str] | None = None, ecr: Any = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("find", help="reuse an image with the same content, or say build=true")
     f.add_argument("--repository", required=True)
-    f.add_argument("--tag", required=True, help="the tag package_pipeline_source.py printed")
+    f.add_argument("--tag", required=True, help="the tag package_*_source.py printed")
+    f.add_argument("--missing-ok", action="store_true",
+                   help="no repository yet: print an empty tag and build=false instead of failing")
     r = sub.add_parser("release", help="tag the image release-..., print its digest URI")
     r.add_argument("--repository", required=True)
     r.add_argument("--tag", required=True)
@@ -118,7 +122,16 @@ def main(argv: list[str] | None = None, ecr: Any = None) -> int:
         import boto3  # only here: the tests pass a stub, and the module imports without boto3
         ecr = boto3.client("ecr")
     if args.cmd == "find":
-        tag, build = find_tag(ecr, args.repository, args.tag)
+        missing = getattr(ecr.exceptions, "RepositoryNotFoundException", None)
+        try:
+            tag, build = find_tag(ecr, args.repository, args.tag)
+        except Exception as e:
+            if not (args.missing_ok and missing is not None and isinstance(e, missing)):
+                raise
+            print("tag=")
+            print("build=false")
+            print("repository=missing")
+            return 0
         print(f"tag={tag}")
         print(f"build={'true' if build else 'false'}")
     elif args.cmd == "resolve":

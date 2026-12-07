@@ -45,10 +45,12 @@ pycparser==3.12
 pydantic==2.14.4
 pydantic-core==2.50.5
 pyjwt==2.15.1
+pyparsing==3.3.3
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-multipart==0.0.34
 pyyaml==6.0.4
+rdflib==7.6.0
 referencing==0.37.0
 requests==2.34.2
 requests-toolbelt==1.0.0

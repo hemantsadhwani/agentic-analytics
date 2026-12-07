@@ -137,6 +137,14 @@ A test checks that every action the module's role policies use fits under it.
   `release-<commit>` to the same manifest (same digest) and prints `<repo>@sha256:...`. Promote
   resolves the tag the person typed to its digest, checks it equals `release.json`, and gives that
   digest to prod's pipeline Lambda. Prod has no ECR repository and no CodeBuild project.
+- **Agent service image (ADR-0029, 7 Dec 2026):** the same rule. `package_service_source.py
+  --index-from` the chat zip gives `<commit>-<content hash>` (the zip's own index, so no second
+  Titan call); reused or built by CodeBuild (`aref-dev-service-image`, which starts the image and
+  checks `/healthz` before it pushes); after dev's smoke test (which then requires FastAPI to have
+  answered, `smoke.py --expect-service`) it gets the same `release-<commit>` tag, and
+  `release.json` names it as `service_image_uri`. Promote resolves that tag in `aref-dev-service`,
+  checks it equals `release.json`, and gives the digest to prod's service function. A release
+  made before the service image names none, and prod's API stays on the zip function.
 - **The rest of prod's config** (Terraform files, the site) comes from the release's own commit:
   promote checks the commit is on `main`, then checks it out. So a promotion never ships config
   that dev did not run, even when `main` has moved on.

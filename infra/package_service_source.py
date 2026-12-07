@@ -15,6 +15,8 @@ The zip's root is the Docker build context:
 
 The index is the ONE step that calls AWS (Bedrock Titan, about 3,400 tokens, under $0.0001).
 ``--no-index`` skips it; the service then embeds the chunks at its first cold start.
+``--index-from infra/build/chat_lambda.zip`` (deploy.yml) takes the index out of the chat zip
+instead: no second Titan call, and the image and the zip hold the same index, byte for byte.
 
 It prints the image tag: the commit plus the content hash, so the same content gives the
 same tag and a deploy can tell "new code" from "rebuilt the same thing".
@@ -35,13 +37,29 @@ ROOT = HERE.parent
 CTX = HERE / "build" / "service_ctx"
 OUT = HERE / "build" / "service_source.zip"
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)
+# rw-r--r--, recorded in every entry. Python leaves it 0, which a Linux unzip turns into a file
+# nobody may read; the image's user (uid 10001, or Lambda's own) must read every file.
+READABLE = (0o100644 << 16)
 
 sys.path.insert(0, str(HERE))
 from build_chat_lambda import build_index, check_db, copy_code  # noqa: E402
 from package_pipeline_source import git_commit  # noqa: E402
 
 
-def stage(ctx: Path, index: bool) -> None:
+def index_from_zip(app: Path, zip_path: Path) -> list[str]:
+    """Copy the document index (``.agentic_reporting/``) out of the chat Lambda zip."""
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if n.startswith(".agentic_reporting/") and not n.endswith("/")]
+        if not names:
+            raise SystemExit(f"{zip_path} holds no document index (.agentic_reporting/)")
+        for name in names:
+            target = app / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(name))
+    return names
+
+
+def stage(ctx: Path, index: bool, index_from: Path | None = None) -> None:
     req = HERE / "service" / "requirements.txt"
     if not req.is_file():
         raise SystemExit(f"missing {req}: run  python infra/linux_deps.py service --check --write")
@@ -50,7 +68,10 @@ def stage(ctx: Path, index: bool) -> None:
     app = ctx / "app"
     app.mkdir(parents=True)
     copy_code(app)                      # the same files the chat Lambda zip gets
-    if index:
+    if index_from is not None:
+        names = index_from_zip(app, index_from)
+        print(f"index: {len(names)} file(s) from {index_from.name} (no Titan call)")
+    elif index:
         build_index(app)
     else:
         (app / ".agentic_reporting").mkdir(exist_ok=True)
@@ -72,10 +93,12 @@ def write_zip(ctx: Path, out: Path, commit: str) -> dict[str, str]:
         for name in files:
             info = zipfile.ZipInfo(name, FIXED_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = READABLE  # not 0: the image runs as a non-root user
             z.writestr(info, (ctx / name).read_bytes())
         manifest = {"git_commit": commit, "content_sha256": content, "files": files}
         info = zipfile.ZipInfo("source_manifest.json", FIXED_DATE)
         info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = READABLE
         z.writestr(info, json.dumps(manifest, indent=1, sort_keys=True))
     return {"commit": commit, "content": content, "files": str(len(files)),
             "tag": f"{commit if commit != 'unknown' else 'nogit'}-{content[:10]}"}
@@ -84,10 +107,12 @@ def write_zip(ctx: Path, out: Path, commit: str) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-index", action="store_true", help="skip the Titan index (no AWS call)")
+    ap.add_argument("--index-from", type=Path, default=None,
+                    help="take the index from this chat Lambda zip (no AWS call)")
     ap.add_argument("--commit", default=None, help="commit label (default: git, else 'unknown')")
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args(argv)
-    stage(CTX, index=not args.no_index)
+    stage(CTX, index=not args.no_index, index_from=args.index_from)
     info = write_zip(CTX, args.out, args.commit or git_commit())
     print(f"wrote {args.out} ({args.out.stat().st_size / 1e6:.1f} MB, {info['files']} files, "
           f"commit {info['commit']})")

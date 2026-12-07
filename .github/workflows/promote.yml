@@ -10,7 +10,8 @@ name: Promote to prod
 #
 # What it promotes, and how it checks it:
 #   release-<sha7>   the image tag in aref-dev-pipeline (dev's release step made it): its digest
-#                    is what prod's pipeline Lambda runs
+#                    is what prod's pipeline Lambda runs; and, when release.json names one, the
+#                    same tag in aref-dev-service: the agent service image prod's API runs (ADR-0029)
 #   releases/<sha7>/ in dev's artifacts bucket: chat_lambda.zip, its sha256, release.json
 #                    (the commit). The zip must match its sha256, and the image digest must match
 #                    release.json, or nothing is applied.
@@ -44,6 +45,7 @@ env:
   TF_VAR_aws_profile: ''
   PYTHONUTF8: '1'
   DEV_REPOSITORY: aref-dev-pipeline
+  DEV_SERVICE_REPOSITORY: aref-dev-service
 
 jobs:
   check:
@@ -117,6 +119,17 @@ jobs:
           python infra/image_promote.py resolve --repository "$DEV_REPOSITORY" --tag "$RELEASE" | tee image.txt
           IMAGE_URI=$(sed -n 's/^image_uri=//p' image.txt)
           [ "$IMAGE_URI" = "$WANT" ] || { echo "tag $RELEASE points at $IMAGE_URI, release.json says $WANT"; exit 1; }
+          # The agent service image (ADR-0029). A release made before it names none: prod's API
+          # then stays on the zip function (service_image_uri "").
+          SVC_WANT=$(python -c "import json; print(json.load(open('release.json')).get('service_image_uri', ''))")
+          if [ -n "$SVC_WANT" ]; then
+            python infra/image_promote.py resolve --repository "$DEV_SERVICE_REPOSITORY" --tag "$RELEASE" | tee service.txt
+            SVC_URI=$(sed -n 's/^image_uri=//p' service.txt)
+            [ "$SVC_URI" = "$SVC_WANT" ] || { echo "service tag $RELEASE points at $SVC_URI, release.json says $SVC_WANT"; exit 1; }
+            echo "TF_VAR_service_image_uri=$SVC_URI" >> "$GITHUB_ENV"
+            echo "SERVICE_IMAGE=yes" >> "$GITHUB_ENV"
+            echo "Service image $SVC_URI" >> "$GITHUB_STEP_SUMMARY"
+          fi
           git checkout --quiet --detach "$COMMIT" # prod gets the Terraform and the site this release was tested with
           mkdir -p infra/build
           aws s3 cp "$SRC/chat_lambda.zip" infra/build/chat_lambda.zip
@@ -192,4 +205,6 @@ jobs:
       - name: Smoke test prod
         env:
           URL: ${{ steps.env.outputs.url }}
-        run: python infra/smoke.py "$URL" || { sleep 30; python infra/smoke.py "$URL"; } # one retry: a cold start
+        run: |
+          ARGS=(); [ -n "$SERVICE_IMAGE" ] && ARGS=(--expect-service)
+          python infra/smoke.py "$URL" "${ARGS[@]}" || { sleep 30; python infra/smoke.py "$URL" "${ARGS[@]}"; } # one retry: a cold start

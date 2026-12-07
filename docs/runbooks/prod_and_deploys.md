@@ -333,6 +333,11 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     ```
     You should see the same `CodeSha256` twice, and the same `@sha256:` digest twice. Copy both
     into the Evidence table: this is the "same build to dev, then prod" proof.
+    The agent service image (ADR-0029), once a release carries one:
+    ```bash
+    for e in dev prod; do aws lambda get-function --function-name aref-$e-service --query Code.ResolvedImageUri --output text; done
+    ```
+    The same `@sha256:` digest twice, and the smoke test's `served by: the agent service image`.
     **Rollback** is the same as step 27 with an older release name; the guard still refuses
     anything that would delete a resource. Cost: $0.
 
