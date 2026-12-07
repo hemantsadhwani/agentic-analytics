@@ -86,6 +86,26 @@
     return list;
   }
 
+  // "Understood as": how each word group was read, before any model call. Every line comes
+  // from the API (chat.understood); the source says where the meaning came from.
+  var SOURCE = { "governed metric": "Governed metric", "knowledge graph": "Knowledge graph",
+                 "time rule": "Time rule" };
+  function understoodBox(lines) {
+    var d = el("div", "understood");
+    d.appendChild(el("p", "ulabel", "Understood as"));
+    var ul = el("ul");
+    lines.forEach(function (u) {
+      var li = el("li");
+      if (u.words) li.appendChild(el("span", "uwords", "“" + u.words + "”"));
+      li.appendChild(el("b", null, u.meaning));
+      li.appendChild(el("span", "usrc " + (u.source || "").replace(/ /g, "-"), SOURCE[u.source] || u.source));
+      if (u.detail) li.appendChild(el("span", "udetail", u.detail));
+      ul.appendChild(li);
+    });
+    d.appendChild(ul);
+    return d;
+  }
+
   function provenance(a) {
     var line = (a.assumptions || []).filter(function (s) { return s.indexOf("provenance: ") === 0; })[0];
     return line ? line.slice("provenance: ".length) : null;
@@ -114,6 +134,7 @@
     box.appendChild(head);
     box.appendChild(el("p", "qtext", question));
     box.appendChild(el("p", "atext", a.text));
+    if (a.understood && a.understood.length) box.appendChild(understoodBox(a.understood));
 
     if (a.options && a.options.length) {
       var opts = el("div", "options");

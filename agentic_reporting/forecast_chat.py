@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
@@ -100,6 +100,7 @@ class Understood:
     resolved: dict[str, Any]           # tool-argument names → values code found
     notes: list[str]                   # how each name was read, for the assumptions
     rest: str                          # the question's words without the names
+    names: list[Any] = field(default_factory=list)   # the value matches behind ``resolved``
 
 
 def understand(question: str, g: Any, idx: Any) -> Understood | ChatAnswer:
@@ -128,7 +129,8 @@ def understand(question: str, g: Any, idx: Any) -> Understood | ChatAnswer:
     cat = found["category"][0] if "category" in found else None
     ter = found["territory"][0] if "territory" in found else None
     return Understood(series_slots(cat and cat.value, ter and ter.value),
-                      [name_note(m) for m in (cat, ter) if m], rest)
+                      [name_note(m) for m in (cat, ter) if m], rest,
+                      [m for m in (cat, ter) if m])
 
 
 def series_slots(category: str | None, territory: str | None) -> dict[str, Any]:
@@ -380,8 +382,20 @@ def store_meta(fc: Forecasts) -> dict[str, Any]:
 
 # --- the route ------------------------------------------------------------------------------
 
+FORECAST_LINE = {"words": "forecast", "meaning": "Units sold, forecast",
+                 "detail": "Internet and reseller orders together: the governed metric "
+                           f"{UNIT_METRIC}, forecast by month.", "source": "governed metric"}
+
+
+def read_as(got: Understood, time_note: str | None, idx: Any, db: Any) -> list[dict[str, str]]:
+    """The "Understood as" lines of a forecast question (``understood``)."""
+    from agentic_reporting.understood import entity_line, note_line, safe_hierarchy
+    h = safe_hierarchy(db, idx)
+    return [FORECAST_LINE, *(entity_line(m, h) for m in got.names), *note_line(time_note)]
+
+
 def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
-                    answer_provider: Any) -> ChatAnswer:
+                    answer_provider: Any, db: Any = None) -> ChatAnswer:
     if fc is None:
         return ChatAnswer("unavailable", question, NOT_SET_UP, route="forecast")
     got = understand(question, g, idx)
@@ -395,13 +409,14 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
     slots, time_note = time_slots(got.rest, meta["trained_through"])
     resolved = {**got.resolved, **slots}
     notes = got.notes + ([time_note] if time_note else [])
+    lines = read_as(got, time_note, idx, db)
     try:
         offered = fitting_tools(tools, resolved)
         choice, problems, repaired, spent = pick_checked(question, resolved, offered, fc.picker)
     except (ValueError, ProviderUnavailable) as e:
         return ChatAnswer("unavailable", question, f"The tool picker is not available: {e}",
                           route="forecast")
-    ans = ChatAnswer("refused", question, "", route="forecast",
+    ans = ChatAnswer("refused", question, "", route="forecast", understood=lines,
                      model=f"{choice.provider}/{choice.model}", input_tokens=int(spent[0]),
                      output_tokens=int(spent[1]), cost_usd=float(spent[2]),
                      tool={"name": choice.tool, "arguments": choice.arguments, "path": choice.path,

@@ -88,6 +88,7 @@ from agentic_reporting.timeframe import (
     resolve,
     resolve_two,
 )
+from agentic_reporting.understood import safe_hierarchy, understood
 from agentic_reporting.values import ValueIndex, build_value_index, filters_from
 
 Status = Literal["answered", "clarify", "not_understood", "refused", "unavailable", "limited"]
@@ -126,6 +127,7 @@ class ChatAnswer:
     rows: list[list[Any]] = field(default_factory=list)
     truncated: bool = False
     assumptions: list[str] = field(default_factory=list)
+    understood: list[dict[str, str]] = field(default_factory=list)   # words → meaning, source
     metric: dict[str, Any] | None = None
     filters: list[dict[str, Any]] = field(default_factory=list)
     time_range: dict[str, Any] | None = None
@@ -369,7 +371,8 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
     g, idx = knowledge(db, metrics_path)
     from agentic_reporting import forecast_chat
     if forecast_chat.is_forecast_question(question):
-        return forecast_chat.forecast_answer(question, g, idx, forecasts, answer_provider)
+        return forecast_chat.forecast_answer(question, g, idx, forecasts, answer_provider,
+                                             db=db)
     matches = idx.match(question)
     rest = _without_spans(question, [(m.start, m.end) for m in matches])
     explained = idx.explained(matches) | _time_words(rest)
@@ -405,7 +408,7 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
                           "rows and inflates the total. Ask it a different way, or ask the data "
                           "owner for a governed metric that does this.",
                           tables=lr.tables)
-    return _answer_sql(question, db, g, lr, matches, rest, sql_provider, answer_provider)
+    return _answer_sql(question, db, g, lr, matches, rest, sql_provider, answer_provider, idx)
 
 
 def not_understood(question: str, lr: LinkResult, idx: ValueIndex) -> ChatAnswer:
@@ -433,7 +436,8 @@ def _time_words(rest: str) -> set[str]:
 
 
 def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: list[Any],
-                rest: str, sql_provider: Any, answer_provider: Any) -> ChatAnswer:
+                rest: str, sql_provider: Any, answer_provider: Any,
+                idx: ValueIndex | None = None) -> ChatAnswer:
     lr.filters = filters_from(matches)
     mdef = lr.metric_definitions[lr.metrics[0]]
     anchor, last = _anchor(db, mdef["time_column"], g) if mdef.get("time_column") else (None, {})
@@ -448,7 +452,9 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
     lr.data_as_of = anchor.isoformat() if anchor else None
     base = dict(metric={"name": lr.metrics[0], **mdef}, filters=lr.filters,
                 time_range=lr.time_range, data_as_of=lr.data_as_of,
-                assumptions=_assumptions(lr, anchor, tr, last, two), tables=lr.tables,
+                assumptions=_assumptions(lr, anchor, tr, last, two),
+                understood=understood(lr, matches, tr, two, safe_hierarchy(db, idx)),
+                tables=lr.tables,
                 join_path=[f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
                            for j in lr.join_path])
     try:

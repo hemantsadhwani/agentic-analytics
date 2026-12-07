@@ -62,6 +62,8 @@
       <div class="chips" id="chips">
         <span class="try">Try</span>
         <button type="button" data-q="What were sales in 2013?"><span class="ck">Company total</span>Sales in 2013</button>
+        <button type="button" data-q="What were sales of Mountain-200 in Europe in 2013?"><span class="ck">Knowledge graph</span>Mountain-200 in Europe, 2013</button>
+        <button type="button" data-q="What was the margin on Road Bikes in 2013?"><span class="ck">Asks back</span>Margin on Road Bikes in 2013</button>
         <button type="button" data-q="What was the profit on Mountain Bikes this quarter vs last year?"><span class="ck">Two periods</span>Mountain Bikes profit, this quarter vs last year</button>
         <button type="button" data-q="What is the forecast for Bikes in Germany next quarter?"><span class="ck">Forecast</span>Bikes in Germany, next quarter</button>
         <button type="button" data-q="Which road frame is the lightest?"><span class="ck">Documents</span>Lightest road frame</button>
@@ -186,7 +188,7 @@
     <li><span class="step"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg></span>
       <b>1. You ask</b><span>Type a question in plain English.</span></li>
     <li><span class="step"><svg class="ico" aria-hidden="true"><use href="#i-filter"/></svg></span>
-      <b>2. Code finds the meaning</b><span>Names and dates become exact filters, before any model call. "Sales" with no channel means the company total.</span></li>
+      <b>2. Code finds the meaning</b><span>A knowledge graph of the business turns names and dates into exact filters, before any model call. "Sales" means one governed number. An unclear word gets a question back, never a guess. You see it as "Understood as".</span></li>
     <li><span class="step"><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg></span>
       <b>3. Model writes one query</b><span>One read-only query, or it picks one forecast tool.</span></li>
     <li><span class="step ok"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>
