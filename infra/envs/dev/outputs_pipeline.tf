@@ -6,3 +6,7 @@ output "codebuild_log_group" { value = module.app.codebuild_log_group }
 output "alarm_topic" { value = module.app.alarm_topic }
 output "mcp_url" { value = module.app.mcp_url }
 output "pipeline_image" { value = module.app.pipeline_image }
+output "service_repository" { value = module.app.service_repository }
+output "service_codebuild_project" { value = module.app.service_codebuild_project }
+output "api_function" { value = module.app.api_function }
+output "service_image" { value = module.app.service_image }

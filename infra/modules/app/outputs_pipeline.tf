@@ -32,3 +32,22 @@ output "pipeline_image" {
   description = "The image the pipeline Lambda runs (tag in dev, digest in prod). \"\" until it exists."
   value       = local.pipeline_on ? local.pipeline_image : ""
 }
+
+output "service_repository" {
+  description = "The agent service image repository (ADR-0029); \"\" where nothing is built (prod)."
+  value       = local.service_build ? aws_ecr_repository.service[0].name : ""
+}
+
+output "service_codebuild_project" {
+  value = local.service_build ? aws_codebuild_project.service_image[0].name : ""
+}
+
+output "api_function" {
+  description = "The function behind /api: the service image (ADR-0029) once set, else the zip chat function."
+  value       = local.service_on ? aws_lambda_function.service[0].function_name : aws_lambda_function.chat.function_name
+}
+
+output "service_image" {
+  description = "The image the service function runs (tag in dev, digest in prod). \"\" until it exists."
+  value       = local.service_on ? local.service_image : ""
+}

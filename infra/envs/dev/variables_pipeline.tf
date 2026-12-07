@@ -21,3 +21,9 @@ variable "mcp_lambda_enabled" {
   type        = bool
   default     = false
 }
+
+variable "service_image_tag" {
+  description = "The agent service image tag deploy.yml built (ADR-0029). \"\": the API keeps the zip chat function."
+  type        = string
+  default     = ""
+}

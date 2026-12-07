@@ -252,3 +252,97 @@ run "graph_route_reads_one_graph_only" {
     error_message = "the grant must name exactly one graph"
   }
 }
+
+# ADR-0029: the agent service image. Dev gets its repository and build project at once; the API
+# keeps calling the zip function until an image tag is given, then calls the service function.
+# The zip function is never removed by the switch.
+run "service_off_until_its_image_exists" {
+  command = apply
+  variables {
+    name = "aref-dev"
+  }
+  assert {
+    condition     = length(aws_ecr_repository.service) == 1 && length(aws_codebuild_project.service_image) == 1
+    error_message = "dev gets the service repository and build project before any image exists"
+  }
+  assert {
+    condition     = length(aws_lambda_function.service) == 0 && length(aws_lambda_permission.service_api) == 0
+    error_message = "no service function without an image"
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.chat.invoke_arn
+    error_message = "without an image the API calls the zip chat function"
+  }
+  assert {
+    condition     = output.service_image == "" && output.api_function == "aref-dev-chat"
+    error_message = "outputs say the zip function serves the API"
+  }
+}
+
+run "dev_switches_the_api_to_the_service_image" {
+  command = apply
+  variables {
+    name              = "aref-dev"
+    service_image_tag = "abc1234-feedbeef00"
+  }
+  override_resource {
+    target = aws_lambda_function.service
+    values = { invoke_arn = "arn:aws:apigateway:ap-south-1:lambda:path/2015-03-31/functions/arn:aws:lambda:ap-south-1:111122223333:function:aref-dev-service/invocations" }
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.service[0].invoke_arn
+    error_message = "the API calls the service function"
+  }
+  assert {
+    condition     = aws_lambda_function.service[0].package_type == "Image" && endswith(aws_lambda_function.service[0].image_uri, ":abc1234-feedbeef00")
+    error_message = "the service function runs this repository's tag"
+  }
+  assert {
+    condition     = aws_lambda_function.service[0].environment[0].variables == aws_lambda_function.chat.environment[0].variables
+    error_message = "the service gets exactly the zip function's environment"
+  }
+  assert {
+    condition     = aws_lambda_function.service[0].role == aws_lambda_function.chat.role && aws_lambda_function.service[0].timeout == 29
+    error_message = "same role (same rights), same 29 s limit"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.function_name == "aref-dev-chat"
+    error_message = "the zip function stays: switching back is one variable"
+  }
+  assert {
+    condition     = output.api_function == "aref-dev-service"
+    error_message = "outputs say the service serves the API"
+  }
+}
+
+run "prod_runs_dev_service_image_by_digest" {
+  command = apply
+  variables {
+    name                   = "aref-prod"
+    pipeline_build_enabled = false
+    pipeline_image_tag     = ""
+    pipeline_image_uri     = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-pipeline@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    service_image_uri      = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  }
+  assert {
+    condition     = length(aws_ecr_repository.service) == 0 && length(aws_codebuild_project.service_image) == 0
+    error_message = "prod builds no service image"
+  }
+  assert {
+    condition     = aws_lambda_function.service[0].image_uri == var.service_image_uri
+    error_message = "prod runs exactly the digest it was given"
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.service_pull_shared[0].policy).Statement[0].Resource == "arn:aws:ecr:ap-south-1:111122223333:repository/aref-dev-service"
+    error_message = "prod's chat role may pull from dev's service repository, and only that one"
+  }
+}
+
+run "a_service_tag_is_not_a_digest" {
+  command = plan
+  variables {
+    name              = "aref-prod"
+    service_image_uri = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service:latest"
+  }
+  expect_failures = [var.service_image_uri]
+}

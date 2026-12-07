@@ -56,6 +56,7 @@ module "app" {
 
   pipeline_build_enabled    = false
   pipeline_image_uri        = var.pipeline_image_uri
+  service_image_uri         = var.service_image_uri # the agent service image dev ran (ADR-0029)
   pipeline_schedule_enabled = var.pipeline_schedule_enabled
   alarm_email               = var.alarm_email
 

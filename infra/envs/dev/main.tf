@@ -55,6 +55,7 @@ module "app" {
   google_client_secret = var.google_client_secret
 
   pipeline_image_tag        = var.pipeline_image_tag
+  service_image_tag         = var.service_image_tag # the agent service image (ADR-0029); "" = the zip
   pipeline_schedule_enabled = var.pipeline_schedule_enabled
   alarm_email               = var.alarm_email
   mcp_lambda_enabled        = var.mcp_lambda_enabled

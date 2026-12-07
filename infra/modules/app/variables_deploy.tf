@@ -51,3 +51,25 @@ variable "ecr_keep_tag_prefix" {
   type        = string
   default     = ""
 }
+
+variable "service_image_tag" {
+  description = <<-EOT
+    Dev: the tag of the agent service image (ADR-0029) in this environment's own repository, as
+    deploy.yml built it. Set, the API calls the service function; "" (default): the zip chat function.
+  EOT
+  type        = string
+  default     = ""
+}
+
+variable "service_image_uri" {
+  description = <<-EOT
+    Prod: the agent service image dev built and smoke tested, pinned by digest:
+    <account>.dkr.ecr.<region>.amazonaws.com/<repository>@sha256:<64 hex>. "" (default): none.
+  EOT
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.service_image_uri == "" || can(regex("^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$", var.service_image_uri))
+    error_message = "service_image_uri: \"\" or <account>.dkr.ecr.<region>.amazonaws.com/<repository>@sha256:<64 hex>."
+  }
+}

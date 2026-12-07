@@ -82,6 +82,26 @@ resource "aws_iam_role_policy" "chat" {
   policy = data.aws_iam_policy_document.chat.json
 }
 
+# The chat environment: the zip function here and the service image (service.tf) get the same.
+locals {
+  chat_env = merge({
+    DEMO_ENABLED           = tostring(var.api_enabled) # the kill switch (name kept from demo_api)
+    LLM_PROVIDER           = "bedrock-converse"
+    LLM_MODEL              = var.chat_model
+    EMBEDDER               = "titan"
+    BUDGET_TABLE           = aws_dynamodb_table.budget.name
+    DAILY_CALL_CAP         = tostring(var.daily_call_cap)
+    DAILY_USD_CAP          = tostring(var.daily_usd_cap)
+    ORIGIN_SECRET          = random_password.origin.result
+    DEMO_WORKDIR           = "/tmp/demo"
+    ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id
+    FORECAST_KEY           = local.forecast_key
+    FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
+    PYTHONIOENCODING       = "utf-8"
+    ANTHROPIC_API_KEY      = ""
+  }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env) # each empty unless switched on (mcp.tf, web.tf, graph.tf)
+}
+
 resource "aws_lambda_function" "chat" {
   function_name                  = "${local.name}-chat"
   role                           = aws_iam_role.chat.arn
@@ -95,22 +115,7 @@ resource "aws_lambda_function" "chat" {
   reserved_concurrent_executions = var.lambda_concurrency
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the index, the forecast store
   environment {
-    variables = merge({
-      DEMO_ENABLED           = tostring(var.api_enabled) # the kill switch (name kept from demo_api)
-      LLM_PROVIDER           = "bedrock-converse"
-      LLM_MODEL              = var.chat_model
-      EMBEDDER               = "titan"
-      BUDGET_TABLE           = aws_dynamodb_table.budget.name
-      DAILY_CALL_CAP         = tostring(var.daily_call_cap)
-      DAILY_USD_CAP          = tostring(var.daily_usd_cap)
-      ORIGIN_SECRET          = random_password.origin.result
-      DEMO_WORKDIR           = "/tmp/demo"
-      ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id
-      FORECAST_KEY           = local.forecast_key
-      FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
-      PYTHONIOENCODING       = "utf-8"
-      ANTHROPIC_API_KEY      = ""
-    }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env) # each empty unless switched on (mcp.tf, web.tf, graph.tf)
+    variables = local.chat_env
   }
   depends_on = [aws_cloudwatch_log_group.chat, aws_iam_role_policy.chat]
 }
@@ -123,9 +128,10 @@ resource "aws_apigatewayv2_api" "api" {
 resource "aws_apigatewayv2_integration" "chat" {
   api_id                 = aws_apigatewayv2_api.api.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = aws_lambda_function.chat.invoke_arn
+  integration_uri        = local.api_function_invoke_arn # the service image once it exists (service.tf)
   payload_format_version = "2.0"
   timeout_milliseconds   = 29000
+  depends_on             = [aws_lambda_permission.service_api] # API Gateway may call it before it is used
 }
 
 resource "aws_apigatewayv2_route" "ask" {

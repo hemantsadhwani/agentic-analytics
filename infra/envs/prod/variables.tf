@@ -66,3 +66,17 @@ variable "kg_graph_id" {
   type        = string
   default     = ""
 }
+
+variable "service_image_uri" {
+  description = <<-EOT
+    The agent service image dev built and ran (ADR-0029), by digest:
+    <account>.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:<64 hex>.
+    "" (default): the API keeps the zip chat function (a release made before the service image).
+  EOT
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.service_image_uri == "" || can(regex("^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/aref-dev-service@sha256:[0-9a-f]{64}$", var.service_image_uri))
+    error_message = "service_image_uri: \"\" or <account>.dkr.ecr.<region>.amazonaws.com/aref-dev-service@sha256:<64 hex>."
+  }
+}

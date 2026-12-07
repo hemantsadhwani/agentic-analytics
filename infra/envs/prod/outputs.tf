@@ -14,3 +14,5 @@ output "sign_in_domain" { value = module.app.sign_in_domain }
 output "google_redirect_uri" { value = module.app.google_redirect_uri }
 output "google_sign_in_url" { value = module.app.google_sign_in_url }
 output "state_table" { value = module.app.state_table }
+output "api_function" { value = module.app.api_function }
+output "service_image" { value = module.app.service_image }
