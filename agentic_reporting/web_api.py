@@ -160,6 +160,7 @@ class Web:
             self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter,
                               documents=app.docs, clock=self.clock)
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
+        self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         return self._deps
 
     # --- chat ---------------------------------------------------------------------------------

@@ -59,6 +59,8 @@ module "app" {
   pipeline_schedule_enabled = var.pipeline_schedule_enabled
   alarm_email               = var.alarm_email
 
+  kg_graph_id = var.kg_graph_id # infra/neptune_graph.py ensure (ADR-0030); "" = no graph route
+
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30
 }

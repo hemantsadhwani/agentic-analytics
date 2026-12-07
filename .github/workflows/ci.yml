@@ -182,7 +182,7 @@ jobs:
           EOF
       - name: load AdventureWorks into Neo4j; the database equals the plan
         run: python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
-      - run: pytest -q tests/test_graphdb.py
+      - run: pytest -q tests/test_graphdb.py tests/test_graph_chat.py
       - name: text-to-Cypher golden questions (offline writer) and its negative controls
         run: python -m eval.cypher_eval --fake
 

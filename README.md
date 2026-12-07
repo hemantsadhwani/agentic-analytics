@@ -31,6 +31,7 @@ company data is used.
 |---|---|---|
 | Reports | A report is drafted from read-only SQL, code checks every number in it, and a person approves it before it is published. | [ADR-0001](docs/adr/0001-report-from-facts.md), [0002](docs/adr/0002-deterministic-number-checker.md), [0017](docs/adr/0017-reports-as-skills.md) |
 | Chat | You ask in plain English; code turns the question into one safe, read-only query and checks the numbers in the answer. | [ADR-0006](docs/adr/0006-governed-analytics-chatbot.md), [0015](docs/adr/0015-two-period-questions-in-code.md), [0021](docs/adr/0021-follow-up-questions-in-code.md) |
+| Knowledge graph | A question about how names relate ("which resellers in Ontario are a Value Added Reseller?") is answered by one read-only Cypher query over the knowledge graph in Amazon Neptune. The graph runs as a graph session: when nobody asks, it costs only its storage. | [ADR-0007](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md), [0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) |
 | Forecasting | A monthly job tests models on past months, and a new model is used only if it beats a simple rule fairly. | [ADR-0011](docs/adr/0011-backtest-and-promotion-gate.md), [0012](docs/adr/0012-batch-forecasts-read-over-mcp.md), [0018](docs/adr/0018-forecast-questions-in-chat.md) |
 | Sign-in and approval | Each person signs in (with Google, or a test account) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
@@ -114,6 +115,7 @@ flowchart LR
     TRAIN --> ML[MLflow App: runs and model versions]
     S3A --> CHAT
     REP --> S3A
+    CHAT -- read-only Cypher --> NEP[Neptune graph session: the knowledge graph]
 ```
 
 | Piece | Its job |
@@ -123,6 +125,7 @@ flowchart LR
 | Cognito | The list of users, the sign-in page, and the `approver` group |
 | Chat Lambda | Answers questions, keeps each person's chat, records approvals |
 | Report Lambda | Drafts a report and stops at the gate; takes up to a minute |
+| Neptune graph session | The knowledge graph (names and how they roll up). Compute stops when idle; the chat role may only read it |
 | Training Lambda | Runs the forecast job from a container image and writes the forecast file |
 | Bedrock | Runs the model; it stays in the Mumbai region |
 | DynamoDB | Daily budgets, each person's chats and memory, paused report runs, audit rows |
@@ -211,6 +214,7 @@ python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry ru
 
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
+- The first graph question after an idle spell waits a few seconds (6 to 13 s measured) while the Neptune graph session starts; the answer says so.
 - The checker proves each number came from the data. It cannot prove a sentence made of true numbers is true; the reviewer must read it.
 
 <details>
@@ -229,8 +233,9 @@ python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry ru
 | Documents: top 5 passages vs the whole corpus in the prompt | 19/19 vs 18/19 correct; 401 vs 5,967 input tokens; $0.000059 vs $0.000668 per question | `eval/results/rag_bench_gemma-3-12b_titan_2026-11-16.json` |
 | A planted "ignore your instructions" passage | set aside at ingestion in every run | `eval/rag_eval.py` |
 | Monthly review: wrong rankings the number checker cannot catch | 6 when the model ranked; 0 on the final spec, where SQL labels the ranks | `eval/results/aw_monthly_review_2026-11-16.json` |
+| Graph questions on Amazon Neptune, Gemma 3 12B with a DeepSeek V3.2 fallback (7 Dec 2026) | 24 of 24 right (16/16 dev, 8/8 held out); every write refused; $0.0124 for all 24 | `eval/results/cypher_bench_neptune_gemma-3-12b_2026-12-07.json` |
 | Forecast gate on 35 months of sales | ARIMA promoted: error 25.6% against 31.5% for the simple rule | [ADR-0011](docs/adr/0011-backtest-and-promotion-gate.md) |
-| Tests (6 Dec 2026) | 1,211 passed, 77 skipped. The skipped ones need a Neo4j, Postgres or Redis server, or a real DynamoDB table | `pytest -q` |
+| Tests (7 Dec 2026) | 1,288 passed, 77 skipped. The skipped ones need a graph database (Neptune or Neo4j), a Postgres or Redis server, or a real DynamoDB table. The graph tests: 138 passed on Neptune and on Neo4j | `pytest -q` |
 
 </details>
 
@@ -277,10 +282,9 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026, destroyed on 6 Dec 2026); kept as history, not the dev stack |
 
 Other built parts that are not on the main path: tracing with Langfuse (optional, off unless
-keys are set; [ADR-0009](docs/adr/0009-tracing-with-langfuse.md)); the same business graph in
-Neo4j, with governed text-to-Cypher (24/24 golden graph questions on Bedrock with Gemma 3 12B and a
-DeepSeek V3.2 fallback, $0.015), not used by the chatbot ([ADR-0007](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md),
-[ADR-0016](docs/adr/0016-graph-database-when.md)); a local model through Ollama
+keys are set; [ADR-0009](docs/adr/0009-tracing-with-langfuse.md)); Neo4j as the free test engine
+for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
+[ADR-0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md)); a local model through Ollama
 ([ADR-0004](docs/adr/0004-provider-agnostic-and-private-mode.md)).
 
 </details>
@@ -316,7 +320,8 @@ DeepSeek V3.2 fallback, $0.015), not used by the chatbot ([ADR-0007](docs/adr/00
 [0026 prod and deploys from GitHub](docs/adr/0026-prod-and-deploys-from-github.md) ·
 [0027 the fine-tuning gate](docs/adr/0027-fine-tuning-gate.md) ·
 [0028 continue with Google](docs/adr/0028-continue-with-google.md) ·
-[0029 the agent service: FastAPI, one image, two runtimes](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md)
+[0029 the agent service: FastAPI, one image, two runtimes](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md) ·
+[0030 the knowledge graph on Neptune graph sessions](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

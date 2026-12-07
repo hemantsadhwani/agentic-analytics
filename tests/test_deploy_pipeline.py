@@ -210,6 +210,8 @@ TEMPLATE_VARS = {"account_id": ACCOUNT, "region": "ap-south-1", "state_bucket": 
                  "boundary_name": "aref-workload-boundary", "embed_model": "amazon.titan-embed-text-v2:0"}
 TITAN_ARN = f"arn:aws:bedrock:ap-south-1::foundation-model/{TEMPLATE_VARS['embed_model']}"
 READ_PREFIXES = ("Get", "List", "Describe")
+GRAPH_QUERY_ACTIONS = {f"neptune-graph:{a}" for a in (
+    "StartGraph", "ReadDataViaQuery", "WriteDataViaQuery", "DeleteDataViaQuery", "GetQuery", "CancelQuery")}
 # Writes that may name "*": AWS gives these actions no resource to name. Each is listed by hand.
 NO_RESOURCE_WRITES = {"ecr:GetAuthorizationToken"}  # returns a login token; every push is checked per repo
 # Writes on a resource that has no name or tag to scope by. Each is listed by hand, with why.
@@ -237,7 +239,9 @@ def is_read(action: str) -> bool:
 
 
 def tag_guarded(st: dict[str, Any]) -> bool:
-    return st.get("Condition", {}).get("StringEquals", {}).get("aws:ResourceTag/project") == "agentic-ref"
+    """On a resource tagged as this product's, or (create) only with that tag on the request."""
+    eq = st.get("Condition", {}).get("StringEquals", {})
+    return "agentic-ref" in (eq.get("aws:ResourceTag/project"), eq.get("aws:RequestTag/project"))
 
 
 @pytest.fixture(params=["deploy_policy.json.tftpl", "boundary.json.tftpl"])
@@ -265,7 +269,14 @@ def test_policy_allows_only_this_product(policy: dict[str, Any]) -> None:
         actions = as_list(st["Action"])
         for res in as_list(st["Resource"]):
             named = "aref-" in res or res == TITAN_ARN
-            ok = (named or tag_guarded(st) or all(is_read(a) for a in actions)
+            # Neptune graph ARNs carry a generated id (graph/g-...), never a name, and Neptune does
+            # not evaluate tags for queries (nor for the StartGraph a query makes on an idle graph
+            # session). So queries name every graph in this account; create, change and delete are
+            # tag-guarded above (ADR-0030).
+            graph_queries = (res == f"arn:aws:neptune-graph:ap-south-1:{ACCOUNT}:graph/*"
+                             and st["Sid"] in ("AppGraphQueries", "AppGraphsQueryNoTagKey")
+                             and "Condition" not in st and set(actions) <= GRAPH_QUERY_ACTIONS)
+            ok = (named or tag_guarded(st) or graph_queries or all(is_read(a) for a in actions)
                   or set(actions) <= NO_RESOURCE_WRITES | UNSCOPED_WRITES
                   or (st["Sid"] in ("Models", "MlflowApps") and "Condition" not in st and all(
                       a.startswith(("bedrock:Invoke", "sagemaker:CallMlflowAppApi")) for a in actions)))

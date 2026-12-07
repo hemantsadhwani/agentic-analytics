@@ -38,6 +38,9 @@ The same governed path as a scheduled report, one question at a time:
 7. **Forecast questions** ("what demand do we expect next quarter?") never reach the SQL
    route. They go to ``forecast_chat`` (ADR-0018): a model picks a forecast MCP tool and its
    arguments, code checks the pick, the tool's table is answered like a SQL result.
+8. **Graph questions** ("which product models are in the Clothing category?") name no metric:
+   they go to ``graph_chat`` (ADR-0030), governed text-to-Cypher over the knowledge graph in
+   Neptune. A question the graph route refuses falls through to the documents.
 
 Exit codes: 0 answered · 2 clarify / not understood · 3 refused · 4 provider unavailable ·
 5 limited (a per-user rate or daily limit; only with ``--user``, see ``session``).
@@ -123,6 +126,7 @@ class ChatAnswer:
     text: str
     options: list[dict[str, Any]] = field(default_factory=list)
     sql: str | None = None
+    cypher: str | None = None                   # graph route: the query as run (read-only)
     columns: list[str] = field(default_factory=list)
     rows: list[list[Any]] = field(default_factory=list)
     truncated: bool = False
@@ -134,7 +138,7 @@ class ChatAnswer:
     compare: dict[str, Any] | None = None     # relation, rule, second_range, second_sql
     data_as_of: str | None = None
     answer_mode: Literal["template", "model", "quote", "none"] = "none"
-    route: Literal["sql", "documents", "forecast", "memory", "none"] = "none"
+    route: Literal["sql", "documents", "forecast", "graph", "memory", "none"] = "none"
     citations: list[dict[str, str]] = field(default_factory=list)   # documents: {"id", "title"}
     check: dict[str, Any] | None = None
     sql_repaired: bool = False
@@ -312,6 +316,8 @@ class _Audit:
                "check_ok": (answer.check or {}).get("ok"), "answer_mode": answer.answer_mode,
                "rows": len(answer.rows), "cost_usd": round(answer.cost_usd, 6),
                "compare": _audit_compare(answer.compare)}
+        if answer.cypher:
+            rec["cypher"] = answer.cypher
         if answer.tool:
             rec["tool"] = {k: answer.tool[k] for k in ("name", "arguments", "repaired")}
             rec["forecast_run"] = (answer.forecast_meta or {}).get("run_id")
@@ -338,9 +344,12 @@ class Documents:
 def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any = None, *,
         metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
         audit: Path | None = None, documents: Documents | None = None,
-        forecasts: Any = None, audit_extra: dict[str, Any] | None = None) -> ChatAnswer:
+        forecasts: Any = None, audit_extra: dict[str, Any] | None = None,
+        graph: Any = None) -> ChatAnswer:
     """``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
     questions then get a plain "not set up here" answer, never a SQL answer.
+    ``graph``: a ``graph_chat.Graph`` (the knowledge graph and its Cypher writer), or None:
+    graph questions then go to the documents, as before.
     ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
     the raw message); the pipeline itself never reads them."""
     t0 = time.perf_counter()
@@ -349,14 +358,14 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         asked = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
         out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
-                   metrics_path, documents, forecasts)
+                   metrics_path, documents, forecasts, graph)
         if fixes:
             out.assumptions = [f"spelling: read '{asked}' as '{question}' ("
                                + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
                                ] + out.assumptions
         out.latency_ms = int((time.perf_counter() - t0) * 1000)
         _Audit(audit).write(out, audit_extra)
-        tr.update(output={"text": out.text, "sql": out.sql},
+        tr.update(output={"text": out.text, "sql": out.sql or out.cypher},
                   metadata={"status": out.status, "route": out.route,
                             "answer_mode": out.answer_mode, "tables": out.tables,
                             "sql_repaired": out.sql_repaired, "model": out.model,
@@ -367,7 +376,8 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
 
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
          metric: str | None, metrics_path: str | Path,
-         documents: Documents | None = None, forecasts: Any = None) -> ChatAnswer:
+         documents: Documents | None = None, forecasts: Any = None,
+         graph: Any = None) -> ChatAnswer:
     g, idx = knowledge(db, metrics_path)
     from agentic_reporting import forecast_chat
     if forecast_chat.is_forecast_question(question):
@@ -387,8 +397,15 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
         return ChatAnswer("clarify", question, lr.clarify["ask"], options=[
             {"label": o["label"], "metric": o["metric"]} for o in lr.clarify["options"]])
 
-    # Route: a governed metric means the question is about numbers in tables (SQL). No
-    # metric, and documents are configured: the question goes to the documents.
+    # Route: a governed metric means the question is about numbers in tables (SQL). No metric
+    # and it asks how names relate: the knowledge graph (a refusal falls through). No metric
+    # otherwise, and documents are configured: the question goes to the documents.
+    if not lr.metrics and graph is not None:
+        from agentic_reporting import graph_chat
+        if graph_chat.is_graph_question(question):
+            ans = graph_chat.graph_answer(question, idx, graph, db)
+            if ans.status == "answered" or documents is None:
+                return ans
     if not lr.metrics and documents is not None:
         return _documents_answer(question, matches, documents)
 

@@ -215,3 +215,40 @@ run "a_tag_is_not_a_digest" {
   }
   expect_failures = [var.pipeline_image_uri]
 }
+
+# ADR-0030: no graph id → no graph route (no variable, no grant). A graph id → the chat may read
+# that one graph and start its compute, and nothing else: no Write/DeleteDataViaQuery.
+run "graph_route_off_by_default" {
+  command = plan
+  variables {
+    name = "aref-dev"
+  }
+  assert {
+    condition     = !contains(keys(aws_lambda_function.chat.environment[0].variables), "NEPTUNE_GRAPH_ID")
+    error_message = "without kg_graph_id the chat must not get a graph"
+  }
+  assert {
+    condition     = length(data.aws_iam_policy_document.chat_graph.statement) == 0
+    error_message = "without kg_graph_id the chat must get no graph grant"
+  }
+}
+
+run "graph_route_reads_one_graph_only" {
+  command = plan
+  variables {
+    name        = "aref-dev"
+    kg_graph_id = "g-abc123"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["NEPTUNE_GRAPH_ID"] == "g-abc123"
+    error_message = "the chat must be told the graph id"
+  }
+  assert {
+    condition     = toset(flatten([for s in data.aws_iam_policy_document.chat_graph.statement : s.actions if s.sid == "ReadTheKnowledgeGraph"])) == toset(["neptune-graph:ReadDataViaQuery", "neptune-graph:StartGraph"])
+    error_message = "the chat may only read the graph (and start its compute)"
+  }
+  assert {
+    condition     = one([for s in data.aws_iam_policy_document.chat_graph.statement : s.resources if s.sid == "ReadTheKnowledgeGraph"]) == toset(["arn:aws:neptune-graph:ap-south-1:111122223333:graph/g-abc123"])
+    error_message = "the grant must name exactly one graph"
+  }
+}

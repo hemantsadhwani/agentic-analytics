@@ -1,10 +1,14 @@
-"""ADR-0007 step 5: the knowledge graph in Neo4j, Cypher checked against SQL and against the RDF graph.
+"""ADR-0007 step 5 (ADR-0030): the knowledge graph in a graph database, Cypher checked against SQL
+and against the RDF graph. The same tests run on either server:
 
-Needs the optional extra ``pip install -e ".[graphdb]"`` (neo4j driver + rdflib + pyshacl); the
-whole module skips without it. Tests that need a server skip unless ``NEO4J_URI``,
-``NEO4J_USER`` and ``NEO4J_PASSWORD`` are set (CI job ``graphdb`` starts ``neo4j:5`` as a
-service container). Every load goes into a test namespace label (``TestKG...``), dropped at
-the end, so a developer's ``:AgenticKG`` graph is never touched.
+* **Neptune Analytics** (the deployed store) when ``NEPTUNE_GRAPH_ID`` is set, with AWS
+  credentials allowed to query it (the deploy workflow runs them against the live graph);
+* **Neo4j 5** when ``NEO4J_URI``, ``NEO4J_USER`` and ``NEO4J_PASSWORD`` are set (CI job
+  ``graphdb`` starts ``neo4j:5`` as a service container).
+
+Needs the optional extra ``pip install -e ".[graphdb]"`` (rdflib + pyshacl, and the neo4j
+driver or boto3); tests that need a server skip without one. Every load goes into a test
+namespace label (``TestKG...``), dropped at the end, so the ``:AgenticKG`` graph is never touched.
 
 What is proved:
 
@@ -18,12 +22,14 @@ What is proved:
 * every SPARQL-vs-SQL test of ``test_ontology.py`` has a Cypher-vs-SQL twin, on the fixture and
   on AdventureWorks DW, plus multi-hop queries (chunks under a category; resellers under a
   territory group with a business type; a graph + SQL hybrid);
-* the governed text-to-Cypher path: the guard, namespace scoping, a read transaction the server
-  enforces, the row cap, the timeout, and the golden reference Cypher equals SQL.
+* the governed text-to-Cypher path: the guard, namespace scoping, read-only enforced by the
+  server (Neo4j: a read transaction; Neptune: an IAM policy with ReadDataViaQuery only), the row
+  cap, the timeout, and the golden reference Cypher equals SQL.
 """
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -32,7 +38,6 @@ import pytest
 
 pytest.importorskip("rdflib")
 pytest.importorskip("pyshacl")
-neo4j = pytest.importorskip("neo4j")
 
 from rdflib import OWL, RDF, RDFS, SKOS  # noqa: E402
 from test_ontology import MINI  # noqa: E402
@@ -51,6 +56,7 @@ AW = ROOT / "samples" / "adventureworks.sqlite"
 NS = {"mini": "TestKGMini", "adventureworks": "TestKGAw"}
 MUTANT = "TestKGMutant"
 SCHEMA = graphdb.build_schema()
+READER_ACTIONS = list(graphdb.NEPTUNE_READER_ACTIONS)
 
 
 # --- fixtures ------------------------------------------------------------------------------
@@ -87,25 +93,27 @@ def rdf(path: Path):
 
 
 @pytest.fixture(scope="session")
-def driver():
-    if graphdb.env_config() is None:
-        pytest.skip("Neo4j not configured: set NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD")
-    d = graphdb.connect()
-    yield d
+def backend():
+    kind = graphdb.env_backend()
+    if kind is None:
+        pytest.skip("no graph database: set NEPTUNE_GRAPH_ID, or NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD")
+    pytest.importorskip("boto3" if kind == "neptune" else "neo4j")
+    b = graphdb.connect_backend()
+    yield b
     for ns in [*NS.values(), MUTANT]:
-        graphdb.drop(d, ns)
-    d.close()
+        graphdb.drop(b, ns)
+    b.close()
 
 
 _LOADED: dict[str, graphdb.CypherKG] = {}
 
 
 @pytest.fixture(scope="session")
-def kg(driver, db) -> graphdb.CypherKG:
+def kg(backend, db) -> graphdb.CypherKG:
     name, path = db
     if name not in _LOADED:
-        graphdb.load(driver, graphdb.build_lpg(path), NS[name])
-        _LOADED[name] = graphdb.CypherKG(driver, NS[name])
+        graphdb.load(backend, graphdb.build_lpg(path), NS[name])
+        _LOADED[name] = graphdb.CypherKG(backend, NS[name])
     return _LOADED[name]
 
 
@@ -195,17 +203,31 @@ def test_adventureworks_counts() -> None:
 
 # --- the database equals the plan ---------------------------------------------------------------
 
-def test_auth_is_enabled(driver) -> None:
-    cfg = dict(graphdb.env_config())
-    cfg["password"] = cfg["password"] + "-wrong"
-    with pytest.raises(neo4j.exceptions.AuthError):
-        graphdb.connect(cfg)
+def test_auth_is_enabled(backend) -> None:
+    """A caller without credentials is turned away: a wrong password (Neo4j), an unsigned
+    request (Neptune: every call must be signed with IAM)."""
+    if backend.kind == "neo4j":
+        import neo4j
+
+        cfg = dict(graphdb.env_config())
+        cfg["password"] = cfg["password"] + "-wrong"
+        with pytest.raises(neo4j.exceptions.AuthError):
+            graphdb.connect(cfg)
+        return
+    import boto3
+    from botocore import UNSIGNED
+    from botocore.config import Config
+
+    anon = boto3.client("neptune-graph", region_name=backend.client.meta.region_name,
+                        config=Config(signature_version=UNSIGNED))
+    with pytest.raises(graphdb.GraphError):
+        graphdb.NeptuneBackend(backend.graph_id, client=anon).read("RETURN 1 AS x")
 
 
 def test_database_equals_the_plan(kg, db) -> None:
     _, path = db
     plan = graphdb.build_lpg(path)
-    assert graphdb.diff(plan, graphdb.read_graph(kg.driver, kg.ns)) == []
+    assert graphdb.diff(plan, graphdb.read_graph(kg.backend, kg.ns)) == []
 
 
 def test_cypher_counts_equal_the_rdf_graph(kg, db) -> None:
@@ -220,25 +242,29 @@ def test_cypher_counts_equal_the_rdf_graph(kg, db) -> None:
 
 
 def test_uniqueness_constraint_holds(kg) -> None:
+    """A second node with a loaded node's key is refused: the iri constraint (Neo4j), the node
+    id ``<namespace>/<iri>`` (Neptune)."""
     iri = next(iter(r["i"] for r in kg.rows(f"MATCH (n:{kg.ns}) RETURN n.iri AS i LIMIT 1")))
-    with pytest.raises(neo4j.exceptions.ConstraintError):
-        kg.driver.execute_query(f"CREATE (:{kg.ns} {{iri: $i}})", i=iri)
+    key = "iri: $i" if kg.backend.kind == "neo4j" else "`~id`: $i"
+    with pytest.raises(graphdb.GraphError):
+        kg.backend.write(f"CREATE (:{kg.ns} {{{key}}})",
+                         i=iri if kg.backend.kind == "neo4j" else f"{kg.ns}/{iri}")
 
 
-def test_load_is_idempotent_and_removes_strays(driver, mini_db) -> None:
+def test_load_is_idempotent_and_removes_strays(backend, mini_db) -> None:
     plan = graphdb.build_lpg(mini_db)
-    first = graphdb.load(driver, plan, MUTANT)
-    again = graphdb.load(driver, plan, MUTANT)
+    first = graphdb.load(backend, plan, MUTANT)
+    again = graphdb.load(backend, plan, MUTANT)
     assert again == {**first, "deleted_nodes": 0, "deleted_relationships": 0}
-    driver.execute_query(f"CREATE (:{MUTANT}:Product {{iri: 'stray', name: 'stray'}})")
-    driver.execute_query(f"MATCH (a:{MUTANT} {{iri: $a}}), (b:{MUTANT} {{iri: $b}}) "
-                         "CREATE (a)-[:HAS_COLOUR]->(b)",
-                         a=sorted(plan.nodes)[0], b=sorted(plan.nodes)[1])
-    driver.execute_query(f"MATCH (n:{MUTANT} {{iri: $a}}) SET n:Reseller", a=sorted(plan.nodes)[2])
-    assert graphdb.diff(plan, graphdb.read_graph(driver, MUTANT)) != []
-    fixed = graphdb.load(driver, plan, MUTANT)
+    backend.write(f"CREATE (:{MUTANT}:Product {{iri: 'stray', name: 'stray'}})")
+    backend.write(f"MATCH (a:{MUTANT} {{iri: $a}}), (b:{MUTANT} {{iri: $b}}) "
+                  "CREATE (a)-[:HAS_COLOUR]->(b)",
+                  a=sorted(plan.nodes)[0], b=sorted(plan.nodes)[1])
+    backend.write(f"MATCH (n:{MUTANT} {{iri: $a}}) SET n:Reseller", a=sorted(plan.nodes)[2])
+    assert graphdb.diff(plan, graphdb.read_graph(backend, MUTANT)) != []
+    fixed = graphdb.load(backend, plan, MUTANT)
     assert fixed["deleted_nodes"] == 1 and fixed["deleted_relationships"] == 1
-    assert graphdb.diff(plan, graphdb.read_graph(driver, MUTANT)) == []
+    assert graphdb.diff(plan, graphdb.read_graph(backend, MUTANT)) == []
 
 
 # --- mutation: the parity check catches a broken graph ------------------------------------------
@@ -255,19 +281,19 @@ MUTATIONS = {
 
 
 @pytest.mark.parametrize("mutation", sorted(MUTATIONS))
-def test_mutation_breaks_parity(driver, mini_db, mutation: str) -> None:
+def test_mutation_breaks_parity(backend, mini_db, mutation: str) -> None:
     plan = graphdb.build_lpg(mini_db)
-    graphdb.load(driver, plan, MUTANT)
-    assert graphdb.diff(plan, graphdb.read_graph(driver, MUTANT)) == []
-    driver.execute_query(MUTATIONS[mutation].format(ns=MUTANT))
-    found = graphdb.diff(plan, graphdb.read_graph(driver, MUTANT))
+    graphdb.load(backend, plan, MUTANT)
+    assert graphdb.diff(plan, graphdb.read_graph(backend, MUTANT)) == []
+    backend.write(MUTATIONS[mutation].format(ns=MUTANT))
+    found = graphdb.diff(plan, graphdb.read_graph(backend, MUTANT))
     assert found, f"{mutation} was not caught"
     if mutation.startswith("redirect"):
         assert not [f for f in found if f.startswith(("label", "type"))]    # counts alone miss it
         assert any(f.startswith("edge missing") for f in found)
         assert any(f.startswith("edge not in plan") for f in found)
-    graphdb.load(driver, plan, MUTANT)                                       # a reload repairs it
-    assert graphdb.diff(plan, graphdb.read_graph(driver, MUTANT)) == []
+    graphdb.load(backend, plan, MUTANT)                                      # a reload repairs it
+    assert graphdb.diff(plan, graphdb.read_graph(backend, MUTANT)) == []
 
 
 # --- Cypher over the graph = SQL over the warehouse (twins of test_ontology.py) -----------------
@@ -382,13 +408,13 @@ def any_db(request, mini_db, sales_db) -> Path:
     return {"mini": mini_db, "adventureworks": AW, "sales": sales_db}[request.param]
 
 
-def test_metric_words_resolve_like_the_schema_linker(driver, mini_db, any_db: Path) -> None:
+def test_metric_words_resolve_like_the_schema_linker(backend, mini_db, any_db: Path) -> None:
     """The metrics are in every loaded graph (the vocabulary); the fixture's graph answers."""
     from test_ontology import LINKER_GAPS
 
     if "mini" not in _LOADED:
-        graphdb.load(driver, graphdb.build_lpg(mini_db), NS["mini"])
-        _LOADED["mini"] = graphdb.CypherKG(driver, NS["mini"])
+        graphdb.load(backend, graphdb.build_lpg(mini_db), NS["mini"])
+        _LOADED["mini"] = graphdb.CypherKG(backend, NS["mini"])
     k = _LOADED["mini"]
     sg = build_schema_graph(any_db)
     present = {d["name"] for _, d in sg.nodes(data=True) if d["kind"] == "metric"}
@@ -593,34 +619,60 @@ def test_one_repair_names_the_broken_rule_then_refuses() -> None:
 
 # --- governed text-to-Cypher: execution (server) ----------------------------------------------------
 
-def test_the_server_refuses_a_write_in_a_read_transaction(kg) -> None:
-    """Defence in depth: even a write that got past the guard fails in the read transaction."""
-    def work(tx):
-        return list(tx.run(f"CREATE (:{kg.ns} {{iri: 'x'}})"))
+def test_the_server_refuses_a_write_on_the_read_path(kg) -> None:
+    """Defence in depth: even a write that got past the guard is refused by the server. Neo4j:
+    the read transaction ``run_read`` uses. Neptune: a caller holding only
+    ``neptune-graph:ReadDataViaQuery`` + ``StartGraph`` (the chat role's policy; here a federation
+    token with that policy) can read but not write."""
+    write = f"CREATE (:{kg.ns} {{iri: 'x'}}) RETURN 1 AS one"
+    if kg.backend.kind == "neo4j":
+        with pytest.raises(graphdb.GraphError, match="(?i)access mode|read"):
+            kg.backend.read_rows(write, 1, 5.0)
+    else:
+        reader = _neptune_reader(kg.backend)
+        assert reader.read_rows("RETURN 1 AS one", 1, 5.0) == (["one"], [[1]])
+        with pytest.raises(graphdb.GraphError, match="(?i)AccessDenied|not authorized"):
+            reader.read_rows(write, 1, 5.0)
+    assert not kg.rows(f"MATCH (n:{kg.ns} {{iri: 'x'}}) RETURN n.iri AS i")
 
-    with kg.driver.session(database="neo4j", default_access_mode=neo4j.READ_ACCESS) as s:
-        with pytest.raises(neo4j.exceptions.ClientError, match="(?i)access mode|read"):
-            s.execute_read(work)
-    assert not kg.rows(f"MATCH (n:{kg.ns} {{iri: 'x'}}) RETURN n")
+
+def _neptune_reader(b: graphdb.NeptuneBackend) -> graphdb.NeptuneBackend:
+    """A Neptune backend whose credentials allow only the reader actions on this graph."""
+    import boto3
+
+    region = b.client.meta.region_name
+    arn = f"arn:aws:neptune-graph:{region}:{boto3.client('sts').get_caller_identity()['Account']}" \
+          f":graph/{b.graph_id}"
+    policy = {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": READER_ACTIONS, "Resource": arn}]}
+    try:
+        creds = boto3.client("sts").get_federation_token(
+            Name="graph-reader", Policy=json.dumps(policy), DurationSeconds=900)["Credentials"]
+    except Exception as e:  # noqa: BLE001 - a role session (CI) cannot ask for a federation token
+        pytest.skip(f"no federation token for these credentials ({type(e).__name__}); the chat "
+                    "role's read-only grant is pinned by infra/modules/app/tests instead")
+    return graphdb.NeptuneBackend(b.graph_id, client=boto3.client(
+        "neptune-graph", region_name=region, aws_access_key_id=creds["AccessKeyId"],
+        aws_secret_access_key=creds["SecretAccessKey"], aws_session_token=creds["SessionToken"]))
 
 
 def test_run_read_guards_scopes_and_caps(kg, db) -> None:
     name, _ = db
     with pytest.raises(t2c.CypherRefused):
-        t2c.run_read(kg.driver, "MATCH (n:Reseller) DETACH DELETE n RETURN 1", SCHEMA, kg.ns)
-    res = t2c.run_read(kg.driver, "MATCH (n:BusinessEntity) RETURN n.name", SCHEMA, kg.ns, row_cap=3)
+        t2c.run_read(kg.backend, "MATCH (n:Reseller) DETACH DELETE n RETURN 1", SCHEMA, kg.ns)
+    res = t2c.run_read(kg.backend, "MATCH (n:BusinessEntity) RETURN n.name", SCHEMA, kg.ns, row_cap=3)
     assert len(res.rows) == 3 and res.truncated and f":BusinessEntity:{kg.ns}" in res.cypher
     # scoping: the same query, unscoped, sees every loaded namespace
-    scoped = t2c.run_read(kg.driver, "MATCH (n:ProductCategory) RETURN count(n)", SCHEMA, kg.ns).rows[0][0]
-    assert scoped == len(kg.rows(f"MATCH (n:ProductCategory:{kg.ns}) RETURN n"))
+    scoped = t2c.run_read(kg.backend, "MATCH (n:ProductCategory) RETURN count(n)", SCHEMA, kg.ns).rows[0][0]
+    assert scoped == len(kg.rows(f"MATCH (n:ProductCategory:{kg.ns}) RETURN n.iri AS i"))
 
 
-def test_run_read_times_out(kg, db) -> None:
+def test_run_read_stops_a_runaway_query(kg, db) -> None:
     name, _ = db
     if name != "adventureworks":
         pytest.skip("the fixture is too small to be slow")
-    with pytest.raises(neo4j.exceptions.ClientError, match="(?i)timeout|terminated"):
-        t2c.run_read(kg.driver, "MATCH (a:Reseller), (b:Reseller), (c:Reseller), (d:Reseller) "
+    with pytest.raises(graphdb.GraphStopped):       # timeout (Neo4j) or memory cap (Neptune)
+        t2c.run_read(kg.backend, "MATCH (a:Reseller), (b:Reseller), (c:Reseller), (d:Reseller) "
                      "RETURN count(*)",
                      SCHEMA, kg.ns, timeout_s=0.5)
 
@@ -630,7 +682,7 @@ def test_prompt_examples_pass_the_guard_and_return_rows(kg, db) -> None:
     if name != "adventureworks":
         pytest.skip("the examples name AdventureWorks values")
     for q, c in t2c.EXAMPLES:
-        res = t2c.run_read(kg.driver, c, SCHEMA, kg.ns)
+        res = t2c.run_read(kg.backend, c, SCHEMA, kg.ns)
         assert res.rows and res.rows[0][0], q
 
 
@@ -644,7 +696,7 @@ def test_golden_reference_cypher_equals_sql(kg, db) -> None:
         pytest.skip("the golden questions are about AdventureWorks")
     questions = load_golden()
     fake = FakeCypherProvider({q["question"]: q["fake_cypher"] for q in questions})
-    ctx = {"driver": kg.driver, "schema": SCHEMA, "ns": kg.ns, "db": path, "spec": onto.load_spec(),
+    ctx = {"backend": kg.backend, "schema": SCHEMA, "ns": kg.ns, "db": path, "spec": onto.load_spec(),
            "idx": build_value_index(path, build_schema_graph(path)), "kg": kg}
     result = run(fake, None, questions, ctx, verbose=False)
     assert result["passed"] == result["total"] == 24, [q for q in result["questions"] if not q["ok"]]

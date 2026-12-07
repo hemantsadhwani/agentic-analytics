@@ -288,6 +288,45 @@
       "Resource": "arn:aws:apigateway:${region}::/tags/*"
     },
     {
+      "Sid": "AppGraphsList",
+      "Effect": "Allow",
+      "Action": "neptune-graph:ListGraphs",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppGraphsCreateOnlyTagged",
+      "Effect": "Allow",
+      "Action": ["neptune-graph:CreateGraph", "neptune-graph:TagResource"],
+      "Resource": "arn:aws:neptune-graph:${region}:${account_id}:graph/*",
+      "Condition": {"StringEquals": {"aws:RequestTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "AppGraphsManageOnlyTagged",
+      "Effect": "Allow",
+      "Action": [
+        "neptune-graph:GetGraph",
+        "neptune-graph:GetGraphSummary",
+        "neptune-graph:UpdateGraph",
+        "neptune-graph:DeleteGraph",
+        "neptune-graph:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:neptune-graph:${region}:${account_id}:graph/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "AppGraphsQueryNoTagKey",
+      "Effect": "Allow",
+      "Action": [
+        "neptune-graph:StartGraph",
+        "neptune-graph:ReadDataViaQuery",
+        "neptune-graph:WriteDataViaQuery",
+        "neptune-graph:DeleteDataViaQuery",
+        "neptune-graph:GetQuery",
+        "neptune-graph:CancelQuery"
+      ],
+      "Resource": "arn:aws:neptune-graph:${region}:${account_id}:graph/*"
+    },
+    {
       "Sid": "DenyStateBucketSettings",
       "Effect": "Deny",
       "Action": [

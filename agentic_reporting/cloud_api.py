@@ -18,7 +18,14 @@ Where the forecasts come from, chosen by environment variables (Terraform sets t
 * else: no forecasts. Forecast questions answer "Forecasts are not set up here", as locally.
 
 Until the pipeline has written a store, forecast questions answer "unavailable", exactly as
-a laptop with no store does. The handler is ``agentic_reporting.cloud_api.lambda_handler``.
+a laptop with no store does.
+
+**The graph route** (ADR-0030): ``NEPTUNE_GRAPH_ID`` set → questions about how names relate are
+answered from the knowledge graph in Neptune (a graph session, IAM-signed, read-only for this
+role). The SQL model writes the Cypher; ``GRAPH_FALLBACK_MODEL`` (DeepSeek V3.2) gets a question
+once when the first model's Cypher is refused. Unset → those questions go to the documents.
+
+The handler is ``agentic_reporting.cloud_api.lambda_handler``.
 """
 
 from __future__ import annotations
@@ -38,6 +45,20 @@ class CloudApp(Demo):
                  **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.store, self.mcp_url = store, mcp_url
+        self._kg: Any = None
+
+    def knowledge_graph(self) -> Any:
+        graph_id = os.environ.get("NEPTUNE_GRAPH_ID")
+        if not graph_id:
+            return None
+        if self._kg is None:
+            from agentic_reporting.graph_chat import Graph
+            from agentic_reporting.graphdb import NeptuneBackend
+            from agentic_reporting.providers.router import get_provider
+            fb = os.environ.get("GRAPH_FALLBACK_MODEL")
+            self._kg = Graph(NeptuneBackend(graph_id), self.sql_p,
+                             fallback=get_provider("bedrock-converse", fb) if fb else None)
+        return self._kg
 
     def current_forecasts(self) -> Any:
         from agentic_reporting.forecast_chat import Forecasts
@@ -55,6 +76,8 @@ class CloudApp(Demo):
             body["forecast_store"] = self.store.status()
         else:
             body["forecast_store"] = None
+        gid = os.environ.get("NEPTUNE_GRAPH_ID")
+        body["knowledge_graph"] = {"store": "neptune", "graph_id": gid} if gid else None
         return code, body
 
 

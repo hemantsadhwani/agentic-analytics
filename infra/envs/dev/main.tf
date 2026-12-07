@@ -64,6 +64,8 @@ module "app" {
 
   # ADR-0026: every role wears the boundary; dev builds the one image prod also runs, lets
   # prod's functions pull it, and keeps every image tagged release-* (prod may run it).
+  kg_graph_id = var.kg_graph_id # infra/neptune_graph.py ensure (ADR-0030); "" = no graph route
+
   permissions_boundary = "aref-workload-boundary"
   ecr_pull_extra_names = ["aref-prod"]
   ecr_keep_tag_prefix  = "release-"

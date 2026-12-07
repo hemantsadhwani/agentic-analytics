@@ -29,7 +29,7 @@ ontology = ["rdflib>=7.1,<8", "pyshacl>=0.30,<1"]
 # The graph database (agentic_reporting/graphdb.py + text_to_cypher.py, ADR-0007 step 5): the official
 # Neo4j driver on top of the ontology layer. Optional; tests/test_graphdb.py skips without it, and its
 # server tests skip unless NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD are set.
-graphdb = ["neo4j>=5.28,<7", "agentic-reporting[ontology]"]
+graphdb = ["neo4j>=5.28,<7", "boto3>=1.44.19", "agentic-reporting[ontology]"]
 # Tracing (agentic_reporting/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
 # no LANGFUSE_* keys nothing is sent, and tests/test_tracing.py skips without the SDK.
 observe = ["langfuse>=5.3,<6"]

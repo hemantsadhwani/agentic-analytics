@@ -106,7 +106,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
       # tests below and the zip use the same versions.
-      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology]"
       - run: make samples PY=python && python samples/load_adventureworks.py
       - run: pytest -q
 
@@ -184,7 +184,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install "boto3>=1.43.64"
+      # graphdb: the knowledge graph loader and its live tests (ADR-0030); boto3 1.44.19 is the
+      # first that can create a Neptune graph session.
+      - run: pip install -e ".[dev,graphdb]" "boto3>=1.44.19"
       - uses: actions/download-artifact@v8
         with:
           name: chat-lambda-${{ github.sha }}
@@ -215,10 +217,16 @@ jobs:
             exit 1
           fi
           echo "Both Google sign-in secrets are set."
+      # Terraform cannot create a graph session yet (ADR-0030): this script does, by name,
+      # idempotently, and Terraform gets the id. An idle graph costs only its storage.
+      - name: Make sure the knowledge graph exists (Neptune graph session aref-dev-kg)
+        id: kg
+        run: echo "id=$(python infra/neptune_graph.py ensure --name aref-dev-kg)" >> "$GITHUB_OUTPUT"
       - name: Plan dev, and refuse any delete or replace
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
         run: |
           MLFLOW=(-var mlflow_app_enabled=false)
           [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
@@ -248,6 +256,17 @@ jobs:
             cat pipeline-out.json
             ! grep -q FunctionError invoke.json # the first training run failed: read its log
           fi
+
+      # The graph is loaded from the warehouse inside the zip (the data the chat answers from),
+      # then checked node by node and edge by edge, then the graph tests run against it live:
+      # golden Cypher = SQL, a write refused for a read-only caller, mutations caught.
+      - name: Load the knowledge graph into Neptune and prove it (parity, live graph tests)
+        env:
+          NEPTUNE_GRAPH_ID: ${{ steps.kg.outputs.id }}
+        run: |
+          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
+          python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
+          pytest -q tests/test_graphdb.py tests/test_graph_chat.py
 
       - name: Smoke test dev (three questions through the real API)
         env:

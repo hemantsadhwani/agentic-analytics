@@ -3,7 +3,7 @@
     schema = build_schema()                                     # labels + types, from the TBox
     names = resolve(question, idx, spec)                        # values found in code, no LLM
     w = write_cypher(question, names, schema, provider)         # ONE structured call (+1 repair)
-    result = run_read(driver, w.cypher, ns="AgenticKG")         # read transaction, timeout, row cap
+    result = run_read(backend, w.cypher, schema)                # read-only, timeout, row cap
 
 The model sees the graph schema (generated from the ontology) and the names the value index
 resolved in the question. Its Cypher is refused (``CypherRefused``) before it reaches the
@@ -28,11 +28,11 @@ database unless ``guard`` passes:
    ``sql_writer.py``, for Cypher, plus a check that no filter value is invented.
 
 ``run_read`` then adds the namespace label to every labelled node pattern (the query sees one
-loaded graph only), and runs it in a **read transaction** (the server refuses a write there:
-``Neo.ClientError.Statement.AccessMode``), with a server-side timeout and a row cap. Neo4j
-Community has no role-based access control, so read-only is enforced by the guard and the
-read transaction together; a read-only database user would be a third layer on Enterprise
-or Aura.
+loaded graph only), and runs it read-only with a server-side timeout and a row cap. The server
+enforces read-only as well as the guard: on Neptune (deployed) the caller's IAM policy allows
+``neptune-graph:ReadDataViaQuery`` (and StartGraph, to wake the compute) and nothing that
+writes; on Neo4j (CI) the query runs in a read transaction
+(``Neo.ClientError.Statement.AccessMode`` on a write).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.graphdb import DEFAULT_NS, GraphSchema, ident
+from agentic_reporting.graphdb import DEFAULT_NS, GraphError, GraphSchema, as_backend, ident
 from agentic_reporting.providers.base import Provider
 
 CYPHER_MAX_TOKENS = 600
@@ -67,7 +67,7 @@ REL_RE = re.compile(r"\[\s*(?:[A-Za-z_]\w*)?\s*(:[^\]{*]*)?(\*[^\]{]*)?")
 # ((a)-[:R]->(b))+ or ){2,}: a quantified path pattern with no upper bound (not count(x) + 1)
 UNBOUNDED_QPP = re.compile(r"\)\s*\{\s*\d*\s*,\s*\}|\)\)\s*[+*](?=\s*(?:[(<\-,]|$|[A-Za-z]))")
 
-SYSTEM_PROMPT = """You write one read-only Cypher query (Neo4j 5) that answers a question about
+SYSTEM_PROMPT = """You write one read-only openCypher query that answers a question about
 a business knowledge graph. The graph holds names and how they relate; it holds no sales
 numbers.
 
@@ -91,7 +91,7 @@ Examples (other questions, same graph):
 
 Respond with ONLY a JSON object: {{"cypher": "<one query>", "rationale": "<one sentence>"}}"""
 
-# Shown to the model. tests/test_text_to_cypher.py runs each one through the guard and Neo4j, so
+# Shown to the model. tests/test_text_to_cypher.py runs each one through the guard and the graph database, so
 # an example cannot drift from the schema.
 EXAMPLES = [
     ("Which product models are in the Clothing category?",
@@ -408,12 +408,13 @@ def write_cypher(question: str, names: list[dict[str, Any]], schema: GraphSchema
                  error: tuple[str, str] | None = None) -> WrittenCypher:
     """One structured call; at most one repair that names every broken rule; raises ``CypherRefused``.
 
-    ``error=(cypher, message)``: the previous query failed in Neo4j; the model sees the error once.
+    ``error=(cypher, message)``: the previous query failed in the graph database; the model sees
+    the error once.
     """
     messages = [{"role": "user", "content": user_message(question, names)}]
     if error:
         messages += [{"role": "assistant", "content": json.dumps({"cypher": error[0]})},
-                     {"role": "user", "content": f"{REPAIR_MARKER} Neo4j rejected that query: "
+                     {"role": "user", "content": f"{REPAIR_MARKER} The graph database rejected that query: "
                       f"{error[1][:300]}. Rewrite it and return the JSON object only."}]
     answer, resp = _ask(provider, schema, messages)
     cost, tin, tout = resp.cost_usd, resp.input_tokens, resp.output_tokens
@@ -435,48 +436,33 @@ def write_cypher(question: str, names: list[dict[str, Any]], schema: GraphSchema
 
 # --- read-only execution ------------------------------------------------------------------------
 
-def run_read(driver: Any, cypher: str, schema: GraphSchema, ns: str = DEFAULT_NS,
+def run_read(backend: Any, cypher: str, schema: GraphSchema, ns: str = DEFAULT_NS,
              database: str | None = None, row_cap: int = ROW_CAP,
              timeout_s: float = TIMEOUT_S) -> CypherResult:
-    """Guard, scope to the namespace, run in a read transaction with a timeout; at most ``row_cap`` rows."""
-    from neo4j import READ_ACCESS, unit_of_work
-
-    from agentic_reporting.graphdb import _db
-
+    """Guard, scope to the namespace, run read-only with a server-side timeout; at most ``row_cap``
+    rows. Read-only on Neo4j = a read transaction; on Neptune = the caller's IAM policy."""
     scoped = scope(guard(cypher, schema), ns)
-
-    @unit_of_work(timeout=timeout_s)
-    def work(tx: Any) -> tuple[list[str], list[list[Any]]]:
-        result = tx.run(scoped)
-        records = result.fetch(row_cap + 1)
-        keys = list(result.keys())
-        result.consume()
-        return keys, [list(r.values()) for r in records]
-
-    with driver.session(database=_db(database), default_access_mode=READ_ACCESS) as session:
-        keys, rows = session.execute_read(work)
+    keys, rows = as_backend(backend, database).read_rows(scoped, row_cap, timeout_s)
     return CypherResult(keys, rows[:row_cap], len(rows) > row_cap, scoped)
 
 
-def ask(question: str, provider: Provider, driver: Any, schema: GraphSchema, idx: Any, spec: Any,
+def ask(question: str, provider: Provider, backend: Any, schema: GraphSchema, idx: Any, spec: Any,
         ns: str = DEFAULT_NS, database: str | None = None) -> tuple[WrittenCypher, CypherResult]:
-    """``write_cypher`` then ``run_read``; a Neo4j error (bad syntax) gets one repair turn."""
-    from neo4j.exceptions import ClientError
-
+    """``write_cypher`` then ``run_read``; a server error (bad syntax) gets one repair turn."""
     names = resolve(question, idx, spec)
     written = write_cypher(question, names, schema, provider)
     try:
-        return written, run_read(driver, written.cypher, schema, ns, database)
-    except ClientError as e:
-        err = (written.cypher, f"{e.code}: {e.message}")
+        return written, run_read(backend, written.cypher, schema, ns, database)
+    except GraphError as e:
+        err = (written.cypher, e.message)
     again = write_cypher(question, names, schema, provider, error=err)
     again.cost_usd += written.cost_usd
     again.input_tokens += written.input_tokens
     again.output_tokens += written.output_tokens
     again.repaired = True
-    again.repair_reasons = [*written.repair_reasons, f"neo4j: {err[1][:120]}", *again.repair_reasons]
+    again.repair_reasons = [*written.repair_reasons, f"graph: {err[1][:120]}", *again.repair_reasons]
     again.first_cypher = written.first_cypher or written.cypher
     try:
-        return again, run_read(driver, again.cypher, schema, ns, database)
-    except ClientError as e:
-        raise CypherRefused(f"the query failed in Neo4j twice: {e.message}") from e
+        return again, run_read(backend, again.cypher, schema, ns, database)
+    except GraphError as e:
+        raise CypherRefused(f"the query failed in the graph database twice: {e.message}") from e

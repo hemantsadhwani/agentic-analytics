@@ -45,7 +45,9 @@ ROOTS = {
     # The chat Lambda: the chatbot's light core and the forecast MCP client (in-process).
     "chat": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema",
              # the web gate (ADR-0025): report runs and decisions, paused runs in DynamoDB
-             "langgraph", "langgraph-checkpoint-aws"],
+             "langgraph", "langgraph-checkpoint-aws",
+             # the graph route (ADR-0030): the graph schema comes from the ontology (pure Python)
+             "rdflib"],
     # The pipeline image: the [forecast] extra, plus the light core the pipeline imports
     # (agentic_reporting.data reads the warehouse; spec.py uses pydantic and yaml).
     # sagemaker-mlflow: lets MLflow take a SageMaker MLflow App ARN as its tracking URI.
@@ -54,7 +56,8 @@ ROOTS = {
     # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
     # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
     "service": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema", "langgraph",
-                "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3"],
+                "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3",
+                "rdflib"],
 }
 # The Lambda Python runtime and its base image already have these; packing a second copy
 # would only add size (and could shadow the runtime's own version).

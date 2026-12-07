@@ -60,3 +60,9 @@ variable "google_client_secret" {
   default     = ""
   sensitive   = true
 }
+
+variable "kg_graph_id" {
+  description = "Neptune graph id from `python infra/neptune_graph.py ensure --name aref-prod-kg` (the deploy workflow passes it). \"\": no graph route."
+  type        = string
+  default     = ""
+}

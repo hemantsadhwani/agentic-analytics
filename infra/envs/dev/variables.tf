@@ -14,3 +14,9 @@ variable "api_enabled" {
   type        = bool
   default     = true
 }
+
+variable "kg_graph_id" {
+  description = "Neptune graph id from `python infra/neptune_graph.py ensure --name aref-dev-kg` (the deploy workflow passes it). \"\": no graph route."
+  type        = string
+  default     = ""
+}

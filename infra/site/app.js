@@ -12,7 +12,8 @@
                  not_understood: "Not found", unavailable: "Unavailable", error: "Error" };
   var ROUTE = { sql: "from the warehouse (one read-only SQL query)",
                 documents: "from product documents",
-                forecast: "from the forecast store (one forecast tool, over MCP)" };
+                forecast: "from the forecast store (one forecast tool, over MCP)",
+                graph: "from the knowledge graph (one read-only Cypher query, Amazon Neptune)" };
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -173,6 +174,10 @@
     if (a.sql) {
       work.appendChild(el("p", "route", "The read-only query" + (a.sql_repaired ? " (repaired once)" : "") + ":"));
       work.appendChild(el("pre", null, a.sql));
+    }
+    if (a.cypher) {
+      work.appendChild(el("p", "route", "The read-only graph query" + (a.sql_repaired ? " (repaired once)" : "") + ":"));
+      work.appendChild(el("pre", null, a.cypher));
     }
     if (a.compare && a.compare.second_sql) {
       work.appendChild(el("p", "route", "The second period, " + a.compare.second_range.start + " to " +

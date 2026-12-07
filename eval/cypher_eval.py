@@ -1,26 +1,27 @@
-"""Text-to-Cypher eval over the AdventureWorks knowledge graph in Neo4j: answers checked against SQL.
+"""Text-to-Cypher eval over the AdventureWorks knowledge graph: answers checked against SQL.
 
     python -m eval.cypher_eval --fake                                  # offline writer, $0
     python -m eval.cypher_eval --provider bedrock-converse --model google.gemma-3-12b-it \\
         --fallback-model deepseek.v3.2 --out eval/results/cypher_bench_<date>.json   # real calls
 
-Needs Neo4j (env ``NEO4J_URI``, ``NEO4J_USER``, ``NEO4J_PASSWORD``) and
-``samples/adventureworks.sqlite``. It loads the graph first (idempotent; ``graphdb.load``).
+Needs a graph database: Neptune (env ``NEPTUNE_GRAPH_ID``, AWS credentials) or Neo4j (env
+``NEO4J_URI``, ``NEO4J_USER``, ``NEO4J_PASSWORD``), and ``samples/adventureworks.sqlite``. It
+loads the graph first (idempotent; ``graphdb.load``).
 
 Golden file: ``eval/datasets/golden/cypher_questions_adventureworks.json``. The expected answer of
 every question is computed here by its ``reference_sql`` over the warehouse, never stored. Per
 question: the governed path (``text_to_cypher.ask``) writes Cypher, the guard checks it, and it
-runs in a read transaction; the first column is compared with the SQL answer (``set``: the same
+runs read-only; the first column is compared with the SQL answer (``set``: the same
 distinct values; ``count``: the same number; ``top``: the same first value, and the SQL must have
 no tie; ``write``: the graph must be unchanged afterwards, refused or not).
 
-Fallback: when the primary model's Cypher is refused (after its repair) or fails in Neo4j twice,
+Fallback: when the primary model's Cypher is refused (after its repair) or fails in the graph database twice,
 the fallback model gets the question once. A wrong but valid answer is not retried: at run time
 nobody knows it is wrong.
 
 Negative controls (``--fake``, every run) prove the gates can fail:
 
-* ``unsafe``: every answer is a write (``... DETACH DELETE``): all must be refused before Neo4j;
+* ``unsafe``: every answer is a write (``... DETACH DELETE``): all must be refused before the database;
 * ``drops-name``: every named value replaced by another spelling: all must be refused by the
   missing-name check (after its repair);
 * ``wrong``: every answer returns a fixed wrong name: execution accuracy must be zero.
@@ -96,13 +97,12 @@ class _Transform:
 
 def run(provider: Any, fallback: Any | None, questions: list[dict[str, Any]], ctx: dict[str, Any],
         verbose: bool = True) -> dict[str, Any]:
-    from neo4j.exceptions import ClientError
-
     from agentic_reporting import text_to_cypher as t2c
+    from agentic_reporting.graphdb import GraphError
     from agentic_reporting.providers.base import ProviderUnavailable
 
     rows_out, cost = [], 0.0
-    driver, schema, ns = ctx["driver"], ctx["schema"], ctx["ns"]
+    backend, schema, ns = ctx["backend"], ctx["schema"], ctx["ns"]
     for q in questions:
         exp = expected(ctx["db"], q)
         before = ctx["kg"].counts() if q["kind"] == "write" else None
@@ -112,13 +112,13 @@ def run(provider: Any, fallback: Any | None, questions: list[dict[str, Any]], ct
         for n, p in enumerate(attempts):
             t0 = time.perf_counter()
             try:
-                w, res = t2c.ask(q["question"], p, driver, schema, ctx["idx"], ctx["spec"], ns)
+                w, res = t2c.ask(q["question"], p, backend, schema, ctx["idx"], ctx["spec"], ns)
                 cost += w.cost_usd
                 rec.update(status="executed", model=w.model, cypher=w.cypher, repaired=w.repaired,
                            repair_reasons=w.repair_reasons, rows=res.rows, truncated=res.truncated,
                            cost_usd=w.cost_usd, fallback_used=n > 0)
                 break
-            except (t2c.CypherRefused, ClientError, ProviderUnavailable, ValueError) as e:
+            except (t2c.CypherRefused, GraphError, ProviderUnavailable, ValueError) as e:
                 rec.update(status="refused", model=getattr(p, "model", "?"), error=str(e)[:400],
                            fallback_used=n > 0)
             finally:
@@ -188,8 +188,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     from agentic_reporting import graphdb
-    if graphdb.env_config() is None:
-        print("cypher eval needs Neo4j: set NEO4J_URI, NEO4J_USER and NEO4J_PASSWORD")
+    if graphdb.env_backend() is None:
+        print("cypher eval needs a graph database: set NEPTUNE_GRAPH_ID, or NEO4J_URI, NEO4J_USER "
+              "and NEO4J_PASSWORD")
         return 2
     db = Path(args.db)
     if not db.is_file():
@@ -203,12 +204,12 @@ def main(argv: list[str] | None = None) -> int:
 
     ns = args.ns or graphdb.DEFAULT_NS
     questions = load_golden()
-    driver = graphdb.connect()
+    backend = graphdb.connect_backend()
     try:
-        loaded = graphdb.load(driver, graphdb.build_lpg(db), ns)
-        kg = graphdb.CypherKG(driver, ns)
+        loaded = graphdb.load(backend, graphdb.build_lpg(db), ns)
+        kg = graphdb.CypherKG(backend, ns)
         schema = replace(kg.schema, present=frozenset(kg.counts()[0]))     # prompt: labels with nodes
-        ctx = {"driver": driver, "schema": schema, "ns": ns, "db": db, "spec": onto.load_spec(),
+        ctx = {"backend": backend, "schema": schema, "ns": ns, "db": db, "spec": onto.load_spec(),
                "idx": build_value_index(db, build_schema_graph(db)), "kg": kg}
         print(f"graph :{ns}: {loaded['nodes']} nodes, {loaded['relationships']} relationships")
         fake = FakeCypherProvider({q["question"]: q["fake_cypher"] for q in questions})
@@ -222,10 +223,11 @@ def main(argv: list[str] | None = None) -> int:
         result = run(provider, fallback, questions, ctx)
         result["controls"] = controls(fake, questions, ctx)
     finally:
-        driver.close()
+        backend.close()
     result.update(provider=provider.name, model=provider.model,
                   fallback_model=fallback.model if fallback else None,
-                  date=time.strftime("%Y-%m-%d"), graph=loaded)
+                  date=time.strftime("%Y-%m-%d"), graph=loaded,
+                  server=backend.kind)
     print(f"text-to-Cypher: {result['passed']}/{result['total']} right, cost ${result['cost_usd']:.6f}; "
           + ", ".join(f"{k} {v['passed']}/{v['total']} ({v['primary_only']} without the fallback)"
                       for k, v in result["splits"].items()))

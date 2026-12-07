@@ -86,15 +86,16 @@ ontology-check:
 	$(PY) -m agentic_reporting.ontology --check $(if $(wildcard $(AW)),--db $(AW),)
 	$(PY) -m pytest -q tests/test_ontology.py
 
-# The graph database (ADR-0007 step 5; needs pip install -e ".[graphdb]" and a Neo4j 5 server, connection
-# from NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD only). Loads the AdventureWorks graph into :AgenticKG
-# (idempotent) and checks the database equals the plan, node by node and edge by edge.
+# The graph database (ADR-0007 step 5, ADR-0030; needs pip install -e ".[graphdb]"): Neptune when
+# NEPTUNE_GRAPH_ID is set (plus AWS credentials), else Neo4j 5 from NEO4J_URI / NEO4J_USER /
+# NEO4J_PASSWORD. Loads the AdventureWorks graph into :AgenticKG (idempotent) and checks the
+# database equals the plan, node by node and edge by edge.
 graphdb: $(AW)
 	$(PY) -m agentic_reporting.graphdb --db $(AW)
 
 graphdb-check: $(AW)
 	$(PY) -m agentic_reporting.graphdb --db $(AW) --check
-	$(PY) -m pytest -q tests/test_graphdb.py
+	$(PY) -m pytest -q tests/test_graphdb.py tests/test_graph_chat.py
 
 # Text-to-Cypher on the golden graph questions. Offline writer by default ($0); real models:
 # make eval-cypher CYPHER_ARGS="--provider bedrock-converse --model google.gemma-3-12b-it --fallback-model deepseek.v3.2"

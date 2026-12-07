@@ -91,7 +91,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install "boto3>=1.43.64"
+      - run: pip install -e ".[graphdb]" "boto3>=1.44.19" # the graph loader (ADR-0030)
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
@@ -124,6 +124,18 @@ jobs:
           (cd infra/build && sha256sum -c chat_lambda.zip.sha256)
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
+
+      # ADR-0030. A release made before the graph route has no infra/neptune_graph.py: then prod
+      # gets no graph (TF_VAR_ for a variable the release does not declare is ignored).
+      - name: Make sure the knowledge graph exists (Neptune graph session aref-prod-kg)
+        run: |
+          if [ -f infra/neptune_graph.py ]; then
+            ID=$(python infra/neptune_graph.py ensure --name aref-prod-kg)
+            echo "TF_VAR_kg_graph_id=$ID" >> "$GITHUB_ENV"
+            echo "NEPTUNE_GRAPH_ID=$ID" >> "$GITHUB_ENV"
+          else
+            echo "This release has no graph route; prod gets no knowledge graph."
+          fi
 
       # Without them the plan would quietly delete "Continue with Google". Say which one is missing.
       - name: Check the Google sign-in secrets are set
@@ -170,6 +182,12 @@ jobs:
             cat pipeline-out.json
             ! grep -q FunctionError invoke.json # the first training run failed: read its log
           fi
+
+      - name: Load the knowledge graph into Neptune and check parity
+        if: env.NEPTUNE_GRAPH_ID != ''
+        run: |
+          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
+          python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
 
       - name: Smoke test prod
         env:

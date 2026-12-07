@@ -82,6 +82,12 @@
       ]
     },
     {
+      "Sid": "AppGraphQueries",
+      "Effect": "Allow",
+      "Action": ["neptune-graph:ReadDataViaQuery", "neptune-graph:StartGraph"],
+      "Resource": "arn:aws:neptune-graph:${region}:${account_id}:graph/*"
+    },
+    {
       "Sid": "MlflowApps",
       "Effect": "Allow",
       "Action": "sagemaker:CallMlflowAppApi",

@@ -1,9 +1,10 @@
-"""Smoke test of a deployed stack: three questions through the real API, checked.
+"""Smoke test of a deployed stack: three or four questions through the real API, checked.
 
     python infra/smoke.py https://dxxxxxxxx.cloudfront.net
     python infra/smoke.py https://dxxxxxxxx.cloudfront.net --no-forecast   # before a store exists
 
-Runs only when given a URL; it costs three to six model calls (well under $0.01).
+Runs only when given a URL; it costs three to eight model calls (well under $0.01). The graph
+question (ADR-0030) is asked only when ``/api/health`` reports a knowledge graph.
 Standard library only. Exit code 0 = every check passed, 1 = something failed (it says what).
 
 Checks, per question: HTTP 200, status "answered", the expected route, and numbers present
@@ -25,6 +26,7 @@ QUESTIONS = [
     ("company total", "What were sales in 2013?", "sql"),
     ("two periods", "What was the profit on Mountain Bikes this quarter vs last year?", "sql"),
     ("forecast", "What is the forecast for Bikes in Germany next quarter?", "forecast"),
+    ("knowledge graph", "Which states or provinces roll up to the Europe territory group?", "graph"),
 ]
 
 
@@ -67,11 +69,15 @@ def main(argv: list[str] | None = None) -> int:
     base = args.base_url.rstrip("/")
     code, h = call(base + "/api/health")
     print(f"health: HTTP {code}, enabled {h.get('enabled')}, model {h.get('model')}, "
-          f"today {h.get('today')}, forecast store {h.get('forecast_store')}")
+          f"today {h.get('today')}, forecast store {h.get('forecast_store')}, "
+          f"knowledge graph {h.get('knowledge_graph')}")
     failed = code != 200 or not h.get("enabled")
     total = 0.0
     for label, q, route in QUESTIONS:
         if route == "forecast" and args.no_forecast:
+            continue
+        if route == "graph" and not h.get("knowledge_graph"):
+            print(f"\n[skip] {label}: health reports no knowledge graph")
             continue
         t0 = time.perf_counter()
         code, a = call(base + "/api/ask", {"question": q})

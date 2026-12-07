@@ -1,5 +1,9 @@
 # 16. Do we need a graph database server?
 
+> **Revisited by [ADR-0030](0030-knowledge-graph-on-neptune-graph-sessions.md) (7 Dec 2026).** The two reasons below changed:
+> Neptune graph sessions bill only storage when idle, and the chat now gets questions about how
+> names relate, which have no sum. The knowledge graph now runs in Neptune; sums stay in SQL.
+
 **In one line:** Not now. Our questions are sums, and SQL already answers sums.
 
 ## The problem

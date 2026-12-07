@@ -153,6 +153,11 @@ class Demo:
         forecast store, so forecast questions answer "not set up". ``cloud_api`` overrides it."""
         return None
 
+    def knowledge_graph(self) -> Any:
+        """The graph route's settings (``graph_chat.Graph``), or None: graph questions then go
+        to the documents. ``cloud_api`` builds one when ``NEPTUNE_GRAPH_ID`` is set."""
+        return None
+
     def health(self) -> tuple[int, dict[str, Any]]:
         try:
             b = self.budget.status()
@@ -180,7 +185,7 @@ class Demo:
         from agentic_reporting.chat import ask
         t0 = time.perf_counter()
         a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
-                forecasts=self.current_forecasts())
+                forecasts=self.current_forecasts(), graph=self.knowledge_graph())
         try:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
@@ -202,6 +207,8 @@ def public(a: Any) -> dict[str, Any]:
                   "unsupported": chk.get("unsupported", [])} if chk else None
     for k in ("first_sql", "truncated"):
         d.pop(k, None)
+    if d.get("cypher") is None:
+        d.pop("cypher", None)
     return d
 
 

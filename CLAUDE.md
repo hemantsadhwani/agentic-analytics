@@ -66,10 +66,20 @@ agentic_reporting/tracing.py   optional Langfuse tracing (extra [observe], ADR-0
 ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
                        or metrics.yaml, run `make ontology`; `make ontology-check` and CI job `ontology` fail on drift
-agentic_reporting/graphdb.py   the same graph in Neo4j 5 (extra [graphdb]: neo4j driver + [ontology]): RDF → labelled
-                       property graph, labels/types from the OWL TBox, loaded under a namespace label (default
-                       :AgenticKG), idempotent; diff() = parity node by node and edge by edge; CypherKG = the
-                       Cypher twins of the SPARQL helpers. AdventureWorks: 1,621 nodes, 3,105 relationships
+agentic_reporting/graphdb.py   the graph in a graph DB (ADR-0030; extra [graphdb]: neo4j driver + boto3 + [ontology]):
+                       RDF → labelled property graph, labels/types from the OWL TBox, loaded under a namespace label
+                       (default :AgenticKG), idempotent; diff() = parity node by node and edge by edge; CypherKG = the
+                       Cypher twins of the SPARQL helpers. Two backends, ONE Cypher dialect (Neptune's subset: no list
+                       properties (a|b text), static labels, no constraint DDL, nodes found by ~id = <ns>/<iri>):
+                       NeptuneBackend = DEPLOYED (Neptune Analytics graph session, env NEPTUNE_GRAPH_ID, IAM-signed,
+                       retries "resubmit"); Neo4jBackend = CI test engine only. AdventureWorks: 1,623 nodes, 3,101 rels
+agentic_reporting/graph_chat.py   the graph route in chat (ADR-0030): is_graph_question (code rule from entity labels +
+                       relation words; all golden graph Qs yes, all document Qs no) → text_to_cypher with the SQL model,
+                       DeepSeek V3.2 fallback once on refusal → answer = template over rows; refused → documents route.
+                       cloud_api builds it when NEPTUNE_GRAPH_ID is set; health reports knowledge_graph
+infra/neptune_graph.py   ensure/show/delete the graph session by name (aref-dev-kg g-6rf99icqi5, aref-prod-kg): Terraform's
+                       provider cannot create graph sessions (7 Dec 2026), so this script owns it and Terraform gets
+                       var.kg_graph_id (infra/modules/app/graph.tf: chat role = ReadDataViaQuery + StartGraph on one graph)
 agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/CALL/apoc, known labels and
                        types, typed hops, bounded paths, only resolved names) + namespace scoping + read transaction,
                        timeout, row cap; eval/cypher_eval.py = 24 golden graph questions, answers from SQL
@@ -87,14 +97,14 @@ make list                          # audit rows + open threads
 make demo-private                  # needs `ollama serve`; exits 0 with a hint if absent
 make demo-ask                      # question → schema graph → SQL → rows (fake SQL writer answers the 10 golden questions only)
 make demo-chat Q="..."             # the chatbot on AdventureWorks (fake = golden questions only; PROVIDER=bedrock-converse)
-make graphdb graphdb-check         # Neo4j: load AdventureWorks + parity; + tests/test_graphdb.py (needs NEO4J_* env)
+make graphdb graphdb-check         # load AdventureWorks + parity; + tests/test_graphdb.py (NEPTUNE_GRAPH_ID or NEO4J_* env)
 make eval-cypher                   # text-to-Cypher golden set, offline writer; CYPHER_ARGS="--provider bedrock-converse ..."
 ```
 
-Neo4j: the connection comes only from `NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD`; never commit a
-password. Without them the server tests skip. Tests load into `TestKG*` namespaces and drop them; the
-CLI and the eval use `:AgenticKG`. Built against Neo4j 5.26 Community, localhost only, auth on; keep
-the env file outside the repo.
+Graph server: `NEPTUNE_GRAPH_ID` (+ AWS creds, e.g. AWS_PROFILE=agentic) = Neptune, the deployed store; else
+`NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD` = Neo4j (CI only; never commit a password). Without either the
+server tests skip. Tests load into `TestKG*` namespaces and drop them; the CLI and the eval use `:AgenticKG`.
+A query on a graph session needs StartGraph too (it wakes the compute). Neptune checks no tags on queries.
 
 Run anything that could reach a model with `ANTHROPIC_API_KEY= LOGFIRE_TOKEN=` prefixed
 (and `AR_TRACING=off` if Langfuse keys are in the shell)
