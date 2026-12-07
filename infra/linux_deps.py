@@ -51,10 +51,16 @@ ROOTS = {
     # sagemaker-mlflow: lets MLflow take a SageMaker MLflow App ARN as its tracking URI.
     "pipeline": ["pandas", "numpy", "statsforecast", "mlforecast", "lightgbm", "mlflow",
                  "sagemaker-mlflow", "networkx", "pydantic", "pyyaml"],
+    # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
+    # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
+    "service": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema", "langgraph",
+                "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3"],
 }
 # The Lambda Python runtime and its base image already have these; packing a second copy
 # would only add size (and could shadow the runtime's own version).
 PROVIDED = {"boto3", "botocore", "s3transfer", "jmespath"}
+# Per artefact: the service image starts from plain python:3.12-slim, which provides nothing.
+PROVIDED_BY = {"chat": PROVIDED, "pipeline": PROVIDED, "service": frozenset()}
 # Amazon Linux 2023 (the Lambda Python 3.12 runtime and base image) has glibc 2.34, so any
 # manylinux wheel built for glibc 2.17 to 2.34 runs there. pip does not widen a --platform
 # tag by itself, so every glibc version is listed.
@@ -92,8 +98,8 @@ def _wheel_requires(wheel: Path) -> list[str]:
             if line.startswith("Requires-Dist:")]
 
 
-def closure(roots: list[str], arch: str = "arm64",
-            fetch_dir: Path | None = None) -> tuple[dict[str, str], list[str]]:
+def closure(roots: list[str], arch: str = "arm64", fetch_dir: Path | None = None,
+            provided: set[str] | frozenset[str] = PROVIDED) -> tuple[dict[str, str], list[str]]:
     """Walk the dependency tree under Linux markers. Returns ``{name: version}`` and the
     names that were NOT installed here (pinned from the index instead)."""
     env = linux_env(arch)
@@ -105,7 +111,7 @@ def closure(roots: list[str], arch: str = "arm64",
         req = todo.pop()
         name = canonicalize_name(req.name)
         extras = set(req.extras)
-        if name in PROVIDED:
+        if name in provided:
             continue
         if name in pins and extras <= seen_extras.get(name, set()):
             continue
@@ -185,11 +191,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--arch", choices=sorted(PLATFORMS), default="arm64")
     ap.add_argument("--check", action="store_true", help="download every wheel (needs the internet)")
     ap.add_argument("--write", action="store_true",
-                    help="pipeline only: write forecasting/requirements-lambda.txt")
+                    help="write the pinned list (pipeline: forecasting/requirements-lambda.txt; "
+                         "service: infra/service/requirements.txt)")
     ap.add_argument("--dest", default=None, help="where wheels go (default: a temp folder)")
     args = ap.parse_args(argv)
     dest = Path(args.dest or tempfile.mkdtemp(prefix=f"wheels-{args.what}-"))
-    pins, from_index = closure(ROOTS[args.what], args.arch, dest)
+    pins, from_index = closure(ROOTS[args.what], args.arch, dest, PROVIDED_BY[args.what])
     print(f"{args.what}: {len(pins)} packages for Linux {args.arch}, CPython {PY}")
     for n, v in pins.items():
         print(f"  {n}=={v}{'   (not installed here: newest in range)' if n in from_index else ''}")
@@ -202,9 +209,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {'FAIL' if n in bad else 'ok  '} {n}: {result[n]}")
         print(f"\n{len(result) - len(bad)} of {len(result)} have a Linux {args.arch} wheel")
     if args.write:
-        if args.what != "pipeline":
-            raise SystemExit("--write is for the pipeline image only")
-        out = ROOT / "forecasting" / "requirements-lambda.txt"
+        out = {"pipeline": ROOT / "forecasting" / "requirements-lambda.txt",
+               "service": ROOT / "infra" / "service" / "requirements.txt"}.get(args.what)
+        if out is None:
+            raise SystemExit("--write is for the two images (pipeline, service) only")
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(requirements_text(pins, args.what, args.arch), encoding="utf-8")
         print(f"wrote {out}")
     return 1 if bad else 0

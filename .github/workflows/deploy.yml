@@ -106,7 +106,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
       # tests below and the zip use the same versions.
-      - run: pip install -e ".[dev,observe,forecast,mcp,aws]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api]"
       - run: make samples PY=python && python samples/load_adventureworks.py
       - run: pytest -q
 

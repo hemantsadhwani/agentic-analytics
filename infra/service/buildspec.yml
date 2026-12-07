@@ -1,0 +1,43 @@
+# CodeBuild: build the agent service image and push it to ECR (ADR-0029).
+#
+# Source: s3://<bucket>/build/service_source.zip (infra/package_service_source.py). The zip's root
+# is the Docker build context: Dockerfile, requirements.txt, app/, source_manifest.json.
+# Set by the CodeBuild project: REPO_URI, IMAGE_TAG. Runs on an ARM machine: the image is arm64,
+# like the Lambda and the Fargate task that run it.
+version: 0.2
+
+phases:
+  pre_build:
+    commands:
+      - echo "logging in to ${REPO_URI%%/*}"
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "${REPO_URI%%/*}"
+      - GIT_COMMIT=$(python3 -c "import json; print(json.load(open('source_manifest.json'))['git_commit'])" 2>/dev/null || echo unknown)
+      - echo "commit ${GIT_COMMIT}, tag ${IMAGE_TAG}"
+  build:
+    commands:
+      # Lambda rejects images with build attestations (an image index), which buildx adds by
+      # default. With buildx: --provenance=false --load. Without it: the classic builder adds none.
+      - |
+        if docker buildx version >/dev/null 2>&1; then
+          BUILD="docker buildx build --provenance=false --load"
+        else
+          BUILD="docker build"
+        fi
+        $BUILD --build-arg GIT_COMMIT="$GIT_COMMIT" -t "$REPO_URI:$IMAGE_TAG" .
+      # Smoke test inside the build: the image starts and /healthz answers, or nothing is pushed.
+      - docker run -d --name svc -p 8080:8080 -e DEMO_ENABLED=false -e LLM_PROVIDER=fake -e EMBEDDER=fake "$REPO_URI:$IMAGE_TAG"
+      - |
+        for i in $(seq 1 30); do
+          curl -sf http://127.0.0.1:8080/healthz && break
+          sleep 1
+        done
+        curl -sf http://127.0.0.1:8080/healthz
+        curl -sf http://127.0.0.1:8080/openapi.json | python3 -c "import json,sys; p=json.load(sys.stdin)['paths']; assert '/api/ask' in p and '/api/me/ask' in p; print(len(p), 'paths')"
+      - docker logs svc | tail -5
+      - docker rm -f svc
+  post_build:
+    commands:
+      - test "$CODEBUILD_BUILD_SUCCEEDING" = "1"
+      - docker push "$REPO_URI:$IMAGE_TAG"
+      - echo "pushed $REPO_URI:$IMAGE_TAG"
+      - docker inspect --format '{{index .RepoDigests 0}}' "$REPO_URI:$IMAGE_TAG"

@@ -33,6 +33,7 @@ company data is used.
 | Chat | You ask in plain English; code turns the question into one safe, read-only query and checks the numbers in the answer. | [ADR-0006](docs/adr/0006-governed-analytics-chatbot.md), [0015](docs/adr/0015-two-period-questions-in-code.md), [0021](docs/adr/0021-follow-up-questions-in-code.md) |
 | Forecasting | A monthly job tests models on past months, and a new model is used only if it beats a simple rule fairly. | [ADR-0011](docs/adr/0011-backtest-and-promotion-gate.md), [0012](docs/adr/0012-batch-forecasts-read-over-mcp.md), [0018](docs/adr/0018-forecast-questions-in-chat.md) |
 | Sign-in and approval | Each person signs in (with Google, or a test account) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
+| Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
 
 ## Try it
@@ -148,6 +149,12 @@ nobody asks, so an idle day costs about nothing.
   training run took 70.4 s and promoted ARIMA (error 25.6% against 31.5%); the MLflow App
   recorded the run and model version 1; 19 of 19 sign-in and approval checks passed with real
   tokens. Details: [the runbook's Evidence table](docs/runbooks/dev_deploy.md).
+- **The agent service (ADR-0029):** `agentic_reporting/service.py` is a FastAPI app on uvicorn in
+  one arm64 Docker image (`infra/service/Dockerfile`, Lambda Web Adapter inside). On 7 Dec 2026 it
+  ran on ECS Fargate behind an ALB and CloudFront against dev's state: a question answered in 3.2 s
+  for $0.00031, the event stream and the in-service token check worked, then the stack was
+  destroyed ([evidence](docs/evidence/service_on_ecs.md), [runbook](docs/runbooks/service_on_ecs.md)).
+  The live dev and prod chat Lambdas still run the zip until the image path is deployed.
 - **How it is deployed:** dev is deployed from GitHub on every push to `main`; prod is promoted
   by hand from a release, the same zip and image dev ran
   ([ADR-0026](docs/adr/0026-prod-and-deploys-from-github.md)).
@@ -308,7 +315,8 @@ DeepSeek V3.2 fallback, $0.015), not used by the chatbot ([ADR-0007](docs/adr/00
 [0025 sign-in and the web gate](docs/adr/0025-sign-in-and-the-web-gate.md) ·
 [0026 prod and deploys from GitHub](docs/adr/0026-prod-and-deploys-from-github.md) ·
 [0027 the fine-tuning gate](docs/adr/0027-fine-tuning-gate.md) ·
-[0028 continue with Google](docs/adr/0028-continue-with-google.md)
+[0028 continue with Google](docs/adr/0028-continue-with-google.md) ·
+[0029 the agent service: FastAPI, one image, two runtimes](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

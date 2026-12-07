@@ -59,7 +59,7 @@ jobs:
       # in-memory exporter; no keys, no server, no network). [forecast] = pandas and the model
       # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
-      - run: pip install -e ".[dev,observe,forecast,mcp]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,api]"
       - run: make samples PY=python
       - run: pytest -q
 

@@ -21,6 +21,15 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        on the data) + link + SQL with filter check + checked answer + hash-chained audit;
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
                        screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked))
+agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
+                       error shape, OpenAPI at /docs); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
+                       tokens.py verifies Cognito access tokens IN the service (RS256, JWKS); chat core on one thread
+                       per process (SQLite handles); /api/ask/stream = SSE progress, never tokens. One image
+                       (infra/service/Dockerfile, Lambda Web Adapter) for Lambda or ECS Fargate. infra/service_evidence/ =
+                       the Fargate stack (own VPC 10.40/16, local state): applied, evidenced, DESTROYED 7 Dec 2026
+                       (docs/evidence/service_on_ecs.md). Live dev/prod chat Lambdas still run the zip.
+                       Local runs need a venv with mcp>=2.3: the shared .venv-win pins mcp<2 for yantra, so use
+                       ../.venv-ar (made 7 Dec 2026)
 agentic_reporting/providers/   Provider protocol + fake, anthropic, bedrock, ollama
 specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.yaml = governed metric definitions
 skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review
