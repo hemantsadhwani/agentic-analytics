@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Report page</title>
+<!--
+  The report viewer (ADR-0031). The console frames THIS file by URL with sandbox="allow-scripts"
+  (an opaque origin: it cannot read the console, its storage or its tokens). It is served with
+  its own CSP: sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline';
+  script-src 'unsafe-inline' (plus the tightening listed in web/README.md), because a report
+  page (agentic_reporting/render_html.py) is one self-contained document with an inline <style>
+  and one inline <script>. The console page itself keeps script-src 'self'.
+
+  Protocol: this page tells its parent "ready"; the parent answers with the report HTML; this
+  page writes it as its own document. A message is accepted only from the parent window and
+  only in the expected shape. Writing the report replaces this script, so a new report needs a
+  fresh frame (the console reloads it).
+  This inline script is the one inline script in the build: scripts/check-dist.mjs exempts
+  exactly this file.
+-->
+<script>
+(function () {
+  "use strict";
+  var READY = "aref.report-frame.ready", REPORT = "aref.report-frame.html", written = false;
+  window.addEventListener("message", function (e) {
+    if (written || e.source !== window.parent) return;
+    var d = e.data;
+    if (!d || typeof d !== "object" || d.type !== REPORT || typeof d.html !== "string") return;
+    written = true;
+    document.open();
+    document.write(d.html);
+    document.close();
+  });
+  if (window.parent && window.parent !== window) window.parent.postMessage({ type: READY }, "*");
+})();
+</script>
+</head>
+<body></body>
+</html>

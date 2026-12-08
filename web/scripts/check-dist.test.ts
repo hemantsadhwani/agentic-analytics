@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: a plain .mjs script without types
-import { inlineProblems } from "./check-dist.mjs";
+import { checkDist, inlineProblems } from "./check-dist.mjs";
 
 describe("CSP-clean index.html", () => {
   it("finds inline scripts, handlers, styles and off-site scripts", () => {
@@ -22,5 +22,14 @@ describe("CSP-clean index.html", () => {
   const dist = path.resolve(import.meta.dirname, "../dist/index.html");
   it.skipIf(!existsSync(dist))("the built dist/index.html has no inline script, handler or style", () => {
     expect(inlineProblems(readFileSync(dist, "utf-8"))).toEqual([]);
+  });
+
+  it.skipIf(!existsSync(dist))("every dist HTML file passes; only report-frame.html's inline script is exempt", () => {
+    const r = checkDist(path.dirname(dist)) as Record<string, string[]>;
+    expect(Object.keys(r).sort()).toEqual(["index.html", "privacy.html", "report-frame.html"]);
+    for (const p of Object.values(r)) expect(p).toEqual([]);
+    const raw = inlineProblems(readFileSync(path.join(path.dirname(dist), "report-frame.html"), "utf-8")) as string[];
+    expect(raw).toHaveLength(1);
+    expect(raw[0]).toMatch(/^inline script/);
   });
 });

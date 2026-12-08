@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { cspViolations, installMocks } from "./mock";
 
@@ -76,19 +78,90 @@ test.describe("signed in (token seeded in sessionStorage, API mocked)", () => {
   });
 });
 
-// KNOWN GAP, recorded as an expected failure: a srcdoc frame inherits the page's CSP, so under
-// `script-src 'self'; style-src 'self'` the report page's own inline <style>, style="" and
-// <script> (render_html.py writes all three) are blocked. The policy or the way the report is
-// framed must change before the CSP ships (see web/README.md). When fixed, this test passes
-// and Playwright reports it, so the marker is removed.
-test.fail("KNOWN GAP: the report page keeps its inline style and script under the site CSP", async ({ page }) => {
-  await installMocks(page, {
-    signedIn: { approver: true },
-    reportHtml:
-      '<!doctype html><html lang="en"><head><title>r</title><style>h1{color:rgb(255, 0, 0)}</style></head><body><h1 id="h">Report</h1><script>document.getElementById("h").textContent="script ran"</script></body></html>',
+// The report frame (ADR-0031): /report-frame.html, framed by URL with sandbox="allow-scripts",
+// served with its own CSP; the app page keeps script-src 'self'. The report HTML is a real
+// render_html.py page (tests/e2e/fixtures/report.html, made from tests/test_render_html.py's state).
+const REPORT_HTML = readFileSync(path.resolve(import.meta.dirname, "fixtures/report.html"), "utf-8");
+
+test.describe("the report frame", () => {
+  test("a real report page keeps its inline style and script; the app page logs no CSP violation", async ({ page }) => {
+    const consoleCsp: string[] = [];
+    page.on("console", (m) => {
+      if (/Content Security Policy/i.test(m.text())) consoleCsp.push(m.text());
+    });
+    await installMocks(page, { signedIn: { approver: true }, reportHtml: REPORT_HTML });
+    await page.goto("/reports/rep-1");
+    const frame = page.locator("iframe[title='Report page']");
+    await expect(frame).toHaveAttribute("src", "/report-frame.html");
+    await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+    const f = page.frameLocator("iframe[title='Report page']");
+    await expect(f.getByRole("heading", { level: 1 })).toHaveText("November 2013");
+    // the inline <style> applied: body font from the report's CSS, cards laid out in a grid
+    expect(await f.locator(".grid2").evaluate((e) => getComputedStyle(e).display)).toBe("grid");
+    // the inline <script> ran: it adds the tooltip element and fills it on hover
+    await expect(f.locator(".tip")).toHaveCount(1);
+    await f.locator("[data-tip]").first().hover();
+    await expect(f.locator(".tip")).toBeVisible();
+    expect(await cspViolations(page)).toEqual([]);
+    expect(consoleCsp).toEqual([]);
   });
-  await page.goto("/reports/rep-1");
-  const f = page.frameLocator("iframe[title='Report page']");
-  await expect(f.locator("#h")).toHaveText("script ran", { timeout: 2000 });
-  expect(await f.locator("#h").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(255, 0, 0)");
+
+  test("a reload of the frame asks again (ready) and gets the report again", async ({ page }) => {
+    await installMocks(page, { signedIn: { approver: true }, reportHtml: REPORT_HTML });
+    await page.goto("/reports/rep-1");
+    const f = page.frameLocator("iframe[title='Report page']");
+    await expect(f.getByRole("heading", { level: 1 })).toHaveText("November 2013");
+    await f.locator("body").evaluate(() => window.location.reload());
+    await expect(f.getByRole("heading", { level: 1 })).toHaveText("November 2013");
+    await expect(f.locator(".tip")).toHaveCount(1);
+  });
+
+  test("the viewer ignores a message from anything but its parent, and any other shape", async ({ page }) => {
+    // A harness page (no app): the viewer, plus a sibling frame that tries to inject a report.
+    await page.route("http://localhost:4173/harness", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><body>
+<iframe id="viewer" src="/report-frame.html" sandbox="allow-scripts"></iframe>
+<iframe id="sibling" sandbox="allow-scripts" srcdoc="<script>window.addEventListener('message',function(e){if(e.data==='go'){parent.frames[0].postMessage({type:'aref.report-frame.html',html:'<h1 id=evil>from a sibling</h1>'},'*');parent.postMessage('sent','*')}})</script>"></iframe>
+<script>
+  window.ready = 0; window.sent = 0;
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "aref.report-frame.ready") window.ready++;
+    if (e.data === "sent") window.sent++;
+  });
+</script></body></html>`,
+      }),
+    );
+    await page.goto("http://localhost:4173/harness");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { ready: number }).ready)).toBe(1);
+    const viewer = page.frameLocator("#viewer");
+    // 1) a sibling frame posts a well-formed report: ignored (source is not the parent)
+    await page.evaluate(() => (document.getElementById("sibling") as HTMLIFrameElement).contentWindow!.postMessage("go", "*"));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { sent: number }).sent)).toBe(1);
+    // 2) the parent posts the wrong shapes: ignored
+    await page.evaluate(() => {
+      const w = (document.getElementById("viewer") as HTMLIFrameElement).contentWindow!;
+      w.postMessage("<h1 id=evil>a string</h1>", "*");
+      w.postMessage({ type: "something.else", html: "<h1 id=evil>wrong type</h1>" }, "*");
+      w.postMessage({ type: "aref.report-frame.html", html: 42 }, "*");
+    });
+    await page.waitForTimeout(300);
+    await expect(viewer.locator("#evil")).toHaveCount(0);
+    // 3) the parent posts the expected shape: written
+    await page.evaluate(() =>
+      (document.getElementById("viewer") as HTMLIFrameElement).contentWindow!.postMessage({ type: "aref.report-frame.html", html: "<h1 id=ok>from the parent</h1>" }, "*"),
+    );
+    await expect(viewer.locator("#ok")).toHaveText("from the parent");
+    await expect(viewer.locator("#evil")).toHaveCount(0);
+  });
+
+  test("the viewer path gets the viewer policy, every other path the app policy", async ({ request }) => {
+    const viewer = (await request.get("/report-frame.html")).headers()["content-security-policy"];
+    const app = (await request.get("/reports/rep-1")).headers()["content-security-policy"];
+    expect(viewer).toContain("sandbox allow-scripts");
+    expect(viewer).toContain("script-src 'unsafe-inline'");
+    expect(app).toContain("script-src 'self'");
+    expect(app).not.toContain("unsafe-inline");
+  });
 });

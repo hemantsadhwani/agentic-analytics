@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { Working } from "@/blocks/model";
 import { formatNumber, formatUsd } from "@/blocks/format";
-import { ROUTE, SOURCE } from "@/blocks/labels";
+import { ROUTE } from "@/blocks/labels";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 function queryLabel(route: string, i: number, n: number) {
@@ -10,7 +10,8 @@ function queryLabel(route: string, i: number, n: number) {
   return i === 0 ? "The read-only query:" : "Then this read-only query:";
 }
 
-/** "Show the work": how the question was read, what ran, what the checker found. Collapsed. */
+/** "Show the work": what ran and what the checker found. Collapsed. The "Understood as" lines
+ *  are drawn open, above it, by BlockList (UnderstoodBox). */
 export function WorkingBlock({ block }: { block: Working }) {
   const tool = block.tool as { name?: unknown; arguments?: unknown; repaired?: unknown } | null | undefined;
   const queries = block.queries ?? [];
@@ -25,24 +26,6 @@ export function WorkingBlock({ block }: { block: Working }) {
           <span className="text-muted-foreground">Route: </span>
           {ROUTE[block.route] ?? block.route}
         </p>
-
-        {block.understood?.length ? (
-          <div>
-            <h4 className="font-semibold">Understood as</h4>
-            <ul className="mt-1 space-y-1">
-              {block.understood.map((u, i) => (
-                <li key={i} className="flex flex-wrap items-baseline gap-x-2">
-                  {u.words ? <span className="text-muted-foreground">“{u.words}”</span> : null}
-                  <b>{u.meaning}</b>
-                  {u.source ? (
-                    <span className="rounded border px-1.5 text-xs text-muted-foreground">{SOURCE[u.source] ?? u.source}</span>
-                  ) : null}
-                  {u.detail ? <span className="w-full text-xs text-muted-foreground">{u.detail}</span> : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
 
         {tool && typeof tool.name === "string" ? (
           <div>

@@ -2,7 +2,7 @@
 // fallback. Blocks are drawn in the order the service sent them. A chart and the Table that
 // follows it are one figure: the table becomes the chart's "Show table" twin.
 import { lazy, Suspense } from "react";
-import type { Band, Bars, Block, Choice, Line, Table, Tile } from "./model";
+import type { Band, Bars, Block, Choice, Line, Table, Tile, Working } from "./model";
 import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, tileTwin } from "./alt";
 import { ChartFrame, type Twin } from "./components/ChartFrame";
 import { TwinToggle } from "./components/TwinToggle";
@@ -13,6 +13,7 @@ import { SourcesBlock } from "./components/SourcesBlock";
 import { SummaryBlock } from "./components/SummaryBlock";
 import { TableBlock } from "./components/TableBlock";
 import { TileBlock } from "./components/TileBlock";
+import { UnderstoodBox } from "./components/UnderstoodBox";
 import { UnknownBlock } from "./components/UnknownBlock";
 import { WorkingBlock } from "./components/WorkingBlock";
 
@@ -106,6 +107,9 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
 export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c: Choice) => void }) {
   const used = new Set<number>();
   const items: React.ReactNode[] = [];
+  // "Understood as" stays open, right after the answer's first block (its words, its notice or
+  // its question), as the old page drew it; the rest of the working stays collapsed.
+  const understood = blocks.find((b): b is Working => b?.type === "working")?.understood ?? [];
   blocks.forEach((b, i) => {
     if (used.has(i)) return;
     let twin: Table | undefined;
@@ -121,6 +125,7 @@ export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c
         <BlockView block={b} twin={twin} onChoice={onChoice} />
       </div>,
     );
+    if (i === 0 && understood.length) items.push(<UnderstoodBox key="understood" lines={understood} />);
   });
   return <div className="space-y-4">{items}</div>;
 }

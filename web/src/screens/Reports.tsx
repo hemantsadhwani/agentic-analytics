@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { ReportFrame } from "./ReportFrame";
 import { SignedInOnly, WorkspaceHeader } from "./Workspace";
 
 export const LABEL: Record<string, string> = {
@@ -177,17 +178,13 @@ function RunView({ id }: { id: string }) {
       {s ? (
         <p className="text-sm text-muted-foreground">
           {formatNumber(s.sections)} sections · {formatNumber(s.numbersChecked)} numbers checked · {formatNumber(s.unverified)} unverified ·{" "}
-          {formatNumber(s.llmCalls)} model calls · ${formatNumber(s.usd ?? 0)}
+          {formatNumber(s.llmCalls)} model calls · ${(s.usd ?? 0).toFixed(5)}
         </p>
       ) : null}
       {r.error ? <p className="text-sm">Why: {r.error}</p> : null}
       {r.decidedBy ? <p className="text-sm">Decided by {r.decidedBy}</p> : null}
       {r.status === "paused" ? <Gate run={r} /> : null}
-      {r.html ? (
-        // The report page in a sandboxed frame: scripts run, but in an opaque origin, so it
-        // cannot read this page or its tokens (no allow-same-origin), exactly as before.
-        <iframe title="Report page" sandbox="allow-scripts" srcDoc={r.html} className="h-[70vh] w-full rounded-lg border bg-white" />
-      ) : null}
+      {r.html ? <ReportFrame html={r.html} /> : null}
       {r.status === "queued" || r.status === "running" ? <p className="text-sm text-muted-foreground">Checking again in 5 seconds…</p> : null}
     </article>
   );

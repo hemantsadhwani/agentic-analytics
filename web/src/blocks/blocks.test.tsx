@@ -149,15 +149,39 @@ describe("block components (real answer shapes)", () => {
     expect(container.querySelector(".recharts-bar-rectangle, .recharts-rectangle")).not.toBeNull();
   });
 
-  it("Show the work is collapsed, then shows route, understood lines, query, check, model, cost", async () => {
+  it("'Understood as' is open by default, right after the answer's words", () => {
+    const { container } = render(<BlockList blocks={byCategory.blocks} />);
+    const box = screen.getByRole("region", { name: "Understood as" });
+    expect(box).toBeVisible();
+    expect(within(box).getByText("“internet sales”")).toBeInTheDocument();
+    expect(within(box).getByText("Internet sales (USD)")).toBeInTheDocument();
+    expect(within(box).getByText("Governed metric")).toBeInTheDocument();
+    expect(within(box).getByText("Time rule")).toBeInTheDocument();
+    // order: summary, then Understood as, then the chart
+    const order = [...container.querySelectorAll("[data-block], section[aria-label='Understood as']")].map((e) => e.getAttribute("data-block") ?? "understood");
+    expect(order.slice(0, 3)).toEqual(["summary", "understood", "bars"]);
+    // and only once: not repeated inside the collapsed working
+    expect(screen.getAllByText("“internet sales”")).toHaveLength(1);
+  });
+
+  it("a refusal with understood lines shows them after the notice", () => {
+    const blocks = [...refusedForecast.blocks, { type: "working", route: "forecast", understood: [{ words: "Mountain Bikes", meaning: "product subcategory Mountain Bikes", detail: "", source: "knowledge graph" }] }] as Block[];
+    render(<BlockList blocks={blocks} />);
+    expect(within(screen.getByRole("region", { name: "Understood as" })).getByText("Knowledge graph")).toBeInTheDocument();
+  });
+
+  it("a truncated table says how many rows it shows, as before", () => {
+    const rows = Array.from({ length: 50 }, (_, i) => [`p${i}`, i]);
+    render(<BlockList blocks={[{ type: "table", columns: ["product", "units"], rows, truncated: true }]} />);
+    expect(screen.getByText("First 50 rows shown.")).toBeInTheDocument();
+  });
+
+  it("Show the work is collapsed, then shows route, query, check, model, cost", async () => {
     const user = userEvent.setup();
     render(<BlockList blocks={byCategory.blocks} />);
     expect(screen.queryByText(/SELECT DimProductCategory/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show the work" }));
     expect(screen.getByText(/one read-only SQL query/)).toBeInTheDocument();
-    expect(screen.getByText("Understood as")).toBeInTheDocument();
-    expect(screen.getByText("“internet sales”")).toBeInTheDocument();
-    expect(screen.getByText("Governed metric")).toBeInTheDocument();
     expect(screen.getByText(/SELECT DimProductCategory/)).toBeInTheDocument();
     expect(screen.getByText("Number check: 3 number(s), all traced to the rows.")).toBeInTheDocument();
     expect(screen.getByText("Cost: $0.00025864")).toBeInTheDocument();

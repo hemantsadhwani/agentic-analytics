@@ -2,7 +2,7 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 // The public dev site. `npm run dev` proxies /api and /config.json to it, so Ask works locally.
 // Signed-in flows cannot finish locally: Cognito returns only to the CloudFront address.
@@ -24,8 +24,29 @@ export const CSP = [
   "form-action 'self'",
 ].join("; ");
 
+// The report viewer's own policy (public/report-frame.html): a report page is one document with
+// an inline <style> and an inline <script>, so they are allowed here and only here. The CSP
+// `sandbox` directive keeps the viewer an opaque origin even when opened on its own.
+export const VIEWER_PATH = "/report-frame.html";
+export const VIEWER_CSP = "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
+
+/** `vite preview` sends the viewer policy on the viewer path and the app policy everywhere
+ *  else, the same split the CloudFront behaviours make, so the browser tests exercise it. */
+export function cspSplit(): Plugin {
+  return {
+    name: "csp-split",
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? "/").split("?")[0];
+        res.setHeader("Content-Security-Policy", path === VIEWER_PATH ? VIEWER_CSP : CSP);
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cspSplit()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   server: {
     proxy: {
@@ -35,7 +56,7 @@ export default defineConfig({
   },
   preview: {
     proxy: {}, // the browser tests mock /api; preview never reaches a real site
-    headers: { "Content-Security-Policy": CSP },
+    // CSP headers: cspSplit() above (the app policy, and the viewer's on its one path)
   },
   build: {
     target: "es2022",

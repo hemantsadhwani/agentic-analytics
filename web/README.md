@@ -62,7 +62,7 @@ src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
 src/screens/     Ask, Chat (+ ChatThread on assistant-ui), Reports, Workspace, Marketing
 src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists
 tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/
-public/          privacy.html (a byte-for-byte copy of infra/site/privacy.html), favicon.svg
+public/          privacy.html + style.css (byte-for-byte copies from infra/site/), report-frame.html (the report viewer), favicon.svg
 ```
 
 ## What is mocked
@@ -82,18 +82,34 @@ public/          privacy.html (a byte-for-byte copy of infra/site/privacy.html),
 - **No computed numbers.** Values are shown with every digit sent, plus separators and a sign.
   Value axes have no tick numbers, so a tick is never a made-up number. A test checks each
   fixture: every number on screen, in SVG text and in aria-labels, must be one the block carries.
-- **Text is text.** No HTML is injected, and the ESLint rule enforces it. The report preview is
-  a frame with `sandbox="allow-scripts"` and no `allow-same-origin`, as before.
+- **Text is text.** No HTML is injected, and the ESLint rule enforces it.
 - **Every chart has a table twin** behind "Show table" and a text alternative (`role="img"`
   plus `aria-label` listing the values). Colours were checked for colour-blind readers; legends,
   labels, arrows and signs carry the meaning as well.
-- **CSP:** `dist/index.html` has no inline script, handler or style (`scripts/check-dist.mjs`,
-  run by `npm run build`). With `script-src 'self'; style-src 'self'` enforced, the app itself
-  logs no violation, across every chart form and the chat. React, Recharts and Radix set styles
-  through the CSSOM (`element.style`), which CSP allows. The shadcn chart component was changed
-  so it no longer injects a `<style>` element.
-- **Known gap:** the report preview is a `srcdoc` frame, and a `srcdoc` frame inherits the
-  page's CSP. `render_html.py` pages use inline `<style>`, `style=""` and `<script>`, and the
-  strict policy blocks all three. `signed-in.spec.ts` records this as an expected failure. A
-  decision is needed before the CSP ships. One option: serve the report from its own path with
-  its own policy and frame it by `src`. Another: allow those inline parts by hash.
+- **CSP, app:** `dist/index.html` has no inline script, handler or style. `scripts/check-dist.mjs`
+  checks every `dist/*.html` and runs inside `npm run build`. With `script-src 'self'; style-src 'self'`
+  enforced, the app itself logs no violation across every chart form, the chat and reports.
+  React, Recharts and Radix set styles through the CSSOM (`element.style`), which CSP allows.
+  The shadcn chart component was changed so it no longer injects a `<style>` element.
+- **The report frame.** A report is a `render_html.py` page: one document with an inline
+  `<style>` and one inline `<script>` (tooltips). It has no `style=""` attributes, images,
+  fonts or links.
+  - The console frames `public/report-frame.html` by URL with `sandbox="allow-scripts"`, an opaque
+    origin (never `allow-same-origin`).
+  - The viewer posts `aref.report-frame.ready`. The console answers with
+    `{type: "aref.report-frame.html", html}`, sent only to that frame's window and only after
+    `ready`. A reload sends `ready` again and gets the report again.
+  - The viewer accepts a message only from `window.parent` and only in that shape. It then
+    writes the report as its own document.
+  - The viewer's inline bootstrap is the one inline script in the build. `check-dist.mjs`
+    exempts exactly that file.
+  - The viewer path has its own policy: `sandbox allow-scripts; default-src 'none'; style-src
+    'unsafe-inline'; script-src 'unsafe-inline'; img-src data:`. `vite preview` sends that on
+    `/report-frame.html` and the app policy everywhere else (`cspSplit()` in `vite.config.ts`),
+    so the browser tests exercise the real split.
+  - **It can be tighter.** A probe with a real report passed on: `img-src data:` dropped (no
+    report draws an image) and `base-uri 'none'; form-action 'none'; frame-ancestors 'self'`
+    added (`default-src` does not cover those three).
+- **`/style.css`:** `public/privacy.html` links `style.css`, so `public/style.css` is a
+  byte-for-byte copy of `infra/site/style.css`. Without it the privacy page would lose its
+  styling once the old files are gone.

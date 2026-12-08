@@ -109,6 +109,32 @@ export function BarsChart({ block }: { block: Bars }) {
   );
 }
 
+/** A point's value label, placed off the line: the first and last beside their point (outward),
+ *  a dip below its point, every other point above. Placement compares neighbours only to
+ *  choose a side; the text is the value as sent. */
+function PointLabel(props: { x?: number | string; y?: number | string; index?: number; values: (number | null)[] }) {
+  const { values } = props;
+  const i = props.index ?? 0;
+  const x = Number(props.x ?? 0);
+  const y = Number(props.y ?? 0);
+  const v = values[i];
+  if (v === null || v === undefined) return null;
+  const last = values.length - 1;
+  const prev = values[i - 1];
+  const next = values[i + 1];
+  let anchor: "start" | "middle" | "end" = "middle";
+  let dx = 0;
+  let dy = -12;
+  if (last > 0 && i === 0) [anchor, dx, dy] = ["end", -10, 4];
+  else if (last > 0 && i === last) [anchor, dx, dy] = ["start", 10, 4];
+  else if (prev !== null && prev !== undefined && next !== null && next !== undefined && v < prev && v < next) dy = 20;
+  return (
+    <text x={x + dx} y={y + dy} textAnchor={anchor} {...LABEL}>
+      {formatNumber(v)}
+    </text>
+  );
+}
+
 export function LineChartView({ block }: { block: LineBlock }) {
   const config: ChartConfig = Object.fromEntries(block.series.map((s, i) => [`s${i}`, { label: s.name, color: SERIES[i] ?? SERIES[2] }]));
   const data = block.x.map((x, i) => {
@@ -119,7 +145,7 @@ export function LineChartView({ block }: { block: LineBlock }) {
   const labelled = block.series.length === 1 && block.x.length <= 8;
   return (
     <ChartContainer config={config} className="aspect-auto h-72 w-full" initialDimension={{ width: 640, height: 288 }}>
-      <LineChart data={data} margin={{ top: 28, right: 48, bottom: 4, left: 48 }} accessibilityLayer={false}>
+      <LineChart data={data} margin={{ top: 28, right: 88, bottom: 8, left: 88 }} accessibilityLayer={false}>
         <CartesianGrid vertical={false} stroke="var(--grid)" />
         <XAxis dataKey="x" tickLine={false} axisLine={{ stroke: "var(--border)" }} interval="preserveStartEnd" tick={TICK} />
         <YAxis hide domain={ZERO_BASED} padding={{ top: 8 }} />
@@ -136,7 +162,7 @@ export function LineChartView({ block }: { block: LineBlock }) {
             isAnimationActive={false}
             connectNulls={false}
           >
-            {labelled ? <LabelList dataKey={`s${i}`} position="top" offset={10} {...LABEL} formatter={fmt} /> : null}
+            {labelled ? <LabelList dataKey={`s${i}`} content={<PointLabel values={block.series[i]?.values ?? []} />} /> : null}
           </Line>
         ))}
         {block.series.length > 1 ? <ChartLegend verticalAlign="top" content={<ChartLegendContent />} /> : null}

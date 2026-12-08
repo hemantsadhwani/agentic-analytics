@@ -1,12 +1,13 @@
 // The built index.html must carry no inline script and no inline event handler: the site's
 // policy will be `script-src 'self'` (ADR-0031). Run after `vite build` (part of `npm run build`).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Problems in one HTML document: inline <script> bodies, script src off-site, on* handlers,
  *  javascript: URLs, inline <style> elements and style="" attributes. */
-export function inlineProblems(html) {
+export function inlineProblems(source) {
+  const html = source.replace(/<!--[\s\S]*?-->/g, ""); // comments never run
   const problems = [];
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const attrs = m[1] ?? "";
@@ -24,13 +25,31 @@ export function inlineProblems(html) {
   return problems;
 }
 
+// Every HTML file in dist/ is checked. ONE exemption: report-frame.html, the report viewer.
+// It is served under its own CSP (sandbox allow-scripts; inline style and script allowed) because
+// a report page is a self-contained document with an inline <style> and <script>, and the viewer
+// needs one inline bootstrap to receive it. Only its inline script is exempt; everything else is
+// still checked. index.html (the app) stays strict.
+export const EXEMPT_INLINE_SCRIPT = new Set(["report-frame.html"]);
+
+export function checkDist(dir) {
+  const out = {};
+  for (const name of readdirSync(dir).filter((f) => f.endsWith(".html"))) {
+    let problems = inlineProblems(readFileSync(path.join(dir, name), "utf-8"));
+    if (EXEMPT_INLINE_SCRIPT.has(name)) problems = problems.filter((p) => !p.startsWith("inline script"));
+    out[name] = problems;
+  }
+  return out;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const web = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-  const file = path.join(web, "dist", "index.html");
-  const problems = inlineProblems(readFileSync(file, "utf-8"));
-  if (problems.length) {
-    console.error(`dist/index.html is not CSP-clean:\n  ${problems.join("\n  ")}`);
+  const results = checkDist(path.join(web, "dist"));
+  const bad = Object.entries(results).filter(([, p]) => p.length);
+  if (!results["index.html"] || bad.length) {
+    for (const [name, p] of bad) console.error(`dist/${name} is not CSP-clean:\n  ${p.join("\n  ")}`);
+    if (!results["index.html"]) console.error("dist/index.html is missing");
     process.exit(1);
   }
-  console.log("dist/index.html: no inline script, no inline handler, no inline style, nothing off-site");
+  console.log(`CSP-clean: ${Object.keys(results).join(", ")} (report-frame.html: its inline bootstrap is the one exempt script)`);
 }

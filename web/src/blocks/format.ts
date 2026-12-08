@@ -35,3 +35,9 @@ export function direction(v: number | null | undefined): "up" | "down" | "flat" 
   if (v === null || v === undefined) return null;
   return v > 0 ? "up" : v < 0 ? "down" : "flat";
 }
+
+/** A truncated table, worded as the old page did: "First 50 rows shown." The count is the
+ *  number of rows the block carries (the service sends the first rows only). */
+export function truncatedNote(rowsSent: number): string {
+  return rowsSent > 0 ? `First ${rowsSent} rows shown.` : "Only the first rows were sent; the result has more.";
+}

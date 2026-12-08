@@ -1,3 +1,4 @@
+import { truncatedNote } from "@/blocks/format";
 import { useId, useState } from "react";
 import { Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ export function TwinToggle({ twin, caption }: { twin: Twin; caption: string }) {
       </Button>
       <div id={id} hidden={!open} className="mt-2">
         {open ? <DataTable columns={twin.columns} rows={twin.rows} caption={caption} /> : null}
-        {open && twin.truncated ? <p className="mt-1 text-xs text-muted-foreground">Only the first rows were sent; the result has more.</p> : null}
+        {open && twin.truncated ? <p className="mt-1 text-xs text-muted-foreground">{truncatedNote(twin.rows.length)}</p> : null}
       </div>
     </div>
   );
