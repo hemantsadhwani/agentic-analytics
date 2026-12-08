@@ -261,7 +261,14 @@ export const forecastBand: AnswerState = {
   question: "What is the forecast for Bikes in Germany next quarter?",
   thread: null,
   blocks: [
-    { type: "summary", text: "Bikes in Germany: about 412 units a month next quarter.", checked: true },
+    {
+      // since 8 Dec 2026 code writes a forecast over several months: each p50 with its month
+      type: "summary",
+      text: "Expected units sold for Bikes in Germany (p50, the middle forecast): 412 in 2014-02, 398 in 2014-03 and 431 in 2014-04. The table shows the low-to-high range (p10 to p90).",
+      checked: null,
+      written_by: "code",
+      model_text_rejected: false,
+    },
     {
       type: "band",
       title: "Forecast: Bikes|Germany",

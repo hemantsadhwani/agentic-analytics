@@ -209,6 +209,48 @@ describe("block components (real answer shapes)", () => {
   });
 });
 
+describe("who wrote the answer (Summary.written_by, Check.used)", () => {
+  const summary = (over: Partial<Extract<Block, { type: "summary" }>>): Block => ({ type: "summary", text: "An answer.", checked: null, ...over });
+
+  it("code wrote it after the model's sentence failed: a neutral line, never 'number check failed'", () => {
+    render(<BlockList blocks={[summary({ written_by: "code", model_text_rejected: true })]} />);
+    expect(screen.getByText(/Code wrote this answer from the rows; the model's wording did not pass the check\./)).toBeInTheDocument();
+    expect(screen.queryByText(/number check failed/i)).toBeNull();
+  });
+
+  it("a plain template answer (one row, or a forecast over months) says code wrote it", () => {
+    render(<BlockList blocks={[summary({ written_by: "code" })]} />);
+    expect(screen.getByText(/^\s*Code wrote this answer from the rows\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not pass/)).toBeNull();
+  });
+
+  it("a quoted passage after the model failed says so", () => {
+    render(<BlockList blocks={[summary({ written_by: "quote", model_text_rejected: true })]} />);
+    expect(screen.getByText(/Quoted from the document as written; the model's wording did not pass the check\./)).toBeInTheDocument();
+    expect(screen.queryByText(/number check failed/i)).toBeNull();
+  });
+
+  it("the model's checked sentence keeps the green line; an older failed body keeps the red one", () => {
+    const { unmount } = render(<BlockList blocks={[summary({ written_by: "model", checked: true })]} />);
+    expect(screen.getByText(/Every number in this answer was checked against the data\./)).toBeInTheDocument();
+    unmount();
+    render(<BlockList blocks={[summary({ checked: false })]} />);
+    expect(screen.getByText(/The number check failed for this answer\./)).toBeInTheDocument();
+  });
+
+  it("Show the work says the failed check was on a sentence that was not used", async () => {
+    const user = userEvent.setup();
+    const working = forecastBand.blocks.find((b) => b.type === "working") as Extract<Block, { type: "working" }>;
+    const failed = { ...working, route: "sql", check: { ok: false, numbers_checked: 1, unsupported: ["12345"], used: false } };
+    const hedge = { ...working, route: "forecast", check: { ok: true, numbers_checked: 3, unsupported: [], used: false } };
+    render(<BlockList blocks={[summary({ written_by: "code", model_text_rejected: true }), failed, hedge]} />);
+    for (const b of screen.getAllByRole("button", { name: /show the work/i })) await user.click(b);
+    expect(screen.getByText("The model's sentence was not used (it failed the number check: 12345); code wrote the answer from the rows instead.")).toBeInTheDocument();
+    expect(screen.getByText("The model's sentence was not used (it passed the number check but not the forecast wording rule); code wrote the answer from the rows instead.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Number check failed/)).toBeNull();
+  });
+});
+
 describe("the page never computes a number", () => {
   for (const [name, state] of Object.entries(ALL)) {
     it(`${name}: every number shown is a number the block carries`, async () => {

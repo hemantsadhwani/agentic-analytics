@@ -225,6 +225,7 @@
     },
     "Check": {
       "additionalProperties": false,
+      "description": "The number checker's verdict on the model's last sentence. ``used``: True when that\nsentence is the answer shown; False when it failed (the number check, or the forecast\nroute's hedge rule) and code or a quote replaced it; None when the answer does not say.",
       "properties": {
         "numbers_checked": {
           "default": 0,
@@ -242,6 +243,18 @@
           },
           "title": "Unsupported",
           "type": "array"
+        },
+        "used": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Used"
         }
       },
       "required": [
@@ -481,7 +494,7 @@
     },
     "Summary": {
       "additionalProperties": false,
-      "description": "The answer in words. ``checked`` is the checker's verdict on the numbers in ``text``.",
+      "description": "The answer in words, who wrote them, and the check on exactly these words (8 Dec 2026).\n\n* ``written_by``: ``model`` (the model's sentence, which passed the checks), ``code`` (a\n  template over the rows: one row, a forecast over several months, or the fallback after\n  the model's sentence failed), ``quote`` (a document passage quoted as written, after the\n  model's answer failed). None: the answer does not say (an older body).\n* ``checked``: the number checker's verdict on ``text``, the words shown, and nothing else.\n  True only for a model sentence that passed. None when code wrote or quoted the words (the\n  checker did not read them; template numbers are copied from the rows) and when the route\n  has no check. False only for an older body that says nothing of who wrote the words and\n  whose shown text failed; this service never shows a failed sentence.\n* ``model_text_rejected``: the model wrote a sentence, it failed the number check or the\n  hedge rule after its repair, and code or a quote replaced it. That failed verdict is in\n  ``Working.check``, about the sentence that was not used.",
       "properties": {
         "checked": {
           "anyOf": [
@@ -495,6 +508,11 @@
           "default": null,
           "title": "Checked"
         },
+        "model_text_rejected": {
+          "default": false,
+          "title": "Model Text Rejected",
+          "type": "boolean"
+        },
         "text": {
           "title": "Text",
           "type": "string"
@@ -504,6 +522,23 @@
           "default": "summary",
           "title": "Type",
           "type": "string"
+        },
+        "written_by": {
+          "anyOf": [
+            {
+              "enum": [
+                "model",
+                "code",
+                "quote"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Written By"
         }
       },
       "required": [

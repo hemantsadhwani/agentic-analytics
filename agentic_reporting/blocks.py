@@ -33,10 +33,25 @@ class _Block(BaseModel):
 
 
 class Summary(_Block):
-    """The answer in words. ``checked`` is the checker's verdict on the numbers in ``text``."""
+    """The answer in words, who wrote them, and the check on exactly these words (8 Dec 2026).
+
+    * ``written_by``: ``model`` (the model's sentence, which passed the checks), ``code`` (a
+      template over the rows: one row, a forecast over several months, or the fallback after
+      the model's sentence failed), ``quote`` (a document passage quoted as written, after the
+      model's answer failed). None: the answer does not say (an older body).
+    * ``checked``: the number checker's verdict on ``text``, the words shown, and nothing else.
+      True only for a model sentence that passed. None when code wrote or quoted the words (the
+      checker did not read them; template numbers are copied from the rows) and when the route
+      has no check. False only for an older body that says nothing of who wrote the words and
+      whose shown text failed; this service never shows a failed sentence.
+    * ``model_text_rejected``: the model wrote a sentence, it failed the number check or the
+      hedge rule after its repair, and code or a quote replaced it. That failed verdict is in
+      ``Working.check``, about the sentence that was not used."""
     type: Literal["summary"] = "summary"
     text: str
-    checked: bool | None = None      # None: this route has no number check (e.g. a refusal)
+    checked: bool | None = None
+    written_by: Literal["model", "code", "quote"] | None = None
+    model_text_rejected: bool = False
 
 
 class Tile(_Block):
@@ -119,9 +134,13 @@ class UnderstoodLine(_Block):
 
 
 class Check(_Block):
+    """The number checker's verdict on the model's last sentence. ``used``: True when that
+    sentence is the answer shown; False when it failed (the number check, or the forecast
+    route's hedge rule) and code or a quote replaced it; None when the answer does not say."""
     ok: bool
     numbers_checked: int = 0
     unsupported: list[str] = []
+    used: bool | None = None
 
 
 class Working(_Block):
@@ -442,6 +461,20 @@ def _choices(options: list[Any]) -> list[Choice]:
     return out
 
 
+WRITTEN_BY: dict[str, Literal["model", "code", "quote"]] = {
+    "model": "model", "template": "code", "quote": "quote"}
+
+
+def _summary(text: str, answer_mode: Any, check: Check | None) -> Summary:
+    """``Summary``'s three fields from the answer's ``answer_mode`` and ``check`` (see its
+    docstring). The answer's ``check`` belongs to the model's last sentence; it describes the
+    shown text only when the model wrote that text."""
+    by = WRITTEN_BY.get(str(answer_mode)) if answer_mode else None
+    if by in ("code", "quote"):
+        return Summary(text=text, checked=None, written_by=by, model_text_rejected=check is not None)
+    return Summary(text=text, checked=check.ok if check else None, written_by=by)
+
+
 def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> AnswerState:
     """The blocks for one answer body, in order (ADR-0031, "Chart rules"):
 
@@ -469,8 +502,10 @@ def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> An
                 or working.tool or working.check):
             blocks.append(working)
     else:
-        check = working.check
-        blocks.append(Summary(text=text, checked=check.ok if check else None))
+        summary = _summary(text, body.get("answer_mode"), working.check)
+        if working.check is not None and summary.written_by is not None:
+            working.check.used = summary.written_by == "model"
+        blocks.append(summary)
         blocks += _chart(body)
         if body.get("columns") and body.get("rows"):
             blocks.append(Table(columns=list(body["columns"]), rows=list(body["rows"]),

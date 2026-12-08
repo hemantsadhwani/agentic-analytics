@@ -2,8 +2,10 @@
  * scripts/gen-blocks.mjs. Do not edit: change agentic_reporting/blocks.py, then `npm run gen`. */
 
 export type Checked = boolean | null;
+export type ModelTextRejected = boolean;
 export type Text = string;
 export type Type = "summary";
+export type WrittenBy = ("model" | "code" | "quote") | null;
 export type Change = number | null;
 export type ChangePct = number | null;
 export type Earlier = number | null;
@@ -57,6 +59,7 @@ export type Assumptions = string[];
 export type NumbersChecked = number;
 export type Ok = boolean;
 export type Unsupported = string[];
+export type Used = boolean | null;
 export type CostUsd = number | null;
 export type DataAsOf = string | null;
 export type LatencyMs = number | null;
@@ -101,15 +104,30 @@ export interface AnswerState {
   version?: Version;
 }
 /**
- * The answer in words. ``checked`` is the checker's verdict on the numbers in ``text``.
+ * The answer in words, who wrote them, and the check on exactly these words (8 Dec 2026).
+ *
+ * * ``written_by``: ``model`` (the model's sentence, which passed the checks), ``code`` (a
+ *   template over the rows: one row, a forecast over several months, or the fallback after
+ *   the model's sentence failed), ``quote`` (a document passage quoted as written, after the
+ *   model's answer failed). None: the answer does not say (an older body).
+ * * ``checked``: the number checker's verdict on ``text``, the words shown, and nothing else.
+ *   True only for a model sentence that passed. None when code wrote or quoted the words (the
+ *   checker did not read them; template numbers are copied from the rows) and when the route
+ *   has no check. False only for an older body that says nothing of who wrote the words and
+ *   whose shown text failed; this service never shows a failed sentence.
+ * * ``model_text_rejected``: the model wrote a sentence, it failed the number check or the
+ *   hedge rule after its repair, and code or a quote replaced it. That failed verdict is in
+ *   ``Working.check``, about the sentence that was not used.
  *
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Summary".
  */
 export interface Summary {
   checked?: Checked;
+  model_text_rejected?: ModelTextRejected;
   text: Text;
   type: Type;
+  written_by?: WrittenBy;
 }
 /**
  * One number, and its change against the earlier period when the question compared.
@@ -234,6 +252,10 @@ export interface Working {
   understood?: Understood;
 }
 /**
+ * The number checker's verdict on the model's last sentence. ``used``: True when that
+ * sentence is the answer shown; False when it failed (the number check, or the forecast
+ * route's hedge rule) and code or a quote replaced it; None when the answer does not say.
+ *
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Check".
  */
@@ -241,6 +263,7 @@ export interface Check {
   numbers_checked?: NumbersChecked;
   ok: Ok;
   unsupported?: Unsupported;
+  used?: Used;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema

@@ -136,6 +136,48 @@ def test_one_category_and_one_measure_is_bars_with_the_table_twin():
     assert only(s, Summary).checked is True
 
 
+# --- who wrote the summary, and the check on the words shown (8 Dec 2026) ---------------------
+
+CHECK_FAILED = {"ok": False, "numbers_checked": 1, "unsupported": []}
+
+
+@pytest.mark.parametrize("mode, check, written_by, checked, rejected", [
+    ("model", CHECK_OK, "model", True, False),            # the model's sentence, passed
+    ("template", None, "code", None, False),             # one row, or a forecast over months
+    ("template", CHECK_FAILED, "code", None, True),      # the model failed; code wrote this
+    ("template", CHECK_OK, "code", None, True),          # passed numbers, failed the hedge rule
+    ("quote", CHECK_FAILED, "quote", None, True),        # documents: the passage, as written
+    (None, CHECK_FAILED, None, False, False),            # an older body: as before
+    (None, None, None, None, False),
+])
+def test_the_summary_says_who_wrote_it_and_never_fails_code_text(mode, check, written_by,
+                                                                 checked, rejected):
+    b = body(columns=BY_CATEGORY["columns"], rows=BY_CATEGORY["rows"], check=check)
+    if mode is not None:
+        b["answer_mode"] = mode
+    s = blocks_from_answer(b)
+    summ = only(s, Summary)
+    assert (summ.written_by, summ.checked, summ.model_text_rejected) == (written_by, checked,
+                                                                          rejected)
+    # the model's failed verdict stays in Working, about the sentence that was not used
+    w = only(s, Working)
+    assert (w.check.ok if w.check else None) == (check["ok"] if check else None)
+    if w.check is not None:      # used: is the checked sentence the one shown?
+        assert w.check.used == ({"model": True, "template": False, "quote": False}.get(mode))
+
+
+def test_every_template_fallback_route_marks_code_text_not_failed():
+    """The SQL route's fallback (chat._model_answer), the forecast route's (write_answer) and
+    the documents route's quote all carry the model's failed check with code's words."""
+    for route in ("sql", "forecast", "documents"):
+        for mode in ("template", "quote"):
+            summ = only(blocks_from_answer(body(route=route, answer_mode=mode,
+                                                columns=BY_CATEGORY["columns"],
+                                                rows=BY_CATEGORY["rows"], check=CHECK_FAILED)),
+                        Summary)
+            assert summ.checked is None and summ.model_text_rejected
+
+
 def test_more_than_twelve_bars_leaves_the_rest_to_the_table():
     rows = [[f"P{i:02d}", float(i)] for i in range(20)]
     s = blocks_from_answer(body(columns=["EnglishProductName", "sales"], rows=rows, rows_truncated=True))
@@ -437,3 +479,19 @@ def test_schema_cli_prints_a_valid_json_schema():
                                     "Working", "Question", "Notice"}
     state = blocks_from_answer(COMPARE_5)
     jsonschema.Draft202012Validator(schema).validate(json.loads(state.model_dump_json()))
+
+
+def test_a_sql_answer_code_wrote_after_the_model_failed_is_not_marked_failed(aw):
+    """End to end on the SQL route: a writer that invents a number fails the check twice, code
+    writes the text from the rows, and the page is told so (not "the number check failed")."""
+    from agentic_reporting.chat import ask, get_providers
+    from agentic_reporting.demo_api import public
+    from agentic_reporting.providers.fake import FABRICATED, FabricatingProvider
+    sql_p, _ = get_providers("fake", aw)
+    b = public(ask("Internet sales by sales territory group in Q3 2013", aw, sql_p,
+                   FabricatingProvider()))
+    s = blocks_from_answer(b)
+    summ = only(s, Summary)
+    assert b["answer_mode"] == "template" and FABRICATED not in summ.text
+    assert (summ.written_by, summ.checked, summ.model_text_rejected) == ("code", None, True)
+    assert only(s, Working).check.ok is False             # the sentence that was not used

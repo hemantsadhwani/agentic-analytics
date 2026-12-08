@@ -20,8 +20,9 @@ Per question it scores:
   the answer text is one of those rows' cells (scanned again here, not taken from the bot).
 
 Negative controls: four faulty pickers (drops a value, invents a value, names an unknown
-tool, sets ``as_of``) must end refused in every answered case where they changed the pick,
-and a fabricating answer writer must never get its number into the answer text. A guess in
+tool, sets ``as_of``) must end refused in every answered case where they changed the pick.
+Every known tool's answer sentence is written by code (8 Dec 2026), so a fabricating answer
+writer must never be asked, and its number never reaches the answer text. A guess in
 an argument code never resolved (``as_of``, a category for a total question) is dropped
 before the check (8 Dec 2026, ADR-0018): those runs must be called with exactly the golden
 arguments and give the golden answer.
@@ -75,15 +76,18 @@ def real_provider(name: str, model: str | None) -> Any:
     return get_provider(name, model)
 
 
-def numbers_ok(text: str, tool: str, rows: list[list[Any]]) -> list[str]:
-    """Numbers in ``text`` that are not a cell of ``rows``. Dates, text cells and the tool's
-    column names (``coverage_80_pct``) are names, not claims; they come from the contract."""
+def numbers_ok(text: str, tool: str, rows: list[list[Any]],
+               arguments: dict[str, Any] | None = None) -> list[str]:
+    """Numbers in ``text`` that are not a cell of ``rows``. Dates, text cells, the tool's
+    column names (``coverage_80_pct``) and the text values of the arguments sent (code's
+    resolved values, e.g. the month ``2013-12`` explained) are names, not claims."""
     from agentic_reporting.check import scan
     from agentic_reporting.data import table_result
     from forecasting.contracts import COLUMNS
     t = table_result(COLUMNS[tool], rows)
     names = [v for r in rows for v in r if isinstance(v, str)]
     names += [form for c in COLUMNS[tool] for form in (c, c.replace("_", " "))]
+    names += [v for v in (arguments or {}).values() if isinstance(v, str)]
     return [h.token for h in scan(text, t.facts, t.dates_ok, names=names) if h.fact_key is None]
 
 
@@ -104,7 +108,8 @@ def score(q: dict[str, Any], a: Any) -> list[str]:
     if q["expected_status"] == "answered":
         if a.rows != q["expected_rows"]:
             why.append(f"rows {a.rows}")
-        elif bad := numbers_ok(a.text, q["expected_tool"], q["expected_rows"]):
+        elif bad := numbers_ok(a.text, q["expected_tool"], q["expected_rows"],
+                               (a.tool or {}).get("arguments")):
             why.append(f"numbers not in the fixture rows: {bad}")
     return why
 
@@ -129,13 +134,17 @@ def controls(golden: list[dict[str, Any]], store: str) -> tuple[list[str], list[
                      f"asked ({len(answered) - len(changed) - len(dropped)} left nothing to change)")
         if refused != len(changed) or exact != len(dropped) or not (changed or dropped):
             fails.append(f"control/{picker.model}: a faulty pick was called")
-    runs = [run_one(q, store, writer=fake.FabricatingProvider()) for q in answered]
+    # Since 8 Dec 2026 code writes the sentence for every known tool's table, so the writer
+    # must not even be asked; the model-writer path (a tool the chat has not seen) and its
+    # checker are proven in tests/test_forecast_chat.py with the same fabricating writer.
+    writers = [fake.FabricatingProvider() for _ in answered]
+    runs = [run_one(q, store, writer=w) for q, w in zip(answered, writers, strict=True)]
     leaked = [a.question for a in runs if fake.FABRICATED in a.text]
-    model_runs = sum(a.check is not None for a in runs)
+    asked = sum(bool(w.calls) for w in writers)
     lines.append(f"control/fabricating-writer    0 of {len(runs)} answers may carry the made-up "
-                 f"number: {len(leaked)} did ({model_runs} went to the model writer)")
-    if leaked or not model_runs:
-        fails.append(f"control/fabricating-writer: leaked into {leaked}")
+                 f"number: {len(leaked)} did ({asked} asked the writer; code writes known tables)")
+    if leaked or asked:
+        fails.append(f"control/fabricating-writer: leaked into {leaked}, writer asked {asked}x")
     return fails, lines
 
 

@@ -6,7 +6,7 @@
  "store": "forecasting/fixture_store.py (hermetic fixture)",
  "passed": 15,
  "total": 15,
- "cost_usd": 0.001756,
+ "cost_usd": 0.001093,
  "questions": [
   {
    "question": "What demand do we expect next quarter?",
@@ -30,9 +30,9 @@
    "path": "native",
    "model": "bedrock-converse/google.gemma-3-12b-it",
    "rows": 3,
-   "answer_mode": "model",
-   "text": "Demand is expected to be 1270, 1432, or 1600 next quarter.",
-   "cost_usd": 0.000286
+   "answer_mode": "template",
+   "text": "Expected units sold for all products (p50, the middle forecast): 1,510 in 2013-12, 1,432 in 2014-01 and 1,514 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+   "cost_usd": 4.8e-05
   },
   {
    "question": "What is the forecast for Bikes next month?",
@@ -86,8 +86,8 @@
    "model": "bedrock-converse/google.gemma-3-12b-it",
    "rows": 3,
    "answer_mode": "template",
-   "text": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6. Forecast for Bikes, 2014-01: p10 465, p50 540, p90 620, same period last year 490, change vs last year pct 10.2. Forecast for Bikes, 2014-02: p10 508, p50 590, p90 676, same period last year 542, change vs last year pct 8.9.",
-   "cost_usd": 0.000262
+   "text": "Expected units sold for Bikes (p50, the middle forecast): 570 in 2013-12, 540 in 2014-01 and 590 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+   "cost_usd": 5.2e-05
   },
   {
    "question": "What demand do we expect for Bikes in Northwest next quarter?",
@@ -111,9 +111,9 @@
    "path": "native",
    "model": "bedrock-converse/google.gemma-3-12b-it",
    "rows": 3,
-   "answer_mode": "model",
-   "text": "The expected demand for Bikes in Northwest next quarter is 430, with a range of 368 to 496.",
-   "cost_usd": 0.000169
+   "answer_mode": "template",
+   "text": "Expected units sold for Bikes in Northwest (p50, the middle forecast): 420 in 2013-12, 400 in 2014-01 and 430 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+   "cost_usd": 5.5e-05
   },
   {
    "question": "What demand do we expect in Northwest next month?",
@@ -136,9 +136,9 @@
    "path": "native",
    "model": "bedrock-converse/google.gemma-3-12b-it",
    "rows": 2,
-   "answer_mode": "model",
-   "text": "The expected demand in Northwest next month is 900, with a range of 780 to 1030, forecast for Accessories.",
-   "cost_usd": 0.000152
+   "answer_mode": "template",
+   "text": "Expected units sold in 2013-12 (p50, the middle forecast): Accessories in Northwest 900 and Bikes in Northwest 420. The table shows the low-to-high range (p10 to p90).",
+   "cost_usd": 5.1e-05
   },
   {
    "question": "How accurate is the forecast?",
@@ -376,9 +376,11 @@
    "control/invents-value-fake-1   5/5 changed picks refused before any tool call; 4/4 guesses dropped, called as asked (0 left nothing to change)",
    "control/unknown-tool-fake-1    9/9 changed picks refused before any tool call; 0/0 guesses dropped, called as asked (0 left nothing to change)",
    "control/sets-as-of-fake-1      0/0 changed picks refused before any tool call; 9/9 guesses dropped, called as asked (0 left nothing to change)",
-   "control/fabricating-writer    0 of 9 answers may carry the made-up number: 0 did (8 went to the model writer)"
+   "control/fabricating-writer    0 of 9 answers may carry the made-up number: 0 did (4 went to the model writer)"
   ]
  },
+ "code": "code writes get_forecast answers over several months (months_sentence); the model wrote the explain, backtest, vs-actual and list answers; second run",
+ "after_this_run": "Later on 8 Dec 2026 code also writes the explain_forecast, backtest_report, forecast_vs_actual and list_series sentences (forecast_chat.tool_sentence), because Gemma gave a driver's value as the forecast and read counts as names. Not yet run on the real model (the run budget was spent); offline eval 15/15. The model now only picks the tool, so with the same picks and arguments as this run the sentences are the offline eval's.",
  "earlier_runs_same_day": [
   {
    "code": "before the drop rule (HEAD ce90afb)",
@@ -412,6 +414,40 @@
    "passed": 15,
    "total": 15,
    "cost_usd": 0.00176
+  },
+  {
+   "code": "drop rule + intent rule, second run (commit bcae915): the model wrote every multi-row answer",
+   "passed": 15,
+   "total": 15,
+   "cost_usd": 0.001756,
+   "answers": {
+    "What demand do we expect next quarter?": "Demand is expected to be 1270, 1432, or 1600 next quarter.",
+    "What is the forecast for Bikes next month?": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6.",
+    "What units do we expect for Bikes next quarter?": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6. Forecast for Bikes, 2014-01: p10 465, p50 540, p90 620, same period last year 490, change vs last year pct 10.2. Forecast for Bikes, 2014-02: p10 508, p50 590, p90 676, same period last year 542, change vs last year pct 8.9.",
+    "What demand do we expect for Bikes in Northwest next quarter?": "The expected demand for Bikes in Northwest next quarter is 430, with a range of 368 to 496.",
+    "What demand do we expect in Northwest next month?": "The expected demand in Northwest next month is 900, with a range of 780 to 1030, forecast for Accessories.",
+    "How accurate is the forecast?": "The lightgbm_global model has a wape_pct of 8.1 for series 1 and origins 6, a mase of 0.72, and a bias_pct of -1.2.",
+    "Why is the Bikes forecast for next month what it is?": "The Bikes forecast is expected to be 593 units up due to recent level, down 38 units due to seasonality, and up 15 units due to trend.",
+    "Show the forecast vs actual for Bikes": "The forecast for Bikes in 2013-01 was 520, while the actual was 490, and in 2013-10, the forecast was 640 versus an actual of 586.",
+    "Which series can you forecast?": "You can forecast the total series, Accessories, Bikes, Accessories|Northwest, Bikes|Canada, and Bikes|Northwest series, as they have 25 months of history."
+   }
+  },
+  {
+   "code": "code writes get_forecast answers over several months (months_sentence); the model wrote the other tools' answers; first run",
+   "passed": 15,
+   "total": 15,
+   "cost_usd": 0.001093,
+   "answers": {
+    "What demand do we expect next quarter?": "Expected units sold for all products (p50, the middle forecast): 1,510 in 2013-12, 1,432 in 2014-01 and 1,514 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+    "What is the forecast for Bikes next month?": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6.",
+    "What units do we expect for Bikes next quarter?": "Expected units sold for Bikes (p50, the middle forecast): 570 in 2013-12, 540 in 2014-01 and 590 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+    "What demand do we expect for Bikes in Northwest next quarter?": "Expected units sold for Bikes in Northwest (p50, the middle forecast): 420 in 2013-12, 400 in 2014-01 and 430 in 2014-02. The table shows the low-to-high range (p10 to p90).",
+    "What demand do we expect in Northwest next month?": "Expected units sold in 2013-12 (p50, the middle forecast): Accessories in Northwest 900 and Bikes in Northwest 420. The table shows the low-to-high range (p10 to p90).",
+    "How accurate is the forecast?": "The lightgbm_global model has a wape_pct of 8.1 for series 1 and origins 6, a mase of 0.72, and a bias_pct of -1.2.",
+    "Why is the Bikes forecast for next month what it is?": "The Bikes forecast is expected to be 593 units up due to recent level, down 38 units due to seasonality, and up 15 units due to trend.",
+    "Show the forecast vs actual for Bikes": "The forecast for Bikes in 2013-01 was 520, while the actual was 490, and in 2013-10, the forecast was 640 versus an actual of 586.",
+    "Which series can you forecast?": "You can forecast the total series, Accessories, Bikes, Accessories|Northwest, Bikes|Canada, and Bikes|Northwest series, as they have 25 months of history."
+   }
   }
  ]
 }

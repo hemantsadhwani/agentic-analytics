@@ -137,9 +137,10 @@ def test_total_next_quarter(db: Path, fstore: str) -> None:
     assert a.tool["name"] == "get_forecast"
     assert a.tool["arguments"] == {"level": "total", "horizon_months": 3}
     assert numbers(a.rows, 5) == [1510, 1432, 1514]           # fixture p50, total
-    assert a.answer_mode == "model" and a.check["ok"]
-    for n in ("1,510", "1,432", "1,514"):
-        assert n in a.text
+    assert a.answer_mode == "template" and a.check is None     # code wrote it (months_sentence)
+    assert a.text == ("Expected units sold for all products (p50, the middle forecast): 1,510 in "
+                      "2013-12, 1,432 in 2014-01 and 1,514 in 2014-02. The table shows the "
+                      "low-to-high range (p10 to p90).")
     assert any("80% range" in s for s in a.assumptions)
     assert any("lightgbm_global version 1" in s and "2013-11" in s for s in a.assumptions)
     assert any(s.startswith("provenance: Forecast run fixture-") for s in a.assumptions)
@@ -171,7 +172,7 @@ def test_a_territory_alone_shows_each_category_in_it(db: Path, fstore: str) -> N
 def test_accuracy_question_picks_backtest_report(db: Path, fstore: str) -> None:
     a = chat("How accurate is the forecast?", db, fstore)
     assert (a.tool["name"], a.tool["arguments"]) == ("backtest_report", {})
-    assert numbers(a.rows, 4)[:3] == [8.1, 10.4, 14.6] and a.check["ok"]
+    assert numbers(a.rows, 4)[:3] == [8.1, 10.4, 14.6] and a.answer_mode == "template"
 
 
 def test_explain_question_picks_explain_forecast(db: Path, fstore: str) -> None:
@@ -534,11 +535,99 @@ def test_an_inferred_level_is_not_sent_to_a_listing(db, fstore, mcp_calls) -> No
     assert len(a.rows) == 9 and mcp_calls[-1] == ("backtest_report", {})
 
 
-def test_a_fabricated_number_never_reaches_the_answer(db: Path, fstore: str) -> None:
-    a = chat("What demand do we expect next quarter?", db, fstore,
+def test_a_fabricated_number_never_reaches_the_answer(db, fstore, monkeypatch) -> None:
+    """Only a table the chat does not know goes to the model writer (a sixth server tool);
+    its invented number fails the check twice and code writes the text instead."""
+    from agentic_reporting.blocks import Summary, Working, blocks_from_answer
+    from agentic_reporting.demo_api import public
+    add_sixth_tool(monkeypatch)
+    a = chat("How many series does the forecast have?", db, fstore, picker=PicksSixth(),
              answer=fake.FabricatingProvider())
     assert a.status == "answered" and a.answer_mode == "template"
     assert fake.FABRICATED not in a.text and not a.check["ok"]
+    # the page is told code wrote the text, and the failed check is the unused sentence's
+    blocks = blocks_from_answer(public(a)).blocks
+    summ = next(b for b in blocks if isinstance(b, Summary))
+    assert (summ.written_by, summ.checked, summ.model_text_rejected) == ("code", None, True)
+    assert next(b for b in blocks if isinstance(b, Working)).check.ok is False
+
+
+# --- every known tool's sentence is written by code, each number next to its meaning ------
+
+@pytest.mark.parametrize("q, text", [
+    ("Why is the Bikes forecast for next month what it is?",
+     "Drivers of the Bikes forecast for 2013-12, in units: recent level 593 (up), seasonality "
+     "-38 (down), trend 15 (up). Together they make up the middle forecast (p50)."),
+    ("How accurate is the forecast?",
+     "Backtest accuracy (WAPE, lower is better) of the champion model, lightgbm_global: 8.1% at "
+     "total level, 10.4% at category level, 14.6% at category territory level. The table has "
+     "every model and measure."),
+    ("Show the forecast vs actual for Bikes",
+     "Forecast made one month ahead (p50) against actual units sold, Bikes: 2013-01 forecast "
+     "520, actual 490; 2013-10 forecast 640, actual 586; 2013-11 forecast 600, actual 593. "
+     "These are backtest forecasts."),
+    ("Which series can you forecast?",
+     "Series with a forecast: all products, Accessories, Bikes, Accessories in Northwest, Bikes "
+     "in Canada, Bikes in Northwest. Too short to forecast: Accessories in Canada."),
+])
+def test_each_tools_sentence_ties_every_number_to_its_meaning(db, fstore, q, text) -> None:
+    """Live on 8 Dec 2026 Gemma gave a driver's value as the forecast ("projected at 3749.67
+    units due to the recent level") and read counts as names ("8.1 for series 1"). Code now
+    writes these sentences from the tool's columns; the writer is never asked."""
+    writer = Counts()
+    a = chat(q, db, fstore, answer=writer)
+    assert a.status == "answered" and a.answer_mode == "template" and writer.n == 0
+    assert a.text == text
+
+
+def test_a_long_table_names_the_first_items_and_points_to_the_table() -> None:
+    """No count of what was left out: a count would be a number no row holds."""
+    from agentic_reporting.forecast_chat import drivers_sentence
+    rows = [[f"d{i}", 10 - i, "up"] for i in range(8)]
+    text = drivers_sentence(["driver", "contribution_units", "direction"], rows,
+                            {"series_id": "total", "period": "2013-12"})
+    assert text.startswith("Drivers of the all products forecast for 2013-12, in units: d0 10 (up)")
+    assert "d5 5 (up), and the rest are in the table." in text and "d6" not in text
+
+
+# --- forecasts over several months: code writes the sentence (8 Dec 2026) -----------------
+
+class Counts(fake.FabricatingProvider):
+    """An answer writer that would invent a number, and counts its calls."""
+    def __init__(self) -> None:
+        super().__init__()
+        self.n = 0
+
+    def complete(self, **kw: Any) -> Any:
+        self.n += 1
+        return super().complete(**kw)
+
+
+@pytest.mark.parametrize("q, text", [
+    ("What units do we expect for Bikes next quarter?",
+     "Expected units sold for Bikes (p50, the middle forecast): 570 in 2013-12, 540 in 2014-01 "
+     "and 590 in 2014-02. The table shows the low-to-high range (p10 to p90)."),
+    ("What demand do we expect in Northwest next month?",
+     "Expected units sold in 2013-12 (p50, the middle forecast): Accessories in Northwest 900 and "
+     "Bikes in Northwest 420. The table shows the low-to-high range (p10 to p90)."),
+    ("What demand do we expect in Northwest next quarter?",
+     "Expected units sold (p50, the middle forecast): Accessories in Northwest: 900 in 2013-12, "
+     "850 in 2014-01 and 880 in 2014-02; Bikes in Northwest: 420 in 2013-12, 400 in 2014-01 and "
+     "430 in 2014-02. The table shows the low-to-high range (p10 to p90)."),
+])
+def test_months_are_never_alternatives_each_number_has_its_month(db, fstore, q, text) -> None:
+    """Live on 8 Dec 2026 Gemma wrote "projected to be 17180, 19408, or 22914" for a quarter.
+    Code now writes these: each p50 with its month, no model call, no number not in a row."""
+    from agentic_reporting.check import scan
+    from agentic_reporting.data import table_result
+    writer = Counts()
+    a = chat(q, db, fstore, answer=writer)
+    assert a.status == "answered" and a.answer_mode == "template" and writer.n == 0
+    assert a.text == text and " or " not in a.text and "will" not in a.text
+    t = table_result(a.columns, a.rows)
+    names = [v for r in a.rows for v in r if isinstance(v, str)] + list(a.columns)
+    assert [h.token for h in scan(a.text, t.facts, t.dates_ok, names=names)
+            if h.fact_key is None] == []                        # every number is a cell
 
 
 class WillProvider(fake.FactsFakeProvider):
@@ -547,10 +636,17 @@ class WillProvider(fake.FactsFakeProvider):
         return text if fake.is_repair(messages) else text.replace("The forecast", "Demand will be")
 
 
-def test_the_hedge_rule_repairs_a_forecast_stated_as_fact(db: Path, fstore: str) -> None:
+def test_the_hedge_rule_repairs_a_forecast_stated_as_fact() -> None:
+    """Every p50-by-month table is now written by code; the hedge rule still guards a model
+    sentence over any other table with a p50 column (a tool the chat has not seen yet)."""
+    from agentic_reporting.chat import ChatAnswer
+    from agentic_reporting.data import table_result
+    from agentic_reporting.forecast_chat import write_answer
     prov = WillProvider()
-    a = chat("What demand do we expect next quarter?", db, fstore, answer=prov)
-    assert len(prov.calls) == 2 and a.answer_mode == "model" and " will " not in a.text
+    ans = ChatAnswer("answered", "What demand do we expect?", "", route="forecast")
+    result = table_result(["series_id", "p50"], [["Accessories", 900], ["Bikes", 570]])
+    write_answer(ans, result, prov, {})
+    assert len(prov.calls) == 2 and ans.answer_mode == "model" and " will " not in ans.text
     assert "do not use the word 'will'" in prov.calls[1]["messages"][0]["content"]
 
 
@@ -583,13 +679,18 @@ class PicksSixth(fake.FakeToolPicker):
         return "series_count"
 
 
-def test_a_sixth_server_tool_reaches_the_chat_with_no_chat_change(db, fstore, monkeypatch):
-    """Add a tool the way a release would (contract, function, description); the chat code
-    is untouched, and the tool is listed, picked, checked, called over MCP and answered."""
+def add_sixth_tool(monkeypatch) -> None:
+    """Add a tool the way a release would: contract, function, description."""
     monkeypatch.setattr(contracts, "TOOLS", (*contracts.TOOLS, "series_count"))
     monkeypatch.setitem(contracts.COLUMNS, "series_count", ["level", "series"])
     monkeypatch.setitem(tools.TOOL_FUNCTIONS, "series_count", (SeriesCount, series_count))
     monkeypatch.setitem(mcp_server.DESCRIPTIONS, "series_count", "How many series per level.")
+
+
+def test_a_sixth_server_tool_reaches_the_chat_with_no_chat_change(db, fstore, monkeypatch):
+    """Add a tool the way a release would (contract, function, description); the chat code
+    is untouched, and the tool is listed, picked, checked, called over MCP and answered."""
+    add_sixth_tool(monkeypatch)
     assert [t["name"] for t in client.list_tools(store=fstore)][-1] == "series_count"
     a = chat("How many series does the forecast have?", db, fstore, picker=PicksSixth())
     assert a.status == "answered" and a.tool["name"] == "series_count"

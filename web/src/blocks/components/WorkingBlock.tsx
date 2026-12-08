@@ -10,6 +10,23 @@ function queryLabel(route: string, i: number, n: number) {
   return i === 0 ? "The read-only query:" : "Then this read-only query:";
 }
 
+/** The checker's verdict on the model's last sentence. ``used === false``: that sentence was
+ *  not shown (blocks.py ``Check.used``), so the line says so, and who wrote the answer instead. */
+export function checkLine(check: NonNullable<Working["check"]>, route: string): string {
+  const unsupported = check.unsupported ?? [];
+  if (check.used === false) {
+    const why = check.ok
+      ? "it passed the number check but not the forecast wording rule"
+      : unsupported.length
+        ? `it failed the number check: ${unsupported.join(", ")}`
+        : "it failed the number check";
+    const instead = route === "documents" ? "the answer quotes the document instead" : "code wrote the answer from the rows instead";
+    return `The model's sentence was not used (${why}); ${instead}.`;
+  }
+  if (check.ok) return `Number check: ${formatNumber(check.numbers_checked ?? 0)} number(s), all traced to the rows.`;
+  return `Number check failed${unsupported.length ? `: ${unsupported.join(", ")}` : "."}`;
+}
+
 /** "Show the work": what ran and what the checker found. Collapsed. The "Understood as" lines
  *  are drawn open, above it, by BlockList (UnderstoodBox). */
 export function WorkingBlock({ block }: { block: Working }) {
@@ -61,13 +78,7 @@ export function WorkingBlock({ block }: { block: Working }) {
           </div>
         ) : null}
 
-        {block.check ? (
-          <p>
-            {block.check.ok
-              ? `Number check: ${formatNumber(block.check.numbers_checked ?? 0)} number(s), all traced to the rows.`
-              : `Number check failed: ${(block.check.unsupported ?? []).join(", ")}`}
-          </p>
-        ) : null}
+        {block.check ? <p>{checkLine(block.check, block.route)}</p> : null}
         {block.data_as_of ? <p>Data as of {block.data_as_of}.</p> : null}
 
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

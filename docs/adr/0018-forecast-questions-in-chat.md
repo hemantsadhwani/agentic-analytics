@@ -142,7 +142,11 @@ The route, in six steps (`agentic_reporting/forecast_chat.py`, hooked from `chat
    rows use, so its numbers become facts. One row: a template sentence, no model call. More
    rows: the model writes one or two sentences, checked by the number checker and a hedge
    rule for numbers about the future (a `p50` column): use "forecast", "expected" or
-   "projected"; never "will". One repair, then template lines. The answer states the unit,
+   "projected"; never "will". One repair, then template lines. Since 8 Dec 2026 the answer to
+   any of the five known tools is written by code from the tool's columns, each number next to
+   what its row and column say it is (`tool_sentence`): live Gemma wrote three months as "17180,
+   19408, or 22914" and gave a driver's value as the forecast, though every number passed the
+   checker. The model writes only for a table the chat does not know. The answer states the unit,
    the model and version, the month it was trained through, that p10 to p90 is an 80% range,
    and the provenance line (`render.forecast_line`). The audit line records the tool, its
    arguments and the store's run id.
@@ -179,9 +183,11 @@ prove that a model picks well. The native path has been tested against a stub Be
 client. On AWS, the smoke test asks one forecast question of a real model (Gemma) and it
 passes (5 Dec 2026); the first try failed and led to `fitting_tools`. On 8 Dec 2026 the 15
 golden questions ran on Gemma 3 12B (`bedrock-converse`, ap-south-1) over the fixture store:
-7/15 before the drop rule, 12/15 after it (twice), 15/15 after the intent rule (twice)
-(`eval/results/forecast_chat_gemma-3-12b_2026-12-08.json`, $0.0018 a run). No other model
-has been measured.
+7/15 before the drop rule, 12/15 after it (twice), 15/15 after the intent rule (twice), and
+15/15 twice more once code wrote the multi-month answers
+(`eval/results/forecast_chat_gemma-3-12b_2026-12-08.json`, $0.0011 to $0.0018 a run). The
+code-written sentences for the other four tools came later that day and have run offline
+only. No other model has been measured.
 
 The negative controls run in every eval: a picker that drops a resolved value, one that
 invents a value, one that names an unknown tool, one that sets `as_of`. Each is refused in
