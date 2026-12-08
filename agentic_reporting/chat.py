@@ -68,7 +68,7 @@ from typing import Any, Literal
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from agentic_reporting import tracing
+from agentic_reporting import progress, tracing
 from agentic_reporting.check import check_section, row_labels
 from agentic_reporting.compare import CannotCompare, combine, signed, strip_limit, swap_dates
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
@@ -383,15 +383,16 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
     if forecast_chat.is_forecast_question(question):
         return forecast_chat.forecast_answer(question, g, idx, forecasts, answer_provider,
                                              db=db)
-    matches = idx.match(question)
-    rest = _without_spans(question, [(m.start, m.end) for m in matches])
-    explained = idx.explained(matches) | _time_words(rest)
-    explained |= {m.group(1) for m in _TOP_N_RE.finditer(question)}
-    try:
-        lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
-                  explained_words=explained)
-    except ValueError as e:
-        return ChatAnswer("not_understood", question, str(e))
+    with progress.stage("understand"):
+        matches = idx.match(question)
+        rest = _without_spans(question, [(m.start, m.end) for m in matches])
+        explained = idx.explained(matches) | _time_words(rest)
+        explained |= {m.group(1) for m in _TOP_N_RE.finditer(question)}
+        try:
+            lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
+                      explained_words=explained)
+        except ValueError as e:
+            return ChatAnswer("not_understood", question, str(e))
 
     if lr.clarify:
         return ChatAnswer("clarify", question, lr.clarify["ask"], options=[
@@ -457,11 +458,13 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
                 idx: ValueIndex | None = None) -> ChatAnswer:
     lr.filters = filters_from(matches)
     mdef = lr.metric_definitions[lr.metrics[0]]
-    anchor, last = _anchor(db, mdef["time_column"], g) if mdef.get("time_column") else (None, {})
-    two = resolve_two(rest, anchor) if anchor else None
-    if two and two.relation == "ambiguous":
-        return _ask_back(question, two)
-    tr = two.primary if two else (resolve(rest, anchor) if anchor else None)
+    with progress.stage("resolve_dates"):
+        anchor, last = (_anchor(db, mdef["time_column"], g) if mdef.get("time_column")
+                        else (None, {}))
+        two = resolve_two(rest, anchor) if anchor else None
+        if two and two.relation == "ambiguous":
+            return _ask_back(question, two)
+        tr = two.primary if two else (resolve(rest, anchor) if anchor else None)
     if tr:
         tr.column = mdef["time_column"]
         lr.time_range = tr.to_dict()
@@ -488,15 +491,17 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
                      input_tokens=written.input_tokens, output_tokens=written.output_tokens,
                      cost_usd=written.cost_usd, **base)
     if _empty(result):
-        ans.text = (f"No {mdef['label'].lower()} matched"
-                    + (f" for {tr.label}" if tr else "") + ".")
-        ans.answer_mode = "template"
+        with progress.stage("write_answer"):
+            ans.text = (f"No {mdef['label'].lower()} matched"
+                        + (f" for {tr.label}" if tr else "") + ".")
+            ans.answer_mode = "template"
         return ans
     if two:
         return _compare(ans, question, db, lr, two, written, result, answer_provider)
     if len(result.rows) == 1:
-        ans.text = template_answer(mdef["label"], result.columns, result.rows[0])
-        ans.answer_mode = "template"
+        with progress.stage("write_answer"):
+            ans.text = template_answer(mdef["label"], result.columns, result.rows[0])
+            ans.answer_mode = "template"
         return ans
     _model_answer(ans, question, result, answer_provider, lr, tr)
     return ans
@@ -522,7 +527,8 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
     p, s = two.primary, two.second
     try:
         sql2 = strip_limit(swap_dates(written.sql, (p.start, p.end), (s.start, s.end)))
-        second = execute(db, replace(written, sql=sql2), lr)
+        with progress.stage("run_sql_earlier"):
+            second = execute(db, replace(written, sql=sql2), lr)
         cols, rows = combine(result.columns, result.rows, second.columns, second.rows, name,
                              two.relation, mdef.get("unit"))
     except (CannotCompare, SQLRefused, sqlite3.DatabaseError) as e:
@@ -537,8 +543,9 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
         ans.assumptions.append(f"the second period has more than {len(second.rows)} rows; "
                                "a label not among them shows no earlier value")
     if len(rows) == 1:
-        ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
-        ans.answer_mode = "template"
+        with progress.stage("write_answer"):
+            ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
+            ans.answer_mode = "template"
         return ans
     _model_answer(ans, question, combined, provider, lr, p, s)
     return ans
@@ -585,9 +592,10 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
     previous = None
     for _ in range(2):
         try:
-            resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
-                                     schema=SectionDraft, messages=[{"role": "user", "content":
-                                     draft_message(section, query, problems, previous)}])
+            with progress.stage("write_answer"):
+                resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+                                         schema=SectionDraft, messages=[{"role": "user", "content":
+                                         draft_message(section, query, problems, previous)}])
         except (ValueError, ProviderUnavailable):
             break
         ans.input_tokens += resp.input_tokens
@@ -597,17 +605,20 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
         if d is None:
             break
         used = [n.model_dump() for n in d.numbers_used]
-        chk = check_section(d.text, result.facts, years, used, labels, names=names)
+        with progress.stage("check"):
+            chk = check_section(d.text, result.facts, years, used, labels, names=names)
         ans.check = chk.to_dict()
         if chk.ok:
             ans.text, ans.answer_mode = d.text, "model"
             return
         problems, previous = chk.problems(), d.text
-    lines = [template_answer(lr.metric_definitions[lr.metrics[0]]["label"], result.columns, r)
-             for r in result.rows[:10]]
-    more = f" (and {len(result.rows) - 10} more rows in the table)" if len(result.rows) > 10 else ""
-    ans.text = " ".join(lines) + more
-    ans.answer_mode = "template"
+    with progress.stage("write_answer"):
+        lines = [template_answer(lr.metric_definitions[lr.metrics[0]]["label"], result.columns, r)
+                 for r in result.rows[:10]]
+        more = (f" (and {len(result.rows) - 10} more rows in the table)"
+                if len(result.rows) > 10 else "")
+        ans.text = " ".join(lines) + more
+        ans.answer_mode = "template"
 
 
 # A named model or subcategory narrows the document search; a category word (a quarter of the
@@ -633,7 +644,8 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents) -> Cha
     embed_cost = 0.0
     if docs.index is not None:
         c0 = docs.index.embedder.cost_usd
-        r = docs.index.retrieve(question, k=docs.k, entities=entities)
+        with progress.stage("retrieve"):
+            r = docs.index.retrieve(question, k=docs.k, entities=entities)
         embed_cost = docs.index.embedder.cost_usd - c0
         passages = [h.chunk for h in r.hits]
         assumptions.append(f"searched {len(docs.chunks)} document chunks (keyword + vector, "

@@ -55,9 +55,11 @@ ROOTS = {
                  "sagemaker-mlflow", "networkx", "pydantic", "pyyaml"],
     # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
     # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
+    # ag-ui-protocol: the AG-UI events and encoder of /api/agui (ADR-0031); without it those
+    # two routes answer 503 and nothing else changes.
     "service": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema", "langgraph",
                 "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3",
-                "rdflib"],
+                "rdflib", "ag-ui-protocol"],
 }
 # The Lambda Python runtime and its base image already have these; packing a second copy
 # would only add size (and could shadow the runtime's own version).

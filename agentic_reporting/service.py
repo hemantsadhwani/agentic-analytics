@@ -7,7 +7,9 @@
     GET  /api/health                      the chat core's health: model, today's budget
     POST /api/ask                         {"question", "metric"?}  -> the checked answer
     POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)
+    POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks
     POST /api/me/ask                      {"message", "thread"?}   -> your turn (signed in)
+    POST /api/me/agui                     the same turn over AG-UI (signed in)
     GET  /api/me/threads | /api/me/threads/{id} | /api/me/memory
     POST /api/reports/run                 {"skill"}  -> 202, a run is queued
     GET  /api/reports | /api/reports/{thread}
@@ -33,6 +35,14 @@ processes and tasks, not threads. The event loop stays free for health checks an
 **Streaming sends progress, never tokens.** The number checker must read the whole answer
 before anyone does. So the stream says "accepted", keeps the connection alive while the
 agent works, then sends the checked answer in one piece.
+
+**AG-UI (ADR-0031).** ``/api/agui`` and ``/api/me/agui`` take the protocol's ``RunAgentInput``
+(the question is the last user message; ``forwardedProps.metric`` answers a clarifying
+question, ``forwardedProps.thread`` continues one of your threads) and send ``RUN_STARTED``,
+one ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (reported by
+the core itself through ``progress``, as each stage starts and ends), then ONE
+``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then
+``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.
 """
 
 from __future__ import annotations
@@ -56,9 +66,25 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from agentic_reporting import progress
+from agentic_reporting.blocks import AnswerState, blocks_from_answer
 from agentic_reporting.demo_api import MAX_QUESTION, log
 from agentic_reporting.identity import NotSignedIn, User, is_google, user_from_claims
 from agentic_reporting.tokens import TokenVerifier, bearer, verifier_from_env
+
+try:        # the AG-UI protocol's own event types and encoder (ADR-0031), pinned in the [api] extra
+    from ag_ui.core import (
+        RunAgentInput,
+        RunErrorEvent,
+        RunFinishedEvent,
+        RunStartedEvent,
+        StateSnapshotEvent,
+        StepFinishedEvent,
+        StepStartedEvent,
+    )
+    from ag_ui.encoder import EventEncoder
+except ImportError:   # an image built without it: the two AG-UI routes answer 503, nothing else changes
+    RunAgentInput = None
 
 MAX_BODY = 4096          # the same cap the Lambda handlers had
 KEEPALIVE_S = 5.0        # a comment line on the stream this often, so proxies keep it open
@@ -132,6 +158,24 @@ def reply(code: int, body: Any) -> Response:
 
 def sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
+def last_user_text(inp: Any) -> str | None:
+    """The question in an AG-UI ``RunAgentInput``: the text of the last user message (its text
+    parts joined). None when there is no user message. Its meaning is checked by the core."""
+    for m in reversed(inp.messages or []):
+        if getattr(m, "role", None) != "user":
+            continue
+        content = getattr(m, "content", "")
+        if isinstance(content, str):
+            return content
+        return " ".join(p.text for p in content if getattr(p, "type", None) == "text")
+    return None
+
+
+def _forwarded(inp: Any, key: str) -> Any:
+    props = inp.forwarded_props
+    return props.get(key) if isinstance(props, dict) else None
 
 
 def _flush_traces() -> None:
@@ -295,6 +339,79 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"cache-control": "no-store", "x-accel-buffering": "no"})
 
+    # -- AG-UI (ADR-0031): the same chat core, real steps, then the checked answer as blocks --
+
+    def agui_stream(inp: Any, work: Callable[[], tuple[int, dict[str, Any]]],
+                    to_state: Callable[[dict[str, Any]], AnswerState]) -> StreamingResponse:
+        """``work`` runs on the chat core's thread with a progress callback set; each stage the
+        core reports crosses to the event loop with ``call_soon_threadsafe``, in order. The
+        answer is turned into blocks only after the core returned it, checked."""
+        enc = EventEncoder()
+
+        async def events():
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
+
+            def on_stage(event: str, name: str) -> None:        # on the chat core's thread
+                loop.call_soon_threadsafe(queue.put_nowait, (event, name))
+
+            def run() -> tuple[int, dict[str, Any]]:
+                with progress.reporting(on_stage):
+                    return work()
+
+            yield enc.encode(RunStartedEvent(thread_id=inp.thread_id, run_id=inp.run_id))
+            job = asyncio.ensure_future(on_core(run))
+            # Scheduled after every stage event the core sent (same loop, FIFO), so it comes last.
+            job.add_done_callback(lambda _: queue.put_nowait(None))
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=KEEPALIVE_S)
+                except TimeoutError:
+                    yield ": working\n\n"
+                    continue
+                if item is None:
+                    break
+                event, name = item
+                yield enc.encode(StepStartedEvent(step_name=name) if event == "started"
+                                 else StepFinishedEvent(step_name=name))
+            try:
+                code, body = job.result()
+                state = to_state(body) if code == 200 else None
+            except Exception as e:  # noqa: BLE001  one plain error event; details go to the log
+                log({"event": "agui_failed", "error": type(e).__name__, "message": str(e)[:200]})
+                yield enc.encode(RunErrorEvent(message="The assistant could not answer this.",
+                                               code="internal"))
+                return
+            finally:
+                _flush_traces()
+            if state is None:              # the core's own refusal: paused, bad input, budget
+                yield enc.encode(RunErrorEvent(message=str(body.get("message") or body.get("error")),
+                                               code=str(body.get("error") or code)))
+                return
+            yield enc.encode(StateSnapshotEvent(snapshot=state.model_dump()))
+            yield enc.encode(RunFinishedEvent(thread_id=inp.thread_id, run_id=inp.run_id))
+
+        return StreamingResponse(events(), media_type=enc.get_content_type(),
+                                 headers={"cache-control": "no-store", "x-accel-buffering": "no"})
+
+    no_user_message = {"error": "bad_request", "message": "messages: send a user message."}
+
+    if RunAgentInput is not None:
+        @api.post("/api/agui", tags=["chat"], response_class=StreamingResponse,
+                  summary="One question over AG-UI: real steps, then the checked answer as typed blocks.")
+        async def agui(inp: RunAgentInput) -> Response:
+            question = last_user_text(inp)
+            if question is None:
+                return reply(400, no_user_message)
+            payload: dict[str, Any] = {"question": question}
+            if (metric := _forwarded(inp, "metric")) is not None:
+                payload["metric"] = metric                 # the core checks it is a governed metric
+            return agui_stream(inp, lambda: get_app().ask(payload), blocks_from_answer)
+    else:
+        @api.post("/api/agui", tags=["chat"], summary="AG-UI is not installed in this build.")
+        async def agui_missing() -> Response:
+            return reply(503, {"error": "not_set_up", "message": "AG-UI is not installed here."})
+
     # -- the signed-in web gate (ADR-0025): same routes, same rules, token checked here --
 
     @api.post("/api/me/ask", tags=["me"], summary="A turn in your own chat, with follow-ups.")
@@ -303,6 +420,25 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
         code, body = await on_core(lambda: web.ask(user, req.model_dump(exclude_none=True), get_app()))
         _flush_traces()
         return reply(code, body)
+
+    if RunAgentInput is not None:
+        @api.post("/api/me/agui", tags=["me"], response_class=StreamingResponse,
+                  summary="A turn in your own chat over AG-UI. forwardedProps.thread continues "
+                          "one of your threads; without it a new thread starts.")
+        async def me_agui(inp: RunAgentInput, who: tuple[User, Any] = Depends(signed_in)) -> Response:
+            user, web = who
+            message = last_user_text(inp)
+            if message is None:
+                return reply(400, no_user_message)
+            turn: dict[str, Any] = {"message": message}
+            if (thread := _forwarded(inp, "thread")) is not None:
+                turn["thread"] = thread                    # the web gate checks it is yours
+            return agui_stream(inp, lambda: web.ask(user, turn, get_app()),
+                               lambda b: blocks_from_answer(b["answer"], thread=b.get("thread")))
+    else:
+        @api.post("/api/me/agui", tags=["me"], summary="AG-UI is not installed in this build.")
+        async def me_agui_missing(who: tuple[User, Any] = Depends(signed_in)) -> Response:
+            return reply(503, {"error": "not_set_up", "message": "AG-UI is not installed here."})
 
     @api.get("/api/me/threads", tags=["me"], summary="Your threads, newest first.")
     def me_threads(who: tuple[User, Any] = Depends(signed_in)) -> Response:

@@ -29,6 +29,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from agentic_reporting import progress
 from agentic_reporting.check import check_section
 from agentic_reporting.documents import Chunk
 from agentic_reporting.providers.base import ProviderUnavailable
@@ -135,9 +136,10 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any) -
     previous = None
     for _ in range(2):
         try:
-            resp = provider.complete(system=SYSTEM_PROMPT, max_tokens=RAG_MAX_TOKENS,
-                                     schema=RagAnswer, messages=[{"role": "user", "content":
-                                     user_message(question, passages, problems, previous)}])
+            with progress.stage("write_answer"):
+                resp = provider.complete(system=SYSTEM_PROMPT, max_tokens=RAG_MAX_TOKENS,
+                                         schema=RagAnswer, messages=[{"role": "user", "content":
+                                         user_message(question, passages, problems, previous)}])
         except (ValueError, ProviderUnavailable) as e:
             res.problems.append(f"{type(e).__name__}: {str(e)[:120]}")
             break
@@ -151,7 +153,8 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any) -
         if not r.found or not r.text.strip():
             res.text = "I could not find this in the documents."
             break
-        problems, chk = _check(r, given)
+        with progress.stage("check"):
+            problems, chk = _check(r, given)
         res.check = chk
         if not problems:
             res.found, res.text, res.answer_mode = True, r.text.strip(), "model"

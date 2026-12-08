@@ -44,6 +44,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agentic_reporting import progress
 from agentic_reporting.graphdb import DEFAULT_NS, GraphError, GraphSchema, as_backend, ident
 from agentic_reporting.providers.base import Provider
 
@@ -450,12 +451,15 @@ def ask(question: str, provider: Provider, backend: Any, schema: GraphSchema, id
         ns: str = DEFAULT_NS, database: str | None = None) -> tuple[WrittenCypher, CypherResult]:
     """``write_cypher`` then ``run_read``; a server error (bad syntax) gets one repair turn."""
     names = resolve(question, idx, spec)
-    written = write_cypher(question, names, schema, provider)
+    with progress.stage("write_cypher"):
+        written = write_cypher(question, names, schema, provider)
     try:
-        return written, run_read(backend, written.cypher, schema, ns, database)
+        with progress.stage("run_cypher"):
+            return written, run_read(backend, written.cypher, schema, ns, database)
     except GraphError as e:
         err = (written.cypher, e.message)
-    again = write_cypher(question, names, schema, provider, error=err)
+    with progress.stage("write_cypher"):
+        again = write_cypher(question, names, schema, provider, error=err)
     again.cost_usd += written.cost_usd
     again.input_tokens += written.input_tokens
     again.output_tokens += written.output_tokens
@@ -463,6 +467,7 @@ def ask(question: str, provider: Provider, backend: Any, schema: GraphSchema, id
     again.repair_reasons = [*written.repair_reasons, f"graph: {err[1][:120]}", *again.repair_reasons]
     again.first_cypher = written.first_cypher or written.cypher
     try:
-        return again, run_read(backend, again.cypher, schema, ns, database)
+        with progress.stage("run_cypher"):
+            return again, run_read(backend, again.cypher, schema, ns, database)
     except GraphError as e:
         raise CypherRefused(f"the query failed in the graph database twice: {e.message}") from e

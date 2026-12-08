@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from agentic_reporting import progress
 from agentic_reporting.chat import (
     ChatAnswer,
     _fmt,
@@ -351,11 +352,13 @@ def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, 
     spent: list[int | float] = [0, 0, 0.0]
     for attempt in range(2):
         msg = pick_message(question, resolved, problems or None, previous)
-        choice = pick_tool(picker, system=PICK_SYSTEM, max_tokens=PICK_MAX_TOKENS,
-                           messages=[{"role": "user", "content": msg}], tools=tools)
+        with progress.stage("pick_tool"):
+            choice = pick_tool(picker, system=PICK_SYSTEM, max_tokens=PICK_MAX_TOKENS,
+                               messages=[{"role": "user", "content": msg}], tools=tools)
         spent = [spent[0] + choice.input_tokens, spent[1] + choice.output_tokens,
                  spent[2] + choice.cost_usd]
-        problems = check_pick(choice.tool, choice.arguments, tools, resolved)
+        with progress.stage("check_pick"):
+            problems = check_pick(choice.tool, choice.arguments, tools, resolved)
         if not problems:
             return choice, [], attempt == 1, spent
         previous = {"tool": choice.tool, "arguments": choice.arguments}
@@ -398,11 +401,13 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
                     answer_provider: Any, db: Any = None) -> ChatAnswer:
     if fc is None:
         return ChatAnswer("unavailable", question, NOT_SET_UP, route="forecast")
-    got = understand(question, g, idx)
+    with progress.stage("understand"):
+        got = understand(question, g, idx)
     if isinstance(got, ChatAnswer):
         return got
     try:
-        tools, meta = list_tools(fc), store_meta(fc)
+        with progress.stage("list_tools"):
+            tools, meta = list_tools(fc), store_meta(fc)
     except (ImportError, RuntimeError, OSError) as e:
         return ChatAnswer("unavailable", question, f"Forecasts are not available here: {e}",
                           route="forecast")
@@ -434,7 +439,8 @@ def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[
              notes: list[str], answer_provider: Any) -> ChatAnswer:
     from agentic_reporting.forecast_source import refusal_reason
     try:
-        table = call(fc, str(choice.tool), choice.arguments)
+        with progress.stage("call_tool"):
+            table = call(fc, str(choice.tool), choice.arguments)
     except (RuntimeError, ValueError) as e:
         ans.status, ans.text = "unavailable", f"The forecast tool failed: {e}"
         return ans
@@ -449,7 +455,8 @@ def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[
     result = table_result(table["columns"], table["rows"])
     ans.status, ans.columns, ans.rows = "answered", result.columns, result.rows
     if len(result.rows) == 1:
-        ans.text, ans.answer_mode = row_sentence(result.columns, result.rows[0]), "template"
+        with progress.stage("write_answer"):
+            ans.text, ans.answer_mode = row_sentence(result.columns, result.rows[0]), "template"
         return ans
     write_answer(ans, result, answer_provider, resolved)
     return ans
@@ -517,9 +524,10 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
     previous = None
     for _ in range(2):
         try:
-            resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
-                                     schema=SectionDraft, messages=[{"role": "user", "content":
-                                     draft_message(section, query, problems, previous)}])
+            with progress.stage("write_answer"):
+                resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+                                         schema=SectionDraft, messages=[{"role": "user", "content":
+                                         draft_message(section, query, problems, previous)}])
         except (ValueError, ProviderUnavailable):
             break
         ans.input_tokens += resp.input_tokens
@@ -528,18 +536,21 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
         d = resp.parsed if isinstance(resp.parsed, SectionDraft) else None
         if d is None:
             break
-        chk = check_section(d.text, result.facts, result.dates_ok,
-                            [n.model_dump() for n in d.numbers_used],
-                            row_labels(result.columns, result.rows), names=names)
+        with progress.stage("check"):
+            chk = check_section(d.text, result.facts, result.dates_ok,
+                                [n.model_dump() for n in d.numbers_used],
+                                row_labels(result.columns, result.rows), names=names)
+            problems = chk.problems() + hedge_problems(d.text, result.columns)
         ans.check = chk.to_dict()
-        problems = chk.problems() + hedge_problems(d.text, result.columns)
         if not problems:
             ans.text, ans.answer_mode = d.text, "model"
             return
         previous = d.text
-    lines = [row_sentence(result.columns, r) for r in result.rows[:10]]
-    more = f" (and {len(result.rows) - 10} more rows in the table)" if len(result.rows) > 10 else ""
-    ans.text, ans.answer_mode = " ".join(lines) + more, "template"
+    with progress.stage("write_answer"):
+        lines = [row_sentence(result.columns, r) for r in result.rows[:10]]
+        more = (f" (and {len(result.rows) - 10} more rows in the table)"
+                if len(result.rows) > 10 else "")
+        ans.text, ans.answer_mode = " ".join(lines) + more, "template"
 
 
 ANSWER_SYSTEM = """You answer a business question in one or two plain sentences, from a table

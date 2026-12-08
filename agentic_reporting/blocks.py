@@ -1,0 +1,497 @@
+"""Typed blocks: what the web console draws for one answer (ADR-0031).
+
+A block is data with a type and fixed fields. The service builds the blocks from the
+checked answer; the page draws each one with a registered component. The page never
+receives HTML, and never computes a number.
+
+**Every number in a block is a value the answer already carried** (a query row, a tool
+result, the checker's count). ``blocks_from_answer`` copies and arranges; it never adds,
+averages or totals. A total appears only when the query returned it.
+
+**Rules pick the chart, never the model.** The shape of the result decides the blocks; the
+model's only contribution is the checked text in ``Summary``.
+
+    python -m agentic_reporting.blocks --schema     # the JSON Schema the web types are generated from
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+BLOCKS_VERSION = 1
+MAX_BARS = 12            # more rows than this stay in the table; the chart shows the first 12
+
+Number = float | int
+
+
+class _Block(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Summary(_Block):
+    """The answer in words. ``checked`` is the checker's verdict on the numbers in ``text``."""
+    type: Literal["summary"] = "summary"
+    text: str
+    checked: bool | None = None      # None: this route has no number check (e.g. a refusal)
+
+
+class Tile(_Block):
+    """One number, and its change against the earlier period when the question compared."""
+    type: Literal["tile"] = "tile"
+    label: str
+    value: Number | str
+    measure: str | None = None       # the governed metric's label, e.g. "Total sales (USD)"
+    earlier: Number | None = None
+    change: Number | None = None
+    change_pct: Number | None = None
+    note: str | None = None          # e.g. the period: "2013-01-01 to 2013-11-29"
+
+
+class Series(_Block):
+    name: str
+    values: list[Number | None]
+
+
+class Bars(_Block):
+    """One category, one measure; a second series when two periods are compared."""
+    type: Literal["bars"] = "bars"
+    title: str
+    category: str                    # what the bars are, e.g. "Product"
+    labels: list[str]
+    series: list[Series] = Field(min_length=1, max_length=2)
+    change_pct: list[Number | None] | None = None
+    measure: str | None = None
+    more: int = 0                    # rows beyond MAX_BARS, shown in the table only
+
+
+class Line(_Block):
+    """A measure over time."""
+    type: Literal["line"] = "line"
+    title: str
+    x_label: str
+    x: list[str]
+    series: list[Series] = Field(min_length=1)
+    measure: str | None = None
+
+
+class Band(_Block):
+    """A forecast with its interval, and the actuals where the tool returned them."""
+    type: Literal["band"] = "band"
+    title: str
+    x_label: str
+    x: list[str]
+    value: list[Number | None]
+    low: list[Number | None]
+    high: list[Number | None]
+    actual: list[Number | None] | None = None
+    measure: str | None = None
+    interval: str | None = None      # e.g. "80% interval", from the tool's own metadata
+
+
+class Table(_Block):
+    """The rows as returned. Every chart has this twin."""
+    type: Literal["table"] = "table"
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool = False
+
+
+class Source(_Block):
+    id: str
+    title: str
+
+
+class Sources(_Block):
+    """The documents an answer cites."""
+    type: Literal["sources"] = "sources"
+    items: list[Source]
+
+
+class UnderstoodLine(_Block):
+    words: str
+    meaning: str
+    detail: str = ""
+    source: str = ""
+
+
+class Check(_Block):
+    ok: bool
+    numbers_checked: int = 0
+    unsupported: list[str] = []
+
+
+class Working(_Block):
+    """Show the work: how the question was read, what ran, what the checker found."""
+    type: Literal["working"] = "working"
+    route: str
+    understood: list[UnderstoodLine] = []
+    assumptions: list[str] = []
+    queries: list[str] = []          # SQL or Cypher, in the order they ran
+    tables: list[str] = []
+    tool: dict[str, Any] | None = None          # a forecast tool pick: name, arguments, problems
+    check: Check | None = None
+    data_as_of: str | None = None
+    model: str | None = None
+    cost_usd: Number | None = None
+    latency_ms: Number | None = None
+
+
+class Choice(_Block):
+    label: str
+    question: str | None = None      # ask this instead
+    metric: str | None = None        # or answer the clarifying question with this metric
+
+
+class Question(_Block):
+    """A clarifying question, or other ways to ask after a refusal."""
+    type: Literal["question"] = "question"
+    text: str
+    choices: list[Choice] = []
+
+
+class Notice(_Block):
+    """No answer: refused, unavailable, over budget. Said plainly, never dressed as an answer."""
+    type: Literal["notice"] = "notice"
+    kind: Literal["refused", "unavailable", "limit", "error"]
+    text: str
+
+
+Block = Annotated[
+    Summary | Tile | Bars | Line | Band | Table | Sources | Working | Question | Notice,
+    Field(discriminator="type"),
+]
+
+
+class AnswerState(_Block):
+    """The state the AG-UI stream carries once the answer is checked (``STATE_SNAPSHOT``)."""
+    version: Literal[1] = BLOCKS_VERSION
+    status: str
+    question: str
+    thread: str | None = None
+    blocks: list[Block]
+
+
+def schema() -> dict[str, Any]:
+    return TypeAdapter(AnswerState).json_schema()
+
+
+# --- the rules: an answer body in, blocks out ----------------------------------------------------
+#
+# ``blocks_from_answer`` is pure: no model, no I/O, no clock. It reads the answer body the chat
+# core already returns (``demo_api.public``: what ``/api/ask`` sends) and COPIES values out of it.
+# It never sums, averages, rounds or subtracts. The only number it makes is ``Bars.more`` (how
+# many rows the chart leaves to the table), a row count, not a measure.
+
+NOTICE_KIND = {"refused": "refused", "unavailable": "unavailable", "limited": "limit"}
+CHOICES_AFTER = {"refused": "You could ask instead:", "not_understood": "Did you mean:",
+                 "unavailable": "You could ask instead:", "limited": "You could ask instead:"}
+TIME_WORDS = {"year", "month", "quarter", "period", "date", "week"}
+_TIME_VALUE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?|-Q[1-4])?$")
+_PCT = re.compile(r"(?:^|_)(?:pct|pts)$|pct$", re.I)
+FORECAST_INTERVAL = "p10 to p90 (80% interval)"     # the forecast contract's interval columns
+
+
+def _is_num(v: Any) -> bool:
+    return isinstance(v, int | float) and not isinstance(v, bool)
+
+
+def _words(column: str) -> list[str]:
+    """``EnglishProductCategoryName`` → [English, Product, Category, Name]; ``total_sales`` → 2."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", column).replace("_", " ").split()
+
+
+def human(column: str) -> str:
+    """A column name as words, deterministically: ``EnglishProductCategoryName`` → "Product
+    Category"; ``SalesTerritoryRegion`` → "Sales Territory Region"; ``month`` → "month"."""
+    w = _words(column)
+    if len(w) > 1 and w[0] == "English":
+        w = w[1:]
+    if len(w) > 1 and w[-1] == "Name":
+        w = w[:-1]
+    return " ".join(w) or column
+
+
+def _time_by_name(column: str) -> bool:
+    w = [x.lower() for x in _words(column)]
+    return bool(w) and len(w) <= 2 and w[-1] in TIME_WORDS
+
+
+def _classify(columns: list[str], rows: list[list[Any]]) -> dict[str, list[int]]:
+    """Each column is ``time`` (by name, or every value YYYY / YYYY-MM / YYYY-MM-DD / YYYY-Qn),
+    ``num`` (every value a number), ``label`` (anything else), or ``empty`` (all None)."""
+    out: dict[str, list[int]] = {"time": [], "num": [], "label": [], "empty": []}
+    for i, c in enumerate(columns):
+        vals = [r[i] for r in rows if i < len(r) and r[i] is not None]
+        if not vals:
+            out["empty"].append(i)
+        elif (_time_by_name(c) and all(isinstance(v, str) or (isinstance(v, int)
+                                                                and not isinstance(v, bool))
+                                       for v in vals)) or \
+                all(isinstance(v, str) and _TIME_VALUE.match(v) for v in vals):
+            out["time"].append(i)
+        elif all(_is_num(v) for v in vals):
+            out["num"].append(i)
+        else:
+            out["label"].append(i)
+    return out
+
+
+def _col(rows: list[list[Any]], i: int) -> list[Any]:
+    return [r[i] if i < len(r) else None for r in rows]
+
+
+def _varying(rows: list[list[Any]], idx: list[int]) -> list[int]:
+    return [i for i in idx if len({repr(v) for v in _col(rows, i)}) > 1]
+
+
+def _range_label(r: dict[str, Any] | None) -> str | None:
+    if not r or not r.get("start"):
+        return None
+    start, end = str(r["start"]), str(r.get("end") or r["start"])
+    return start if start == end else f"{start} to {end}"
+
+
+def _text(v: Any) -> str:
+    return "(blank)" if v is None else str(v)
+
+
+def _measure(body: dict[str, Any]) -> str | None:
+    """The governed metric's label; on the forecast route, the governed-metric "Understood
+    as" line (units sold, forecast), else the tool's unit."""
+    metric = body.get("metric") or {}
+    if metric.get("label"):
+        return str(metric["label"])
+    for line in body.get("understood") or []:
+        if line.get("source") == "governed metric" and line.get("meaning"):
+            return str(line["meaning"])
+    unit = (body.get("forecast_meta") or {}).get("unit")
+    return str(unit) if unit else None
+
+
+def _num_or_none(v: Any) -> Number | None:
+    return v if _is_num(v) else None
+
+
+def _compare_chart(body: dict[str, Any], columns: list[str], rows: list[list[Any]],
+                   measure: str | None) -> list[Any]:
+    name = (body.get("metric") or {}).get("name")
+    if not name or name not in columns or f"{name}_earlier" not in columns:
+        return []
+    at = {c: i for i, c in enumerate(columns)}
+    numeric = {name, f"{name}_earlier", "change", "change_pct", "change_pts"}
+    labels = [i for i, c in enumerate(columns) if c not in numeric]
+    now_label = _range_label(body.get("time_range")) or "this period"
+    before_label = _range_label((body.get("compare") or {}).get("second_range")) or "earlier period"
+    if len(rows) == 1:
+        row = rows[0]
+        value = row[at[name]]
+        if not _is_num(value):
+            return []
+        names = [str(row[i]) for i in labels if isinstance(row[i], str)]
+        if not names:
+            names = [str(v) for f in body.get("filters") or [] for v in f.get("values") or []]
+        change = row[at["change_pts"]] if "change_pts" in at else (
+            row[at["change"]] if "change" in at else None)
+        note = f"{now_label} vs {before_label}"
+        if "change_pts" in at:
+            note += "; change in percentage points"
+        return [Tile(label=", ".join(names) or measure or human(name), value=value,
+                     measure=measure, earlier=_num_or_none(row[at[f"{name}_earlier"]]),
+                     change=_num_or_none(change),
+                     change_pct=_num_or_none(row[at["change_pct"]]) if "change_pct" in at else None,
+                     note=note)]
+    if len(labels) != 1:
+        return []
+    lab = labels[0]
+    shown = rows[:MAX_BARS]
+    return [Bars(title=f"{measure or human(name)} by {human(columns[lab])}",
+                 category=human(columns[lab]), labels=[_text(r[lab]) for r in shown],
+                 series=[Series(name=now_label, values=[_num_or_none(r[at[name]]) for r in shown]),
+                         Series(name=before_label,
+                                values=[_num_or_none(r[at[f"{name}_earlier"]]) for r in shown])],
+                 change_pct=[_num_or_none(r[at["change_pct"]]) for r in shown]
+                 if "change_pct" in at else None,
+                 measure=measure, more=max(0, len(rows) - MAX_BARS))]
+
+
+def _forecast_chart(body: dict[str, Any], columns: list[str], rows: list[list[Any]],
+                    measure: str | None) -> list[Any] | None:
+    """``get_forecast`` (p10, p50, p90 by period) for ONE series → ``Band``. ``forecast_vs_actual``
+    (forecast_p50 and actual by period) → ``Line`` with the two. None: not a forecast shape;
+    the generic rules decide."""
+    at = {c: i for i, c in enumerate(columns)}
+    if "period" not in at:
+        return None
+    series = {_text(r[at["series_id"]]) for r in rows} if "series_id" in at else {""}
+    if len(series) != 1:
+        return None
+    sid = next(iter(series))
+    x = [_text(r[at["period"]]) for r in rows]
+    if {"p10", "p50", "p90"} <= set(at):
+        low, high = _col(rows, at["p10"]), _col(rows, at["p90"])
+        if not any(_is_num(v) for v in low + high):
+            return None                          # no interval: fall back to the generic rules
+        return [Band(title=f"Forecast: {sid}" if sid else "Forecast", x_label="period", x=x,
+                     value=[_num_or_none(v) for v in _col(rows, at["p50"])],
+                     low=[_num_or_none(v) for v in low], high=[_num_or_none(v) for v in high],
+                     measure=measure, interval=FORECAST_INTERVAL)]
+    if {"forecast_p50", "actual"} <= set(at):
+        return [Line(title=f"Forecast vs actual: {sid}" if sid else "Forecast vs actual",
+                     x_label="period", x=x, measure=measure,
+                     series=[Series(name="forecast (p50)",
+                                    values=[_num_or_none(v) for v in _col(rows, at["forecast_p50"])]),
+                             Series(name="actual",
+                                    values=[_num_or_none(v) for v in _col(rows, at["actual"])])])]
+    return None
+
+
+def _chart(body: dict[str, Any]) -> list[Any]:
+    """At most one chart (or tile) for the rows, by the shape of the result (ADR-0031)."""
+    columns, rows = list(body.get("columns") or []), list(body.get("rows") or [])
+    if not columns or not rows:
+        return []
+    measure = _measure(body)
+    if body.get("compare"):
+        return _compare_chart(body, columns, rows, measure)
+    if body.get("route") == "forecast":
+        fc = _forecast_chart(body, columns, rows, measure)
+        if fc is not None:
+            return fc
+    kinds = _classify(columns, rows)
+    nums, times = kinds["num"], kinds["time"]
+    labels = kinds["label"]
+    if len(rows) == 1 and len(nums) == 1:
+        row, i = rows[0], nums[0]
+        names = [_text(row[j]) for j in sorted(labels + times)]
+        note = _range_label(body.get("time_range"))
+        return [Tile(label=", ".join(names) or measure or human(columns[i]), value=row[i],
+                     measure=measure or human(columns[i]), note=note)]
+    if len(rows) < 2 or not nums:
+        return []
+    if len(times) == 1 and not _varying(rows, labels):
+        t = times[0]
+        if any(r[t] is None for r in rows):
+            return []
+        plain = [i for i in nums if not _PCT.search(columns[i])] or nums
+        single = len(plain) == 1
+        return [Line(title=f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
+                     if single else f"By {human(columns[t])}",
+                     x_label=human(columns[t]), x=[_text(r[t]) for r in rows], measure=measure,
+                     series=[Series(name=(measure or human(columns[i])) if single
+                                    else human(columns[i]),
+                                    values=[_num_or_none(v) for v in _col(rows, i)])
+                             for i in plain])]
+    if not times and len(nums) == 1 and len(labels) == 1:
+        lab, i = labels[0], nums[0]
+        shown = rows[:MAX_BARS]
+        name = measure or human(columns[i])
+        return [Bars(title=f"{name} by {human(columns[lab])}", category=human(columns[lab]),
+                     labels=[_text(r[lab]) for r in shown],
+                     series=[Series(name=name, values=[_num_or_none(r[i]) for r in shown])],
+                     measure=measure, more=max(0, len(rows) - MAX_BARS))]
+    return []
+
+
+def _queries(body: dict[str, Any]) -> list[str]:
+    out = [body["sql"]] if body.get("sql") else []
+    second = (body.get("compare") or {}).get("second_sql")
+    if second:
+        out.append(second)
+    if body.get("cypher"):
+        out.append(body["cypher"])
+    return out
+
+
+def _check(body: dict[str, Any]) -> Check | None:
+    c = body.get("check")
+    if not isinstance(c, dict) or not isinstance(c.get("ok"), bool):
+        return None
+    kw: dict[str, Any] = {"ok": c["ok"]}
+    if isinstance(c.get("numbers_checked"), int):
+        kw["numbers_checked"] = c["numbers_checked"]
+    if isinstance(c.get("unsupported"), list):
+        kw["unsupported"] = [str(u) for u in c["unsupported"]]
+    return Check(**kw)
+
+
+def _working(body: dict[str, Any]) -> Working:
+    understood = [UnderstoodLine(words=str(u.get("words") or ""), meaning=str(u.get("meaning") or ""),
+                                 detail=str(u.get("detail") or ""), source=str(u.get("source") or ""))
+                  for u in body.get("understood") or [] if isinstance(u, dict)]
+    return Working(route=str(body.get("route") or "none"), understood=understood,
+                   assumptions=[str(a) for a in body.get("assumptions") or []],
+                   queries=_queries(body), tables=[str(t) for t in body.get("tables") or []],
+                   tool=body.get("tool") or None, check=_check(body),
+                   data_as_of=body.get("data_as_of"), model=body.get("model"),
+                   cost_usd=_num_or_none(body.get("cost_usd")),
+                   latency_ms=_num_or_none(body.get("latency_ms")))
+
+
+def _choices(options: list[Any]) -> list[Choice]:
+    out = []
+    for o in options or []:
+        if not isinstance(o, dict) or not o.get("label"):
+            continue
+        out.append(Choice(label=str(o["label"]),
+                          question=str(o["rephrase"]) if o.get("rephrase") else None,
+                          metric=str(o["metric"]) if o.get("metric") else None))
+    return out
+
+
+def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> AnswerState:
+    """The blocks for one answer body, in order (ADR-0031, "Chart rules"):
+
+    * not answered: a ``Question`` for a clarifying question; else a ``Notice`` (refused,
+      unavailable, limit, or error), then a ``Question`` with the body's other ways to ask;
+      ``Working`` when there is anything to show;
+    * answered: ``Summary``, then at most one chart (``Tile``, ``Bars``, ``Line`` or ``Band``,
+      by the result's shape), the ``Table`` whenever there are rows, ``Sources`` when documents
+      were cited, and ``Working`` last.
+    """
+    status = str(body.get("status") or "error")
+    text = str(body.get("text") or "")
+    blocks: list[Any] = []
+    working = _working(body)
+    if status != "answered":
+        choices = _choices(body.get("options") or [])
+        if status == "clarify":
+            blocks.append(Question(text=text, choices=choices))
+        else:
+            blocks.append(Notice(kind=NOTICE_KIND.get(status, "error"), text=text))
+            if choices:
+                blocks.append(Question(text=CHOICES_AFTER.get(status, "You could ask instead:"),
+                                       choices=choices))
+        if (working.understood or working.assumptions or working.queries or working.tables
+                or working.tool or working.check):
+            blocks.append(working)
+    else:
+        check = working.check
+        blocks.append(Summary(text=text, checked=check.ok if check else None))
+        blocks += _chart(body)
+        if body.get("columns") and body.get("rows"):
+            blocks.append(Table(columns=list(body["columns"]), rows=list(body["rows"]),
+                                truncated=bool(body.get("rows_truncated"))))
+        cites = [c for c in body.get("citations") or [] if isinstance(c, dict) and c.get("id")]
+        if cites:
+            blocks.append(Sources(items=[Source(id=str(c["id"]), title=str(c.get("title") or c["id"]))
+                                         for c in cites]))
+        blocks.append(working)
+    return AnswerState(status=status, question=str(body.get("question") or ""),
+                       thread=thread, blocks=blocks)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args == ["--schema"]:
+        print(json.dumps(schema(), indent=2, sort_keys=True))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

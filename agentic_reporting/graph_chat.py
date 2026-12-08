@@ -38,6 +38,7 @@ from typing import Any
 
 import yaml
 
+from agentic_reporting import progress
 from agentic_reporting.values import DEFAULT_ENTITIES
 
 WAKE_NOTE_MS = 3000
@@ -161,7 +162,9 @@ def graph_answer(question: str, idx: Any, graph: Graph, db: str | Path | None = 
                          "the next questions are faster.")
         matches = idx.match(question)
         h = safe_hierarchy(db, idx)
-        return ChatAnswer("answered", question, answer_text(res.columns, res.rows, res.truncated),
+        with progress.stage("write_answer"):
+            text = answer_text(res.columns, res.rows, res.truncated)
+        return ChatAnswer("answered", question, text,
                           route="graph", cypher=res.cypher, columns=res.columns, rows=res.rows,
                           truncated=res.truncated, assumptions=notes,
                           understood=[entity_line(m, h) for m in matches], answer_mode="template",

@@ -31,6 +31,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agentic_reporting import progress
 from agentic_reporting.data import QueryResult, run_query
 from agentic_reporting.providers.base import Provider
 from agentic_reporting.schema_graph import LinkResult
@@ -197,12 +198,15 @@ def write_and_execute(question: str, link_result: LinkResult, provider: Provider
                       db_path: str | Path) -> tuple[WrittenSQL, QueryResult]:
     """``write_sql`` then ``execute``; a SQLite error (bad column, bad syntax) gets one repair
     turn that shows the model the error, then the question is refused."""
-    written = write_sql(question, link_result, provider)
+    with progress.stage("write_sql"):
+        written = write_sql(question, link_result, provider)
     try:
-        return written, execute(db_path, written, link_result)
+        with progress.stage("run_sql"):
+            return written, execute(db_path, written, link_result)
     except sqlite3.DatabaseError as e:
         err = (written.sql, str(e))
-    again = write_sql(question, link_result, provider, error=err)
+    with progress.stage("write_sql"):
+        again = write_sql(question, link_result, provider, error=err)
     again.cost_usd += written.cost_usd
     again.input_tokens += written.input_tokens
     again.output_tokens += written.output_tokens
@@ -210,7 +214,8 @@ def write_and_execute(question: str, link_result: LinkResult, provider: Provider
     again.repair_reasons = [*written.repair_reasons, f"sqlite: {err[1][:120]}", *again.repair_reasons]
     again.first_sql = written.first_sql or written.sql
     try:
-        return again, execute(db_path, again, link_result)
+        with progress.stage("run_sql"):
+            return again, execute(db_path, again, link_result)
     except sqlite3.DatabaseError as e:
         raise SQLRefused(f"the SQL failed in SQLite twice: {e}") from e
 

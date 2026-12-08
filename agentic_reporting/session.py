@@ -51,7 +51,7 @@ from typing import Any
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from agentic_reporting import chat, followup, memory, preferences
+from agentic_reporting import chat, followup, memory, preferences, progress
 from agentic_reporting.identity import User, local_user, owner_of
 from agentic_reporting.ratelimit import RateLimiter, open_limiter
 from agentic_reporting.store import StateStore, open_store
@@ -346,7 +346,8 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         audit.write(ans, _audit_extra(user, thread, n, message))
     else:
         # 4. rewrite, 5. ask
-        fu, notes, used = rewrite(user, message, deps, last)
+        with progress.stage("rewrite"):
+            fu, notes, used = rewrite(user, message, deps, last)
         if fu.clarify is not None:
             ans = fu.clarify
             audit.write(ans, _audit_extra(user, thread, n, message))

@@ -1,6 +1,7 @@
 # Pinned by infra/linux_deps.py service --write (Linux arm64, CPython 3.12).
 # The versions the tests passed with; every one has a binary wheel (checked).
 # Do not edit by hand: change pyproject.toml, install, and run the script again.
+ag-ui-protocol==1.0.0
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
