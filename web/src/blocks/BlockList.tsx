@@ -1,0 +1,126 @@
+// The block registry: one component per block type in blocks.py; an unknown type gets a quiet
+// fallback. Blocks are drawn in the order the service sent them. A chart and the Table that
+// follows it are one figure: the table becomes the chart's "Show table" twin.
+import { lazy, Suspense } from "react";
+import type { Band, Bars, Block, Choice, Line, Table, Tile } from "./model";
+import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, tileTwin } from "./alt";
+import { ChartFrame, type Twin } from "./components/ChartFrame";
+import { TwinToggle } from "./components/TwinToggle";
+import { formatNumber } from "./format";
+import { NoticeBlock } from "./components/NoticeBlock";
+import { QuestionBlock } from "./components/QuestionBlock";
+import { SourcesBlock } from "./components/SourcesBlock";
+import { SummaryBlock } from "./components/SummaryBlock";
+import { TableBlock } from "./components/TableBlock";
+import { TileBlock } from "./components/TileBlock";
+import { UnknownBlock } from "./components/UnknownBlock";
+import { WorkingBlock } from "./components/WorkingBlock";
+
+const BarsChart = lazy(() => import("./components/charts").then((m) => ({ default: m.BarsChart })));
+const LineChartView = lazy(() => import("./components/charts").then((m) => ({ default: m.LineChartView })));
+const BandChart = lazy(() => import("./components/charts").then((m) => ({ default: m.BandChart })));
+
+const Drawing = () => <p className="py-6 text-center text-sm text-muted-foreground">Drawing the chart…</p>;
+
+const fromTable = (t: Table | undefined): Twin | undefined =>
+  t ? { columns: t.columns, rows: t.rows, truncated: t.truncated } : undefined;
+
+export function BarsBlock({ block, twin }: { block: Bars; twin?: Table }) {
+  return (
+    <ChartFrame title={block.title} measure={block.measure} alt={barsAlt(block)} twin={fromTable(twin) ?? barsTwin(block)}>
+      <Suspense fallback={<Drawing />}>
+        <BarsChart block={block} />
+      </Suspense>
+      {block.more ? (
+        <p className="text-xs text-muted-foreground">The chart shows the first bars; {formatNumber(block.more)} more rows are in the table.</p>
+      ) : null}
+    </ChartFrame>
+  );
+}
+
+export function LineBlock({ block, twin }: { block: Line; twin?: Table }) {
+  return (
+    <ChartFrame title={block.title} measure={block.measure} alt={lineAlt(block)} twin={fromTable(twin) ?? lineTwin(block)}>
+      <Suspense fallback={<Drawing />}>
+        <LineChartView block={block} />
+      </Suspense>
+    </ChartFrame>
+  );
+}
+
+export function BandBlock({ block, twin }: { block: Band; twin?: Table }) {
+  return (
+    <ChartFrame
+      title={block.title}
+      measure={[block.measure, block.interval].filter(Boolean).join(" · ") || null}
+      alt={bandAlt(block)}
+      twin={fromTable(twin) ?? bandTwin(block)}
+    >
+      <Suspense fallback={<Drawing />}>
+        <BandChart block={block} />
+      </Suspense>
+    </ChartFrame>
+  );
+}
+
+function TileWithTwin({ block, twin }: { block: Tile; twin?: Table }) {
+  const t = fromTable(twin) ?? tileTwin(block);
+  return (
+    <div className="space-y-2">
+      <TileBlock block={block} />
+      <TwinToggle twin={t} caption={`${block.label}: the row behind this number`} />
+    </div>
+  );
+}
+
+const CHARTS = new Set(["bars", "line", "band", "tile"]);
+
+export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Table; onChoice?: (c: Choice) => void }) {
+  switch (block.type) {
+    case "summary":
+      return <SummaryBlock block={block} />;
+    case "tile":
+      return <TileWithTwin block={block} twin={twin} />;
+    case "bars":
+      return <BarsBlock block={block} twin={twin} />;
+    case "line":
+      return <LineBlock block={block} twin={twin} />;
+    case "band":
+      return <BandBlock block={block} twin={twin} />;
+    case "table":
+      return <TableBlock block={block} />;
+    case "sources":
+      return <SourcesBlock block={block} />;
+    case "working":
+      return <WorkingBlock block={block} />;
+    case "question":
+      return <QuestionBlock block={block} onChoice={onChoice} />;
+    case "notice":
+      return <NoticeBlock block={block} />;
+    default:
+      return <UnknownBlock type={String((block as { type?: unknown }).type ?? "unknown")} />;
+  }
+}
+
+/** All blocks of one answer, in order; a chart takes the next Table as its twin. */
+export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c: Choice) => void }) {
+  const used = new Set<number>();
+  const items: React.ReactNode[] = [];
+  blocks.forEach((b, i) => {
+    if (used.has(i)) return;
+    let twin: Table | undefined;
+    if (CHARTS.has(b?.type)) {
+      const j = blocks.findIndex((x, k) => k > i && x?.type === "table" && !used.has(k));
+      if (j >= 0) {
+        twin = blocks[j] as Table;
+        used.add(j);
+      }
+    }
+    items.push(
+      <div key={i} data-block={typeof b?.type === "string" ? b.type : "unknown"}>
+        <BlockView block={b} twin={twin} onChoice={onChoice} />
+      </div>,
+    );
+  });
+  return <div className="space-y-4">{items}</div>;
+}

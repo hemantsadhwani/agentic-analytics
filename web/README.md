@@ -1,0 +1,99 @@
+# web: the console (ADR-0031)
+
+A React 19 + TypeScript single-page app, built with Vite into static files for the site's S3
+bucket and CloudFront address. The service builds each answer as **typed blocks**
+(`agentic_reporting/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
+with its own components. It never computes a number and never renders HTML from the service.
+
+Not deployed. The site still serves `infra/site/`. Moving the upload out of Terraform is part of
+ADR-0031's rollout and is not done here.
+
+## Commands
+
+```
+npm ci                      # dependencies from the committed lockfile
+npm run dev                 # http://localhost:5173; /api and /config.json proxied to the dev site
+npm run build               # tsc --noEmit, vite build, then the dist/index.html CSP check
+npm run preview             # serves dist/ on :4173 with the strict CSP header
+npm run lint                # ESLint; forbids dangerouslySetInnerHTML and innerHTML
+npx tsc --noEmit            # types: app, tests and configs
+npx vitest run              # unit and component tests (jsdom)
+npx playwright test         # builds, previews, then browser tests with /api mocked
+npm run gen                 # dump both contracts from the Python service, then regenerate the types
+npm run gen:check           # fails if a generated file differs from a fresh generation
+```
+
+`npm run dev` sends Ask to the real dev site (`https://d1u48d0s5pms0q.cloudfront.net`), so each
+question there uses a little of its daily model budget. Signed-in flows cannot finish locally:
+Cognito returns only to the CloudFront address.
+
+Against a real site, never by default:
+`BASE_URL=https://d1u48d0s5pms0q.cloudfront.net npx playwright test --project=real`.
+
+## Generated types (nobody writes API types by hand)
+
+| Source | Dumped to | Generated |
+|---|---|---|
+| FastAPI `create_app(...).openapi()` | `openapi.json` | `src/api/schema.d.ts` (openapi-typescript) |
+| `python -m agentic_reporting.blocks --schema` | `blocks.schema.json` | `src/blocks/types.ts` (json-schema-to-typescript) |
+
+`npm run dump` uses `$PYTHON`, else `../../.venv-ar`, else `python` on PATH. `gen-blocks.mjs`
+changes the schema in one way only. Each block's `type` (its discriminator) is marked required.
+Pydantic writes defaulted fields as optional, but the service always sends `type`.
+`gen:check` always regenerates the TypeScript from the committed JSON. It re-dumps the JSON
+too when Python is found; add `--strict` to fail when Python is missing.
+
+Some routes do not declare their 200 response model: `/api/health`, `/api/me/threads*`,
+`/api/me/memory` and `/api/reports*`. For those the generated type is `unknown`, and
+`src/api/views.ts` reads each one field by field with a type check. Once the service declares
+these models, those readers can be removed.
+
+## Layout
+
+```
+src/agui/        run.ts (POST RunAgentInput, read SSE, fold events), useAgui.ts, sse.ts,
+                 compat.ts (fallback to /api/ask, /api/me/ask), mock.ts (replay recorded events)
+src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table twin),
+                 AnswerView.tsx (steps, status, blocks), alt.ts (text alternatives),
+                 format.ts (separators and signs only), components/ (one per block type; charts.tsx is lazy)
+src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
+                 queries.ts (TanStack Query), views.ts (readers for undeclared responses)
+src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
+src/screens/     Ask, Chat (+ ChatThread on assistant-ui), Reports, Workspace, Marketing
+src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists
+tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/
+public/          privacy.html (a byte-for-byte copy of infra/site/privacy.html), favicon.svg
+```
+
+## What is mocked
+
+- **Vitest:** `fetch` is replaced with `src/agui/mock.ts`, which replays recorded AG-UI event
+  lists. It can split them into arbitrary chunks, cut them mid-event (a dropped connection) or
+  end them with a network error. The fixtures in `src/fixtures/answers.ts` copy real dev answers.
+  The by-category bars, the by-year line, the Canada tile and the refusal are real. In the
+  five-product compare, only the first row is real.
+- **Playwright:** the app is the real build, served by `vite preview` with the strict CSP. The
+  browser intercepts `/config.json` and `/api/*` (`tests/e2e/mock.ts`). Signed-in tests put a
+  fake access token in sessionStorage. That token is for display only, because the service is
+  mocked too. No test reaches Cognito or AWS.
+
+## Rules this page keeps
+
+- **No computed numbers.** Values are shown with every digit sent, plus separators and a sign.
+  Value axes have no tick numbers, so a tick is never a made-up number. A test checks each
+  fixture: every number on screen, in SVG text and in aria-labels, must be one the block carries.
+- **Text is text.** No HTML is injected, and the ESLint rule enforces it. The report preview is
+  a frame with `sandbox="allow-scripts"` and no `allow-same-origin`, as before.
+- **Every chart has a table twin** behind "Show table" and a text alternative (`role="img"`
+  plus `aria-label` listing the values). Colours were checked for colour-blind readers; legends,
+  labels, arrows and signs carry the meaning as well.
+- **CSP:** `dist/index.html` has no inline script, handler or style (`scripts/check-dist.mjs`,
+  run by `npm run build`). With `script-src 'self'; style-src 'self'` enforced, the app itself
+  logs no violation, across every chart form and the chat. React, Recharts and Radix set styles
+  through the CSSOM (`element.style`), which CSP allows. The shadcn chart component was changed
+  so it no longer injects a `<style>` element.
+- **Known gap:** the report preview is a `srcdoc` frame, and a `srcdoc` frame inherits the
+  page's CSP. `render_html.py` pages use inline `<style>`, `style=""` and `<script>`, and the
+  strict policy blocks all three. `signed-in.spec.ts` records this as an expected failure. A
+  decision is needed before the CSP ships. One option: serve the report from its own path with
+  its own policy and frame it by `src`. Another: allow those inline parts by hash.

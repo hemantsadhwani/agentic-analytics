@@ -43,3 +43,10 @@ infra/envs/*/plan-*.json
 plan-*.json
 infra/modules/app/.terraform.lock.hcl
 infra/bootstrap/terraform.tfvars
+
+# web console (ADR-0031): dependencies, build output, Playwright output and screenshots
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+web/screenshots/

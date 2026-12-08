@@ -1,0 +1,145 @@
+@import "tailwindcss";
+
+/* Design tokens. One accent (indigo), system fonts (nothing fetched from another origin),
+   light and dark. The values carry over from infra/site/style.css; the chart series colours
+   are validated for colour-blind separation and 3:1 against the surface in both modes. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.75rem;
+  --background: #f7f8fa;
+  --foreground: #0e1220;
+  --card: #ffffff;
+  --card-foreground: #0e1220;
+  --popover: #ffffff;
+  --popover-foreground: #0e1220;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f7;
+  --secondary-foreground: #0e1220;
+  --muted: #f1f3f7;
+  --muted-foreground: #545b6c;
+  --accent: #eeedfd;
+  --accent-foreground: #312e81;
+  --destructive: #c02a2a;
+  --border: #d5d9e2;
+  --grid: #e3e6ec;
+  --input: #c4c9d4;
+  --ring: #4f46e5;
+  --ink2: #3f4657;
+  --good: #0f7a3a;
+  --bad: #c02a2a;
+  --warning: #8a5a00;
+  --wash-good: #e6f4ea;
+  --wash-bad: #fcebea;
+  --wash-warn: #fdf3dc;
+  --wash-info: #eeedfd;
+  --code: #f1f3f7;
+  /* chart series: slot 1 blue, slot 2 orange (validated: CVD dE >= 27, >= 3:1 on #fff) */
+  --series-1: #257de0;
+  --series-2: #d9601e;
+  --band: rgb(37 125 224 / 0.22);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b0d13;
+  --foreground: #eceef4;
+  --card: #131722;
+  --card-foreground: #eceef4;
+  --popover: #131722;
+  --popover-foreground: #eceef4;
+  --primary: #a3a6ff;
+  --primary-foreground: #0b0c1d;
+  --secondary: #1a1f2c;
+  --secondary-foreground: #eceef4;
+  --muted: #1a1f2c;
+  --muted-foreground: #a3aabb;
+  --accent: #1d1f3d;
+  --accent-foreground: #d4d5ff;
+  --destructive: #ff8a80;
+  --border: #2e3445;
+  --grid: #232836;
+  --input: #3a4157;
+  --ring: #a3a6ff;
+  --ink2: #b9bfcc;
+  --good: #4ccb7f;
+  --bad: #ff8a80;
+  --warning: #f2c14e;
+  --wash-good: #13281d;
+  --wash-bad: #301a1c;
+  --wash-warn: #2d2614;
+  --wash-info: #1d1f3d;
+  --code: #0f121b;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --band: rgb(51 140 237 / 0.22);
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-grid: var(--grid);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink2: var(--ink2);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-warning: var(--warning);
+  --color-wash-good: var(--wash-good);
+  --color-wash-bad: var(--wash-bad);
+  --color-wash-warn: var(--wash-warn);
+  --color-wash-info: var(--wash-info);
+  --color-code: var(--code);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-band: var(--band);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+}
+
+/* recharts draws text in SVG; give it the theme's text colour, not a fixed grey */
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  fill: var(--muted-foreground);
+}

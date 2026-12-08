@@ -1,0 +1,34 @@
+import { lazy, Suspense } from "react";
+import { Route, Routes } from "react-router";
+import { AuthProvider } from "@/auth/AuthProvider";
+import { Layout } from "@/components/Layout";
+import { Ask } from "@/screens/Ask";
+
+// Signed-in screens load on demand: the first load is the public Ask page.
+const Chat = lazy(() => import("@/screens/Chat").then((m) => ({ default: m.Chat })));
+const Reports = lazy(() => import("@/screens/Reports").then((m) => ({ default: m.Reports })));
+
+const Loading = () => <p className="px-6 py-16 text-center text-muted-foreground">Loading…</p>;
+
+/** Routes: /, /chat, /reports, /reports/:id; any other path is Ask (the site's 404 is the app). */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Ask />} />
+        <Route path="chat" element={<Suspense fallback={<Loading />}><Chat /></Suspense>} />
+        <Route path="reports" element={<Suspense fallback={<Loading />}><Reports /></Suspense>} />
+        <Route path="reports/:id" element={<Suspense fallback={<Loading />}><Reports /></Suspense>} />
+        <Route path="*" element={<Ask />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
