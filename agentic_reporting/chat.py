@@ -320,6 +320,8 @@ class _Audit:
             rec["cypher"] = answer.cypher
         if answer.tool:
             rec["tool"] = {k: answer.tool[k] for k in ("name", "arguments", "repaired")}
+            if answer.tool.get("dropped"):      # the model's guesses, never sent (ADR-0018)
+                rec["tool"]["dropped"] = answer.tool["dropped"]
             rec["forecast_run"] = (answer.forecast_meta or {}).get("run_id")
         rec.update(extra or {})
         with self.path.open("a", encoding="utf-8") as fh:
@@ -727,6 +729,9 @@ def render(a: ChatAnswer) -> str:
                      f"{', repaired once' if a.tool['repaired'] else ''}): {a.tool['name']} "
                      f"{json.dumps(a.tool['arguments'], sort_keys=True)}"
                      f"{' over MCP' if a.forecast_meta else ' (not called)'}")
+        if a.tool.get("dropped"):
+            lines.append(f"   dropped before the check (the question did not give them): "
+                         f"{json.dumps(a.tool['dropped'], sort_keys=True)}")
     if a.sql:
         lines.append(f"   sql ({a.model}{', repaired once' if a.sql_repaired else ''}):")
         lines.append(pretty_sql(a.sql))

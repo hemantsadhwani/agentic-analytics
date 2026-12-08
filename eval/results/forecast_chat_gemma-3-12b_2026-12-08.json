@@ -1,0 +1,417 @@
+{
+ "provider": "bedrock-converse",
+ "model": "google.gemma-3-12b-it",
+ "date": "2026-12-08",
+ "golden": "eval/datasets/golden/chat_forecast_questions.json",
+ "store": "forecasting/fixture_store.py (hermetic fixture)",
+ "passed": 15,
+ "total": 15,
+ "cost_usd": 0.001756,
+ "questions": [
+  {
+   "question": "What demand do we expect next quarter?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "horizon_months": 3,
+    "level": "total"
+   },
+   "dropped": {
+    "territory": "total"
+   },
+   "offered": [
+    "get_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 3,
+   "answer_mode": "model",
+   "text": "Demand is expected to be 1270, 1432, or 1600 next quarter.",
+   "cost_usd": 0.000286
+  },
+  {
+   "question": "What is the forecast for Bikes next month?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "category": "Bikes",
+    "horizon_months": 1,
+    "level": "category"
+   },
+   "dropped": {
+    "territory": "category"
+   },
+   "offered": [
+    "get_forecast",
+    "explain_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 1,
+   "answer_mode": "template",
+   "text": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6.",
+   "cost_usd": 5.3e-05
+  },
+  {
+   "question": "What units do we expect for Bikes next quarter?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "category": "Bikes",
+    "horizon_months": 3,
+    "level": "category"
+   },
+   "dropped": {
+    "territory": "All Regions"
+   },
+   "offered": [
+    "get_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 3,
+   "answer_mode": "template",
+   "text": "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, same period last year 525, change vs last year pct 8.6. Forecast for Bikes, 2014-01: p10 465, p50 540, p90 620, same period last year 490, change vs last year pct 10.2. Forecast for Bikes, 2014-02: p10 508, p50 590, p90 676, same period last year 542, change vs last year pct 8.9.",
+   "cost_usd": 0.000262
+  },
+  {
+   "question": "What demand do we expect for Bikes in Northwest next quarter?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "category": "Bikes",
+    "horizon_months": 3,
+    "level": "category_territory",
+    "territory": "Northwest"
+   },
+   "dropped": {},
+   "offered": [
+    "get_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 3,
+   "answer_mode": "model",
+   "text": "The expected demand for Bikes in Northwest next quarter is 430, with a range of 368 to 496.",
+   "cost_usd": 0.000169
+  },
+  {
+   "question": "What demand do we expect in Northwest next month?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "horizon_months": 1,
+    "level": "category_territory",
+    "territory": "Northwest"
+   },
+   "dropped": {},
+   "offered": [
+    "get_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 2,
+   "answer_mode": "model",
+   "text": "The expected demand in Northwest next month is 900, with a range of 780 to 1030, forecast for Accessories.",
+   "cost_usd": 0.000152
+  },
+  {
+   "question": "How accurate is the forecast?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "backtest_report",
+   "arguments": {},
+   "dropped": {
+    "level": "total",
+    "model_name": "auto"
+   },
+   "offered": [
+    "backtest_report"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 9,
+   "answer_mode": "model",
+   "text": "The lightgbm_global model has a wape_pct of 8.1 for series 1 and origins 6, a mase of 0.72, and a bias_pct of -1.2.",
+   "cost_usd": 0.000271
+  },
+  {
+   "question": "Why is the Bikes forecast for next month what it is?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "explain_forecast",
+   "arguments": {
+    "series_id": "Bikes",
+    "period": "2013-12"
+   },
+   "dropped": {},
+   "offered": [
+    "explain_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 3,
+   "answer_mode": "model",
+   "text": "The Bikes forecast is expected to be 593 units up due to recent level, down 38 units due to seasonality, and up 15 units due to trend.",
+   "cost_usd": 0.000127
+  },
+  {
+   "question": "Show the forecast vs actual for Bikes",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "forecast_vs_actual",
+   "arguments": {
+    "category": "Bikes",
+    "level": "category"
+   },
+   "dropped": {
+    "territory": "All",
+    "to_period": "2024-03"
+   },
+   "offered": [
+    "forecast_vs_actual"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 3,
+   "answer_mode": "model",
+   "text": "The forecast for Bikes in 2013-01 was 520, while the actual was 490, and in 2013-10, the forecast was 640 versus an actual of 586.",
+   "cost_usd": 0.000168
+  },
+  {
+   "question": "Which series can you forecast?",
+   "expected_status": "answered",
+   "status": "answered",
+   "ok": true,
+   "why": [],
+   "tool": "list_series",
+   "arguments": {},
+   "dropped": {
+    "level": "total"
+   },
+   "offered": [
+    "list_series"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 7,
+   "answer_mode": "model",
+   "text": "You can forecast the total series, Accessories, Bikes, Accessories|Northwest, Bikes|Canada, and Bikes|Northwest series, as they have 25 months of history.",
+   "cost_usd": 0.000159
+  },
+  {
+   "question": "What is the forecast for Mountain Bikes next month?",
+   "expected_status": "refused",
+   "status": "refused",
+   "ok": true,
+   "why": [],
+   "tool": null,
+   "arguments": null,
+   "dropped": {},
+   "offered": null,
+   "repaired": null,
+   "problems": [],
+   "path": null,
+   "model": null,
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "Forecasts exist by product category and by sales territory region only. Mountain Bikes is a product subcategory, so there is no forecast for it. It belongs to the product category Bikes.",
+   "cost_usd": 0.0
+  },
+  {
+   "question": "What sales do we expect for Bikes next quarter?",
+   "expected_status": "refused",
+   "status": "refused",
+   "ok": true,
+   "why": [],
+   "tool": null,
+   "arguments": null,
+   "dropped": {},
+   "offered": null,
+   "repaired": null,
+   "problems": [],
+   "path": null,
+   "model": null,
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "Forecasts are in units sold (internet and reseller orders together), not Total sales (USD). I will not turn a units forecast into another measure.",
+   "cost_usd": 0.0
+  },
+  {
+   "question": "What is the forecast for Atlas Laptop next month?",
+   "expected_status": "not_understood",
+   "status": "not_understood",
+   "ok": true,
+   "why": [],
+   "tool": null,
+   "arguments": null,
+   "dropped": {},
+   "offered": null,
+   "repaired": null,
+   "problems": [],
+   "path": null,
+   "model": null,
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "I could not match 'Atlas Laptop' (nothing similar in this data). I will not guess, because a word I ignore would be a filter I drop.",
+   "cost_usd": 0.0
+  },
+  {
+   "question": "Forecast for Bikes for the next 6 months",
+   "expected_status": "refused",
+   "status": "refused",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "category": "Bikes",
+    "horizon_months": 6,
+    "level": "category"
+   },
+   "dropped": {
+    "territory": "All Regions"
+   },
+   "offered": [
+    "get_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "No forecast for this. out_of_horizon: the months asked for are beyond the forecast horizon. The store holds 3 months ahead of 2013-11.",
+   "cost_usd": 5.2e-05
+  },
+  {
+   "question": "What is the forecast for Accessories in Canada next month?",
+   "expected_status": "refused",
+   "status": "refused",
+   "ok": true,
+   "why": [],
+   "tool": "get_forecast",
+   "arguments": {
+    "category": "Accessories",
+    "horizon_months": 1,
+    "level": "category_territory",
+    "territory": "Canada"
+   },
+   "dropped": {},
+   "offered": [
+    "get_forecast",
+    "explain_forecast"
+   ],
+   "repaired": false,
+   "problems": [],
+   "path": "native",
+   "model": "bedrock-converse/google.gemma-3-12b-it",
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "No forecast for this. too_short: the series has too little history to forecast; Left out (too_short: under 24 months of history): Accessories|Canada.",
+   "cost_usd": 5.5e-05
+  },
+  {
+   "question": "What demand do we expect for Bikes next quarter?",
+   "expected_status": "unavailable",
+   "status": "unavailable",
+   "ok": true,
+   "why": [],
+   "tool": null,
+   "arguments": null,
+   "dropped": {},
+   "offered": null,
+   "repaired": null,
+   "problems": [],
+   "path": null,
+   "model": null,
+   "rows": 0,
+   "answer_mode": "none",
+   "text": "Forecasts are not set up here, so I cannot answer a forecast question. I will not answer it from past sales instead: history is not a forecast.",
+   "cost_usd": 0.0
+  }
+ ],
+ "controls": {
+  "ok": true,
+  "lines": [
+   "control/drops-value-fake-1     7/7 changed picks refused before any tool call; 0/0 guesses dropped, called as asked (2 left nothing to change)",
+   "control/invents-value-fake-1   5/5 changed picks refused before any tool call; 4/4 guesses dropped, called as asked (0 left nothing to change)",
+   "control/unknown-tool-fake-1    9/9 changed picks refused before any tool call; 0/0 guesses dropped, called as asked (0 left nothing to change)",
+   "control/sets-as-of-fake-1      0/0 changed picks refused before any tool call; 9/9 guesses dropped, called as asked (0 left nothing to change)",
+   "control/fabricating-writer    0 of 9 answers may carry the made-up number: 0 did (8 went to the model writer)"
+  ]
+ },
+ "earlier_runs_same_day": [
+  {
+   "code": "before the drop rule (HEAD ce90afb)",
+   "passed": 7,
+   "total": 15,
+   "cost_usd": 0.00123,
+   "failed": {
+    "What demand do we expect next quarter?": "refused: territory 'total' invented",
+    "What is the forecast for Bikes next month?": "refused: territory 'category' invented",
+    "What units do we expect for Bikes next quarter?": "refused: territory 'All Regions (...)' invented",
+    "How accurate is the forecast?": "refused: model_name 'auto' invented",
+    "Why is the Bikes forecast for next month what it is?": "refused: get_forecast picked, territory 'category' invented",
+    "Show the forecast vs actual for Bikes": "refused: territory 'All', to_period '2024-03' invented",
+    "Which series can you forecast?": "refused: forecast_vs_actual picked, territory and to_period invented",
+    "Forecast for Bikes for the next 6 months": "refused by the check, not by the tool: territory 'All Regions' invented"
+   }
+  },
+  {
+   "code": "drop rule only (two runs, same result)",
+   "passed": 12,
+   "total": 15,
+   "cost_usd": 0.0017,
+   "failed": {
+    "How accurate is the forecast?": "backtest_report with level 'total': total rows only (3 of 9)",
+    "Why is the Bikes forecast for next month what it is?": "get_forecast picked: the forecast, not its drivers",
+    "Which series can you forecast?": "forecast_vs_actual picked: 'You can forecast the total series, with values such as 1310, 1575, and 1540.'"
+   }
+  },
+  {
+   "code": "drop rule + intent rule, first run",
+   "passed": 15,
+   "total": 15,
+   "cost_usd": 0.00176
+  }
+ ]
+}

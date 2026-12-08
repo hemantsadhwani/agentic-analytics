@@ -35,7 +35,7 @@ flowchart LR
 | Write the tool list into the chat code | A sixth tool would need a chat change |
 
 ## What it cannot do yet
-- A real model (Gemma on AWS) has run this route only in the cloud smoke test: one question. No eval set has run on a real model.
+- On a real model the golden set is small: 15 questions, Gemma 3 12B only, on the fixture store (8 Dec 2026: 15/15, twice).
 - The routing is a word list. "Expected margin last month" comes here and is refused.
 - A named future month, like "January 2014", is refused. Ask "next month" instead.
 
@@ -112,11 +112,26 @@ The route, in six steps (`agentic_reporting/forecast_chat.py`, hooked from `chat
    MCP, `forecasting.client.list_tools`). The user turn holds the question and a RESOLVED
    block: the values code found, under the tools' own argument names (`level`, `category`,
    `territory`, `series_id`, `horizon_months`, `period`, `from_period`, `to_period`).
+   Code narrows the list first (`offered_tools`): only tools that fit what was named, and,
+   since 8 Dec 2026, only the tool the question's intent words ask for ("why" → explain,
+   "which series" → the listing, an accuracy word → the backtest report, or forecast vs
+   actual for a named series); if that tool cannot fit, it alone is offered and the pick is
+   refused, never answered by another tool. With one tool offered the model still picks it,
+   so every answer has the same audit line. Live, Gemma had answered "Which series can you
+   forecast?" with forecast_vs_actual.
 4. **Code checks the pick** (`check_pick`, pure, unit-tested with no MCP and no model):
    * the tool is one the server listed;
    * the arguments validate against that tool's JSON schema, as the server listed it;
+   * first, code drops every argument it did not resolve and the tool does not require, and
+     records it under `dropped` (8 Dec 2026: live, Gemma filled `territory: "All Regions"` on
+     plain questions, repeated it in the repair, and they were refused). Code owns the values; the
+     model only picks the tool. Time words code read but did not turn into months ("year over
+     year") keep the model's period, so the check still judges it. An inferred `level` (code
+     works it out from the names) is dropped for a tool whose `level` defaults to "all
+     levels": it picks a series, and a listing or report was asked about everything;
    * every argument value is a resolved value (or the tool's own default). The model may not
-     invent a category, change a spelling, pick another horizon, or set `as_of`;
+     invent a category, change a spelling or pick another horizon; an `as_of` nobody named is
+     dropped, never sent;
    * nothing is dropped. A resolved value the tool takes must be passed, unless the tool's
      default is the same value. A named category, territory or period that the chosen tool
      cannot take at all is a failure too: the answer would be about more than was asked.
@@ -162,7 +177,11 @@ Either way the pick is only a proposal. The check in step 4 is the same.
 MCP, the structured path, the pick check, the MCP call, the answer check. It does **not**
 prove that a model picks well. The native path has been tested against a stub Bedrock
 client. On AWS, the smoke test asks one forecast question of a real model (Gemma) and it
-passes (5 Dec 2026); the first try failed and led to `fitting_tools`. **No eval set has been run on a real model.**
+passes (5 Dec 2026); the first try failed and led to `fitting_tools`. On 8 Dec 2026 the 15
+golden questions ran on Gemma 3 12B (`bedrock-converse`, ap-south-1) over the fixture store:
+7/15 before the drop rule, 12/15 after it (twice), 15/15 after the intent rule (twice)
+(`eval/results/forecast_chat_gemma-3-12b_2026-12-08.json`, $0.0018 a run). No other model
+has been measured.
 
 The negative controls run in every eval: a picker that drops a resolved value, one that
 invents a value, one that names an unknown tool, one that sets `as_of`. Each is refused in
@@ -187,10 +206,12 @@ writer never gets its number into the answer.
   takes a horizon, not a month. Ask "next month" or "next quarter".
 * One tool per question; no multi-step tool use; no follow-up questions yet.
 * `level` is the one value code works out rather than reads (from which names were given).
-  A tool whose `level` defaults to "all levels" may leave it out.
+  A tool whose `level` defaults to "all levels" never receives it (dropped, 8 Dec 2026).
+* Intent is a word list too ("why", "which series", "accuracy", "vs actual"). A question with
+  none of the words offers every tool that fits, and the model chooses.
 * The pick message names the RESOLVED keys in the system prompt, so a new tool must reuse
   these argument names to receive resolved values.
-* On a real model only one smoke-test question has run; no eval set is measured on one.
+* On a real model, 15 golden questions on one model (Gemma 3 12B), fixture store only.
 
 ### How to run it
 ```

@@ -348,7 +348,9 @@ class FakeToolPicker:
 
 
 # Negative controls for the pick check: each makes one kind of mistake, every time
-# (the repair turn included), so every answered question must end refused.
+# (the repair turn included), so every answered question it changes must end refused. A guess
+# in an argument code never resolved is dropped before the check instead (8 Dec 2026,
+# ``forecast_chat.drop_unasked``): that call carries only the resolved values.
 
 class DropsValuePicker(FakeToolPicker):
     """Leaves out a value code resolved (a dropped filter in tool form). It drops the first
@@ -393,7 +395,8 @@ class UnknownToolPicker(FakeToolPicker):
 
 
 class SetsAsOfPicker(FakeToolPicker):
-    """Asks for forecasts "as of" a month nobody named."""
+    """Asks for forecasts "as of" a month nobody named. Since 8 Dec 2026 ``as_of`` is dropped
+    before the check (nobody resolved it), so this pick is called without it."""
     model = "sets-as-of-fake-1"
 
     def alter(self, pick, resolved, tool):

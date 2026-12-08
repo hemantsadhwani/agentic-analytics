@@ -303,7 +303,7 @@ def test_time_words_count_from_the_last_month_the_model_saw() -> None:
 # --- negative controls: every faulty picker ends refused, nothing is called ---------------
 
 @pytest.mark.parametrize("picker", [fake.DropsValuePicker(), fake.InventsValuePicker(),
-                                    fake.UnknownToolPicker(), fake.SetsAsOfPicker()],
+                                    fake.UnknownToolPicker()],
                          ids=lambda p: p.model)
 @pytest.mark.parametrize("q", ["What is the forecast for Bikes next month?",
                                "What demand do we expect for Bikes in Northwest next quarter?",
@@ -312,6 +312,226 @@ def test_faulty_pickers_are_refused_after_one_repair(db, fstore, picker, q) -> N
     a = chat(q, db, fstore, picker=picker)
     assert a.status == "refused" and a.tool["repaired"] and a.tool["problems"]
     assert a.forecast_meta is None and not a.rows                      # the tool was never called
+
+
+# --- arguments the question never gave are dropped before the check (8 Dec 2026) ----------
+
+class Replays(fake.FakeToolPicker):
+    """Returns the same pick every time, the repair turn included: a model that repeats its
+    mistake, as Gemma 3 12B did live on dev and prod on 8 Dec 2026."""
+    model = "replays-fake-1"
+
+    def __init__(self, tool: str, arguments: dict[str, Any]) -> None:
+        super().__init__()
+        self.pick = {"tool": tool, "arguments": arguments}
+
+    def alter(self, pick, resolved, tool):
+        return self.pick
+
+
+@pytest.fixture
+def mcp_calls(monkeypatch) -> list[tuple[str, dict[str, Any]]]:
+    """Every tool call the route sends over MCP, as (name, arguments)."""
+    from agentic_reporting import forecast_chat
+    sent: list[tuple[str, dict[str, Any]]] = []
+    real = forecast_chat.call
+
+    def spy(fc, name, args):
+        sent.append((name, dict(args)))
+        return real(fc, name, args)
+    monkeypatch.setattr(forecast_chat, "call", spy)
+    return sent
+
+
+@pytest.mark.parametrize("q, tool, live, sent, dropped, status", [
+    ("What is the forecast for Bikes next month?", "get_forecast",
+     {"category": "Bikes", "horizon_months": 1, "level": "category", "territory": "category"},
+     {"category": "Bikes", "horizon_months": 1, "level": "category"},
+     {"territory": "category"}, "answered"),
+    ("Forecast for Bikes for the next 6 months", "get_forecast",
+     {"category": "Bikes", "horizon_months": 6, "level": "category", "territory": "All Regions"},
+     {"category": "Bikes", "horizon_months": 6, "level": "category"},
+     {"territory": "All Regions"}, "refused"),                        # by the tool: out_of_horizon
+    ("Show the forecast vs actual for Bikes", "forecast_vs_actual",
+     {"category": "Bikes", "level": "category", "territory": "All", "to_period": "2024-03"},
+     {"category": "Bikes", "level": "category"},
+     {"territory": "All", "to_period": "2024-03"}, "answered"),
+], ids=["next-month", "next-6-months", "vs-actual"])
+def test_the_live_picks_run_with_the_resolved_arguments(db, fstore, mcp_calls, q, tool, live,
+                                                        sent, dropped, status) -> None:
+    """The three picks Gemma made live on 8 Dec 2026 (each was refused then). The guesses are
+    dropped before the first check, so no repair turn is spent, and they never reach MCP."""
+    picker = Replays(tool, live)
+    a = chat(q, db, fstore, picker=picker)
+    assert a.status == status and a.forecast_meta is not None        # the tool was called
+    assert a.tool["arguments"] == sent and a.tool["dropped"] == dropped
+    assert not a.tool["repaired"] and not a.tool["problems"] and len(picker.calls) == 1
+    assert mcp_calls[-1] == (tool, sent)
+    assert not set(dropped) & {k for _, args in mcp_calls for k in args}
+    if status == "refused":
+        assert "out_of_horizon" in a.text
+
+
+def test_a_wrong_resolved_value_still_refuses_and_its_guesses_never_reach_mcp(
+        db, fstore, mcp_calls) -> None:
+    a = chat("What is the forecast for Bikes next month?", db, fstore, picker=Replays(
+        "get_forecast", {"category": "Bike", "horizon_months": 1, "level": "category",
+                         "territory": "All Regions"}))
+    assert a.status == "refused" and a.tool["repaired"] and a.forecast_meta is None
+    assert a.tool["problems"] == ["category is 'Bike', but the question gives 'Bikes'."]
+    assert a.tool["dropped"] == {"territory": "All Regions"}
+    assert [name for name, _ in mcp_calls] == ["list_series"]          # store_meta only
+
+
+@pytest.mark.parametrize("live, words", [
+    ({"level": "category", "horizon_months": 1, "territory": "All"}, "category 'Bikes' was left"),
+    ({"level": "category", "category": "Bikes", "horizon_months": 3, "territory": "All"},
+     "horizon_months is 3"),
+])
+def test_dropping_never_hides_a_resolved_value_left_out_or_changed(db, fstore, live,
+                                                                    words) -> None:
+    a = chat("What is the forecast for Bikes next month?", db, fstore,
+             picker=Replays("get_forecast", live))
+    assert a.status == "refused" and a.forecast_meta is None
+    assert any(words in p for p in a.tool["problems"]), a.tool["problems"]
+
+
+def test_an_as_of_nobody_named_is_dropped_never_sent(db, fstore, mcp_calls) -> None:
+    a = chat("What is the forecast for Bikes next month?", db, fstore, picker=fake.SetsAsOfPicker())
+    assert a.status == "answered" and a.tool["dropped"] == {"as_of": "2013-10"}
+    assert a.tool["arguments"] == {"level": "category", "category": "Bikes", "horizon_months": 1}
+    assert all("as_of" not in args for _, args in mcp_calls)
+
+
+def test_time_words_code_did_not_turn_into_months_keep_the_models_period(db, fstore,
+                                                                        mcp_calls) -> None:
+    """ "year over year" is understood (so the run goes on) but gives no months. The model's
+    from_period may then be the user's, so it is not dropped: the check refuses it as before."""
+    a = chat("Show the forecast vs actual for Bikes year over year", db, fstore, picker=Replays(
+        "forecast_vs_actual", {"level": "category", "category": "Bikes", "from_period": "2012-11",
+                               "territory": "All"}))
+    assert a.status == "refused" and a.forecast_meta is None
+    assert a.tool["dropped"] == {"territory": "All"}
+    assert any("from_period is '2012-11'" in p for p in a.tool["problems"])
+    assert [name for name, _ in mcp_calls] == ["list_series"]
+
+
+def test_drop_unasked_is_pure_and_narrow() -> None:
+    from agentic_reporting.forecast_chat import drop_unasked
+    args = {"level": "category", "category": "Bikes", "horizon_months": 1, "territory": "All"}
+    assert drop_unasked("get_forecast", args, TOOLS, BIKES) == (
+        {"level": "category", "category": "Bikes", "horizon_months": 1}, {"territory": "All"})
+    # required by the schema: kept, so the check refuses a series_id nobody resolved
+    total = {"level": "total", "horizon_months": 1, "period": "2013-12"}
+    kept, gone = drop_unasked("explain_forecast", {"series_id": "Bikes", "period": "2013-12"},
+                              TOOLS, total)
+    assert (kept, gone) == ({"series_id": "Bikes", "period": "2013-12"}, {})
+    assert any("series_id" in p for p in check_pick("explain_forecast", kept, TOOLS, total))
+    # an unlisted tool keeps everything; ``keep`` names keys that are never dropped
+    assert drop_unasked("get_weather", {"x": 1}, TOOLS, BIKES) == ({"x": 1}, {})
+    assert drop_unasked("forecast_vs_actual", {"to_period": "2014-01"}, TOOLS, {},
+                        frozenset({"to_period"})) == ({"to_period": "2014-01"}, {})
+    assert args == {"level": "category", "category": "Bikes", "horizon_months": 1,
+                    "territory": "All"}                                  # input untouched
+
+
+def test_render_and_audit_show_what_was_dropped(db, fstore, tmp_path) -> None:
+    log = tmp_path / "audit.jsonl"
+    a = chat("What is the forecast for Bikes next month?", db, fstore, audit=log, picker=Replays(
+        "get_forecast", {"category": "Bikes", "horizon_months": 1, "level": "category",
+                         "territory": "category"}))
+    assert ('dropped before the check (the question did not give them): {"territory": "category"}'
+            in render(a))
+    rec = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["tool"]["dropped"] == {"territory": "category"}
+    assert rec["tool"]["arguments"] == {"category": "Bikes", "horizon_months": 1,
+                                        "level": "category"}
+
+
+# --- the question's intent words narrow the tools offered (8 Dec 2026) --------------------
+
+TOTAL = {"level": "total", "series_id": "total"}
+BIKES_ONLY = {"level": "category", "category": "Bikes", "series_id": "Bikes"}
+
+
+def offered(rest: str, resolved: dict[str, Any], tools: list[dict[str, Any]] = TOOLS) -> list[str]:
+    from agentic_reporting.forecast_chat import offered_tools
+    return [t["name"] for t in offered_tools(rest, tools, resolved)]
+
+
+@pytest.mark.parametrize("rest, resolved, names", [
+    ("Which series can you forecast?", TOTAL, ["list_series"]),
+    ("what series do you have", TOTAL, ["list_series"]),
+    ("Why is the  forecast for next month what it is?", BIKES, ["explain_forecast"]),
+    ("Explain the drivers of the  forecast for next month", BIKES, ["explain_forecast"]),
+    ("How accurate is the forecast?", TOTAL, ["backtest_report"]),
+    ("What is the backtest error?", TOTAL, ["backtest_report"]),
+    ("How well does the forecast do?", TOTAL, ["backtest_report"]),
+    ("How accurate is the forecast for ?", BIKES_ONLY, ["forecast_vs_actual"]),   # a named series
+    ("Show the forecast vs actual for ", BIKES_ONLY, ["forecast_vs_actual"]),
+])
+def test_intent_words_offer_only_the_tool_that_answers_them(rest, resolved, names) -> None:
+    assert offered(rest, resolved) == names
+
+
+def test_no_intent_word_offers_exactly_what_fits_as_before() -> None:
+    from agentic_reporting.forecast_chat import fitting_tools
+    for rest, resolved in [("What is the forecast for  next month?", BIKES),
+                           # "how well" with months ahead asks for the forecast, not its accuracy
+                           ("How well do we expect  to sell next quarter?",
+                            {**BIKES_ONLY, "horizon_months": 3}),
+                           ("What demand do we expect next quarter?",
+                            {"level": "total", "series_id": "total", "horizon_months": 3}),
+                           ("Forecast for  in January 2014", {**BIKES_ONLY, "period": "2014-01",
+                            "from_period": "2014-01", "to_period": "2014-01"})]:
+        assert offered(rest, resolved) == [t["name"] for t in fitting_tools(TOOLS, resolved)]
+
+
+def test_an_intent_whose_tool_cannot_fit_is_offered_alone_and_refused(db, fstore) -> None:
+    """ "Why" with no month: the explain tool needs a period nobody gave. It is still the only
+    tool offered, so the answer is a refusal, never another tool's answer."""
+    assert offered("Why is the  forecast what it is?", BIKES_ONLY) == ["explain_forecast"]
+    a = chat("Why is the Bikes forecast what it is?", db, fstore)
+    assert a.status == "refused" and a.forecast_meta is None and a.tool["offered"] == [
+        "explain_forecast"]
+    assert "needs explain_forecast, which needs period" in a.text and "'next month'" in a.text
+
+
+def test_an_intent_tool_the_server_does_not_list_falls_back_to_what_fits() -> None:
+    without = [t for t in TOOLS if t["name"] != "list_series"]
+    assert "list_series" not in offered("Which series can you forecast?", TOTAL, without)
+
+
+@pytest.mark.parametrize("q, tool, live", [
+    ("Which series can you forecast?", "forecast_vs_actual",
+     {"level": "total", "territory": "total", "to_period": "2024-01"}),
+    ("Why is the Bikes forecast for next month what it is?", "get_forecast",
+     {"category": "Bikes", "horizon_months": 1, "level": "category", "territory": "category"}),
+])
+def test_the_live_wrong_tools_are_not_offered_so_they_refuse(db, fstore, mcp_calls, q, tool,
+                                                             live) -> None:
+    """Gemma's two wrong-tool picks of 8 Dec 2026: the tool is not offered for this intent, so
+    the pick is refused after one repair and nothing but store_meta reaches MCP."""
+    a = chat(q, db, fstore, picker=Replays(tool, live))
+    assert a.status == "refused" and a.tool["repaired"] and a.forecast_meta is None
+    assert tool not in a.tool["offered"] and "not a tool" in a.tool["problems"][0]
+    assert [name for name, _ in mcp_calls] == ["list_series"]
+
+
+def test_an_inferred_level_is_not_sent_to_a_listing(db, fstore, mcp_calls) -> None:
+    """ "How accurate is the forecast?" names no series. Code infers level 'total' to pick a
+    series; backtest_report's level defaults to null (all levels), so the inferred level is
+    dropped: the answer covers every level, as the question asked (Gemma's live pick)."""
+    from agentic_reporting.forecast_chat import drop_unasked
+    assert drop_unasked("backtest_report", {"level": "total"}, TOOLS, TOTAL) == (
+        {}, {"level": "total"})
+    assert drop_unasked("get_forecast", {"level": "total"}, TOOLS, TOTAL) == (
+        {"level": "total"}, {})                                    # there it picks the series
+    a = chat("How accurate is the forecast?", db, fstore,
+             picker=Replays("backtest_report", {"level": "total", "model_name": "auto"}))
+    assert a.status == "answered" and a.tool["arguments"] == {}
+    assert a.tool["dropped"] == {"level": "total", "model_name": "auto"}
+    assert len(a.rows) == 9 and mcp_calls[-1] == ("backtest_report", {})
 
 
 def test_a_fabricated_number_never_reaches_the_answer(db: Path, fstore: str) -> None:

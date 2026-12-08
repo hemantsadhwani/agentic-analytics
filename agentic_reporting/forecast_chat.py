@@ -16,9 +16,13 @@ code resolves the filters and dates first and checks they are in the SQL.
    horizon ("next quarter" = 3 months) or months (YYYY-MM), counted from the last month the
    model saw (read from the store, not from today).
 3. **The model picks** one tool from the server's own list (``forecasting.client.list_tools``)
-   and fills its arguments from the RESOLVED block.
+   and fills its arguments from the RESOLVED block. Code first narrows the list to the tools
+   that fit what was named and what the question asks for (``offered_tools``: "why" → the
+   explain tool, "which series" → the listing, an accuracy word → the backtest report).
 4. **Code checks the pick** (``check_pick``): a listed tool, arguments that fit its schema,
    every value one code resolved, nothing resolved left out. One repair turn, then refuse.
+   First, arguments code did not resolve and the tool does not require are dropped and
+   recorded (``drop_unasked``): code owns the arguments, the model only picks the tool.
 5. **Call the tool over MCP.** A status other than ``ok`` is a plain refusal.
 6. **Answer, checked.** One row: a template sentence. More rows: the model writes one or two
    sentences, checked by the number checker and a hedge rule; one repair; else template lines.
@@ -285,7 +289,8 @@ def check_pick(tool: str | None, args: dict[str, Any], tools: list[dict[str, Any
     a value code resolved (or the tool's own default); nothing resolved may be dropped."""
     listed = {t["name"]: t for t in tools}
     if tool not in listed:
-        return [f"'{tool}' is not a tool the forecast server lists ({', '.join(listed)})."]
+        return [f"'{tool}' is not a tool the forecast server offers for this question "
+                f"({', '.join(listed)})."]
     schema = listed[tool]["input_schema"]
     props = schema.get("properties", {})
     problems = schema_problems(args, schema)
@@ -305,6 +310,54 @@ def check_pick(tool: str | None, args: dict[str, Any], tools: list[dict[str, Any
     return problems
 
 
+def drop_unasked(tool: str | None, args: dict[str, Any], tools: list[dict[str, Any]],
+                 resolved: dict[str, Any], keep: frozenset[str] = frozenset()
+                 ) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Code owns the arguments; the model only picks the tool. Split the model's arguments
+    into those the check will judge and those dropped before it (name → the model's value).
+
+    Dropped: an argument code did not resolve, that the tool's schema does not require, and
+    that is not in ``keep``; and an inferred ``level`` for a tool whose level defaults to null
+    (a listing). Pure: no MCP, no model. An unlisted tool keeps everything (the check refuses
+    it anyway).
+
+    Found on 8 Dec 2026, live on dev and prod: Gemma 3 12B fills optional arguments the
+    question never gave (``territory: "All Regions"``, ``to_period: "2024-03"``), repeats it
+    in the repair turn, and plain questions were refused."""
+    # Why dropping cannot change what is asked: every name or time the user gave is either
+    # resolved by code or stops the run before the pick (an unknown word is not_understood; a
+    # subcategory, country or money word is refused). So an unresolved argument is never the
+    # user's; it is the model's guess. Dropping it leaves exactly the call a faithful pick
+    # makes (rule 4 of PICK_SYSTEM: the tool's default applies), which the check already
+    # accepts. Resolved values are never dropped: a wrong one, or one left out, still goes to
+    # repair and then refusal, and so does a required argument code did not resolve. The one
+    # gap: time words code understood but did not turn into months ("year over year"). There
+    # the model's period may be the user's, so the caller keeps the time keys and the check
+    # refuses them as before.
+    # Not covered (no code rule exists for it): the model's choice of tool. A wrong tool whose
+    # invented arguments used to get it refused by accident is now called with the resolved
+    # values; it can still only carry what was asked (``carriers_of``).
+    #
+    # An inferred value (``level``: code works it out from which names were given, the user
+    # never says it) picks a series. A tool whose argument defaults to null lists ("all
+    # levels"): there the user named no level, so the inferred one is dropped too. Without
+    # this, "How accurate is the forecast?" showed the total series only (8 Dec 2026).
+    listed = {t["name"]: t for t in tools}
+    if tool not in listed:
+        return dict(args), {}
+    schema = listed[tool]["input_schema"]
+    required, props = set(schema.get("required", [])), schema.get("properties", {})
+
+    def asked(k: str) -> bool:
+        if k in required or k in keep:
+            return True
+        if k in INFERRED and k in props and props[k].get("default") is None:
+            return False
+        return k in resolved
+    kept = {k: v for k, v in args.items() if asked(k)}
+    return kept, {k: v for k, v in args.items() if k not in kept}
+
+
 def schema_problems(args: dict[str, Any], schema: dict[str, Any]) -> list[str]:
     """The arguments against the tool's own JSON schema (as the server lists it)."""
     from jsonschema import Draft202012Validator
@@ -319,15 +372,56 @@ def fitting_tools(tools: list[dict[str, Any]], resolved: dict[str, Any]) -> list
     forecast_vs_actual (a tool about past months) and invented a month, twice. The check
     refused, correctly, but the user got no answer. Code already knows which tools cannot
     fit, so it does not offer them. If none fit, the full list goes on and the check refuses."""
-    named = carriers_of(resolved).values()
-    fit = []
-    for t in tools:
-        schema = t["input_schema"]
-        props = schema.get("properties", {})
-        needs = [k for k in schema.get("required", []) if k not in resolved]
-        if not needs and all(set(c) & set(props) for c in named):
-            fit.append(t)
-    return fit or tools
+    return [t for t in tools if fits(t, resolved)] or tools
+
+
+def fits(tool: dict[str, Any], resolved: dict[str, Any]) -> bool:
+    """The tool can take everything the user named and needs nothing the question lacks."""
+    schema = tool["input_schema"]
+    props = schema.get("properties", {})
+    needs = [k for k in schema.get("required", []) if k not in resolved]
+    return not needs and all(set(c) & set(props) for c in carriers_of(resolved).values())
+
+
+# What the question asks for, by its words, and the tools that answer that, in order of
+# preference. Found on 8 Dec 2026, live: Gemma 3 12B answered "Which series can you
+# forecast?" with forecast_vs_actual and "Why is the Bikes forecast ...?" with get_forecast.
+# Each tool's own description says what it is for (forecasting/mcp_server.DESCRIPTIONS);
+# these words are the questions those descriptions answer. First matching rule wins.
+INTENTS: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
+    (("forecast vs actual", "forecast versus actual", "forecasts vs actuals", "against actual",
+      "against actuals", "how did the forecast do"), ("forecast_vs_actual",)),
+    (("why", "explain", "explained", "driver", "drivers"), ("explain_forecast",)),
+    (("accuracy", "accurate", "error", "errors", "backtest", "how good", "how well"),
+     ("backtest_report", "forecast_vs_actual")),     # a named series: its months vs actuals
+    (("which series", "what series", "what can you forecast", "what do you forecast"),
+     ("list_series",)),
+]
+
+
+LOOSE = {"how good", "how well"}      # accuracy words only when no future months are named
+
+
+def offered_tools(rest: str, tools: list[dict[str, Any]], resolved: dict[str, Any]
+                  ) -> list[dict[str, Any]]:
+    """The tools the model may pick from. Pure: no MCP, no model.
+
+    ``rest`` is the question without its names. When an intent rule matches, only its first
+    listed tool that fits is offered; if none of its tools fits, they are all offered and the
+    check refuses (a refusal, never another tool's answer to a different question). No intent
+    word, or none of the rule's tools listed by the server: ``fitting_tools``, as before."""
+    from agentic_reporting.skill_checks import has_word
+    listed = {t["name"]: t for t in tools}
+    # "How well will Bikes sell next quarter?" asks for a forecast, not for its accuracy: the
+    # two loose accuracy phrases do not count when the question names months ahead.
+    ahead = "horizon_months" in resolved
+    for words, names in INTENTS:
+        if any(has_word(rest, w) for w in words if not (ahead and w in LOOSE)):
+            mine = [listed[n] for n in names if n in listed]
+            if not mine:
+                break
+            return next(([t] for t in mine if fits(t, resolved)), mine)
+    return fitting_tools(tools, resolved)
 
 
 def carriers_of(resolved: dict[str, Any]) -> dict[str, list[str]]:
@@ -344,9 +438,11 @@ def carriers_of(resolved: dict[str, Any]) -> dict[str, list[str]]:
 
 
 def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, Any]],
-                 picker: Any) -> tuple[ToolChoice, list[str], bool, list[int | float]]:
-    """One pick, checked; one repair turn naming what was wrong. Returns the last choice,
-    its problems (empty = safe), whether a repair was needed, and the usage spent."""
+                 picker: Any, keep: frozenset[str] = frozenset()
+                 ) -> tuple[ToolChoice, list[str], bool, list[int | float], dict[str, Any]]:
+    """One pick, checked; one repair turn naming what was wrong. Returns the last choice
+    (its arguments after ``drop_unasked``: what would be sent), its problems (empty = safe),
+    whether a repair was needed, the usage spent, and what was dropped from that choice."""
     problems: list[str] = []
     previous: dict[str, Any] | None = None
     spent: list[int | float] = [0, 0, 0.0]
@@ -358,11 +454,13 @@ def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, 
         spent = [spent[0] + choice.input_tokens, spent[1] + choice.output_tokens,
                  spent[2] + choice.cost_usd]
         with progress.stage("check_pick"):
-            problems = check_pick(choice.tool, choice.arguments, tools, resolved)
+            args, dropped = drop_unasked(choice.tool, choice.arguments, tools, resolved, keep)
+            choice = choice.model_copy(update={"arguments": args})
+            problems = check_pick(choice.tool, args, tools, resolved)
         if not problems:
-            return choice, [], attempt == 1, spent
-        previous = {"tool": choice.tool, "arguments": choice.arguments}
-    return choice, problems, True, spent
+            return choice, [], attempt == 1, spent, dropped
+        previous = {"tool": choice.tool, "arguments": args}
+    return choice, problems, True, spent, dropped
 
 
 # --- step 5: the MCP calls ------------------------------------------------------------------
@@ -415,9 +513,13 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
     resolved = {**got.resolved, **slots}
     notes = got.notes + ([time_note] if time_note else [])
     lines = read_as(got, time_note, idx, db)
+    # Time words code understood but did not turn into months: a model's period may be the
+    # user's, so it is never dropped (``drop_unasked``); the check judges it.
+    keep = frozenset(TIME_KEYS) if _time_words(got.rest) and not slots else frozenset()
     try:
-        offered = fitting_tools(tools, resolved)
-        choice, problems, repaired, spent = pick_checked(question, resolved, offered, fc.picker)
+        offered = offered_tools(got.rest, tools, resolved)
+        choice, problems, repaired, spent, dropped = pick_checked(question, resolved, offered,
+                                                                  fc.picker, keep)
     except (ValueError, ProviderUnavailable) as e:
         return ChatAnswer("unavailable", question, f"The tool picker is not available: {e}",
                           route="forecast")
@@ -425,12 +527,19 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
                      model=f"{choice.provider}/{choice.model}", input_tokens=int(spent[0]),
                      output_tokens=int(spent[1]), cost_usd=float(spent[2]),
                      tool={"name": choice.tool, "arguments": choice.arguments, "path": choice.path,
-                           "repaired": repaired, "problems": problems, "resolved": resolved})
+                           "repaired": repaired, "problems": problems, "resolved": resolved,
+                           "dropped": dropped, "offered": [t["name"] for t in offered]})
     if problems:
         ans.text = "I will not call a forecast tool I cannot check: " + " ".join(problems)
         if "from_period" in resolved:
             ans.text += (" Ask for future months as 'next month', 'next quarter' or 'next N "
                          "months'; past months can be compared as 'forecast vs actual'.")
+        if len(offered) == 1 and (needs := [k for k in offered[0]["input_schema"].get(
+                "required", []) if k not in resolved]):
+            ans.text += (f" This question needs {offered[0]['name']}, which needs "
+                         f"{' and '.join(needs)}; the question gives none"
+                         + (", so name one month, such as 'next month'." if "period" in needs
+                            else "."))
         return ans
     return run_tool(ans, fc, choice, resolved, notes, answer_provider)
 
