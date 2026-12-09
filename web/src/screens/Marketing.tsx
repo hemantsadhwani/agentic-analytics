@@ -22,7 +22,7 @@ export function Marketing() {
             ["52", "numbers checked by code in one 7-section report"],
             ["$0.0002", "about what one answered question costs"],
             ["25.6%", "forecast error, against 31.5% for a simple rule"],
-            ["1,000+", "automated tests, run on every change"],
+            ["1,500+", "automated tests, run on every change"],
           ].map(([b, s]) => (
             <li key={b} className="rounded-xl border bg-card p-4">
               <b className="block text-2xl tracking-tight">{b}</b>
