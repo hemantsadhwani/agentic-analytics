@@ -65,8 +65,9 @@ def check_decision(user: User, decision: str, started_by: str | None,
     if not user.has_role(APPROVER):
         raise NotAllowed(f"user {user.user_id!r} does not have the {APPROVER!r} role")
     if decision == "approve" and four_eyes_on(four_eyes) and user.user_id == started_by:
-        raise NotAllowed(f"four-eyes rule: {user.user_id!r} started this run, so another "
-                         "approver must approve it (rejecting it is allowed)")
+        # the caller IS the starter: "you", never their id (a Cognito sub means nothing to a person)
+        raise NotAllowed("four-eyes rule: you started this run, so another approver must "
+                         "approve it (rejecting it is allowed)")
 
 
 def check_edits(edits: dict[str, Any] | None, decision: str,

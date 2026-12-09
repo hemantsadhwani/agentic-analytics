@@ -487,7 +487,7 @@ The public ask box and `/api/ask` stay exactly as they were.
     **Approve and publish**. The status becomes `Published`, `Decided by asha`, and the page
     below it is now the published report. Then check the four-eyes rule: start a run as Asha,
     wait for the gate, and click **Approve and publish** on her own run. You should see, in red,
-    `four-eyes rule: '<asha's sub>' started this run, so another approver must approve it`.
+    `four-eyes rule: you started this run, so another approver must approve it`.
     **Reject** works on her own run. Cost: about $0.003 for the second run.
 
 41. **Read the audit and the published files.**
