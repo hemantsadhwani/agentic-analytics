@@ -142,10 +142,10 @@ export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c
       used.add(shareAt);
       items.push(
         <div key={i} className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div data-block={b.type}>
+          <div data-block={b.type} className="[&>*]:h-full">
             <BlockView block={b} twin={twin} onChoice={onChoice} />
           </div>
-          <div data-block="share">
+          <div data-block="share" className="[&>*]:h-full">
             <BlockView block={blocks[shareAt] as Share} />
           </div>
         </div>,

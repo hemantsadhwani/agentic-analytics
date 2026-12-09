@@ -215,6 +215,25 @@ def test_a_country_is_refused_with_no_offer(db: Path, fstore: str) -> None:
     assert a.status == "refused" and "sales territory country" in a.text and not a.options
 
 
+def test_two_bad_names_are_both_named_and_no_rephrase_is_a_dead_end(db: Path,
+                                                                    fstore: str) -> None:
+    a = chat("Forecast for Mountain-200 Black, 38 in United States next month", db, fstore)
+    assert a.status == "refused"
+    assert "product" in a.text and "sales territory country" in a.text
+    assert "belongs to the product category Bikes" in a.text
+    assert not a.options          # "Bikes in United States" would only be refused again
+
+
+def test_every_offered_rephrase_is_not_refused_again(db: Path, fstore: str) -> None:
+    for q in ["What is the forecast for Mountain Bikes next month?",
+              "Forecast for Mountain-200 Black, 38 next month",
+              "What units do we expect for Mountain Bikes in Northwest next quarter?"]:
+        a = chat(q, db, fstore)
+        assert a.status == "refused" and a.options, q
+        b = chat(a.options[0]["rephrase"], db, fstore)
+        assert b.status == "answered", (q, a.options[0]["rephrase"], b.text)
+
+
 def test_dollars_are_refused_and_the_units_rephrase_answers(db: Path, fstore: str) -> None:
     a = chat("What sales do we expect for Bikes next quarter?", db, fstore)
     assert a.status == "refused" and "units sold" in a.text and "Total sales (USD)" in a.text

@@ -114,9 +114,8 @@ class Understood:
 def understand(question: str, g: Any, idx: Any) -> Understood | ChatAnswer:
     """Names, the unit and unknown words; a refusal or an ask-back as a ``ChatAnswer``."""
     matches = idx.match(question)
-    for m in matches:
-        if m.column not in KEYS:
-            return refuse_name(question, m, idx)
+    if bad := [m for m in matches if m.column not in KEYS]:
+        return refuse_names(question, bad, idx)
     found: dict[str, list[Any]] = {}
     for m in matches:
         found.setdefault(KEYS[m.column], []).append(m)
@@ -161,18 +160,30 @@ def name_note(m: Any) -> str:
     return note + "".join(f" (the same words are also a {a})" for a in m.alternatives)
 
 
-def refuse_name(question: str, m: Any, idx: Any) -> ChatAnswer:
-    """A name that is not a category or a region: refuse, and offer its parent if unique."""
-    text = (f"Forecasts exist by product category and by sales territory region only. "
-            f"{m.value} is a {m.label}, so there is no forecast for it.")
-    options = []
-    parent = parent_key(idx, m.column, m.value)
-    if parent:
-        col, value = parent
-        text += f" It belongs to the {idx.label(col)} {value}."
-        options.append({"label": f"{value} ({idx.label(col)})",
-                        "rephrase": swap_phrase(question, m.phrase, value)})
-    return ChatAnswer("refused", question, text, options=options, route="forecast")
+def refuse_names(question: str, bad: list[Any], idx: Any) -> ChatAnswer:
+    """Names that are not a category or a region: refuse, naming each one. The rephrase swaps
+    EVERY such name for its parent, and is offered only when each has exactly one: a rephrase
+    that fixes one name and keeps another would only be refused again."""
+    them = "it" if len(bad) == 1 else "them"
+    text = ("Forecasts exist by product category and by sales territory region only. "
+            + _and([f"{m.value} is a {m.label}" for m in bad]) + f", so there is no forecast "
+            f"for {them}.")
+    parents = [parent_key(idx, m.column, m.value) for m in bad]
+    for m, parent in zip(bad, parents, strict=True):
+        if parent:
+            text += f" {m.value} belongs to the {idx.label(parent[0])} {parent[1]}."
+    if not all(parents):
+        return ChatAnswer("refused", question, text, route="forecast")
+    rephrase = question
+    for m, (_, value) in zip(bad, parents, strict=True):
+        rephrase = swap_phrase(rephrase, m.phrase, value)
+    label = " · ".join(f"{value} ({idx.label(col)})" for col, value in parents)
+    return ChatAnswer("refused", question, text, route="forecast",
+                      options=[{"label": label, "rephrase": rephrase}])
+
+
+def _and(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
 def parent_key(idx: Any, column: str, value: str, hops: int = 3) -> tuple[str, str] | None:
