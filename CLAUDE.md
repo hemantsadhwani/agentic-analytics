@@ -49,8 +49,9 @@ infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app
                        function_url_access.py, cloudfront/ (the site's path function + node test)
 web/                   the React console (ADR-0031); web/csp.json = the ONE CSP (CloudFront and the tests read it).
                        deploy.yml builds it once (web.zip in the release), promote.yml uploads that same file; the
-                       AG-UI routes stream from aref-<env>-agui (same image, function URL, agui.tf). Written 8 Dec
-                       2026, NOT run on AWS yet (runbook prod_and_deploys.md, Part F)
+                       AG-UI routes stream from aref-<env>-agui (same image, function URL, agui.tf). LIVE on dev
+                       since 24cfecd (9 Dec 2026; runbook prod_and_deploys.md, Part F); prod after its promote.
+                       Answers carry kpis/share blocks (code arithmetic on returned rows, blocks.py)
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)

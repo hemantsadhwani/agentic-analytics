@@ -148,6 +148,11 @@ A test checks that every action the module's role policies use fits under it.
 - **The rest of prod's config** (Terraform files, the site) comes from the release's own commit:
   promote checks the commit is on `main`, then checks it out. So a promotion never ships config
   that dev did not run, even when `main` has moved on.
+- **The page (ADR-0031, 9 Dec 2026)** is not rebuilt from that commit. `deploy.yml` builds the
+  console once into `web.zip`, puts it and its sha256 in the release, and `release.json` names the
+  hash. Promote checks the hash and uploads that same file with `infra/site_upload.py`, in the
+  order dev used. A release made before ADR-0031 has no `web.zip`; its own Terraform writes the
+  old page.
 
 ### The approval
 GitHub's "required reviewers" rule for an environment is offered on private repositories only on

@@ -9,7 +9,7 @@ test("?q= asks and an answer arrives (AG-UI or the compatibility path)", async (
     if (m.type() === "error") errors.push(m.text());
   });
   await page.goto("/?q=" + encodeURIComponent("What were internet sales by product category in 2013?"));
-  await expect(page.getByRole("article")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("article", { name: /internet sales by product category/i })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/Answered|Asks back|Refused/).first()).toBeVisible();
   expect(errors.filter((e) => /Content Security Policy/i.test(e))).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Check, Loader2 } from "lucide-react";
 import type { RunSnapshot } from "@/agui/run";
 import { StatusPill } from "@/components/StatusPill";
@@ -42,6 +43,7 @@ export function AnswerView({
   question: string;
   onChoice?: (c: Choice) => void;
 }) {
+  const headingId = useId();
   if (run.status === "idle") return null;
   const working = run.state?.blocks.find((b): b is Working => b?.type === "working");
   const route = working ? ROUTE[working.route] : undefined;
@@ -61,13 +63,13 @@ export function AnswerView({
       ) : null}
 
       {run.state ? (
-        <article className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+        <article aria-labelledby={headingId} className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone={TONE[run.state.status] ?? "neutral"}>{STATUS[run.state.status] ?? run.state.status}</StatusPill>
               {route ? <span className="text-xs text-muted-foreground">{route}</span> : null}
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-balance first-letter:uppercase">{run.state.question || question}</h2>
+            <h2 id={headingId} className="text-2xl font-bold tracking-tight text-balance first-letter:uppercase">{run.state.question || question}</h2>
           </header>
           <BlockList blocks={run.state.blocks} onChoice={onChoice} />
           {run.mode === "compat" ? (

@@ -163,15 +163,16 @@ mode (one mode per function, so the API Gateway function stays buffered); its UR
 service checks; CloudFront behaviours for exactly `/api/agui` and `/api/me/agui`, before `/api/*`;
 reserved concurrency 5, no provisioned concurrency (`infra/modules/app/agui.tf`).
 
-**Measured on dev (not run yet).**
+**Measured on dev (9 Dec 2026, deploy run 10, commit `24cfecd`).**
 
 | What | Value |
 |---|---|
-| First deploy: plan counts (add, change, forget), the guard's verdict | not run yet |
-| `POST /api/agui` on dev: time to the first event, to the first `STEP_STARTED`, to the end | not run yet |
-| CSP header on `/`, the viewer's on `/report-frame.html`, none on `/api/*` | not run yet |
-| Every address in the table above still answering after the cut-over | not run yet |
-| Browser tests on dev (sign in, ask, `?q=`, run a report, approve) | not run yet |
+| Plan, and the guard's verdict | 0 to add, 5 to change, 0 to destroy: the five functions' code (`agui`, `chat`, `pipeline`, `report`, `service`). The guard passed it. Run 9 (`07a45da`, the cut-over) applied, then failed one smoke check that expected `/api/ask/stream` to be public; that route never was, and the check was removed. |
+| Site upload | 11 files from `web.zip` (sha256 `58118cb9…6c1ad9`); invalidated `/`, `/index.html` and the four root files |
+| `POST /api/agui` on dev, through CloudFront | In the deploy's smoke test: first event 0.78 s, first `STEP_STARTED` 0.81 s, last event 1.88 s, 13 events. Three runs from India afterwards: first event 0.08 to 0.12 s, last event 1.03 to 1.22 s. Steps arrive before the end, so it streams, not buffers. |
+| CSP header | `/`: the app policy (`script-src 'self'`, `style-src 'self'`, `connect-src` = the site and the Cognito domain). `/report-frame.html`: the viewer policy (`sandbox allow-scripts; default-src 'none'; ...`). `/api/*`: none. |
+| Old addresses after the cut-over | All answering (`smoke.py --site`, "old addresses" `[ok]`), so links already sent keep working |
+| Browser checks on dev | In Chrome, signed out: `?q=` asks for category by year, monthly 2013, by category and a forecast all drew their blocks (tiles, line or bars, share ring, band) with no console errors. The non-blocking Playwright check failed on its own locator (four feature cards are also `<article>`); fixed by naming the answer card after its question. Signed-in checks (My chat, reports, approval) need a person to sign in. |
 
 **Security.** A CloudFront response headers policy with `script-src 'self'`, `object-src
 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, and `connect-src` limited to the site and

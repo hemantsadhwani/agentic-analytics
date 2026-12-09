@@ -5,8 +5,10 @@ bucket and CloudFront address. The service builds each answer as **typed blocks*
 (`agentic_reporting/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
 with its own components. It never computes a number and never renders HTML from the service.
 
-Not deployed. The site still serves `infra/site/`. Moving the upload out of Terraform is part of
-ADR-0031's rollout and is not done here.
+Live on dev since 9 Dec 2026 (commit `24cfecd`). `deploy.yml` builds it once into `web.zip`,
+which goes in the release, and `infra/site_upload.py` uploads it: assets, then root files, then
+`index.html`, and nothing is deleted. Promote uploads that same `web.zip` to prod; it is never
+rebuilt. `infra/site/` is kept only for a page-only rollback.
 
 ## Commands
 
@@ -79,9 +81,12 @@ public/          privacy.html + style.css (byte-for-byte copies from infra/site/
 
 ## Rules this page keeps
 
-- **No computed numbers.** Values are shown with every digit sent, plus separators and a sign.
-  Value axes have no tick numbers, so a tick is never a made-up number. A test checks each
-  fixture: every number on screen, in SVG text and in aria-labels, must be one the block carries.
+- **No computed numbers.** The page does no arithmetic. Headline tiles and share rings
+  (`kpis`, `share`) are computed by the service's code from the returned rows, and say so.
+  Tables, tooltips and text alternatives show every digit sent. Chart labels and value-axis
+  ticks use a short form (`formatCompact`: 94.6M), and each tick carries `data-scale`. A test
+  checks each fixture: every number on screen, in SVG text and in aria-labels, must be one the
+  block carries or its short form. Axis ticks are the one exception.
 - **Text is text.** No HTML is injected, and the ESLint rule enforces it.
 - **Every chart has a table twin** behind "Show table" and a text alternative (`role="img"`
   plus `aria-label` listing the values). Colours were checked for colour-blind readers; legends,
