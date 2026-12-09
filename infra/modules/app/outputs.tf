@@ -33,3 +33,18 @@ output "distribution_id" {
   description = "The CloudFront distribution: the deploy clears its cache after a new page."
   value       = aws_cloudfront_distribution.site.id
 }
+
+output "site_bucket" {
+  description = "The page's bucket: deploy.yml and promote.yml upload the web build here (infra/site_upload.py)."
+  value       = aws_s3_bucket.site.id
+}
+
+output "agui_function" {
+  description = "The streaming function behind /api/agui and /api/me/agui (ADR-0031). \"\" until the service image exists."
+  value       = local.agui_on ? aws_lambda_function.agui[0].function_name : ""
+}
+
+output "agui_url_host" {
+  description = "The streaming function URL's host. The deploy passes it back as agui_origin_host (agui.tf). Not secret: without CloudFront's header the service answers 403."
+  value       = local.agui_url_host
+}

@@ -5,12 +5,15 @@ name: deploy
 # release with promote.yml ("Promote to prod").
 #
 #   subject ── prints the OIDC "sub" this repository's jobs carry (no AWS call)
-#   build   ── tests, then ONE chat zip, ONE pipeline image and ONE agent service image
-#              (ADR-0029) for this commit (an image is built only when its source changed:
-#              same content, same image)
-#   dev     ── terraform plan, guard (no deletes), apply, smoke test, then the release:
-#              both images get the tag release-<sha7> (same digests), and the exact chat zip, its
-#              sha256 and release.json go to s3://aref-dev-artifacts-<account>/releases/<sha7>/
+#   build   ── the web console built ONCE (web/dist, packed as web.zip, ADR-0031), tests, then
+#              ONE chat zip, ONE pipeline image and ONE agent service image (ADR-0029) for this
+#              commit (an image is built only when its source changed: same content, same image)
+#   dev     ── terraform plan, guard (no deletes), apply; the AG-UI stream's URL permission and
+#              its two CloudFront routes; the site upload (assets first, index.html last, nothing
+#              deleted); smoke test (page, headers, old addresses, the stream); then the release:
+#              both images get the tag release-<sha7> (same digests), and the exact chat zip and
+#              web.zip, their sha256 and release.json go to
+#              s3://aref-dev-artifacts-<account>/releases/<sha7>/
 #
 # The service image's first deploy: its repository does not exist until dev's apply makes it, so
 # that run builds no service image (find --missing-ok) and /api stays on the zip function; the
@@ -39,6 +42,7 @@ on:
       - 'skills/**'
       - 'samples/**'
       - 'infra/**'
+      - 'web/**'
       - 'pyproject.toml'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
@@ -53,6 +57,7 @@ concurrency:
 env:
   AWS_REGION: ap-south-1
   TF_VERSION: 1.17.3
+  NODE_VERSION: 24.19.0 # the version the web build and its tests were run with
   TF_IN_AUTOMATION: '1'
   TF_INPUT: '0'
   TF_VAR_aws_profile: '' # the provider takes the OIDC credentials from the environment
@@ -101,6 +106,7 @@ jobs:
       contents: read
     outputs:
       zip_sha256: ${{ steps.zip.outputs.sha256 }}
+      web_sha256: ${{ steps.web.outputs.sha256 }}
       image_tag: ${{ steps.image.outputs.tag }}
       service_tag: ${{ steps.service.outputs.tag }}
     steps:
@@ -112,6 +118,21 @@ jobs:
           python-version: '3.12' # the Lambda runtime's version
           cache: pip
           cache-dependency-path: pyproject.toml
+      # ADR-0031: the page is built here, once, before anything touches AWS: a failed build stops
+      # the run and dev keeps its current page. The same web.zip goes to dev and, by promote, prod.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web console once (type check, Vite build, the no-inline-script check) and pack it
+        id: web
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          npm ci --prefix web
+          npm run build --prefix web
+          python infra/site_upload.py pack --dist web/dist --out infra/build/web.zip | tee web-pack.txt
+          sed -n 's/^sha256=/sha256=/p' web-pack.txt >> "$GITHUB_OUTPUT"
       # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
       # tests below and the zip use the same versions.
       - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology]"
@@ -201,6 +222,12 @@ jobs:
           path: infra/build/chat_lambda.zip
           if-no-files-found: error
           retention-days: 7 # only for the dev job; the release keeps its own copy in S3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-${{ github.sha }}
+          path: infra/build/web.zip
+          if-no-files-found: error
+          retention-days: 7 # only for the dev job; the release keeps its own copy in S3
 
   dev:
     name: Deploy to dev and smoke test
@@ -217,6 +244,7 @@ jobs:
       TAG: ${{ needs.build.outputs.image_tag }}
       SVC_TAG: ${{ needs.build.outputs.service_tag }} # "" on the run that first makes its repository
       ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
+      WEB_SHA256: ${{ needs.build.outputs.web_sha256 }} # site_upload.py refuses any other web.zip
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       MLFLOW_ARN: ${{ vars.DEV_MLFLOW_TRACKING_ARN }}
     steps:
@@ -232,6 +260,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: chat-lambda-${{ github.sha }}
+          path: infra/build
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-${{ github.sha }}
           path: infra/build
       - name: The zip is the one the build job made
         run: echo "$ZIP_SHA256  infra/build/chat_lambda.zip" | sha256sum -c -
@@ -264,6 +296,9 @@ jobs:
       - name: Make sure the knowledge graph exists (Neptune graph session aref-dev-kg)
         id: kg
         run: echo "id=$(python infra/neptune_graph.py ensure --name aref-dev-kg)" >> "$GITHUB_OUTPUT"
+      # agui_origin_host: the AG-UI function URL's host, read back from dev's own state (agui.tf
+      # says why it cannot be a reference). "" on the run that first makes the URL; the step
+      # "Route the AG-UI paths" below then adds the two CloudFront behaviours.
       - name: Plan dev, and refuse any delete or replace
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
@@ -273,14 +308,52 @@ jobs:
           MLFLOW=(-var mlflow_app_enabled=false)
           [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
           terraform -chdir=infra/envs/dev init -backend-config="bucket=$STATE_BUCKET"
+          AGUI_HOST=$(terraform -chdir=infra/envs/dev output -raw agui_url_host 2>/dev/null || true)
+          echo "AGUI_HOST=$AGUI_HOST" >> "$GITHUB_ENV"
           terraform -chdir=infra/envs/dev plan -out=tfplan -var "pipeline_image_tag=$TAG" \
-            -var "service_image_tag=$SVC_TAG" "${MLFLOW[@]}"
+            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$AGUI_HOST" "${MLFLOW[@]}"
           terraform -chdir=infra/envs/dev show -json tfplan > plan-dev.json
           python infra/plan_guard.py plan-dev.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Apply dev
         run: terraform -chdir=infra/envs/dev apply tfplan
 
-      - name: Clear the page cache; seed the warehouse and the first forecast if missing
+      # The October 2025 rule for function URLs: lambda:InvokeFunction, only through the URL.
+      # Before the routes below send traffic to it (infra/function_url_access.py says why here).
+      - name: Let only the function URL invoke the AG-UI streaming function
+        run: |
+          FN=$(terraform -chdir=infra/envs/dev output -raw agui_function)
+          if [ -z "$FN" ]; then echo "No streaming function yet (no service image)."; exit 0; fi
+          python infra/function_url_access.py ensure --function "$FN"
+
+      # Only on the run that first makes the function URL (or if it ever changed): plan again
+      # with its host, guard, apply. Every later run planned with it above, and skips this.
+      - name: Route the AG-UI paths to the streaming function (a second guarded plan, when needed)
+        env:
+          TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+          TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
+        run: |
+          HOST=$(terraform -chdir=infra/envs/dev output -raw agui_url_host)
+          if [ "$HOST" = "$AGUI_HOST" ]; then echo "AG-UI routes already planned with host '$HOST'."; exit 0; fi
+          MLFLOW=(-var mlflow_app_enabled=false)
+          [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
+          terraform -chdir=infra/envs/dev plan -out=tfplan-agui -var "pipeline_image_tag=$TAG" \
+            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$HOST" "${MLFLOW[@]}"
+          terraform -chdir=infra/envs/dev show -json tfplan-agui > plan-dev-agui.json
+          python infra/plan_guard.py plan-dev-agui.json --summary "$GITHUB_STEP_SUMMARY"
+          terraform -chdir=infra/envs/dev apply tfplan-agui
+
+      # ADR-0031: the page leaves Terraform. Assets first (immutable), then the root files, then
+      # index.html; nothing deleted, so a failure before index.html leaves the previous page
+      # working. Then one invalidation of "/" and the root files only, waited for.
+      - name: Upload the web console (the build job's web.zip, checked by its sha256)
+        run: |
+          OUT() { terraform -chdir=infra/envs/dev output -raw "$1"; }
+          python infra/site_upload.py upload --zip infra/build/web.zip --sha256 "$WEB_SHA256" \
+            --bucket "$(OUT site_bucket)" --distribution "$(OUT distribution_id)" --wait \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Seed the warehouse and the first forecast if missing
         id: env
         run: |
           set -o pipefail # a failure before | tee must fail the step
@@ -288,8 +361,6 @@ jobs:
           URL=$(OUT site_url); ART=$(OUT artifacts_bucket); FN=$(OUT pipeline_function)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "art=$ART" >> "$GITHUB_OUTPUT"
-          aws cloudfront create-invalidation --distribution-id "$(OUT distribution_id)" --paths '/*' \
-            --query Invalidation.Status --output text
           aws s3api head-object --bucket "$ART" --key data/adventureworks.sqlite >/dev/null 2>&1 || {
             python samples/load_adventureworks.py
             aws s3 cp samples/adventureworks.sqlite "s3://$ART/data/adventureworks.sqlite"; }
@@ -311,13 +382,34 @@ jobs:
           python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
           pytest -q tests/test_graphdb.py tests/test_graph_chat.py
 
-      # With a service image, the smoke test also proves FastAPI answered (ADR-0029).
-      - name: Smoke test dev (three questions through the real API)
+      # With a service image, the smoke test also proves FastAPI answered (ADR-0029), and the
+      # streaming function exists, so --site also proves the page, its headers, every old address
+      # and that POST /api/agui arrives in pieces (ADR-0031; timings in the job summary).
+      - name: Smoke test dev (questions, the page, the headers, the old addresses, the stream)
         env:
           URL: ${{ steps.env.outputs.url }}
         run: |
-          ARGS=(); [ -n "$SVC_TAG" ] && ARGS=(--expect-service)
+          ARGS=(--site --summary "$GITHUB_STEP_SUMMARY")
+          if [ -n "$SVC_TAG" ]; then ARGS+=(--expect-service); else ARGS+=(--no-stream); fi
+          FN=$(terraform -chdir=infra/envs/dev output -raw agui_function)
+          [ -n "$FN" ] && python infra/function_url_access.py check --function "$FN"
           python infra/smoke.py "$URL" "${ARGS[@]}" || { sleep 30; python infra/smoke.py "$URL" "${ARGS[@]}"; } # one retry: a cold start
+
+      # The web project's own browser check against the real dev site: one question in a real
+      # Chrome, no CSP violation in its console. Not blocking: smoke.py above is the gate; this
+      # adds a browser's view (about 3 minutes, one model call of the daily budget).
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Browser check of the real dev site (Playwright, not blocking)
+        continue-on-error: true
+        env:
+          BASE_URL: ${{ steps.env.outputs.url }}
+        run: |
+          npm ci --prefix web
+          (cd web && npx playwright install --with-deps chromium && npx playwright test --project=real)
 
       # Only a build that passed dev's smoke test becomes a release. promote.yml reads it back.
       - name: Release what dev just ran (image tag release-<sha7>, the zip and release.json in S3)
@@ -338,15 +430,18 @@ jobs:
           fi
           DEST="s3://$ART/releases/${GITHUB_SHA::7}"
           echo "$ZIP_SHA256  chat_lambda.zip" > chat_lambda.zip.sha256
-          python - "$REL" "$IMAGE_URI" "$ZIP_SHA256" "$SERVICE_URI" > release.json <<'EOF'
+          echo "$WEB_SHA256  web.zip" > web.zip.sha256
+          python - "$REL" "$IMAGE_URI" "$ZIP_SHA256" "$SERVICE_URI" "$WEB_SHA256" > release.json <<'EOF'
           import json, os, sys
-          rel, image, sha, service = sys.argv[1:5]
+          rel, image, sha, service, web = sys.argv[1:6]
           print(json.dumps({"release": rel, "commit": os.environ["GITHUB_SHA"], "image_uri": image,
-                            "service_image_uri": service,
+                            "service_image_uri": service, "web_sha256": web,
                             "zip_sha256": sha, "run_id": os.environ["GITHUB_RUN_ID"]}, indent=1))
           EOF
           aws s3 cp infra/build/chat_lambda.zip "$DEST/chat_lambda.zip"
           aws s3 cp chat_lambda.zip.sha256 "$DEST/chat_lambda.zip.sha256"
+          aws s3 cp infra/build/web.zip "$DEST/web.zip"
+          aws s3 cp web.zip.sha256 "$DEST/web.zip.sha256"
           aws s3 cp release.json "$DEST/release.json"
           cat release.json
           echo "release=$REL" >> "$GITHUB_OUTPUT"

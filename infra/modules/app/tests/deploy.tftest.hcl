@@ -34,6 +34,12 @@ mock_provider "aws" {
   mock_resource "aws_cloudfront_distribution" {
     defaults = { arn = "arn:aws:cloudfront::111122223333:distribution/MOCK", domain_name = "mock.cloudfront.net" }
   }
+  mock_resource "aws_cloudfront_function" {
+    defaults = { arn = "arn:aws:cloudfront::111122223333:function/mock" }
+  }
+  mock_resource "aws_lambda_function_url" {
+    defaults = { function_url = "https://mockurlid0123.lambda-url.ap-south-1.on.aws/" }
+  }
   mock_resource "aws_cognito_user_pool" {
     defaults = { id = "ap-south-1_mock", endpoint = "cognito-idp.ap-south-1.amazonaws.com/ap-south-1_mock" }
   }
@@ -51,7 +57,6 @@ mock_provider "random" {}
 
 variables {
   chat_lambda_zip    = "../../site/index.html" # any file: the module only hashes it
-  site_dir           = "../../site"
   pipeline_image_tag = "abc1234-0123456789"
 }
 
@@ -345,4 +350,226 @@ run "a_service_tag_is_not_a_digest" {
     service_image_uri = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service:latest"
   }
   expect_failures = [var.service_image_uri]
+}
+
+# ADR-0031: the page's headers and paths. The strict CSP comes from web/csp.json (the same file
+# the web build's tests read), with Cognito's sign-in origin added to connect-src only; the
+# report viewer has its own policy on its own path; the path function sits on the site only.
+run "site_gets_the_strict_csp_and_the_path_function" {
+  command = apply
+  variables {
+    name = "aref-dev"
+  }
+  assert {
+    condition = (aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy
+      == join("; ", [for d in jsondecode(file("../../../web/csp.json")).app :
+    d == "connect-src 'self'" ? "connect-src 'self' https://${aws_cognito_user_pool_domain.web[0].domain}.auth.ap-south-1.amazoncognito.com" : d]))
+    error_message = "the site CSP is web/csp.json's, with only the Cognito sign-in origin added to connect-src"
+  }
+  assert {
+    condition     = aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].override
+    error_message = "the CSP replaces any the origin sends"
+  }
+  assert {
+    condition = (aws_cloudfront_response_headers_policy.site.security_headers_config[0].frame_options[0].frame_option == "SAMEORIGIN"
+      && aws_cloudfront_response_headers_policy.site.security_headers_config[0].referrer_policy[0].referrer_policy == "strict-origin-when-cross-origin"
+      && aws_cloudfront_response_headers_policy.site.security_headers_config[0].strict_transport_security[0].access_control_max_age_sec == 31536000
+      && aws_cloudfront_response_headers_policy.site.security_headers_config[0].xss_protection[0].mode_block
+    && aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_type_options[0].override)
+    error_message = "everything Managed-SecurityHeadersPolicy sent is still sent"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.default_cache_behavior[0].response_headers_policy_id == aws_cloudfront_response_headers_policy.site.id
+    error_message = "the site behaviour wears the strict policy"
+  }
+  assert {
+    condition = (length(aws_cloudfront_distribution.site.default_cache_behavior[0].function_association) == 1
+      && one(aws_cloudfront_distribution.site.default_cache_behavior[0].function_association).event_type == "viewer-request"
+    && one(aws_cloudfront_distribution.site.default_cache_behavior[0].function_association).function_arn == aws_cloudfront_function.site_paths.arn)
+    error_message = "the path function runs on the site behaviour, at viewer request"
+  }
+  assert {
+    condition = (aws_cloudfront_function.site_paths.runtime == "cloudfront-js-2.0" && aws_cloudfront_function.site_paths.publish
+    && aws_cloudfront_function.site_paths.code == file("../../cloudfront/site_paths.js"))
+    error_message = "the function is published from infra/cloudfront/site_paths.js, the file node --test runs"
+  }
+  assert {
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern] == ["/api/*", "/report-frame.html"]
+    error_message = "without the service image: /api/* and the report viewer only"
+  }
+  assert {
+    condition = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior :
+    length(b.function_association) == 0 && length(b.lambda_function_association) == 0])
+    error_message = "no function on /api/* or on the report viewer"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].response_headers_policy_id == data.aws_cloudfront_response_headers_policy.security.id
+    error_message = "/api/* keeps the managed security headers, no page CSP"
+  }
+  assert {
+    condition = (aws_cloudfront_distribution.site.ordered_cache_behavior[1].target_origin_id == "site"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[1].response_headers_policy_id == aws_cloudfront_response_headers_policy.report_viewer.id
+      && aws_cloudfront_response_headers_policy.report_viewer.security_headers_config[0].content_security_policy[0].content_security_policy
+    == join("; ", jsondecode(file("../../../web/csp.json")).viewer))
+    error_message = "the report viewer is served from the site with its own CSP, web/csp.json's viewer policy"
+  }
+  assert {
+    condition     = startswith(aws_cloudfront_response_headers_policy.report_viewer.security_headers_config[0].content_security_policy[0].content_security_policy, "sandbox allow-scripts;")
+    error_message = "the viewer is sandboxed (an opaque origin) by its own header"
+  }
+  assert {
+    condition     = length(aws_lambda_function.agui) == 0 && length(aws_lambda_function_url.agui) == 0 && output.agui_function == "" && output.agui_url_host == ""
+    error_message = "no streaming function without the service image"
+  }
+  assert {
+    condition     = output.site_bucket == aws_s3_bucket.site.id && aws_s3_object.site_config.key == "config.json"
+    error_message = "the deploy uploads to the site bucket; config.json stays a Terraform object"
+  }
+}
+
+run "without_sign_in_the_csp_connects_to_the_site_only" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    auth_enabled = false
+  }
+  assert {
+    condition     = strcontains(aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy, "connect-src 'self'; ")
+    error_message = "no sign-in, no Cognito origin"
+  }
+}
+
+# ADR-0031: the AG-UI stream. A second function from the SAME image, a function URL in
+# RESPONSE_STREAM mode, and two behaviours before /api/* once the deploy passes the URL's host in.
+run "agui_function_exists_but_is_not_routed_until_its_host_is_given" {
+  command = apply
+  variables {
+    name              = "aref-dev"
+    service_image_tag = "abc1234-feedbeef00"
+  }
+  assert {
+    condition     = length(aws_lambda_function.agui) == 1 && output.agui_url_host == "mockurlid0123.lambda-url.ap-south-1.on.aws"
+    error_message = "the function and its URL exist, and the stack says the URL's host"
+  }
+  assert {
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern] == ["/api/*", "/report-frame.html"]
+    error_message = "no behaviour points at the URL until agui_origin_host is passed in"
+  }
+  assert {
+    condition     = length([for o in aws_cloudfront_distribution.site.origin : o if o.origin_id == "agui"]) == 0
+    error_message = "no agui origin yet"
+  }
+}
+
+run "agui_streams_from_the_service_image_before_api" {
+  command = apply
+  variables {
+    name              = "aref-dev"
+    service_image_tag = "abc1234-feedbeef00"
+    agui_origin_host  = "mockurlid0123.lambda-url.ap-south-1.on.aws"
+  }
+  assert {
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern] == ["/api/agui", "/api/me/agui", "/api/*", "/report-frame.html"]
+    error_message = "the two AG-UI paths come before /api/* (the first match wins)"
+  }
+  assert {
+    condition = alltrue([for b in slice(aws_cloudfront_distribution.site.ordered_cache_behavior, 0, 2) :
+      b.target_origin_id == "agui" && b.cache_policy_id == data.aws_cloudfront_cache_policy.disabled.id
+      && b.origin_request_policy_id == data.aws_cloudfront_origin_request_policy.all_but_host.id
+      && b.response_headers_policy_id == data.aws_cloudfront_response_headers_policy.security.id
+      && !b.compress && contains(b.allowed_methods, "POST") && b.viewer_protocol_policy == "https-only"
+    && length(b.function_association) == 0])
+    error_message = "AG-UI: the streaming origin, no cache, every header but Host, not compressed, the API's headers policy"
+  }
+  assert {
+    condition = (aws_cloudfront_distribution.site.ordered_cache_behavior[2].target_origin_id == "api"
+    && aws_cloudfront_distribution.site.ordered_cache_behavior[2].compress)
+    error_message = "every other /api/* route stays on API Gateway, as before"
+  }
+  assert {
+    condition = (one([for o in aws_cloudfront_distribution.site.origin : o.domain_name if o.origin_id == "agui"]) == "mockurlid0123.lambda-url.ap-south-1.on.aws"
+      && one(flatten([for o in aws_cloudfront_distribution.site.origin : [for h in o.custom_header : h.value if h.name == "x-origin-verify"] if o.origin_id == "agui"])) == random_password.origin.result
+    && one(flatten([for o in aws_cloudfront_distribution.site.origin : [for h in o.custom_header : h.value if h.name == "x-origin-verify"] if o.origin_id == "api"])) == random_password.origin.result)
+    error_message = "the agui origin is the function URL and carries the same secret header as the API origin"
+  }
+  assert {
+    condition     = one(flatten([for o in aws_cloudfront_distribution.site.origin : [for c in o.custom_origin_config : c.origin_read_timeout == 60 && c.origin_protocol_policy == "https-only"] if o.origin_id == "agui"]))
+    error_message = "60 s between chunks (the stream sends one every 5 s), HTTPS only"
+  }
+  assert {
+    condition     = aws_lambda_function_url.agui[0].invoke_mode == "RESPONSE_STREAM" && aws_lambda_function_url.agui[0].authorization_type == "NONE"
+    error_message = "the URL streams; its gate is the secret header the service checks"
+  }
+  assert {
+    condition = (aws_lambda_permission.agui_url[0].action == "lambda:InvokeFunctionUrl" && aws_lambda_permission.agui_url[0].principal == "*"
+    && aws_lambda_permission.agui_url[0].function_url_auth_type == "NONE")
+    error_message = "the URL may be called (the service refuses calls without the secret)"
+  }
+  assert {
+    condition = (aws_lambda_function.agui[0].image_uri == aws_lambda_function.service[0].image_uri
+      && aws_lambda_function.agui[0].role == aws_lambda_function.service[0].role
+      && aws_lambda_function.agui[0].memory_size == aws_lambda_function.service[0].memory_size
+    && aws_lambda_function.agui[0].package_type == "Image")
+    error_message = "the same image, role and memory as the service function"
+  }
+  assert {
+    condition = (alltrue([for k, v in aws_lambda_function.service[0].environment[0].variables : aws_lambda_function.agui[0].environment[0].variables[k] == v])
+      && length(aws_lambda_function.agui[0].environment[0].variables) == length(aws_lambda_function.service[0].environment[0].variables) + 1
+      && aws_lambda_function.agui[0].environment[0].variables["AWS_LWA_INVOKE_MODE"] == "response_stream"
+    && !contains(keys(aws_lambda_function.service[0].environment[0].variables), "AWS_LWA_INVOKE_MODE"))
+    error_message = "the same environment (same secret, budget, tables, sign-in) plus the adapter's streaming mode; the API's function stays buffered"
+  }
+  assert {
+    condition     = aws_lambda_function.agui[0].reserved_concurrent_executions == 5 && aws_lambda_function.agui[0].timeout == 120
+    error_message = "capped at 5 streams at once (reserved, not provisioned), 120 s per stream"
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.service[0].invoke_arn
+    error_message = "API Gateway still calls the service function"
+  }
+  assert {
+    condition     = output.agui_function == "aref-dev-agui"
+    error_message = "the deploy finds the streaming function by this output"
+  }
+}
+
+run "a_stray_agui_host_routes_nothing_without_the_function" {
+  command = plan
+  variables {
+    name             = "aref-dev"
+    agui_origin_host = "mockurlid0123.lambda-url.ap-south-1.on.aws"
+  }
+  assert {
+    condition     = length([for o in aws_cloudfront_distribution.site.origin : o if o.origin_id == "agui"]) == 0
+    error_message = "no service image, no function: the host alone adds no origin"
+  }
+}
+
+run "agui_host_must_be_a_function_url" {
+  command = plan
+  variables {
+    name             = "aref-dev"
+    agui_origin_host = "https://mockurlid0123.lambda-url.ap-south-1.on.aws/"
+  }
+  expect_failures = [var.agui_origin_host]
+}
+
+run "prod_streams_from_dev_service_image_by_digest" {
+  command = apply
+  variables {
+    name                   = "aref-prod"
+    pipeline_build_enabled = false
+    pipeline_image_tag     = ""
+    pipeline_image_uri     = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-pipeline@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    service_image_uri      = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    agui_origin_host       = "mockurlid0123.lambda-url.ap-south-1.on.aws"
+  }
+  assert {
+    condition     = aws_lambda_function.agui[0].image_uri == var.service_image_uri && aws_lambda_function.agui[0].function_name == "aref-prod-agui"
+    error_message = "prod streams from exactly the digest dev ran"
+  }
+  assert {
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern] == ["/api/agui", "/api/me/agui", "/api/*", "/report-frame.html"]
+    error_message = "prod gets the same behaviours, in the same order"
+  }
 }

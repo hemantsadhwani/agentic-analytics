@@ -5,7 +5,8 @@ login and the deploy role, and the GitHub settings. Part B (steps 8–15) moves 
 and puts the boundary on dev's roles. Part C (steps 16–22) makes prod, by hand, from the build
 dev runs today. Part D (steps 23–29) is the first deploy from GitHub: one build to dev, kept
 as a release, then a person promotes that release to prod. Part E (steps 30–31) pauses or
-deletes prod.
+deletes prod. Part F (steps 32–39) is the React console (ADR-0031): the page leaves Terraform,
+the AG-UI stream gets its own function URL, and rollback across that change.
 Why it is built this way: `docs/adr/0026-prod-and-deploys-from-github.md`.
 "Continue with Google" for dev and prod (one Google client, two GitHub secrets): `dev_deploy.md`,
 steps 43 to 48, and `docs/adr/0028-continue-with-google.md`.
@@ -16,6 +17,7 @@ flowchart LR
     B --> C[C: first prod apply, by hand]
     C --> D[D: push: build, dev, release; then Promote to prod]
     D --> E[E: pause or destroy prod]
+    D --> F[F: the React console and the stream]
 ```
 
 **Shell:** Git Bash on Windows, from the repo root. Set these once per window:
@@ -367,6 +369,129 @@ would then fail. Destroy prod first (step 31), or leave dev up.
     Users, threads, reports and forecasts in prod are gone; dev and the released image are not
     touched. Making prod again is Part C. Cost: $0.
 
+## Part F: the React console and the AG-UI stream (ADR-0031)
+
+Nothing in this part has run yet. It says what each step should show.
+
+**What changes, in one picture.** The page is no longer Terraform objects: the build job builds
+`web/` once and packs `web.zip`; the dev job uploads it after the apply; the release keeps it;
+promote uploads the same file to prod. Two paths, `/api/agui` and `/api/me/agui`, go to a second
+function (`aref-<env>-agui`, the same image) through a Lambda function URL that streams. Every
+other `/api/*` route stays on API Gateway.
+
+```mermaid
+flowchart LR
+    A[build: npm ci, npm run build, web.zip] --> B[dev: plan, guard, apply]
+    B --> C[URL permission, route AG-UI: 2nd guarded plan once]
+    C --> D[upload: assets, root files, index.html last]
+    D --> E[smoke: page, headers, old addresses, stream]
+    E --> F[release: web.zip + sha256 in release.json]
+    F --> G[promote: same web.zip to prod]
+```
+
+**The cut-over order, and what a failure leaves.**
+
+| Step | If it fails here, dev is left with |
+|---|---|
+| 1. Build job: `npm ci`, `npm run build` (type check, Vite, the no-inline-script check), pack `web.zip` | Nothing changed on AWS. The old page, as before. |
+| 2. Plan, guard, apply | The guard stops before any change if anything would be deleted. If the apply fails half-way (for example AccessDenied, step 32 not done), what it made stays (an idle function, a policy) and the old page is still served: its files were forgotten by Terraform, not deleted. |
+| 3. Add the function URL's invoke permission | The old page. `/api/agui` is not routed yet. |
+| 4. Second guarded plan: the two AG-UI behaviours (first run only) | The old page; `/api/agui` still answers API Gateway's 404. |
+| 5. Upload: `assets/`, then root files, then `index.html` | Before `index.html`: the old `index.html` with its own files (never deleted), so the old page still works. `privacy.html`, `favicon.svg` and `style.css` may already be the new copies. |
+| 6. Invalidate `/` and the root files, wait | The new page, served as soon as the edge cache expires. |
+| 7. Smoke test, then the release | A failed smoke test makes no release; dev keeps the new page; prod is untouched. |
+
+In the window between steps 2 and 5 the old page runs under the new strict CSP. It loads only its
+own CSS and scripts (`tests/test_web_deploy.py::test_the_old_page_files_are_csp_clean`), so it
+works, except its report preview: a `srcdoc` frame inherits the page's CSP, which blocks the
+report's inline style and script.
+
+32. **Before the first push: give the deploy role the two new CloudFront rights (once, by hand).**
+    The role could only read CloudFront policies. It now needs to create the path function and
+    the two response headers policies. `infra/bootstrap/deploy_policy.json.tftpl` gained two
+    statements: `AppEdgeFunctions` (functions named `aref-dev-*` and `aref-prod-*` only) and
+    `ResponseHeadersPolicies`. A response headers policy has a generated id and no tags, so that
+    statement names every response headers policy in the account. On 8 Dec 2026 the account had
+    no custom one (`aws cloudfront list-response-headers-policies --type custom`: none).
+    ```bash
+    $PY -m pytest -q tests/test_deploy_pipeline.py
+    $TF -chdir=infra/bootstrap plan -out=boot.tfplan
+    $TF -chdir=infra/bootstrap apply boot.tfplan
+    ```
+    You should see `1 to change` (`aws_iam_role_policy.deploy`), then `Apply complete!`. Without
+    this step the first dev apply stops with `AccessDenied` on `cloudfront:CreateFunction` or
+    `cloudfront:CreateResponseHeadersPolicy` (see the table above for what that leaves). Cost: $0.
+
+33. **Push to `main`.** The build job now starts with **Build the web console once**. You should see
+    `npm ci`, the build's `CSP-clean: ...` line, then `files=<n>` and `sha256=<64 hex>`. If the
+    build fails here, nothing on AWS has changed. Cost: GitHub minutes only.
+
+34. **The dev job, first run.** You should see, in order:
+    - the guard: about `Plan: 8 to add, N to change, 0 to destroy, 5 to forget.`, then
+      `Forgotten (left in AWS, no longer managed by Terraform): 5` and five lines
+      `forget   module.app.aws_s3_object.site["app.js"]` (and `index.html`, `privacy.html`,
+      `style.css`, `web.js`). The adds: the path function, two headers policies, the streaming
+      function, its URL, its permission, its log group, its log policy. `STOP` means a delete:
+      nothing was applied;
+    - **Let only the function URL invoke**: `aref-dev-agui: added FunctionURLInvokeAllowPublicAccess`;
+    - **Route the AG-UI paths**: a second guard line, `Plan: 0 to add, 1 to change, 0 to destroy.`
+      (the distribution), then `Apply complete!`. Every later run prints
+      `AG-UI routes already planned with host '<id>.lambda-url.ap-south-1.on.aws'.` instead;
+    - **Upload the web console**: `uploading <n> files from infra/build/web.zip (sha256 ...)`,
+      the `assets/` lines first and `put index.html` last, then
+      `invalidation <id>: / /favicon.svg /index.html /privacy.html /report-frame.html ...`;
+    - the smoke test: the questions as before, then `[ok] page and headers`, `[ok] old addresses`
+      and `[ok] AG-UI stream: first event <a> s, first STEP_STARTED <b> s, last event <c> s, ...`.
+      The same timing line is in the run's summary page. `<c>` minus `<b>` well above 0.2 s means
+      the steps arrived while the answer was still being made, not in one piece;
+    - **Browser check of the real dev site** (not blocking): `1 passed` or `2 passed`;
+    - the release: two more uploads, `web.zip` and `web.zip.sha256`, and `release.json` with
+      `web_sha256`.
+    Cost: about $0.002 (two more model calls in the smoke test, one in the browser check).
+
+35. **Look for yourself (optional).**
+    ```bash
+    URL=$($TF -chdir=infra/envs/dev output -raw site_url)
+    curl -sI "$URL/" | grep -i -E 'content-security-policy|cache-control'
+    curl -sI "$URL/chat" | head -1                     # 200: the path function served index.html
+    curl -sI "$URL/report-frame.html" | grep -i content-security-policy   # sandbox allow-scripts; ...
+    curl -sI "$URL/api/health" | grep -i -c content-security-policy        # 0: the API is unchanged
+    curl -sN -X POST "$URL/api/agui" -H 'content-type: application/json' \
+      -d '{"threadId":"t","runId":"r","state":{},"tools":[],"context":[],"forwardedProps":{},"messages":[{"id":"u","role":"user","content":"What were sales in 2013?"}]}'
+    ```
+    The last command prints `data: {"type":"RUN_STARTED",...}` at once, then the steps one by one,
+    `: working` every 5 seconds while the model writes, then `STATE_SNAPSHOT` and `RUN_FINISHED`.
+    Cost: one model call.
+
+36. **Promote it.** As step 27. The prod job also shows `web.zip: OK`, `Web build sha256 <hex>`
+    in the summary, the same two AG-UI steps as dev (the second guarded plan on the first
+    promotion only), the upload lines, and the smoke test's `--site` lines. Prod never runs `npm`:
+    it uploads the file dev served. Cost: about $0.002.
+
+37. **Rollback to a release that has a web build.** Promote it (step 27). Terraform comes from its
+    commit, its own `web.zip` is uploaded, and its `index.html` finds its assets because no deploy
+    deletes one. Cost: about $0.002.
+
+38. **Rollback to a release from before ADR-0031 (for example the one prod ran before step 36).**
+    Promote cannot do it: that release's Terraform does not know the streaming function, the path
+    function or the two headers policies, so its plan deletes them, and the guard says `STOP`
+    before anything changes. Prod keeps the new page. To put the OLD page back while keeping
+    everything else, upload the old files from that release's commit, by hand:
+    ```bash
+    C=<the old release's commit>          # release.json's "commit"
+    rm -rf /tmp/oldsite && mkdir -p /tmp/oldsite && git archive "$C" infra/site | tar -x -C /tmp/oldsite
+    B=$($TF -chdir=infra/envs/prod output -raw site_bucket); D=$($TF -chdir=infra/envs/prod output -raw distribution_id)
+    $PY infra/site_upload.py upload --dir /tmp/oldsite/infra/site --bucket "$B" --distribution "$D" --wait
+    ```
+    You should see five `put` lines ending with `put index.html` (never `config.json`). The old
+    page works under the new CSP except its report preview (see "The cut-over order" above). To
+    go forward again, promote a release with a web build. Cost: $0.
+
+39. **Old assets.** No deploy deletes anything, so `assets/` grows by one build (about 1 MB) per
+    deploy that changed the page. Recommended pruning, by hand, at most monthly: delete an
+    `assets/` object only when it is older than 30 days AND no `web.zip` of the last 10 releases
+    holds it (a page open in a tab, or a rollback, may still ask for it). Not automated yet.
+
 ## What could fail on the first run (most likely first)
 
 1. **The role cannot be taken on:** `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
@@ -400,6 +525,19 @@ would then fail. Destroy prod first (step 31), or leave dev up.
    summary names. `... is not on main`: the release's commit was rewritten or is on another branch.
 10. **The prod job does not start:** `Branch "main" is not allowed to deploy to prod`. The
    environment's deployment branch rule (step 7) is missing `main`, or misspelled.
+11. **ADR-0031, `AccessDenied` on `cloudfront:CreateFunction` or `CreateResponseHeadersPolicy`:**
+   step 32 was not applied. The old page is still served. Apply the bootstrap, run the deploy again.
+12. **ADR-0031, `POST /api/agui` answers `403` with `{"Message":"Forbidden"}`** (Lambda's own
+   shape): the function URL lacks the `lambda:InvokeFunction` statement. Run
+   `$PY infra/function_url_access.py ensure --function aref-dev-agui`. A `403` with
+   `{"error":"forbidden"}` is the service: the secret header did not arrive (check the `agui`
+   origin's custom header in the distribution).
+13. **ADR-0031, the smoke test says "looks buffered":** all events arrived together. Check the
+   function URL's invoke mode (`aws lambda get-function-url-config --function-name aref-dev-agui`:
+   `RESPONSE_STREAM`), the function's `AWS_LWA_INVOKE_MODE=response_stream`, and that the two
+   behaviours have compression off. The page still works: the same events arrive at the end.
+14. **ADR-0031, `/chat` answers `403` (S3's AccessDenied XML):** the path function is not on the
+   site behaviour, or not published. `/` and `/privacy.html` still work.
 
 ## What it costs
 
@@ -434,3 +572,7 @@ would then fail. Destroy prod first (step 31), or leave dev up.
 | First promotion: release, prod plan count, smoke test (steps 27–28) | 6 Dec 2026, Promote to prod #1: `release-3c60528`, approved by the required reviewer on the `prod` environment; plan check (no delete or replace), apply and prod smoke test all passed; about 3 minutes after approval |
 | Same build: chat `CodeSha256` dev / prod, pipeline digest dev / prod (step 29) | 6 Dec 2026, after promotion #1: chat `wIWV7fJ7…` in both; pipeline image `ad6ab463…` in both |
 | Cost seen in the bill for the day | |
+| ADR-0031 bootstrap change (step 32): plan count, date | |
+| ADR-0031 first dev deploy (step 34): guard line, forgotten objects, second plan | |
+| ADR-0031 stream on dev (step 34): first event / first step / last event | |
+| ADR-0031 first promotion (step 36): release, web sha256 dev = prod | |

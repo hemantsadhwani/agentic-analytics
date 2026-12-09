@@ -1,0 +1,24 @@
+{
+  "_comment": "The site's Content-Security-Policy (ADR-0031), one directive per line. CloudFront serves it from infra/modules/app/cdn.tf, which reads this file and adds the Cognito sign-in origin to connect-src. vite.config.ts sends the same strings under `vite preview`, so the browser tests see the policy the site sends; web/scripts/csp.test.ts fails when the two differ.",
+  "app": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'"
+  ],
+  "viewer_path": "/report-frame.html",
+  "viewer": [
+    "sandbox allow-scripts",
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    "script-src 'unsafe-inline'",
+    "img-src data:"
+  ]
+}

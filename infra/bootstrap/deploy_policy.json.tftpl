@@ -218,10 +218,37 @@
         "cloudfront:GetOriginRequestPolicy",
         "cloudfront:ListResponseHeadersPolicies",
         "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig",
         "cloudfront:ListOriginAccessControls",
         "cloudfront:GetOriginAccessControl"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "AppEdgeFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateFunction",
+        "cloudfront:UpdateFunction",
+        "cloudfront:PublishFunction",
+        "cloudfront:DeleteFunction",
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction"
+      ],
+      "Resource": [
+        "arn:aws:cloudfront::${account_id}:function/aref-dev-*",
+        "arn:aws:cloudfront::${account_id}:function/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "ResponseHeadersPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy"
+      ],
+      "Resource": "arn:aws:cloudfront::${account_id}:response-headers-policy/*"
     },
     {
       "Sid": "DeleteUnusedOriginAccessControl",

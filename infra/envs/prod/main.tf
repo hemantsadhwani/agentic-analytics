@@ -46,8 +46,7 @@ module "app" {
   source          = "../../modules/app"
   name            = "aref-prod"
   chat_lambda_zip = abspath("${path.module}/../../build/chat_lambda.zip") # the zip dev ran
-  site_dir        = abspath("${path.module}/../../site")
-  force_destroy   = var.allow_destroy # false: prod data is not deleted by accident
+  force_destroy   = var.allow_destroy                                     # false: prod data is not deleted by accident
   api_enabled     = var.api_enabled
   auth_enabled    = true
 
@@ -57,6 +56,7 @@ module "app" {
   pipeline_build_enabled    = false
   pipeline_image_uri        = var.pipeline_image_uri
   service_image_uri         = var.service_image_uri # the agent service image dev ran (ADR-0029)
+  agui_origin_host          = var.agui_origin_host  # the AG-UI stream's URL host, from this stack's output (ADR-0031)
   pipeline_schedule_enabled = var.pipeline_schedule_enabled
   alarm_email               = var.alarm_email
 

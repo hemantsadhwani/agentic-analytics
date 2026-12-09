@@ -43,7 +43,14 @@ forecasting/           demand forecasting (ADR-0010..0013, 0018): data checks, b
 finetuning/            the fine-tuning gate (ADR-0027)
 agentic_reporting/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
 infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app + envs/dev + envs/prod (Terraform),
-                       site/ (the web app), plan_guard.py, image_promote.py, smoke.py
+                       site/ (the OLD page, no longer deployed: kept for a page-only rollback), plan_guard.py,
+                       image_promote.py, smoke.py (--site: page, headers, old addresses, AG-UI stream),
+                       site_upload.py (web.zip: pack once, upload assets -> root files -> index.html, never delete),
+                       function_url_access.py, cloudfront/ (the site's path function + node test)
+web/                   the React console (ADR-0031); web/csp.json = the ONE CSP (CloudFront and the tests read it).
+                       deploy.yml builds it once (web.zip in the release), promote.yml uploads that same file; the
+                       AG-UI routes stream from aref-<env>-agui (same image, function URL, agui.tf). Written 8 Dec
+                       2026, NOT run on AWS yet (runbook prod_and_deploys.md, Part F)
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)

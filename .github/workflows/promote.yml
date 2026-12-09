@@ -13,10 +13,13 @@ name: Promote to prod
 #                    is what prod's pipeline Lambda runs; and, when release.json names one, the
 #                    same tag in aref-dev-service: the agent service image prod's API runs (ADR-0029)
 #   releases/<sha7>/ in dev's artifacts bucket: chat_lambda.zip, its sha256, release.json
-#                    (the commit). The zip must match its sha256, and the image digest must match
-#                    release.json, or nothing is applied.
-# The prod config (Terraform, site) is taken from the release's own commit, so prod gets what
-# dev tested, even when main has moved on. Promoting an older release is the rollback.
+#                    (the commit), and since ADR-0031 web.zip, the page dev served, with its
+#                    sha256 (release.json's web_sha256). The zips must match their sha256, and the
+#                    image digest must match release.json, or nothing is applied.
+# The prod config (Terraform) is taken from the release's own commit, so prod gets what dev
+# tested, even when main has moved on; the page is the release's web.zip, uploaded as dev's was,
+# never rebuilt. A release made before ADR-0031 has no web.zip: its Terraform still writes the
+# old infra/site files, exactly as before. Promoting an older release is the rollback.
 
 on:
   workflow_dispatch:
@@ -119,6 +122,9 @@ jobs:
           python infra/image_promote.py resolve --repository "$DEV_REPOSITORY" --tag "$RELEASE" | tee image.txt
           IMAGE_URI=$(sed -n 's/^image_uri=//p' image.txt)
           [ "$IMAGE_URI" = "$WANT" ] || { echo "tag $RELEASE points at $IMAGE_URI, release.json says $WANT"; exit 1; }
+          # The page (ADR-0031). A release made before it has no web.zip: its own Terraform writes
+          # the old infra/site files, as it always did.
+          WEB_WANT=$(python -c "import json; print(json.load(open('release.json')).get('web_sha256', ''))")
           # The agent service image (ADR-0029). A release made before it names none: prod's API
           # then stays on the zip function (service_image_uri "").
           SVC_WANT=$(python -c "import json; print(json.load(open('release.json')).get('service_image_uri', ''))")
@@ -135,6 +141,14 @@ jobs:
           aws s3 cp "$SRC/chat_lambda.zip" infra/build/chat_lambda.zip
           aws s3 cp "$SRC/chat_lambda.zip.sha256" infra/build/chat_lambda.zip.sha256
           (cd infra/build && sha256sum -c chat_lambda.zip.sha256)
+          if [ -n "$WEB_WANT" ]; then
+            aws s3 cp "$SRC/web.zip" infra/build/web.zip
+            aws s3 cp "$SRC/web.zip.sha256" infra/build/web.zip.sha256
+            (cd infra/build && sha256sum -c web.zip.sha256)
+            [ "$(cut -d' ' -f1 infra/build/web.zip.sha256)" = "$WEB_WANT" ] || { echo "web.zip.sha256 differs from release.json"; exit 1; }
+            echo "WEB_SHA256=$WEB_WANT" >> "$GITHUB_ENV"
+            echo "Web build sha256 $WEB_WANT (the page dev served)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
 
@@ -170,6 +184,11 @@ jobs:
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           terraform -chdir=infra/envs/prod init -backend-config="bucket=$STATE_BUCKET"
+          # The AG-UI URL's host from prod's own state (ADR-0031, agui.tf). As TF_VAR_, not -var:
+          # a release made before ADR-0031 does not declare the variable, and ignores it.
+          AGUI_HOST=$(terraform -chdir=infra/envs/prod output -raw agui_url_host 2>/dev/null || true)
+          echo "AGUI_HOST=$AGUI_HOST" >> "$GITHUB_ENV"
+          export TF_VAR_agui_origin_host="$AGUI_HOST"
           terraform -chdir=infra/envs/prod plan -out=tfplan -var "pipeline_image_uri=$IMAGE_URI" \
             -var "alarm_email=$ALARM_EMAIL"
           terraform -chdir=infra/envs/prod show -json tfplan > plan-prod.json
@@ -177,15 +196,52 @@ jobs:
       - name: Apply prod
         run: terraform -chdir=infra/envs/prod apply tfplan
 
-      - name: Clear the page cache; seed the warehouse and the first forecast if missing
+      # ADR-0031. Only when this release has the streaming function (its output names it).
+      - name: Let only the function URL invoke the AG-UI streaming function
+        run: |
+          FN=$(terraform -chdir=infra/envs/prod output -raw agui_function 2>/dev/null || true)
+          if [ -z "$FN" ]; then echo "This release has no AG-UI streaming function."; exit 0; fi
+          python infra/function_url_access.py ensure --function "$FN"
+
+      # Only on the promotion that first makes prod's function URL: plan again with its host,
+      # guard, apply (the same rule as dev's deploy).
+      - name: Route the AG-UI paths to the streaming function (a second guarded plan, when needed)
+        env:
+          TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+          TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          HOST=$(terraform -chdir=infra/envs/prod output -raw agui_url_host 2>/dev/null || true)
+          if [ "$HOST" = "$AGUI_HOST" ]; then echo "AG-UI routes already planned with host '$HOST'."; exit 0; fi
+          export TF_VAR_agui_origin_host="$HOST"
+          terraform -chdir=infra/envs/prod plan -out=tfplan-agui -var "pipeline_image_uri=$IMAGE_URI" \
+            -var "alarm_email=$ALARM_EMAIL"
+          terraform -chdir=infra/envs/prod show -json tfplan-agui > plan-prod-agui.json
+          python infra/plan_guard.py plan-prod-agui.json --summary "$GITHUB_STEP_SUMMARY"
+          terraform -chdir=infra/envs/prod apply tfplan-agui
+
+      # ADR-0031: the release's own web.zip (checked above), in the same safe order as dev:
+      # assets, root files, index.html last, nothing deleted; then "/" and the root files are
+      # invalidated. A release made before ADR-0031: its Terraform wrote infra/site, so the
+      # whole cache is cleared, as before.
+      - name: Upload the page (the release's web.zip), or clear the cache for an older release
+        run: |
+          OUT() { terraform -chdir=infra/envs/prod output -raw "$1"; }
+          if [ -n "$WEB_SHA256" ]; then
+            python infra/site_upload.py upload --zip infra/build/web.zip --sha256 "$WEB_SHA256" \
+              --bucket "$(OUT site_bucket)" --distribution "$(OUT distribution_id)" --wait \
+              --summary "$GITHUB_STEP_SUMMARY"
+          else
+            aws cloudfront create-invalidation --distribution-id "$(OUT distribution_id)" --paths '/*' \
+              --query Invalidation.Status --output text
+          fi
+
+      - name: Seed the warehouse and the first forecast if missing
         id: env
         run: |
           set -o pipefail # a failure before | tee must fail the step
           OUT() { terraform -chdir=infra/envs/prod output -raw "$1"; }
           URL=$(OUT site_url); ART=$(OUT artifacts_bucket); FN=$(OUT pipeline_function)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-          aws cloudfront create-invalidation --distribution-id "$(OUT distribution_id)" --paths '/*' \
-            --query Invalidation.Status --output text
           aws s3api head-object --bucket "$ART" --key data/adventureworks.sqlite >/dev/null 2>&1 || {
             python samples/load_adventureworks.py
             aws s3 cp samples/adventureworks.sqlite "s3://$ART/data/adventureworks.sqlite"; }
@@ -207,4 +263,11 @@ jobs:
           URL: ${{ steps.env.outputs.url }}
         run: |
           ARGS=(); [ -n "$SERVICE_IMAGE" ] && ARGS=(--expect-service)
+          # ADR-0031: with the release's page, also the page, its headers, the old addresses and
+          # the stream (smoke.py from the release's own commit, which knows --site).
+          if [ -n "$WEB_SHA256" ]; then
+            ARGS+=(--site --summary "$GITHUB_STEP_SUMMARY")
+            FN=$(terraform -chdir=infra/envs/prod output -raw agui_function 2>/dev/null || true)
+            if [ -n "$FN" ]; then python infra/function_url_access.py check --function "$FN"; else ARGS+=(--no-stream); fi
+          fi
           python infra/smoke.py "$URL" "${ARGS[@]}" || { sleep 30; python infra/smoke.py "$URL" "${ARGS[@]}"; } # one retry: a cold start

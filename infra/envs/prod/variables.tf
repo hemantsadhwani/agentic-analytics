@@ -80,3 +80,9 @@ variable "service_image_uri" {
     error_message = "service_image_uri: \"\" or <account>.dkr.ecr.<region>.amazonaws.com/aref-dev-service@sha256:<64 hex>."
   }
 }
+
+variable "agui_origin_host" {
+  description = "The AG-UI streaming function URL's host: this stack's own output agui_url_host, passed back by the deploy workflow (infra/modules/app/agui.tf says why). \"\": /api/agui and /api/me/agui not routed yet."
+  type        = string
+  default     = ""
+}

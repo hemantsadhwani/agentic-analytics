@@ -6,3 +6,6 @@ output "chat_function" { value = module.app.chat_function }
 output "chat_log_group" { value = module.app.chat_log_group }
 output "budget_table" { value = module.app.budget_table }
 output "distribution_id" { value = module.app.distribution_id }
+output "site_bucket" { value = module.app.site_bucket }
+output "agui_function" { value = module.app.agui_function }
+output "agui_url_host" { value = module.app.agui_url_host }

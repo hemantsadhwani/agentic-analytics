@@ -316,6 +316,13 @@ UNSCOPED_WRITES = {
     # CloudFront refuses to delete an origin access control that a distribution uses, so the
     # only ones this can delete are unused ones. Update is NOT granted (it could change another's).
     "cloudfront:DeleteOriginAccessControl",
+    # ADR-0031: the page's security headers. A response headers policy has a generated id, no
+    # name in its ARN and no tags, so these cannot be scoped to the product. The account had no
+    # custom policy on 8 Dec 2026 (list-response-headers-policies --type custom: none); CloudFront
+    # refuses to delete a policy a distribution uses. Granted with that known gap.
+    "cloudfront:CreateResponseHeadersPolicy",
+    "cloudfront:UpdateResponseHeadersPolicy",
+    "cloudfront:DeleteResponseHeadersPolicy",
 }
 
 
@@ -434,6 +441,19 @@ def test_trust_is_exact_and_for_main_and_prod_only() -> None:
 # --- the workflows --------------------------------------------------------------------------------
 
 
+def assert_every_apply_is_a_guarded_saved_plan(text: str) -> list[str]:
+    """Each `terraform apply` applies a plan file that was saved, shown as JSON and passed
+    through the plan guard; returns the plan files applied, in order."""
+    outs = re.findall(r"terraform -chdir=infra/envs/\w+ plan -out=(\S+)", text)
+    shown = dict(re.findall(r"terraform -chdir=infra/envs/\w+ show -json (\S+) > (\S+)", text))
+    guarded = re.findall(r"python infra/plan_guard.py (\S+)", text)
+    applies = re.findall(r"terraform -chdir=infra/envs/\w+ apply (\S+)", text)
+    assert applies == outs, (applies, outs)
+    assert sorted(shown) == sorted(outs) and sorted(shown.values()) == sorted(guarded)
+    assert text.count("plan_guard.py") == len(outs)
+    return applies
+
+
 def load(name: str) -> dict[str, Any]:
     data = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
     data["on"] = data.pop(True, data.get("on"))  # YAML 1.1 reads the key `on` as true
@@ -465,9 +485,10 @@ def test_a_push_deploys_dev_only_and_keeps_a_release() -> None:
     assert wf["concurrency"]["cancel-in-progress"] is False
     text = (WORKFLOWS / "deploy.yml").read_text(encoding="utf-8")
     assert "envs/prod" not in text
-    assert text.count("plan_guard.py") == 1 and text.count("sha256sum -c") == 1
-    # every terraform apply applies a saved, guarded plan
-    assert re.findall(r"terraform -chdir=infra/envs/\w+ apply (\S+)", text) == ["tfplan"]
+    assert text.count("sha256sum -c") == 1  # the chat zip; web.zip is checked by site_upload.py --sha256
+    # every terraform apply applies a saved, guarded plan; the second one only routes the AG-UI
+    # paths, on the run that first makes the function URL (ADR-0031)
+    assert assert_every_apply_is_a_guarded_saved_plan(text) == ["tfplan", "tfplan-agui"]
     # the release: the image tag, and the exact zip with its sha256 and release.json in S3
     release = next(s for s in jobs["dev"]["steps"] if s.get("id") == "release")["run"]
     assert "image_promote.py release" in release and 'REL="release-${GITHUB_SHA::7}"' in release
@@ -512,8 +533,8 @@ def test_promote_is_manual_typed_and_checks_what_it_promotes() -> None:
     # main's tools resolve it, before the checkout of the release's commit
     assert find.index("SVC_WANT") < find.index("git checkout --quiet --detach")
     assert "git merge-base --is-ancestor" in find and "git checkout --quiet --detach" in find
-    assert text.count("plan_guard.py") == 1 and "--allow-destroy" not in text
-    assert re.findall(r"terraform -chdir=infra/envs/\w+ apply (\S+)", text) == ["tfplan"]
+    assert "--allow-destroy" not in text
+    assert assert_every_apply_is_a_guarded_saved_plan(text) == ["tfplan", "tfplan-agui"]
     assert "smoke.py" in text
     assert "required reviewer" in text  # names the second approval, on the prod environment
 

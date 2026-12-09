@@ -15,6 +15,14 @@ runbook is still the way to build dev from zero by hand. Before a dev from zero,
 `infra/bootstrap` first (prod runbook, part A): it makes the state bucket and the permissions
 boundary `aref-workload-boundary` that dev's roles use.
 
+**Since ADR-0031 (written 8 Dec 2026, not run yet):** Terraform no longer uploads the page; only
+`config.json` stays a Terraform object. Steps below that expect site files in the plan, or clear
+the whole cache, describe the old page. A dev built by hand now also needs the page uploaded
+after the apply: `npm ci --prefix web && npm run build --prefix web`, then
+`$PY infra/site_upload.py upload --dir web/dist --bucket "$($TF $DEV output -raw site_bucket)"
+--distribution "$($TF $DEV output -raw distribution_id)" --wait`. The streaming function and its
+two CloudFront paths: `prod_and_deploys.md`, Part F.
+
 ```mermaid
 flowchart LR
     A[A: build zip, apply, upload store, smoke test] --> B[B: apply again, upload data and source]

@@ -96,18 +96,27 @@ the app and ship it to dev at the same address. (3) Browser tests pass on dev: s
 `?q=`, run a report, approve. (4) Promote to prod with the usual approval (ADR-0026). (5) Roll
 back by promoting the previous release; the old files are a tagged release, not a deleted one.
 
-**Deploy mechanics to settle in the build.** The site files are Terraform `aws_s3_object`
-resources today. Vite gives each build new file names (a hash in the name), so old files would
-be planned as deletes and the plan guard would stop the deploy. The upload moves out of
-Terraform into the workflow (`aws s3 sync`, new files first, then `index.html`, then old
-assets removed after a delay), and the existing objects leave Terraform state with a `removed`
-block that does not destroy them. Not run yet.
+**Deploy mechanics (written 8 Dec 2026; not run yet).** The site files were Terraform
+`aws_s3_object` resources. Vite gives each build new file names (a hash in the name), so old
+files would be planned as deletes and the plan guard would stop the deploy. So the upload moved
+out of Terraform: `deploy.yml` builds `web/` once and packs `web.zip` (fixed order and dates, one
+sha256); `infra/site_upload.py` uploads hashed assets first (cached a year), then the root files,
+then `index.html` (no-cache), deletes nothing, and invalidates only `/` and the root files. The
+release keeps `web.zip` beside the chat zip, its sha256 in `release.json`; "Promote to prod"
+uploads that same file, never a rebuild. The old objects leave Terraform state through a
+`removed` block with `destroy = false` (the plan shows `forget`; the guard lists and passes it).
+`config.json` stays a Terraform object. Old assets are kept; pruning is a later, separate step.
+Runbook: `docs/runbooks/prod_and_deploys.md`, Part F.
 
 **Blocks (version 1).** `tile` (one number, its change), `bars` (one category, one or two
 periods, sorted, at most 12 bars, the rest in the table), `line` (a time series), `band` (a
 forecast with its interval), `table` (always present as the twin of a chart), `sources`
 (document citations), `working` (route, SQL or graph query, ontology check, checker result),
-`question` (a clarifying question with choices), `approval` (the publish gate). Each block is a
+`question` (a clarifying question with choices), `approval` (the publish gate). `summary` says
+who wrote its words (8 Dec 2026): `written_by` is `model`, `code` (a template over the rows) or
+`quote`; `checked` is the verdict on the words shown only, so code's text after a failed model
+sentence is never labelled failed (`model_text_rejected` says it replaced one, and
+`working.check.used` is false). Each block is a
 Pydantic model in the service and a generated TypeScript type in the page. Every number in a
 block is a query value, the same rule as `render_html.py`. The page renders text as text;
 no block carries HTML.
@@ -130,7 +139,22 @@ Lambda with the Web Adapter; API Gateway buffers the reply and stops at 30 secon
 mode for the two AG-UI routes, as a second CloudFront origin on the same address, with the
 same secret origin header and the service's own token check (ADR-0029). It scales to zero.
 If it is not proved in dev, the page still works: the same events arrive together at the end.
-Not run yet.
+Not run yet. As written (8 Dec 2026): a second function, `aref-<env>-agui`, from the same image
+digest, role and environment as the service function, with the adapter in `response_stream`
+mode (one mode per function, so the API Gateway function stays buffered); its URL in
+`RESPONSE_STREAM` mode with AuthType `NONE`, guarded by the same `x-origin-verify` secret the
+service checks; CloudFront behaviours for exactly `/api/agui` and `/api/me/agui`, before `/api/*`;
+reserved concurrency 5, no provisioned concurrency (`infra/modules/app/agui.tf`).
+
+**Measured on dev (not run yet).**
+
+| What | Value |
+|---|---|
+| First deploy: plan counts (add, change, forget), the guard's verdict | not run yet |
+| `POST /api/agui` on dev: time to the first event, to the first `STEP_STARTED`, to the end | not run yet |
+| CSP header on `/`, the viewer's on `/report-frame.html`, none on `/api/*` | not run yet |
+| Every address in the table above still answering after the cut-over | not run yet |
+| Browser tests on dev (sign in, ask, `?q=`, run a report, approve) | not run yet |
 
 **Security.** A CloudFront response headers policy with `script-src 'self'`, `object-src
 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, and `connect-src` limited to the site and

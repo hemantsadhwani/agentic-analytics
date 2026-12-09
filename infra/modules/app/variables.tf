@@ -14,11 +14,6 @@ variable "chat_lambda_zip" {
   type        = string
 }
 
-variable "site_dir" {
-  description = "Folder of the static site (infra/site)."
-  type        = string
-}
-
 variable "chat_model" {
   description = "Bedrock model for SQL, answers and the forecast tool pick (Converse API)."
   type        = string

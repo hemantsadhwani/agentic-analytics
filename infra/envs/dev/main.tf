@@ -1,6 +1,8 @@
 # The dev environment: the app module with dev settings, in Mumbai (ap-south-1). ADR-0023.
 #
-#   browser -> CloudFront ─┬─ /*      -> S3 (site; private, read through origin access control)
+#   browser -> CloudFront ─┬─ /*      -> S3 (site; private, read through origin access control;
+#                          │             strict CSP; /chat etc. served index.html: ADR-0031)
+#                          ├─ /api/agui, /api/me/agui -> Lambda function URL, streaming (aref-dev-agui)
 #                          └─ /api/*  -> API Gateway HTTP API (throttled) -> Lambda chat
 #                                          -> Bedrock (Gemma 3 12B, Titan embeddings; in-region)
 #                                          -> DynamoDB (daily budget)
@@ -46,7 +48,6 @@ module "app" {
   source          = "../../modules/app"
   name            = "aref-dev"
   chat_lambda_zip = abspath("${path.module}/../../build/chat_lambda.zip")
-  site_dir        = abspath("${path.module}/../../site")
   force_destroy   = true # dev is applied, checked and destroyed; destroy must not stop on objects
   api_enabled     = var.api_enabled
   auth_enabled    = var.auth_enabled
@@ -56,6 +57,7 @@ module "app" {
 
   pipeline_image_tag        = var.pipeline_image_tag
   service_image_tag         = var.service_image_tag # the agent service image (ADR-0029); "" = the zip
+  agui_origin_host          = var.agui_origin_host  # the AG-UI stream's URL host, from this stack's output (ADR-0031)
   pipeline_schedule_enabled = var.pipeline_schedule_enabled
   alarm_email               = var.alarm_email
   mcp_lambda_enabled        = var.mcp_lambda_enabled
