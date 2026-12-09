@@ -90,7 +90,7 @@ def test_the_metric_line_uses_the_users_words_and_the_governed_definition(aw: Pa
                     "detail": line["detail"], "source": "governed metric"}
     assert line["detail"].startswith("Sales amount of internet and reseller orders together")
     chosen = metric_line(link("margin last month", g, metric="gross_margin_pct"))
-    assert chosen is not None and chosen["words"] == "your choice"
+    assert chosen is not None and chosen["words"] == "margin (your choice)"
 
 
 def test_an_answer_carries_its_lines_in_question_order(aw: Path) -> None:

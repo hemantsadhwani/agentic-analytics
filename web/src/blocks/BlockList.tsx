@@ -1,6 +1,7 @@
 // The block registry: one component per block type in blocks.py; an unknown type gets a quiet
 // fallback. Blocks are drawn in the order the service sent them. A chart and the Table that
 // follows it are one figure: the table becomes the chart's "Show table" twin.
+import { NamesBlock } from "./components/NamesBlock";
 import { lazy, Suspense } from "react";
 import type { Band, Bars, Block, Choice, Line, Share, Table, Tile, Working } from "./model";
 import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, shareAlt, shareTwin, tileTwin } from "./alt";
@@ -86,7 +87,7 @@ function TileWithTwin({ block, twin }: { block: Tile; twin?: Table }) {
   );
 }
 
-const CHARTS = new Set(["bars", "line", "band", "tile"]);
+const CHARTS = new Set(["bars", "line", "band", "tile", "names"]);
 
 export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Table; onChoice?: (c: Choice) => void }) {
   switch (block.type) {
@@ -96,6 +97,8 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
       return <KpisBlock block={block} />;
     case "share":
       return <ShareBlock block={block} />;
+    case "names":
+      return <NamesBlock block={block} twin={twin} />;
     case "tile":
       return <TileWithTwin block={block} twin={twin} />;
     case "bars":

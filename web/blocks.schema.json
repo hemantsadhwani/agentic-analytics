@@ -455,6 +455,82 @@
       "title": "Line",
       "type": "object"
     },
+    "NameGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "NameGroup",
+      "type": "object"
+    },
+    "Names": {
+      "additionalProperties": false,
+      "description": "A list of names (a graph answer has no numbers), in groups when the rows carry a\nparent first: provinces under their country. Drawn as chips, never computed.",
+      "properties": {
+        "group_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group Label"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/NameGroup"
+          },
+          "minItems": 1,
+          "title": "Groups",
+          "type": "array"
+        },
+        "item_label": {
+          "title": "Item Label",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "const": "names",
+          "default": "names",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "item_label",
+        "groups"
+      ],
+      "title": "Names",
+      "type": "object"
+    },
     "Notice": {
       "additionalProperties": false,
       "description": "No answer: refused, unavailable, over budget. Said plainly, never dressed as an answer.",
@@ -1049,6 +1125,7 @@
             "bars": "#/$defs/Bars",
             "kpis": "#/$defs/Kpis",
             "line": "#/$defs/Line",
+            "names": "#/$defs/Names",
             "notice": "#/$defs/Notice",
             "question": "#/$defs/Question",
             "share": "#/$defs/Share",
@@ -1081,6 +1158,9 @@
           },
           {
             "$ref": "#/$defs/Share"
+          },
+          {
+            "$ref": "#/$defs/Names"
           },
           {
             "$ref": "#/$defs/Table"

@@ -142,6 +142,21 @@ class Share(_Block):
     basis: str = BASIS
 
 
+class NameGroup(_Block):
+    label: str | None = None
+    items: list[str]
+
+
+class Names(_Block):
+    """A list of names (a graph answer has no numbers), in groups when the rows carry a
+    parent first: provinces under their country. Drawn as chips, never computed."""
+    type: Literal["names"] = "names"
+    title: str
+    item_label: str
+    group_label: str | None = None
+    groups: list[NameGroup] = Field(min_length=1)
+
+
 class Table(_Block):
     """The rows as returned. Every chart has this twin."""
     type: Literal["table"] = "table"
@@ -215,8 +230,8 @@ class Notice(_Block):
 
 
 Block = Annotated[
-    Summary | Kpis | Tile | Bars | Line | Band | Share | Table | Sources | Working | Question
-    | Notice,
+    Summary | Kpis | Tile | Bars | Line | Band | Share | Names | Table | Sources | Working
+    | Question | Notice,
     Field(discriminator="type"),
 ]
 
@@ -373,6 +388,35 @@ def _compare_chart(body: dict[str, Any], columns: list[str], rows: list[list[Any
                  measure=measure, more=max(0, len(rows) - MAX_BARS))]
 
 
+def _names(columns: list[str], rows: list[list[Any]], truncated: bool) -> list[Any]:
+    """Text-only rows → ``Names``: one column is one list; two columns, the first repeating,
+    are groups (parent, name). Counts are code's (``Kpis``), and only for every row returned."""
+    if len(rows) < 2 or any(not isinstance(v, str) for r in rows for v in r if v is not None):
+        return []
+    from agentic_reporting.graph_chat import _plurals
+    columns = [c.split(".")[-1].capitalize() if "." in c else c for c in columns]   # "s.name"
+    if len(columns) == 1:
+        items = [str(r[0]) for r in rows if r[0] is not None]
+        return [Names(title=f"{human(columns[0])} ({len(items)})" if not truncated
+                      else human(columns[0]), item_label=human(columns[0]),
+                      groups=[NameGroup(items=items)])]
+    if len(columns) != 2:
+        return []
+    groups: dict[str, list[str]] = {}
+    for parent, name in rows:
+        groups.setdefault(str(parent), []).append(str(name))
+    if len(groups) == len(rows):
+        return []
+    out: list[Any] = []
+    if not truncated:
+        out.append(Kpis(items=[Kpi(label=_plurals(human(columns[1])), value=len(rows)),
+                               Kpi(label=_plurals(human(columns[0])), value=len(groups))]))
+    out.append(Names(title=f"{human(columns[1])} by {human(columns[0]).lower()}",
+                     item_label=human(columns[1]), group_label=human(columns[0]),
+                     groups=[NameGroup(label=k, items=v) for k, v in groups.items()]))
+    return out
+
+
 def _forecast_chart(body: dict[str, Any], columns: list[str], rows: list[list[Any]],
                     measure: str | None) -> list[Any] | None:
     """``get_forecast`` (p10, p50, p90 by period) for ONE series → ``Band``. ``forecast_vs_actual``
@@ -390,7 +434,8 @@ def _forecast_chart(body: dict[str, Any], columns: list[str], rows: list[list[An
         low, high = _col(rows, at["p10"]), _col(rows, at["p90"])
         if not any(_is_num(v) for v in low + high):
             return None                          # no interval: fall back to the generic rules
-        return [Band(title=f"Forecast: {sid}" if sid else "Forecast", x_label="period", x=x,
+        title = f"Forecast: {str(sid).replace('|', ' in ')}" if sid else "Forecast"   # "Bikes|Germany"
+        return [Band(title=title, x_label="period", x=x,
                      value=[_num_or_none(v) for v in _col(rows, at["p50"])],
                      low=[_num_or_none(v) for v in low], high=[_num_or_none(v) for v in high],
                      measure=measure, interval=FORECAST_INTERVAL)]
@@ -571,6 +616,8 @@ def _chart(body: dict[str, Any]) -> list[Any]:
         fc = _forecast_chart(body, columns, rows, measure)
         if fc is not None:
             return fc
+    if body.get("route") == "graph":
+        return _names(columns, rows, bool(body.get("rows_truncated")))
     kinds = _classify(columns, rows)
     nums, times = kinds["num"], kinds["time"]
     labels = kinds["label"]

@@ -185,11 +185,13 @@ def entity_line(m: Any, h: Hierarchy | None) -> dict[str, str]:
             "source": "knowledge graph"}
 
 
-def _own_words(question: str, phrase: str) -> str:
+def _own_words(question: str, phrase: str, label: str = "") -> str:
     """The user's own words behind a metric match: "sales", where the metric phrase that
-    matched was "total sales" (the linker drops "total"). A clarifying choice says so."""
+    matched was "total sales" (the linker drops "total"). A clarifying choice keeps the
+    user's word and says it was their choice: "margin (your choice)"."""
     if phrase == "chosen by the user":
-        return "your choice"
+        own = _own_words(question, label) if label else ""
+        return f"{own} (your choice)" if own and own != label else "your choice"
     want = set(tokens(phrase))
     words = [w for w in _WORD_RE.findall(question) if set(tokens(w)) & want]
     return " ".join(words).lower() or phrase
@@ -201,7 +203,8 @@ def metric_line(lr: Any) -> dict[str, str] | None:
     name = lr.metrics[0]
     d = lr.metric_definitions[name]
     hit = _MATCHED_RE.search(lr.evidence.get(f"metric:{name}", ""))
-    return {"words": _own_words(lr.question, hit.group(1)) if hit else "", "meaning": d["label"],
+    return {"words": _own_words(lr.question, hit.group(1), re.sub(r"\(.*?\)", "", d["label"]))
+            if hit else "", "meaning": d["label"],
             "detail": _first_sentence(d.get("description", "")), "source": "governed metric"}
 
 

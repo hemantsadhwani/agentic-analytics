@@ -131,6 +131,76 @@ def answer_text(columns: list[str], rows: list[list[Any]], truncated: bool) -> s
     return f"{lead}: {shown}" + (f", and {more} more." if more > 0 else ".")
 
 
+MAX_GROUPS = 12
+
+
+def _plurals(phrase: str) -> str:
+    """'state or province' → 'states or provinces'; 'sales territory country' → '... countries'."""
+    return " or ".join(" ".join([*p.split()[:-1], _plural(p.split()[-1])])
+                       for p in phrase.split(" or "))
+
+
+def entity_label(label: str) -> str:
+    """'state or province (of the customer or reseller)' → 'State or province'."""
+    plain = re.sub(r"\s*\(.*?\)", "", label).strip()
+    return plain[:1].upper() + plain[1:]
+
+
+def _column_entity(idx: Any, values: set[str]) -> str | None:
+    """The first entity column (config order) that holds every one of ``values``."""
+    if not values:
+        return None
+    return next((e.column for e in idx.entities if values <= set(idx.values.get(e.column, []))),
+                None)
+
+
+def tidy(columns: list[str], rows: list[list[Any]], idx: Any
+         ) -> tuple[list[str], list[list[Any]], str | None]:
+    """Code, not the model: name each column after the entity its values are ("s.name" →
+    "State or province"), and when the result is one column of names that each have exactly
+    one parent in the value index (foreign keys), put the parent first, so the page can group
+    them: 24 provinces under 3 countries. Returns (columns, rows, the sentence or None)."""
+    cols = list(columns)
+    ent: list[str | None] = []
+    for j in range(len(columns)):
+        texts = all(isinstance(r[j], str) for r in rows if r[j] is not None)
+        col = _column_entity(idx, {r[j] for r in rows if r[j] is not None}) if texts else None
+        ent.append(col)
+        if col:
+            cols[j] = entity_label(idx.label(col))
+    if len(columns) != 1 or not ent[0] or not rows:
+        return cols, rows, None
+    names = [str(r[0]) for r in rows]
+    best: tuple[int, int, str, dict[str, str]] | None = None
+    for order, e in enumerate(idx.entities):
+        pairs = idx.pairs.get((ent[0], e.column))
+        if not pairs:
+            continue
+        up: dict[str, set[str]] = {}
+        for x, y in pairs:
+            up.setdefault(x, set()).add(y)
+        if any(len(up.get(n, ())) != 1 for n in names):
+            continue
+        parent = {n: next(iter(up[n])) for n in names}
+        groups = len(set(parent.values()))
+        if 2 <= groups <= MAX_GROUPS and (best is None or (groups, -order) < (best[0], best[1])):
+            best = (groups, -order, e.column, parent)
+    if best is None:
+        return cols, rows, None
+    _, _, pcol, parent = best
+    plabel = entity_label(idx.label(pcol))
+    out = sorted(([parent[n], n] for n in names), key=lambda r: (r[0], r[1]))
+    child = idx.label(ent[0]).split(" (")[0]
+    by: dict[str, list[str]] = {}
+    for p, n in out:
+        by.setdefault(p, []).append(n)
+    parts = ([f"{p} ({', '.join(ns)})" for p, ns in by.items()] if len(names) <= LIST_SHOWN
+             else [f"{p} {len(ns)}" for p, ns in by.items()])
+    text = (f"{len(names)} {_plurals(child)} in {len(by)} "
+            f"{_plurals(idx.label(pcol).split(' (')[0])}: " + ", ".join(parts) + ".")
+    return [plabel, cols[0]], out, text
+
+
 def graph_answer(question: str, idx: Any, graph: Graph, db: str | Path | None = None) -> Any:
     """The answered ``ChatAnswer``, or a refused one (the caller then tries the documents)."""
     from agentic_reporting import text_to_cypher as t2c
@@ -163,9 +233,14 @@ def graph_answer(question: str, idx: Any, graph: Graph, db: str | Path | None = 
         matches = idx.match(question)
         h = safe_hierarchy(db, idx)
         with progress.stage("write_answer"):
-            text = answer_text(res.columns, res.rows, res.truncated)
+            columns, rows, grouped = tidy(res.columns, res.rows, idx)
+            text = grouped if grouped and not res.truncated else answer_text(
+                res.columns, res.rows, res.truncated)
+            if grouped:
+                notes.append(f"Grouped by code: each name's {columns[0].lower()} is read from the "
+                             "warehouse's keys, not from the model.")
         return ChatAnswer("answered", question, text,
-                          route="graph", cypher=res.cypher, columns=res.columns, rows=res.rows,
+                          route="graph", cypher=res.cypher, columns=columns, rows=rows,
                           truncated=res.truncated, assumptions=notes,
                           understood=[entity_line(m, h) for m in matches], answer_mode="template",
                           sql_repaired=w.repaired, repair_reasons=w.repair_reasons, model=w.model,

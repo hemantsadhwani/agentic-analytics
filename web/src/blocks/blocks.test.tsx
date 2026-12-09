@@ -106,11 +106,12 @@ describe("block components (real answer shapes)", () => {
   it("one-row compare tile: value, earlier, change and percent as sent, direction in words", async () => {
     const user = userEvent.setup();
     render(<BlockList blocks={canadaTile.blocks} />);
-    expect(screen.getByText("Canada")).toBeInTheDocument();
-    expect(screen.getByText("6,137,317.9")).toBeInTheDocument();
-    expect(screen.getByText("5,274,329.04")).toBeInTheDocument();
-    expect(screen.getByText("Up +862,988.86 (+16.4%)")).toBeInTheDocument();
-    expect(screen.getByText("Total sales (USD)")).toBeInTheDocument();
+    expect(screen.getByText(/^Canada/)).toBeInTheDocument();
+    expect(screen.getByText("$6,137,317.9")).toBeInTheDocument();      // every digit, under the short form
+    expect(screen.getByText("$5,274,329.04")).toBeInTheDocument();
+    expect(screen.getByText("Up +$862,988.86")).toBeInTheDocument();
+    expect(screen.getByText("+16.4%")).toBeInTheDocument();
+    expect(screen.getByText(/Total sales \(USD\)/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show table" }));
     expect(within(screen.getByRole("table")).getByText("SalesTerritoryCountry")).toBeInTheDocument();
   });

@@ -105,7 +105,11 @@ def test_a_graph_question_is_answered_from_the_graph(aw_idx) -> None:
     stub = StubGraph(["v"], [["Bayern"], ["Essonne"], ["England"]])
     a = graph_chat.graph_answer(Q, aw_idx, graph_chat.Graph(stub, _fake_writer()), AW)
     assert a.status == "answered" and a.route == "graph" and a.answer_mode == "template"
-    assert a.text == "3 found: Bayern, Essonne, England."
+    # code groups the names by their one parent (the value index's keys) and writes the text
+    assert a.text == ("3 states or provinces in 3 sales territory countries: France (Essonne), "
+                      "Germany (Bayern), United Kingdom (England).")
+    assert a.columns == ["Sales territory country", "State or province"]
+    assert a.rows == [["France", "Essonne"], ["Germany", "Bayern"], ["United Kingdom", "England"]]
     assert a.cypher == stub.queries[0] and ":AgenticKG" in a.cypher      # scoped, as run
     assert [(u["source"], u["meaning"]) for u in a.understood] == [("knowledge graph", "Europe")]
     assert a.assumptions[0].startswith("Answered from the knowledge graph (Amazon Neptune)")

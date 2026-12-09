@@ -8,6 +8,8 @@ export type {
   Kpis,
   Kpi,
   Share,
+  Names,
+  NameGroup,
   Bars,
   Line,
   Band,

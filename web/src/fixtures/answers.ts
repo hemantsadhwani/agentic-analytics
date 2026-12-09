@@ -271,7 +271,7 @@ export const forecastBand: AnswerState = {
     },
     {
       type: "band",
-      title: "Forecast: Bikes|Germany",
+      title: "Forecast: Bikes in Germany",
       x_label: "period",
       x: ["2014-02", "2014-03", "2014-04"],
       value: [412, 398, 431],

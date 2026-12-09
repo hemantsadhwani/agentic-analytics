@@ -380,7 +380,7 @@ def test_the_working_carries_the_graph_query():
     s = blocks_from_answer(body(route="graph", sql=None, cypher="MATCH (n) RETURN n.name",
                                 columns=["v"], rows=[["Bayern"], ["Berlin"]], metric=None))
     assert only(s, Working).queries == ["MATCH (n) RETURN n.name"]
-    assert kinds(s) == ["summary", "table", "working"]
+    assert kinds(s) == ["summary", "names", "table", "working"]      # names as chips, table twin
 
 
 def test_human_column_names():
@@ -573,3 +573,22 @@ def test_a_partial_last_period_is_not_compared_with_a_whole_one():
     assert only(s, Line).x == ["2012", "2013", "2014"]
     whole = blocks_from_answer(body(columns=["year", "sales"], rows=rows, data_as_of="2014-12-31"))
     assert next(i for i in only(whole, Kpis).items if i.label.startswith("Latest")).label == "Latest (2014)"
+
+
+def test_a_grouped_graph_answer_is_counts_then_names_by_parent() -> None:
+    s = blocks_from_answer({"status": "answered", "route": "graph", "text": "x",
+                            "columns": ["Sales territory country", "State or province"],
+                            "rows": [["France", "Essonne"], ["France", "Nord"], ["Germany", "Bayern"]]})
+    assert kinds(s) == ["summary", "kpis", "names", "table", "working"]
+    k = only(s, Kpis)
+    assert [(i.label, i.value) for i in k.items] == [("States or provinces", 3),
+                                                      ("Sales territory countries", 2)]
+    n = s.blocks[2]
+    assert [(g.label, g.items) for g in n.groups] == [("France", ["Essonne", "Nord"]),
+                                                       ("Germany", ["Bayern"])]
+
+
+def test_a_raw_cypher_alias_never_reaches_the_page() -> None:
+    s = blocks_from_answer({"status": "answered", "route": "graph", "text": "x",
+                            "columns": ["s.name"], "rows": [["A"], ["B"]]})
+    assert s.blocks[1].item_label == "Name"

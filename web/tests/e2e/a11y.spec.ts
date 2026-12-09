@@ -40,7 +40,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Internet sales in Canada · 2 turns" }).click();
       await page.getByLabel("Your question").fill("What were sales in Canada in 2013 vs 2012?");
       await page.getByRole("button", { name: "Ask" }).click();
-      await expect(page.getByText("Up +862,988.86 (+16.4%)")).toBeVisible();
+      await expect(page.getByText("Up +$862,988.86")).toBeVisible();
       expect(await seriousOrCritical(page)).toEqual([]);
     });
 

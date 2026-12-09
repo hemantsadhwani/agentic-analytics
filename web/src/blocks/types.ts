@@ -73,14 +73,24 @@ export type Title3 = string;
 export type Total = number;
 export type Type6 = "share";
 export type Values1 = number[];
+export type GroupLabel = string | null;
+/**
+ * @minItems 1
+ */
+export type Groups = [NameGroup, ...NameGroup[]];
+export type Items1 = string[];
+export type Label2 = string | null;
+export type ItemLabel = string;
+export type Title4 = string;
+export type Type7 = "names";
 export type Columns = string[];
 export type Rows = unknown[][];
 export type Truncated = boolean;
-export type Type7 = "table";
+export type Type8 = "table";
 export type Id = string;
-export type Title4 = string;
-export type Items1 = Source[];
-export type Type8 = "sources";
+export type Title5 = string;
+export type Items2 = Source[];
+export type Type9 = "sources";
 export type Assumptions = string[];
 export type NumbersChecked = number;
 export type Ok = boolean;
@@ -96,23 +106,35 @@ export type Tables = string[];
 export type Tool = {
   [k: string]: unknown | undefined;
 } | null;
-export type Type9 = "working";
+export type Type10 = "working";
 export type Detail = string;
 export type Meaning = string;
 export type Source1 = string;
 export type Words = string;
 export type Understood = UnderstoodLine[];
-export type Label2 = string;
+export type Label3 = string;
 export type Metric = string | null;
 export type Question1 = string | null;
 export type Choices = Choice[];
 export type Text1 = string;
-export type Type10 = "question";
+export type Type11 = "question";
 export type Kind = "refused" | "unavailable" | "limit" | "error";
 export type Text2 = string;
-export type Type11 = "notice";
+export type Type12 = "notice";
 export type Blocks = (
-  Summary | Kpis | Tile | Bars | Line | Band | Share | Table | Sources | Working | Question | Notice
+  | Summary
+  | Kpis
+  | Tile
+  | Bars
+  | Line
+  | Band
+  | Share
+  | Names
+  | Table
+  | Sources
+  | Working
+  | Question
+  | Notice
 )[];
 export type Question2 = string;
 export type Status = string;
@@ -267,6 +289,28 @@ export interface Share {
   values: Values1;
 }
 /**
+ * A list of names (a graph answer has no numbers), in groups when the rows carry a
+ * parent first: provinces under their country. Drawn as chips, never computed.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Names".
+ */
+export interface Names {
+  group_label?: GroupLabel;
+  groups: Groups;
+  item_label: ItemLabel;
+  title: Title4;
+  type: Type7;
+}
+/**
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "NameGroup".
+ */
+export interface NameGroup {
+  items: Items1;
+  label?: Label2;
+}
+/**
  * The rows as returned. Every chart has this twin.
  *
  * This interface was referenced by `AnswerState`'s JSON-Schema
@@ -276,7 +320,7 @@ export interface Table {
   columns: Columns;
   rows: Rows;
   truncated?: Truncated;
-  type: Type7;
+  type: Type8;
 }
 /**
  * The documents an answer cites.
@@ -285,8 +329,8 @@ export interface Table {
  * via the `definition` "Sources".
  */
 export interface Sources {
-  items: Items1;
-  type: Type8;
+  items: Items2;
+  type: Type9;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema
@@ -294,7 +338,7 @@ export interface Sources {
  */
 export interface Source {
   id: Id;
-  title: Title4;
+  title: Title5;
 }
 /**
  * Show the work: how the question was read, what ran, what the checker found.
@@ -313,7 +357,7 @@ export interface Working {
   route: Route;
   tables?: Tables;
   tool?: Tool;
-  type: Type9;
+  type: Type10;
   understood?: Understood;
 }
 /**
@@ -349,14 +393,14 @@ export interface UnderstoodLine {
 export interface Question {
   choices?: Choices;
   text: Text1;
-  type: Type10;
+  type: Type11;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Choice".
  */
 export interface Choice {
-  label: Label2;
+  label: Label3;
   metric?: Metric;
   question?: Question1;
 }
@@ -369,5 +413,5 @@ export interface Choice {
 export interface Notice {
   kind: Kind;
   text: Text2;
-  type: Type11;
+  type: Type12;
 }
