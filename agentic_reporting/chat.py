@@ -246,6 +246,16 @@ def _fmt(v: Any) -> str:
     return fmt(v) if is_number(v) else str(v)
 
 
+_PCT_LABEL_RE = re.compile(r"\(%|percent|% of", re.I)
+
+
+def _in_unit(label: str, v: Any) -> str:
+    """A metric value in its unit: a percent metric's 9.2 is written "9.2%" (the same rule the
+    page's tile uses), so the sentence and the tile never disagree."""
+    text = _fmt(v)
+    return f"{text}%" if is_number(v) and _PCT_LABEL_RE.search(label) else text
+
+
 _BARE_NUMBER_RE = re.compile(r"(?<![\w.,\-+])(\d{4,})(\.\d+)?(?!\w|[.,]\d)")
 
 
@@ -272,7 +282,7 @@ def template_answer(label: str, columns: list[str], row: list[Any]) -> str:
     nums = [(c, v) for c, v in zip(columns, row, strict=True) if is_number(v)]
     if not nums:
         return "No data matched." if not names else ", ".join(names) + "."
-    first = f"{label} {_fmt(nums[0][1])}"
+    first = f"{label} {_in_unit(label, nums[0][1])}"
     rest = [f"{c.replace('_', ' ')} {_fmt(v)}" for c, v in nums[1:]]
     lead = f"{', '.join(names)}: " if names else ""
     return lead + ", ".join([first, *rest]) + "."
@@ -603,8 +613,9 @@ def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
         v for f in filters for v in f["values"]]
     now, before = cell[name], cell[f"{name}_earlier"]
     (p, s) = ranges
-    part = (f"{label} {_fmt(now) if is_number(now) else 'no data'} from {p.start} to {p.end}; "
-            + (_fmt(before) if is_number(before) else "no data") + f" from {s.start} to {s.end}")
+    part = (f"{label} {_in_unit(label, now) if is_number(now) else 'no data'} from {p.start} "
+            f"to {p.end}; " + (_in_unit(label, before) if is_number(before) else "no data")
+            + f" from {s.start} to {s.end}")
     if cell.get("change_pts") is not None:
         part += f"; change {signed(_fmt(cell['change_pts']))} percentage points"
     elif cell.get("change") is not None:

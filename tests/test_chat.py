@@ -281,6 +281,13 @@ def test_template_answer() -> None:
         "Northwest: Internet sales (USD) 1,234.5."
 
 
+def test_percent_metric_sentence_carries_its_unit_and_still_checks() -> None:
+    """Prod showed "Gross margin (% of sales) 9.2" with no unit (9 Dec 2026)."""
+    text = template_answer("Gross margin (% of sales)", ["n", "m"], ["Road Bikes", 9.21])
+    assert text == "Road Bikes: Gross margin (% of sales) 9.21%."
+    assert check_section(text, {"m": 9.21}).ok
+
+
 def test_audit_log_is_hash_chained(aw: Path, tmp_path: Path) -> None:
     import hashlib
     log = tmp_path / "audit.jsonl"
