@@ -404,6 +404,18 @@
       "additionalProperties": false,
       "description": "A measure over time.",
       "properties": {
+        "data_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data To"
+        },
         "measure": {
           "anyOf": [
             {
@@ -415,6 +427,13 @@
           ],
           "default": null,
           "title": "Measure"
+        },
+        "partial_periods": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Partial Periods",
+          "type": "array"
         },
         "series": {
           "items": {

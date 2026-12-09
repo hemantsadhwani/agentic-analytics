@@ -288,6 +288,53 @@ def template_answer(label: str, columns: list[str], row: list[Any]) -> str:
     return lead + ", ".join([first, *rest]) + "."
 
 
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def series_answer(lr: LinkResult, result: QueryResult) -> str | None:
+    """One metric over time in one line, from the same rows and rules as the page's tiles:
+    "Total sales (USD) by month, 2013-01 to 2013-12: 49,926,384.5 in total; highest ... in
+    2013-01; lowest ...; latest full month 2013-10: ..., +36.5% on 2013-09. 2013-11 and 2013-12
+    are partial: the data stops on 2013-11-29." Partial periods are left out of highest, lowest
+    and latest, as the tiles leave them out. None when the rows are not one series."""
+    from agentic_reporting.blocks import _change, _sum, additive, partial_periods
+    if not lr.time_grain or not lr.metrics or len(result.rows) < 2:
+        return None
+    cols = result.columns
+    alias = lr.time_grain["alias"]
+    if alias not in cols:
+        return None
+    t = cols.index(alias)
+    rest = [i for i in range(len(cols)) if i != t]
+    if len(rest) != 1 or not all(is_number(r[rest[0]]) or r[rest[0]] is None
+                                 for r in result.rows):
+        return None
+    label = lr.metric_definitions[lr.metrics[0]]["label"]
+    unit = lr.time_grain["unit"]
+    points = [(str(r[t]), r[rest[0]]) for r in result.rows if is_number(r[rest[0]])]
+    if len(points) < 2:
+        return None
+    partial = partial_periods([x for x, _ in points], lr.data_as_of)
+    whole = [p for p in points if p[0] not in partial] or points
+    bits = []
+    if additive(cols[rest[0]], label):
+        bits.append(f"{_in_unit(label, _sum([v for _, v in points]))} in total")
+    hi, lo = max(whole, key=lambda p: p[1]), min(whole, key=lambda p: p[1])
+    bits += [f"highest {_in_unit(label, hi[1])} in {hi[0]}",
+             f"lowest {_in_unit(label, lo[1])} in {lo[0]}"]
+    if len(whole) >= 2:
+        (lx, lv), (px, pv) = whole[-1], whole[-2]
+        ch = None if _PCT_LABEL_RE.search(label) else _change(lv, pv)
+        bits.append(f"latest full {unit} {lx}: {_in_unit(label, lv)}"
+                    + (f", {signed(_fmt(ch))}% on {px}" if ch is not None else ""))
+    text = f"{label} by {unit}, {points[0][0]} to {points[-1][0]}: " + "; ".join(bits) + "."
+    if partial:
+        text += (f" {_and(partial)} {'is' if len(partial) == 1 else 'are'} partial: the data "
+                 f"stops on {lr.data_as_of}.")
+    return text
+
+
 def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None,
                  last: dict[str, date] | None = None, two: TwoRanges | None = None) -> list[str]:
     out = []
@@ -674,6 +721,10 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
             return
         problems, previous = chk.problems(), d.text
     with progress.stage("write_answer"):
+        one = series_answer(lr, result)
+        if one:
+            ans.text, ans.answer_mode = one, "template"
+            return
         lines = [template_answer(lr.metric_definitions[lr.metrics[0]]["label"], result.columns, r)
                  for r in result.rows[:10]]
         more = (f" (and {len(result.rows) - 10} more rows in the table)"

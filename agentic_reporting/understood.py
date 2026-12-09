@@ -193,8 +193,8 @@ def _own_words(question: str, phrase: str, label: str = "") -> str:
         own = _own_words(question, label) if label else ""
         return f"{own} (your choice)" if own and own != label else "your choice"
     want = set(tokens(phrase))
-    words = [w for w in _WORD_RE.findall(question) if set(tokens(w)) & want]
-    return " ".join(words).lower() or phrase
+    words = [w.lower() for w in _WORD_RE.findall(question) if set(tokens(w)) & want]
+    return " ".join(dict.fromkeys(words)) or phrase   # once each: "sales ... sales territory"
 
 
 def metric_line(lr: Any) -> dict[str, str] | None:

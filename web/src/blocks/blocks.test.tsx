@@ -83,6 +83,13 @@ describe("block components (real answer shapes)", () => {
     await screen.findAllByText(formatCompact(16351550.34), { selector: "text, tspan" }, { timeout: 4000 });
   });
 
+  it("a partial last period is named under the line, and its value is still drawn", async () => {
+    const line = byYear.blocks.find((b) => b.type === "line") as Block;
+    render(<BlockList blocks={[{ ...line, partial_periods: ["2014"], data_to: "2014-01-28" } as Block]} />);
+    await screen.findByText("Dashed: 2014 is partial, the data stops on 2014-01-28.", {}, { timeout: 4000 });
+    await screen.findAllByText(formatCompact(45694.72), { selector: "text, tspan" }, { timeout: 4000 });
+  });
+
   it("two-period compare: both series, the change per bar with a sign and an arrow, a legend", async () => {
     render(<BlockList blocks={compareFive.blocks} />);
     const alt = screen.getByRole("img").getAttribute("aria-label") ?? "";

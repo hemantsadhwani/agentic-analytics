@@ -297,3 +297,22 @@ def test_audit_log_is_hash_chained(aw: Path, tmp_path: Path) -> None:
     assert json.loads(lines[0])["prev"] == "0" * 64
     assert json.loads(lines[1])["prev"] == hashlib.sha256(lines[0].encode()).hexdigest()
     assert [json.loads(x)["status"] for x in lines] == ["answered", "clarify"]
+
+
+def test_series_answer_is_one_line_and_names_the_partial_months() -> None:
+    """Dev showed twelve 'YYYY-MM: Total sales (USD) n.' sentences in a row (9 Dec 2026)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.chat import series_answer
+    lr = SimpleNamespace(time_grain={"unit": "month", "alias": "month"}, metrics=["sales"],
+                         metric_definitions={"sales": {"label": "Total sales (USD)"}},
+                         data_as_of="2013-11-29")
+    rows = [["2013-09", 100.0], ["2013-10", 150.0], ["2013-11", 160.0], ["2013-12", 20.0]]
+    res = SimpleNamespace(columns=["month", "total_sales"], rows=rows)
+    assert series_answer(lr, res) == (
+        "Total sales (USD) by month, 2013-09 to 2013-12: 430 in total; highest 150 in 2013-10; "
+        "lowest 100 in 2013-09; latest full month 2013-10: 150, +50% on 2013-09. "
+        "2013-11 and 2013-12 are partial: the data stops on 2013-11-29.")
+    two = SimpleNamespace(columns=["month", "region", "total_sales"],
+                          rows=[["2013-09", "A", 1.0], ["2013-10", "A", 2.0]])
+    assert series_answer(lr, two) is None

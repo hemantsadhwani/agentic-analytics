@@ -98,6 +98,8 @@ class Line(_Block):
     x: list[str]
     series: list[Series] = Field(min_length=1)
     measure: str | None = None
+    partial_periods: list[str] = Field(default_factory=list)  # x values ending after the data
+    data_to: str | None = None                       # the data's last date, when any is partial
 
 
 class Band(_Block):
@@ -515,6 +517,12 @@ def period_end(label: str) -> str | None:
     return f"{year}-{int(month):02d}-{last:02d}"
 
 
+def partial_periods(x: list[str], as_of: str | None) -> list[str]:
+    """The periods that end after the data does: a month the data stops inside of is not a
+    month's sales, so the chart marks it instead of drawing it as a collapse."""
+    return [xi for xi in x if as_of and (period_end(xi) or "") > as_of]
+
+
 def kpis_for_series(x: list[str], values: list[Number | None], measure: str | None,
                     summable: bool, as_of: str | None = None) -> Kpis | None:
     """One measure over time: the total over the span (summable measures only), the latest
@@ -585,8 +593,9 @@ def _split(columns: list[str], rows: list[list[Any]], t: int, lab: int, i: int,
                     note=f"{share}% of the total" if share is not None else None)]
             out.append(ks)
     if len(names) <= MAX_SERIES and len(times) >= 3:
+        part = partial_periods(times, as_of)
         out.append(Line(title=f"{name} by {tname} and {cat}", x_label=tname, x=times,
-                        measure=measure,
+                        measure=measure, partial_periods=part, data_to=as_of if part else None,
                         series=[Series(name=k, values=[_num_or_none(cell.get((k, x)))
                                                        for x in times]) for k in names]))
     elif len(names) <= MAX_BARS and len(times) <= MAX_SERIES:
@@ -649,9 +658,12 @@ def _chart(body: dict[str, Any]) -> list[Any]:
                                  body.get("data_as_of"))
             if ks:
                 head.append(ks)
+        xs = [_text(r[t]) for r in rows]
+        part = partial_periods(xs, body.get("data_as_of"))
         return head + [Line(title=f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
                      if single else f"By {human(columns[t])}",
-                     x_label=human(columns[t]), x=[_text(r[t]) for r in rows], measure=measure,
+                     x_label=human(columns[t]), x=xs, measure=measure, partial_periods=part,
+                     data_to=body.get("data_as_of") if part else None,
                      series=[Series(name=(measure or human(columns[i])) if single
                                     else human(columns[i]),
                                     values=[_num_or_none(v) for v in _col(rows, i)])

@@ -46,7 +46,9 @@ export type Name = string;
 export type Values = (number | null)[];
 export type Title = string;
 export type Type3 = "bars";
+export type DataTo = string | null;
 export type Measure3 = string | null;
+export type PartialPeriods = string[];
 /**
  * @minItems 1
  */
@@ -247,7 +249,9 @@ export interface Series1 {
  * via the `definition` "Line".
  */
 export interface Line {
+  data_to?: DataTo;
   measure?: Measure3;
+  partial_periods?: PartialPeriods;
   series: Series2;
   title: Title1;
   type: Type4;

@@ -570,9 +570,12 @@ def test_a_partial_last_period_is_not_compared_with_a_whole_one():
     latest = next(i for i in k.items if i.label.startswith("Latest"))
     assert (latest.label, latest.value, latest.change_pct) == ("Latest full period (2013)", 120, 20.0)
     assert latest.note == "vs 2012; 2014 partial (data to 2014-01-28)"
-    assert only(s, Line).x == ["2012", "2013", "2014"]
+    line = only(s, Line)
+    assert line.x == ["2012", "2013", "2014"]
+    assert (line.partial_periods, line.data_to) == (["2014"], "2014-01-28")
     whole = blocks_from_answer(body(columns=["year", "sales"], rows=rows, data_as_of="2014-12-31"))
     assert next(i for i in only(whole, Kpis).items if i.label.startswith("Latest")).label == "Latest (2014)"
+    assert (only(whole, Line).partial_periods, only(whole, Line).data_to) == ([], None)
 
 
 def test_a_grouped_graph_answer_is_counts_then_names_by_parent() -> None:

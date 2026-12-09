@@ -136,3 +136,10 @@ def test_time_rules_are_said_in_plain_words() -> None:
         "the calendar month before the one holding the last date in the data")
     assert _rule("the anchor day") == "the last date in the data"
     assert _rule("whole calendar year(s)") == "whole calendar year(s)"
+
+
+def test_own_words_name_each_word_once() -> None:
+    """Dev showed "sales sales" for "sales of Mountain-200 by sales territory country" (9 Dec)."""
+    from agentic_reporting.understood import _own_words
+    q = "What were sales of Mountain-200 by sales territory country in 2013?"
+    assert _own_words(q, "total sales") == "sales"
