@@ -41,6 +41,12 @@ Rules (documented, tested; a phrase not listed is left to the SQL writer with th
    so the second is always the earlier one. No change is computed: the two periods may differ
    in length. "2012 and 2013" stays one range of whole years.
 
+**A time grouping** (``time_grain``): "by|per|each|every year|quarter|month|week|day", or
+"yearly|annual|quarterly|monthly|weekly|daily" (not after "average") → one row per calendar
+period, with a fixed SQLite expression over the metric's time column
+(``GRAIN_SQL``); the SQL is checked to contain it. It is not a date range: "sales by month in
+2013" is the range 2013 AND the grain month.
+
 Moving a range back: the same day of the month, clamped to the month's end (29 Feb → 28 Feb);
 an end date on the last day of its month stays on the last day ("February" → "January" ends
 on the 31st). With no period named ("sales vs last year"), the first period is the anchor's
@@ -234,6 +240,54 @@ def resolve(question: str, anchor: date) -> TimeRange | None:
         return _range(date(years[0], 1, 1), date(years[-1], 12, 31), phrase,
                       "whole calendar year(s)")
     return None
+
+
+# --- a time grouping: "by year", "per month" ------------------------------------------------
+# "Sales by category by year" asks for one row per category AND year. Left to the SQL writer,
+# the "by year" was dropped (dev, 9 Dec 2026): a year is a time word, so linking counted it
+# as understood, but nothing told the writer to group by it. The grouping is now decided here,
+# in code, and the SQL is checked to contain the expression (sql_writer.missing_requirements).
+# Two forms count: "by|per|each|every [calendar] year|quarter|month|week|day", and the
+# adjective: "monthly sales", "yearly orders", "annual profit". The adjective does not count
+# after "average|avg|mean|typical" ("average monthly sales" is one number, not a list) or
+# before "change|growth|average" (a governed month-on-month metric names its own period).
+GRAIN_RE = re.compile(
+    r"\b(?:by|per|each|every|for\s+each)\s+(?:calendar\s+)?(year|quarter|month|week|day)s?\b"
+    r"|(?<!average\s)(?<!avg\s)(?<!mean\s)(?<!typical\s)"
+    r"\b(yearly|annual|quarterly|monthly|weekly|daily)\b(?!\s+(?:change|growth|average))")
+_ADJECTIVE = {"yearly": "year", "annual": "year", "quarterly": "quarter", "monthly": "month",
+              "weekly": "week", "daily": "day"}
+# The SQLite expression per grain; ``{col}`` is the metric's time column ('YYYY-MM-DD' text).
+# Each one gives text that sorts in time order: "2013", "2013-Q3", "2013-07", "2013-W27".
+GRAIN_SQL = {
+    "year": "substr({col}, 1, 4)",
+    "quarter": "substr({col}, 1, 4) || '-Q' || ((CAST(substr({col}, 6, 2) AS INTEGER) + 2) / 3)",
+    "month": "substr({col}, 1, 7)",
+    "week": "strftime('%Y-W%W', {col})",
+    "day": "substr({col}, 1, 10)",
+}
+
+
+@dataclass
+class TimeGrain:
+    """One row per calendar period: "by year" → ``substr(<time column>, 1, 4) AS year``."""
+    unit: Literal["year", "quarter", "month", "week", "day"]
+    phrase: str                 # the words of the question it came from
+
+    def expression(self, column: str) -> str:
+        return GRAIN_SQL[self.unit].format(col=column)
+
+    def to_dict(self, column: str) -> dict[str, Any]:
+        return {"unit": self.unit, "phrase": self.phrase, "column": column,
+                "expression": self.expression(column), "alias": self.unit}
+
+
+def time_grain(question: str) -> TimeGrain | None:
+    """The calendar period to group by, or None. No model."""
+    m = GRAIN_RE.search(" ".join(question.lower().split()))
+    if not m:
+        return None
+    return TimeGrain(m.group(1) or _ADJECTIVE[m.group(2)], m.group(0))  # type: ignore[arg-type]
 
 
 # --- two periods in one question ------------------------------------------------------------

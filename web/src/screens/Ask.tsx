@@ -91,7 +91,7 @@ export function Ask() {
   return (
     <>
       <section id="ask" className="relative overflow-hidden px-6 pt-14 pb-8 text-center">
-        <div className="mx-auto flex max-w-4xl flex-col items-center">
+        <div className="mx-auto flex max-w-6xl flex-col items-center">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-[13px] font-medium text-ink2 shadow-sm">
             <span aria-hidden className="size-2 rounded-full bg-good" />
             Live demo on AWS in Mumbai · public sample data
@@ -157,7 +157,7 @@ export function Ask() {
             </p>
           </div>
 
-          <div className="mt-6 w-full max-w-3xl">
+          <div className="mt-6 w-full">
             <AnswerView run={run} question={asked} onChoice={onChoice} />
           </div>
 

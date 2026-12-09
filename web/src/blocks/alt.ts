@@ -1,20 +1,19 @@
 // Text alternatives and table twins for chart blocks. Both only re-arrange values the block
 // carries; nothing is summed, compared or rounded.
-import type { Band, Bars, Line, Tile } from "./model";
+import type { Band, Bars, Line, Share, Tile } from "./model";
 import { formatNumber as f, formatPct } from "./format";
 import type { Twin } from "./components/ChartFrame";
 
 const v = (x: number | null | undefined) => (x === null || x === undefined ? "no value" : f(x));
 
 export function barsAlt(b: Bars): string {
-  const [s0, s1] = b.series;
   const items = b.labels.map((label, i) => {
     const pct = b.change_pct?.[i];
-    if (s1) {
-      return `${label}: ${s0.name} ${v(s0.values[i])}, ${s1.name} ${v(s1.values[i])}` +
+    if (b.series.length > 1) {
+      return `${label}: ` + b.series.map((s) => `${s.name} ${v(s.values[i])}`).join(", ") +
         (pct !== null && pct !== undefined ? `, change ${formatPct(pct)}` : "");
     }
-    return `${label}: ${v(s0.values[i])}`;
+    return `${label}: ${v(b.series[0]?.values[i])}`;
   });
   const more = b.more ? ` ${f(b.more)} more rows are in the table.` : "";
   return `${b.title}. Bar chart, bars in the order sent. ${items.join("; ")}.${more}`;
@@ -60,4 +59,13 @@ export function tileTwin(b: Tile): Twin {
   add("change", b.change);
   add("change %", b.change_pct);
   return { columns: ["", ...cols], rows: [[b.label, ...row]] };
+}
+
+export function shareAlt(b: Share): string {
+  const items = b.labels.map((l, i) => `${l} ${b.pct[i]}% (${v(b.values[i])})`);
+  return `${b.title}. Ring chart, total ${f(b.total)}. ${items.join("; ")}.`;
+}
+
+export function shareTwin(b: Share): Twin {
+  return { columns: ["item", b.measure ?? "value", "share %"], rows: b.labels.map((l, i) => [l, b.values[i] ?? null, b.pct[i] ?? null]) };
 }

@@ -2,11 +2,12 @@
 // fallback. Blocks are drawn in the order the service sent them. A chart and the Table that
 // follows it are one figure: the table becomes the chart's "Show table" twin.
 import { lazy, Suspense } from "react";
-import type { Band, Bars, Block, Choice, Line, Table, Tile, Working } from "./model";
-import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, tileTwin } from "./alt";
+import type { Band, Bars, Block, Choice, Line, Share, Table, Tile, Working } from "./model";
+import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, shareAlt, shareTwin, tileTwin } from "./alt";
 import { ChartFrame, type Twin } from "./components/ChartFrame";
 import { TwinToggle } from "./components/TwinToggle";
 import { formatNumber } from "./format";
+import { KpisBlock } from "./components/KpisBlock";
 import { NoticeBlock } from "./components/NoticeBlock";
 import { QuestionBlock } from "./components/QuestionBlock";
 import { SourcesBlock } from "./components/SourcesBlock";
@@ -20,6 +21,7 @@ import { WorkingBlock } from "./components/WorkingBlock";
 const BarsChart = lazy(() => import("./components/charts").then((m) => ({ default: m.BarsChart })));
 const LineChartView = lazy(() => import("./components/charts").then((m) => ({ default: m.LineChartView })));
 const BandChart = lazy(() => import("./components/charts").then((m) => ({ default: m.BandChart })));
+const ShareChart = lazy(() => import("./components/charts").then((m) => ({ default: m.ShareChart })));
 
 const Drawing = () => <p className="py-6 text-center text-sm text-muted-foreground">Drawing the chart…</p>;
 
@@ -64,6 +66,16 @@ export function BandBlock({ block, twin }: { block: Band; twin?: Table }) {
   );
 }
 
+export function ShareBlock({ block }: { block: Share }) {
+  return (
+    <ChartFrame title={block.title} measure={block.basis} alt={shareAlt(block)} twin={shareTwin(block)}>
+      <Suspense fallback={<Drawing />}>
+        <ShareChart block={block} />
+      </Suspense>
+    </ChartFrame>
+  );
+}
+
 function TileWithTwin({ block, twin }: { block: Tile; twin?: Table }) {
   const t = fromTable(twin) ?? tileTwin(block);
   return (
@@ -80,6 +92,10 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
   switch (block.type) {
     case "summary":
       return <SummaryBlock block={block} />;
+    case "kpis":
+      return <KpisBlock block={block} />;
+    case "share":
+      return <ShareBlock block={block} />;
     case "tile":
       return <TileWithTwin block={block} twin={twin} />;
     case "bars":
@@ -120,11 +136,27 @@ export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c
         used.add(j);
       }
     }
-    items.push(
-      <div key={i} data-block={typeof b?.type === "string" ? b.type : "unknown"}>
-        <BlockView block={b} twin={twin} onChoice={onChoice} />
-      </div>,
-    );
+    // a chart and its share ring sit side by side on a wide screen
+    const shareAt = b?.type === "bars" || b?.type === "line" ? blocks.findIndex((x, k) => k > i && x?.type === "share" && !used.has(k)) : -1;
+    if (shareAt >= 0) {
+      used.add(shareAt);
+      items.push(
+        <div key={i} className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div data-block={b.type}>
+            <BlockView block={b} twin={twin} onChoice={onChoice} />
+          </div>
+          <div data-block="share">
+            <BlockView block={blocks[shareAt] as Share} />
+          </div>
+        </div>,
+      );
+    } else {
+      items.push(
+        <div key={i} data-block={typeof b?.type === "string" ? b.type : "unknown"}>
+          <BlockView block={b} twin={twin} onChoice={onChoice} />
+        </div>,
+      );
+    }
     if (i === 0 && understood.length) items.push(<UnderstoodBox key="understood" lines={understood} />);
   });
   return <div className="space-y-4">{items}</div>;

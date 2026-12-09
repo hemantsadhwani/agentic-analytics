@@ -80,7 +80,7 @@ build output replaces the files in `infra/site/`.
 | `/privacy.html` | Static page (Google sign-in consent links to it) | Kept as a static file, unchanged |
 | `/config.json` | Sign-in settings per environment | Kept, same keys |
 | Sign-in return address | Site root | Site root; Cognito's settings do not change |
-| `/api/health`, `/api/ask`, `/api/ask/stream` | Open chat | Kept, same contract |
+| `/api/health`, `/api/ask` | Open chat | Kept, same contract (`/api/ask/stream` is a service route only: API Gateway never routed it, so it was never a public address; the first AWS run, 9 Dec 2026, showed it) |
 | `/api/me/ask`, `/api/me/threads`, `/api/me/threads/{thread}`, `/api/me/memory` | Signed-in chat | Kept, same contract |
 | `/api/reports`, `/api/reports/run`, `/api/reports/{thread}`, `/api/reports/{thread}/decision` | Reports and the approval gate | Kept, same contract |
 
@@ -118,14 +118,31 @@ who wrote its words (8 Dec 2026): `written_by` is `model`, `code` (a template ov
 sentence is never labelled failed (`model_text_rejected` says it replaced one, and
 `working.check.used` is false). Each block is a
 Pydantic model in the service and a generated TypeScript type in the page. Every number in a
-block is a query value, the same rule as `render_html.py`. The page renders text as text;
-no block carries HTML.
+block is a query value, the same rule as `render_html.py`, except `kpis` and `share` (9 Dec
+2026, below). The page renders text as text; no block carries HTML.
 
 **Chart rules (in the service, deterministic).** One number: `tile`. One category column and
 one measure: `bars`. One category and two periods: `bars` with both periods and the change.
 A date column and a measure: `line`. A forecast with low and high: `band`. Anything else:
 `table` only. Example: "Bikes sales this year against last year, by subcategory" gives a total
 `tile`, `bars` by subcategory with the change, a two-line checked summary, and the `table`.
+
+**Headline figures and shares (9 Dec 2026).** The first deployed console showed one plain chart
+in a narrow column: correct, but it did not read like an analyst's answer. So the service now
+adds two blocks around the chart, both Python arithmetic on the returned rows, never the model,
+and each labelled "Computed by code from the rows below":
+* `kpis`: up to four tiles. Items: total, top and smallest with their share. A series: total,
+  latest period with its change on the one before, peak. A split: total, latest period, top item.
+* `share`: each item's part of the total (a ring), the smallest folded into "Other" past six.
+
+Both are built only for additive measures (sales, units, counts; never a ratio, a rate, an
+average, a price or a percentage) and only when every row was returned (`rows_truncated` false).
+One label and one time column (e.g. sales by category by year) is now a `line` per item (3+
+periods) or grouped `bars` (up to six periods), plus `kpis` and `share`; before, it was the table
+alone. Bars of one measure are drawn largest first. On the page, charts, axes and tiles use a
+short form (102.3M, display rounding only); the tooltip and "Show table" keep every digit. The
+six series colours are a fixed order checked by the dataviz palette validator in light and dark.
+A period that ends after the data does (`data_as_of`) is partial: the "latest" tile skips it, compares the last two whole periods and names the partial one (2014 holds only January). `tests/test_blocks.py` recomputes every `kpis` total and `share` percentage.
 
 **AG-UI events used.** `RUN_STARTED`; `STEP_STARTED` and `STEP_FINISHED` for route, retrieve,
 query, check; `STATE_SNAPSHOT` carrying the blocks, sent only after the checker passes;

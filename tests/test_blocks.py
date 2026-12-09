@@ -26,13 +26,16 @@ from typing import Any
 import pytest
 
 from agentic_reporting.blocks import (
+    BASIS,
     MAX_BARS,
     AnswerState,
     Band,
     Bars,
+    Kpis,
     Line,
     Notice,
     Question,
+    Share,
     Sources,
     Summary,
     Table,
@@ -125,15 +128,48 @@ FORECAST = body(route="forecast", sql=None, metric=None, time_range=None, column
 
 def test_one_category_and_one_measure_is_bars_with_the_table_twin():
     s = blocks_from_answer(BY_CATEGORY)
-    assert kinds(s) == ["summary", "bars", "table", "working"]
+    assert kinds(s) == ["summary", "kpis", "bars", "share", "table", "working"]
     bars = only(s, Bars)
-    assert bars.labels == ["Accessories", "Bikes", "Clothing"]            # the order returned
-    assert bars.series[0].values == [668241.53, 15359502.36, 323806.45]
+    assert bars.labels == ["Bikes", "Accessories", "Clothing"]            # largest first
+    assert bars.series[0].values == [15359502.36, 668241.53, 323806.45]
     assert bars.title == "Internet sales (USD) by Product Category" and bars.category == "Product Category"
     assert bars.measure == "Internet sales (USD)" and bars.more == 0 and bars.change_pct is None
     t = only(s, Table)
     assert t.columns == BY_CATEGORY["columns"] and t.rows == BY_CATEGORY["rows"] and not t.truncated
     assert only(s, Summary).checked is True
+    k = only(s, Kpis)
+    assert [(i.label, i.value) for i in k.items] == [
+        ("Total", 16351550.34), ("Top: Bikes", 15359502.36), ("Smallest: Clothing", 323806.45)]
+    assert k.items[1].note == "93.9% of the total" and k.basis == BASIS
+    sh = only(s, Share)
+    assert sh.labels == ["Bikes", "Accessories", "Clothing"] and sh.total == 16351550.34
+    assert sh.pct == [93.9, 4.1, 2.0]
+
+
+def test_ratios_get_no_total_and_no_share():
+    s = blocks_from_answer(body(columns=["EnglishProductCategoryName", "gross_margin_pct"],
+                                rows=[["Bikes", 40.1], ["Components", 12.3]],
+                                metric={"name": "gross_margin_pct", "label": "Gross margin (% of sales)"}))
+    assert kinds(s) == ["summary", "bars", "table", "working"]
+
+
+def test_a_label_and_a_time_is_split_by_period():
+    rows = [[c, str(y), v * (y - 2009)] for c, v in [("Bikes", 100), ("Clothing", 10)]
+            for y in (2010, 2011, 2012)]
+    s = blocks_from_answer(body(columns=["EnglishProductCategoryName", "CalendarYear", "sales"],
+                                rows=rows))
+    assert kinds(s) == ["summary", "kpis", "line", "share", "table", "working"]
+    line = only(s, Line)
+    assert line.x == ["2010", "2011", "2012"] and [x.name for x in line.series] == ["Bikes", "Clothing"]
+    assert line.series[0].values == [100, 200, 300]
+    k = only(s, Kpis)
+    assert [(i.label, i.value) for i in k.items] == [
+        ("Total", 660), ("Latest (2012)", 330), ("Top product category", "Bikes")]
+    assert k.items[1].change_pct == 50.0
+    two = blocks_from_answer(body(columns=["region", "year", "sales"],
+                                  rows=[["A", "2012", 1], ["B", "2013", 2]]))
+    assert kinds(two) == ["summary", "kpis", "bars", "share", "table", "working"]
+    assert [x.name for x in only(two, Bars).series] == ["2012", "2013"]
 
 
 # --- who wrote the summary, and the check on the words shown (8 Dec 2026) ---------------------
@@ -182,13 +218,15 @@ def test_more_than_twelve_bars_leaves_the_rest_to_the_table():
     rows = [[f"P{i:02d}", float(i)] for i in range(20)]
     s = blocks_from_answer(body(columns=["EnglishProductName", "sales"], rows=rows, rows_truncated=True))
     bars = only(s, Bars)
-    assert bars.labels == [r[0] for r in rows[:MAX_BARS]] and bars.more == 20 - MAX_BARS
+    assert bars.labels == [f"P{i:02d}" for i in range(19, 19 - MAX_BARS, -1)]
+    assert bars.more == 20 - MAX_BARS
+    assert "kpis" not in kinds(s) and "share" not in kinds(s)        # not every row: no total
     assert only(s, Table).rows == rows and only(s, Table).truncated is True
 
 
 def test_a_time_column_is_a_line():
     s = blocks_from_answer(BY_YEAR)
-    assert kinds(s) == ["summary", "line", "table", "working"]
+    assert kinds(s) == ["summary", "kpis", "line", "table", "working"]
     line = only(s, Line)
     assert line.x == ["2010", "2011", "2012", "2013", "2014"] and line.x_label == "year"
     assert line.series[0].values == [r[1] for r in BY_YEAR["rows"]]
@@ -200,7 +238,7 @@ def test_time_like_by_value_too():
                                 rows=[["2013-01", 1.5], ["2013-02", 2.5], ["2013-Q3", 3.5]]))
     assert only(s, Line).x == ["2013-01", "2013-02", "2013-Q3"]
     s = blocks_from_answer(body(columns=["d", "sales"], rows=[["2013-01-01", 1], ["2013-01-02", 2]]))
-    assert kinds(s)[1] == "line"
+    assert "line" in kinds(s)
 
 
 def test_one_row_one_number_is_a_tile():
@@ -292,8 +330,7 @@ def test_anything_else_is_the_table_alone():
     two_labels = body(columns=["driver", "contribution_units", "direction"],
                       rows=[["recent_level", 593, "up"], ["seasonality", -38, "down"]])
     two_measures = body(columns=["region", "sales", "orders"], rows=[["A", 1.5, 2], ["B", 3.5, 4]])
-    label_and_time = body(columns=["region", "year", "sales"], rows=[["A", "2012", 1], ["B", "2013", 2]])
-    for b in (two_labels, two_measures, label_and_time):
+    for b in (two_labels, two_measures):
         assert kinds(blocks_from_answer(b)) == ["summary", "table", "working"], b["columns"]
 
 
@@ -368,16 +405,36 @@ def numbers(x: Any, skip: frozenset[str] = frozenset()) -> list[float]:
 
 
 # ``version`` is the contract's version; ``more`` counts rows left to the table. Neither is a
-# measure. Every other number in a block must be a number the body already carried.
+# measure. Every other number in a block must be a number the body already carried, except
+# in ``Kpis`` and ``Share``: code's arithmetic on the rows, checked below by recomputing it.
 NOT_DATA = frozenset({"version", "more"})
+DERIVED = {"kpis", "share"}
+
+
+def assert_derived(state: AnswerState) -> None:
+    """``Share``: the values sum to the total and each percentage is value / total. ``Kpis``:
+    a "Total" is the sum of the chart's values (or the share's total)."""
+    share = next((b for b in state.blocks if isinstance(b, Share)), None)
+    if share:
+        assert abs(sum(share.values) - share.total) < 0.01
+        for v, pc in zip(share.values, share.pct, strict=True):
+            assert abs(v / share.total * 100 - pc) <= 0.05
+    for k in (b for b in state.blocks if isinstance(b, Kpis)):
+        for item in k.items:
+            if item.label == "Total":
+                chart = next(b for b in state.blocks if isinstance(b, Bars | Line))
+                sums = sum(v for s in chart.series for v in s.values if v is not None)
+                assert abs(item.value - (share.total if share else sums)) < 0.01
 
 
 def assert_copied(b: dict[str, Any]) -> AnswerState:
     state = blocks_from_answer(b)
     AnswerState.model_validate(json.loads(state.model_dump_json()))
     have = numbers(b)
-    invented = [n for n in numbers(state.model_dump(), NOT_DATA) if not any(n == h for h in have)]
+    shown = [x for x in state.model_dump()["blocks"] if x["type"] not in DERIVED]
+    invented = [n for n in numbers(shown, NOT_DATA) if not any(n == h for h in have)]
     assert not invented, (b["question"], invented)
+    assert_derived(state)
     return state
 
 
@@ -495,3 +552,24 @@ def test_a_sql_answer_code_wrote_after_the_model_failed_is_not_marked_failed(aw)
     assert b["answer_mode"] == "template" and FABRICATED not in summ.text
     assert (summ.written_by, summ.checked, summ.model_text_rejected) == ("code", None, True)
     assert only(s, Working).check.ok is False             # the sentence that was not used
+
+
+def test_period_end():
+    from agentic_reporting.blocks import period_end
+    assert period_end("2013") == "2013-12-31" and period_end("2012-02") == "2012-02-29"
+    assert period_end("2013-Q3") == "2013-09-30" and period_end("2013-05-17") == "2013-05-17"
+    assert period_end("Bikes") is None
+
+
+def test_a_partial_last_period_is_not_compared_with_a_whole_one():
+    """Data to 2014-01-28: 2014 holds one month, so the tile compares 2013 with 2012 and names
+    2014 as partial; the line still draws every period returned."""
+    rows = [["2012", 100], ["2013", 120], ["2014", 5]]
+    s = blocks_from_answer(body(columns=["year", "sales"], rows=rows, data_as_of="2014-01-28"))
+    k = only(s, Kpis)
+    latest = next(i for i in k.items if i.label.startswith("Latest"))
+    assert (latest.label, latest.value, latest.change_pct) == ("Latest full period (2013)", 120, 20.0)
+    assert latest.note == "vs 2012; 2014 partial (data to 2014-01-28)"
+    assert only(s, Line).x == ["2012", "2013", "2014"]
+    whole = blocks_from_answer(body(columns=["year", "sales"], rows=rows, data_as_of="2014-12-31"))
+    assert next(i for i in only(whole, Kpis).items if i.label.startswith("Latest")).label == "Latest (2014)"

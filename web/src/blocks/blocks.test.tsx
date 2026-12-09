@@ -4,16 +4,20 @@ import { describe, expect, it, vi } from "vitest";
 import { ALL, byCategory, byYear, canadaTile, clarify, compareFive, documents, forecastBand, refusedForecast } from "@/fixtures/answers";
 import { BlockList, BlockView } from "./BlockList";
 import type { AnswerState, Block } from "./model";
-import { formatNumber } from "./format";
+import { formatCompact, formatNumber } from "./format";
 
 const block = <T extends Block["type"]>(s: AnswerState, type: T) => s.blocks.find((b) => b.type === type) as Extract<Block, { type: T }>;
 
-/** Every run of digits a container shows: text, aria-labels and SVG text alike. */
+/** Every run of digits a container shows: text, aria-labels and SVG text alike. The value
+ *  axis's tick marks (0, 5M, 10M) are a scale, not a claim about the data, so they are left out. */
 function shownNumbers(el: HTMLElement): string[] {
   // text node by text node: adjacent table cells must not run together ("6,137,317.9" + "5,274,329.04")
   const texts: string[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n.nodeValue ?? "");
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement?.closest("[data-scale]")) continue;
+    texts.push(n.nodeValue ?? "");
+  }
   el.querySelectorAll("[aria-label]").forEach((n) => texts.push(n.getAttribute("aria-label") ?? ""));
   const out: string[] = [];
   for (const t of texts) for (const m of t.matchAll(/\d[\d,]*(?:\.\d+)?/g)) out.push(m[0].replace(/,/g, ""));
@@ -24,7 +28,11 @@ function shownNumbers(el: HTMLElement): string[] {
 function carriedNumbers(state: AnswerState): Set<string> {
   const set = new Set<string>();
   const walk = (v: unknown) => {
-    if (typeof v === "number") set.add(String(Math.abs(v)));
+    if (typeof v === "number") {
+      set.add(String(Math.abs(v)));
+      // its short display form (15.4M) is the same number, rounded for display
+      for (const m of formatCompact(Math.abs(v)).matchAll(/\d[\d,]*(?:\.\d+)?/g)) set.add(m[0].replace(/,/g, ""));
+    }
     else if (typeof v === "string") for (const m of v.matchAll(/\d+(?:\.\d+)?/g)) set.add(m[0]);
     else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") Object.values(v).forEach(walk);
@@ -63,7 +71,7 @@ describe("block components (real answer shapes)", () => {
 
   it("bars draw with Recharts and label each bar with its value (lazy chunk)", async () => {
     const { container } = render(<BlockList blocks={byCategory.blocks} />);
-    await screen.findAllByText("15,359,502.36", { selector: "text, tspan" }, { timeout: 4000 });
+    await screen.findAllByText(formatCompact(15359502.36), { selector: "text, tspan" }, { timeout: 4000 });
     expect(container.querySelectorAll(".recharts-bar-rectangle").length).toBeGreaterThanOrEqual(3);
   });
 
@@ -72,7 +80,7 @@ describe("block components (real answer shapes)", () => {
     const img = screen.getByRole("img");
     const alt = img.getAttribute("aria-label") ?? "";
     for (const part of ["2010 43,421.04", "2011 7,075,525.93", "2012 5,842,485.2", "2013 16,351,550.34", "2014 45,694.72"]) expect(alt).toContain(part);
-    await screen.findAllByText("16,351,550.34", { selector: "text, tspan" }, { timeout: 4000 });
+    await screen.findAllByText(formatCompact(16351550.34), { selector: "text, tspan" }, { timeout: 4000 });
   });
 
   it("two-period compare: both series, the change per bar with a sign and an arrow, a legend", async () => {

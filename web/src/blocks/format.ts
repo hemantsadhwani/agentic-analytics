@@ -41,3 +41,23 @@ export function direction(v: number | null | undefined): "up" | "down" | "flat" 
 export function truncatedNote(rowsSent: number): string {
   return rowsSent > 0 ? `First ${rowsSent} rows shown.` : "Only the first rows were sent; the result has more.";
 }
+
+/** Short display form for chart labels, axes and tiles: 102335515.04 -> "102.3M";
+ *  7473759 -> "7.47M"; 15672 -> "15.7K"; 940 -> "940"; 0.42 -> "0.42". Display rounding only. */
+export function formatCompact(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v !== "number" || !Number.isFinite(v)) return String(v);
+  const a = Math.abs(v);
+  const units: [number, string][] = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  for (const [n, s] of units) {
+    if (a >= n) {
+      const x = v / n;
+      const digits = Math.abs(x) >= 100 ? 1 : Math.abs(x) >= 10 ? 1 : 2;
+      return trim(x.toFixed(digits)) + s;
+    }
+  }
+  if (a >= 100) return formatNumber(Math.round(v));
+  return trim(v.toFixed(a >= 10 ? 1 : 2));
+}
+
+const trim = (s: string) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);

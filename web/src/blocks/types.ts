@@ -6,55 +6,81 @@ export type ModelTextRejected = boolean;
 export type Text = string;
 export type Type = "summary";
 export type WrittenBy = ("model" | "code" | "quote") | null;
-export type Change = number | null;
+export type Basis = string;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type Items = [Kpi] | [Kpi, Kpi] | [Kpi, Kpi, Kpi] | [Kpi, Kpi, Kpi, Kpi];
 export type ChangePct = number | null;
-export type Earlier = number | null;
 export type Label = string;
-export type Measure = string | null;
 export type Note = string | null;
-export type Type1 = "tile";
 export type Value = number | string;
-export type Category = string;
-export type ChangePct1 = (number | null)[] | null;
-export type Labels = string[];
+export type Measure = string | null;
+export type Type1 = "kpis";
+export type Change = number | null;
+export type ChangePct1 = number | null;
+export type Earlier = number | null;
+export type Label1 = string;
 export type Measure1 = string | null;
+export type Note1 = string | null;
+export type Type2 = "tile";
+export type Value1 = number | string;
+export type Category = string;
+export type ChangePct2 = (number | null)[] | null;
+export type Labels = string[];
+export type Measure2 = string | null;
 export type More = number;
 /**
  * @minItems 1
- * @maxItems 2
+ * @maxItems 6
  */
-export type Series = [Series1] | [Series1, Series1];
+export type Series =
+  | [Series1]
+  | [Series1, Series1]
+  | [Series1, Series1, Series1]
+  | [Series1, Series1, Series1, Series1]
+  | [Series1, Series1, Series1, Series1, Series1]
+  | [Series1, Series1, Series1, Series1, Series1, Series1];
 export type Name = string;
 export type Values = (number | null)[];
 export type Title = string;
-export type Type2 = "bars";
-export type Measure2 = string | null;
+export type Type3 = "bars";
+export type Measure3 = string | null;
 /**
  * @minItems 1
  */
 export type Series2 = [Series1, ...Series1[]];
 export type Title1 = string;
-export type Type3 = "line";
+export type Type4 = "line";
 export type X = string[];
 export type XLabel = string;
 export type Actual = (number | null)[] | null;
 export type High = (number | null)[];
 export type Interval = string | null;
 export type Low = (number | null)[];
-export type Measure3 = string | null;
+export type Measure4 = string | null;
 export type Title2 = string;
-export type Type4 = "band";
-export type Value1 = (number | null)[];
+export type Type5 = "band";
+export type Value2 = (number | null)[];
 export type X1 = string[];
 export type XLabel1 = string;
+export type Basis1 = string;
+export type Labels1 = string[];
+export type Measure5 = string | null;
+export type Pct = number[];
+export type Title3 = string;
+export type Total = number;
+export type Type6 = "share";
+export type Values1 = number[];
 export type Columns = string[];
 export type Rows = unknown[][];
 export type Truncated = boolean;
-export type Type5 = "table";
+export type Type7 = "table";
 export type Id = string;
-export type Title3 = string;
-export type Items = Source[];
-export type Type6 = "sources";
+export type Title4 = string;
+export type Items1 = Source[];
+export type Type8 = "sources";
 export type Assumptions = string[];
 export type NumbersChecked = number;
 export type Ok = boolean;
@@ -70,23 +96,23 @@ export type Tables = string[];
 export type Tool = {
   [k: string]: unknown | undefined;
 } | null;
-export type Type7 = "working";
+export type Type9 = "working";
 export type Detail = string;
 export type Meaning = string;
 export type Source1 = string;
 export type Words = string;
 export type Understood = UnderstoodLine[];
-export type Label1 = string;
+export type Label2 = string;
 export type Metric = string | null;
 export type Question1 = string | null;
 export type Choices = Choice[];
 export type Text1 = string;
-export type Type8 = "question";
+export type Type10 = "question";
 export type Kind = "refused" | "unavailable" | "limit" | "error";
 export type Text2 = string;
-export type Type9 = "notice";
+export type Type11 = "notice";
 export type Blocks = (
-  Summary | Tile | Bars | Line | Band | Table | Sources | Working | Question | Notice
+  Summary | Kpis | Tile | Bars | Line | Band | Share | Table | Sources | Working | Question | Notice
 )[];
 export type Question2 = string;
 export type Status = string;
@@ -130,6 +156,29 @@ export interface Summary {
   written_by?: WrittenBy;
 }
 /**
+ * The headline figures above a chart: total, top item, its share, latest period and its
+ * change. Code's arithmetic on the returned rows (see the module docstring).
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Kpis".
+ */
+export interface Kpis {
+  basis?: Basis;
+  items: Items;
+  measure?: Measure;
+  type: Type1;
+}
+/**
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Kpi".
+ */
+export interface Kpi {
+  change_pct?: ChangePct;
+  label: Label;
+  note?: Note;
+  value: Value;
+}
+/**
  * One number, and its change against the earlier period when the question compared.
  *
  * This interface was referenced by `AnswerState`'s JSON-Schema
@@ -137,13 +186,13 @@ export interface Summary {
  */
 export interface Tile {
   change?: Change;
-  change_pct?: ChangePct;
+  change_pct?: ChangePct1;
   earlier?: Earlier;
-  label: Label;
-  measure?: Measure;
-  note?: Note;
-  type: Type1;
-  value: Value;
+  label: Label1;
+  measure?: Measure1;
+  note?: Note1;
+  type: Type2;
+  value: Value1;
 }
 /**
  * One category, one measure; a second series when two periods are compared.
@@ -153,13 +202,13 @@ export interface Tile {
  */
 export interface Bars {
   category: Category;
-  change_pct?: ChangePct1;
+  change_pct?: ChangePct2;
   labels: Labels;
-  measure?: Measure1;
+  measure?: Measure2;
   more?: More;
   series: Series;
   title: Title;
-  type: Type2;
+  type: Type3;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema
@@ -176,10 +225,10 @@ export interface Series1 {
  * via the `definition` "Line".
  */
 export interface Line {
-  measure?: Measure2;
+  measure?: Measure3;
   series: Series2;
   title: Title1;
-  type: Type3;
+  type: Type4;
   x: X;
   x_label: XLabel;
 }
@@ -194,12 +243,28 @@ export interface Band {
   high: High;
   interval?: Interval;
   low: Low;
-  measure?: Measure3;
+  measure?: Measure4;
   title: Title2;
-  type: Type4;
-  value: Value1;
+  type: Type5;
+  value: Value2;
   x: X1;
   x_label: XLabel1;
+}
+/**
+ * Each item's part of the total, for one additive measure over 2+ items, all positive.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Share".
+ */
+export interface Share {
+  basis?: Basis1;
+  labels: Labels1;
+  measure?: Measure5;
+  pct: Pct;
+  title: Title3;
+  total: Total;
+  type: Type6;
+  values: Values1;
 }
 /**
  * The rows as returned. Every chart has this twin.
@@ -211,7 +276,7 @@ export interface Table {
   columns: Columns;
   rows: Rows;
   truncated?: Truncated;
-  type: Type5;
+  type: Type7;
 }
 /**
  * The documents an answer cites.
@@ -220,8 +285,8 @@ export interface Table {
  * via the `definition` "Sources".
  */
 export interface Sources {
-  items: Items;
-  type: Type6;
+  items: Items1;
+  type: Type8;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema
@@ -229,7 +294,7 @@ export interface Sources {
  */
 export interface Source {
   id: Id;
-  title: Title3;
+  title: Title4;
 }
 /**
  * Show the work: how the question was read, what ran, what the checker found.
@@ -248,7 +313,7 @@ export interface Working {
   route: Route;
   tables?: Tables;
   tool?: Tool;
-  type: Type7;
+  type: Type9;
   understood?: Understood;
 }
 /**
@@ -284,14 +349,14 @@ export interface UnderstoodLine {
 export interface Question {
   choices?: Choices;
   text: Text1;
-  type: Type8;
+  type: Type10;
 }
 /**
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Choice".
  */
 export interface Choice {
-  label: Label1;
+  label: Label2;
   metric?: Metric;
   question?: Question1;
 }
@@ -304,5 +369,5 @@ export interface Choice {
 export interface Notice {
   kind: Kind;
   text: Text2;
-  type: Type9;
+  type: Type11;
 }

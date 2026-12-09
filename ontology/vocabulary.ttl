@@ -399,6 +399,6 @@
     ar:unit "usd" .
 
 <https://github.com/hemantsadhwani/agentic-analytics/id/scheme/Metric> a skos:ConceptScheme ;
-    owl:versionInfo "metrics spec a3780fda4796" ;
+    owl:versionInfo "metrics spec 064d825a809e" ;
     skos:prefLabel "Governed metrics"@en .
 

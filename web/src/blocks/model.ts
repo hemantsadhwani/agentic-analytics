@@ -5,6 +5,9 @@ import type { AnswerState as GenAnswerState, Series1 } from "./types";
 export type {
   Summary,
   Tile,
+  Kpis,
+  Kpi,
+  Share,
   Bars,
   Line,
   Band,
@@ -23,7 +26,7 @@ export type AnswerState = GenAnswerState;
 export type Block = GenAnswerState["blocks"][number];
 export type BlockType = Block["type"];
 export type Series = Series1;
-export type ChartBlock = Extract<Block, { type: "bars" | "line" | "band" | "tile" }>;
+export type ChartBlock = Extract<Block, { type: "bars" | "line" | "band" | "tile" | "share" }>;
 
 export const BLOCKS_VERSION = 1;
 

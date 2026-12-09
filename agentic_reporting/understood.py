@@ -22,7 +22,10 @@ group, each naming where the meaning came from:
   The roll-ups are the ``broader`` links of the entities file, the same links the ontology
   writes as ``skos:broader`` (``ontology.py``). A parent is shown only when the value has
   exactly one;
-* **time rule**: the time words and the dates code gave them, anchored on the data's last date.
+* **governed dimension**: the word matched a ``dimensions:`` entry in ``specs/metrics.yaml``
+  ("category" is the product category), the column the answer is grouped by;
+* **time rule**: the time words and the dates code gave them, anchored on the data's last date,
+  and a time grouping ("by year": one row per calendar year).
 
 **What it reads.** Distinct pairs of entity columns already listed in ``specs/entities.yaml``,
 over the read-only connection, and the pairs the value index already holds. No measures, no
@@ -227,11 +230,27 @@ def time_lines(tr: Any, two: Any = None) -> list[dict[str, str]]:
     return out
 
 
+def dimension_lines(lr: Any) -> list[dict[str, str]]:
+    """Each governed group-by word: "category" → product category, and its column."""
+    return [{"words": _own_words(lr.question, d["phrase"]), "meaning": d["label"],
+             "detail": f"grouped by {d['column']}", "source": "governed dimension"}
+            for d in getattr(lr, "dimensions", None) or []]
+
+
+def grain_lines(lr: Any) -> list[dict[str, str]]:
+    g = getattr(lr, "time_grain", None)
+    if not g:
+        return []
+    return [{"words": g["phrase"], "meaning": f"each calendar {g['unit']}",
+             "detail": f"one row per {g['unit']}: {g['expression']}", "source": "time rule"}]
+
+
 def understood(lr: Any, matches: list[Any], tr: Any = None, two: Any = None,
                h: Hierarchy | None = None) -> list[dict[str, str]]:
-    """Metric first, then each name in the order asked, then the dates."""
+    """Metric first, then the group-by words, each name in the order asked, then the dates."""
     first = metric_line(lr)
-    return ([first] if first else []) + [entity_line(m, h) for m in matches] + time_lines(tr, two)
+    return (([first] if first else []) + dimension_lines(lr)
+            + [entity_line(m, h) for m in matches] + time_lines(tr, two) + grain_lines(lr))
 
 
 def note_line(note: str | None, source: str = "time rule") -> list[dict[str, str]]:

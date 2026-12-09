@@ -31,7 +31,7 @@ export function SummaryBlock({ block }: { block: Summary }) {
   const line = summaryLine(block);
   return (
     <div className="space-y-2">
-      <p className="text-base leading-relaxed text-foreground">{block.text}</p>
+      <p className="text-lg leading-relaxed text-ink2">{block.text}</p>
       {line?.tone === "good" ? (
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-good">
           <ShieldCheck aria-hidden className="size-4" /> {line.text}

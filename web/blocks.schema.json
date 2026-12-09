@@ -198,7 +198,7 @@
           "items": {
             "$ref": "#/$defs/Series"
           },
-          "maxItems": 2,
+          "maxItems": 6,
           "minItems": 1,
           "title": "Series",
           "type": "array"
@@ -299,6 +299,105 @@
         "label"
       ],
       "title": "Choice",
+      "type": "object"
+    },
+    "Kpi": {
+      "additionalProperties": false,
+      "properties": {
+        "change_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Change Pct"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "Kpi",
+      "type": "object"
+    },
+    "Kpis": {
+      "additionalProperties": false,
+      "description": "The headline figures above a chart: total, top item, its share, latest period and its\nchange. Code's arithmetic on the returned rows (see the module docstring).",
+      "properties": {
+        "basis": {
+          "default": "Computed by code from the rows below",
+          "title": "Basis",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Kpi"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "measure": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measure"
+        },
+        "type": {
+          "const": "kpis",
+          "default": "kpis",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Kpis",
       "type": "object"
     },
     "Line": {
@@ -447,6 +546,94 @@
         "values"
       ],
       "title": "Series",
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "description": "Each item's part of the total, for one additive measure over 2+ items, all positive.",
+      "properties": {
+        "basis": {
+          "default": "Computed by code from the rows below",
+          "title": "Basis",
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "measure": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measure"
+        },
+        "pct": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Pct",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Total"
+        },
+        "type": {
+          "const": "share",
+          "default": "share",
+          "title": "Type",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "labels",
+        "values",
+        "pct",
+        "total"
+      ],
+      "title": "Share",
       "type": "object"
     },
     "Source": {
@@ -860,9 +1047,11 @@
           "mapping": {
             "band": "#/$defs/Band",
             "bars": "#/$defs/Bars",
+            "kpis": "#/$defs/Kpis",
             "line": "#/$defs/Line",
             "notice": "#/$defs/Notice",
             "question": "#/$defs/Question",
+            "share": "#/$defs/Share",
             "sources": "#/$defs/Sources",
             "summary": "#/$defs/Summary",
             "table": "#/$defs/Table",
@@ -876,6 +1065,9 @@
             "$ref": "#/$defs/Summary"
           },
           {
+            "$ref": "#/$defs/Kpis"
+          },
+          {
             "$ref": "#/$defs/Tile"
           },
           {
@@ -886,6 +1078,9 @@
           },
           {
             "$ref": "#/$defs/Band"
+          },
+          {
+            "$ref": "#/$defs/Share"
           },
           {
             "$ref": "#/$defs/Table"

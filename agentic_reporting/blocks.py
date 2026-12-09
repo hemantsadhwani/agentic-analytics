@@ -4,9 +4,12 @@ A block is data with a type and fixed fields. The service builds the blocks from
 checked answer; the page draws each one with a registered component. The page never
 receives HTML, and never computes a number.
 
-**Every number in a block is a value the answer already carried** (a query row, a tool
-result, the checker's count). ``blocks_from_answer`` copies and arranges; it never adds,
-averages or totals. A total appears only when the query returned it.
+**Every number in a block is a value the answer carried, or code's arithmetic on those
+values.** ``Summary``, ``Tile``, ``Bars``, ``Line``, ``Band`` and ``Table`` copy values as
+returned. ``Kpis`` and ``Share`` (9 Dec 2026) add the figures a reader looks for first (the
+total, the top item and its share, the latest period and its change): Python computes them
+from the returned rows, never the model, and each says so (``Kpis.basis``). They are only
+built for additive measures (sales, units, counts), never for ratios or percentages.
 
 **Rules pick the chart, never the model.** The shape of the result decides the blocks; the
 model's only contribution is the checked text in ``Summary``.
@@ -15,6 +18,7 @@ model's only contribution is the checked text in ``Summary``.
 """
 from __future__ import annotations
 
+import calendar
 import json
 import re
 import sys
@@ -24,6 +28,9 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 BLOCKS_VERSION = 1
 MAX_BARS = 12            # more rows than this stay in the table; the chart shows the first 12
+MAX_SERIES = 6           # a split by a second column draws at most this many series
+MAX_SHARE = 6            # a share ring shows the top items; the rest fold into "Other"
+BASIS = "Computed by code from the rows below"
 
 Number = float | int
 
@@ -77,7 +84,7 @@ class Bars(_Block):
     title: str
     category: str                    # what the bars are, e.g. "Product"
     labels: list[str]
-    series: list[Series] = Field(min_length=1, max_length=2)
+    series: list[Series] = Field(min_length=1, max_length=MAX_SERIES)
     change_pct: list[Number | None] | None = None
     measure: str | None = None
     more: int = 0                    # rows beyond MAX_BARS, shown in the table only
@@ -105,6 +112,34 @@ class Band(_Block):
     actual: list[Number | None] | None = None
     measure: str | None = None
     interval: str | None = None      # e.g. "80% interval", from the tool's own metadata
+
+
+class Kpi(_Block):
+    label: str
+    value: Number | str
+    note: str | None = None
+    change_pct: Number | None = None
+
+
+class Kpis(_Block):
+    """The headline figures above a chart: total, top item, its share, latest period and its
+    change. Code's arithmetic on the returned rows (see the module docstring)."""
+    type: Literal["kpis"] = "kpis"
+    items: list[Kpi] = Field(min_length=1, max_length=4)
+    measure: str | None = None
+    basis: str = BASIS
+
+
+class Share(_Block):
+    """Each item's part of the total, for one additive measure over 2+ items, all positive."""
+    type: Literal["share"] = "share"
+    title: str
+    labels: list[str]
+    values: list[Number]
+    pct: list[Number]                # rounded to one decimal by code
+    total: Number
+    measure: str | None = None
+    basis: str = BASIS
 
 
 class Table(_Block):
@@ -180,7 +215,8 @@ class Notice(_Block):
 
 
 Block = Annotated[
-    Summary | Tile | Bars | Line | Band | Table | Sources | Working | Question | Notice,
+    Summary | Kpis | Tile | Bars | Line | Band | Share | Table | Sources | Working | Question
+    | Notice,
     Field(discriminator="type"),
 ]
 
@@ -368,8 +404,163 @@ def _forecast_chart(body: dict[str, Any], columns: list[str], rows: list[list[An
     return None
 
 
+# --- headline figures and shares: code's arithmetic on the returned rows (9 Dec 2026) ----------
+
+_RATIO = re.compile(r"pct|percent|%|ratio|rate|avg|average|mean|median|share|price|per ", re.I)
+
+
+def additive(column: str, measure: str | None) -> bool:
+    """A measure whose values may be summed: sales, units, counts. Not a ratio, a rate, an
+    average, a price or a percentage (by the column name or the governed metric's label)."""
+    return not (_PCT.search(column) or _RATIO.search(human(column)) or
+                (measure and _RATIO.search(measure)))
+
+
+def _round(v: float) -> Number:
+    r = round(v, 2)
+    return int(r) if float(r).is_integer() else r
+
+
+def _pct(part: float, whole: float) -> Number | None:
+    return round(part / whole * 100, 1) if whole else None
+
+
+def _change(now: float, before: float) -> Number | None:
+    return round((now - before) / abs(before) * 100, 1) if before else None
+
+
+def _sum(values: list[Any]) -> Number:
+    return _round(sum(v for v in values if _is_num(v)))
+
+
+def _top(labels: list[str], values: list[Number]) -> tuple[str, Number]:
+    i = max(range(len(values)), key=lambda k: values[k])
+    return labels[i], values[i]
+
+
+def kpis_for_items(category: str, labels: list[str], values: list[Number],
+                   measure: str | None) -> Kpis:
+    """One measure over items: the total, the top item and its share, how many items."""
+    total = _sum(values)
+    name, top = _top(labels, values)
+    share = _pct(top, total)
+    low_name, low = min(zip(labels, values, strict=False), key=lambda p: p[1])
+    items = [Kpi(label="Total", value=total, note=f"across {len(values)} items"),
+             Kpi(label=f"Top: {name}", value=top,
+                 note=f"{share}% of the total" if share is not None else None),
+             Kpi(label=f"Smallest: {low_name}", value=low,
+                 note=f"{_pct(low, total)}% of the total" if total else None)]
+    return Kpis(items=items, measure=measure)
+
+
+def period_end(label: str) -> str | None:
+    """The last day of a period label: 2013 → 2013-12-31, 2013-02 → 2013-02-28, 2013-Q3 →
+    2013-09-30, 2013-05-17 → itself. None: not a period label."""
+    m = re.match(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?|-Q([1-4]))?$", label)
+    if not m:
+        return None
+    year, month, day, q = m.groups()
+    if day:
+        return label
+    if q:
+        month = str(int(q) * 3)
+    if not month:
+        return f"{year}-12-31"
+    last = calendar.monthrange(int(year), int(month))[1]
+    return f"{year}-{int(month):02d}-{last:02d}"
+
+
+def kpis_for_series(x: list[str], values: list[Number | None], measure: str | None,
+                    summable: bool, as_of: str | None = None) -> Kpis | None:
+    """One measure over time: the total over the span (summable measures only), the latest
+    COMPLETE period and its change on the complete one before, the peak. A period that ends
+    after the data does (``as_of``, the answer's ``data_as_of``) is partial: comparing it with
+    a whole period would read as a collapse, so the tile skips it and says so."""
+    points = [(xi, v) for xi, v in zip(x, values, strict=False) if _is_num(v)]
+    if len(points) < 2:
+        return None
+    items: list[Kpi] = []
+    if summable:
+        items.append(Kpi(label="Total", value=_sum([v for _, v in points]),
+                         note=f"{points[0][0]} to {points[-1][0]}"))
+    whole = [p for p in points if not as_of or (period_end(p[0]) or "") <= as_of]
+    partial = [p[0] for p in points if p not in whole]
+    if len(whole) >= 2:
+        (lx, lv), (px, pv) = whole[-1], whole[-2]
+        note = f"vs {px}"
+        if partial:
+            note += f"; {', '.join(partial)} partial (data to {as_of})"
+        items.append(Kpi(label=f"Latest full period ({lx})" if partial else f"Latest ({lx})",
+                         value=lv, change_pct=_change(lv, pv), note=note))
+    peak_x, peak_v = max(whole or points, key=lambda p: p[1])
+    items.append(Kpi(label="Peak", value=peak_v, note=f"in {peak_x}"))
+    return Kpis(items=items, measure=measure)
+
+
+def share_block(title: str, labels: list[str], values: list[Any],
+                measure: str | None) -> Share | None:
+    """Each item's part of the total: 2+ items, every value a positive number; past
+    ``MAX_SHARE`` the smallest fold into "Other"."""
+    if len(values) < 2 or not all(_is_num(v) and v > 0 for v in values):
+        return None
+    pairs = sorted(zip(labels, values, strict=False), key=lambda p: -p[1])
+    if len(pairs) > MAX_SHARE:
+        rest = pairs[MAX_SHARE - 1:]
+        pairs = pairs[:MAX_SHARE - 1] + [(f"Other ({len(rest)})", _sum([v for _, v in rest]))]
+    total = _sum([v for _, v in pairs])
+    return Share(title=title, labels=[p[0] for p in pairs], values=[p[1] for p in pairs],
+                 pct=[_pct(v, total) or 0 for _, v in pairs], total=total, measure=measure)
+
+
+def _split(columns: list[str], rows: list[list[Any]], t: int, lab: int, i: int,
+           measure: str | None, summable: bool, as_of: str | None = None) -> list[Any]:
+    """One measure by a time column AND one label column (e.g. sales by category by year):
+    a line per item when there are 3+ periods, else grouped bars per period; then the
+    headline figures and each item's share over the whole span."""
+    times = sorted({_text(r[t]) for r in rows})
+    items_total: dict[str, float] = {}
+    cell: dict[tuple[str, str], Any] = {}
+    for r in rows:
+        k, x, v = _text(r[lab]), _text(r[t]), r[i]
+        cell[(k, x)] = v
+        if _is_num(v):
+            items_total[k] = items_total.get(k, 0) + v
+    names = sorted(items_total, key=lambda k: -items_total[k])
+    name = measure or human(columns[i])
+    cat, tname = human(columns[lab]), human(columns[t])
+    out: list[Any] = []
+    if summable and len(times) >= 2:
+        per_time = [_sum([cell.get((k, x)) for k in names]) for x in times]
+        ks = kpis_for_series(times, per_time, measure, True, as_of)
+        if ks:
+            top, top_v = names[0], _round(items_total[names[0]])
+            share = _pct(top_v, sum(per_time))
+            ks.items = [k for k in ks.items if k.label != "Peak"] + [
+                Kpi(label=f"Top {cat.lower()}", value=top,
+                    note=f"{share}% of the total" if share is not None else None)]
+            out.append(ks)
+    if len(names) <= MAX_SERIES and len(times) >= 3:
+        out.append(Line(title=f"{name} by {tname} and {cat}", x_label=tname, x=times,
+                        measure=measure,
+                        series=[Series(name=k, values=[_num_or_none(cell.get((k, x)))
+                                                       for x in times]) for k in names]))
+    elif len(names) <= MAX_BARS and len(times) <= MAX_SERIES:
+        out.append(Bars(title=f"{name} by {cat} and {tname}", category=cat, labels=names,
+                        series=[Series(name=x, values=[_num_or_none(cell.get((k, x)))
+                                                       for k in names]) for x in times],
+                        measure=measure))
+    if summable:
+        sh = share_block(f"Share of {name} by {cat}", names,
+                         [_round(items_total[k]) for k in names], measure)
+        if sh:
+            out.append(sh)
+    return out
+
+
 def _chart(body: dict[str, Any]) -> list[Any]:
-    """At most one chart (or tile) for the rows, by the shape of the result (ADR-0031)."""
+    """The figure blocks for the rows, by the shape of the result (ADR-0031): at most one
+    chart (or tile), with ``Kpis`` before it and a ``Share`` after it where the measure is
+    additive and every row was returned."""
     columns, rows = list(body.get("columns") or []), list(body.get("rows") or [])
     if not columns or not rows:
         return []
@@ -391,13 +582,27 @@ def _chart(body: dict[str, Any]) -> list[Any]:
                      measure=measure or human(columns[i]), note=note)]
     if len(rows) < 2 or not nums:
         return []
+    whole = not body.get("rows_truncated")
+    if len(times) == 1 and len(_varying(rows, labels)) == 1 and \
+            len([i for i in nums if not _PCT.search(columns[i])] or nums) == 1:
+        i = ([i for i in nums if not _PCT.search(columns[i])] or nums)[0]
+        if not any(rows[k][times[0]] is None for k in range(len(rows))):
+            return _split(columns, rows, times[0], _varying(rows, labels)[0], i, measure,
+                          whole and additive(columns[i], measure), body.get("data_as_of"))
     if len(times) == 1 and not _varying(rows, labels):
         t = times[0]
         if any(r[t] is None for r in rows):
             return []
         plain = [i for i in nums if not _PCT.search(columns[i])] or nums
         single = len(plain) == 1
-        return [Line(title=f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
+        head: list[Any] = []
+        if single:
+            ks = kpis_for_series([_text(r[t]) for r in rows], _col(rows, plain[0]), measure,
+                                 whole and additive(columns[plain[0]], measure),
+                                 body.get("data_as_of"))
+            if ks:
+                head.append(ks)
+        return head + [Line(title=f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
                      if single else f"By {human(columns[t])}",
                      x_label=human(columns[t]), x=[_text(r[t]) for r in rows], measure=measure,
                      series=[Series(name=(measure or human(columns[i])) if single
@@ -406,12 +611,26 @@ def _chart(body: dict[str, Any]) -> list[Any]:
                              for i in plain])]
     if not times and len(nums) == 1 and len(labels) == 1:
         lab, i = labels[0], nums[0]
+        if all(_is_num(r[i]) for r in rows):     # largest first; the table keeps the query's order
+            rows = sorted(rows, key=lambda r: -r[i])
         shown = rows[:MAX_BARS]
         name = measure or human(columns[i])
-        return [Bars(title=f"{name} by {human(columns[lab])}", category=human(columns[lab]),
-                     labels=[_text(r[lab]) for r in shown],
-                     series=[Series(name=name, values=[_num_or_none(r[i]) for r in shown])],
-                     measure=measure, more=max(0, len(rows) - MAX_BARS))]
+        cat = human(columns[lab])
+        out: list[Any] = []
+        all_labels, all_values = [_text(r[lab]) for r in rows], _col(rows, i)
+        summable = whole and additive(columns[i], measure) and \
+            all(_is_num(v) for v in all_values)
+        if summable:
+            out.append(kpis_for_items(cat, all_labels, all_values, measure))
+        out.append(Bars(title=f"{name} by {cat}", category=cat,
+                        labels=[_text(r[lab]) for r in shown],
+                        series=[Series(name=name, values=[_num_or_none(r[i]) for r in shown])],
+                        measure=measure, more=max(0, len(rows) - MAX_BARS)))
+        if summable:
+            sh = share_block(f"Share of {name} by {cat}", all_labels, all_values, measure)
+            if sh:
+                out.append(sh)
+        return out
     return []
 
 

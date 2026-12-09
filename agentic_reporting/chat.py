@@ -69,7 +69,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from agentic_reporting import progress, tracing
-from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.check import check_section, name_spans, row_labels
 from agentic_reporting.compare import CannotCompare, combine, signed, strip_limit, swap_dates
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
 from agentic_reporting.draft import SectionDraft
@@ -90,6 +90,7 @@ from agentic_reporting.timeframe import (
     fix_spelling,
     resolve,
     resolve_two,
+    time_grain,
 )
 from agentic_reporting.understood import safe_hierarchy, understood
 from agentic_reporting.values import ValueIndex, build_value_index, filters_from
@@ -110,8 +111,9 @@ Rules, in order of importance:
    stays within 0.5% of the fact).
 2. Cite every number you write in numbers_used, as {"value": <number>, "fact_key": "<key>"},
    using the exact key from the facts table.
-3. Write every number from the facts in digits. Write no other number or count, in digits
-   or in words. Do not write dates: the date range is shown next to your answer.
+3. Write every number from the facts in digits, with thousands separators (1,234,567.5).
+   Write no other number or count, in digits or in words. Do not write dates: the date
+   range is shown next to your answer.
 4. Name products, regions and other labels exactly as they appear in the rows.
 5. No headings, no lists, no markdown. Stay within the word limit.
 
@@ -244,6 +246,26 @@ def _fmt(v: Any) -> str:
     return fmt(v) if is_number(v) else str(v)
 
 
+_BARE_NUMBER_RE = re.compile(r"(?<![\w.,\-+])(\d{4,})(\.\d+)?(?!\w|[.,]\d)")
+
+
+def with_separators(text: str, years: list[int], names: list[str] | None = None) -> str:
+    """The model's checked sentence with thousands separators: "102335515" → "102,335,515".
+    Code writes the format, so a model that drops the commas cannot leave a raw number on the
+    page. Digits only move: the value is unchanged. A year the result or range holds, and
+    digits inside a name from the data ("Discount-2002"), are left as written."""
+    skip = name_spans(text, names)
+
+    def fix(m: re.Match[str]) -> str:
+        whole, frac = m.group(1), m.group(2) or ""
+        if any(a <= m.start() < b for a, b in skip):
+            return m.group(0)
+        if not frac and len(whole) == 4 and int(whole) in set(years):
+            return m.group(0)
+        return f"{int(whole):,}{frac}"
+    return _BARE_NUMBER_RE.sub(fix, text)
+
+
 def template_answer(label: str, columns: list[str], row: list[Any]) -> str:
     """One row: "Northwest: Internet sales (USD) 1,234.5." No model call."""
     names = [str(v) for v in row if isinstance(v, str)]
@@ -275,6 +297,12 @@ def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None,
         if in_last_month and tr.end == anchor.isoformat() and anchor.day < last_day:
             out.append(f"{anchor.strftime('%B %Y')} is a partial month: the data stops on day "
                        f"{anchor.day}")
+    for d in lr.dimensions:
+        out.append(f"'{d['phrase']}' read as {d['label']} ({d['column']}), a governed dimension")
+    if lr.time_grain:
+        g = lr.time_grain
+        out.append(f"'{g['phrase']}' read as one row per calendar {g['unit']}: "
+                   f"{g['expression']} AS {g['alias']}")
     for f in lr.filters:
         vals = ", ".join(repr(v) for v in f["values"])
         out.append(f"{', '.join(repr(p) for p in f['phrases'])} read as {f['label']} "
@@ -452,7 +480,9 @@ def not_understood(question: str, lr: LinkResult, idx: ValueIndex) -> ChatAnswer
 def _time_words(rest: str) -> set[str]:
     """Word stems the time rules understand (only which words; the dates come later)."""
     probe, two = resolve(rest, date(2000, 1, 1)), resolve_two(rest, date(2000, 1, 1))
-    return set(tokens(probe.phrase) if probe else ()) | set(tokens(two.words) if two else ())
+    grain = time_grain(rest)
+    return (set(tokens(probe.phrase) if probe else ()) | set(tokens(two.words) if two else ())
+            | set(tokens(grain.phrase) if grain else ()))
 
 
 def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: list[Any],
@@ -472,9 +502,18 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
         lr.time_range = tr.to_dict()
     lr.compare_periods = two is not None      # the writer is told: totals, no grouping by time
     lr.data_as_of = anchor.isoformat() if anchor else None
+    # "by year": one row per calendar year, decided here; the SQL is checked to group by it.
+    # Two periods are compared as one total each, so a grouping by time is not applied.
+    grain = time_grain(rest) if mdef.get("time_column") else None
+    notes = []
+    if grain and two:
+        notes.append(f"'{grain.phrase}' not applied: comparing two periods gives one total "
+                     "per period")
+    elif grain:
+        lr.time_grain = grain.to_dict(mdef["time_column"])
     base = dict(metric={"name": lr.metrics[0], **mdef}, filters=lr.filters,
                 time_range=lr.time_range, data_as_of=lr.data_as_of,
-                assumptions=_assumptions(lr, anchor, tr, last, two),
+                assumptions=_assumptions(lr, anchor, tr, last, two) + notes,
                 understood=understood(lr, matches, tr, two, safe_hierarchy(db, idx)),
                 tables=lr.tables,
                 join_path=[f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
@@ -492,6 +531,7 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
                      model=f"{written.provider}/{written.model}",
                      input_tokens=written.input_tokens, output_tokens=written.output_tokens,
                      cost_usd=written.cost_usd, **base)
+    ans.assumptions = ans.assumptions + written.code_fixes
     if _empty(result):
         with progress.stage("write_answer"):
             ans.text = (f"No {mdef['label'].lower()} matched"
@@ -578,6 +618,10 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
                   lr: LinkResult, tr: TimeRange | None, second: TimeRange | None = None) -> None:
     """Prose over a multi-row result, checked; one repair; else the template per row."""
     prompt = f"Answer this question: {question}"
+    if lr.time_grain:
+        unit = lr.time_grain["unit"]
+        prompt += (f" Each row is one calendar {unit} (column {lr.time_grain['alias']}); name "
+                   f"the {unit} of every number you write.")
     if second and tr:
         name = lr.metrics[0]
         prompt += (f" Column {name} is {tr.label}; {name}_earlier is {second.label}; any change "
@@ -611,7 +655,11 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
             chk = check_section(d.text, result.facts, years, used, labels, names=names)
         ans.check = chk.to_dict()
         if chk.ok:
-            ans.text, ans.answer_mode = d.text, "model"
+            text = with_separators(d.text, years, names)
+            if text != d.text and not check_section(text, result.facts, years, used, labels,
+                                                    names=names).ok:
+                text = d.text                 # never trade a checked sentence for a format
+            ans.text, ans.answer_mode = text, "model"
             return
         problems, previous = chk.problems(), d.text
     with progress.stage("write_answer"):

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, formatNumber, formatPct, formatSigned, formatUsd } from "./format";
+import { direction, formatNumber, formatPct, formatSigned, formatUsd, formatCompact } from "./format";
 
 describe("format (no rounding, no arithmetic)", () => {
   it("adds thousands separators only", () => {
@@ -26,5 +26,16 @@ describe("format (no rounding, no arithmetic)", () => {
     expect(direction(-1)).toBe("down");
     expect(direction(0)).toBe("flat");
     expect(direction(null)).toBeNull();
+  });
+  it("compact form for charts and tiles", () => {
+    expect(formatCompact(102335515.0384)).toBe("102.3M");
+    expect(formatCompact(7473759.1646)).toBe("7.47M");
+    expect(formatCompact(15672)).toBe("15.7K");
+    expect(formatCompact(49926384.5)).toBe("49.9M");
+    expect(formatCompact(940)).toBe("940");
+    expect(formatCompact(1000000)).toBe("1M");
+    expect(formatCompact(-2500)).toBe("-2.5K");
+    expect(formatCompact(0.42)).toBe("0.42");
+    expect(formatCompact("Bikes")).toBe("Bikes");
   });
 });

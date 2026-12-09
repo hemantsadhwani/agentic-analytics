@@ -16,6 +16,8 @@ the join path, and the governed metric definitions. It must answer with ``SQLAns
    (``'Mountain-200 Black, 38'``) and both dates of the time range appear in it as literals.
    A miss gets one repair round-trip that names what is missing, then it is refused. This
    catches the silent failure where the model drops a filter and answers a bigger question.
+   The same holds for a time grouping resolved in code ("by year": ``group_by_time``): its
+   expression must be in the SQL and the SQL must have a GROUP BY, or "by year" was dropped.
 
 ``execute`` then runs it through ``data.run_query``: read-only URI, ``PRAGMA query_only``,
 the 200-row cap, and a SQLite authorizer that lets it read only the linked tables.
@@ -24,6 +26,7 @@ the 200-row cap, and a SQLite authorizer that lets it read only the linked table
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +39,7 @@ from agentic_reporting.data import QueryResult, run_query
 from agentic_reporting.providers.base import Provider
 from agentic_reporting.schema_graph import LinkResult
 from agentic_reporting.spec import UnsafeSQL, validate_sql
+from agentic_reporting.timeframe import GRAIN_SQL
 
 SQL_MAX_TOKENS = 700
 MIN_CONFIDENCE = 0.5
@@ -60,8 +64,9 @@ schema linking selected for this question. Rules, in order of importance:
    <column> IN ('<v1>', '<v2>') for several values. Never change the spelling of a value.
 5. One statement: SELECT, or WITH ... SELECT. No semicolons, no comments, no writes.
 6. Return few columns: the dimension the question asks about, then the metric value.
+   If group_by is given, group by each of those columns. If group_by_time is given, copy
+   its "select" text into SELECT and its "group_by" text into GROUP BY, exactly as written.
    For "which ... most/highest", ORDER BY the metric DESC LIMIT 1; for "top N", LIMIT N.
-   "By month" groups by substr(<time_column>, 1, 7).
 7. If compare_periods is true, code runs your query once for each of two periods and
    compares the results itself. Return totals for the whole time_range. Never put the time
    column, a month, a quarter or a year in SELECT or GROUP BY. Group only by a product or
@@ -94,6 +99,7 @@ class WrittenSQL:
     repaired: bool = False
     repair_reasons: list[str] = field(default_factory=list)
     first_sql: str | None = None
+    code_fixes: list[str] = field(default_factory=list)   # what code added to the model's SQL
 
 
 def sql_literal(value: str) -> str:
@@ -111,8 +117,27 @@ def metric_name(entry: str, link_result: LinkResult) -> str:
     return entry
 
 
+_EXPR_TOKEN_RE = re.compile(r"\{col\}|'[^']*'|[A-Za-z_]\w*|\d+|\S")
+_GROUP_BY_RE = re.compile(r"\bGROUP\s+BY\b", re.IGNORECASE)
+
+
+def grain_pattern(template: str, column: str) -> re.Pattern[str]:
+    """``substr({col}, 1, 4)`` as a pattern: any spacing, any case for names, the time column
+    with or without its table or an alias (``f.OrderDate``); quoted text exactly as written."""
+    col = re.escape(column.split(".", 1)[1])
+    parts = []
+    for tok in _EXPR_TOKEN_RE.findall(template):
+        if tok == "{col}":
+            parts.append(rf'(?:"?\w+"?\s*\.\s*)?"?(?i:{col})"?')
+        elif tok[0].isalpha() or tok[0] == "_":
+            parts.append(f"(?i:{re.escape(tok)})")
+        else:
+            parts.append(re.escape(tok))
+    return re.compile(r"\s*".join(parts))
+
+
 def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
-    """Resolved filters and dates the SQL does not contain as literals."""
+    """Resolved filters, dates and time grouping the SQL does not contain."""
     missing = []
     for f in link_result.filters:
         for v in f["values"]:
@@ -123,7 +148,206 @@ def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
         for k in ("start", "end"):
             if sql_literal(tr[k]) not in sql:
                 missing.append(f"time range {k} {sql_literal(tr[k])} on {tr['column']}")
+    tg = link_result.time_grain
+    if tg and not grain_grouped(sql, tg):
+        missing.append(f"group by {tg['unit']}: {tg['expression']} AS {tg['alias']} in SELECT "
+                       "and in GROUP BY")
     return missing
+
+
+# --- the time grouping, applied by code ----------------------------------------------------
+# "By year" is decided in code (timeframe.time_grain), so code also makes sure the SQL has it.
+# A model that leaves it out (gemma-3-12b on dev, 9 Dec 2026, even after a repair turn) gets
+# it added: ``<expression> AS <alias>`` in SELECT and the expression in GROUP BY. Only for one
+# plain SELECT (no WITH, UNION or sub-select), where the clauses can be found without a parser;
+# anything else keeps the repair turn and is refused if the grouping is still missing.
+
+_STRING_RE = re.compile(r"'(?:[^']|'')*'")
+_HEAD_RE = re.compile(r"\s*SELECT\s+(?:DISTINCT\s+)?", re.IGNORECASE)
+_NOT_PLAIN_RE = re.compile(r"\b(?:WITH|UNION|INTERSECT|EXCEPT)\b|\(\s*SELECT\b", re.IGNORECASE)
+_FROM_RE = re.compile(r"\bFROM\b", re.IGNORECASE)
+_CLAUSE_RE = re.compile(r"\b(GROUP\s+BY|HAVING|ORDER\s+BY|LIMIT)\b", re.IGNORECASE)
+_AGG_RE = re.compile(r"\b(?:SUM|COUNT|AVG|MIN|MAX|TOTAL|GROUP_CONCAT)\s*\(", re.IGNORECASE)
+_POS_RE = re.compile(r"^(\d+)(\s+(?:ASC|DESC))?$", re.IGNORECASE)
+_ALIAS_RE = re.compile(r'\bAS\s+"?(\w+)"?\s*$', re.IGNORECASE)
+
+
+@dataclass
+class _Select:
+    head: str                          # "SELECT " or "SELECT DISTINCT "
+    items: list[str]                   # the select list, split at top-level commas
+    body: str                          # FROM ... WHERE ...
+    clauses: list[list[str]]           # [["GROUP BY", "1, 2"], ["ORDER BY", "2 DESC"], ...]
+
+    def sql(self) -> str:
+        out = self.head + ", ".join(self.items) + " " + self.body.strip()
+        return out + "".join(f" {kw} {text.strip()}" for kw, text in self.clauses)
+
+
+def _split_top(text: str) -> list[str]:
+    """Split at commas outside brackets and quotes: "substr(d, 1, 4), 2" → two items."""
+    out: list[str] = []
+    cur: list[str] = []
+    depth, quoted = 0, False
+    for ch in text:
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted and ch in "()":
+            depth += 1 if ch == "(" else -1
+        elif not quoted and ch == "," and depth == 0:
+            out.append("".join(cur).strip())
+            cur = []
+            continue
+        cur.append(ch)
+    out.append("".join(cur).strip())
+    return out
+
+
+def _parse(sql: str) -> _Select | None:
+    """One plain SELECT split into its parts, or None (WITH, UNION, a sub-select)."""
+    s = sql.strip()
+    masked = _STRING_RE.sub(lambda m: "'" + "x" * (len(m.group(0)) - 2) + "'", s)
+    head = _HEAD_RE.match(masked)
+    if not head or _NOT_PLAIN_RE.search(masked):
+        return None
+    frm = _FROM_RE.search(masked, head.end())
+    if not frm:
+        return None
+    marks = list(_CLAUSE_RE.finditer(masked, frm.start()))
+    clauses = [[" ".join(k.group(1).upper().split()),
+                s[k.end():marks[i + 1].start() if i + 1 < len(marks) else len(s)]]
+               for i, k in enumerate(marks)]
+    return _Select(s[:head.end()], _split_top(s[head.end():frm.start()]),
+                   s[frm.start():marks[0].start() if marks else len(s)], clauses)
+
+
+def _grain_index(sel: _Select, pat: re.Pattern[str]) -> int | None:
+    return next((i for i, it in enumerate(sel.items)
+                 if pat.search(it) and not _AGG_RE.search(it)), None)
+
+
+def _is_grouped(sel: _Select, i: int, pat: re.Pattern[str]) -> bool:
+    """GROUP BY names the grain item: by its expression, its alias or its position."""
+    group = next((t for kw, t in sel.clauses if kw == "GROUP BY"), None)
+    if group is None:
+        return False
+    refs = {str(i + 1)}
+    if m := _ALIAS_RE.search(sel.items[i]):
+        refs.add(m.group(1).lower())
+    return any(pat.search(x) or x.strip('"').lower() in refs for x in _split_top(group))
+
+
+def grain_grouped(sql: str, tg: dict[str, Any]) -> bool:
+    """The time grouping is in SELECT and in GROUP BY (a plain SELECT is read clause by
+    clause; anything else only needs the expression and a GROUP BY somewhere)."""
+    pat = grain_pattern(GRAIN_SQL[tg["unit"]], tg["column"])
+    sel = _parse(sql)
+    if sel is None:
+        return bool(pat.search(sql) and _GROUP_BY_RE.search(sql))
+    i = _grain_index(sel, pat)
+    return i is not None and _is_grouped(sel, i, pat)
+
+
+def _renumber(sel: _Select, moved: dict[int, int]) -> None:
+    """Positions in GROUP BY and ORDER BY follow their items (1-based, old → new)."""
+    def one(item: str) -> str:
+        m = _POS_RE.match(item.strip())
+        if not m or int(m.group(1)) not in moved:
+            return item
+        return f"{moved[int(m.group(1))]}{m.group(2) or ''}"
+    for c in sel.clauses:
+        if c[0] in ("GROUP BY", "ORDER BY"):
+            c[1] = ", ".join(one(x) for x in _split_top(c[1]))
+
+
+def add_time_grain(sql: str, tg: dict[str, Any]) -> tuple[str, list[str]]:
+    """The SQL with the time grouping added where the model left it out, and what was added.
+    Unchanged (and nothing added) when it is already there or the SQL is not one plain SELECT.
+    The period goes after the names and before the first number: (category, year, sales)."""
+    pat = grain_pattern(GRAIN_SQL[tg["unit"]], tg["column"])
+    sel = _parse(sql)
+    if sel is None:
+        return sql, []
+    expr, alias = tg["expression"], tg["alias"]
+    fixes: list[str] = []
+    i = _grain_index(sel, pat)
+    if i is None:
+        old = list(range(len(sel.items)))            # old index of each item, in order
+        # "SELECT category, total_sales, year": a "year" that is no column is replaced
+        bare = next((k for k, it in enumerate(sel.items) if it.strip('"').lower() == alias), None)
+        if bare is not None:
+            del sel.items[bare], old[bare]
+        i = next((k for k, it in enumerate(sel.items) if _AGG_RE.search(it)), len(sel.items))
+        sel.items.insert(i, "")
+        old.insert(i, bare if bare is not None else -1)
+        _renumber(sel, {o + 1: n + 1 for n, o in enumerate(old) if o >= 0})
+        sel.items[i] = f"{expr} AS {alias}"
+        fixes.append(f"SELECT {expr} AS {alias}")
+    if not _is_grouped(sel, i, pat):
+        group = next((c for c in sel.clauses if c[0] == "GROUP BY"), None)
+        if group is not None:
+            group[1] = group[1].strip() + f", {expr}"
+        elif all(_AGG_RE.search(it) for k, it in enumerate(sel.items) if k != i):
+            sel.clauses.insert(0, ["GROUP BY", expr])     # a total becomes a total per period
+        else:
+            return sql, []                # other columns, no GROUP BY: not ours to guess
+        fixes.append(f"GROUP BY {expr}")
+    return (sel.sql(), fixes) if fixes else (sql, [])
+
+
+def metric_expressions(sql: str, link_result: LinkResult) -> tuple[str, list[str]]:
+    """A select item that is only a linked metric's NAME ("SELECT category, total_sales")
+    becomes the governed expression AS that name: the name is not a column, and the
+    expression is the one definition (specs/metrics.yaml), so code can write it exactly."""
+    sel = _parse(sql)
+    if sel is None:
+        return sql, []
+    defs = {n.lower(): (n, d["expression"]) for n, d in link_result.metric_definitions.items()}
+    fixes = []
+    for k, it in enumerate(sel.items):
+        if (hit := defs.get(it.strip('"').lower())) is not None:
+            sel.items[k] = f"{hit[1]} AS {hit[0]}"
+            fixes.append(sel.items[k])
+    return (sel.sql(), fixes) if fixes else (sql, [])
+
+
+def _code_fixes(answer: SQLAnswer, link_result: LinkResult) -> list[str]:
+    """Code's fixes to the model's SQL, each said in words (shown with the answer)."""
+    out = []
+    answer.sql, fixes = metric_expressions(answer.sql, link_result)
+    if fixes:
+        out.append("code wrote the governed metric the SQL named as a column: "
+                   + "; ".join(fixes))
+    if tg := link_result.time_grain:
+        answer.sql, fixes = add_time_grain(answer.sql, tg)
+        if fixes:
+            out.append(f"code added the {tg['unit']} grouping the SQL left out: "
+                       + "; ".join(fixes))
+    if link_result.dimensions or link_result.time_grain:
+        answer.sql, fixes = drop_unasked_limit(answer.sql, link_result.question)
+        if fixes:
+            out.append("code removed " + fixes[0] + ": the question asks for every row, "
+                       "not a top or bottom few")
+    return out
+
+
+_RANKING_RE = re.compile(r"\b(?:top|bottom|first|best|worst|most|least|highest|lowest|largest|"
+                         r"smallest|biggest|max(?:imum)?|min(?:imum)?|leading|rank\w*|which)\b",
+                         re.IGNORECASE)
+
+
+def drop_unasked_limit(sql: str, question: str) -> tuple[str, list[str]]:
+    """A breakdown ("sales by category by year") asks for every row. A LIMIT the question did
+    not ask for (no top, most, highest, which ...) cuts the answer to one row that reads like
+    the whole answer (gemma-3-12b on dev, 9 Dec 2026: "LIMIT 1"); code removes it."""
+    sel = _parse(sql)
+    if sel is None or _RANKING_RE.search(question):
+        return sql, []
+    limit = next((c for c in sel.clauses if c[0] == "LIMIT"), None)
+    if limit is None:
+        return sql, []
+    sel.clauses.remove(limit)
+    return sel.sql(), [f"LIMIT {limit[1].strip()}"]
 
 
 ONE_PERIOD_NOTE = ("NOTE: write the query for ONE period only, the time_range below. Do not "
@@ -167,8 +391,10 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
                       "and return the JSON object only."}]
     answer, resp = _ask(provider, messages)
     cost, tin, tout, repaired = resp.cost_usd, resp.input_tokens, resp.output_tokens, False
+    first = answer.sql
+    fixes = _code_fixes(answer, link_result)
     missing = missing_requirements(answer.sql, link_result)
-    reasons, first = list(missing), answer.sql
+    reasons = list(missing)
     if missing:
         repaired = True
         messages += [{"role": "assistant", "content": answer.model_dump_json()},
@@ -177,6 +403,7 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
                       "and return the JSON object only."}]
         answer, resp = _ask(provider, messages)
         cost, tin, tout = cost + resp.cost_usd, tin + resp.input_tokens, tout + resp.output_tokens
+        fixes = _code_fixes(answer, link_result)
         missing = missing_requirements(answer.sql, link_result)
     try:
         sql = validate_sql(answer.sql)
@@ -191,7 +418,8 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
     return WrittenSQL(sql=sql, uses_metrics=used, rationale=answer.rationale,
                       provider=resp.provider, model=resp.model, cost_usd=cost,
                       input_tokens=tin, output_tokens=tout, repaired=repaired,
-                      repair_reasons=reasons, first_sql=first if repaired else None)
+                      repair_reasons=reasons,
+                      first_sql=first if repaired or fixes else None, code_fixes=fixes)
 
 
 def write_and_execute(question: str, link_result: LinkResult, provider: Provider,

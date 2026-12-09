@@ -282,3 +282,26 @@ ambiguous:
   - phrases: [margin]
     options: [total_gross_margin, gross_margin_pct]
     ask: Margin in dollars (gross margin) or as a percent of sales?
+
+# Dimensions: the words a question groups or slices by, and the ONE column each word means
+# (AdventureWorks DW). Schema linking reads a word here before it matches table and column
+# names, so a bare "category" is the product category, never the promotion category (a
+# *Category column the name match would otherwise pick: dev, 9 Dec 2026). The longest phrase
+# claims a word first: "promotion category" is the promotion's. A dimension is loaded only if
+# its column exists in the database. Change a meaning here, in review, never in a prompt.
+dimensions:
+  - column: DimProductCategory.EnglishProductCategoryName
+    label: product category
+    synonyms: [category, product category, product line category]
+  - column: DimProductSubcategory.EnglishProductSubcategoryName
+    label: product subcategory
+    synonyms: [subcategory, product subcategory, sub category, product sub category]
+  - column: DimProduct.Color
+    label: colour
+    synonyms: [colour, color, product colour, product color]
+  - column: DimPromotion.EnglishPromotionCategory
+    label: promotion category
+    synonyms: [promotion category, discount category, promo category]
+  - column: DimPromotion.EnglishPromotionType
+    label: promotion type
+    synonyms: [promotion type, discount type, promo type]

@@ -254,8 +254,10 @@ def test_dropped_filter_is_repaired_once_then_refused(aw: Path) -> None:
 
 
 def test_sqlite_error_gets_one_repair_turn(aw: Path) -> None:
+    # A metric NAME as a column is now rewritten by code (sql_writer.metric_expressions);
+    # a column that does not exist still gets the SQLite repair turn.
     bad = NW_10.replace("ROUND(SUM(FactInternetSales.SalesAmount), 2) AS internet_sales",
-                        "internet_sales")
+                        "ROUND(SUM(FactInternetSales.Revenue), 2) AS internet_sales")
     p = Scripted(bad, NW_10)
     a = ask(Q_NW, aw, p)
     assert a.status == "answered" and a.sql_repaired and len(p.calls) == 2

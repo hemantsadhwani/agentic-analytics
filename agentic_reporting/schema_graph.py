@@ -159,6 +159,24 @@ class Ambiguous(BaseModel):
     ask: str
 
 
+class Dimension(BaseModel):
+    """A word a question groups or slices by, and the ONE column it means. A bare
+    "category" is the product category, never the promotion category: a governed default,
+    decided in review, shown to the user as "Understood as" (source: governed dimension)."""
+    model_config = ConfigDict(extra="forbid")
+
+    column: str                                   # table.column
+    label: str
+    synonyms: list[str] = Field(min_length=1)
+
+    @field_validator("column")
+    @classmethod
+    def _column(cls, v: str) -> str:
+        if "." not in v:
+            raise ValueError(f"a dimension column must be table.column: {v!r}")
+        return v
+
+
 class Dataset(BaseModel):
     """A view that joins tables into one shape. A view has no foreign keys: joins are declared."""
     model_config = ConfigDict(extra="forbid")
@@ -189,6 +207,11 @@ def load_datasets(path: str | Path = DEFAULT_METRICS) -> list[Dataset]:
 def load_ambiguous(path: str | Path = DEFAULT_METRICS) -> list[Ambiguous]:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     return [Ambiguous.model_validate(a) for a in data.get("ambiguous", [])]
+
+
+def load_dimensions(path: str | Path = DEFAULT_METRICS) -> list[Dimension]:
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    return [Dimension.model_validate(d) for d in data.get("dimensions", [])]
 
 
 def load_metrics(path: str | Path = DEFAULT_METRICS) -> list[Metric]:
@@ -301,6 +324,8 @@ def build_schema_graph(db_path: str | Path, metrics_path: str | Path = DEFAULT_M
             g.add_edge(term, f"metric:{m.name}", kind="synonym_of")
     g.graph["ambiguous"] = [a.model_dump() for a in load_ambiguous(metrics_path)
                             if all(o in names for o in a.options)]
+    g.graph["dimensions"] = [d.model_dump() for d in load_dimensions(metrics_path)
+                             if f"column:{d.column}" in g]
     return g
 
 
@@ -362,6 +387,8 @@ class LinkResult:
     time_range: dict[str, Any] | None = None                  # resolved dates, time column
     data_as_of: str | None = None                             # latest date in the metric data
     compare_periods: bool = False     # code runs the SQL once per period, then compares
+    dimensions: list[dict[str, str]] = field(default_factory=list)   # governed group-by words
+    time_grain: dict[str, Any] | None = None  # "by year": unit, column, expression, alias
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -383,6 +410,10 @@ class LinkResult:
                if self.time_range else {}),
             **({"data_as_of": self.data_as_of} if self.data_as_of else {}),
             **({"compare_periods": True} if self.compare_periods else {}),
+            **({"group_by": [d["column"] for d in self.dimensions]} if self.dimensions else {}),
+            **({"group_by_time": {
+                "select": f"{self.time_grain['expression']} AS {self.time_grain['alias']}",
+                "group_by": self.time_grain["expression"]}} if self.time_grain else {}),
         }
 
 
@@ -390,6 +421,12 @@ def in_order(phrase: list[str], words: list[str]) -> bool:
     """True if every word of ``phrase`` is in ``words``, in the same order (gaps allowed)."""
     it = iter(words)
     return bool(phrase) and all(w in it for w in phrase)
+
+
+def contiguous(phrase: list[str], words: list[str]) -> bool:
+    """True if ``phrase`` appears in ``words`` as one run, with no gap."""
+    n = len(phrase)
+    return bool(phrase) and any(words[i:i + n] == phrase for i in range(len(words) - n + 1))
 
 
 def _metric_closure(g: nx.DiGraph, name: str) -> list[str]:
@@ -482,6 +519,31 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
             if d["time_column"]:
                 add_column(d["time_column"])
 
+    # 1b. Dimensions (``dimensions:`` in the metrics file): a governed word for the column to
+    #     group or slice by. "category" alone is the product category; "promotion category"
+    #     is the promotion's (the longer phrase claims the word first). A word a dimension
+    #     claimed is not linked again by table or column name below, so a bare "category"
+    #     can no longer land on whichever table happens to have a *Category column.
+    dim_words: set[str] = set()
+    found: list[tuple[int, int, str, dict[str, Any]]] = []
+    for order, d in enumerate(g.graph.get("dimensions", [])):
+        for phrase in [d["label"], *d["synonyms"]]:
+            pt = tokens(phrase)
+            if contiguous(pt, q) and not set(pt) <= metric_words:
+                found.append((len(pt), -order, phrase, d))
+    for _, _, phrase, d in sorted(found, key=lambda f: f[:2], reverse=True):
+        pt = set(tokens(phrase))
+        if pt & dim_words:
+            continue
+        dim_words |= pt
+        explained |= pt
+        if any(x["column"] == d["column"] for x in res.dimensions):
+            continue
+        add_table(d["column"].split(".", 1)[0])
+        add_column(d["column"])
+        res.dimensions.append({"phrase": phrase, "column": d["column"], "label": d["label"]})
+        res.evidence[f"column:{d['column']}"] = f"governed dimension {phrase!r}"
+
     # 2. Tables and columns by name. Key columns (*_id) are linked only through joins. A
     #    column links only if every significant part of its name is in the question
     #    ("unit price", not just "units"); a part equal to its own table's name ("customer"
@@ -493,6 +555,8 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
             continue
         tt = set(tokens(d["name"])) - TABLE_PREFIXES
         if tt and tt <= metric_words:      # "reseller sales" names a metric, not DimReseller
+            continue
+        if tt and tt <= dim_words:         # "product category" was read as a dimension
             continue
         if tt and tt <= qset:
             explained |= tt
@@ -508,6 +572,8 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
         ct = {t for t in tokens(d["name"]) if t not in GENERIC and t not in own}
         hit = ct if ct and ct <= qset else set()     # every significant part, not one
         if not hit or hit <= TIME_WORDS:            # "month" is a time phrase, not DimDate
+            continue
+        if hit <= dim_words:                        # a governed dimension decided these words
             continue
         if hit <= table_words and d["table"] not in candidate_tables:
             continue                                # "product category" is DimProductCategory
@@ -556,8 +622,13 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
                     add_column(f"{step.right_table}.{step.right_column}")
         res.tables = tables
         # A table linked only by its name gets its label column(s) (*_name, *Name; else its
-        # text columns) so the answer can say which team or region, not just which key.
+        # text columns) so the answer can say which team or region, not just which key. A
+        # table that is only on the join path gets none: nobody asked for its names, and
+        # offering them ("Sales by category": product, model, subcategory names) invites the
+        # writer to group by the wrong one.
         for t in tables:
+            if t not in candidate_tables:
+                continue
             if not any(c.split(".", 1)[0] == t and not is_key(c.split(".", 1)[1])
                        for c in columns):
                 cols_t = [g.nodes[n] for n in g.successors(f"table:{t}")]

@@ -22,12 +22,13 @@ its provenance (the run that made it). The cost per answer is printed from the r
   * headers: the strict CSP on ``/`` (web/csp.json's directives; connect-src may add the sign-in
     origin), the viewer's own CSP on ``/report-frame.html``, and NO page CSP on ``/api/*``;
   * old addresses (ADR-0031's table): every signed-in route answers 401 without a token (a missing
-    route would be 404), ``/api/ask/stream`` streams; ``/api/me/agui`` reaches the service (401);
+    route would be 404); ``/api/me/agui`` reaches the service (401). (``/api/ask/stream`` is not
+    one: API Gateway never had a route for it, so it was never a public address);
   * the stream: ``POST /api/agui`` returns AG-UI events, RUN_STARTED first and RUN_FINISHED last,
     and at least one STEP_STARTED arrives well BEFORE the stream ends, so the steps were not
     held back and sent in one piece. Time to the first event, to the first step and the total
     are printed (and appended to ``--summary``, GitHub's job summary).
-These add two model calls (the stream question and /api/ask/stream).
+This adds one model call (the stream question).
 """
 
 from __future__ import annotations
@@ -181,9 +182,6 @@ def old_route_problems(base: str, stream: bool = True) -> list[str]:
         c, _, b = fetch(base + path, method, body={} if method == "POST" else None)
         if c != 401:
             out.append(f"{method} {path}: HTTP {c} without a token, expected 401 ({b[:80]!r})")
-    c, h, b = fetch(base + "/api/ask/stream", "POST", {"question": "What were sales in 2013?"})
-    if c != 200 or "text/event-stream" not in h.get("content-type", "") or b"answer" not in b:
-        out.append(f"POST /api/ask/stream: HTTP {c} {h.get('content-type')}")
     if not stream:
         return out
     c, h, _ = fetch(base + "/api/me/agui", "POST", agui_input("What were sales in 2013?"),

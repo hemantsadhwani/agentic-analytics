@@ -61,12 +61,14 @@ export function AnswerView({
       ) : null}
 
       {run.state ? (
-        <article className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
-          <header className="flex flex-wrap items-center gap-2">
-            <StatusPill tone={TONE[run.state.status] ?? "neutral"}>{STATUS[run.state.status] ?? run.state.status}</StatusPill>
-            {route ? <span className="text-xs text-muted-foreground">{route}</span> : null}
+        <article className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+          <header className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={TONE[run.state.status] ?? "neutral"}>{STATUS[run.state.status] ?? run.state.status}</StatusPill>
+              {route ? <span className="text-xs text-muted-foreground">{route}</span> : null}
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight text-balance first-letter:uppercase">{run.state.question || question}</h2>
           </header>
-          <p className="text-sm font-medium text-muted-foreground">{run.state.question || question}</p>
           <BlockList blocks={run.state.blocks} onChoice={onChoice} />
           {run.mode === "compat" ? (
             <p className="text-xs text-muted-foreground">

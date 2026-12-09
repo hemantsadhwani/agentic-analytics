@@ -36,10 +36,15 @@
   --wash-warn: #fdf3dc;
   --wash-info: #eeedfd;
   --code: #f1f3f7;
-  /* chart series: slot 1 blue, slot 2 orange (validated: CVD dE >= 27, >= 3:1 on #fff) */
-  --series-1: #257de0;
+  /* chart series, fixed order (dataviz validator, 9 Dec 2026: light worst adjacent CVD dE 11.8,
+     normal 20.5; slots 3-6 sit below 3:1 on white, so every chart has a legend and a table) */
+  --series-1: #4f46e5;
   --series-2: #d9601e;
-  --band: rgb(37 125 224 / 0.22);
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --band: rgb(79 70 229 / 0.18);
 }
 
 .dark {
@@ -72,9 +77,13 @@
   --wash-warn: #2d2614;
   --wash-info: #1d1f3d;
   --code: #0f121b;
-  --series-1: #338ced;
+  --series-1: #8b8cf8;
   --series-2: #e76624;
-  --band: rgb(51 140 237 / 0.22);
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --band: rgb(139 140 248 / 0.22);
 }
 
 @theme inline {
@@ -114,6 +123,10 @@
   --color-code: var(--code);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
   --color-band: var(--band);
 }
 
