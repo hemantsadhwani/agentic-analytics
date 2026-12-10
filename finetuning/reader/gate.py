@@ -22,7 +22,7 @@ from finetuning.reader import config
 
 UNTUNED_SMALL = ("gemma4b_zero", "gemma4b_few", "gemma4b_rag", "nova_zero", "nova_few", "nova_rag",
                  "qwen_few")
-TUNED = ("nova_tuned_pilot", "nova_tuned_full", "qlora_pilot", "qlora_full")
+TUNED = ("nova_tuned_pilot", "nova_tuned_full", "nova_tuned_rw", "qlora_pilot", "qlora_full", "qlora_rw")
 
 # G0: is there a gap worth training for?
 G0_MATCHER_MISS_MIN = 0.20      # today's word matcher leaves >= 20% unread or misread
@@ -39,6 +39,12 @@ G3_SMALL_GAIN_MIN = 0.05
 G3_REFUSAL_MIN = 0.90
 G3_P50_RATIO_MAX = 0.5
 G3_TOKENS_RATIO_MAX = 0.3
+# G3 AMENDED 10 Dec 2026 (Hemant, before the sealed run; ADR-0032 "Amendment 2"): judged as users see
+# it, after the product's code checks (a failed check falls back to today's answer). The frozen rules
+# above are still printed as INFO lines.
+G3A_WRONG_AFTER_MAX = 0.02          # wrong after checks <= 2% and <= the teacher's after-check rate
+G3A_REFUSAL_LEAK_MAX = 0.02         # refusal / ask-back questions answered after checks, share of all
+G3A_P50_RATIO_MAX = 1.0             # median latency <= the teacher's (the tuned model runs in us-east-1)
 
 
 @dataclass
@@ -125,6 +131,55 @@ def g3_arm(results: dict[str, Any], arm: str, golden_ok: bool | None) -> list[Ru
     return rules
 
 
+def after_checks(results: dict[str, Any], arm: str) -> dict[str, float]:
+    """Wrong and refusal-leak rates once the product's own checks (reader.check_request) run: a
+    reading that fails a check falls back to today's answer, so it is not wrong."""
+    from agentic_reporting.chat import knowledge
+    from agentic_reporting.reader import check_request
+    from finetuning.reader import arms as arms_mod
+    g, idx = knowledge(config.WAREHOUSE)
+    rows = results["arms"][arm]["rows"]
+    wrong = leak = 0
+    for x in rows:
+        got = arms_mod.parse(x["reply"])
+        passes = (got is not None and got.status == "answer"
+                  and not check_request(x["question"], got, g, idx))
+        if x["expected_status"] != "answer":
+            leak += passes
+        elif x["outcome"] == "wrong" and passes:
+            wrong += 1
+    n = len(rows)
+    return {"wrong_after": wrong / n, "refusal_leak": leak / n}
+
+
+def g3_amended(results: dict[str, Any], arm: str, golden_ok: bool | None) -> list[Rule]:
+    t = _s(results, "teacher")
+    s = _s(results, arm)
+    name, b = best_small(results)
+    a, ta = after_checks(results, arm), after_checks(results, "teacher")
+    for r in g3_arm(results, arm, None):
+        if r.name in ("wrong readings", "correct refusals", "latency p50"):
+            print(f"  INFO  frozen rule {r.line()}")
+    rules = [
+        Rule("exact vs teacher", s["exact_rate"] >= t["exact_rate"] - G3_TEACHER_SLACK,
+             f"{s['exact_rate']:.1%} >= teacher {t['exact_rate']:.1%} - {G3_TEACHER_SLACK:.0%}"),
+        Rule("wrong after the product's checks",
+             a["wrong_after"] <= G3A_WRONG_AFTER_MAX and a["wrong_after"] <= ta["wrong_after"],
+             f"{a['wrong_after']:.1%} <= {G3A_WRONG_AFTER_MAX:.0%} and <= teacher {ta['wrong_after']:.1%}"),
+        Rule("beats untuned small", s["exact_rate"] - b["exact_rate"] >= G3_SMALL_GAIN_MIN,
+             f"{s['exact_rate']:.1%} vs {name} {b['exact_rate']:.1%} (need +{G3_SMALL_GAIN_MIN:.0%})"),
+        Rule("refusal questions answered after checks", a["refusal_leak"] <= G3A_REFUSAL_LEAK_MAX,
+             f"{a['refusal_leak']:.1%} of all questions <= {G3A_REFUSAL_LEAK_MAX:.0%}"),
+        Rule("latency p50", s["latency_p50_ms"] <= G3A_P50_RATIO_MAX * t["latency_p50_ms"],
+             f"{s['latency_p50_ms']} ms <= teacher {t['latency_p50_ms']} ms"),
+        Rule("input tokens", s["input_tokens_mean"] <= G3_TOKENS_RATIO_MAX * t["input_tokens_mean"],
+             f"{s['input_tokens_mean']} <= {G3_TOKENS_RATIO_MAX} x teacher {t['input_tokens_mean']}"),
+    ]
+    if golden_ok is not None:
+        rules.append(Rule("golden 27/27 through the dev API", golden_ok, "chat_eval --url <dev>"))
+    return rules
+
+
 def report(title: str, rules: list[Rule]) -> bool:
     print(title)
     for r in rules:
@@ -151,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         ok = report("G2 pilot", g2(results))
     else:
         golden = None if a.golden_ok is None else a.golden_ok == "yes"
-        ok = report(f"G3 promotion: {a.arm}", g3_arm(results, a.arm, golden))
+        ok = report(f"G3 promotion (amended 10 Dec): {a.arm}", g3_amended(results, a.arm, golden))
     return 0 if ok else 1
 
 

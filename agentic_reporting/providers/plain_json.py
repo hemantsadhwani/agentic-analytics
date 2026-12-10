@@ -16,14 +16,14 @@ from typing import Any
 from pydantic import ValidationError
 
 from agentic_reporting.providers.base import LLMResponse, extract_json
-from agentic_reporting.read_request import SYSTEM_PROMPT, ReadRequest
+from agentic_reporting.read_request import READER_PROMPT, ReadRequest
 from agentic_reporting.reader import Reading
 
 READ_MAX_TOKENS = 200
 
 
 class PlainJSONReader:
-    def __init__(self, provider: Any, system: str = SYSTEM_PROMPT,
+    def __init__(self, provider: Any, system: str = READER_PROMPT,
                  max_tokens: int = READ_MAX_TOKENS) -> None:
         self.provider, self.system, self.max_tokens = provider, system, max_tokens
         self.model = f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')}"

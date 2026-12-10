@@ -32,11 +32,14 @@ G1_MIN_VERIFIED = 3000           # verified answer examples in train
 G1_MIN_CELL = 15                 # every metric x kind cell in train
 
 # --- the eval sets the generator must never overlap (exact match after normalising) ---------
+# FINAL2: the second sealed set (10 Dec 2026), written after chat_plain_final was spent.
+FINAL2 = ROOT / "eval" / "datasets" / "golden" / "chat_plain_final2_adventureworks.json"
 EVAL_SETS = [
     ROOT / "eval" / "datasets" / "golden" / "chat_questions_adventureworks.json",
     ROOT / "eval" / "datasets" / "golden" / "chat_forecast_questions.json",
     ROOT / "eval" / "datasets" / "golden" / "chat_plain_dev_adventureworks.json",     # phase 3
-    ROOT / "eval" / "datasets" / "golden" / "chat_plain_final_adventureworks.json",   # phase 3, sealed
+    ROOT / "eval" / "datasets" / "golden" / "chat_plain_final_adventureworks.json",   # phase 3, spent
+    FINAL2,                                                                           # phase 3, sealed
 ]
 
 CHARS_PER_TOKEN = 4              # rough token estimate for the manifest; not a billing number

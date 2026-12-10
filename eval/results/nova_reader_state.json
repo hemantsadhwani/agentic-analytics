@@ -1,0 +1,76 @@
+{
+ "pilot": {
+  "job_arn": "arn:aws:bedrock:us-east-1:224348101366:model-customization-job/amazon.nova-micro-v1:0:128k/mzgl231st04z",
+  "records": 1000,
+  "sha256": "82ab1c983c8c86176b44f5a215dc66136cfab386153d70684f214ad10f6285bc",
+  "tokens_est": 195231,
+  "tokens_trained_est": 390462,
+  "cost_est": "about $0.39 to train (estimate, 390,462 tokens x $0.001/1K), plus $1.95 a month to keep the model",
+  "submitted": "2026-12-10T03:15:56.552384+00:00",
+  "hyper": {
+   "epochCount": "2",
+   "learningRate": "1e-05",
+   "learningRateWarmupSteps": "1"
+  },
+  "status": "Completed",
+  "model_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model/amazon.nova-micro-v1:0:128k/4w3d369yo0j7",
+  "ended": "2026-12-10 04:04:00.407000+00:00",
+  "failure": null,
+  "deployment_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/fcoxevimssu2",
+  "deployment_status": "Active"
+ },
+ "full": {
+  "job_arn": "arn:aws:bedrock:us-east-1:224348101366:model-customization-job/amazon.nova-micro-v1:0:128k/uaevb0o5oi13",
+  "records": 9480,
+  "sha256": "75f1c5085100ead541a833683a0bbcd693c53dc6df50c8fe429c677320cd68ee",
+  "tokens_est": 1847502,
+  "tokens_trained_est": 3695004,
+  "cost_est": "about $3.70 to train (estimate, 3,695,004 tokens x $0.001/1K), plus $1.95 a month to keep the model",
+  "submitted": "2026-12-10T03:16:04.313589+00:00",
+  "hyper": {
+   "epochCount": "2",
+   "learningRate": "1e-05",
+   "learningRateWarmupSteps": "14"
+  },
+  "status": "Completed",
+  "model_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model/amazon.nova-micro-v1:0:128k/29ikxkadr9ja",
+  "ended": "2026-12-10 04:54:39.224000+00:00",
+  "failure": null,
+  "deployment_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/y2gnvnp4lia7",
+  "deployment_status": "Active"
+ },
+ "ctx": {
+  "job_arn": "arn:aws:bedrock:us-east-1:224348101366:model-customization-job/amazon.nova-micro-v1:0:128k/khdk0m842imb",
+  "records": 9480,
+  "sha256": "65161ba81d7a25ff5916ac391ea13d952080875a67b60b494f915d431af4354e",
+  "tokens_est": 4257879,
+  "tokens_trained_est": 8515758,
+  "cost_est": "about $8.52 to train (estimate, 8,515,758 tokens x $0.001/1K), plus $1.95 a month to keep the model",
+  "submitted": "2026-12-10T04:58:52.980839+00:00",
+  "hyper": {
+   "epochCount": "2",
+   "learningRate": "1e-05",
+   "learningRateWarmupSteps": "14"
+  }
+ },
+ "rw": {
+  "job_arn": "arn:aws:bedrock:us-east-1:224348101366:model-customization-job/amazon.nova-micro-v1:0:128k/se20fysgg93b",
+  "records": 9480,
+  "sha256": "53e835b831a27891db91b09c570307f61e3cb4b331e839c6c0c3f05401e1087b",
+  "tokens_est": 4267197,
+  "tokens_trained_est": 8534394,
+  "cost_est": "about $8.53 to train (estimate, 8,534,394 tokens x $0.001/1K), plus $1.95 a month to keep the model",
+  "submitted": "2026-12-10T05:04:56.404030+00:00",
+  "hyper": {
+   "epochCount": "2",
+   "learningRate": "1e-05",
+   "learningRateWarmupSteps": "14"
+  },
+  "status": "Completed",
+  "model_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model/amazon.nova-micro-v1:0:128k/w12qqan9cw54",
+  "ended": "2026-12-10 06:11:05.997000+00:00",
+  "failure": null,
+  "deployment_arn": "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/1r3ulyhb8jyv",
+  "deployment_status": "Active"
+ }
+}

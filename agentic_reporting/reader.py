@@ -41,6 +41,7 @@ from typing import Any, Protocol
 
 import networkx as nx
 
+from agentic_reporting.metric_words import metric_words_ok, refusal_words
 from agentic_reporting.read_request import ReadRequest
 from agentic_reporting.schema_graph import LinkResult, is_key, link, split_camel
 from agentic_reporting.timeframe import resolve, resolve_two, time_grain
@@ -124,6 +125,10 @@ def check_request(question: str, req: ReadRequest, g: nx.DiGraph,
     node = g.nodes.get(f"metric:{req.metric}")
     if node is None:
         return [f"metric {req.metric!r} is not governed in this database"]
+    if words := refusal_words(question):
+        out.append(f"the question asks for what the service does not hold ({', '.join(words)})")
+    if not metric_words_ok(question, req.metric):
+        out.append(f"the question's words do not name {req.metric} (channel and measure)")
     cols = [*req.group_by, *(f.column for f in req.filters)]
     for c in cols:
         if f"column:{c}" not in g:

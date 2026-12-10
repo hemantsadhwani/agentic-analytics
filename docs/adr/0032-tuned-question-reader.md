@@ -91,9 +91,96 @@ Latency is wall time from ap-south-1, one call at a time. G0 decision: PASS unde
 
 ### Training
 - Nova Micro (`finetuning/reader/nova_job.py`, us-east-1): pilot 1,000 rows (proportional per kind × metric cell), full 9,480 rows; 2 epochs, learning rate 1e-5; on-demand deployment (no idle charge). Estimated $0.39 + $3.70 to train, $1.95 a month per kept model.
-- QLoRA (`finetuning/reader/train_qlora.py`, `sm_job.py`, ap-south-1): Qwen/Qwen3-4B-Instruct-2507 (Apache-2.0), NF4, LoRA r = 16, spot ml.g5.xlarge; the same 1,000 pilot rows.
+- QLoRA (`finetuning/reader/train_qlora.py`, `sm_job.py`): Qwen/Qwen3-4B-Instruct-2507 (Apache-2.0), NF4, LoRA r = 16, on-demand ml.g5.xlarge in us-east-1 (ap-south-1 had no g5 training capacity on 10 Dec); pilot (the same 1,000 rows), full (9,480, $1.57) and a reworded run like `nova_tuned_rw`.
 
-### Results
-G2 and G3 lines are added here as they run.
+### Results on dev (60 questions, `eval/results/reader_dev_2026-12-10.json`)
+| Arm | Training | Correct | Wrong | Invalid | Refusals right | p50 ms | Input tokens | Correct and passes checks (of 48 answerable) | Wrong and passes checks | Refusal questions answered |
+|---|---|---|---|---|---|---|---|---|---|---|
+| teacher | none (DeepSeek V3.2, whole schema) | 73.3% | 25.0% | 0.0% | 75% | 1,033 | 1,485 | 4 | 1 (1.7%) | 0 |
+| nova_rag | none (best untuned small) | 71.7% | 23.3% | 5.0% | 50% | 475 | 1,333 | 35 | 0 | 1 |
+| nova_tuned_pilot | 1,000 template rows, short prompt | 33.3% | 53.3% | 11.7% | 58% | 890 | 85 | n/a | n/a | n/a |
+| nova_tuned_full | 9,480 template rows, short prompt | 58.3% | 38.3% | 3.3% | 67% | 899 | 85 | 26 | 1 (1.7%) | 1 |
+| nova_tuned_rw | 9,480 rows, 6,250 reworded, names prompt | **83.3%** | 11.7% | 5.0% | 83% | 842 | 321 | **39** | 0 | 1 |
+
+The last three columns run the product's own checks (`reader.check_request`) on each reply, as
+`gate.after_checks` does: a reading that fails a check falls back to today's answer, so it is neither
+used nor wrong. "Correct" is scored by meaning (time phrases resolved to dates); the checks need the
+filter and time words copied exactly, which the tuned models learned and the teacher mostly did not
+(31 of its 35 correct readings paraphrase a phrase and are refused, so in the product they fall back).
+
+**G2 (pilot) FAILED** on the template data: the tuned pilot read 33.3%. Validation loss had fallen to 0.006,
+so loss said nothing about accuracy. Two causes, both fixed in the data, not the gate:
+1. **Template wording.** The generator's questions are shaped by templates; plain-English questions broke
+   the model (it read "bought online" as a filter instead of the internet metric). Fix: the rewording pass
+   (`finetuning/reader/reword.py`, plan phase 5): DeepSeek V3.2 rewrites each train question; code keeps a
+   rewrite only if the same label still passes `verify.check`, the metric's channel and measure words
+   survive, and every breakdown column is still named. 8,780 sent, 6,250 kept, $0.54; 9 rewrites too close
+   to a dev or sealed question were put back to the original wording.
+2. **Memorised names.** The short prompt lists no names, so the model invented columns. Fix: every metric
+   and table.column name in compact form after the instruction (`read_request.READER_PROMPT`, about 320
+   tokens, the same text in training and in the product).
+A retrain on the template data with the names prompt alone was started and stopped (it could not fix the
+wording). The reworded run (`nova_tuned_rw`) is the promotion candidate.
+
+**Amendment 2, 10 Dec 2026 (G3; made after seeing the dev numbers above, BEFORE the sealed set was run;
+Hemant's ruling "amend openly, then run").** On dev, four frozen G3 rules fail for every model including
+the teacher on raw output: wrong ≤ 1% (teacher 25%), refusals ≥ 90%, p50 ≤ 0.5 × teacher (the custom
+model is served only in us-east-1, so every call crosses from Mumbai), invalid ≤ 1%. In the product a
+reading is used only if it passes the code checks; anything else falls back to today's answer. G3 is
+therefore judged as users see it (`gate.g3_amended`; the frozen rules are still printed as INFO):
+
+| Rule (amended) | Was |
+|---|---|
+| Correct ≥ teacher − 2 points | unchanged |
+| Wrong **after the product's checks** ≤ 2% and ≤ the teacher's after-check rate | raw wrong ≤ 1% and ≤ teacher |
+| ≥ best untuned small + 5 points | unchanged |
+| Refusal and ask-back questions answered after the checks ≤ 2% of all questions | ≥ 90% raw correct refusals |
+| p50 ≤ the teacher's p50 | p50 ≤ 0.5 × teacher |
+| Input tokens ≤ 0.3 × teacher | unchanged |
+| Golden 27/27 through the dev API | unchanged |
+
+Invalid output is no longer a separate G3 rule: it falls back, like a failed check. On dev the candidate
+passes the amended G3 (83.3% vs teacher 73.3% and nova_rag 71.7%; 0.0% wrong after checks; 1.7% refusal
+questions answered; 39 of 48 answerable questions correct and passing the checks; 842 ms vs 1,033 ms; 321 vs 1,485 tokens).
+
+### G3, sealed 140 (run once, 10 Dec 2026, `eval/results/reader_g3_sealed_2026-12-10.json`)
+| Arm | Correct | Wrong | Invalid | Refusals right | p50 ms | Input tokens | Cost |
+|---|---|---|---|---|---|---|---|
+| teacher | 72.9% | 25.0% | 0.7% | 75% | 1,027 | 1,485 | $0.180 |
+| nova_rag | 55.0% | 27.1% | 17.1% | 46% | 494 | 1,338 | $0.008 |
+| nova_few | 54.3% | 35.0% | 10.0% | 54% | 491 | 1,879 | $0.010 |
+| nova_tuned_rw | **78.6%** | 13.6% | 7.9% | 79% | 836 | 321 | $0.003 |
+
+Amended G3 for `nova_tuned_rw`: correct vs teacher PASS (78.6% vs 72.9%); beats the best untuned small
+arm PASS (+23.6 points); p50 PASS; input tokens PASS. **Wrong after the product's checks FAIL** (2.9%,
+4 of 140, against ≤ 2% and the teacher's 0.7%). **Refusal questions answered after the checks FAIL**
+(3.6%, 5 of 140, against ≤ 2%). **Decision: FAIL. The reader stays off; the product keeps today's path.**
+The rules were not changed after this run. The sealed set is now spent: any further attempt needs a
+new sealed set, written fresh and run once.
+
+### Product change before a fresh sealed set (10 Dec 2026)
+Two code checks were added to `reader.check_request` (`agentic_reporting/metric_words.py`), tested on dev only:
+the question's own words must name the chosen metric (channel and measure), and clear refusal words
+(averages, personal data, stock, write requests) block a reading. Like every check, they only refuse; a refused
+reading falls back to today's answer. The rewording pass uses the same word rule. On dev the tuned model kept
+39 of 48 correct readings passing, with 0 wrong and 0 refusal questions answered after the checks.
+The G3 rules were not changed.
+
+### G3, fresh sealed 140 (run once, 10 Dec 2026, `eval/results/reader_g3_final2_2026-12-10.json`)
+Set: `chat_plain_final2_adventureworks.json` (112 answer, 7 ask-back, 21 refuse; sha256 `9abb079a…`; word
+overlap with training, dev and the spent sealed set at most 0.67). Written without calling any model.
+
+| Arm | Correct | Wrong | Invalid | Refusals right | p50 ms | Input tokens | Cost |
+|---|---|---|---|---|---|---|---|
+| teacher | 71.4% | 27.9% | 0.0% | 68% | 1,078 | 1,485 | $0.180 |
+| nova_rag | 60.7% | 28.6% | 10.7% | 43% | 479 | 1,347 | $0.008 |
+| nova_few | 57.1% | 32.1% | 10.7% | 54% | 489 | 1,879 | $0.010 |
+| nova_tuned_rw | **76.4%** | 10.7% | 12.9% | 86% | 841 | 321 | $0.003 |
+
+Amended G3 for `nova_tuned_rw`: correct vs teacher PASS (76.4% vs 71.4%); **wrong after the product's checks
+PASS (0.7%, 1 of 140; teacher 0.7%)**; beats the best untuned small arm PASS (+15.7 points); **refusal questions
+answered after the checks PASS (0.7%)**; p50 PASS (841 vs 1,078 ms); input tokens PASS (321 vs 1,485).
+80 of the 112 answerable questions (71.4%) get a correct reading that passes the checks (nova_rag 63, 56.2%);
+the other 32 fall back to today's answer. **Decision: PASS, pending golden 27/27 through the dev API.**
 
 </details>

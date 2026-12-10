@@ -1,0 +1,1 @@
+{"run": "teacher,nova_rag,nova_few,nova_tuned_rw", "out": "eval/results/reader_g3_final2_2026-12-10.json"}

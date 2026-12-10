@@ -1,0 +1,106 @@
+{
+ "pilot": {
+  "job": "aref-reader-qlora-pilot-20261210-035043",
+  "manifest": {
+   "tag": "pilot",
+   "rows": 1000,
+   "subset": "stratified pilot",
+   "source": "finetuning/data/reader/hf/train.jsonl",
+   "source_sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87",
+   "indices_sha256": "11db538cc32aea3659c59792fe9e17f29c1afbaac34620c906e2c77929dd4843",
+   "sha256": "7ec0c8fa5019a3d8ebb8ea8c6583eb565c0012a3fa704a8c7609d2a678cdf758"
+  },
+  "started": "2026-12-10T03:50:44.637071+00:00",
+  "spot": false,
+  "instance": "ml.g5.xlarge",
+  "region": "us-east-1",
+  "status": "Completed",
+  "failure": null,
+  "training_seconds": 797,
+  "billable_seconds": 797,
+  "cost_usd": 0.312,
+  "adapter_s3": "s3://aref-dev-artifacts-224348101366/finetune/adapters/reader-pilot/"
+ },
+ "history": [
+  {
+   "job": "aref-reader-qlora-pilot-20261210-033340",
+   "manifest": {
+    "tag": "pilot",
+    "rows": 1000,
+    "subset": "stratified pilot",
+    "source": "finetuning/data/reader/hf/train.jsonl",
+    "source_sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87",
+    "indices_sha256": "11db538cc32aea3659c59792fe9e17f29c1afbaac34620c906e2c77929dd4843",
+    "sha256": "7ec0c8fa5019a3d8ebb8ea8c6583eb565c0012a3fa704a8c7609d2a678cdf758"
+   },
+   "started": "2026-12-10T03:33:42.395790+00:00",
+   "spot": false,
+   "instance": "ml.g5.xlarge",
+   "region": "us-east-1",
+   "status": "Failed",
+   "failure": "AlgorithmError: ExecuteUserScriptError:\nExitCode 1\nErrorMessage \"RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn\"\nCommand \"/usr/local/bin/python train_qlora.py --base Qwen/Qwen3-4B-Instruct-2507 --batch 16 --epochs 2 --tag pilot\", exit code: 1",
+   "training_seconds": 350,
+   "billable_seconds": 350,
+   "cost_usd": 0.137
+  },
+  {
+   "job": "aref-reader-qlora-pilot-20261210-034319",
+   "manifest": {
+    "tag": "pilot",
+    "rows": 1000,
+    "subset": "stratified pilot",
+    "source": "finetuning/data/reader/hf/train.jsonl",
+    "source_sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87",
+    "indices_sha256": "11db538cc32aea3659c59792fe9e17f29c1afbaac34620c906e2c77929dd4843",
+    "sha256": "7ec0c8fa5019a3d8ebb8ea8c6583eb565c0012a3fa704a8c7609d2a678cdf758"
+   },
+   "started": "2026-12-10T03:43:20.791138+00:00",
+   "spot": false,
+   "instance": "ml.g5.xlarge",
+   "region": "us-east-1",
+   "status": "Failed",
+   "failure": "AlgorithmError: ExecuteUserScriptError:\nExitCode 1\nErrorMessage \"torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 104.00 MiB. GPU 0 has a total capacity of 22.06 GiB of which 9.44 MiB is free. Including non-PyTorch memory, this process has 22.04 GiB memory in use. Of the allocated memory 21.08 GiB is allocated by PyTorch, and 683.01 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)\"\nCommand \"/usr/local/bin/python train_qlora.py --base Qwen/Qwen3-4B-Instruct-2507 --batch 16 --epochs 2 --tag pilot\", exit code: 1",
+   "training_seconds": 351,
+   "billable_seconds": 351,
+   "cost_usd": 0.137
+  }
+ ],
+ "full": {
+  "job": "aref-reader-qlora-full-20261210-040947",
+  "manifest": {
+   "tag": "full",
+   "rows": 9480,
+   "subset": "all",
+   "source": "finetuning/data/reader/hf/train.jsonl",
+   "source_sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87",
+   "indices_sha256": "ab70cc01610dcb3818cdf531ce63c269e91d6d6d67a1fb6a7e34779d1eddf2d5",
+   "sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87"
+  },
+  "started": "2026-12-10T04:09:47+00:00",
+  "spot": false,
+  "instance": "ml.g5.xlarge",
+  "region": "us-east-1",
+  "status": "Completed",
+  "failure": null,
+  "training_seconds": 4016,
+  "billable_seconds": 4016,
+  "cost_usd": 1.571,
+  "adapter_s3": "s3://aref-dev-artifacts-224348101366/finetune/adapters/reader-full/"
+ },
+ "rw": {
+  "job": "aref-reader-qlora-rw-20261210-051959",
+  "manifest": {
+   "tag": "rw",
+   "rows": 9480,
+   "subset": "all, reworded, READER_PROMPT",
+   "source": "finetuning/data/reader/reworded.jsonl",
+   "source_sha256": "302a0ed67e90336bb2e86b7f8481a9fd99ec31f25e2a943daec820b6061ea951",
+   "indices_sha256": "ab70cc01610dcb3818cdf531ce63c269e91d6d6d67a1fb6a7e34779d1eddf2d5",
+   "sha256": "302a0ed67e90336bb2e86b7f8481a9fd99ec31f25e2a943daec820b6061ea951"
+  },
+  "started": "2026-12-10T05:20:00.557346+00:00",
+  "spot": false,
+  "instance": "ml.g5.xlarge",
+  "region": "us-east-1"
+ }
+}

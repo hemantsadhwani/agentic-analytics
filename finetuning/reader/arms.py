@@ -52,8 +52,11 @@ ARMS: dict[str, tuple[str, str]] = {          # name -> (model key, prompt style
     "nova_rag": ("apac.amazon.nova-micro-v1:0", "rag"),
     "nova_tuned_pilot": ("tuned-nova:pilot", "tuned"),
     "nova_tuned_full": ("tuned-nova:full", "tuned"),
+    "nova_tuned_full_ctx": ("tuned-nova:full", "tuned_ctx"),
+    "nova_tuned_rw": ("tuned-nova:rw", "tuned_ctx"),
     "qlora_pilot": ("vllm:pilot", "tuned"),
     "qlora_full": ("vllm:full", "tuned"),
+    "qlora_rw": ("vllm:rw", "tuned_ctx"),
     "qwen_few": ("vllm:base", "few"),
 }
 
@@ -128,9 +131,27 @@ def shots(examples: list[dict[str, Any]]) -> str:
                      for r in examples)
 
 
+def ctx_prompt(question: str, system_full: str) -> str:
+    """The short prompt plus every governed name in compact form (metric names, then each
+    table.column with a short label): the tuned model reads the names instead of memorising them.
+    The same text for every question (no retrieval to miss), about 300 tokens."""
+    _, lines = ontology_lines(system_full)
+    metrics, columns = [], []
+    for ln in lines:
+        name, _, rest = ln[2:].partition(": ")
+        if "." in name:
+            columns.append(f"- {name}: {rest.split(' (rolls up')[0]}")
+        else:
+            metrics.append(name)
+    return (SYSTEM_PROMPT + "\n\nMETRICS: " + ", ".join(metrics)
+            + "\nCOLUMNS:\n" + "\n".join(columns))
+
+
 def build_prompt(style: str, question: str, system_full: str, train: list[dict[str, Any]]) -> str:
     if style == "tuned":
         return SYSTEM_PROMPT
+    if style == "tuned_ctx":
+        return ctx_prompt(question, system_full)
     if style == "full":
         return system_full
     if style == "few":

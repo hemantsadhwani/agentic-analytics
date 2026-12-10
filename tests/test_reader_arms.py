@@ -107,3 +107,18 @@ def test_pilot_sample_is_deterministic_and_keeps_the_status_mix():
     assert a == nova_job.stratified_indices(rows, 100) and len(a) == 100
     statuses = [rows[i]["status"] for i in a]
     assert statuses.count("refuse") == 16 and statuses.count("ask_back") == 7
+
+
+def test_reader_prompt_matches_the_ontology():
+    """The product's READER_PROMPT is the names prompt the tuned reader is trained on."""
+    from agentic_reporting.read_request import READER_PROMPT
+    assert arms.ctx_prompt("any question", arms.full_system()) == READER_PROMPT
+
+
+def test_reword_checks_keep_the_meaning():
+    from finetuning.reader import reword
+    assert reword.metric_words_ok("How much did we make online in 2012?", "internet_sales")
+    assert not reword.metric_words_ok("How much did we make in 2012?", "internet_sales")
+    assert not reword.metric_words_ok("How many online orders in 2012?", "internet_sales")
+    assert reword.metric_words_ok("Units shifted through dealers last year", "reseller_units")
+    assert not reword.metric_words_ok("Dealer revenue last year", "total_sales")

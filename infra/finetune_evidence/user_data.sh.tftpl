@@ -1,0 +1,23 @@
+#!/bin/bash
+# The hard stop comes first: whatever happens below, the box powers off (and terminates).
+shutdown -h +${max_minutes}
+cat > /etc/bench.env <<'ENV'
+REGION=${region}
+BUCKET=${bucket}
+RUN_PREFIX=${run_prefix}
+INPUTS=${inputs}
+MODEL_ID=${model_id}
+MODEL_REV=${model_revision}
+MODES="${modes}"
+ADAPTERS="${adapters}"
+CONCURRENCY=${concurrency}
+ENV
+export HOME=/root
+if ! command -v aws >/dev/null; then
+  curl -sSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscli.zip
+  (cd /tmp && python3 -c "import zipfile; zipfile.ZipFile('awscli.zip').extractall('.')" \
+    && chmod -R +x aws && ./aws/install)
+fi
+mkdir -p /opt/bench
+aws s3 cp "s3://${bucket}/${inputs}/run.sh" /opt/bench/run.sh --region ${region} --only-show-errors
+bash /opt/bench/run.sh

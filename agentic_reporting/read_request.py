@@ -85,5 +85,33 @@ SYSTEM_PROMPT = (
     "sales data, asks for personal data or asks to change data, refuse."
 )
 
+# Every governed metric and table.column name, in compact form. The tuned reader (ADR-0032) is
+# trained and served with this text after SYSTEM_PROMPT, so it reads names instead of memorising
+# them. tests/test_reader_arms.py fails if it drifts from specs/ (via the bench prompt).
+NAMES_BLOCK = (
+    '\n'
+    '\n'
+    'METRICS: total_sales, total_orders, total_units, total_gross_margin, gross_margin_pct, '
+    'internet_sales, internet_orders, internet_units, internet_gross_margin, '
+    'reseller_sales, reseller_orders, reseller_units, reseller_gross_margin\n'
+    'COLUMNS:\n'
+    '- DimProduct.EnglishProductName: product\n'
+    '- DimProduct.ModelName: product model\n'
+    '- DimProductSubcategory.EnglishProductSubcategoryName: product subcategory\n'
+    '- DimProductCategory.EnglishProductCategoryName: product category\n'
+    '- DimProduct.Color: colour\n'
+    '- DimSalesTerritory.SalesTerritoryRegion: sales territory region\n'
+    '- DimSalesTerritory.SalesTerritoryCountry: sales territory country\n'
+    '- DimSalesTerritory.SalesTerritoryGroup: sales territory group\n'
+    '- DimGeography.StateProvinceName: state or province (of the customer or reseller)\n'
+    '- DimReseller.ResellerName: reseller\n'
+    '- DimReseller.BusinessType: reseller business type\n'
+    '- DimPromotion.EnglishPromotionName: promotion\n'
+    '- orders.region: region\n'
+    '- products.category: product category\n'
+    '- customers.segment: customer segment'
+)
+READER_PROMPT = SYSTEM_PROMPT + NAMES_BLOCK
+
 # The JSON schema for structured output (vLLM guided decoding, Bedrock tool use).
 JSON_SCHEMA: dict[str, Any] = ReadRequest.model_json_schema()
