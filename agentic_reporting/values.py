@@ -22,10 +22,11 @@ equals a value is a match; longer matches win and overlapping shorter ones are d
 same words are a value of two columns, the column listed first in the entities file wins and
 the other is kept as an alternative, shown to the user as an assumption.
 
-**The knowledge graph.** ``add_to_graph`` writes each value as a ``value:`` node joined to its
+**Value nodes in the schema graph.** ``add_to_graph`` writes each value as a ``value:`` node joined to its
 column (``value_of``), and, where one entity table points to another by a foreign key, the
 value hierarchy (``belongs_to``): product → subcategory → category, state → territory region.
-That is the start of the knowledge graph the chatbot and RAG build on.
+These are in-process networkx nodes. The deployed knowledge graph is the Neptune graph session
+(ADR-0030), loaded from the ontology by ``graphdb.py``.
 """
 
 from __future__ import annotations

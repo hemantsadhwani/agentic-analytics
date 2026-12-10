@@ -4,8 +4,8 @@
     python -m agentic_reporting.ontology --check             # fail if ontology/*.ttl is stale
     python -m agentic_reporting.ontology --db samples/adventureworks.sqlite   # + instances, SHACL
 
-Needs the optional extra: ``pip install -e ".[ontology]"`` (rdflib, pyshacl). Nothing on the
-default path imports this module.
+Needs the optional extra: ``pip install -e ".[ontology]"`` (rdflib, pyshacl). The SQL route never
+imports it; the graph route does (``graphdb.py``, ``graph_chat.py``) when ``NEPTUNE_GRAPH_ID`` is set.
 
 **One source of truth.** Every triple comes from ``specs/entities.yaml``, ``specs/metrics.yaml``,
 ``specs/documents.yaml`` or the warehouse's master data. Nothing is written twice by hand: the

@@ -6,7 +6,8 @@
 Each business word has one written definition.
 It lives in git and changes only through a reviewed change.
 Code reads the definition; no prompt repeats it.
-There is no graph database server.
+The SQL route uses no graph database server; relationship questions go to a Neptune graph
+session (ADR-0030).
 The definitions are YAML files, Python rules, and one view in the warehouse.
 
 ## Picture
@@ -54,7 +55,8 @@ python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What was th
 "The ontology is the spine." Each business word has ONE written definition, kept in git and
 changed only by a reviewed diff. Code reads the definition; no prompt restates it.
 
-There is no graph database server (ADR-0016). The definitions are YAML files and Python
+The SQL route needs no graph database server (ADR-0016); since ADR-0030, relationship questions go to a
+Neptune graph session. The definitions are YAML files and Python
 rules, plus one view in the warehouse.
 
 Words used here:

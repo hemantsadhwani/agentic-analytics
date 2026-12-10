@@ -6,7 +6,7 @@
     #   "detail": '"Profit" here means gross margin: ...', "source": "governed metric"},
     #  {"words": "mountain bikes", "meaning": "Mountain Bikes",
     #   "detail": "product subcategory · part of Bikes (product category) · 32 products",
-    #   "source": "knowledge graph"},
+    #   "source": "ontology"},
     #  {"words": "this quarter", "meaning": "2013-10-01 to 2013-12-28",
     #   "detail": "...", "source": "time rule"}]
 
@@ -17,11 +17,13 @@ under "Show the work". These lines put the same decisions next to the answer, on
 group, each naming where the meaning came from:
 
 * **governed metric**: the word matched a metric or one of its synonyms in ``specs/metrics.yaml``;
-* **knowledge graph**: the name is a value of an entity column (``specs/entities.yaml``). The
+* **ontology**: the name is a value of an entity column (``specs/entities.yaml``). The
   line says what kind of thing it is, what it rolls up to and how many things roll up to it.
   The roll-ups are the ``broader`` links of the entities file, the same links the ontology
   writes as ``skos:broader`` (``ontology.py``). A parent is shown only when the value has
-  exactly one;
+  exactly one. (Until 10 Dec 2026 this source was labelled "knowledge graph"; the lines are
+  computed from the entities file over the warehouse, never read from Neptune, so the label
+  now names where the meaning comes from.)
 * **governed dimension**: the word matched a ``dimensions:`` entry in ``specs/metrics.yaml``
   ("category" is the product category), the column the answer is grouped by;
 * **time rule**: the time words and the dates code gave them, anchored on the data's last date,
@@ -182,7 +184,7 @@ def entity_line(m: Any, h: Hierarchy | None) -> dict[str, str]:
         if n:
             parts.append(f"{n[0]} {_plural(n[1], n[0])}")
     return {"words": m.phrase, "meaning": m.value, "detail": " · ".join(parts),
-            "source": "knowledge graph"}
+            "source": "ontology"}
 
 
 def _own_words(question: str, phrase: str, label: str = "") -> str:

@@ -91,7 +91,8 @@ confident. Nobody notices until two reports disagree in a meeting.
 * **expression** is the exact SQL. The chatbot's model is told to copy it, never to rewrite it.
 * **time_column** says which date counts (order date, not ship date).
 * **synonyms** are the words people actually use. They help the chatbot find the metric.
-* **owner** is who to ask, and who must approve a change.
+* **owner** is who to ask about the number. A change is a reviewed pull request; the owner field
+  names who should review it, but no code enforces that today (no CODEOWNERS rule).
 
 A change to a definition is a change to this file. It goes through code review like any
 other change, and git keeps the history: who changed "revenue", when, and why.
@@ -103,18 +104,22 @@ Layer, Cube, LookML in Looker, or a metrics catalogue. Same idea, more tooling.
 
 ### Decision: a word with two meanings is listed, and the bot asks
 
-AdventureWorks has two sales channels: internet and resellers (bike shops). So "sales" has
-two governed meanings. The metrics file says so:
+A bare "margin" can mean the margin in dollars or the margin as a percent of sales. Both are
+governed metrics, so the metrics file says the word is ambiguous:
 
 ```yaml
 ambiguous:
-  - phrases: [sales, revenue, turnover, sold, sell, sale amount]
-    options: [internet_sales, reseller_sales]
-    ask: This warehouse has two sales channels. Which sales do you mean?
+  - phrases: [margin]
+    options: [total_gross_margin, gross_margin_pct]
+    ask: Margin in dollars (gross margin) or as a percent of sales?
 ```
 
-If a question says only "sales", the chatbot asks this question instead of picking one. A
-specific phrase like "online sales" never triggers it. Chapter 6 shows it in action.
+If a question says only "margin", the chatbot asks this question instead of picking one. A
+specific phrase like "gross margin percent" never triggers it. Chapter 6 shows it in action.
+
+"Sales" used to be on this list (internet or reseller). Since the two channels were joined into
+one `FactSales` view, a bare "sales" means `total_sales`, both channels together, and "internet
+sales" or "reseller sales" name one channel.
 
 ### Decision: a report is a spec file, not a prompt
 

@@ -111,7 +111,7 @@ def test_a_graph_question_is_answered_from_the_graph(aw_idx) -> None:
     assert a.columns == ["Sales territory country", "State or province"]
     assert a.rows == [["France", "Essonne"], ["Germany", "Bayern"], ["United Kingdom", "England"]]
     assert a.cypher == stub.queries[0] and ":AgenticKG" in a.cypher      # scoped, as run
-    assert [(u["source"], u["meaning"]) for u in a.understood] == [("knowledge graph", "Europe")]
+    assert [(u["source"], u["meaning"]) for u in a.understood] == [("ontology", "Europe")]
     assert a.assumptions[0].startswith("Answered from the knowledge graph (Amazon Neptune)")
 
 

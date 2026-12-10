@@ -20,7 +20,7 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        chat = the chatbot: values (entity index, specs/entities.yaml) + timeframe (dates anchored
                        on the data) + link + SQL with filter check + checked answer + hash-chained audit;
                        understood.py = "Understood as" lines on every answer (word → meaning → source: governed
-                       metric | knowledge graph roll-up from specs/entities.yaml broader links | time rule); describes
+                       metric | ontology roll-up from specs/entities.yaml broader links | time rule); describes
                        decisions already taken, never feeds back; a failed roll-up read drops the roll-ups, not the answer;
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
                        screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked))

@@ -22,7 +22,7 @@ flowchart LR
     D -- refused twice --> G
 ```
 
-- **One graph database, Neptune.** The graph is generated from `specs/entities.yaml` (the same source as the ontology) and loaded on every deploy, then checked node by node and edge by edge.
+- **One graph database, Neptune.** The graph's types come from `specs/entities.yaml` (the same source as the ontology) and its nodes and links from the warehouse's master data; it is loaded on every deploy, then checked node by node and edge by edge.
 - **A graph session, not a provisioned graph.** Its compute stops after a few idle minutes; the next query starts it in seconds. Idle cost: storage, about $0.26 a month.
 - **Read-only by IAM.** The chat role may run read queries and start the compute. Neptune itself refuses a write from it, even one that got past the guard.
 - **Two models, one fallback.** Gemma 3 12B writes the Cypher; if the guard refuses it, DeepSeek V3.2 gets the question once. 24 of 24 golden questions right on Neptune, $0.0005 a question.
