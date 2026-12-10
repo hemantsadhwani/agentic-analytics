@@ -186,6 +186,12 @@ def test_suggestions_and_hierarchy(aw: Path) -> None:
     assert idx.suggest("north west")[0]["value"] == "Northwest"
     assert idx.suggest("atlas laptop") == []
     add_to_graph(g, idx)
+    # "the North region": a place slot, so only places are offered (dev showed "Shorts", 10 Dec)
+    assert all(s["column"].startswith(("DimSalesTerritory.", "DimGeography."))
+               for s in idx.suggest("north", kind="Territory"))
+    from agentic_reporting.chat import _slot_kind
+    assert _slot_kind("Internet sales in the North region in 2013", "North") == "Territory"
+    assert _slot_kind("Sales of north bikes", "north") is None
     assert g.has_edge("value:DimGeography.StateProvinceName=Ontario",
                       "value:DimSalesTerritory.SalesTerritoryRegion=Canada")
 
@@ -316,3 +322,23 @@ def test_series_answer_is_one_line_and_names_the_partial_months() -> None:
     two = SimpleNamespace(columns=["month", "region", "total_sales"],
                           rows=[["2013-09", "A", 1.0], ["2013-10", "A", 2.0]])
     assert series_answer(lr, two) is None
+
+
+def test_a_series_is_written_by_code_without_a_model_call() -> None:
+    """The by-month chip took ~30 s: the model's series sentence failed the check (9 Dec 2026)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.chat import ChatAnswer, _model_answer
+
+    class NoCall:
+        def complete(self, **kw: Any) -> LLMResponse:
+            raise AssertionError("no model call for a one-metric series")
+
+    lr = SimpleNamespace(time_grain={"unit": "month", "alias": "month"}, metrics=["sales"],
+                         metric_definitions={"sales": {"label": "Total sales (USD)"}},
+                         data_as_of="2013-11-29")
+    res = SimpleNamespace(columns=["month", "total_sales"],
+                          rows=[["2013-09", 100.0], ["2013-10", 150.0]])
+    ans = ChatAnswer("answered", "Sales by month, 2013", "")
+    _model_answer(ans, "Sales by month, 2013", res, NoCall(), lr, None)
+    assert ans.answer_mode == "template" and ans.text.startswith("Total sales (USD) by month")
