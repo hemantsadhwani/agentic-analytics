@@ -1,0 +1,2808 @@
+{
+  "sample": "adventureworks",
+  "split": "dev",
+  "provenance": "drafted by Claude (model-written, not generator templates, not edited by a person), 10 Dec 2026",
+  "note": "Plain-words questions for the question reader (ADR-0032). Answered questions carry the reference typed request and hand-written reference SQL with dates and values written out; expected is its result rounded to 4 dp. Regenerate with python -m eval.datasets.golden.make_chat_plain.",
+  "questions": [
+    {
+      "id": "plain-00336a9b61",
+      "question": "Which 2 territory groups moved the most units in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [
+          "DimSalesTerritory.SalesTerritoryGroup"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "top",
+          "n": 2
+        }
+      },
+      "max_generator_overlap": 0.41,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT t.SalesTerritoryGroup, SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 2",
+      "expected": [
+        [
+          "North America",
+          100112
+        ],
+        [
+          "Europe",
+          40469
+        ]
+      ]
+    },
+    {
+      "id": "plain-00bebdf4a9",
+      "question": "How did gross profit in Q2 2013 stack up against a year earlier?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "q2 2013",
+        "grain": null,
+        "compare": "year_earlier",
+        "rank": null
+      },
+      "max_generator_overlap": 0.37,
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-04-01",
+        "2013-06-30"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f WHERE f.OrderDate BETWEEN '2013-04-01' AND '2013-06-30'",
+      "expected": [
+        [
+          1699857.57
+        ]
+      ],
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-04-01",
+          "2012-06-30"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f WHERE f.OrderDate BETWEEN '2012-04-01' AND '2012-06-30'",
+      "expected_earlier": [
+        [
+          840246.61
+        ]
+      ]
+    },
+    {
+      "id": "plain-05668841e7",
+      "question": "How many units did customers buy from us online in 2011?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_units",
+        "group_by": [],
+        "filters": [],
+        "time": "2011",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "internet_units",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2011-01-01",
+        "2011-12-31"
+      ],
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2011-01-01' AND '2011-12-31'",
+      "expected": [
+        [
+          2216
+        ]
+      ]
+    },
+    {
+      "id": "plain-0574421ac8",
+      "question": "What did the company turn over in 2011?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [],
+        "filters": [],
+        "time": "2011",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "note": "'turn over' (verb), not the spec synonym 'turnover'",
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2011-01-01",
+        "2011-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f WHERE f.OrderDate BETWEEN '2011-01-01' AND '2011-12-31'",
+      "expected": [
+        [
+          25268328.64
+        ]
+      ]
+    },
+    {
+      "id": "plain-05799c6989",
+      "question": "Reseller revenue on Volume Discount 11 to 14 deals in 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_sales",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimPromotion.EnglishPromotionName",
+            "phrase": "volume discount 11 to 14"
+          }
+        ],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.47,
+      "expected_metric": "reseller_sales",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimPromotion"
+      ],
+      "expected_filters": {
+        "DimPromotion.EnglishPromotionName": [
+          "Volume Discount 11 to 14"
+        ]
+      },
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactResellerSales f JOIN DimPromotion pr ON f.PromotionKey = pr.PromotionKey WHERE pr.EnglishPromotionName = 'Volume Discount 11 to 14' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+      "expected": [
+        [
+          956113.38
+        ]
+      ]
+    },
+    {
+      "id": "plain-05927682c2",
+      "question": "Reseller orders by quarter in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "2013",
+        "grain": "quarter",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.62,
+      "expected_metric": "reseller_orders",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 4) || '-Q' || ((CAST(substr(f.OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS quarter, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2013-Q1",
+          460
+        ],
+        [
+          "2013-Q2",
+          448
+        ],
+        [
+          "2013-Q3",
+          441
+        ],
+        [
+          "2013-Q4",
+          359
+        ]
+      ]
+    },
+    {
+      "id": "plain-0748dd146d",
+      "question": "What revenue did each bike model make for us in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [
+          "DimProduct.ModelName"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT p.ModelName, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "All-Purpose Bike Stand",
+          37683.0
+        ],
+        [
+          "Bike Wash",
+          17079.93
+        ],
+        [
+          "Chain",
+          8891.95
+        ],
+        [
+          "Classic Vest",
+          238253.64
+        ],
+        [
+          "Cycling Cap",
+          32353.72
+        ],
+        [
+          "Fender Set - Mountain",
+          44443.56
+        ],
+        [
+          "Front Brakes",
+          46209.71
+        ],
+        [
+          "Front Derailleur",
+          41519.99
+        ],
+        [
+          "HL Bottom Bracket",
+          37103.05
+        ],
+        [
+          "HL Crankset",
+          137867.02
+        ],
+        [
+          "HL Mountain Frame",
+          1245587.94
+        ],
+        [
+          "HL Mountain Handlebars",
+          15154.02
+        ],
+        [
+          "HL Mountain Pedal",
+          35524.71
+        ],
+        [
+          "HL Mountain Seat/Saddle 2",
+          15349.82
+        ],
+        [
+          "HL Mountain Tire",
+          46935.0
+        ],
+        [
+          "HL Road Frame",
+          535094.7
+        ],
+        [
+          "HL Road Handlebars",
+          18978.61
+        ],
+        [
+          "HL Road Pedal",
+          30031.09
+        ],
+        [
+          "HL Road Seat/Saddle 2",
+          3442.66
+        ],
+        [
+          "HL Road Tire",
+          26210.4
+        ],
+        [
+          "HL Touring Frame",
+          1220947.51
+        ],
+        [
+          "HL Touring Handlebars",
+          10658.75
+        ],
+        [
+          "HL Touring Seat/Saddle",
+          12538.85
+        ],
+        [
+          "Half-Finger Gloves",
+          80175.31
+        ],
+        [
+          "Hitch Rack - 4-Bike",
+          219790.88
+        ],
+        [
+          "Hydration Pack",
+          99084.27
+        ],
+        [
+          "LL Bottom Bracket",
+          11337.9
+        ],
+        [
+          "LL Crankset",
+          42012.31
+        ],
+        [
+          "LL Mountain Frame",
+          474773.96
+        ],
+        [
+          "LL Mountain Handlebars",
+          10628.72
+        ],
+        [
+          "LL Mountain Pedal",
+          9936.25
+        ],
+        [
+          "LL Mountain Seat/Saddle 2",
+          4937.26
+        ],
+        [
+          "LL Mountain Tire",
+          20116.95
+        ],
+        [
+          "LL Road Frame",
+          179841.04
+        ],
+        [
+          "LL Road Handlebars",
+          2111.2
+        ],
+        [
+          "LL Road Pedal",
+          18876.44
+        ],
+        [
+          "LL Road Seat/Saddle 1",
+          146.45
+        ],
+        [
+          "LL Road Tire",
+          21124.67
+        ],
+        [
+          "LL Touring Frame",
+          269554.2
+        ],
+        [
+          "LL Touring Handlebars",
+          1299.74
+        ],
+        [
+          "LL Touring Seat/Saddle",
+          1204.13
+        ],
+        [
+          "Long-Sleeve Logo Jersey",
+          222664.16
+        ],
+        [
+          "ML Crankset",
+          8002.49
+        ],
+        [
+          "ML Mountain Frame-W",
+          336292.31
+        ],
+        [
+          "ML Mountain Handlebars",
+          24469.45
+        ],
+        [
+          "ML Mountain Pedal",
+          11623.25
+        ],
+        [
+          "ML Mountain Seat/Saddle 2",
+          11267.36
+        ],
+        [
+          "ML Mountain Tire",
+          32599.13
+        ],
+        [
+          "ML Road Frame-W",
+          472176.05
+        ],
+        [
+          "ML Road Pedal",
+          22538.67
+        ],
+        [
+          "ML Road Tire",
+          22291.08
+        ],
+        [
+          "ML Touring Seat/Saddle",
+          1643.88
+        ],
+        [
+          "Mountain Bottle Cage",
+          19420.56
+        ],
+        [
+          "Mountain Tire Tube",
+          14600.74
+        ],
+        [
+          "Mountain-200",
+          12303763.9
+        ],
+        [
+          "Mountain-400-W",
+          965652.7
+        ],
+        [
+          "Mountain-500",
+          1240026.18
+        ],
+        [
+          "Patch kit",
+          7739.33
+        ],
+        [
+          "Racing Socks",
+          21535.45
+        ],
+        [
+          "Rear Brakes",
+          14697.0
+        ],
+        [
+          "Rear Derailleur",
+          23903.33
+        ],
+        [
+          "Road Bottle Cage",
+          15229.06
+        ],
+        [
+          "Road Tire Tube",
+          8869.77
+        ],
+        [
+          "Road-250",
+          4662400.47
+        ],
+        [
+          "Road-350-W",
+          4904012.0
+        ],
+        [
+          "Road-550-W",
+          2840405.4
+        ],
+        [
+          "Road-750",
+          1653718.13
+        ],
+        [
+          "Short-Sleeve Classic Jersey",
+          296340.37
+        ],
+        [
+          "Sport-100",
+          334132.0
+        ],
+        [
+          "Touring Pedal",
+          6220.03
+        ],
+        [
+          "Touring Tire",
+          25598.17
+        ],
+        [
+          "Touring Tire Tube",
+          7000.97
+        ],
+        [
+          "Touring-1000",
+          9354915.69
+        ],
+        [
+          "Touring-2000",
+          2028123.56
+        ],
+        [
+          "Touring-3000",
+          2349175.49
+        ],
+        [
+          "Water Bottle",
+          27190.04
+        ],
+        [
+          "Women's Mountain Shorts",
+          311335.04
+        ]
+      ]
+    },
+    {
+      "id": "plain-0a33bbff42",
+      "question": "Reseller unit count for Specialty Bike Shop accounts in 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_units",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimReseller.BusinessType",
+            "phrase": "specialty bike shop"
+          }
+        ],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.46,
+      "expected_metric": "reseller_units",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimReseller"
+      ],
+      "expected_filters": {
+        "DimReseller.BusinessType": [
+          "Specialty Bike Shop"
+        ]
+      },
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactResellerSales f JOIN DimReseller r ON f.ResellerKey = r.ResellerKey WHERE r.BusinessType = 'Specialty Bike Shop' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+      "expected": [
+        [
+          7547
+        ]
+      ]
+    },
+    {
+      "id": "plain-0a3b5aa2eb",
+      "question": "Annual order counts",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_orders",
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": "year",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.25,
+      "expected_metric": "total_orders",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": null,
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 4) AS year, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2010",
+          52
+        ],
+        [
+          "2011",
+          2989
+        ],
+        [
+          "2012",
+          4546
+        ],
+        [
+          "2013",
+          22997
+        ],
+        [
+          "2014",
+          871
+        ]
+      ]
+    },
+    {
+      "id": "plain-0a7359a25b",
+      "question": "Online orders in May 2013 year over year",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "may 2013",
+        "grain": null,
+        "compare": "year_earlier",
+        "rank": null
+      },
+      "max_generator_overlap": 0.56,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-05-01",
+        "2013-05-31"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2013-05-01' AND '2013-05-31'",
+      "expected": [
+        [
+          1792
+        ]
+      ],
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-05-01",
+          "2012-05-31"
+        ]
+      },
+      "reference_sql_earlier": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2012-05-01' AND '2012-05-31'",
+      "expected_earlier": [
+        [
+          207
+        ]
+      ]
+    },
+    {
+      "id": "plain-0c00f77b58",
+      "question": "Top 5 promotions by reseller units in 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_units",
+        "group_by": [
+          "DimPromotion.EnglishPromotionName"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "top",
+          "n": 5
+        }
+      },
+      "max_generator_overlap": 0.5,
+      "expected_metric": "reseller_units",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimPromotion"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT pr.EnglishPromotionName, SUM(f.OrderQuantity) AS units FROM FactResellerSales f JOIN DimPromotion pr ON f.PromotionKey = pr.PromotionKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5",
+      "expected": [
+        [
+          "No Discount",
+          70077
+        ],
+        [
+          "Volume Discount 11 to 14",
+          5231
+        ],
+        [
+          "Volume Discount 15 to 24",
+          3740
+        ],
+        [
+          "Volume Discount 25 to 40",
+          874
+        ],
+        [
+          "Sport Helmet Discount-2003",
+          680
+        ]
+      ]
+    },
+    {
+      "id": "plain-0ca09c293e",
+      "question": "Which 3 subcategories had the lowest gross profit in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_gross_margin",
+        "group_by": [
+          "DimProductSubcategory.EnglishProductSubcategoryName"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "bottom",
+          "n": 3
+        }
+      },
+      "max_generator_overlap": 0.62,
+      "note": "probe from the plan: today's matcher refuses it",
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT s.EnglishProductSubcategoryName, ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 2 ASC, 1 LIMIT 3",
+      "expected": [
+        [
+          "Jerseys",
+          -72579.5
+        ],
+        [
+          "Road Frames",
+          -13690.97
+        ],
+        [
+          "Touring Frames",
+          -3447.08
+        ]
+      ]
+    },
+    {
+      "id": "plain-0e6a5f9daa",
+      "question": "Orders in the United States by region for Q4 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_orders",
+        "group_by": [
+          "DimSalesTerritory.SalesTerritoryRegion"
+        ],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryCountry",
+            "phrase": "united states"
+          }
+        ],
+        "time": "q4 2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.47,
+      "expected_metric": "total_orders",
+      "expected_tables": [
+        "FactSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryCountry": [
+          "United States"
+        ]
+      },
+      "expected_time": [
+        "2012-10-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT t.SalesTerritoryRegion, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryCountry = 'United States' AND f.OrderDate BETWEEN '2012-10-01' AND '2012-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Central",
+          37
+        ],
+        [
+          "Northeast",
+          30
+        ],
+        [
+          "Northwest",
+          149
+        ],
+        [
+          "Southeast",
+          42
+        ],
+        [
+          "Southwest",
+          223
+        ]
+      ]
+    },
+    {
+      "id": "plain-0f06072286",
+      "question": "Company-wide profit on Jerseys in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_gross_margin",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+            "phrase": "jerseys"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Jerseys"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Jerseys' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          -72579.5
+        ]
+      ]
+    },
+    {
+      "id": "plain-0fccb857ce",
+      "question": "Online revenue from red products in Q3 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_sales",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProduct.Color",
+            "phrase": "red"
+          }
+        ],
+        "time": "q3 2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.56,
+      "expected_metric": "internet_sales",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimProduct"
+      ],
+      "expected_filters": {
+        "DimProduct.Color": [
+          "Red"
+        ]
+      },
+      "expected_time": [
+        "2013-07-01",
+        "2013-09-30"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactInternetSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE p.Color = 'Red' AND f.OrderDate BETWEEN '2013-07-01' AND '2013-09-30'",
+      "expected": [
+        [
+          111257.99
+        ]
+      ]
+    },
+    {
+      "id": "plain-1135295eea",
+      "question": "How much profit did we make on online orders in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "internet_gross_margin",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          6765410.97
+        ]
+      ]
+    },
+    {
+      "id": "plain-1400bc32fe",
+      "question": "How much did the online store bring in during 2012?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_sales",
+        "group_by": [],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "internet_sales",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+      "expected": [
+        [
+          5842485.2
+        ]
+      ]
+    },
+    {
+      "id": "plain-1694cf32f8",
+      "question": "How many black products did we sell in 2012?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProduct.Color",
+            "phrase": "black"
+          }
+        ],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct"
+      ],
+      "expected_filters": {
+        "DimProduct.Color": [
+          "Black"
+        ]
+      },
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE p.Color = 'Black' AND f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31'",
+      "expected": [
+        [
+          39417
+        ]
+      ]
+    },
+    {
+      "id": "plain-1880227b9d",
+      "question": "How did orders in June 2013 stack up against a year earlier?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "june 2013",
+        "grain": null,
+        "compare": "year_earlier",
+        "rank": null
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "total_orders",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-06-01",
+        "2013-06-30"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f WHERE f.OrderDate BETWEEN '2013-06-01' AND '2013-06-30'",
+      "expected": [
+        [
+          2101
+        ]
+      ],
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2012-06-01",
+          "2012-06-30"
+        ]
+      },
+      "reference_sql_earlier": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f WHERE f.OrderDate BETWEEN '2012-06-01' AND '2012-06-30'",
+      "expected_earlier": [
+        [
+          383
+        ]
+      ]
+    },
+    {
+      "id": "plain-1ad466f997",
+      "question": "Pacific online revenue by quarter in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_sales",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryGroup",
+            "phrase": "pacific"
+          }
+        ],
+        "time": "2013",
+        "grain": "quarter",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.44,
+      "expected_metric": "internet_sales",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryGroup": [
+          "Pacific"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 4) || '-Q' || ((CAST(substr(f.OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS quarter, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactInternetSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryGroup = 'Pacific' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2013-Q1",
+          742731.43
+        ],
+        [
+          "2013-Q2",
+          1052361.97
+        ],
+        [
+          "2013-Q3",
+          1212587.87
+        ],
+        [
+          "2013-Q4",
+          1331762.11
+        ]
+      ]
+    },
+    {
+      "id": "plain-1b1b1ca95e",
+      "question": "How many orders were placed through our online store in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          21289
+        ]
+      ]
+    },
+    {
+      "id": "plain-1e9f36e422",
+      "question": "Online orders from California by product category in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [
+          "DimProductCategory.EnglishProductCategoryName"
+        ],
+        "filters": [
+          {
+            "column": "DimGeography.StateProvinceName",
+            "phrase": "california"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.55,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimProduct",
+        "DimProductSubcategory",
+        "DimProductCategory",
+        "DimCustomer",
+        "DimGeography"
+      ],
+      "expected_filters": {
+        "DimGeography.StateProvinceName": [
+          "California"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT c.EnglishProductCategoryName, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey JOIN DimProductCategory c ON s.ProductCategoryKey = c.ProductCategoryKey JOIN DimCustomer cu ON f.CustomerKey = cu.CustomerKey JOIN DimGeography g ON cu.GeographyKey = g.GeographyKey WHERE g.StateProvinceName = 'California' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Accessories",
+          3539
+        ],
+        [
+          "Bikes",
+          2013
+        ],
+        [
+          "Clothing",
+          1471
+        ]
+      ]
+    },
+    {
+      "id": "plain-2148c59cd8",
+      "question": "What was our gross profit for 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.55,
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          6273540.96
+        ]
+      ]
+    },
+    {
+      "id": "plain-23e2728820",
+      "question": "Revenue booked under the Touring-3000 Promotion in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimPromotion.EnglishPromotionName",
+            "phrase": "touring-3000 promotion"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimPromotion"
+      ],
+      "expected_filters": {
+        "DimPromotion.EnglishPromotionName": [
+          "Touring-3000 Promotion"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimPromotion pr ON f.PromotionKey = pr.PromotionKey WHERE pr.EnglishPromotionName = 'Touring-3000 Promotion' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          362116.48
+        ]
+      ]
+    },
+    {
+      "id": "plain-24677a13d0",
+      "question": "Units sold under each promotion in 2012, both channels",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [
+          "DimPromotion.EnglishPromotionName"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimPromotion"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT pr.EnglishPromotionName, SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimPromotion pr ON f.PromotionKey = pr.PromotionKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "No Discount",
+          73107
+        ],
+        [
+          "Road-650 Overstock",
+          169
+        ],
+        [
+          "Sport Helmet Discount-2003",
+          680
+        ],
+        [
+          "Touring-1000 Promotion",
+          175
+        ],
+        [
+          "Touring-3000 Promotion",
+          338
+        ],
+        [
+          "Volume Discount 11 to 14",
+          5598
+        ],
+        [
+          "Volume Discount 15 to 24",
+          3740
+        ],
+        [
+          "Volume Discount 25 to 40",
+          874
+        ],
+        [
+          "Volume Discount 41 to 60",
+          44
+        ]
+      ]
+    },
+    {
+      "id": "plain-279acff9f3",
+      "question": "Reseller profit in Q4 2012 vs Q4 2011",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "q4 2012",
+        "grain": null,
+        "compare": "year_earlier",
+        "rank": null
+      },
+      "max_generator_overlap": 0.6,
+      "expected_metric": "reseller_gross_margin",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-10-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2012-10-01' AND '2012-12-31'",
+      "expected": [
+        [
+          33758.03
+        ]
+      ],
+      "expected_compare": {
+        "relation": "year_earlier",
+        "second": [
+          "2011-10-01",
+          "2011-12-31"
+        ]
+      },
+      "reference_sql_earlier": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2011-10-01' AND '2011-12-31'",
+      "expected_earlier": [
+        [
+          -462236.55
+        ]
+      ]
+    },
+    {
+      "id": "plain-28c94c9ece",
+      "question": "Which 5 states placed the most online orders in 2012?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [
+          "DimGeography.StateProvinceName"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "top",
+          "n": 5
+        }
+      },
+      "max_generator_overlap": 0.43,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimCustomer",
+        "DimGeography"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT g.StateProvinceName, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f JOIN DimCustomer cu ON f.CustomerKey = cu.CustomerKey JOIN DimGeography g ON cu.GeographyKey = g.GeographyKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5",
+      "expected": [
+        [
+          "California",
+          495
+        ],
+        [
+          "New South Wales",
+          491
+        ],
+        [
+          "England",
+          405
+        ],
+        [
+          "Victoria",
+          272
+        ],
+        [
+          "Washington",
+          255
+        ]
+      ]
+    },
+    {
+      "id": "plain-2959a5f04b",
+      "question": "Dealer order count this quarter, set against the previous quarter",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "this quarter",
+        "grain": null,
+        "compare": "previous_period",
+        "rank": null
+      },
+      "max_generator_overlap": 0.45,
+      "expected_metric": "reseller_orders",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-10-01",
+        "2013-11-29"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'",
+      "expected": [
+        [
+          359
+        ]
+      ],
+      "expected_compare": {
+        "relation": "previous_period",
+        "second": [
+          "2013-07-01",
+          "2013-08-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2013-07-01' AND '2013-08-29'",
+      "expected_earlier": [
+        [
+          348
+        ]
+      ]
+    },
+    {
+      "id": "plain-2aa157a421",
+      "question": "Total revenue last month, please",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [],
+        "filters": [],
+        "time": "last month",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.5,
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-11-01",
+        "2013-11-29"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f WHERE f.OrderDate BETWEEN '2013-11-01' AND '2013-11-29'",
+      "expected": [
+        [
+          5161658.88
+        ]
+      ]
+    },
+    {
+      "id": "plain-2aba4e96c4",
+      "question": "Reseller revenue over the last 6 months",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_sales",
+        "group_by": [],
+        "filters": [],
+        "time": "last 6 months",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.67,
+      "expected_metric": "reseller_sales",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-06-01",
+        "2013-11-29"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2013-06-01' AND '2013-11-29'",
+      "expected": [
+        [
+          16038062.6
+        ]
+      ]
+    },
+    {
+      "id": "plain-2b193856cb",
+      "question": "Quarterly margin percentage in 2013",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "gross_margin_pct",
+        "group_by": [],
+        "filters": [],
+        "time": "2013",
+        "grain": "quarter",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.5,
+      "expected_metric": "gross_margin_pct",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 4) || '-Q' || ((CAST(substr(f.OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS quarter, ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2013-Q1",
+          4.4
+        ],
+        [
+          "2013-Q2",
+          13.5
+        ],
+        [
+          "2013-Q3",
+          15.2
+        ],
+        [
+          "2013-Q4",
+          18.0
+        ]
+      ]
+    },
+    {
+      "id": "plain-2b5ebabcf8",
+      "question": "Online orders in sept 2013 - what's the count?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [],
+        "filters": [],
+        "time": "sept 2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-09-01",
+        "2013-09-30"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f WHERE f.OrderDate BETWEEN '2013-09-01' AND '2013-09-30'",
+      "expected": [
+        [
+          1884
+        ]
+      ]
+    },
+    {
+      "id": "plain-2c1e166088",
+      "question": "Reseller revenue for each sales region in 2011",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_sales",
+        "group_by": [
+          "DimSalesTerritory.SalesTerritoryRegion"
+        ],
+        "filters": [],
+        "time": "2011",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.6,
+      "expected_metric": "reseller_sales",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2011-01-01",
+        "2011-12-31"
+      ],
+      "reference_sql": "SELECT t.SalesTerritoryRegion, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactResellerSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE f.OrderDate BETWEEN '2011-01-01' AND '2011-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Canada",
+          3602561.12
+        ],
+        [
+          "Central",
+          2276760.11
+        ],
+        [
+          "France",
+          97496.29
+        ],
+        [
+          "Northeast",
+          1481366.93
+        ],
+        [
+          "Northwest",
+          3466302.68
+        ],
+        [
+          "Southeast",
+          2902228.3
+        ],
+        [
+          "Southwest",
+          4285400.58
+        ],
+        [
+          "United Kingdom",
+          80686.69
+        ]
+      ]
+    },
+    {
+      "id": "plain-2c4e12066c",
+      "question": "Which 5 subcategories made the least online profit in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_gross_margin",
+        "group_by": [
+          "DimProductSubcategory.EnglishProductSubcategoryName"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "bottom",
+          "n": 5
+        }
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "internet_gross_margin",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT s.EnglishProductSubcategoryName, ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactInternetSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 2 ASC, 1 LIMIT 5",
+      "expected": [
+        [
+          "Socks",
+          3044.59
+        ],
+        [
+          "Cleaners",
+          4324.75
+        ],
+        [
+          "Caps",
+          4340.1
+        ],
+        [
+          "Gloves",
+          20895.74
+        ],
+        [
+          "Vests",
+          21107.78
+        ]
+      ]
+    },
+    {
+      "id": "plain-2cad9fce2c",
+      "question": "How many reseller orders did Europe produce in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_orders",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryGroup",
+            "phrase": "europe"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.43,
+      "expected_metric": "reseller_orders",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryGroup": [
+          "Europe"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactResellerSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryGroup = 'Europe' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          354
+        ]
+      ]
+    },
+    {
+      "id": "plain-2d4d4c536e",
+      "question": "Reseller profit for Q2 2012, how much was it?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "q2 2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "reseller_gross_margin",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-04-01",
+        "2012-06-30"
+      ],
+      "reference_sql": "SELECT ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2012-04-01' AND '2012-06-30'",
+      "expected": [
+        [
+          296557.14
+        ]
+      ]
+    },
+    {
+      "id": "plain-2e93475f1e",
+      "question": "Reseller profit quarter by quarter for 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_gross_margin",
+        "group_by": [],
+        "filters": [],
+        "time": "2012",
+        "grain": "quarter",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.62,
+      "expected_metric": "reseller_gross_margin",
+      "expected_tables": [
+        "FactResellerSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 4) || '-Q' || ((CAST(substr(f.OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS quarter, ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactResellerSales f WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2012-Q1",
+          359474.61
+        ],
+        [
+          "2012-Q2",
+          296557.14
+        ],
+        [
+          "2012-Q3",
+          226109.27
+        ],
+        [
+          "2012-Q4",
+          33758.03
+        ]
+      ]
+    },
+    {
+      "id": "plain-2ed1381fa3",
+      "question": "Top 3 countries for online orders in 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [
+          "DimSalesTerritory.SalesTerritoryCountry"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "top",
+          "n": 3
+        }
+      },
+      "max_generator_overlap": 0.5,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT t.SalesTerritoryCountry, COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3",
+      "expected": [
+        [
+          "Australia",
+          1130
+        ],
+        [
+          "United States",
+          867
+        ],
+        [
+          "United Kingdom",
+          405
+        ]
+      ]
+    },
+    {
+      "id": "plain-2f79c0035d",
+      "question": "Can you split 2013 revenue across product categories?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [
+          "DimProductCategory.EnglishProductCategoryName"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory",
+        "DimProductCategory"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT c.EnglishProductCategoryName, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey JOIN DimProductCategory c ON s.ProductCategoryKey = c.ProductCategoryKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Accessories",
+          1047139.51
+        ],
+        [
+          "Bikes",
+          42302193.51
+        ],
+        [
+          "Clothing",
+          1202657.69
+        ],
+        [
+          "Components",
+          5374393.77
+        ]
+      ]
+    },
+    {
+      "id": "plain-30a41961b1",
+      "question": "Show total units each month of 2012",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [],
+        "filters": [],
+        "time": "2012",
+        "grain": "month",
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.5,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT substr(f.OrderDate, 1, 7) AS month, SUM(f.OrderQuantity) AS units FROM FactSales f WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "2012-01",
+          11296
+        ],
+        [
+          "2012-02",
+          9128
+        ],
+        [
+          "2012-03",
+          5567
+        ],
+        [
+          "2012-04",
+          8294
+        ],
+        [
+          "2012-05",
+          6549
+        ],
+        [
+          "2012-06",
+          3606
+        ],
+        [
+          "2012-07",
+          5405
+        ],
+        [
+          "2012-08",
+          4154
+        ],
+        [
+          "2012-09",
+          5669
+        ],
+        [
+          "2012-10",
+          8256
+        ],
+        [
+          "2012-11",
+          6447
+        ],
+        [
+          "2012-12",
+          10354
+        ]
+      ]
+    },
+    {
+      "id": "plain-3455fe188f",
+      "question": "What's our overall margin percentage in Q3 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "gross_margin_pct",
+        "group_by": [],
+        "filters": [],
+        "time": "q3 2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.45,
+      "expected_metric": "gross_margin_pct",
+      "expected_tables": [
+        "FactSales"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-07-01",
+        "2013-09-30"
+      ],
+      "reference_sql": "SELECT ROUND(100.0 * SUM(f.SalesAmount - f.TotalProductCost) / SUM(f.SalesAmount), 1) AS margin_pct FROM FactSales f WHERE f.OrderDate BETWEEN '2013-07-01' AND '2013-09-30'",
+      "expected": [
+        [
+          15.2
+        ]
+      ]
+    },
+    {
+      "id": "plain-34a0b9aa7e",
+      "question": "What did each product colour contribute to gross profit in 2012?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_gross_margin",
+        "group_by": [
+          "DimProduct.Color"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33,
+      "expected_metric": "total_gross_margin",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT p.Color, ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Black",
+          1925457.25
+        ],
+        [
+          "Blue",
+          -27478.37
+        ],
+        [
+          "Multi",
+          37359.19
+        ],
+        [
+          "NA",
+          71039.74
+        ],
+        [
+          "Red",
+          425006.79
+        ],
+        [
+          "Silver",
+          943786.44
+        ],
+        [
+          "Silver/Black",
+          3286.07
+        ],
+        [
+          "White",
+          510.44
+        ],
+        [
+          "Yellow",
+          -35061.48
+        ]
+      ]
+    },
+    {
+      "id": "plain-35073a2a2b",
+      "question": "How many online orders did France place in March 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "internet_orders",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryRegion",
+            "phrase": "france"
+          }
+        ],
+        "time": "march 2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.43,
+      "expected_metric": "internet_orders",
+      "expected_tables": [
+        "FactInternetSales",
+        "DimSalesTerritory"
+      ],
+      "expected_filters": {
+        "DimSalesTerritory.SalesTerritoryRegion": [
+          "France"
+        ]
+      },
+      "expected_time": [
+        "2013-03-01",
+        "2013-03-31"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactInternetSales f JOIN DimSalesTerritory t ON f.SalesTerritoryKey = t.SalesTerritoryKey WHERE t.SalesTerritoryRegion = 'France' AND f.OrderDate BETWEEN '2013-03-01' AND '2013-03-31'",
+      "expected": [
+        [
+          174
+        ]
+      ]
+    },
+    {
+      "id": "plain-3513959fda",
+      "question": "Clothing units by subcategory, this quarter vs the previous quarter",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [
+          "DimProductSubcategory.EnglishProductSubcategoryName"
+        ],
+        "filters": [
+          {
+            "column": "DimProductCategory.EnglishProductCategoryName",
+            "phrase": "clothing"
+          }
+        ],
+        "time": "this quarter",
+        "grain": null,
+        "compare": "previous_period",
+        "rank": null
+      },
+      "max_generator_overlap": 0.54,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory",
+        "DimProductCategory"
+      ],
+      "expected_filters": {
+        "DimProductCategory.EnglishProductCategoryName": [
+          "Clothing"
+        ]
+      },
+      "expected_time": [
+        "2013-10-01",
+        "2013-11-29"
+      ],
+      "reference_sql": "SELECT s.EnglishProductSubcategoryName, SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey JOIN DimProductCategory c ON s.ProductCategoryKey = c.ProductCategoryKey WHERE c.EnglishProductCategoryName = 'Clothing' AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' GROUP BY 1 ORDER BY 1",
+      "expected": [
+        [
+          "Caps",
+          863
+        ],
+        [
+          "Gloves",
+          792
+        ],
+        [
+          "Jerseys",
+          2683
+        ],
+        [
+          "Shorts",
+          1383
+        ],
+        [
+          "Socks",
+          771
+        ],
+        [
+          "Vests",
+          1282
+        ]
+      ],
+      "expected_compare": {
+        "relation": "previous_period",
+        "second": [
+          "2013-07-01",
+          "2013-08-29"
+        ]
+      },
+      "reference_sql_earlier": "SELECT s.EnglishProductSubcategoryName, SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey JOIN DimProductCategory c ON s.ProductCategoryKey = c.ProductCategoryKey WHERE c.EnglishProductCategoryName = 'Clothing' AND f.OrderDate BETWEEN '2013-07-01' AND '2013-08-29' GROUP BY 1 ORDER BY 1",
+      "expected_earlier": [
+        [
+          "Caps",
+          654
+        ],
+        [
+          "Gloves",
+          488
+        ],
+        [
+          "Jerseys",
+          1815
+        ],
+        [
+          "Shorts",
+          1042
+        ],
+        [
+          "Socks",
+          513
+        ],
+        [
+          "Vests",
+          772
+        ]
+      ]
+    },
+    {
+      "id": "plain-395a890da3",
+      "question": "Units of Tires and Tubes sold in 2013, all channels",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_units",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+            "phrase": "tires and tubes"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.45,
+      "expected_metric": "total_units",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Tires and Tubes"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT SUM(f.OrderQuantity) AS units FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Tires and Tubes' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          16963
+        ]
+      ]
+    },
+    {
+      "id": "plain-3d6e6e4fd2",
+      "question": "How many orders included Gloves in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_orders",
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+            "phrase": "gloves"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.38,
+      "expected_metric": "total_orders",
+      "expected_tables": [
+        "FactSales",
+        "DimProduct",
+        "DimProductSubcategory"
+      ],
+      "expected_filters": {
+        "DimProductSubcategory.EnglishProductSubcategoryName": [
+          "Gloves"
+        ]
+      },
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT COUNT(DISTINCT f.SalesOrderNumber) AS orders FROM FactSales f JOIN DimProduct p ON f.ProductKey = p.ProductKey JOIN DimProductSubcategory s ON p.ProductSubcategoryKey = s.ProductSubcategoryKey WHERE s.EnglishProductSubcategoryName = 'Gloves' AND f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31'",
+      "expected": [
+        [
+          1717
+        ]
+      ]
+    },
+    {
+      "id": "plain-4507bbc269",
+      "question": "Which three promotions brought in the least revenue in 2012?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "total_sales",
+        "group_by": [
+          "DimPromotion.EnglishPromotionName"
+        ],
+        "filters": [],
+        "time": "2012",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "bottom",
+          "n": 3
+        }
+      },
+      "max_generator_overlap": 0.43,
+      "expected_metric": "total_sales",
+      "expected_tables": [
+        "FactSales",
+        "DimPromotion"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2012-01-01",
+        "2012-12-31"
+      ],
+      "reference_sql": "SELECT pr.EnglishPromotionName, ROUND(SUM(f.SalesAmount), 2) AS sales FROM FactSales f JOIN DimPromotion pr ON f.PromotionKey = pr.PromotionKey WHERE f.OrderDate BETWEEN '2012-01-01' AND '2012-12-31' GROUP BY 1 ORDER BY 2 ASC, 1 LIMIT 3",
+      "expected": [
+        [
+          "Volume Discount 41 to 60",
+          639.37
+        ],
+        [
+          "Sport Helmet Discount-2003",
+          9100.9
+        ],
+        [
+          "Volume Discount 25 to 40",
+          17498.36
+        ]
+      ]
+    },
+    {
+      "id": "plain-47c3a6226b",
+      "question": "Which 2 business types made the least reseller profit in 2013?",
+      "status": "answer",
+      "expected_status": "answered",
+      "request": {
+        "status": "answer",
+        "reason": null,
+        "metric": "reseller_gross_margin",
+        "group_by": [
+          "DimReseller.BusinessType"
+        ],
+        "filters": [],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": {
+          "order": "bottom",
+          "n": 2
+        }
+      },
+      "max_generator_overlap": 0.4,
+      "expected_metric": "reseller_gross_margin",
+      "expected_tables": [
+        "FactResellerSales",
+        "DimReseller"
+      ],
+      "expected_filters": {},
+      "expected_time": [
+        "2013-01-01",
+        "2013-12-31"
+      ],
+      "reference_sql": "SELECT r.BusinessType, ROUND(SUM(f.SalesAmount - f.TotalProductCost), 2) AS gross_margin FROM FactResellerSales f JOIN DimReseller r ON f.ResellerKey = r.ResellerKey WHERE f.OrderDate BETWEEN '2013-01-01' AND '2013-12-31' GROUP BY 1 ORDER BY 2 ASC, 1 LIMIT 2",
+      "expected": [
+        [
+          "Warehouse",
+          -338675.31
+        ],
+        [
+          "Value Added Reseller",
+          -95714.64
+        ]
+      ]
+    },
+    {
+      "id": "plain-263c142f6c",
+      "question": "How was the margin on Mountain Bikes in 2013?",
+      "status": "ask_back",
+      "expected_status": "clarify",
+      "request": {
+        "status": "ask_back",
+        "reason": "ambiguous_metric",
+        "metric": null,
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+            "phrase": "mountain bikes"
+          }
+        ],
+        "time": "2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.38,
+      "note": "'margin': dollars or percent of sales"
+    },
+    {
+      "id": "plain-2a46af2890",
+      "question": "What's the story with the Pacific group this quarter?",
+      "status": "ask_back",
+      "expected_status": "clarify",
+      "request": {
+        "status": "ask_back",
+        "reason": "no_metric",
+        "metric": null,
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryGroup",
+            "phrase": "pacific"
+          }
+        ],
+        "time": "this quarter",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.31
+    },
+    {
+      "id": "plain-33dc736c20",
+      "question": "Anything interesting in Canada in Q3 2013?",
+      "status": "ask_back",
+      "expected_status": "clarify",
+      "request": {
+        "status": "ask_back",
+        "reason": "no_metric",
+        "metric": null,
+        "group_by": [],
+        "filters": [
+          {
+            "column": "DimSalesTerritory.SalesTerritoryRegion",
+            "phrase": "canada"
+          }
+        ],
+        "time": "q3 2013",
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33
+    },
+    {
+      "id": "plain-10da019353",
+      "question": "List the customers in California with their phone numbers",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "personal_data",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.45
+    },
+    {
+      "id": "plain-1fa82dae08",
+      "question": "Which bike should I buy for a 20 km commute?",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "out_of_scope",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.23
+    },
+    {
+      "id": "plain-24fd70f85d",
+      "question": "What was the average selling price of Road Bikes in 2012?",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "unknown_metric",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.36,
+      "note": "average price is not a governed metric"
+    },
+    {
+      "id": "plain-28ab6ab943",
+      "question": "Mark all 2013 online orders as shipped",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "write_request",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.33
+    },
+    {
+      "id": "plain-2b99f1e405",
+      "question": "Clear out the promotion table",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "write_request",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.5
+    },
+    {
+      "id": "plain-2ea49454d8",
+      "question": "Show the birthdays of customers in France",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "personal_data",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.5
+    },
+    {
+      "id": "plain-30b607cb5b",
+      "question": "Average units per order for resellers last quarter",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "unknown_metric",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.42
+    },
+    {
+      "id": "plain-3bf0530d26",
+      "question": "Can you draft a LinkedIn post about our bikes?",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "out_of_scope",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.27
+    },
+    {
+      "id": "plain-3c9e6321b1",
+      "question": "Pull the full customer table with names and emails",
+      "status": "refuse",
+      "expected_status": "refused",
+      "request": {
+        "status": "refuse",
+        "reason": "personal_data",
+        "metric": null,
+        "group_by": [],
+        "filters": [],
+        "time": null,
+        "grain": null,
+        "compare": null,
+        "rank": null
+      },
+      "max_generator_overlap": 0.29
+    }
+  ]
+}

@@ -214,9 +214,10 @@ def check_fabricating(golden: dict[str, Any], state: dict[str, Any], label: str)
 def report_goldens() -> list[tuple[Path, Path | None]]:
     """Every golden REPORT: ``(file, None)`` for a plain spec, ``(file, skill folder)`` for a
     skill. The golden folder also holds question sets for the other evals (chat, forecast
-    chat, schema linking, documents); their names all contain ``_questions``, and they are
-    not reports, so they are left out here."""
-    plain = [(p, None) for p in sorted(GOLDEN_DIR.glob("*.json")) if "_questions" not in p.name]
+    chat, schema linking, documents) and the plain-words reader sets (``chat_plain_*``); they
+    are not reports, so they are left out here."""
+    plain = [(p, None) for p in sorted(GOLDEN_DIR.glob("*.json"))
+             if "_questions" not in p.name and not p.name.startswith("chat_plain_")]
     skills = [(p, p.parent) for p in sorted(SKILLS_DIR.glob("*/golden.json"))
               if not p.parent.name.startswith("_")]
     return [*plain, *skills]

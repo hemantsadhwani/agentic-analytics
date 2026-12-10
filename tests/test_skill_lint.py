@@ -144,3 +144,4 @@ def test_report_eval_reads_only_report_goldens() -> None:
         assert ("spec" in data) == (skill is None), path.name
     names = {p.name for p, _ in listed}
     assert not names & {p.name for p in GOLDEN_DIR.glob("*_questions*.json")}
+    assert not names & {p.name for p in GOLDEN_DIR.glob("chat_plain_*.json")}

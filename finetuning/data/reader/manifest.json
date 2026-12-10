@@ -4,7 +4,7 @@
  "scale": 1.0,
  "anchor": "2014-01-28",
  "source": "AdventureWorks DW (Microsoft sample, MIT) via samples/load_adventureworks.py; no customer data",
- "code_sha256": "ab91f710738127b86167c0cdb75b146dc2dfb195fb6fc46675ec0270b1774527",
+ "code_sha256": "010f8577417754ad496ce906845e93d438aba059e420426a8a9bec13daadb66b",
  "system_prompt_est_tokens": 87,
  "rows_per_split": {
   "train": 9480,
@@ -219,7 +219,7 @@
     "rule": "zero overlap with the evaluation sets (exact, after normalising)",
     "value": 0,
     "pass": true,
-    "eval_questions_checked": 48
+    "eval_questions_checked": 248
    }
   ],
   "note": ""
