@@ -101,6 +101,12 @@
   "started": "2026-12-10T05:20:00.557346+00:00",
   "spot": false,
   "instance": "ml.g5.xlarge",
-  "region": "us-east-1"
+  "region": "us-east-1",
+  "status": "Completed",
+  "failure": null,
+  "training_seconds": 8926,
+  "billable_seconds": 8926,
+  "cost_usd": 3.491,
+  "adapter_s3": "s3://aref-dev-artifacts-224348101366/finetune/adapters/reader-rw/"
  }
 }

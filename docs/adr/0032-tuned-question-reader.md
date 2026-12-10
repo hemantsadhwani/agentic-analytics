@@ -181,6 +181,25 @@ Amended G3 for `nova_tuned_rw`: correct vs teacher PASS (76.4% vs 71.4%); **wron
 PASS (0.7%, 1 of 140; teacher 0.7%)**; beats the best untuned small arm PASS (+15.7 points); **refusal questions
 answered after the checks PASS (0.7%)**; p50 PASS (841 vs 1,078 ms); input tokens PASS (321 vs 1,485).
 80 of the 112 answerable questions (71.4%) get a correct reading that passes the checks (nova_rag 63, 56.2%);
-the other 32 fall back to today's answer. **Decision: PASS, pending golden 27/27 through the dev API.**
+the other 32 fall back to today's answer. **Decision: PASS, golden 27/27 through the dev and prod APIs; live on prod in release-4f91fb8 (10 Dec 2026).**
+
+### Open weights on dev only: Qwen3-4B + QLoRA (10 Dec 2026, `eval/results/reader_qlora_dev_2026-12-10.json`)
+QLoRA adapters (r=16, NF4 base) trained on SageMaker (us-east-1, ml.g5.xlarge; pilot $0.31, full $1.57, rw $3.49),
+served as LoRA on bf16 Qwen3-4B-Instruct-2507 by vLLM 0.35.0 on one g5.xlarge (destroyed after). Dev 60 only: no
+sealed set was run for these arms, and the product checks were tuned on the same dev questions.
+
+| Arm | Correct | Wrong | Invalid | Correct + passes checks (of 48) | Wrong after checks | p50 ms | Input tokens |
+|---|---|---|---|---|---|---|---|
+| qwen_few (untuned) | 60.0% | 31.7% | 8.3% | 21 | 1.7% | 958 | 1,883 |
+| qlora_pilot (1,000 rows) | 81.7% | 16.7% | 1.7% | 40 | 0.0% | 1,259 | 97 |
+| qlora_full | 90.0% | 10.0% | 0.0% | 45 | 0.0% | 1,259 | 97 |
+| qlora_rw | 90.0% | 10.0% | 0.0% | 45 | 0.0% | 1,288 | 325 |
+| nova_tuned_rw (prod) | 83.3% | 11.7% | 5.0% | 39 | 0.0% | 842 | 321 |
+
+Reading: the tuned open model reads more questions right on dev; the managed Nova reader is faster per call and
+costs nothing idle. vLLM bench of qlora_rw (`docs/evidence/vllm_bench.md`): 27.6 req/s at 64 concurrent, prefix
+cache on (11.4 off); JSON guidance free for the tuned adapter; the GPU box beats Nova Micro on cost only above a
+steady 17.8 req/s. Decision: prod keeps Nova (serverless, sealed-tested). Moving to the Qwen adapter would need its
+own fresh sealed set and a scale-to-zero host (for example Bedrock Custom Model Import).
 
 </details>
