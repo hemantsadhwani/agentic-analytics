@@ -342,3 +342,22 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     ans = ChatAnswer("answered", "Sales by month, 2013", "")
     _model_answer(ans, "Sales by month, 2013", res, NoCall(), lr, None)
     assert ans.answer_mode == "template" and ans.text.startswith("Total sales (USD) by month")
+
+
+def test_many_groups_get_one_line_from_code_and_rankings_keep_the_model() -> None:
+    """Mountain-200 by country: the model listed six countries with every decimal (9 Dec 2026)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.chat import group_answer
+    lr = SimpleNamespace(time_grain=None, metrics=["sales"], rank=None,
+                         metric_definitions={"sales": {"label": "Total sales (USD)"}},
+                         dimensions=[{"label": "sales territory country"}],
+                         filters=[{"values": ["Mountain-200"]}])
+    rows = [["Canada", 30.0], ["Germany", 10.0], ["France", 20.0], ["United States", 40.0]]
+    res = SimpleNamespace(columns=["SalesTerritoryCountry", "total_sales"], rows=rows)
+    q = "What were sales of Mountain-200 by sales territory country in 2013?"
+    assert group_answer(lr, res, q) == (
+        "Mountain-200: Total sales (USD) by sales territory country, 4 in all: highest United "
+        "States 40, then Canada 30; lowest Germany 10; 100 in total.")
+    assert group_answer(lr, res, "Top 5 countries by sales in 2013") is None
+    assert group_answer(lr, SimpleNamespace(columns=res.columns, rows=rows[:3]), q) is None
