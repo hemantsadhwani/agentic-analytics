@@ -50,3 +50,13 @@ web/dist/
 web/test-results/
 web/playwright-report/
 web/screenshots/
+
+# fine-tuning data (finetuning/data/README.md): rebuilt byte-for-byte by
+# `python -m finetuning.reader.generate`; manifest.json, schema.json and sample.jsonl are committed
+finetuning/data/reader/*.jsonl
+!finetuning/data/reader/sample.jsonl
+finetuning/data/reader/hf/
+finetuning/data/reader/nova/
+# model weights and adapters never go in git (finetuning/models/README.md)
+finetuning/models/**/weights/
+finetuning/models/**/*.safetensors

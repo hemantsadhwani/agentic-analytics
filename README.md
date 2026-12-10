@@ -195,11 +195,11 @@ the Evidence table are in [docs/runbooks/fine_tuning.md](docs/runbooks/fine_tuni
 <summary>Commands (offline)</summary>
 
 ```
-python -m finetuning.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
-python -m finetuning.build_dataset --bronze-file .finetune/bronze.jsonl --bronze all --out .finetune/data
-python -m finetuning.evaluate --examples .finetune/data/examples.jsonl --out .finetune/results.json
-python -m finetuning.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
-python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry run: sends nothing
+python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
+python -m finetuning.section_writer.build_dataset --bronze-file .finetune/bronze.jsonl --bronze all --out .finetune/data
+python -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl --out .finetune/results.json
+python -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
+python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl      # a dry run: sends nothing
 ```
 
 </details>
@@ -273,7 +273,7 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `skills/` | The report skills: monthly and quarterly business reviews |
 | `specs/` | `metrics.yaml` (one meaning per business word) and two small test specs |
 | `forecasting/` | The forecast job, the gate, the forecast store and the MCP server |
-| `finetuning/` | The fine-tuning experiment: bronze, data set, arms, gate, the training job (dry run) |
+| `finetuning/` | Fine-tuning: `reader/` (question reader: verified data set generator, 11,376 examples), `section_writer/` (bronze, data set, arms, gate, the training job as a dry run), `data/`, `models/` (model cards; weights never in git) |
 | `ontology/` | The business words as an ontology (OWL, SKOS, SHACL), generated from the specs |
 | `eval/` | Golden sets and model benchmarks; results in `eval/results/` |
 | `tests/` | The tests |

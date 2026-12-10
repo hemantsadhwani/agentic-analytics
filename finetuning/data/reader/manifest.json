@@ -1,0 +1,269 @@
+{
+ "version": "reader-v1",
+ "seed": 20261210,
+ "scale": 1.0,
+ "anchor": "2014-01-28",
+ "source": "AdventureWorks DW (Microsoft sample, MIT) via samples/load_adventureworks.py; no customer data",
+ "code_sha256": "ab91f710738127b86167c0cdb75b146dc2dfb195fb6fc46675ec0270b1774527",
+ "system_prompt_est_tokens": 87,
+ "rows_per_split": {
+  "train": 9480,
+  "val": 948,
+  "val_heldout": 948
+ },
+ "status_per_split": {
+  "train": {
+   "answer": 7280,
+   "ask_back": 700,
+   "refuse": 1500
+  },
+  "val": {
+   "answer": 728,
+   "refuse": 150,
+   "ask_back": 70
+  },
+  "val_heldout": {
+   "answer": 728,
+   "refuse": 150,
+   "ask_back": 70
+  }
+ },
+ "kind_per_split": {
+  "train": {
+   "compare": 1040,
+   "ask_back": 700,
+   "total": 1040,
+   "trend": 1040,
+   "group": 1040,
+   "combo": 1040,
+   "rank": 1040,
+   "refuse": 1500,
+   "filter": 1040
+  },
+  "val": {
+   "total": 104,
+   "combo": 104,
+   "compare": 104,
+   "rank": 104,
+   "trend": 104,
+   "group": 104,
+   "refuse": 150,
+   "filter": 104,
+   "ask_back": 70
+  },
+  "val_heldout": {
+   "compare": 104,
+   "combo": 104,
+   "refuse": 150,
+   "filter": 104,
+   "total": 104,
+   "group": 104,
+   "trend": 104,
+   "rank": 104,
+   "ask_back": 70
+  }
+ },
+ "train_metric_by_kind": {
+  "total_gross_margin": {
+   "compare": 80,
+   "filter": 80,
+   "total": 80,
+   "rank": 80,
+   "group": 80,
+   "trend": 80,
+   "combo": 80
+  },
+  "reseller_sales": {
+   "total": 80,
+   "combo": 80,
+   "rank": 80,
+   "filter": 80,
+   "compare": 80,
+   "group": 80,
+   "trend": 80
+  },
+  "reseller_units": {
+   "trend": 80,
+   "total": 80,
+   "combo": 80,
+   "group": 80,
+   "rank": 80,
+   "compare": 80,
+   "filter": 80
+  },
+  "reseller_orders": {
+   "trend": 80,
+   "combo": 80,
+   "group": 80,
+   "compare": 80,
+   "filter": 80,
+   "total": 80,
+   "rank": 80
+  },
+  "internet_orders": {
+   "total": 80,
+   "group": 80,
+   "combo": 80,
+   "rank": 80,
+   "compare": 80,
+   "trend": 80,
+   "filter": 80
+  },
+  "internet_sales": {
+   "compare": 80,
+   "filter": 80,
+   "rank": 80,
+   "group": 80,
+   "total": 80,
+   "combo": 80,
+   "trend": 80
+  },
+  "total_units": {
+   "compare": 80,
+   "total": 80,
+   "group": 80,
+   "filter": 80,
+   "rank": 80,
+   "combo": 80,
+   "trend": 80
+  },
+  "total_sales": {
+   "group": 80,
+   "filter": 80,
+   "total": 80,
+   "combo": 80,
+   "trend": 80,
+   "compare": 80,
+   "rank": 80
+  },
+  "reseller_gross_margin": {
+   "rank": 80,
+   "group": 80,
+   "combo": 80,
+   "total": 80,
+   "compare": 80,
+   "trend": 80,
+   "filter": 80
+  },
+  "gross_margin_pct": {
+   "filter": 80,
+   "rank": 80,
+   "total": 80,
+   "trend": 80,
+   "group": 80,
+   "compare": 80,
+   "combo": 80
+  },
+  "total_orders": {
+   "total": 80,
+   "compare": 80,
+   "rank": 80,
+   "group": 80,
+   "combo": 80,
+   "trend": 80,
+   "filter": 80
+  },
+  "internet_gross_margin": {
+   "total": 80,
+   "group": 80,
+   "combo": 80,
+   "compare": 80,
+   "trend": 80,
+   "filter": 80,
+   "rank": 80
+  },
+  "internet_units": {
+   "total": 80,
+   "rank": 80,
+   "filter": 80,
+   "compare": 80,
+   "combo": 80,
+   "group": 80,
+   "trend": 80
+  }
+ },
+ "dropped": {
+  "duplicate": 2646,
+  "time phrase differs from timeframe.resolve": 23,
+  "a second period is in the question but not labelled": 1
+ },
+ "dropped_examples": {
+  "duplicate": [
+   "Sales value last month, month on month",
+   "Sales this month, vs the previous month",
+   "Order tally"
+  ],
+  "time phrase differs from timeframe.resolve": [
+   "What was count of orders for Sport Helmet Discount-2003?",
+   "Give me orders in sport helmet discount-2002",
+   "which 20 items in sport helmet discount-2002 had the lowest total orders"
+  ],
+  "a second period is in the question but not labelled": [
+   "filter to sport helmet discount-2002 and show internet margin last quarter"
+  ]
+ },
+ "g1_data_gate": {
+  "pass": true,
+  "rules": [
+   {
+    "rule": "at least 3000 verified answer examples in train",
+    "value": 7280,
+    "pass": true
+   },
+   {
+    "rule": "every metric x kind cell in train has at least 15",
+    "value": 80,
+    "pass": true
+   },
+   {
+    "rule": "zero overlap with the evaluation sets (exact, after normalising)",
+    "value": 0,
+    "pass": true,
+    "eval_questions_checked": 48
+   }
+  ],
+  "note": ""
+ },
+ "files": {
+  "examples.jsonl": {
+   "rows": 11376,
+   "sha256": "08c72bbb490de574ccf6988fc40beae9c4d7884e2653f8b5e8d5c453541ea82c",
+   "est_tokens": 1131947
+  },
+  "hf/train.jsonl": {
+   "rows": 9480,
+   "sha256": "9ae9a4f7e565c6acaa7556d9fa09a85bc3da91867aecf9f925f286f70f543a87",
+   "est_tokens": 1701761
+  },
+  "nova/train.jsonl": {
+   "rows": 9480,
+   "sha256": "75f1c5085100ead541a833683a0bbcd693c53dc6df50c8fe429c677320cd68ee",
+   "est_tokens": 1846331
+  },
+  "hf/val.jsonl": {
+   "rows": 948,
+   "sha256": "4e5eddb86738e02898ba350264f321ee238ff358db94a0f32a177e37daf5f794",
+   "est_tokens": 170625
+  },
+  "nova/val.jsonl": {
+   "rows": 948,
+   "sha256": "3c9fa9f47d11ba68ec5d95120b382aeff31e5cb038ac20e21ecfc86b9e8f042e",
+   "est_tokens": 185082
+  },
+  "hf/val_heldout.jsonl": {
+   "rows": 948,
+   "sha256": "98ef42ac3c79227ef2b707216d6bd4df843d62f8cbec2f8e70a3c728dde1ae34",
+   "est_tokens": 174468
+  },
+  "nova/val_heldout.jsonl": {
+   "rows": 948,
+   "sha256": "d6760b3a9df6019faa3d27869153b9d905a021e7db20076ae96becc0df6d379e",
+   "est_tokens": 188925
+  },
+  "sample.jsonl": {
+   "rows": 54,
+   "sha256": "12aeb99f412c5ac0d1f0a5284a54d6ffd960a609320cafd13f82ba787cc0f93b",
+   "est_tokens": 5359
+  }
+ }
+}

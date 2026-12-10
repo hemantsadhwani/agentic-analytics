@@ -40,7 +40,10 @@ specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.y
 skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review
 forecasting/           demand forecasting (ADR-0010..0013, 0018): data checks, backtest, promotion gate, MLflow,
                        batch store read by the MCP server; the chat picks MCP tools, code checks the pick
-finetuning/            the fine-tuning gate (ADR-0027)
+finetuning/            fine-tuning, map in finetuning/README.md: reader/ = the question reader (ADR-0032, active;
+                       generate.py builds data/reader/ deterministically, $0, every label checked by the product's own
+                       parsers); section_writer/ = ADR-0027 (retired 9 Dec 2026, kept); data/ (big files git-ignored,
+                       manifest committed); models/ = model cards only, weights in S3
 agentic_reporting/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
 infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app + envs/dev + envs/prod (Terraform),
                        site/ (the OLD page, no longer deployed: kept for a page-only rollback), plan_guard.py,

@@ -1,0 +1,169 @@
+{
+ "$defs": {
+  "Filter": {
+   "additionalProperties": false,
+   "properties": {
+    "column": {
+     "title": "Column",
+     "type": "string"
+    },
+    "phrase": {
+     "title": "Phrase",
+     "type": "string"
+    }
+   },
+   "required": [
+    "column",
+    "phrase"
+   ],
+   "title": "Filter",
+   "type": "object"
+  },
+  "Rank": {
+   "additionalProperties": false,
+   "properties": {
+    "order": {
+     "enum": [
+      "top",
+      "bottom"
+     ],
+     "title": "Order",
+     "type": "string"
+    },
+    "n": {
+     "maximum": 100,
+     "minimum": 1,
+     "title": "N",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "order",
+    "n"
+   ],
+   "title": "Rank",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "status": {
+   "enum": [
+    "answer",
+    "ask_back",
+    "refuse"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "reason": {
+   "anyOf": [
+    {
+     "enum": [
+      "no_metric",
+      "ambiguous_metric",
+      "out_of_scope",
+      "unknown_metric",
+      "personal_data",
+      "write_request"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Reason"
+  },
+  "metric": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Metric"
+  },
+  "group_by": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Group By",
+   "type": "array"
+  },
+  "filters": {
+   "items": {
+    "$ref": "#/$defs/Filter"
+   },
+   "title": "Filters",
+   "type": "array"
+  },
+  "time": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Time"
+  },
+  "grain": {
+   "anyOf": [
+    {
+     "enum": [
+      "year",
+      "quarter",
+      "month",
+      "week",
+      "day"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Grain"
+  },
+  "compare": {
+   "anyOf": [
+    {
+     "enum": [
+      "year_earlier",
+      "previous_period"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Compare"
+  },
+  "rank": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Rank"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  }
+ },
+ "required": [
+  "status"
+ ],
+ "title": "ReadRequest",
+ "type": "object"
+}

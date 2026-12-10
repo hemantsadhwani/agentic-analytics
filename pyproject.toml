@@ -63,7 +63,8 @@ agentic-reporting = "agentic_reporting.run:main"
 
 [tool.setuptools]
 packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporting.store",
-            "forecasting", "finetuning", "finetuning.section_writer"]
+            "forecasting", "finetuning", "finetuning.section_writer",
+            "finetuning.reader"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
