@@ -153,6 +153,9 @@ def test_a_word_with_two_governed_meanings_asks(aw: Path) -> None:
     assert lr.clarify and {o["metric"] for o in lr.clarify["options"]} == {
         "total_gross_margin", "gross_margin_pct"}
     assert not link("gross margin last month", g).clarify
+    # "%" is "percent": it used to be dropped, so this read as the dollar margin (10 Dec 2026)
+    assert link("gross margin % by product category in 2013", g).metrics[0] == "gross_margin_pct"
+    assert link("gross margin by product category in 2013", g).metrics[0] == "total_gross_margin"
     assert link("margin last month", g, metric="gross_margin_pct").metrics[0] == "gross_margin_pct"
     # a plain "sales" is the company total now (ADR-0014), not a question back
     assert link("sales last month", g).metrics[0] == "total_sales"
