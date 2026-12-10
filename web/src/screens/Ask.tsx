@@ -61,9 +61,9 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
     text: "Mountain Bikes profit, this quarter vs last year",
   },
   {
-    q: "What is the forecast for Bikes in Germany next quarter?",
+    q: "What is the forecast for Bikes in Canada next quarter?",
     tag: "Forecast",
-    text: "Bikes in Germany, next quarter",
+    text: "Bikes in Canada, next quarter",
   },
   {
     q: "Which road frame is the lightest?",

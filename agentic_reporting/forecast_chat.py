@@ -751,6 +751,11 @@ def months_sentence(columns: list[str], rows: list[list[Any]]) -> str:
     if len(series) == 1:
         body = (f"{lead} for {series[0]} {middle}: "
                 + joined([f"{value(r)} in {r[at['period']]}" for r in rows]))
+        mids = {r[at["p50"]] for r in rows}
+        if len(rows) > 1 and len(mids) == 1 and all(is_number(m) for m in mids):
+            # Bikes in Germany: 256, 256, 256 looked like a fault on the chart (9 Dec 2026).
+            body += (". The middle forecast is flat: the model found no trend or season it "
+                     "could rely on, so it carries one level forward; the range shows the spread")
     elif len(periods) == 1:
         body = (f"{lead} in {periods[0]} {middle}: "
                 + joined([f"{label(r)} {value(r)}" for r in rows]))

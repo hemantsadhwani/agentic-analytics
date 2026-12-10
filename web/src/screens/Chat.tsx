@@ -15,7 +15,7 @@ import { SignedInOnly, WorkspaceHeader } from "./Workspace";
 const STARTERS = [
   { q: "What were internet sales in Canada in 2013?", tag: "Start", text: "Internet sales in Canada in 2013" },
   { q: "and France?", tag: "Follow-up", text: "and France?" },
-  { q: "What is the forecast for Bikes in Germany next quarter?", tag: "Forecast", text: "Bikes in Germany, next quarter" },
+  { q: "What is the forecast for Bikes in Canada next quarter?", tag: "Forecast", text: "Bikes in Canada, next quarter" },
 ];
 const MEMORY_CHIPS = [
   { q: "remember that MB38 means Mountain-200 Black, 38", text: "Remember a term" },

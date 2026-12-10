@@ -364,3 +364,17 @@ def test_many_groups_get_one_line_from_code_and_rankings_keep_the_model() -> Non
         "States 40, then Canada 30; lowest Germany 10; 100 in total.")
     assert group_answer(lr, res, "Top 5 countries by sales in 2013") is None
     assert group_answer(lr, SimpleNamespace(columns=res.columns, rows=rows[:3]), q) is None
+
+
+def test_code_sets_the_resolved_dates_in_one_between() -> None:
+    """Gemma wrote calendar December for "last month", kept it after the repair, and the answer
+    was refused 2 of 3 (10 Dec 2026). Code owns the dates."""
+    from agentic_reporting.sql_writer import set_time_range
+    tr = {"column": "FactInternetSales.OrderDate", "start": "2014-01-01", "end": "2014-01-28"}
+    sql = ("SELECT SUM(FactInternetSales.SalesAmount) FROM FactInternetSales WHERE "
+           "FactInternetSales.OrderDate BETWEEN '2013-12-01' AND '2013-12-31'")
+    fixed, fixes = set_time_range(sql, tr)
+    assert "BETWEEN '2014-01-01' AND '2014-01-28'" in fixed and fixes
+    assert set_time_range(fixed, tr) == (fixed, [])              # already right: untouched
+    two = sql + " OR FactInternetSales.OrderDate BETWEEN '2012-12-01' AND '2012-12-31'"
+    assert set_time_range(two, tr) == (two, [])                  # two ranges: left to the check
