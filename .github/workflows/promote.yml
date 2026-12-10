@@ -164,6 +164,13 @@ jobs:
             echo "This release has no graph route; prod gets no knowledge graph."
           fi
 
+      # ADR-0032. The tuned question reader: the GitHub variable READER_MODEL_ARN_PROD (unset =
+      # off). A release made before the reader declares no reader_model_arn: the TF_VAR_ is ignored.
+      - name: Pick the question reader for prod (off unless READER_MODEL_ARN_PROD is set)
+        env:
+          READER_ARN: ${{ vars.READER_MODEL_ARN_PROD }}
+        run: echo "TF_VAR_reader_model_arn=$READER_ARN" >> "$GITHUB_ENV"
+
       # Without them the plan would quietly delete "Continue with Google". Say which one is missing.
       - name: Check the Google sign-in secrets are set
         env:

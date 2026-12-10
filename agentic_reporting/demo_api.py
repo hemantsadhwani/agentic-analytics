@@ -147,6 +147,10 @@ class Demo:
         self.graph, _ = knowledge(db)
         self.metrics = {d["name"] for _, d in self.graph.nodes(data=True) if d.get("kind") == "metric"}
         self.label = f"{getattr(self.sql_p, 'name', '?')}/{getattr(self.sql_p, 'model', '?')}"
+        # The question reader (ADR-0032): its own provider, never ``sql_p`` (that one writes
+        # SQL, answers and forecast picks). Off unless READER_MODEL_ID is set.
+        from agentic_reporting.reader import reader_from_env
+        self.reader = reader_from_env()
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no
@@ -163,7 +167,8 @@ class Demo:
             b = self.budget.status()
         except Exception as e:  # noqa: BLE001  health must answer even if the counter is down
             b = {"error": type(e).__name__}
-        return 200, {"ok": True, "enabled": self.enabled, "model": self.label, "today": b}
+        return 200, {"ok": True, "enabled": self.enabled, "model": self.label, "today": b,
+                     "reader": getattr(self.reader, "model", None)}
 
     def ask(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if not self.enabled:
@@ -185,7 +190,8 @@ class Demo:
         from agentic_reporting.chat import ask
         t0 = time.perf_counter()
         a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
-                forecasts=self.current_forecasts(), graph=self.knowledge_graph())
+                forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
+                reader=self.reader)
         try:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
@@ -193,7 +199,8 @@ class Demo:
         out = public(a)
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
-             "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model})
+             "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,
+             "reader": (a.reader or {}).get("outcome")})
         return 200, out
 
 

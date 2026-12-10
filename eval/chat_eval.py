@@ -34,6 +34,27 @@ Negative controls (offline, every run) prove the gates can fail:
 ``--fake`` writes the golden reference SQL (``FakeSQLProvider``) and template prose
 (``FactsFakeProvider``): it proves understanding, the guards and the comparison, not a model's
 SQL. A real provider measures the model. Exit 1 on any failure in ``--fake`` mode.
+
+**The question reader** (ADR-0032; phase 1 of its build):
+
+    python -m eval.chat_eval --fake --golden eval/datasets/golden/chat_plain_dev_adventureworks.json \
+        --reader fake                    # the set's own reference requests: checks + compiler
+    python -m eval.chat_eval --golden <plain set> --reader <custom-model-deployment ARN>
+    python -m eval.chat_eval --golden <plain set> --url https://d1u48d0s5pms0q.cloudfront.net
+
+``--golden PATH`` scores another file of the same shape (the plain-words sets add a reference
+``request`` per question). ``--reader`` is ``off`` (default), ``fake`` (reads each question as
+the file's reference request says: proves the checks and the compiler, not a model), or a
+Bedrock model id / custom-model deployment ARN (``--reader-url`` for an OpenAI-compatible
+server). ``--url`` asks a deployed API (``POST /api/ask``) instead of running in process: the
+same scoring, through the real stack, with whatever reader that deployment has.
+
+Reader metrics: **exact reading** (the reader's request equals the reference request),
+**answered by the reader** (its reading passed every check and was answered), **wrong
+answers** (answered, rows not the expected ones: the number that must stay near zero),
+**refusals correct** (a question the set expects not to be answered was not answered),
+**invalid output**, the reader's p50/p95 latency and mean input tokens. Only the default
+golden file is a CI gate; any other file is a measurement.
 """
 
 from __future__ import annotations
@@ -162,9 +183,44 @@ class NoRows(_Wrap):
 
 # --- run ---------------------------------------------------------------------------------
 
-def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any) -> dict[str, Any]:
-    from agentic_reporting.chat import ask
-    a = ask(q["question"], DB, sql_p, ans_p, metric=q.get("metric"))
+def ask_url(url: str, q: dict[str, Any]) -> Any:
+    """One question through a deployed API (``POST /api/ask``); the JSON as an answer object."""
+    import types
+    import urllib.request
+    body = {"question": q["question"], **({"metric": q["metric"]} if q.get("metric") else {})}
+    req = urllib.request.Request(f"{url.rstrip('/')}/api/ask", method="POST",
+                                 data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+        d = json.loads(resp.read().decode("utf-8"))
+    d.setdefault("latency_ms", int((time.perf_counter() - t0) * 1000))
+    for k, v in {"text": "", "sql": None, "rows": [], "answer_mode": "none", "check": None,
+                 "sql_repaired": False, "repair_reasons": [], "first_sql": None,
+                 "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "options": [],
+                 "metric": None, "tables": [], "filters": [], "time_range": None,
+                 "compare": None, "reader": None, "status": "error"}.items():
+        d.setdefault(k, v)
+    return types.SimpleNamespace(**d)
+
+
+def _norm_request(r: dict[str, Any] | None) -> str | None:
+    if not r:
+        return None
+    from agentic_reporting.read_request import ReadRequest
+    try:
+        return ReadRequest.model_validate(r).to_json()
+    except ValueError:
+        return json.dumps(r, sort_keys=True)
+
+
+def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any, reader: Any = None,
+            url: str | None = None) -> dict[str, Any]:
+    if url:
+        a = ask_url(url, q)
+    else:
+        from agentic_reporting.chat import ask
+        a = ask(q["question"], DB, sql_p, ans_p, metric=q.get("metric"), reader=reader)
     r: dict[str, Any] = {"question": q["question"], "metric_choice": q.get("metric"),
                          "status": a.status, "expected_status": q["expected_status"],
                          "behaved": a.status == q["expected_status"], "text": a.text,
@@ -173,13 +229,22 @@ def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any) -> dict[str, Any]:
                          "repair_reasons": a.repair_reasons, "first_sql": a.first_sql,
                          "input_tokens": a.input_tokens, "output_tokens": a.output_tokens,
                          "cost_usd": a.cost_usd, "latency_ms": a.latency_ms}
-    if q["expected_status"] == "clarify":
+    if q["expected_status"] == "clarify" and "expected_options" in q:
         offered = sorted(o.get("metric") or o.get("rephrase") for o in a.options)
         r["behaved"] &= offered == sorted(q["expected_options"])
     if q["expected_status"] == "answered":
         ok, why = understood(a, q) if a.metric else (False, ["no metric"])
         r["understood"], r["understood_why"] = ok, why
         r["correct"] = a.status == "answered" and rows_match(a.rows, expected_rows(q))
+        r["wrong"] = a.status == "answered" and not r["correct"]
+    else:
+        r["refusal_correct"] = a.status != "answered"
+    rd = a.reader or None
+    r["reader"] = None if rd is None else {
+        "outcome": rd.get("outcome"), "error": rd.get("error"), "problems": rd.get("problems"),
+        "latency_ms": rd.get("latency_ms"), "input_tokens": rd.get("input_tokens"),
+        "request": rd.get("request"),
+        "exact": "request" in q and _norm_request(rd.get("request")) == _norm_request(q["request"])}
     return r
 
 
@@ -199,7 +264,49 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
         "cost_usd": round(sum(r["cost_usd"] for r in results), 6),
         "cost_per_answered_usd": round(sum(r["cost_usd"] for r in ans) / max(1, len(ans)), 6),
         "p50_latency_ms": sorted(r["latency_ms"] for r in ans)[len(ans) // 2] if ans else 0,
+        **reader_summary(results),
     }
+
+
+def _pct(xs: list[int], p: float) -> int:
+    return sorted(xs)[min(len(xs) - 1, int(p * len(xs)))] if xs else 0
+
+
+def reader_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """The reader's own numbers (ADR-0032). Calls are counted only where the reader was asked."""
+    rd = [r["reader"] for r in results if r.get("reader")]
+    lat = [x["latency_ms"] or 0 for x in rd]
+    not_ans = [r for r in results if r["expected_status"] != "answered"]
+    return {
+        "reader_calls": len(rd),
+        "reader_exact": sum(bool(x["exact"]) for x in rd),
+        "reader_answered": sum(x["outcome"] == "answered" for x in rd),
+        "reader_invalid": sum(x["outcome"] == "invalid" for x in rd),
+        "reader_errors": sum(x["outcome"] == "error" for x in rd),
+        "reader_failed_check": sum(x["outcome"] == "failed_check" for x in rd),
+        "wrong_answers": sum(bool(r.get("wrong")) for r in results),
+        "refusals_expected": len(not_ans),
+        "refusals_correct": sum(bool(r.get("refusal_correct")) for r in not_ans),
+        "reader_p50_ms": _pct(lat, 0.5), "reader_p95_ms": _pct(lat, 0.95),
+        "reader_mean_input_tokens": round(sum(x["input_tokens"] or 0 for x in rd) / len(rd), 1)
+        if rd else 0,
+    }
+
+
+def make_reader(spec: str, url: str | None, golden: list[dict[str, Any]]) -> Any:
+    """The reader for ``--reader``: None (off), the file's own requests (fake), or a model."""
+    if spec in ("", "off"):
+        return None
+    from agentic_reporting.providers.fallback import FallbackReader
+    from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    if spec == "fake":
+        from agentic_reporting.read_request import ReadRequest
+        known = {q["question"]: ReadRequest.model_validate(q["request"])
+                 for q in golden if q.get("request")}
+        return FallbackReader(PlainJSONReader(FakeReaderProvider(known)), 30.0)
+    from agentic_reporting.reader import reader_from_env
+    env = {"READER_MODEL_ID": spec, "READER_TIMEOUT_S": "30", **({"READER_URL": url} if url else {})}
+    return reader_from_env(env)
 
 
 def controls(golden: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
@@ -237,13 +344,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", help="LLM_MODEL for the provider (e.g. google.gemma-3-12b-it)")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--out", help="write the full results as JSON")
+    ap.add_argument("--golden", default=str(GOLDEN),
+                    help="golden file (default: the chat golden set; others are measurements)")
+    ap.add_argument("--reader", default="off",
+                    help="off | fake | a Bedrock model id or custom-model deployment ARN")
+    ap.add_argument("--reader-url", help="OpenAI-compatible server for --reader (vLLM)")
+    ap.add_argument("--url", help="score a deployed API (POST <url>/api/ask) instead")
     args = ap.parse_args(argv)
+    gate = Path(args.golden).resolve() == GOLDEN.resolve()
 
     from agentic_reporting.data import run_query
     if not DB.is_file():
         print(f"CHAT-EVAL FAIL: {DB} is missing; build it with python samples/load_adventureworks.py")
         return 1
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["questions"]
+    golden = json.loads(Path(args.golden).read_text(encoding="utf-8"))["questions"]
     failures: list[str] = []
     answered = {q["question"] for q in golden if q["expected_status"] == "answered"}
     for q in golden:
@@ -257,10 +371,16 @@ def main(argv: list[str] | None = None) -> int:
             if " " in o and o not in answered:     # a rephrased question, not a metric name
                 failures.append(f"clarify option {o!r} is not an answered golden question")
 
-    if args.fake:
+    if args.url:
+        sql_p = ans_p = None
+        label = f"url/{args.url}"
+    elif args.fake:
         from agentic_reporting.chat import golden_sql
-        from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
-        sql_p, ans_p = FakeSQLProvider(extra=golden_sql(DB)), FactsFakeProvider()
+        from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+        extra = golden_sql(DB) | {question_key(q["question"]): (q["reference_sql"],
+                                                                 [q["expected_metric"]])
+                                  for q in golden if q.get("reference_sql")}
+        sql_p, ans_p = FakeSQLProvider(extra=extra), FactsFakeProvider()
         label = "fake/reference-sql"
     else:
         import os
@@ -270,10 +390,13 @@ def main(argv: list[str] | None = None) -> int:
         sql_p = ans_p = get_provider(args.provider)
         label = f"{args.provider}/{getattr(sql_p, 'model', '?')}"
 
+    reader = make_reader(args.reader, args.reader_url, golden) if not args.url else None
+    if reader is not None:
+        label += f" + reader {reader.model}"
     runs = []
     t0 = time.time()
     for rep in range(args.repeats):
-        results = [run_one(q, sql_p, ans_p) for q in golden]
+        results = [run_one(q, sql_p, ans_p, reader, args.url) for q in golden]
         runs.append(results)
         for r in results:
             tag = "ok  " if r["behaved"] and r.get("understood", True) and r.get("correct", True) \
@@ -295,7 +418,8 @@ def main(argv: list[str] | None = None) -> int:
     total = {k: sum(x[k] for x in s) for k in s[0] if k not in ("p50_latency_ms",
                                                                  "cost_per_answered_usd")}
     total["cost_per_answered_usd"] = round(sum(x["cost_per_answered_usd"] for x in s) / len(s), 6)
-    total["p50_latency_ms"] = sorted(x["p50_latency_ms"] for x in s)[len(s) // 2]
+    for k in ("p50_latency_ms", "reader_p50_ms", "reader_p95_ms", "reader_mean_input_tokens"):
+        total[k] = sorted(x[k] for x in s)[len(s) // 2]
     print(f"{label} x{args.repeats}: behaviour {total['behaved']}/{total['questions']} · "
           f"understanding {total['understood']}/{total['answered_questions']} · execution "
           f"{total['execution_correct']}/{total['answered_questions']} · model answers checked "
@@ -304,11 +428,20 @@ def main(argv: list[str] | None = None) -> int:
           f"${total['cost_per_answered_usd']:.6f}/answered question · p50 "
           f"{total['p50_latency_ms']} ms · {time.time() - t0:.0f}s")
 
-    cfails, clines = controls(golden)
-    for line in clines:
-        print(f"  {'ok  ' if not cfails else '    '} {line}")
-    failures += cfails
-    if args.fake:
+    if total["reader_calls"] or not gate:
+        print(f"reader: calls {total['reader_calls']} · exact reading {total['reader_exact']} · "
+              f"answered via reader {total['reader_answered']} · failed a check "
+              f"{total['reader_failed_check']} · invalid {total['reader_invalid']} · errors "
+              f"{total['reader_errors']} · wrong answers {total['wrong_answers']} · refusals "
+              f"correct {total['refusals_correct']}/{total['refusals_expected']} · reader p50 "
+              f"{total['reader_p50_ms']} ms, p95 {total['reader_p95_ms']} ms · mean input "
+              f"tokens {total['reader_mean_input_tokens']}")
+    if gate and not args.url:
+        cfails, clines = controls(golden)
+        for line in clines:
+            print(f"  {'ok  ' if not cfails else '    '} {line}")
+        failures += cfails
+    if args.fake and gate:
         if total["behaved"] != total["questions"]:
             failures.append("behaviour misses")
         if total["understood"] != total["answered_questions"]:
@@ -322,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.out}")
     for f in failures:
         print(f"  - {f}")
-    if failures and args.fake:
+    if failures and args.fake and gate:
         print(f"CHAT-EVAL FAIL ({len(failures)})")
         return 1
     print("CHAT-EVAL " + ("PASS" if not failures else "DONE (real model: misses are measurements)"))

@@ -61,6 +61,8 @@ module "app" {
   alarm_email               = var.alarm_email
 
   kg_graph_id = var.kg_graph_id # infra/neptune_graph.py ensure (ADR-0030); "" = no graph route
+  # ADR-0032: the tuned question reader's deployment ARN; "" = reader off (the default)
+  reader_model_arn = var.reader_model_arn
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

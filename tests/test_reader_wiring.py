@@ -1,0 +1,234 @@
+"""The question reader in the chat (ADR-0032): asked only where word matching gives up, checked
+in code, and never able to make an answer worse than the product gives without it."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agentic_reporting.read_request import Filter, Rank, ReadRequest
+
+ROOT = Path(__file__).resolve().parent.parent
+DB = ROOT / "samples" / "adventureworks.sqlite"
+needs_db = pytest.mark.skipif(not DB.is_file(), reason="samples/adventureworks.sqlite missing")
+
+TAKINGS = "What were the takings in Canada last month?"
+TAKINGS_READ = ReadRequest(status="answer", metric="total_sales", time="last month",
+                           filters=[Filter(column="DimSalesTerritory.SalesTerritoryRegion",
+                                           phrase="canada")])
+BOTTOM = "Bottom 3 products by internet sales in 2013"
+BOTTOM_READ = ReadRequest(status="answer", metric="internet_sales", time="2013",
+                          group_by=["DimProduct.EnglishProductName"],
+                          rank=Rank(order="bottom", n=3))
+
+
+def _reader(known: dict[str, ReadRequest] | None = None, invalid: set[str] | None = None):
+    from agentic_reporting.providers.fallback import FallbackReader
+    from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    return FallbackReader(PlainJSONReader(FakeReaderProvider(known, invalid)), 5.0)
+
+
+def _ask(q: str, reader: Any = None, **kw: Any):
+    from agentic_reporting.chat import ask, golden_sql
+    from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
+    return ask(q, DB, FakeSQLProvider(extra=golden_sql(DB)), FactsFakeProvider(), reader=reader,
+               **kw)
+
+
+# --- the chat path ----------------------------------------------------------------------------
+
+@needs_db
+def test_a_question_the_matcher_refuses_is_answered_with_a_checked_reading() -> None:
+    today = _ask(TAKINGS)
+    assert today.status == "not_understood"
+    a = _ask(TAKINGS, _reader({TAKINGS: TAKINGS_READ}))
+    assert a.status == "answered", a.text
+    assert a.model == "code/sql_compile" and "'Canada'" in a.sql
+    assert a.understood[0]["source"] == "model reading, checked"
+    assert a.reader["outcome"] == "answered" and a.reader["request"]["metric"] == "total_sales"
+    golden = _ask("What were sales in Canada last month?")   # the same reading, in our words
+    assert a.rows == golden.rows and a.time_range == golden.time_range
+
+
+@needs_db
+def test_bottom_n_compiles_to_an_ascending_limit() -> None:
+    a = _ask(BOTTOM, _reader({BOTTOM: BOTTOM_READ}))
+    assert a.status == "answered", a.text
+    assert "ORDER BY 2 ASC LIMIT 3" in a.sql and len(a.rows) == 3
+    values = [r[-1] for r in a.rows]
+    assert values == sorted(values)
+
+
+@needs_db
+@pytest.mark.parametrize("reader_kind", ["none", "invalid", "raises", "slow", "refuses"])
+def test_a_failing_reader_gives_todays_answer(reader_kind: str) -> None:
+    from agentic_reporting.providers.fallback import FallbackReader
+    from agentic_reporting.reader import Reading
+    today = _ask(TAKINGS)
+
+    class Raises:
+        model = "broken"
+
+        def read(self, q: str) -> Reading:
+            raise RuntimeError("ThrottlingException")
+
+    class Slow:
+        model = "slow"
+
+        def read(self, q: str) -> Reading:
+            time.sleep(0.5)
+            return Reading(TAKINGS_READ, "slow")
+
+    reader = {"none": None, "invalid": _reader(invalid={TAKINGS}),
+              "raises": FallbackReader(Raises(), 5.0), "slow": FallbackReader(Slow(), 0.05),
+              "refuses": _reader({})}[reader_kind]
+    a = _ask(TAKINGS, reader)
+    assert (a.status, a.text) == (today.status, today.text)
+    if reader is not None:
+        assert a.reader["outcome"] == {"invalid": "invalid", "raises": "error", "slow": "error",
+                                       "refuses": "refuse"}[reader_kind]
+    if reader_kind == "slow":
+        assert "timeout" in a.reader["error"]
+
+
+@needs_db
+def test_a_reading_that_drops_a_value_fails_the_check() -> None:
+    dropped = TAKINGS_READ.model_copy(update={"filters": []})
+    a = _ask(TAKINGS, _reader({TAKINGS: dropped}))
+    assert a.status == "not_understood"
+    assert a.reader["outcome"] == "failed_check"
+    assert any("canada" in p.lower() for p in a.reader["problems"])
+
+
+@needs_db
+@pytest.mark.parametrize("change, problem", [
+    ({"metric": "net_revenue"}, "not governed"),
+    ({"time": "this year"}, "time"),
+    ({"group_by": ["DimReseller.BusinessType"], "metric": "internet_sales"}, "joined"),
+    ({"filters": [Filter(column="DimSalesTerritory.SalesTerritoryRegion", phrase="france")]},
+     "not in the question"),
+    ({"group_by": ["DimProduct.ProductKey"]}, "key"),
+])
+def test_each_check_refuses_a_wrong_reading(change: dict, problem: str) -> None:
+    from agentic_reporting.chat import knowledge
+    from agentic_reporting.reader import check_request
+    g, idx = knowledge(DB)
+    bad = ReadRequest.model_validate({**TAKINGS_READ.model_dump(), **{
+        k: [f.model_dump() if isinstance(f, Filter) else f for f in v] if isinstance(v, list)
+        else v for k, v in change.items()}})
+    assert check_request(TAKINGS, TAKINGS_READ, g, idx) == []
+    probs = check_request(TAKINGS, bad, g, idx)
+    assert probs and any(problem in p for p in probs), probs
+
+
+@needs_db
+def test_the_reader_is_not_asked_when_the_matcher_understands() -> None:
+    calls: list[str] = []
+
+    class Spy:
+        model = "spy"
+
+        def read(self, q: str) -> Any:
+            calls.append(q)
+            raise AssertionError("not expected")
+
+    a = _ask("What were sales in Canada last month?", Spy())
+    b = _ask(TAKINGS, Spy(), metric="total_sales")       # the user chose the metric
+    assert a.status == "answered" and a.reader is None
+    assert b.reader is None and calls == []
+
+
+@needs_db
+def test_a_metric_tie_asks_the_reader_and_keeps_the_matcher_on_failure() -> None:
+    from agentic_reporting.chat import knowledge
+    from agentic_reporting.schema_graph import link
+    q = "Profit by sales territory country in 2013"
+    g, _ = knowledge(DB)
+    assert link(q, g).metric_ties == ["total_gross_margin"]
+    read = ReadRequest(status="answer", metric="total_gross_margin", time="2013",
+                       group_by=["DimSalesTerritory.SalesTerritoryCountry"])
+    a = _ask(q, _reader({q: read}))
+    assert a.status == "answered" and a.metric["name"] == "total_gross_margin"
+    assert a.reader["outcome"] == "answered"
+
+
+@needs_db
+def test_the_reading_is_in_the_audit_line(tmp_path: Path) -> None:
+    import json
+    audit = tmp_path / "audit.jsonl"
+    _ask(TAKINGS, _reader({TAKINGS: TAKINGS_READ}), audit=audit)
+    rec = json.loads(audit.read_text(encoding="utf-8").splitlines()[-1])
+    assert rec["reader"]["outcome"] == "answered"
+    assert rec["reader"]["request"]["metric"] == "total_sales"
+
+
+# --- configuration and providers ----------------------------------------------------------------
+
+def test_reader_from_env() -> None:
+    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+    from agentic_reporting.providers.openai_compat_provider import OpenAICompatProvider
+    from agentic_reporting.reader import reader_from_env
+    assert reader_from_env({}) is None and reader_from_env({"READER_MODEL_ID": " "}) is None
+    arn = "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/abc123"
+    r = reader_from_env({"READER_MODEL_ID": arn, "READER_TIMEOUT_S": "2"})
+    p = r.inner.provider
+    assert isinstance(p, BedrockConverseProvider)
+    assert (p.model, p.region, r.timeout_s) == (arn, "us-east-1", 2.0)
+    v = reader_from_env({"READER_MODEL_ID": "reader", "READER_URL": "http://10.41.0.5:8000"})
+    assert isinstance(v.inner.provider, OpenAICompatProvider)
+    assert reader_from_env({"READER_MODEL_ID": "fake"}).model == "fake/fake-reader"
+
+
+def test_a_custom_deployment_is_priced_as_nova_micro() -> None:
+    from agentic_reporting.providers import pricing
+    arn = "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/abc123"
+    assert pricing.estimate_cost(arn, 1_000_000, 1_000_000) == pytest.approx(0.175)
+
+
+def test_converse_records_calls_and_latency() -> None:
+    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+
+    class Client:
+        def converse(self, **kw: Any) -> dict:
+            return {"output": {"message": {"content": [{"text": '{"status":"refuse"}'}]}},
+                    "usage": {"inputTokens": 120, "outputTokens": 9}}
+
+    p = BedrockConverseProvider(model="amazon.nova-micro-v1:0", client=Client())
+    r = p.complete(system="s", messages=[{"role": "user", "content": "q"}], max_tokens=50)
+    assert r.api_calls == 1 and r.latency_ms >= 0 and r.input_tokens == 120
+
+
+def test_openai_compat_provider_request_and_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agentic_reporting.providers.openai_compat_provider import OpenAICompatProvider
+    sent: dict[str, Any] = {}
+
+    def post(self: Any, payload: dict) -> dict:
+        sent.update(payload)
+        return {"choices": [{"message": {"content": TAKINGS_READ.to_json()}}],
+                "usage": {"prompt_tokens": 150, "completion_tokens": 40}}
+
+    monkeypatch.setattr(OpenAICompatProvider, "_post", post)
+    p = OpenAICompatProvider("http://h:8000/", "reader")
+    r = p.complete(system="sys", messages=[{"role": "user", "content": TAKINGS}],
+                   max_tokens=200, schema=ReadRequest)
+    assert r.parsed == TAKINGS_READ and (r.input_tokens, r.output_tokens) == (150, 40)
+    assert sent["temperature"] == 0 and sent["response_format"]["type"] == "json_schema"
+    assert sent["messages"][0] == {"role": "system", "content": "sys"}
+
+
+def test_the_product_never_imports_finetuning() -> None:
+    import ast
+    for f in (ROOT / "agentic_reporting").rglob("*.py"):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("finetuning"):
+                raise AssertionError(f"{f} imports {node.module}")
+
+
+def test_terraform_switch_defaults_off() -> None:
+    tf = (ROOT / "infra" / "modules" / "app" / "reader.tf").read_text(encoding="utf-8")
+    assert 'default     = ""' in tf and "READER_MODEL_ID" in tf
+    boundary = (ROOT / "infra" / "bootstrap" / "boundary.json.tftpl").read_text(encoding="utf-8")
+    assert "custom-model-deployment/*" in boundary

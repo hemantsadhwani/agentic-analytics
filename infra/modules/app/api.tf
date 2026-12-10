@@ -43,7 +43,8 @@ resource "aws_iam_role" "chat" {
 }
 
 data "aws_iam_policy_document" "chat" {
-  source_policy_documents = [data.aws_iam_policy_document.chat_graph.json] # graph.tf: empty without a graph
+  source_policy_documents = [data.aws_iam_policy_document.chat_graph.json, # graph.tf: empty without a graph
+  data.aws_iam_policy_document.chat_reader.json]                           # reader.tf: empty with the reader off
   statement {
     sid     = "BedrockTwoModelsInRegion"
     actions = ["bedrock:InvokeModel"] # the Converse API is authorised as InvokeModel
@@ -99,7 +100,7 @@ locals {
     FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
-  }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env) # each empty unless switched on (mcp.tf, web.tf, graph.tf)
+  }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env) # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf)
 }
 
 resource "aws_lambda_function" "chat" {

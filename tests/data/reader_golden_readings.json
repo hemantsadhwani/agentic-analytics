@@ -1,0 +1,545 @@
+{
+ "note": "Readings of the 27 answered golden chat questions, derived once from the word matcher and the reference SQL (scratch derive script, 10 Dec 2026), then frozen. tests/test_sql_compile.py compiles each and compares with the golden rows.",
+ "readings": [
+  {
+   "question": "What were internet sales of Mountain-200 Black, 38 in the Northwest in the last 10 days?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProduct.EnglishProductName",
+      "phrase": "mountain-200 black, 38"
+     },
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "northwest"
+     }
+    ],
+    "time": "last 10 days",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProduct.EnglishProductName",
+      "phrase": "mountain-200 black, 38"
+     },
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "northwest"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What were internet sales of Mountain-200 Black in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProduct.ModelName",
+      "phrase": "mountain-200"
+     },
+     {
+      "column": "DimProduct.Color",
+      "phrase": "black"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Which product category had the highest reseller sales in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "reseller_sales",
+    "group_by": [
+     "DimProductCategory.EnglishProductCategoryName"
+    ],
+    "filters": [],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": {
+     "order": "top",
+     "n": 1
+    }
+   },
+   "v1": true
+  },
+  {
+   "question": "Internet sales by sales territory group in Q3 2013",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [
+     "DimSalesTerritory.SalesTerritoryGroup"
+    ],
+    "filters": [],
+    "time": "q3 2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "How many online orders included helmets in France and Germany in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_orders",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "helmets"
+     },
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "france"
+     },
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "germany"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What was the internet gross margin of Road Bikes in 2012?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_gross_margin",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "road bikes"
+     }
+    ],
+    "time": "2012",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Top 5 products by internet sales in 2013",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [
+     "DimProduct.EnglishProductName"
+    ],
+    "filters": [],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": {
+     "order": "top",
+     "n": 5
+    }
+   },
+   "v1": true
+  },
+  {
+   "question": "Reseller sales by business type in 2012",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "reseller_sales",
+    "group_by": [
+     "DimReseller.BusinessType"
+    ],
+    "filters": [],
+    "time": "2012",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Internet sales by month in 2013",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [],
+    "time": "2013",
+    "grain": "month",
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Reseller units of Mountain-200 last quarter",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "reseller_units",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProduct.ModelName",
+      "phrase": "mountain-200"
+     }
+    ],
+    "time": "last quarter",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Internet sales in California in 2013",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimGeography.StateProvinceName",
+      "phrase": "california"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Which sales territory region had the highest reseller gross margin in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "reseller_gross_margin",
+    "group_by": [
+     "DimSalesTerritory.SalesTerritoryRegion"
+    ],
+    "filters": [],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": {
+     "order": "top",
+     "n": 1
+    }
+   },
+   "v1": true
+  },
+  {
+   "question": "Internet sales last month",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "internet_sales",
+    "group_by": [],
+    "filters": [],
+    "time": "last month",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What were sales in Canada last month?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "canada"
+     }
+    ],
+    "time": "last month",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "How many orders did we get in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_orders",
+    "group_by": [],
+    "filters": [],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "How many units were sold in Europe in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_units",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimSalesTerritory.SalesTerritoryGroup",
+      "phrase": "europe"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What was the margin on Road Bikes in 2013?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_gross_margin",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "road bikes"
+     }
+    ],
+    "time": "2013",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What was the profit on Mountain Bikes this quarter vs last year?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_gross_margin",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "mountain bikes"
+     }
+    ],
+    "time": "this quarter",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What was the profit on Mountain Bikes this quarter vs the same period last year?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_gross_margin",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "mountain bikes"
+     }
+    ],
+    "time": "this quarter",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "What was the profit on Mountain Bikes this quarter and 2012?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_gross_margin",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "mountain bikes"
+     }
+    ],
+    "time": "2012",
+    "grain": null,
+    "compare": "separate",
+    "rank": null
+   },
+   "v1": false,
+   "why": "schema v1 has no 'separate' comparison ('this quarter and 2012')"
+  },
+  {
+   "question": "How many units of Road Bikes were sold this month compared with the previous month?",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_units",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "road bikes"
+     }
+    ],
+    "time": "this month",
+    "grain": null,
+    "compare": "previous_period",
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Sales by sales territory group in Q3 2013 year on year",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_sales",
+    "group_by": [
+     "DimSalesTerritory.SalesTerritoryGroup"
+    ],
+    "filters": [],
+    "time": "q3 2013",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Top 5 products by sales in Q3 2013 compared with the same quarter last year",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_sales",
+    "group_by": [
+     "DimProduct.EnglishProductName"
+    ],
+    "filters": [],
+    "time": "q3 2013",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": {
+     "order": "top",
+     "n": 5
+    }
+   },
+   "v1": true
+  },
+  {
+   "question": "Gross margin percent of Mountain Bikes in Q3 2013 vs last year",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "gross_margin_pct",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimProductSubcategory.EnglishProductSubcategoryName",
+      "phrase": "mountain bikes"
+     }
+    ],
+    "time": "q3 2013",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": null
+   },
+   "v1": true
+  },
+  {
+   "question": "Sales in Canada vs last year",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "total_sales",
+    "group_by": [],
+    "filters": [
+     {
+      "column": "DimSalesTerritory.SalesTerritoryRegion",
+      "phrase": "canada"
+     }
+    ],
+    "time": "",
+    "grain": null,
+    "compare": "year_earlier",
+    "rank": null
+   },
+   "v1": false,
+   "why": "schema v1 needs a first-period phrase for a comparison; this question has none"
+  },
+  {
+   "question": "Reseller sales in North America by sales territory country in 2012",
+   "request": {
+    "status": "answer",
+    "reason": null,
+    "metric": "reseller_sales",
+    "group_by": [
+     "DimSalesTerritory.SalesTerritoryCountry"
+    ],
+    "filters": [
+     {
+      "column": "DimSalesTerritory.SalesTerritoryGroup",
+      "phrase": "north america"
+     }
+    ],
+    "time": "2012",
+    "grain": null,
+    "compare": null,
+    "rank": null
+   },
+   "v1": true
+  }
+ ]
+}

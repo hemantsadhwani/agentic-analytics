@@ -35,6 +35,7 @@ been tested only against a stub client, never against a real model.
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -170,7 +171,7 @@ class BedrockConverseProvider:
                  schema: type[BaseModel] | None = None,
                  cache_system: bool = True) -> LLMResponse:
         pricing.require_price(self.model)            # fail closed before spending anything
-        usage = [0, 0]
+        usage = [0, 0, 0, time.perf_counter()]       # input, output, calls, start
 
         def call(sys_text: str, msgs: list[dict], **extra: Any) -> dict[str, Any]:
             resp = self._call(system=[{"text": sys_text}], messages=_messages(msgs),
@@ -178,6 +179,7 @@ class BedrockConverseProvider:
             u = resp.get("usage", {})
             usage[0] += int(u.get("inputTokens", 0))
             usage[1] += int(u.get("outputTokens", 0))
+            usage[2] += 1
             return resp
 
         if schema is None:
@@ -242,10 +244,11 @@ class BedrockConverseProvider:
                           output_tokens=usage[1],
                           cost_usd=pricing.estimate_cost(self.model, usage[0], usage[1]))
 
-    def _response(self, text: str, parsed: Any, usage: list[int],
+    def _response(self, text: str, parsed: Any, usage: list[Any],
                   mode: StructuredMode) -> LLMResponse:
         return LLMResponse(
             text=text, parsed=parsed, provider=self.name, model=self.model,
             input_tokens=usage[0], output_tokens=usage[1],
             cost_usd=pricing.estimate_cost(self.model, usage[0], usage[1]),
-            structured_mode=mode)
+            structured_mode=mode, api_calls=usage[2],
+            latency_ms=int((time.perf_counter() - usage[3]) * 1000))

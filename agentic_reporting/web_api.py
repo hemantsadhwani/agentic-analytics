@@ -161,6 +161,7 @@ class Web:
                               documents=app.docs, clock=self.clock)
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
+        self._deps.reader = getattr(app, "reader", None)
         return self._deps
 
     # --- chat ---------------------------------------------------------------------------------

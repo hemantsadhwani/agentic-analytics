@@ -86,3 +86,9 @@ variable "agui_origin_host" {
   type        = string
   default     = ""
 }
+
+variable "reader_model_arn" {
+  description = "The tuned question reader's custom-model deployment ARN (ADR-0032), from the GitHub variable READER_MODEL_ARN_PROD. \"\": reader off."
+  type        = string
+  default     = ""
+}

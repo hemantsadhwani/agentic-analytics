@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -75,6 +76,7 @@ class OllamaProvider:
         schema: type[BaseModel] | None = None,
         cache_system: bool = True,
     ) -> LLMResponse:
+        t0, calls = time.perf_counter(), 1
         body = self._chat(system, messages, max_tokens, schema)
         in_tok = int(body.get("prompt_eval_count", 0) or 0)
         out_tok = int(body.get("eval_count", 0) or 0)
@@ -92,6 +94,7 @@ class OllamaProvider:
                      "content": REPAIR_TEMPLATE.format(error=short_error(err))},
                 ]
                 body = self._chat(system, repair, max_tokens, schema)
+                calls += 1
                 in_tok += int(body.get("prompt_eval_count", 0) or 0)
                 out_tok += int(body.get("eval_count", 0) or 0)
                 text = str((body.get("message") or {}).get("content", "")).strip()
@@ -101,4 +104,5 @@ class OllamaProvider:
             text=text, parsed=parsed, provider=self.name, model=self.model,
             input_tokens=in_tok, output_tokens=out_tok, cost_usd=0.0,
             structured_mode="json_schema" if schema is not None else "none",
+            api_calls=calls, latency_ms=int((time.perf_counter() - t0) * 1000),
         )

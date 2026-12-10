@@ -28,6 +28,11 @@ class LLMResponse(BaseModel):
     cache_write_tokens: int = 0
     cost_usd: float
     structured_mode: StructuredMode
+    # Phase 1 of the question-reader build (ADR-0032): wall time of the whole ``complete``
+    # (every round trip, the repair included) and how many model calls it made. Offline
+    # providers leave the defaults.
+    latency_ms: int = 0
+    api_calls: int = 1
 
 
 @runtime_checkable

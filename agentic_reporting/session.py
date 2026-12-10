@@ -94,6 +94,7 @@ class Deps:
     documents: Any = None
     forecasts: Any = None
     graph: Any = None             # graph_chat.Graph: the knowledge graph route (ADR-0030)
+    reader: Any = None            # reader.Reader: the tuned question reader (ADR-0032), or off
     embedder: Any = None          # for "you asked before"; None switches it off
     audit: Path | None = None
     limits: Limits = field(default_factory=Limits.from_env)
@@ -354,7 +355,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         else:
             ans = chat.ask(fu.standalone, deps.db, deps.sql_provider, deps.answer_provider,
                            metric=fu.metric, audit=deps.audit, documents=deps.documents,
-                           forecasts=deps.forecasts, graph=deps.graph,
+                           forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
                            audit_extra=_audit_extra(user, thread, n, message))
         standalone = fu.standalone if fu.clarify is None else message
         lead = [f'Read as: "{standalone}"'] if standalone != message else []

@@ -389,6 +389,13 @@ class LinkResult:
     compare_periods: bool = False     # code runs the SQL once per period, then compares
     dimensions: list[dict[str, str]] = field(default_factory=list)   # governed group-by words
     time_grain: dict[str, Any] | None = None  # "by year": unit, column, expression, alias
+    # The question reader (ADR-0032). ``rank``: {"order": "top"|"bottom", "n": N}, set only on
+    # a reading the model made and code checked; ``sql_compile`` turns it into ORDER BY ...
+    # LIMIT N. ``metric_ties``: other metrics whose phrase scored exactly as well as the one
+    # picked ("profit by sales territory": "profit" and "sales" both one word; file order
+    # decided). A tie is where the reader is asked for a second reading.
+    rank: dict[str, Any] | None = None
+    metric_ties: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -460,6 +467,7 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
 
     # 1. Metrics: a name or synonym matches if all its word stems are in the question.
     best: tuple[int, int, str, str] | None = None     # (score, -yaml order, name, phrase)
+    scores: dict[str, int] = {}                        # metric -> its best phrase score
     metric_nodes = [n for n, d in g.nodes(data=True) if d["kind"] == "metric"]
     for order, node in enumerate(metric_nodes):
         d = g.nodes[node]
@@ -467,9 +475,12 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
             pt = set(tokens(phrase))
             if in_order(tokens(phrase), q):
                 explained |= pt
+                scores[d["name"]] = max(scores.get(d["name"], 0), len(pt))
                 cand = (len(pt), -order, d["name"], phrase)
                 if best is None or cand[:2] > best[:2]:
                     best = cand
+    if best is not None and metric is None:
+        res.metric_ties = [m for m, sc in scores.items() if sc == best[0] and m != best[2]]
     if metric is not None:
         if f"metric:{metric}" not in g:
             raise ValueError(f"unknown metric {metric!r} for this database")

@@ -92,7 +92,7 @@ from agentic_reporting.timeframe import (
     resolve_two,
     time_grain,
 )
-from agentic_reporting.understood import safe_hierarchy, understood
+from agentic_reporting.understood import reader_line, safe_hierarchy, understood
 from agentic_reporting.values import ValueIndex, build_value_index, filters_from
 
 Status = Literal["answered", "clarify", "not_understood", "refused", "unavailable", "limited"]
@@ -155,6 +155,7 @@ class ChatAnswer:
     output_tokens: int = 0
     cost_usd: float = 0.0
     latency_ms: int = 0
+    reader: dict[str, Any] | None = None    # the question reader's call, if made (ADR-0032)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -403,6 +404,9 @@ class _Audit:
                "compare": _audit_compare(answer.compare)}
         if answer.cypher:
             rec["cypher"] = answer.cypher
+        if answer.reader:                       # the model's reading, kept with the answer
+            rec["reader"] = {k: answer.reader.get(k) for k in (
+                "model", "outcome", "request", "problems", "error", "latency_ms")}
         if answer.tool:
             rec["tool"] = {k: answer.tool[k] for k in ("name", "arguments", "repaired")}
             if answer.tool.get("dropped"):      # the model's guesses, never sent (ADR-0018)
@@ -432,11 +436,13 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
         audit: Path | None = None, documents: Documents | None = None,
         forecasts: Any = None, audit_extra: dict[str, Any] | None = None,
-        graph: Any = None) -> ChatAnswer:
+        graph: Any = None, reader: Any = None) -> ChatAnswer:
     """``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
     questions then get a plain "not set up here" answer, never a SQL answer.
     ``graph``: a ``graph_chat.Graph`` (the knowledge graph and its Cypher writer), or None:
     graph questions then go to the documents, as before.
+    ``reader``: a ``reader.Reader`` (the tuned question reader, ADR-0032), or None (off): it
+    is asked only where word matching gives up or two metric phrases tie.
     ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
     the raw message); the pipeline itself never reads them."""
     t0 = time.perf_counter()
@@ -445,7 +451,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         asked = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
         out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
-                   metrics_path, documents, forecasts, graph)
+                   metrics_path, documents, forecasts, graph, reader)
         if fixes:
             out.assumptions = [f"spelling: read '{asked}' as '{question}' ("
                                + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
@@ -456,7 +462,8 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
                   metadata={"status": out.status, "route": out.route,
                             "answer_mode": out.answer_mode, "tables": out.tables,
                             "sql_repaired": out.sql_repaired, "model": out.model,
-                            "cost_usd": out.cost_usd, "latency_ms": out.latency_ms})
+                            "cost_usd": out.cost_usd, "latency_ms": out.latency_ms,
+                            "reader": (out.reader or {}).get("outcome")})
         tr.score_trace(name="answered", value=1 if out.status == "answered" else 0)
     return out
 
@@ -464,7 +471,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
          metric: str | None, metrics_path: str | Path,
          documents: Documents | None = None, forecasts: Any = None,
-         graph: Any = None) -> ChatAnswer:
+         graph: Any = None, reader: Any = None) -> ChatAnswer:
     g, idx = knowledge(db, metrics_path)
     from agentic_reporting import forecast_chat
     if forecast_chat.is_forecast_question(question):
@@ -485,6 +492,73 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
         return ChatAnswer("clarify", question, lr.clarify["ask"], options=[
             {"label": o["label"], "metric": o["metric"]} for o in lr.clarify["options"]])
 
+    # The question reader (ADR-0032): only where word matching gives up or two metric phrases
+    # tie, and never for a metric the user chose. Any failure falls through to today's answer.
+    reading = None
+    if reader is not None and metric is None and _wants_reader(question, lr, graph):
+        ans, reading = _reader_answer(question, db, g, idx, reader, answer_provider)
+        if ans is not None:
+            return ans
+    out = _route(question, db, g, idx, lr, matches, rest, sql_provider, answer_provider,
+                 documents, graph)
+    if reading is not None:
+        out.reader = reading.to_dict()
+        out.cost_usd += reading.cost_usd
+    return out
+
+
+def _wants_reader(question: str, lr: LinkResult, graph: Any) -> bool:
+    """Word matching gave up (a word it cannot place, or no metric), or two metric phrases
+    tied. A graph question with no metric keeps its own route (``graph_chat``)."""
+    if not lr.metrics and graph is not None:
+        from agentic_reporting import graph_chat
+        if graph_chat.is_graph_question(question):
+            return False
+    return bool(lr.unexplained or not lr.metrics or lr.metric_ties)
+
+
+def _reader_answer(question: str, db: str | Path, g: Any, idx: ValueIndex, reader: Any,
+                   answer_provider: Any) -> tuple[ChatAnswer | None, Any]:
+    """Read, check, compile, answer. (None, reading) means: give today's answer."""
+    from agentic_reporting.reader import check_request, to_link
+    with progress.stage("read"):
+        reading = reader.read(question)
+    req = reading.request
+    if req is None:
+        reading.outcome = "invalid" if (reading.error or "").startswith("invalid") else "error"
+        return None, reading
+    if req.status != "answer":
+        reading.outcome = req.status
+        return None, reading
+    with progress.stage("check_reading"):
+        reading.problems = check_request(question, req, g, idx)
+        if reading.problems:
+            reading.outcome = "failed_check"
+            return None, reading
+        lr, matches = to_link(question, req, g, idx)
+    if lr.unreachable or not lr.tables:
+        reading.outcome, reading.problems = "failed_check", [
+            f"no join path to {', '.join(lr.unreachable) or 'any table'}"]
+        return None, reading
+    rest = _without_spans(question, [(m.start, m.end) for m in idx.match(question)])
+    ans = _answer_sql(question, db, g, lr, matches, rest, None, answer_provider, idx,
+                      compiled=True)
+    if ans.status not in ("answered", "clarify"):
+        reading.outcome, reading.problems = "refused_sql", [ans.text[:200]]
+        return None, reading
+    reading.outcome = "answered"
+    ans.reader = reading.to_dict()
+    ans.input_tokens += reading.input_tokens
+    ans.output_tokens += reading.output_tokens
+    ans.cost_usd += reading.cost_usd
+    ans.understood = [reader_line(reading)] + ans.understood
+    return ans, reading
+
+
+def _route(question: str, db: str | Path, g: Any, idx: ValueIndex, lr: LinkResult,
+           matches: list[Any], rest: str, sql_provider: Any, answer_provider: Any,
+           documents: Documents | None, graph: Any) -> ChatAnswer:
+    """Today's routing after word matching: graph, documents, not understood, SQL."""
     # Route: a governed metric means the question is about numbers in tables (SQL). No metric
     # and it asks how names relate: the knowledge graph (a refusal falls through). No metric
     # otherwise, and documents are configured: the question goes to the documents.
@@ -544,7 +618,9 @@ def _time_words(rest: str) -> set[str]:
 
 def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: list[Any],
                 rest: str, sql_provider: Any, answer_provider: Any,
-                idx: ValueIndex | None = None) -> ChatAnswer:
+                idx: ValueIndex | None = None, compiled: bool = False) -> ChatAnswer:
+    """``compiled``: the link is a checked model reading; code writes the SQL
+    (``sql_compile``), no model does."""
     lr.filters = filters_from(matches)
     mdef = lr.metric_definitions[lr.metrics[0]]
     with progress.stage("resolve_dates"):
@@ -576,7 +652,14 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
                 join_path=[f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
                            for j in lr.join_path])
     try:
-        written, result = write_and_execute(question, lr, sql_provider, db)
+        if compiled:
+            from agentic_reporting.sql_compile import compile_and_execute
+            try:
+                written, result = compile_and_execute(lr, db)
+            except sqlite3.DatabaseError as e:
+                raise SQLRefused(f"compiled SQL failed in SQLite: {e}") from e
+        else:
+            written, result = write_and_execute(question, lr, sql_provider, db)
     except SQLRefused as e:
         return ChatAnswer("refused", question, f"Refused: {e}", **base)
     except ProviderUnavailable as e:

@@ -197,11 +197,17 @@ def _own_words(question: str, phrase: str, label: str = "") -> str:
     return " ".join(dict.fromkeys(words)) or phrase   # once each: "sales ... sales territory"
 
 
+MODEL_READING = "model reading, checked"     # the question reader (ADR-0032)
+
+
 def metric_line(lr: Any) -> dict[str, str] | None:
     if not lr.metrics:
         return None
     name = lr.metrics[0]
     d = lr.metric_definitions[name]
+    if lr.evidence.get(f"metric:{name}") == MODEL_READING:
+        return {"words": "", "meaning": d["label"],
+                "detail": _first_sentence(d.get("description", "")), "source": MODEL_READING}
     hit = _MATCHED_RE.search(lr.evidence.get(f"metric:{name}", ""))
     return {"words": _own_words(lr.question, hit.group(1), re.sub(r"\(.*?\)", "", d["label"]))
             if hit else "", "meaning": d["label"],
@@ -235,9 +241,21 @@ def time_lines(tr: Any, two: Any = None) -> list[dict[str, str]]:
 
 def dimension_lines(lr: Any) -> list[dict[str, str]]:
     """Each governed group-by word: "category" → product category, and its column."""
-    return [{"words": _own_words(lr.question, d["phrase"]), "meaning": d["label"],
-             "detail": f"grouped by {d['column']}", "source": "governed dimension"}
+    return [{"words": "" if d.get("source") == MODEL_READING
+             else _own_words(lr.question, d["phrase"]), "meaning": d["label"],
+             "detail": f"grouped by {d['column']}",
+             "source": d.get("source", "governed dimension")}
             for d in getattr(lr, "dimensions", None) or []]
+
+
+def reader_line(reading: Any) -> dict[str, str]:
+    """The first line of an answer the question reader made possible: which model read the
+    words, and that code checked the reading before any SQL was written (ADR-0032)."""
+    rank = reading.request.rank if reading.request else None
+    return {"words": "the whole question", "meaning": "read by a tuned model",
+            "detail": f"{reading.model}; code checked every name, value, date"
+                      + (", ranking" if rank else "") + " and join, then wrote the SQL",
+            "source": MODEL_READING}
 
 
 def grain_lines(lr: Any) -> list[dict[str, str]]:

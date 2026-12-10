@@ -304,6 +304,7 @@ jobs:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
+          TF_VAR_reader_model_arn: ${{ vars.READER_MODEL_ARN_DEV }} # ADR-0032; unset = reader off
         run: |
           MLFLOW=(-var mlflow_app_enabled=false)
           [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
@@ -332,6 +333,7 @@ jobs:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
+          TF_VAR_reader_model_arn: ${{ vars.READER_MODEL_ARN_DEV }} # ADR-0032; unset = reader off
         run: |
           HOST=$(terraform -chdir=infra/envs/dev output -raw agui_url_host)
           if [ "$HOST" = "$AGUI_HOST" ]; then echo "AG-UI routes already planned with host '$HOST'."; exit 0; fi

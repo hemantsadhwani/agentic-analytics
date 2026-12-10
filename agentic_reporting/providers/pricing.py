@@ -38,7 +38,16 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
     "amazon.titan-embed-text-v2:0": (0.024, 0.0, 0.0, 0.0),
     "cohere.embed-multilingual-v3": (0.10, 0.0, 0.0, 0.0),
     "cohere.embed-english-v3": (0.10, 0.0, 0.0, 0.0),
+    # The question reader (ADR-0032): Nova Micro, us-east-1, on demand. A custom model on an
+    # on-demand deployment is billed at the base model's token price (usage types
+    # USE1-NovaMicro-{input,output}-tokens-custom-model). Source: AWS Price List API
+    # (pricing:GetProducts, AmazonBedrock, regionCode=us-east-1), read 2026-12-10.
+    "amazon.nova-micro-v1:0": (0.035, 0.14, 0.00875, 0.0),
+    "us.amazon.nova-micro-v1:0": (0.035, 0.14, 0.00875, 0.0),
 }
+# A custom-model deployment ARN carries no model name; ``READER_BASE_MODEL`` says which base it
+# was tuned from (default Nova Micro, the only base the reader is tuned on).
+CUSTOM_DEPLOYMENT_BASE = "amazon.nova-micro-v1:0"
 PRICE_LABEL = "list price"
 
 
@@ -53,6 +62,9 @@ def _row(model: str) -> tuple[float, float, float, float] | None:
         return PRICES["claude-haiku-4-5"]
     if model.endswith("deepseek.v3.2"):
         return PRICES["deepseek.v3.2"]
+    if model.startswith("arn:aws:bedrock:") and ":custom-model-deployment/" in model:
+        import os
+        return PRICES.get(os.environ.get("READER_BASE_MODEL") or CUSTOM_DEPLOYMENT_BASE)
     return None
 
 

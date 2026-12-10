@@ -20,7 +20,8 @@ raised: callers decide what a failure means (``draft.py`` records the section as
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -45,8 +46,11 @@ class _Usage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    calls: int = 0
+    started: float = field(default_factory=time.perf_counter)
 
     def add(self, usage: Any) -> None:
+        self.calls += 1
         if usage is None:
             return
 
@@ -199,6 +203,8 @@ class ClaudeMessagesProvider:
                 usage.cache_read_tokens, usage.cache_write_tokens,
             ),
             structured_mode=mode,
+            api_calls=max(1, usage.calls),
+            latency_ms=int((time.perf_counter() - usage.started) * 1000),
         )
 
 
