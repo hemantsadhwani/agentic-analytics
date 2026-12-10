@@ -11,7 +11,7 @@ The file is a starting point. You may edit it by hand before running the arms; t
 record the file's hash in their results, so a hand edit is visible. Test months are never
 read here: a rule learned from test edits would be a leak.
 
-    python -m finetuning.style_rules --examples .finetune/data/examples.jsonl \\
+    python -m finetuning.section_writer.style_rules --examples .finetune/data/examples.jsonl \\
         --out .finetune/data/style_rules.md
 
 What is left out on purpose: asking a model to read the edits and write the rules. It would
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from finetuning import config
+from finetuning.section_writer import config
 
 MIN_COUNT = 2
 RULES = {
@@ -71,8 +71,8 @@ def build_rules(examples: list[dict[str, Any]]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from finetuning.dataset import read_examples
-    ap = argparse.ArgumentParser(prog="python -m finetuning.style_rules",
+    from finetuning.section_writer.dataset import read_examples
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.style_rules",
                                  description="Write B1's style rules from the train split's edits.")
     ap.add_argument("--examples", required=True, help="examples.jsonl from build_dataset")
     ap.add_argument("--out", required=True)

@@ -1,6 +1,6 @@
 """The Nova Micro training job: check the file, build the request, estimate the cost. Dry run.
 
-    python -m finetuning.train_job --data .finetune/data/train.jsonl \\
+    python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl \\
         --train-s3 s3://<bucket>/finetune/train.jsonl --output-s3 s3://<bucket>/finetune/out/ \\
         --role-arn arn:aws:iam::<account>:role/<role>
 
@@ -28,8 +28,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from finetuning import config
-from finetuning.dataset import NOVA_RESERVED
+from finetuning.section_writer import config
+from finetuning.section_writer.dataset import NOVA_RESERVED
 
 _NAME = re.compile(r"^[a-zA-Z0-9](-*[a-zA-Z0-9+\-.])*$")     # jobName pattern (API reference)
 _MODEL_NAME = re.compile(r"^([0-9a-zA-Z][_-]?){1,63}$")       # customModelName pattern
@@ -136,7 +136,7 @@ def estimate(tokens: int, epochs: int) -> tuple[int, str]:
     price = config.NOVA_MICRO_TRAINING_USD_PER_1K_TOKENS
     if price is None:
         return trained, ("price not set: put Nova Micro's training price per 1,000 tokens from "
-                         "https://aws.amazon.com/bedrock/pricing/ in finetuning/config.py "
+                         "https://aws.amazon.com/bedrock/pricing/ in finetuning/section_writer/config.py "
                          "(NOVA_MICRO_TRAINING_USD_PER_1K_TOKENS), then run again")
     store = config.NOVA_MICRO_STORAGE_USD_PER_MONTH
     return trained, (f"about ${trained / 1000 * price:.2f} to train (estimate, {trained:,} tokens "
@@ -151,7 +151,7 @@ def submit(request: dict[str, Any], region: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.train_job",
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.train_job",
                                  description=__doc__.splitlines()[0])
     ap.add_argument("--data", required=True, help="train.jsonl from build_dataset")
     ap.add_argument("--train-s3", default="s3://<bucket>/finetune/train.jsonl",

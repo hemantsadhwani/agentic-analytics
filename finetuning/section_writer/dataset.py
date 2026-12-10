@@ -29,7 +29,7 @@ from typing import Any
 from agentic_reporting.check import ROW_COUNT, check_section, row_labels
 from agentic_reporting.draft import SYSTEM_PROMPT, user_message
 from agentic_reporting.skill_checks import SkillChecks, skill_problems
-from finetuning import config
+from finetuning.section_writer import config
 
 # The record shape Amazon Nova fine-tuning on Bedrock reads: one JSON object per line, with
 # "schemaVersion", an optional "system" list, and "messages" that start with the user and end

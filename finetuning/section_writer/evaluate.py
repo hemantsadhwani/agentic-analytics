@@ -22,8 +22,10 @@ the FT arm asks for plain text and validates it against the same schema. B0 to B
 product's structured call. (To serve FT in the product, the provider needs the same switch;
 not built yet.)
 
-    python -m finetuning.evaluate --examples .finetune/data/examples.jsonl --out .finetune/results.json
-    AWS_PROFILE=agentic python -m finetuning.evaluate --examples ... --provider bedrock-converse \\
+    python -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl \\
+        --out .finetune/results.json
+    AWS_PROFILE=agentic python -m finetuning.section_writer.evaluate --examples ... \\
+        --provider bedrock-converse \\
         --max-usd 0.50 --out .finetune/results.json      # B0..B3, real calls
     ... --ft-model <deployment ARN> --ft-price-in <usd/1M> --ft-price-out <usd/1M> --golden
 """
@@ -44,9 +46,9 @@ from agentic_reporting.check import check_section, row_labels
 from agentic_reporting.draft import SYSTEM_PROMPT, SectionDraft, draft_max_tokens, user_message
 from agentic_reporting.providers.base import validate_text
 from agentic_reporting.skill_checks import SkillChecks, skill_problems
-from finetuning import config
-from finetuning.dataset import GRADE_RANK, read_examples
-from finetuning.metrics import summarise, word_distance
+from finetuning.section_writer import config
+from finetuning.section_writer.dataset import GRADE_RANK, read_examples
+from finetuning.section_writer.metrics import summarise, word_distance
 
 ARMS = ("B0", "B1", "B2", "B3", "FT")
 STRONG_MODEL = "deepseek.v3.2"
@@ -220,7 +222,7 @@ def build_providers(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None, providers: dict[str, Any] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.evaluate",
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.evaluate",
                                  description="Run the arms on the test months; write the results.")
     ap.add_argument("--examples", required=True, help="examples.jsonl from build_dataset")
     ap.add_argument("--rules", help="the style rules (default: style_rules.md beside --examples)")

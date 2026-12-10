@@ -16,7 +16,8 @@ plain sentence with its numbers, PASS or FAIL, like the forecasting gate:
 Promote only if G1 and every G3 rule pass. G2 is advice about training, not a block: if FT
 clears the G3 bar even with little headroom, it earned it.
 
-    python -m finetuning.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
+    python -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json \\
+        --results .finetune/results.json
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from finetuning import config
+from finetuning.section_writer import config
 
 
 @dataclass
@@ -135,7 +136,8 @@ def decide(manifest: dict[str, Any], results: dict[str, Any]) -> GateResult:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.gate", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.gate",
+                                 description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", required=True, help="manifest.json from build_dataset")
     ap.add_argument("--results", help="results.json from evaluate (without it: G1 only)")
     args = ap.parse_args(argv)

@@ -13,7 +13,7 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
-from finetuning import config
+from finetuning.section_writer import config
 
 
 def words(text: str | None) -> list[str]:

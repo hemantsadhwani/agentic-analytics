@@ -62,7 +62,7 @@ NOVA_MICRO_TRAINING_USD_PER_1K_TOKENS: float | None = 0.001   # tokens x epochs
 NOVA_MICRO_STORAGE_USD_PER_MONTH: float | None = 1.95         # per custom model kept
 # On-demand calls: the custom-model rows carry the same prices as the base model's, as the
 # pricing page says ("priced the same as base Nova inference"). Pass these to
-# ``finetuning.evaluate --ft-price-in/--ft-price-out`` (USD per 1M tokens).
+# ``finetuning.section_writer.evaluate --ft-price-in/--ft-price-out`` (USD per 1M tokens).
 NOVA_MICRO_IN_USD_PER_1M = 0.035
 NOVA_MICRO_OUT_USD_PER_1M = 0.14
 

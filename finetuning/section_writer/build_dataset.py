@@ -1,8 +1,9 @@
 """CLI: build the fine-tuning data set from reviewed sections (and bronze, if asked).
 
-    python -m finetuning.build_dataset --reviews .finetune/reviews.jsonl --out .finetune/data
-    python -m finetuning.build_dataset --store sqlite:///.agentic_reporting/state.sqlite --out ...
-    python -m finetuning.build_dataset --reviews ... --bronze-file .finetune/bronze.jsonl \\
+    python -m finetuning.section_writer.build_dataset --reviews .finetune/reviews.jsonl --out .finetune/data
+    python -m finetuning.section_writer.build_dataset \\
+        --store sqlite:///.agentic_reporting/state.sqlite --out ...
+    python -m finetuning.section_writer.build_dataset --reviews ... --bronze-file .finetune/bronze.jsonl \\
         --bronze train --out .finetune/data
 
 Reads rows from JSONL files (``python -m agentic_reporting.reviews export``, ``bronze.jsonl``)
@@ -27,18 +28,18 @@ import sys
 from pathlib import Path
 
 from agentic_reporting import reviews
-from finetuning import dataset
-from finetuning.style_rules import build_rules
+from finetuning.section_writer import dataset
+from finetuning.section_writer.style_rules import build_rules
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.build_dataset",
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.build_dataset",
                                  description=__doc__.splitlines()[0])
     ap.add_argument("--reviews", action="append", default=[], metavar="JSONL",
                     help="an export of gate reviews (repeatable)")
     ap.add_argument("--store", help="also read the gate reviews from this state store URL")
     ap.add_argument("--bronze-file", action="append", default=[], metavar="JSONL",
-                    help="bronze.jsonl from finetuning.bronze (repeatable)")
+                    help="bronze.jsonl from finetuning.section_writer.bronze (repeatable)")
     ap.add_argument("--bronze", choices=dataset.BRONZE_MODES, default="off",
                     help="off (default), train (add bronze to train only) or all")
     ap.add_argument("--out", required=True, help="output folder")

@@ -1,7 +1,7 @@
 """Bronze examples: drafts that passed every check, for every month of the replay.
 
-    python -m finetuning.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
-    AWS_PROFILE=agentic python -m finetuning.bronze --provider bedrock-converse \\
+    python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
+    AWS_PROFILE=agentic python -m finetuning.section_writer.bronze --provider bedrock-converse \\
         --model deepseek.v3.2 --max-usd 0.50 --out .finetune/bronze.jsonl
 
 For each report month (Jan 2012 to Nov 2013) it makes an as-of copy of the warehouse
@@ -31,9 +31,9 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting import reviews
-from finetuning import asof, config
+from finetuning.section_writer import asof, config
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ("monthly-business-review", "quarterly-business-review")
 
 
@@ -102,7 +102,7 @@ def run(provider: Any, out: str | Path, max_usd: float, months: list[str] | None
 
 
 def main(argv: list[str] | None = None, provider: Any = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.bronze",
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.bronze",
                                  description=__doc__.splitlines()[0])
     ap.add_argument("--provider", default="fake",
                     help="fake (default, $0), bedrock-converse, anthropic, bedrock, ollama")

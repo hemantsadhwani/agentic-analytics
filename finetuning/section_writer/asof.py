@@ -4,7 +4,7 @@ The report SQL finds its own month: the last month both sales channels have orde
 (``skills/_shared/sql/_complete_through.sql``). So to write the Jan 2012 report, give it a
 copy of the warehouse that stops at 31 Jan 2012. Nothing in the report changes.
 
-    python -m finetuning.asof --month 2012-01 --out .finetune/asof/2012-01.sqlite
+    python -m finetuning.section_writer.asof --month 2012-01 --out .finetune/asof/2012-01.sqlite
     python -m agentic_reporting.run --skill monthly-business-review --db .finetune/asof/2012-01.sqlite
 
 The copy is a normal file; the report opens it read-only, as it opens the real one.
@@ -19,9 +19,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from finetuning import config
+from finetuning.section_writer import config
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 WAREHOUSE = ROOT / "samples" / "adventureworks.sqlite"
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -75,7 +75,8 @@ def data_month(skill: str, db: str | Path) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.asof", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m finetuning.section_writer.asof",
+                                 description=__doc__.splitlines()[0])
     ap.add_argument("--month", required=True, help="YYYY-MM: keep orders up to the end of it")
     ap.add_argument("--out", required=True, help="the copy to write")
     ap.add_argument("--src", default=str(WAREHOUSE), help="the warehouse (default: the sample)")

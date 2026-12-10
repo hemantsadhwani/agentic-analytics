@@ -16,9 +16,9 @@ import pytest
 from agentic_reporting.draft import SYSTEM_PROMPT, SectionDraft
 from agentic_reporting.providers.fake import FabricatingProvider, FactsFakeProvider
 from agentic_reporting.providers.testing import FakeProvider
-from finetuning import asof, bronze, config, dataset, evaluate, gate, train_job
-from finetuning.metrics import levenshtein, summarise, unchanged, word_distance
-from finetuning.style_rules import build_rules
+from finetuning.section_writer import asof, bronze, config, dataset, evaluate, gate, train_job
+from finetuning.section_writer.metrics import levenshtein, summarise, unchanged, word_distance
+from finetuning.section_writer.style_rules import build_rules
 
 ROOT = Path(__file__).resolve().parent.parent
 AW_DB = ROOT / "samples" / "adventureworks.sqlite"
@@ -242,7 +242,7 @@ def test_the_manifest_hash_is_stable(tmp_path):
 
 def test_the_build_dataset_cli(tmp_path, capsys):
     from agentic_reporting import reviews
-    from finetuning.build_dataset import main
+    from finetuning.section_writer.build_dataset import main
     reviews.write_jsonl(replay_rows(), tmp_path / "reviews.jsonl")
     reviews.write_jsonl([row(m, source="bronze", decision="auto") for m in ("2012-01", "2013-06")],
                         tmp_path / "bronze.jsonl")

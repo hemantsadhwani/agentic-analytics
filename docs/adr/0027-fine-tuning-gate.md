@@ -42,7 +42,7 @@ flowchart LR
 ## Try it
 ```
 pytest -q tests/test_finetune_capture.py tests/test_finetuning.py     # offline, fakes only
-python -m finetuning.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
+python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
 ```
 The real steps, with costs, are in `docs/runbooks/fine_tuning.md`.
 
@@ -94,7 +94,7 @@ page redacts anything unsupported, as for a model draft. CLI: `--drafts-out FOLD
 The report month is not an input. It is read back from the SQL rows (the latest `YYYY-MM`
 or `Qn YYYY` in a non-forecast section).
 
-### The data set (`finetuning/dataset.py`)
+### The data set (`finetuning/section_writer/dataset.py`)
 | Drop reason | Why |
 |---|---|
 | report rejected, section not drafted | no approved text |
@@ -110,7 +110,7 @@ drafting JSON `{"text", "numbers_used"}`; the checker works out the citations. F
 `schemaVersion: bedrock-conversation-2024`, `system`, `messages` user then assistant
 ([AWS: Nova data preparation](https://docs.aws.amazon.com/nova/latest/userguide/fine-tune-prepare-data-understanding.html)).
 
-### The arms (`finetuning/evaluate.py`)
+### The arms (`finetuning/section_writer/evaluate.py`)
 | Arm | Model | Prompt |
 |---|---|---|
 | B0 | `google.gemma-3-12b-it` (Mumbai) | the product's prompt |
@@ -121,7 +121,7 @@ drafting JSON `{"text", "numbers_used"}`; the checker works out the citations. F
 
 One call per section, no repair. "Approved unchanged" = word edit distance at most 0.10.
 
-### The gate (`finetuning/gate.py`, thresholds in `finetuning/config.py`)
+### The gate (`finetuning/section_writer/gate.py`, thresholds in `finetuning/section_writer/config.py`)
 | Gate | Rule | If it fails |
 |---|---|---|
 | G1 data | at least 100 reviewed sections (gold + silver, after drops), at least 30 gold, train months end by 2013-03 and test months lie in 2013-04 .. 2013-11 | keep reviewing; do not train |

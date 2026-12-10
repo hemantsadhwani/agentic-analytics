@@ -27,7 +27,7 @@ flowchart LR
 run on 6 Dec 2026 and cost what the table says (see Evidence). Nova Micro's prices were read on
 6 Dec 2026 from the AWS Price List API (us-east-1): training $0.001 per 1,000 tokens, $1.95 a
 month to keep a custom model, calls $0.035 in and $0.14 out per 1M tokens. They are in
-`finetuning/config.py` with that date; read them again before a paid run.
+`finetuning/section_writer/config.py` with that date; read them again before a paid run.
 
 **Shell:** Git Bash on Windows, from the repo root. Set these once per window:
 
@@ -50,7 +50,7 @@ mkdir -p .finetune
 
 2. **Rehearse bronze with the fake model.**
    ```bash
-   $PY -m finetuning.bronze --provider fake --max-usd 0 --out .finetune/bronze_fake.jsonl
+   $PY -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze_fake.jsonl
    ```
    You should see 30 lines, one per report (23 monthly, 7 quarterly), each like
    `2012-01 monthly-business-review    period 2012-01  6/7 sections kept  $0.00000`, then
@@ -61,7 +61,7 @@ mkdir -p .finetune
 
 3. **Bronze with the strong model.** DeepSeek V3.2, in Mumbai, the review's "strong model".
    ```bash
-   $PY -m finetuning.bronze --provider bedrock-converse --model deepseek.v3.2 \
+   $PY -m finetuning.section_writer.bronze --provider bedrock-converse --model deepseek.v3.2 \
        --max-usd 0.50 --out .finetune/bronze.jsonl
    ```
    You should see the same 30 lines with real costs, and at the end
@@ -89,7 +89,7 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 4. **Run one month to the gate.**
    ```bash
    M=2012-01
-   $PY -m finetuning.asof --month $M --out .finetune/asof/$M.sqlite
+   $PY -m finetuning.section_writer.asof --month $M --out .finetune/asof/$M.sqlite
    $PY -m agentic_reporting.run --skill monthly-business-review --db .finetune/asof/$M.sqlite \
        --thread mbr-$M --forecast-store .finetune/no-store.sqlite --max-usd 0.05 --user reviewer
    $PY -m agentic_reporting.run --resume --thread mbr-$M --drafts-out .finetune/drafts/$M
@@ -126,7 +126,7 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 
 7. **Build the data set.**
    ```bash
-   $PY -m finetuning.build_dataset --reviews .finetune/reviews.jsonl \
+   $PY -m finetuning.section_writer.build_dataset --reviews .finetune/reviews.jsonl \
        --bronze-file .finetune/bronze.jsonl --bronze train --out .finetune/data
    ```
    You should see `train N (gold, silver, bronze)` and `test N`, the months of each, and
@@ -136,7 +136,7 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 
 8. **Read G1 (enough data?).**
    ```bash
-   $PY -m finetuning.gate --manifest .finetune/data/manifest.json
+   $PY -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json
    ```
    You should see three `G1` lines. If one says `FAIL`, keep reviewing (Part B); do not train.
    Cost: $0.
@@ -144,7 +144,7 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 9. **Run the arms B0 to B3.** Read `.finetune/data/style_rules.md` first: it is B1's rules,
    written from the train months' edits. You may edit it; its hash goes into the results.
    ```bash
-   $PY -m finetuning.evaluate --examples .finetune/data/examples.jsonl \
+   $PY -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl \
        --provider bedrock-converse --max-usd 0.50 --out .finetune/results.json
    ```
    You should see one line per arm: `B0  bedrock-converse/google.gemma-3-12b-it  dist 0.3...
@@ -153,7 +153,7 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 
 10. **Read G2 (is there headroom?).**
     ```bash
-    $PY -m finetuning.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
+    $PY -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
     ```
     You should see the G2 line and `Training: train` or `Training: train once for the record`.
     G3 says `FAIL ... FT was not measured`: expected before Part D. If you stop here, the
@@ -161,12 +161,12 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 
 11. **Dry-run the training job.**
     ```bash
-    $PY -m finetuning.train_job --data .finetune/data/train.jsonl
+    $PY -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl
     ```
     You should see `looks valid for Nova Micro fine-tuning`, the request JSON, the token count,
     `cost: about $0.18 to train (estimate, 182,194 tokens x $0.001/1K), plus $1.95 a month to
     keep the model` (for the 96 bronze lines) and `DRY RUN: nothing was sent`. The prices are
-    in `finetuning/config.py` with the day they were read. To read them again:
+    in `finetuning/section_writer/config.py` with the day they were read. To read them again:
     `aws pricing get-products --region us-east-1 --service-code AmazonBedrock --filters Type=TERM_MATCH,Field=regionCode,Value=us-east-1`
     and look for the usage types that start with `USE1-NovaMicro-`. Cost: $0.
 
@@ -204,7 +204,7 @@ you have no access to Nova Micro, turn it on under **Model access** in the us-ea
 
 13. **Submit the job.** Only when G1 passed and you chose to train.
     ```bash
-    $PY -m finetuning.train_job --data .finetune/data/train.jsonl \
+    $PY -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl \
         --train-s3 s3://$BUCKET/finetune/train.jsonl --output-s3 s3://$BUCKET/finetune/out/ \
         --role-arn arn:aws:iam::$ACCOUNT:role/aref-finetune --submit
     aws bedrock get-model-customization-job --job-identifier <job ARN> --query status
@@ -222,7 +222,7 @@ you have no access to Nova Micro, turn it on under **Model access** in the us-ea
         --model-arn $MODEL_ARN --tags key=project,value=agentic-ref
     aws bedrock get-custom-model-deployment --custom-model-deployment-identifier aref-section-writer --query status
     export AWS_REGION=ap-south-1
-    $PY -m finetuning.evaluate --examples .finetune/data/examples.jsonl --provider bedrock-converse \
+    $PY -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl --provider bedrock-converse \
         --ft-model <deployment ARN> --ft-price-in 0.035 --ft-price-out 0.14 \
         --golden --max-usd 0.50 --out .finetune/results.json
     ```
@@ -236,13 +236,13 @@ you have no access to Nova Micro, turn it on under **Model access** in the us-ea
     **Then the control: the same model, untuned.** Without it you cannot say the gain came from
     training rather than from Nova Micro itself. It is asked exactly as FT is.
     ```bash
-    $PY -m finetuning.evaluate --examples .finetune/data/examples.jsonl --provider bedrock-converse         --arms FT --ft-model us.amazon.nova-micro-v1:0 --ft-price-in 0.035 --ft-price-out 0.14         --golden --max-usd 0.10 --out .finetune/results_base_nova.json
+    $PY -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl --provider bedrock-converse         --arms FT --ft-model us.amazon.nova-micro-v1:0 --ft-price-in 0.035 --ft-price-out 0.14         --golden --max-usd 0.10 --out .finetune/results_base_nova.json
     ```
     You should see one `FT` line for the untuned model. Cost: under $0.01.
 
 15. **Read the gate and write the result down.**
     ```bash
-    $PY -m finetuning.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
+    $PY -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
     cp .finetune/results.json eval/results/finetune_$(date +%Y-%m-%d).json
     ```
     You should see eight PASS / FAIL lines and `Decision: ship FT (FT promoted)` or
