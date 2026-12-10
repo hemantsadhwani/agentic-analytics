@@ -7,7 +7,7 @@ import { AuthContext, type Auth } from "@/auth/AuthProvider";
 import { byCategory, eventsFor, refusedForecast } from "@/fixtures/answers";
 import { json, mockFetch, replay } from "@/agui/mock";
 import { resetAguiAvailability } from "@/agui/run";
-import { Ask, healthLine } from "./Ask";
+import { Ask, CHIPS, healthLine } from "./Ask";
 
 const auth: Auth = {
   status: "out", env: "dev", google: true, name: "", approver: false, note: "", token: null,
@@ -73,6 +73,18 @@ describe("Ask", () => {
     await user.click(screen.getByRole("button", { name: "units sold" }));
     await waitFor(() => expect(screen.getByLabelText("Your question")).toHaveValue("What is the forecast for Bikes in Germany next quarter in units sold?"));
     expect(f.calls.filter((c) => c.url === "/api/agui")).toHaveLength(2);
+  });
+
+  it("four ontology chips, each with its own question", () => {
+    const onto = CHIPS.filter((c) => c.tag === "Ontology");
+    expect(onto.map((c) => c.q)).toEqual([
+      "What were sales in Canada last month?",
+      "What was the margin on Road Bikes in 2013?",
+      "Total sales by reseller in 2013",
+      "Internet sales in the North region in 2013",
+    ]);
+    mount("/");
+    expect(screen.getByRole("button", { name: /Refuses a join that double-counts/ })).toBeInTheDocument();
   });
 
   it("typing and Enter asks (keyboard only)", async () => {

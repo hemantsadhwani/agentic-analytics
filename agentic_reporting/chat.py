@@ -336,6 +336,41 @@ def series_answer(lr: LinkResult, result: QueryResult) -> str | None:
     return text
 
 
+GROUP_ANSWER_MIN_ROWS = 4    # fewer groups: the model's sentence is short enough
+
+
+def group_answer(lr: LinkResult, result: QueryResult, question: str) -> str | None:
+    """One metric across many groups in one line, by code: "Mountain-200: Total sales (USD) by
+    sales territory country, 6 in all: highest United States 6,329,658.97, then Canada
+    1,605,019.86; lowest Germany 810,091.49; 12,303,763.89 in total." The model listed every
+    group with every decimal (the bars already show them). None for a ranking question (top or
+    bottom N keeps the model), a time series, or rows that are not one name and one number."""
+    from agentic_reporting.blocks import _sum, additive, human
+    if (lr.time_grain or not lr.metrics or lr.rank or _TOP_N_RE.search(question)
+            or len(result.rows) < GROUP_ANSWER_MIN_ROWS):
+        return None
+    cols = result.columns
+    text_cols = [i for i in range(len(cols)) if all(isinstance(r[i], str) for r in result.rows)]
+    num_cols = [i for i in range(len(cols)) if i not in text_cols]
+    if len(text_cols) != 1 or len(num_cols) != 1:
+        return None
+    n, v = text_cols[0], num_cols[0]
+    points = [(r[n], r[v]) for r in result.rows if is_number(r[v])]
+    if len(points) < GROUP_ANSWER_MIN_ROWS:
+        return None
+    label = lr.metric_definitions[lr.metrics[0]]["label"]
+    dim = lr.dimensions[0]["label"] if lr.dimensions else human(cols[n]).lower()
+    ranked = sorted(points, key=lambda p: p[1], reverse=True)
+    (hn, hv), (sn, sv), (ln, lv) = ranked[0], ranked[1], ranked[-1]
+    bits = [f"highest {hn} {_in_unit(label, hv)}, then {sn} {_in_unit(label, sv)}",
+            f"lowest {ln} {_in_unit(label, lv)}"]
+    if additive(cols[v], label):
+        bits.append(f"{_in_unit(label, _sum([x for _, x in points]))} in total")
+    names = [x for f in lr.filters for x in f["values"]]
+    lead = f"{', '.join(names)}: " if names else ""
+    return f"{lead}{label} by {dim}, {len(points)} in all: " + "; ".join(bits) + "."
+
+
 def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None,
                  last: dict[str, date] | None = None, two: TwoRanges | None = None) -> list[str]:
     out = []
@@ -590,11 +625,23 @@ def _route(question: str, db: str | Path, g: Any, idx: ValueIndex, lr: LinkResul
     return _answer_sql(question, db, g, lr, matches, rest, sql_provider, answer_provider, idx)
 
 
+# A word right after the unknown name says what kind of thing it is: "the North region" is a
+# place, so the options are places only (not "Shorts", a subcategory that merely looks alike).
+_PLACE_WORDS = frozenset({"region", "regions", "country", "countries", "territory",
+                          "territories", "state", "states", "province", "provinces", "area"})
+
+
+def _slot_kind(question: str, phrase: str) -> str | None:
+    """"Territory" when the phrase is followed by a place word in the question, else None."""
+    m = re.search(re.escape(phrase) + r"\s+(\w+)", question, flags=re.I)
+    return "Territory" if m and m.group(1).lower() in _PLACE_WORDS else None
+
+
 def not_understood(question: str, lr: LinkResult, idx: ValueIndex) -> ChatAnswer:
     """Words that matched nothing stop the run, with the closest known values as options."""
     parts, options = [], []
     for phrase in _unexplained_phrases(question, lr.unexplained):
-        sugg = idx.suggest(phrase)
+        sugg = idx.suggest(phrase, kind=_slot_kind(question, phrase))
         if sugg:
             parts.append(f"'{phrase}' (closest: "
                          + "; ".join(f"{s['value']} ({s['label']})" for s in sugg) + ")")
@@ -757,7 +804,16 @@ def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
 
 def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider: Any,
                   lr: LinkResult, tr: TimeRange | None, second: TimeRange | None = None) -> None:
-    """Prose over a multi-row result, checked; one repair; else the template per row."""
+    """Prose over a multi-row result, checked; one repair; else the template per row.
+    One metric over time is written by code at once (series_answer): the model's sentence for a
+    series failed the number check on most runs, so it cost two calls and ~15 s for the same
+    template answer (backlog, 9 Dec 2026). One metric over many groups is written by code too
+    (group_answer): the model listed every group with every decimal."""
+    one = series_answer(lr, result) or group_answer(lr, result, question)
+    if one:
+        with progress.stage("write_answer"):
+            ans.text, ans.answer_mode = one, "template"
+        return
     prompt = f"Answer this question: {question}"
     if lr.time_grain:
         unit = lr.time_grain["unit"]

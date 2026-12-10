@@ -41,7 +41,8 @@ export const stepLabel = (name: string) => STEP[name] ?? name.replace(/_/g, " ")
 export const SOURCE: Record<string, string> = {
   "governed metric": "Governed metric",
   "governed dimension": "Governed dimension",
-  "knowledge graph": "Knowledge graph",
+  ontology: "Ontology",
+  "knowledge graph": "Knowledge graph", // answers cached before 10 Dec 2026
   "time rule": "Time rule",
 };
 

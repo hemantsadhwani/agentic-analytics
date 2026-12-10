@@ -56,7 +56,7 @@ def test_a_region_rolls_up_and_counts_its_parts(aw: Path) -> None:
     h = build_hierarchy(aw, idx)
     [m] = [m for m in idx.match("sales in the Northwest") if m.value == "Northwest"]
     line = entity_line(m, h)
-    assert line["source"] == "knowledge graph" and line["meaning"] == "Northwest"
+    assert line["source"] == "ontology" and line["meaning"] == "Northwest"
     assert "part of United States (sales territory country), then North America" in line["detail"]
     [eu] = idx.match("sales in Europe")
     assert entity_line(eu, h)["detail"] == "sales territory group · 1 sales territory country"
@@ -98,8 +98,8 @@ def test_an_answer_carries_its_lines_in_question_order(aw: Path) -> None:
     assert a.status == "answered"
     assert [(u["source"], u["meaning"]) for u in a.understood] == [
         ("governed metric", "Internet sales (USD)"),
-        ("knowledge graph", "Mountain-200 Black, 38"),
-        ("knowledge graph", "Northwest"),
+        ("ontology", "Mountain-200 Black, 38"),
+        ("ontology", "Northwest"),
         ("time rule", "2014-01-19 to 2014-01-28")]
     assert a.understood[1]["detail"].startswith("product · part of Mountain Bikes")
     assert a.understood[3]["words"] == "last 10 days"

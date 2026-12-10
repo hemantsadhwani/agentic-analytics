@@ -323,12 +323,39 @@ def _code_fixes(answer: SQLAnswer, link_result: LinkResult) -> list[str]:
         if fixes:
             out.append(f"code added the {tg['unit']} grouping the SQL left out: "
                        + "; ".join(fixes))
+    if tr := link_result.time_range:
+        answer.sql, fixes = set_time_range(answer.sql, tr)
+        if fixes:
+            out.append("code set the dates to the resolved time range: " + "; ".join(fixes))
     if link_result.dimensions or link_result.time_grain:
         answer.sql, fixes = drop_unasked_limit(answer.sql, link_result.question)
         if fixes:
             out.append("code removed " + fixes[0] + ": the question asks for every row, "
                        "not a top or bottom few")
     return out
+
+
+_DATE_LIT = r"'(\d{4}-\d{2}-\d{2}(?:[ T][0-9:.]+)?)'"
+
+
+def set_time_range(sql: str, tr: dict[str, Any]) -> tuple[str, list[str]]:
+    """Code owns the dates. A model that writes its own idea of "last month" (gemma-3-12b,
+    10 Dec 2026: calendar December where the time rule says the data's last month, January to
+    the 28th) kept it after the repair and the answer was refused. When the SQL has exactly
+    one ``<time column> BETWEEN '<date>' AND '<date>'``, code puts the resolved dates in it.
+    Any other shape is left to the check and the repair, as before."""
+    table, col = tr["column"].split(".", 1)
+    name = rf'(?:"?{re.escape(table)}"?\.)?"?{re.escape(col)}"?'
+    pat = re.compile(rf"({name}\s+BETWEEN\s+){_DATE_LIT}(\s+AND\s+){_DATE_LIT}", re.I)
+    hits = list(pat.finditer(sql))
+    if len(hits) != 1:
+        return sql, []
+    m = hits[0]
+    if (m.group(2), m.group(4)) == (str(tr["start"]), str(tr["end"])):
+        return sql, []
+    new = f"{m.group(1)}{sql_literal(tr['start'])}{m.group(3)}{sql_literal(tr['end'])}"
+    return (sql[:m.start()] + new + sql[m.end():],
+            [f"{m.group(2)}..{m.group(4)} -> {tr['start']}..{tr['end']}"])
 
 
 _RANKING_RE = re.compile(r"\b(?:top|bottom|first|best|worst|most|least|highest|lowest|largest|"

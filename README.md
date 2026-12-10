@@ -209,7 +209,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 28 of them, each with a diagram first |
+| [docs/adr](docs/adr/) | One page per decision, 33 of them, each with a diagram first |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -323,7 +323,10 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0027 the fine-tuning gate](docs/adr/0027-fine-tuning-gate.md) ·
 [0028 continue with Google](docs/adr/0028-continue-with-google.md) ·
 [0029 the agent service: FastAPI, one image, two runtimes](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md) ·
-[0030 the knowledge graph on Neptune graph sessions](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md)
+[0030 the knowledge graph on Neptune graph sessions](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) ·
+[0031 the web console: React, typed blocks, AG-UI](docs/adr/0031-web-console-react-spa-typed-blocks-ag-ui.md) ·
+[0032 the tuned question reader](docs/adr/0032-tuned-question-reader.md) ·
+[0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

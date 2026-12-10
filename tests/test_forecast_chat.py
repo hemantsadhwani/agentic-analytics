@@ -846,3 +846,14 @@ def test_only_tools_that_fit_the_question_are_offered():
     past = {"category": "Bikes", "from_period": "2013-01", "to_period": "2013-03"}
     assert [t["name"] for t in fitting_tools(tools, past)] == ["forecast_vs_actual"]
     assert fitting_tools(tools, {"category": "Bikes", "budget": 1, "period": "x", "x": 1}) != []
+
+
+def test_a_flat_middle_forecast_is_said_in_words() -> None:
+    """Bikes in Germany: 256, 256, 256 looked like a fault on the chart (9 Dec 2026)."""
+    from agentic_reporting.forecast_chat import months_sentence
+    cols = ["series_id", "category", "territory", "period", "p10", "p50", "p90"]
+    flat = [["Bikes|Germany", "Bikes", "Germany", m, 160, 256, 505]
+            for m in ("2013-12", "2014-01", "2014-02")]
+    assert "The middle forecast is flat" in months_sentence(cols, flat)
+    moving = [r[:5] + [256 + i, 505] for i, r in enumerate(flat)]
+    assert "flat" not in months_sentence(cols, moving)

@@ -109,9 +109,10 @@ def split_camel(text: str) -> str:
 
 
 def tokens(text: str) -> list[str]:
-    """Lower-case word stems, stop words removed (``_``, ``-`` and CamelCase split)."""
-    return [stem(w) for w in _TOKEN_RE.findall(split_camel(text).lower().replace("_", " "))
-            if w not in STOP]
+    """Lower-case word stems, stop words removed (``_``, ``-`` and CamelCase split). ``%`` is
+    the word "percent": dropping it read "gross margin %" as the dollar metric (10 Dec 2026)."""
+    text = split_camel(text).lower().replace("_", " ").replace("%", " percent ")
+    return [stem(w) for w in _TOKEN_RE.findall(text) if w not in STOP]
 
 
 def is_key(column: str) -> bool:

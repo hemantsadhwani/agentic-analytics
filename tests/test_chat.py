@@ -153,6 +153,9 @@ def test_a_word_with_two_governed_meanings_asks(aw: Path) -> None:
     assert lr.clarify and {o["metric"] for o in lr.clarify["options"]} == {
         "total_gross_margin", "gross_margin_pct"}
     assert not link("gross margin last month", g).clarify
+    # "%" is "percent": it used to be dropped, so this read as the dollar margin (10 Dec 2026)
+    assert link("gross margin % by product category in 2013", g).metrics[0] == "gross_margin_pct"
+    assert link("gross margin by product category in 2013", g).metrics[0] == "total_gross_margin"
     assert link("margin last month", g, metric="gross_margin_pct").metrics[0] == "gross_margin_pct"
     # a plain "sales" is the company total now (ADR-0014), not a question back
     assert link("sales last month", g).metrics[0] == "total_sales"
@@ -186,6 +189,12 @@ def test_suggestions_and_hierarchy(aw: Path) -> None:
     assert idx.suggest("north west")[0]["value"] == "Northwest"
     assert idx.suggest("atlas laptop") == []
     add_to_graph(g, idx)
+    # "the North region": a place slot, so only places are offered (dev showed "Shorts", 10 Dec)
+    assert all(s["column"].startswith(("DimSalesTerritory.", "DimGeography."))
+               for s in idx.suggest("north", kind="Territory"))
+    from agentic_reporting.chat import _slot_kind
+    assert _slot_kind("Internet sales in the North region in 2013", "North") == "Territory"
+    assert _slot_kind("Sales of north bikes", "north") is None
     assert g.has_edge("value:DimGeography.StateProvinceName=Ontario",
                       "value:DimSalesTerritory.SalesTerritoryRegion=Canada")
 
@@ -316,3 +325,56 @@ def test_series_answer_is_one_line_and_names_the_partial_months() -> None:
     two = SimpleNamespace(columns=["month", "region", "total_sales"],
                           rows=[["2013-09", "A", 1.0], ["2013-10", "A", 2.0]])
     assert series_answer(lr, two) is None
+
+
+def test_a_series_is_written_by_code_without_a_model_call() -> None:
+    """The by-month chip took ~30 s: the model's series sentence failed the check (9 Dec 2026)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.chat import ChatAnswer, _model_answer
+
+    class NoCall:
+        def complete(self, **kw: Any) -> LLMResponse:
+            raise AssertionError("no model call for a one-metric series")
+
+    lr = SimpleNamespace(time_grain={"unit": "month", "alias": "month"}, metrics=["sales"],
+                         metric_definitions={"sales": {"label": "Total sales (USD)"}},
+                         data_as_of="2013-11-29")
+    res = SimpleNamespace(columns=["month", "total_sales"],
+                          rows=[["2013-09", 100.0], ["2013-10", 150.0]])
+    ans = ChatAnswer("answered", "Sales by month, 2013", "")
+    _model_answer(ans, "Sales by month, 2013", res, NoCall(), lr, None)
+    assert ans.answer_mode == "template" and ans.text.startswith("Total sales (USD) by month")
+
+
+def test_many_groups_get_one_line_from_code_and_rankings_keep_the_model() -> None:
+    """Mountain-200 by country: the model listed six countries with every decimal (9 Dec 2026)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.chat import group_answer
+    lr = SimpleNamespace(time_grain=None, metrics=["sales"], rank=None,
+                         metric_definitions={"sales": {"label": "Total sales (USD)"}},
+                         dimensions=[{"label": "sales territory country"}],
+                         filters=[{"values": ["Mountain-200"]}])
+    rows = [["Canada", 30.0], ["Germany", 10.0], ["France", 20.0], ["United States", 40.0]]
+    res = SimpleNamespace(columns=["SalesTerritoryCountry", "total_sales"], rows=rows)
+    q = "What were sales of Mountain-200 by sales territory country in 2013?"
+    assert group_answer(lr, res, q) == (
+        "Mountain-200: Total sales (USD) by sales territory country, 4 in all: highest United "
+        "States 40, then Canada 30; lowest Germany 10; 100 in total.")
+    assert group_answer(lr, res, "Top 5 countries by sales in 2013") is None
+    assert group_answer(lr, SimpleNamespace(columns=res.columns, rows=rows[:3]), q) is None
+
+
+def test_code_sets_the_resolved_dates_in_one_between() -> None:
+    """Gemma wrote calendar December for "last month", kept it after the repair, and the answer
+    was refused 2 of 3 (10 Dec 2026). Code owns the dates."""
+    from agentic_reporting.sql_writer import set_time_range
+    tr = {"column": "FactInternetSales.OrderDate", "start": "2014-01-01", "end": "2014-01-28"}
+    sql = ("SELECT SUM(FactInternetSales.SalesAmount) FROM FactInternetSales WHERE "
+           "FactInternetSales.OrderDate BETWEEN '2013-12-01' AND '2013-12-31'")
+    fixed, fixes = set_time_range(sql, tr)
+    assert "BETWEEN '2014-01-01' AND '2014-01-28'" in fixed and fixes
+    assert set_time_range(fixed, tr) == (fixed, [])              # already right: untouched
+    two = sql + " OR FactInternetSales.OrderDate BETWEEN '2012-12-01' AND '2012-12-31'"
+    assert set_time_range(two, tr) == (two, [])                  # two ranges: left to the check

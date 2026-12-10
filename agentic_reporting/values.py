@@ -22,10 +22,11 @@ equals a value is a match; longer matches win and overlapping shorter ones are d
 same words are a value of two columns, the column listed first in the entities file wins and
 the other is kept as an alternative, shown to the user as an assumption.
 
-**The knowledge graph.** ``add_to_graph`` writes each value as a ``value:`` node joined to its
+**Value nodes in the schema graph.** ``add_to_graph`` writes each value as a ``value:`` node joined to its
 column (``value_of``), and, where one entity table points to another by a foreign key, the
 value hierarchy (``belongs_to``): product → subcategory → category, state → territory region.
-That is the start of the knowledge graph the chatbot and RAG build on.
+These are in-process networkx nodes. The deployed knowledge graph is the Neptune graph session
+(ADR-0030), loaded from the ontology by ``graphdb.py``.
 """
 
 from __future__ import annotations
@@ -74,6 +75,7 @@ def _matchable(key: tuple[str, ...]) -> bool:
 class Entity:
     column: str           # "table.column"
     label: str
+    kind: str = ""        # the ontology class it is a subclass of (Territory, Attribute, ...)
 
     @property
     def table(self) -> str:
@@ -129,12 +131,17 @@ class ValueIndex:
                 taken[i:i + n] = [True] * n
         return sorted(out, key=lambda m: m.start)
 
-    def suggest(self, phrase: str, n: int = MAX_SUGGESTIONS) -> list[dict[str, str]]:
-        """Closest known values to words the bot did not understand (for a clarifying question)."""
+    def suggest(self, phrase: str, n: int = MAX_SUGGESTIONS,
+                kind: str | None = None) -> list[dict[str, str]]:
+        """Closest known values to words the bot did not understand (for a clarifying question).
+        ``kind`` keeps only values of that ontology class ("Territory" after "... region")."""
         key = " ".join(norm(phrase))
         if not key:
             return []
         names = {" ".join(k): v for k, v in self.lookup.items()}
+        if kind:
+            names = {k: kept for k, v in names.items()
+                     if (kept := [h for h in v if self.entities[h[0]].kind == kind])}
         close = difflib.get_close_matches(key, list(names), n=n, cutoff=0.6)
         if not close:      # one word right ("mountain"): values that contain it
             words = set(key.split()) - STOP
@@ -153,7 +160,8 @@ class ValueIndex:
 
 def load_entities(path: str | Path = DEFAULT_ENTITIES) -> list[Entity]:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    return [Entity(e["column"], e["label"]) for e in data.get("entities", [])]
+    return [Entity(e["column"], e["label"], e.get("subclass_of", ""))
+            for e in data.get("entities", [])]
 
 
 def build_value_index(db_path: str | Path, g: nx.DiGraph,

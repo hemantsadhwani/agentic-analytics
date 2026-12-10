@@ -34,10 +34,26 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
     tag: "Graph query",
     text: "Provinces that roll up to Europe",
   },
+  // Ontology: what the agreed meaning (specs/metrics.yaml, specs/entities.yaml) does, one chip each.
+  {
+    q: "What were sales in Canada last month?",
+    tag: "Ontology",
+    text: 'One meaning of "sales": Canada, last month',
+  },
   {
     q: "What was the margin on Road Bikes in 2013?",
-    tag: "Asks back",
-    text: "Margin on Road Bikes in 2013",
+    tag: "Ontology",
+    text: '"Margin" has two meanings: it asks',
+  },
+  {
+    q: "Total sales by reseller in 2013",
+    tag: "Ontology",
+    text: "Refuses a join that double-counts",
+  },
+  {
+    q: "Internet sales in the North region in 2013",
+    tag: "Ontology",
+    text: "An unknown region is never dropped",
   },
   {
     q: "What was the profit on Mountain Bikes this quarter vs last year?",
@@ -45,9 +61,9 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
     text: "Mountain Bikes profit, this quarter vs last year",
   },
   {
-    q: "What is the forecast for Bikes in Germany next quarter?",
+    q: "What is the forecast for Bikes in Canada next quarter?",
     tag: "Forecast",
-    text: "Bikes in Germany, next quarter",
+    text: "Bikes in Canada, next quarter",
   },
   {
     q: "Which road frame is the lightest?",
