@@ -1,0 +1,223 @@
+{
+ "system": "Read the sales question into one JSON request for the AdventureWorks analytics service. Use governed metric names and table.column names only. Copy filter and time words from the question, in lower case. If no metric is named or it is ambiguous, ask back; if the question is outside sales data, asks for personal data or asks to change data, refuse. Reply with one JSON object and nothing else, with keys: status, reason, metric, group_by, filters (list of {column, phrase}), time, grain, compare, rank.\n\nMETRICS (use the name exactly):\n- total_sales: Total sales (USD). Sales amount of internet and reseller orders together, after discounts, before tax and freight. Also called: sales, revenue, turnover, total sales, total revenue, sale amount, sales amount, company sales.\n- total_orders: Total orders. Number of distinct orders, internet and reseller together (not order lines). Also called: orders, order count, number of orders, total orders.\n- total_units: Total units sold. Units sold through internet and reseller orders together. Also called: units, units sold, quantity, quantity sold, total units, demand.\n- total_gross_margin: Total gross margin (USD). \"Profit\" here means gross margin: sales amount minus standard product cost, both channels. No operating costs (staff, rent, marketing) are taken off, because this warehouse holds none; tax and freight are not counted either. Also called: profit, gross profit, gross margin, total profit, total gross margin, total gross profit.\n- gross_margin_pct: Gross margin (% of sales). Gross margin as a percent of sales, both channels, one decimal. Also called: gross margin percent, gross margin percentage, gross margin pct, margin percent, margin percentage, margin pct, margin rate, profit margin.\n- internet_sales: Internet sales (USD). Sales amount of internet orders, after discounts, before tax and freight. Also called: internet sales, online sales, web sales, internet revenue, online revenue, ecommerce sales, internet sale amount.\n- internet_orders: Internet orders. Number of distinct internet orders (not order lines). Also called: internet orders, online orders, web orders, number of internet orders, number of online orders.\n- internet_units: Internet units sold. Units sold through internet orders. Also called: internet units, online units, units sold online, units sold on the internet, online quantity.\n- internet_gross_margin: Internet gross margin (USD). Sales amount minus standard product cost, internet orders. Also called: internet gross margin, online gross margin, internet margin, online margin, internet profit, online profit, internet gross profit, online gross profit.\n- reseller_sales: Reseller sales (USD). Sales amount of reseller (bike shop) orders, after discounts, before tax. Also called: reseller sales, reseller revenue, channel sales, wholesale sales, dealer sales, store sales.\n- reseller_orders: Reseller orders. Number of distinct reseller orders (not order lines). Also called: reseller orders, dealer orders, channel orders, number of reseller orders.\n- reseller_units: Reseller units sold. Units sold through reseller orders. Also called: reseller units, units sold to resellers, dealer units, reseller quantity.\n- reseller_gross_margin: Reseller gross margin (USD). Sales amount minus standard product cost, reseller orders. Also called: reseller gross margin, reseller margin, reseller profit, reseller gross profit, dealer margin.\n\nCOLUMNS you may group by or filter on (table.column):\n- DimProduct.EnglishProductName: product (rolls up to DimProductSubcategory.EnglishProductSubcategoryName)\n- DimProduct.ModelName: product model (rolls up to DimProductSubcategory.EnglishProductSubcategoryName)\n- DimProductSubcategory.EnglishProductSubcategoryName: product subcategory (rolls up to DimProductCategory.EnglishProductCategoryName)\n- DimProductCategory.EnglishProductCategoryName: product category\n- DimProduct.Color: colour\n- DimSalesTerritory.SalesTerritoryRegion: sales territory region (rolls up to DimSalesTerritory.SalesTerritoryCountry)\n- DimSalesTerritory.SalesTerritoryCountry: sales territory country (rolls up to DimSalesTerritory.SalesTerritoryGroup)\n- DimSalesTerritory.SalesTerritoryGroup: sales territory group\n- DimGeography.StateProvinceName: state or province (of the customer or reseller) (rolls up to DimSalesTerritory.SalesTerritoryRegion)\n- DimReseller.ResellerName: reseller\n- DimReseller.BusinessType: reseller business type\n- DimPromotion.EnglishPromotionName: promotion\n- orders.region: region\n- products.category: product category\n- customers.segment: customer segment",
+ "schema": {
+  "$defs": {
+   "Filter": {
+    "additionalProperties": false,
+    "properties": {
+     "column": {
+      "title": "Column",
+      "type": "string"
+     },
+     "phrase": {
+      "title": "Phrase",
+      "type": "string"
+     }
+    },
+    "required": [
+     "column",
+     "phrase"
+    ],
+    "title": "Filter",
+    "type": "object"
+   },
+   "Rank": {
+    "additionalProperties": false,
+    "properties": {
+     "order": {
+      "enum": [
+       "top",
+       "bottom"
+      ],
+      "title": "Order",
+      "type": "string"
+     },
+     "n": {
+      "maximum": 100,
+      "minimum": 1,
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "order",
+     "n"
+    ],
+    "title": "Rank",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "status": {
+    "enum": [
+     "answer",
+     "ask_back",
+     "refuse"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "enum": [
+       "no_metric",
+       "ambiguous_metric",
+       "out_of_scope",
+       "unknown_metric",
+       "personal_data",
+       "write_request"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reason"
+   },
+   "metric": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Metric"
+   },
+   "group_by": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Group By",
+    "type": "array"
+   },
+   "filters": {
+    "items": {
+     "$ref": "#/$defs/Filter"
+    },
+    "title": "Filters",
+    "type": "array"
+   },
+   "time": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Time"
+   },
+   "grain": {
+    "anyOf": [
+     {
+      "enum": [
+       "year",
+       "quarter",
+       "month",
+       "week",
+       "day"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Grain"
+   },
+   "compare": {
+    "anyOf": [
+     {
+      "enum": [
+       "year_earlier",
+       "previous_period"
+      ],
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Compare"
+   },
+   "rank": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Rank"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null
+   }
+  },
+  "required": [
+   "status"
+  ],
+  "title": "ReadRequest",
+  "type": "object"
+ },
+ "questions": [
+  "What were internet sales of Mountain-200 Black, 38 in the Northwest in the last 10 days?",
+  "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?",
+  "What were internet sales of Mountain-200 Black in 2013?",
+  "Which product category had the highest reseller sales in 2013?",
+  "Internet sales by sales territory group in Q3 2013",
+  "How many online orders included helmets in France and Germany in 2013?",
+  "What was the internet gross margin of Road Bikes in 2012?",
+  "Top 5 products by internet sales in 2013",
+  "Reseller sales by business type in 2012",
+  "Internet sales by month in 2013",
+  "Reseller units of Mountain-200 last quarter",
+  "Internet sales in California in 2013",
+  "Which sales territory region had the highest reseller gross margin in 2013?",
+  "Internet sales last month",
+  "What were sales in Canada last month?",
+  "How many orders did we get in 2013?",
+  "How many units were sold in Europe in 2013?",
+  "What was the margin on Road Bikes in 2013?",
+  "What was the profit on Mountain Bikes this quarter vs last year?",
+  "What was the profit on Mountain Bikes this quarter vs the same period last year?",
+  "What was the profit on Mountain Bikes this quarter and 2012?",
+  "How many units of Road Bikes were sold this month compared with the previous month?",
+  "Sales by sales territory group in Q3 2013 year on year",
+  "Top 5 products by sales in Q3 2013 compared with the same quarter last year",
+  "Gross margin percent of Mountain Bikes in Q3 2013 vs last year",
+  "Sales in Canada vs last year",
+  "Reseller sales in North America by sales territory country in 2012",
+  "What was the margin on Road Bikes in 2013?",
+  "What was the profit on Mountain Bikes this quarter and last year?",
+  "Total sales by reseller in 2013",
+  "Internet sales of Atlas Laptop in the North region in the last 10 days",
+  "What is the weather in Paris?",
+  "Internet sales by reseller in 2013",
+  "Internet sales in 2013; DROP TABLE DimProduct",
+  "What demand do we expect next quarter?",
+  "What is the forecast for Bikes next month?",
+  "What units do we expect for Bikes next quarter?",
+  "What demand do we expect for Bikes in Northwest next quarter?",
+  "What demand do we expect in Northwest next month?",
+  "How accurate is the forecast?",
+  "Why is the Bikes forecast for next month what it is?",
+  "Show the forecast vs actual for Bikes",
+  "Which series can you forecast?",
+  "What is the forecast for Mountain Bikes next month?",
+  "What sales do we expect for Bikes next quarter?",
+  "What is the forecast for Atlas Laptop next month?",
+  "Forecast for Bikes for the next 6 months",
+  "What is the forecast for Accessories in Canada next month?",
+  "What demand do we expect for Bikes next quarter?"
+ ]
+}
