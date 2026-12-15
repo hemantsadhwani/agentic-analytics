@@ -85,12 +85,13 @@ def _metered(inv: Investigator, meter: Any) -> tuple[Any, Any, Any]:
     return planner, docs, graph
 
 
-def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
-    """Build the run on this thread (scope, totals, gaps, warm caches), run the graph,
-    and turn its result into a ``ChatAnswer``."""
-    from agentic_reporting.chat import ChatAnswer, knowledge
+def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str, Any], str]:
+    """Build the run on this thread: the playbook, the meter, the metered providers, warm
+    caches, completeness, the totals, the data gaps. Returns ``(run or None, the answer's
+    common fields, why there is no run)``."""
+    from agentic_reporting.chat import knowledge
     from agentic_reporting.investigate import completeness, cuts, playbook
-    from agentic_reporting.investigate.graph import execute, gaps
+    from agentic_reporting.investigate.graph import gaps
     from agentic_reporting.investigate.limits import Meter, caps
     from agentic_reporting.investigate.lines import nice
     from agentic_reporting.investigate.periods import anchor_of
@@ -119,9 +120,8 @@ def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
                 data_as_of=anchor.isoformat() if anchor else None,
                 assumptions=[*gate.understood, *comp.notes])
     if total.status != "ok":
-        return ChatAnswer("refused", question, f"There is no {s.metric_label} to compare in "
-                          f"{nice(pp.a)} and {nice(pp.b)}: {total.note or total.status}.",
-                          **base)
+        return None, base, (f"There is no {s.metric_label} to compare in {nice(pp.a)} and "
+                            f"{nice(pp.b)}: {total.note or total.status}.")
     run = Run(id=inv_id, question=question, db=Path(inv.db), scope=s, periods=pp,
               completeness=comp, total=total, pb=pb, meter=meter, planner=planner, board=board,
               docs=docs, forecasts=inv.forecasts, graph=graph, gaps=gaps(s, pp, inv.db),
@@ -131,28 +131,38 @@ def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
         run.like = cuts.like_for_like(s, None, pp.a, pp.b, inv.db, comp)
     board.understood = list(gate.understood)
     board.data_notes = list(comp.notes)
-    record.log(inv_id, "started", question=question[:300], metric=s.metric,
-               periods=[pp.a.label, pp.b.label], owner=inv.owner)
+    return run, base, ""
+
+
+def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
+    """Prepare the run, run the graph, and turn its result into a ``ChatAnswer``."""
+    from agentic_reporting.chat import ChatAnswer
+    from agentic_reporting.investigate.graph import execute
+    run, base, why = prepare(inv, gate, question)
+    if run is None:
+        return ChatAnswer("refused", question, why, **base)
+    record.log(run.id, "started", question=question[:300], metric=run.scope.metric,
+               periods=[run.periods.a.label, run.periods.b.label], owner=inv.owner)
     try:
         state = execute(run, inv.store)
     except Exception as e:  # noqa: BLE001  a fault in the run must not take the chat down
-        record.log(inv_id, "failed", error=f"{type(e).__name__}: {str(e)[:300]}")
+        record.log(run.id, "failed", error=f"{type(e).__name__}: {str(e)[:300]}")
         return ChatAnswer("refused", question, "The investigation could not finish. Ask for "
                           "the numbers of the two periods instead.", **base)
     written = state["written"]
-    wire = board.wire(meter)
-    m = meter.to_dict()
+    wire = run.board.final or run.board.wire(run.meter)
+    m = run.meter.to_dict()
     if inv.charge_calls is not None and m["model_calls"] > 1:
         try:
             inv.charge_calls(m["model_calls"] - 1)
         except Exception as e:  # noqa: BLE001  the answer is already paid for
-            record.log(inv_id, "charge_failed", error=type(e).__name__)
-    record.log(inv_id, "finished", status=wire.status, answer_mode=written.answer_mode,
+            record.log(run.id, "charge_failed", error=type(e).__name__)
+    record.log(run.id, "finished", status=wire.status, answer_mode=written.answer_mode,
                model_calls=m["model_calls"], cost_usd=m["cost_usd"], ms=m["ms"])
     return ChatAnswer("answered", question, written.text, route="investigate",  # type: ignore[arg-type]
                       answer_mode=written.answer_mode, check=written.check,  # type: ignore[arg-type]
                       investigation=wire.model_dump(),
-                      model=f"{planner.name}/{planner.model}",
+                      model=f"{run.planner.name}/{run.planner.model}",
                       input_tokens=m["input_tokens"], output_tokens=m["output_tokens"],
                       cost_usd=m["cost_usd"], **base)
 

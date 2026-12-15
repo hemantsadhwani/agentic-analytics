@@ -29,6 +29,7 @@ import json
 import re
 import sqlite3
 import time
+from datetime import date
 from typing import Any
 
 from agentic_reporting import progress
@@ -102,7 +103,9 @@ def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
                          f"{ln.value('c', cut.change, signed=True)}"
                          + (f" ({ln.pct('p', cut.change_pct)})" if cut.change_pct is not None
                             else ""))
-        lines += [ln.member(f"m{i}", m, cut.change) for i, m in enumerate(cut.members[:SHOWN])]
+        inside = cut.within.member if cut.within is not None else None
+        lines += [ln.member(f"m{i}", m, cut.change, run.total.change, inside)
+                  for i, m in enumerate(cut.members[:SHOWN])]
         rest = cut.members[SHOWN:] + ([cut.others] if cut.others else [])
         if rest:
             ch = sum(m.change or 0 for m in rest)
@@ -380,7 +383,15 @@ def eligible(run: Run, task: Task) -> tuple[list[Any], dict[str, dict[str, Any]]
         words = [t.split()[0].lower() for t in task.terms if t.split()]
         out = [c for c in out if any(re.search(rf"\b{re.escape(w)}", c.title.lower())
                                      for w in words)]
-    return out, promos
+
+    def order(c: Any) -> tuple[int, int, str]:
+        """Data notes first, then promotions, the shortest (most specific) first."""
+        row = promos.get(c.entities.get("DimPromotion.EnglishPromotionName", ""))
+        if row is None:
+            return 0, 0, c.id
+        days = (date.fromisoformat(row["end"]) - date.fromisoformat(row["start"])).days
+        return 1, days, c.id
+    return sorted(out, key=order), promos
 
 
 def doc_question(run: Run, task: Task) -> str:
@@ -439,6 +450,12 @@ def documents(run: Run, task: Task) -> Result:
         rec["error"] = note
     by_id = {c.id: c for c in passages}
     keep = [by_id[i] for i in cited if i in by_id]
+    if task.terms:      # a search on the movers' names: a promotion that names one is kept
+        have = {c.id for c in keep}
+        named = [c for c in cands if c.source == "promotion" and c.id not in have]
+        if named:
+            keep += named
+            rec["named_by_code"] = [c.id for c in named]
     if not keep:
         w = WireFinding(task_id=task.id, agent="documents", title=title, status="nothing",
                         lines=["The promotions and data notes of the two periods say nothing "

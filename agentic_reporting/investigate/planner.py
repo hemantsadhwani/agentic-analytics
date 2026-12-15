@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -265,23 +266,37 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
 
 # --- round 2 -------------------------------------------------------------------------------------
 
-def movers(run: Run, found: list[Found]) -> list[tuple[str, str, float]]:
-    """(label, cut, share) of the top two members of each checked sales cut that moved with
-    the total, biggest share first, one entry per name."""
+@dataclass(frozen=True)
+class Mover:
+    """A part that moved with the total: its name, the cut it is a member of, its share of the
+    WHOLE change (code: its change over the scope's total change), and whether it came from a
+    drill-down (then it cannot be drilled into again: one level of ``Within`` only)."""
+    label: str
+    cut: str
+    share: float
+    nested: bool = False
+
+
+def movers(run: Run, found: list[Found]) -> list[Mover]:
+    """The top two members of each checked sales cut that moved with the total (drill-downs
+    included), biggest share of the whole change first, one entry per name."""
     from agentic_reporting.investigate.cuts import NO_LABEL
-    out: dict[str, tuple[str, str, float]] = {}
+    whole = run.total.change
+    out: dict[str, Mover] = {}
     for f in found:
         c = f.cut
         if f.wire.agent != "sales" or c is None or f.wire.status != "ok" or not f.wire.checked:
             continue
-        if c.dimension is None or c.within is not None:
+        if c.dimension is None or not whole:
             continue
-        ranked = sorted((m for m in c.members if m.share and m.share > 0 and m.label != NO_LABEL),
-                        key=lambda m: -(m.share or 0))[:2]
+        ranked = sorted((m for m in c.members if m.change and m.label != NO_LABEL
+                         and m.change / whole > 0), key=lambda m: -(m.change or 0) / whole)[:2]
         for m in ranked:
-            if m.label not in out or out[m.label][2] < (m.share or 0):
-                out[m.label] = (m.label, c.dimension, m.share or 0.0)
-    return sorted(out.values(), key=lambda x: -x[2])
+            mv = Mover(m.label, c.dimension, (m.change or 0) / whole, c.within is not None)
+            if m.label not in out or (out[m.label].nested and not mv.nested) or (
+                    out[m.label].nested == mv.nested and out[m.label].share < mv.share):
+                out[m.label] = mv
+    return sorted(out.values(), key=lambda x: -x.share)
 
 
 def _drill_cuts(run: Run, cut: str, member: str) -> list[str]:
@@ -310,34 +325,44 @@ def finding_digest(found: list[Found]) -> list[str]:
     return out
 
 
-def _round2_task(run: Run, agent: str, ask: str, mover: tuple[str, str, float],
+def _round2_task(run: Run, agent: str, ask: str, mover: Mover,
                  avail: dict[str, str]) -> tuple[Task | None, str]:
-    label, cut, _ = mover
     if avail.get(agent, "").startswith("not available"):
         return None, f"{agent} is {avail[agent]}"
-    t = Task(id="", agent=agent, ask=ask.strip(), round=2, mover=label, mover_cut=cut)
+    t = Task(id="", agent=agent, ask=ask.strip(), round=2, mover=mover.label,
+             mover_cut=mover.cut)
     if agent == "sales":
-        if not _drill_cuts(run, cut, label):
-            return None, f"no cut can split {label} further"
-        t.within = Within(dimension=cut, member=label)
+        if mover.nested:
+            return None, (f"{mover.label} comes from a drill-down already; pick a mover of a "
+                          "first-round cut")
+        if not _drill_cuts(run, mover.cut, mover.label):
+            return None, f"no cut can split {mover.label} further"
+        t.within = Within(dimension=mover.cut, member=mover.label)
     elif agent == "documents":
-        t.terms = [label]
-    elif agent == "relationships" and cut not in RELATIONS:
-        return None, f"the knowledge graph lists no members of a {cut.replace('_', ' ')}"
+        t.terms = [mover.label]
+    elif agent == "relationships" and mover.cut not in RELATIONS:
+        return None, f"the knowledge graph lists no members of a {mover.cut.replace('_', ' ')}"
     return t, ""
 
 
-def standard_follow_up(run: Run, top: list[tuple[str, str, float]], avail: dict[str, str]
-                       ) -> list[Task]:
+def _documents_for_movers(run: Run, top: list[Mover], avail: dict[str, str],
+                          ask: str) -> Task | None:
+    """One document search on the top movers' names (code adds it when round 2 has none)."""
+    t, _ = _round2_task(run, "documents", ask, top[0], avail)
+    if t is not None:
+        t.terms = list(dict.fromkeys(m.label for m in top[:2]))
+        t.mover = ", ".join(t.terms)
+    return t
+
+
+def standard_follow_up(run: Run, top: list[Mover], avail: dict[str, str]) -> list[Task]:
     out = []
+    first = next((m for m in top if not m.nested), top[0])
     for s in run.pb.agents.standard_follow_up:
         if s.agent == "documents":
-            t, _ = _round2_task(run, "documents", s.ask, top[0], avail)
-            if t:
-                t.terms = [m[0] for m in top[:2]]
-                t.mover = ", ".join(t.terms)
+            t = _documents_for_movers(run, top, avail, s.ask)
         else:
-            t, _ = _round2_task(run, s.agent, s.ask, top[0], avail)
+            t, _ = _round2_task(run, s.agent, s.ask, first, avail)
         if t:
             out.append(t)
     return out[:run.caps.follow_up_tasks]
@@ -345,22 +370,26 @@ def standard_follow_up(run: Run, top: list[tuple[str, str, float]], avail: dict[
 
 def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]:
     """Round 2: ``(tasks, source, notes)``; source is ``model``, ``repaired``, ``standard``
-    or ``none``."""
+    or ``none``. Code adds one document search on the top movers' names when the model asked
+    for none (what was recorded about the parts that moved is always looked for)."""
     top = movers(run, found)
     if not top or run.caps.follow_up_tasks == 0:
         return [], "none", ["no second round: no checked part moved with the total"]
     avail = availability(run, 2)
-    names = [m[0] for m in top]
+    names = [m.label for m in top]
     schema = follow_up_model(names)
     system = run.pb.prompt("follow_up", max_tasks=run.caps.follow_up_tasks,
                            catalogue=run.pb.catalogue())
     user = "\n".join([f"QUESTION: {run.question}", "SCOPE (resolved by code):",
                       *[f"- {x}" for x in scope_lines(run)], "FINDINGS (written by code):",
-                      *finding_digest(found), "MOVERS (name; the cut it is a part of):",
-                      *[f"- {n}; {c.replace('_', ' ')}" for n, c, _ in top], "AVAILABLE:",
+                      *finding_digest(found),
+                      "MOVERS (name; the cut it is a part of; share of the whole change):",
+                      *[f"- {m.label}; {m.cut.replace('_', ' ')}"
+                        + ("; from a drill-down: documents or relationships only"
+                           if m.nested else "") for m in top], "AVAILABLE:",
                       *[f"- {a}: {v}" for a, v in avail.items()], "",
                       "Return the follow-up as JSON only."])
-    by_name = {m[0]: m for m in top}
+    by_name = {m.label: m for m in top}
 
     def validate(p: Any) -> tuple[list[Task], list[str]]:
         problems, out, seen = [], [], set()
@@ -383,10 +412,18 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
         tasks, source, problems, rec = ask_model(run, system, user, schema, FOLLOW_TOKENS,
                                                  validate)
     run.record["follow_up"] = {**rec, "source": source, "problems": problems}
+    notes = []
     if tasks is None:
         tasks = standard_follow_up(run, top, avail)
         source = "standard"
+        notes.append("second round by code rule: the follow-up model failed")
+    elif not any(t.agent == "documents" for t in tasks) and \
+            len(tasks) < run.caps.follow_up_tasks:
+        std = next((s.ask for s in run.pb.agents.standard_follow_up if s.agent == "documents"),
+                   "Were promotions or data notes recorded for the top movers?")
+        if (t := _documents_for_movers(run, top, avail, std)) is not None:
+            tasks.append(t)
+            notes.append("added a document search on the top movers' names")
     for t in tasks:
         t.id = run.new_id()
-    return tasks, source, ([] if source != "standard" else
-                           ["second round by code rule: the follow-up model failed"])
+    return tasks, source, notes

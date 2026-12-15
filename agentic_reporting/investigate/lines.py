@@ -85,15 +85,21 @@ class Lines:
     def name(self, *names: str | None) -> None:
         self.names |= {n for n in names if n}
 
-    def member(self, key: str, m: Member, total_change: float | None) -> str:
-        """"Reseller: 3,416,235 to 0, change -3,416,235, 102.8% of the fall"."""
-        self.name(m.label)
+    def member(self, key: str, m: Member, total_change: float | None,
+               whole: float | None = None, inside: str | None = None) -> str:
+        """"Reseller: 3,416,235 to 0, change -3,416,235, 102.8% of the fall". Inside a
+        drill-down (``inside``), the share is of the change inside that part, and ``whole``
+        (the scope's total change) adds the share of the whole change."""
+        self.name(m.label, inside)
         text = (f"{m.label}: {self.value(key + '.a', m.a)} to {self.value(key + '.b', m.b)}, "
                 f"change {self.value(key + '.change', m.change, signed=True)}")
         if m.share is not None and m.change:
             if m.share > 0:
                 text += f", {self.pct(key + '.share', 100 * m.share, signed=False)} of the " \
-                        f"{direction(total_change)}"
+                        f"{direction(total_change)}" + (f" inside {inside}" if inside else "")
+                if inside and whole and m.change / whole > 0:
+                    text += (f", {self.pct(key + '.whole', 100 * m.change / whole, signed=False)}"
+                             f" of the whole {direction(whole)}")
             else:
                 text += ", moved the other way"
         return text

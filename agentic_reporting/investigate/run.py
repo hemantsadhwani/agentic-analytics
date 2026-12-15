@@ -93,6 +93,7 @@ class Board:
         self.data_notes: list[str] = []
         self.unfinished: list[str] = []
         self.closed: set[str] = set()
+        self.final: WireInvestigation | None = None     # the last state sent; the answer reuses it
 
     # --- tasks ---------------------------------------------------------------------------
     def add(self, tasks: list[Task]) -> None:
@@ -140,7 +141,7 @@ class Board:
                 model_calls=int(m.get("model_calls", 0)),
                 cost_usd=round(float(m.get("cost_usd", 0.0)), 6), ms=int(m.get("ms", 0)))
 
-    def publish(self, meter: Meter | None = None) -> None:
+    def publish(self, meter: Meter | None = None, wire: WireInvestigation | None = None) -> None:
         """Send the whole state to the stream, if one is listening."""
         if progress.wants_updates():
-            progress.update("investigation", self.wire(meter).model_dump())
+            progress.update("investigation", (wire or self.wire(meter)).model_dump())

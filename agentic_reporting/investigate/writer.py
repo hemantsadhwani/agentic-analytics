@@ -99,13 +99,20 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     if c is None or not c.members:
         return None
     key = f"cut{n}"
+    whole = run.total.change
     parts = []
     for i, m in enumerate(c.members[:MOVERS_PER_CUT]):
         if m.change is None:
             continue
         ln.name(m.label)
         p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True)}"
-        if m.share is not None and m.change:
+        if c.within is not None:            # a drill-down: its share of the WHOLE change
+            if whole and m.change / whole > 0:
+                p += (f" ({ln.pct(f'{key}.{i}.whole', 100 * m.change / whole, signed=False)} "
+                      f"of the whole {direction(whole)})")
+            elif whole:
+                p += " (moved the other way)"
+        elif m.share is not None and m.change:
             p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False)} of the "
                   f"{direction(c.change)})" if m.share > 0 else " (moved the other way)")
         parts.append(p)
@@ -148,8 +155,16 @@ def documents_line(run: Run, found: list[Found], ln: Lines, movers: list[str]) -
                 items.append((2, f"the data note \"{s.title.split(', ', 1)[-1]}\""))
     if not items:
         return None
-    shown = [t for _, t in sorted(dict.fromkeys(items), key=lambda x: x[0])][:DOCS_SHOWN]
-    return "Recorded at the same time: " + "; ".join(shown) + "."
+    unique = sorted(dict.fromkeys(items), key=lambda x: x[0])
+    shown = [t for _, t in unique][:DOCS_SHOWN]
+    n_promo = sum(1 for r, _ in unique if r < 2)
+    n_note = len(unique) - n_promo
+    counts = ", ".join(x for x in (
+        f"{ln.value('docs.promotions', n_promo)} promotion{'s' if n_promo != 1 else ''}"
+        if n_promo else "",
+        f"{ln.value('docs.notes', n_note)} data note{'s' if n_note != 1 else ''}"
+        if n_note else "") if x)
+    return f"Recorded at the same time ({counts}): " + "; ".join(shown) + "."
 
 
 def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
@@ -173,7 +188,7 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
             if (line := forecast_line(f, ln)) is not None:
                 ln.add(line)
     from agentic_reporting.investigate.planner import movers as top_movers
-    names = [m[0] for m in top_movers(run, found)]
+    names = [m.label for m in top_movers(run, found)]
     docs = [f for f in found if f.wire.agent == "documents" and f.wire.status == "ok"
             and f.wire.checked is not False]
     if (line := documents_line(run, docs, ln, names)) is not None:
