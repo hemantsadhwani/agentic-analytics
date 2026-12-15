@@ -110,7 +110,11 @@ def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
         lines += [ln.member(f"m{i}", m, cut.change, run.total.change, inside)
                   for i, m in enumerate(cut.members[:SHOWN])]
         rest = cut.members[SHOWN:] + ([cut.others] if cut.others else [])
-        if rest:
+        if rest and not run.scope.additive:
+            # a percent (ratio) is never added across parts: say how many, with no figure
+            lines.append(f"{len(rest)} more part{'s are' if len(rest) != 1 else ' is'} in the "
+                         "table, not added up: a percent cannot be summed across parts.")
+        elif rest:
             ch = sum(m.change or 0 for m in rest)
             lines.append(ln.member("o", rest[0], cut.change) if len(rest) == 1 else
                          f"{len(rest)} more parts together: change "

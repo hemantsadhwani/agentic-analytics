@@ -110,7 +110,9 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
         who = m.label
         p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True, owner=who)}"
         other = False
-        if c.within is not None:            # a drill-down: its share of the WHOLE change
+        if not run.scope.additive:          # a percent: no share, nothing summed, no "of the"
+            pass
+        elif c.within is not None:          # a drill-down: its share of the WHOLE change
             if whole and m.change / whole > 0:
                 p += (f" ({ln.pct(f'{key}.{i}.whole', 100 * m.change / whole, signed=False, owner=who)} "
                       f"of the whole {direction(whole)})")
