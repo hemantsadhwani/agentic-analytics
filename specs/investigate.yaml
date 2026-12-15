@@ -1,0 +1,44 @@
+# Cuts: the ways a "why did it change" investigation may split a metric (agentic_reporting/investigate).
+#
+# One explicit list: a name, the label shown to people, and the ONE column it groups by. Code
+# compiles the SQL for a cut; a model may only pick a name from this list. A cut is offered for
+# a metric only if its column is reachable from the metric's table along the governed joins,
+# many side to one side (no fan trap: investigate.dims.allowed). So "channel" (a column of the
+# FactSales view) is offered for total_sales, never for internet_sales or reseller_sales.
+#
+# Why this is not under `dimensions:` in specs/metrics.yaml: those are the words the chatbot
+# links in a question. Adding channel, model and territories there would change how existing
+# questions are linked ("channel sales" is a reseller_sales synonym), and metrics.yaml is hashed
+# into the reader's training data and read into the ontology ablation prompt. This list changes
+# nothing in the chatbot.
+cuts:
+  - name: channel
+    label: channel
+    column: FactSales.Channel
+  - name: product_category
+    label: product category
+    column: DimProductCategory.EnglishProductCategoryName
+  - name: product_subcategory
+    label: product subcategory
+    column: DimProductSubcategory.EnglishProductSubcategoryName
+  - name: product_model
+    label: product model
+    column: DimProduct.ModelName
+  - name: sales_territory_group
+    label: sales territory group
+    column: DimSalesTerritory.SalesTerritoryGroup
+  - name: sales_territory_country
+    label: sales territory country
+    column: DimSalesTerritory.SalesTerritoryCountry
+  - name: sales_territory_region
+    label: sales territory region
+    column: DimSalesTerritory.SalesTerritoryRegion
+  - name: promotion_type
+    label: promotion type
+    column: DimPromotion.EnglishPromotionType
+  - name: promotion_category
+    label: promotion category
+    column: DimPromotion.EnglishPromotionCategory
+  - name: colour
+    label: colour
+    column: DimProduct.Color
