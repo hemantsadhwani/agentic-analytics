@@ -260,3 +260,11 @@ def test_gaps_are_computed_from_each_sources_dates() -> None:
     got = graph.gaps(g.scope, g.periods, AW)
     assert [(x.source, x.period, x.missing_days, x.period_days) for x in got] == [
         ("Reseller", "a", 1, 30), ("Reseller", "b", 31, 31)]
+
+
+def test_a_sign_after_a_direction_word_is_dropped() -> None:
+    from agentic_reporting.investigate.writer import plain_signs
+    assert (plain_signs("Total sales fell by -3,322,795 (-63.9%).")
+            == "Total sales fell by 3,322,795 (-63.9%).")
+    assert plain_signs("Sales rose by +3,008,385.") == "Sales rose by 3,008,385."
+    assert plain_signs("a change of -3,322,795") == "a change of -3,322,795"      # no direction word
