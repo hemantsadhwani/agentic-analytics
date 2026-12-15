@@ -95,6 +95,78 @@ def test_correct_sentences_pass() -> None:
         assert problems(ok) == [], ok
 
 
+DEC_MOVING = ("Reseller accounts for 102.8% of the fall, moving the other way, while Internet "
+              "moved the other way.")
+
+
+def test_the_real_december_moving_the_other_way_sentence_fails() -> None:
+    """Real run, 15 Dec 2026: this passed while only "moved the other way" was listed."""
+    got = problems(DEC_MOVING)
+    assert got == ["'moving the other way' is said of Reseller, but only Internet moved the other "
+                   "way: say it only right after Internet"], got
+    assert problems("Reseller accounts for 102.8% of the fall, while Internet moved the other "
+                    "way.") == []
+
+
+@pytest.mark.parametrize("phrase", [
+    "moves the other way", "moving the other way", "moved in the other way",
+    "went the other way", "going the other way", "ran the other way",
+    "moved in the other direction", "went in the opposite direction", "moved the opposite way",
+    "moved in the reverse direction", "bucked the fall", "bucking the trend",
+    "ran counter to the total", "moved counter to the fall", "moved contrary to the fall",
+])
+def test_every_wording_of_the_other_way_is_checked(phrase: str) -> None:
+    wrong = problems(f"Reseller accounts for 102.8% of the fall and {phrase}.")
+    assert len(wrong) == 1, wrong
+    assert "' is said of Reseller, but only Internet moved the other way" in wrong[0], wrong
+    assert problems(f"Reseller accounts for 102.8% of the fall, while Internet {phrase}.") == []
+
+
+def test_a_phrase_after_the_right_part_in_another_tense_passes() -> None:
+    assert problems("Reseller accounts for 102.8% of the fall, with Internet moving the other "
+                    "way.") == []
+    assert problems("Internet goes the other way.") == []
+
+
+def test_the_codes_own_lines_still_pass() -> None:
+    from agentic_reporting.investigate import agents
+    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.tasks import Task
+    run, ln = dec_lines()
+    for line in ln.lines:
+        assert checker.attribution_problems(line, ln, writer._years(run, ln),
+                                            sorted(ln.names)) == [], line
+    # a drill-down's "moved the other way inside X" and the promotion-type line
+    t = Task(id="t2", agent="sales", ask="Inside Reseller?")
+    run.board.add([t])
+    from agentic_reporting.investigate.plan import Within
+    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods.a, run.periods.b,
+                                                run.db, within=Within(dimension="channel",
+                                                                      member="Reseller")))
+             for name in ("product_category", "promotion_type")]
+    for f in found:
+        checker.check_finding(f, run)
+    ln2, _ = writer.build_lines(run, found)
+    for line in ln2.lines:
+        assert checker.attribution_problems(line, ln2, writer._years(run, ln2),
+                                            sorted(ln2.names)) == [], line
+    # Q1: Road Bikes moved the other way inside Bikes
+    q1 = make_run(Q1, RoleFake())
+    t3 = Task(id="t3", agent="sales", ask="Inside Bikes?")
+    q1.board.add([t3])
+    f = agents.cut_finding(q1, t3, run_cut(q1.scope, "product_subcategory", q1.periods.a,
+                                           q1.periods.b, q1.db,
+                                           within=Within(dimension="product_category",
+                                                         member="Bikes")))
+    checker.check_finding(f, q1)
+    ln3, _ = writer.build_lines(q1, [f])
+    inside = [x for x in ln3.lines if "moved the other way inside Bikes" in x]
+    assert inside, ln3.lines
+    for line in ln3.lines:
+        assert checker.attribution_problems(line, ln3, writer._years(q1, ln3),
+                                            sorted(ln3.names)) == [], line
+
+
 def test_a_figure_that_is_also_a_total_needs_no_name() -> None:
     # +93,440 is Internet's change AND the like-for-like change (Internet is the only source
     # complete in both periods): the like-for-like total needs no name

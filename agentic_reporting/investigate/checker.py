@@ -144,11 +144,27 @@ def sentences(text: str) -> int:
 
 # --- attribution: a figure next to its own name; "moved the other way" only of a part that did ---
 
-DIRECTION_PHRASE_RE = re.compile(
-    r"(?i)\b(?:moved\s+the\s+other\s+way|(?:in\s+the\s+)?opposite\s+direction|"
-    r"against\s+the\s+(?:overall\s+|whole\s+|total\s+)?(?:fall|rise|trend|total|drop|decline|"
-    r"increase|decrease|change|direction|movement)|(?:partly\s+|partially\s+)?offset(?:s|ting)?"
-    r"(?P<by>\s+by)?)\b")
+# Every wording of "this part moved against the whole change" that the rule checks: a plain
+# list, one family per line (15 Dec 2026: "moving the other way" passed when only "moved the
+# other way" was listed).
+_WHOLE = (r"(?:overall\s+|whole\s+|total\s+)?(?:fall|rise|trend|total|drop|decline|increase|"
+          r"decrease|change|direction|movement)")
+DIRECTION_PHRASES = (
+    r"(?:move|moves|moved|moving)\s+(?:in\s+)?the\s+other\s+way",
+    r"(?:go|goes|went|going|gone)\s+the\s+other\s+way",
+    r"(?:run|runs|ran|running)\s+the\s+other\s+way",
+    r"(?:in\s+)?the\s+other\s+direction",
+    r"(?:in\s+)?(?:the\s+|an\s+)?opposite\s+direction",
+    r"(?:in\s+)?the\s+opposite\s+way",
+    r"(?:in\s+)?the\s+reverse\s+direction",
+    r"(?:buck|bucks|bucked|bucking)\s+the\s+" + _WHOLE,
+    r"(?:run|runs|ran|running|went|going)\s+counter\s+to",
+    r"counter\s+to\s+the\s+" + _WHOLE,
+    r"contrary\s+to\s+the\s+" + _WHOLE,
+    r"against\s+the\s+" + _WHOLE,
+    r"(?:partly\s+|partially\s+)?offset(?:s|ting)?(?P<by>\s+by)?",
+)
+DIRECTION_PHRASE_RE = re.compile(r"(?i)\b(?:" + "|".join(DIRECTION_PHRASES) + r")\b")
 ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
@@ -218,7 +234,9 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
     """Code, no model. (a) A figure that belongs to named parts only (a member's value, change
     or share; a promotion's dates) needs one of those names in its sentence; a figure that is
     also a total (or a like-for-like total, a count, a gap) needs none. (b) "moved the other way"
-    (and "opposite direction", "against the ...", "offset") must describe a part that moved
+    (every wording in ``DIRECTION_PHRASES``: "moving the other way", "went the other way", "in
+    the other direction", "bucked the fall", "ran counter to", "against the ...", "offset" and
+    the rest) must describe a part that moved
     against the whole change: the nearest part named before the phrase in its sentence ("offset
     by X": the part after it)."""
     from agentic_reporting.check import matches, scan
