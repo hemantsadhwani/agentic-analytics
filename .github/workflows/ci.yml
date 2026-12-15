@@ -108,6 +108,9 @@ jobs:
       - run: python -m eval.chat_eval --fake
       - run: python -m eval.rag_eval --fake
       - run: python -m eval.forecast_chat_eval
+      # Investigations (step A): the reference stories and every cut need AdventureWorks, which
+      # the test job does not download, so their tests run here (they skip without it).
+      - run: pytest -q tests/test_investigate_periods.py tests/test_investigate_cuts.py tests/test_investigate_forecast.py tests/test_investigate_threads.py tests/test_investigate_docs.py
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
           python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \
