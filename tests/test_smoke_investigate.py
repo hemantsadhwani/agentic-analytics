@@ -99,8 +99,12 @@ def test_health_off_asks_nothing(monkeypatch, capsys):
 
 
 def test_health_reports_the_switch_and_the_planner_model(demo, monkeypatch):
+    from agentic_reporting.investigate import investigator
     _, h = demo.health()
-    assert h["investigate"] == {"enabled": False, "planner_model": demo.sql_p.model}
+    assert h["investigate"] == {"enabled": False, "planner_model": demo.sql_p.model,
+                                "caps": investigator.health_caps()}
+    assert set(h["investigate"]["caps"]) == {"tasks_per_round", "rounds", "model_calls", "usd",
+                                             "hard_stop_seconds"}
     assert smoke.investigate_switch(h) is False
     monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
     _, h = demo.health()
@@ -119,6 +123,20 @@ def test_the_planner_model_on_bedrock_is_the_planner_setting(monkeypatch):
     built = App()
     built._investigate_planner = type("P", (), {"model": "built.model"})()
     assert investigator.health(built)["planner_model"] == "built.model"
+
+
+def test_health_caps_are_the_caps_a_run_reads_after_the_environment(monkeypatch):
+    from agentic_reporting.investigate import investigator, limits
+    for var in limits.ENV.values():
+        monkeypatch.delenv(var, raising=False)
+    c = limits.caps()
+    assert investigator.health_caps() == {"tasks_per_round": c.tasks_per_round, "rounds": c.rounds,
+                                          "model_calls": c.model_calls, "usd": c.usd,
+                                          "hard_stop_seconds": c.hard_stop_seconds}
+    monkeypatch.setenv("INVESTIGATE_MAX_CALLS", "9")
+    monkeypatch.setenv("INVESTIGATE_MAX_USD", "0.05")
+    got = investigator.health_caps()
+    assert got is not None and got["model_calls"] == 9 and got["usd"] == 0.05
 
 
 def test_the_health_switch_is_read_from_either_shape():

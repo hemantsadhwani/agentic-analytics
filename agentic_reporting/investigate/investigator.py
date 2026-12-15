@@ -52,13 +52,29 @@ def planner_provider(base: Any) -> Any:
     return get_provider("bedrock-converse", planner_model(base))
 
 
+HEALTH_CAPS = ("tasks_per_round", "rounds", "model_calls", "usd", "hard_stop_seconds")
+
+
+def health_caps() -> dict[str, Any] | None:
+    """The caps a run is held to, as the run reads them (``limits.caps()``: the playbook's caps
+    with the environment overrides applied), for the page's limit meters. None when the
+    playbook cannot be read (health must still answer)."""
+    from agentic_reporting.investigate.limits import caps
+    try:
+        c = caps()
+    except Exception:  # noqa: BLE001  health answers; the page then shows plain counts
+        return None
+    return {k: getattr(c, k) for k in HEALTH_CAPS}
+
+
 def health(app: Any) -> dict[str, Any]:
-    """What ``/api/health`` says about investigations: the kill switch and the planner model
-    the investigator really uses (the one already built for this process, if any)."""
+    """What ``/api/health`` says about investigations: the kill switch, the planner model
+    the investigator really uses (the one already built for this process, if any), and the
+    caps a run is held to (``health_caps``)."""
     built = getattr(app, "_investigate_planner", None)
     model = (str(getattr(built, "model", "?")) if built is not None
              else planner_model(getattr(app, "sql_p", None)))
-    return {"enabled": enabled(), "planner_model": model}
+    return {"enabled": enabled(), "planner_model": model, "caps": health_caps()}
 
 
 @dataclass
