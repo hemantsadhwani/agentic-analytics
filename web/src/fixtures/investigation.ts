@@ -13,9 +13,15 @@ const UNDERSTOOD = [
   "Total sales (USD): the governed metric total_sales",
   "'december 2013' read as 2013-12-01 to 2013-12-31 (a calendar month), compared with the month before it (2013-11-01 to 2013-11-30)",
 ];
-const NOTES: [string, ...string[]] = [
+/** The completeness notes in the product's own words (the answer's assumptions). */
+const RAW_NOTES = [
   "reseller data ends on 2013-11-29, internet data on 2014-01-28; combined numbers stop at 2013-11-29",
   "2013-12-01 to 2013-12-31 runs past 2013-11-29: it has no reseller data after 2013-11-29",
+];
+/** The data notes the page shows: one plain line per gap, written by code (lines.gap_notes). */
+const NOTES: [string, ...string[]] = [
+  "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
+  "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison keeps the full month.",
 ];
 
 type TaskState = PlanTask["status"];
@@ -142,7 +148,7 @@ function workingBlock(found: Finding[], check: { ok: boolean; used: boolean }): 
     type: "working",
     route: "investigate",
     understood: [],
-    assumptions: [...UNDERSTOOD, ...NOTES],
+    assumptions: [...UNDERSTOOD, ...RAW_NOTES],
     queries: found.flatMap((f) => f.queries ?? []),
     tables: [],
     tool: null,

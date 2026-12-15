@@ -39,6 +39,49 @@ def nice(p: Period) -> str:
     return f"{p.start} to {p.end}"
 
 
+def day(iso: str) -> str:
+    """"2013-11-29" -> "29 November 2013"."""
+    d = date.fromisoformat(iso[:10])
+    return f"{d.day} {d:%B %Y}"
+
+
+def _unit(p: Period) -> str:
+    """What the period is, in one word: month, quarter, year, else period."""
+    n = nice(p)
+    return ("quarter" if n.startswith("Q") else "year" if n.isdigit()
+            else "period" if " to " in n else "month")
+
+
+def gap_notes(gaps: list[Any], periods: Any, material_share: float) -> list[str]:
+    """The data notes the page shows: one plain line per real gap (``run.Gap``), the material
+    ones first, written by code from the gap's own values; no line repeated.
+
+        December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31
+        days missing).
+        November 2013 is missing its last day of reseller data (1 of 30 days); the comparison
+        keeps the full month."""
+    major, minor = [], []
+    for g in gaps:
+        p = periods.a if g.period == "a" else periods.b
+        src = f"{g.source.lower()} data" if g.source else "data"
+        edge = (f"{src} ends on {day(g.last)}" if g.last
+                else f"{src} starts on {day(g.first)}" if g.first else "")
+        n, of = g.missing_days, g.period_days
+        if g.share >= material_share:
+            if n >= of:
+                text = f"{nice(p)} has no {src}" + (f": {edge}" if edge else "")
+            else:
+                text = f"{nice(p)} is missing {n} of its {of} days of {src}" + (
+                    f": {edge}" if edge else "")
+            major.append(f"{text} ({n} of {of} days missing).")
+        else:
+            which = "last" if g.last else "first"
+            days = "day" if n == 1 else f"{n} days"
+            minor.append(f"{nice(p)} is missing its {which} {days} of {src} ({n} of {of} days); "
+                         f"the comparison keeps the full {_unit(p)}.")
+    return list(dict.fromkeys([*major, *minor]))
+
+
 def plain_label(label: str) -> str:
     """"Total sales (USD)" -> "Total sales"."""
     return re.sub(r"\s*\(.*?\)\s*$", "", label).strip()

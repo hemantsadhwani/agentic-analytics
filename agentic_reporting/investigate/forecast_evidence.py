@@ -102,11 +102,28 @@ def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
+def not_comparable_note(s: Scope, gaps: list[Any] | None) -> str:
+    """One plain sentence: forecasts are in units (for a money metric), and the actual cannot
+    be compared because a source's data stops inside the compared periods (``run.Gap``s)."""
+    from agentic_reporting.investigate.lines import day
+    stops = {}
+    for g in gaps or []:
+        if g.last and g.source:
+            stops.setdefault(g.source.lower(), g.last)
+    who = (" and ".join(f"{src} data stops on {day(last)}" for src, last in sorted(stops.items()))
+           if stops else "a source's data stops")
+    head = ("The actual" if s.metric == UNIT_METRIC else
+            f"Forecasts are in units, not {s.metric_label}, and the actual")
+    return f"{head} cannot be compared with the forecast: {who}, inside the compared periods."
+
+
 def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forecasts: Any,
              completeness: Completeness | None = None,
-             metrics_path: str | Path = DEFAULT_METRICS) -> ForecastEvidence:
+             metrics_path: str | Path = DEFAULT_METRICS, *,
+             gaps: list[Any] | None = None) -> ForecastEvidence:
     """The forecast evidence for period B. ``forecasts``: the store path, a
-    ``forecast_chat.Forecasts`` (its store and transport), or None (no store set up)."""
+    ``forecast_chat.Forecasts`` (its store and transport), or None (no store set up).
+    ``gaps``: the run's data gaps, for the plain "not comparable" note."""
     from agentic_reporting.chat import knowledge
     g, _ = knowledge(db, metrics_path)
     units_note = ("" if s.metric == UNIT_METRIC else
@@ -156,9 +173,8 @@ def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forec
                         p90=_num(r["p90"])) for r in frows]
     if completeness is not None and completeness.incomplete:
         return ForecastEvidence(status="not_comparable", series=sid, rows=band,
-                                tool="get_forecast", arguments=fargs, note=units_note + (
-                                    "The actual is not comparable with the forecast: "
-                                    + "; ".join(completeness.notes) + "."))
+                                tool="get_forecast", arguments=fargs,
+                                note=not_comparable_note(s, gaps))
     from agentic_reporting.investigate.cuts import value
     from agentic_reporting.investigate.dims import scope
     units = scope(db, UNIT_METRIC, s.filters, metrics_path)

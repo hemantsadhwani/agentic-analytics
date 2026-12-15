@@ -260,7 +260,7 @@ def forecast(run: Run, task: Task) -> Result:
     from agentic_reporting.investigate.forecast_evidence import expected
     with progress.stage("call_tool"), progress.reporting(None):   # the actuals: SQL by code
         ev = expected(run.scope, run.periods.a, run.periods.b, run.db, run.forecasts,
-                      run.completeness)
+                      run.completeness, gaps=run.gaps)
     run.board.step(task, f"{ev.tool or 'no tool call'}"
                    + (f" for the {ev.series} series" if ev.series else ""))
     ln = Lines(run.scope.model_copy(update={"unit": "units", "aggregation": "sum"}))

@@ -66,7 +66,12 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
         ("documents", 2, "done")]
     sales = [f for f in w.findings if f.agent == "sales"]
     assert [f.checked for f in sales] == [True, True]
-    assert any(n.startswith("reseller data ends on 2013-11-29") for n in w.data_notes)
+    assert w.data_notes == [
+        "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
+        "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "
+        "keeps the full month."]
+    forecast = next((f for f in w.findings if f.agent == "forecast"), None)
+    assert forecast is None or "runs past" not in forecast.note
     body = a.to_dict()
     assert body["route"] == "investigate" and body["investigation"]["id"] == w.id
     rec = store.get("org", "investigation", w.id)
@@ -260,6 +265,25 @@ def test_gaps_are_computed_from_each_sources_dates() -> None:
     got = graph.gaps(g.scope, g.periods, AW)
     assert [(x.source, x.period, x.missing_days, x.period_days) for x in got] == [
         ("Reseller", "a", 1, 30), ("Reseller", "b", 31, 31)]
+
+
+def test_data_notes_are_plain_one_per_gap_material_first() -> None:
+    from investigate_helpers import gate_for
+
+    from agentic_reporting.investigate.lines import gap_notes
+    from agentic_reporting.investigate.run import Gap
+    pp = gate_for(DEC).periods
+    got = gap_notes([Gap("Reseller", "a", 1, 30, last="2013-11-29"),
+                     Gap("Reseller", "b", 31, 31, last="2013-11-29"),
+                     Gap("Reseller", "b", 31, 31, last="2013-11-29")], pp, 0.1)
+    assert got == [
+        "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 "
+        "days missing).",
+        "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "
+        "keeps the full month."]
+    assert gap_notes([Gap("Internet", "b", 10, 31, first="2013-12-11")], pp, 0.1) == [
+        "December 2013 is missing 10 of its 31 days of internet data: internet data starts on "
+        "11 December 2013 (10 of 31 days missing)."]
 
 
 def test_a_sign_after_a_direction_word_is_dropped() -> None:

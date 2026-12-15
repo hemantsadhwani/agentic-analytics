@@ -19,7 +19,7 @@ describe("investigation blocks", () => {
     expect(screen.getByText(/^Data gap: reseller data ends on 2013-11-29/)).toBeInTheDocument();
     expect(screen.getByText("Every number in this answer was checked against the data.")).toBeInTheDocument();
     const note = screen.getByRole("note", { name: "Data note" });
-    expect(within(note).getByText(/combined numbers stop at 2013-11-29/)).toBeInTheDocument();
+    expect(within(note).getByText(/^December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
     expect(within(note).getByText("Written by code from the data's own dates")).toBeInTheDocument();
   });
 

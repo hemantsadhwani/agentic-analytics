@@ -70,10 +70,18 @@ def test_a_sales_question_gets_unit_evidence_and_says_so(store: str) -> None:
 def test_not_comparable_when_a_source_stops_inside_the_period(store: str) -> None:
     s = dims.scope(AW, "total_sales")
     comp = completeness.check(s, NOV, DEC, AW)
-    ev = fe.expected(s, NOV, DEC, AW, store, comp)
+    from agentic_reporting.investigate.graph import gaps
+    ev = fe.expected(s, NOV, DEC, AW, store, comp,
+                     gaps=gaps(s, type("PP", (), {"a": NOV, "b": DEC})(), AW))
     assert ev.status == "not_comparable" and ev.tool == "get_forecast"
     assert [(r.period, r.p10, r.p50, r.p90) for r in ev.rows] == [("2013-12", 1340, 1510, 1690)]
-    assert "reseller data ends on 2013-11-29" in ev.note
+    assert ev.note == ("Forecasts are in units, not Total sales (USD), and the actual cannot be "
+                       "compared with the forecast: reseller data stops on 29 November 2013, "
+                       "inside the compared periods.")
+    # without the gaps: still one plain sentence, never the raw completeness notes
+    bare = fe.expected(s, NOV, DEC, AW, store, comp)
+    assert bare.note.endswith("a source's data stops, inside the compared periods.")
+    assert "runs past" not in bare.note
 
 
 def test_horizon_band_against_warehouse_units_when_complete(store: str) -> None:

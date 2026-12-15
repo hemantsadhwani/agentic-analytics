@@ -22,8 +22,9 @@ SUMMARY = ("Data gap: reseller data ends on 2013-11-29, so December 2013 has no 
            "the periods are not like for like. Like for like (Internet only): 1,780,920 in "
            "November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%).")
 DATA_NOTES = [
-    "reseller data ends on 2013-11-29, internet data on 2014-01-28; combined numbers stop at 2013-11-29",
-    "2013-12-01 to 2013-12-31 runs past 2013-11-29: it has no reseller data after 2013-11-29",
+    "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
+    "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "
+    "keeps the full month.",
 ]
 SQL_A = "SELECT 'Reseller' AS channel, SUM(SalesAmount) FROM FactResellerSales WHERE ..."
 SQL_B = "SELECT 'Internet' AS channel, SUM(SalesAmount) FROM FactInternetSales WHERE ..."

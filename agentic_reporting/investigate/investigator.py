@@ -110,7 +110,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
     from agentic_reporting.investigate import completeness, cuts, playbook
     from agentic_reporting.investigate.graph import gaps
     from agentic_reporting.investigate.limits import Meter, caps
-    from agentic_reporting.investigate.lines import nice
+    from agentic_reporting.investigate.lines import gap_notes, nice
     from agentic_reporting.investigate.periods import anchor_of
     from agentic_reporting.investigate.run import Board, Run
     from agentic_reporting.investigate.warm import warm
@@ -151,7 +151,9 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
         if run.material_gaps():
             run.like = cuts.like_for_like(s, None, pp.a, pp.b, inv.db, comp)
     board.understood = list(gate.understood)
-    board.data_notes = list(comp.notes)
+    # what the page shows: one plain line per real gap, written by code from the gaps
+    board.data_notes = (gap_notes(run.gaps, pp, pb.rules.data_gap.material_share)
+                        or list(comp.notes))
     return run, base, ""
 
 
