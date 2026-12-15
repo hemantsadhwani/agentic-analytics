@@ -16,7 +16,7 @@ its provenance (the run that made it). The cost per answer is printed from the r
 
 ``--site`` (ADR-0031, the React console; needs ``web/csp.json`` from the same commit):
   * the page: ``/`` serves the app (its root element and a hashed script), a screen path
-    (``/chat``, ``/reports/<id>``) and ``/?q=`` serve the same index.html (the path function),
+    (``/chat``, ``/investigate``, ``/reports/<id>``) and ``/?q=`` serve the same index.html (the path function),
     ``/privacy.html``, ``/config.json`` and ``/report-frame.html`` still answer, a hashed asset is
     cached for a year;
   * headers: the strict CSP on ``/`` (web/csp.json's directives; connect-src may add the sign-in
@@ -157,7 +157,7 @@ def page_problems(base: str, csp: dict) -> list[str]:
     if 'id="root"' not in text or not re.search(r'<script[^>]+src="/assets/[^"]+\.js"', text):
         out.append("/: not the React app (no root element or no /assets/ script)")
     out += csp_problems(h.get("content-security-policy"), csp["app"], "/")
-    for path in ["/chat", "/reports/smoke-none", "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
+    for path in ["/chat", "/investigate", "/reports/smoke-none", "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
         c, hh, b = fetch(base + path)
         if c != 200 or b != root:
             out.append(f"{path}: HTTP {c}, {'same' if b == root else 'not the same'} page as /")
