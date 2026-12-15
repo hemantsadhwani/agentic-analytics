@@ -113,7 +113,9 @@ jobs:
       # the test job does not download, so their tests run here (they skip without it).
       - run: pytest -q tests/test_investigate_periods.py tests/test_investigate_cuts.py tests/test_investigate_forecast.py tests/test_investigate_threads.py tests/test_investigate_docs.py
       # Investigations (step B): gate, playbook, planner, agents, graph, and the hook (offline).
-      - run: pytest -q tests/test_investigate_gate.py tests/test_investigate_playbook.py tests/test_investigate_planner.py tests/test_investigate_agents.py tests/test_investigate_graph.py tests/test_investigate_hook.py
+      - run: pytest -q tests/test_investigate_gate.py tests/test_investigate_playbook.py tests/test_investigate_planner.py tests/test_investigate_agents.py tests/test_investigate_graph.py tests/test_investigate_hook.py tests/test_investigate_eval.py
+      # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).
+      - run: python -m eval.investigate_eval --fake
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
           python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \

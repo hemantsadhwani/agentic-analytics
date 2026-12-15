@@ -58,6 +58,7 @@ eval-chat: $(AW)
 	$(PY) -m eval.chat_eval --fake
 	$(PY) -m eval.rag_eval --fake
 	$(PY) -m eval.forecast_chat_eval
+	$(PY) -m eval.investigate_eval --fake
 
 # The AdventureWorks monthly review (the report skill skills/monthly-business-review/, ADR-0017) as
 # one HTML page (tiles, needs-a-decision, charts), paused at the gate; the preview path is printed.

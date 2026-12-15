@@ -484,7 +484,7 @@ def main(argv: list[str] | None = None) -> int:
         same = OUT.is_file() and OUT.read_text(encoding="utf-8") == text
         print("investigate golden: up to date" if same else "investigate golden: DIFFERS")
         return 0 if same else 1
-    OUT.write_text(text, encoding="utf-8")
+    OUT.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {OUT.relative_to(ROOT)} ({len(CASES)} cases)")
     return 0
 
