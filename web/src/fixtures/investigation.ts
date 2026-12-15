@@ -69,7 +69,7 @@ export const findings: Record<string, Finding> = {
     agent_label: "Forecast check",
     title: "Forecast against actual (total)",
     status: "ok",
-    lines: ["The forecast for total units cannot be compared with the actual: a source's data stops inside the period."],
+    lines: ["The forecast for total units cannot be compared with the actual: reseller data stops inside November 2013."],
     table: null,
     sources: [],
     queries: ["get_forecast {\"series_id\": \"total\"}"],

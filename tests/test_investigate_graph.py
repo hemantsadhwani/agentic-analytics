@@ -288,6 +288,16 @@ def test_data_notes_are_plain_one_per_gap_material_first() -> None:
         "11 December 2013 (10 of 31 days missing)."]
 
 
+def test_stops_names_the_source_and_where_its_data_stops() -> None:
+    from investigate_helpers import gate_for
+
+    from agentic_reporting.investigate.lines import stops
+    g = gate_for(DEC)
+    assert stops(graph.gaps(g.scope, g.periods, AW), g.periods) == (
+        "reseller data stops inside November 2013")
+    assert stops([], g.periods) == ""
+
+
 def test_a_sign_after_a_direction_word_is_dropped() -> None:
     from agentic_reporting.investigate.writer import plain_signs
     assert (plain_signs("Total sales fell by -3,322,795 (-63.9%).")

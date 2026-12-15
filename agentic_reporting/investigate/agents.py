@@ -38,7 +38,7 @@ from typing import Any
 from agentic_reporting import progress
 from agentic_reporting.investigate import cuts as cutmod
 from agentic_reporting.investigate.dims import allowed, by_name
-from agentic_reporting.investigate.lines import Lines, nice, plain_label, table_value
+from agentic_reporting.investigate.lines import Lines, nice, plain_label, stops, table_value
 from agentic_reporting.investigate.plan import Cut, Within
 from agentic_reporting.investigate.planner import RELATIONS, ask_model, scope_lines
 from agentic_reporting.investigate.run import Run
@@ -278,9 +278,10 @@ def forecast(run: Run, task: Task) -> Result:
                          f"{band}; actual {ln.value('actual', r.actual)}: "
                          f"{'inside' if ev.status == 'inside' else 'outside'} the 80% band.")
     if ev.status == "not_comparable":
+        who = stops(run.gaps, run.periods) or "a source's data stops inside the period"
         lines.append(f"The forecast for {what} cannot be compared with the actual: "
-                     + ("a source's data stops inside the period."
-                        if run.completeness.incomplete else "the period is not whole months."))
+                     + (f"{who}." if run.completeness.incomplete
+                        else "the period is not whole months."))
     if ev.status == "no_record":
         lines.append("No forecast record for this scope.")
     status = "nothing" if ev.status == "no_record" else "ok"

@@ -51,8 +51,8 @@ def by_channel() -> WireFinding:
 def forecast() -> WireFinding:
     return WireFinding(
         task_id="t2", agent="forecast", title="Forecast against actual (total)", status="ok",
-        lines=["The forecast for total units cannot be compared with the actual: a source's data "
-               "stops inside the period."],
+        lines=["The forecast for total units cannot be compared with the actual: reseller data "
+               "stops inside November 2013."],
         queries=["get_forecast(series_id='total', start='2013-12', end='2013-12')"],
         checked=None, note="Forecasts are in units, not Total sales (USD).")
 

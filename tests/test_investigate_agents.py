@@ -112,7 +112,8 @@ def test_the_forecast_check_says_not_comparable_with_the_reason(store: str) -> N
     run = make_run(DEC, RoleFake(), forecasts=store)
     f = agents.execute(run, task("forecast")).found[0]
     assert f.evidence.status == "not_comparable"
-    assert "a source's data stops inside the period" in f.wire.lines[0]
+    assert f.wire.lines[0] == ("The forecast for total units cannot be compared with the actual: "
+                               "reseller data stops inside November 2013.")
 
 
 # --- documents -------------------------------------------------------------------------------

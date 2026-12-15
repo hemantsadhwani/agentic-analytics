@@ -87,6 +87,20 @@ def gap_notes(gaps: list[Any], periods: Any, material_share: float) -> list[str]
     return list(dict.fromkeys([*major, *minor]))
 
 
+def stops(gaps: list[Any], periods: Any) -> str:
+    """Which source's data stops, and where, from the gaps: "reseller data stops inside
+    November 2013" (its last date inside a period) or "... stops before December 2013"."""
+    out: dict[str, str] = {}
+    for g in gaps or []:
+        if not (g.last and g.source) or g.source.lower() in out:
+            continue
+        inside = next((p for p in (periods.a, periods.b) if p.start <= g.last <= p.end), None)
+        out[g.source.lower()] = (f"{g.source.lower()} data stops inside {nice(inside)}" if inside
+                                 else f"{g.source.lower()} data stops before "
+                                      f"{nice(periods.a if g.period == 'a' else periods.b)}")
+    return " and ".join(out.values())
+
+
 def plain_label(label: str) -> str:
     """"Total sales (USD)" -> "Total sales"."""
     return re.sub(r"\s*\(.*?\)\s*$", "", label).strip()

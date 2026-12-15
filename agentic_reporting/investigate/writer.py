@@ -36,6 +36,7 @@ from agentic_reporting.investigate.lines import (
     gap_line,
     nice,
     plain_label,
+    stops,
 )
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
@@ -137,7 +138,8 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     return f"{where}: " + "; ".join(parts) + "."
 
 
-def forecast_line(f: Found, ln: Lines) -> str | None:
+def forecast_line(f: Found, ln: Lines, where: str = "") -> str | None:
+    """``where``: which source stops, and where (``lines.stops``), for "not comparable"."""
     ev = f.evidence
     if ev is None:
         return None
@@ -147,8 +149,9 @@ def forecast_line(f: Found, ln: Lines) -> str | None:
         return (f"Forecast check ({ev.series} units): " + "; ".join(bits)
                 + f", {ev.status} the 80% band the forecast expected.")
     if ev.status == "not_comparable":
+        why = where or "a source's data stops inside the period"
         return (f"Forecast check ({ev.series} units): the actual cannot be compared with the "
-                "forecast, as a source's data stops inside the period.")
+                f"forecast, as {why}.")
     return None
 
 
@@ -197,7 +200,7 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
             ln.add(line)
     for f in found:
         if f.wire.agent == "forecast" and f.wire.checked is not False:
-            if (line := forecast_line(f, ln)) is not None:
+            if (line := forecast_line(f, ln, stops(run.gaps, run.periods))) is not None:
                 ln.add(line)
     from agentic_reporting.investigate.planner import movers as top_movers
     names = [m.label for m in top_movers(run, found)]
