@@ -417,3 +417,46 @@ def test_stream_progress_unit_rules():
     off = service.StreamProgress("r", live=False)
     assert off.feed(("update", "task_started", {"task_id": "t1", "agent": "sales", "label": "x"})) == []
     assert off.feed(("stage", "started", "run_cut", "t1"))[0].subagent_run_id is None
+
+
+# --- the real investigation, offline, through the stream ----------------------------------------
+
+def test_the_real_investigation_streams_end_to_end(tmp_path, verifier, monkeypatch):  # noqa: F811
+    """The backend's own graph on AdventureWorks with the fake model (the standard plan, code
+    lines), through ``/api/agui`` opted in: the contract the two sides share, run for real."""
+    from investigate_helpers import AW
+
+    from agentic_reporting import chat
+    from agentic_reporting.demo_api import Demo, MemoryBudget
+    if not AW.exists():
+        pytest.skip("needs samples/adventureworks.sqlite")
+    monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
+    for var in ("INVESTIGATE_DAILY_MAX", "BUDGET_TABLE", "STATE_TABLE", "STATE_STORE",
+                "PLANNER_MODEL", "ORIGIN_SECRET"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
+    demo = Demo(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work")
+    with TestClient(service.create_app(get_app=lambda: demo, get_web=lambda: None,
+                                       verifier=verifier)) as c:
+        _, live, _ = stream(c, "/api/agui", run_input(Q_DEC, progress="1"))
+        _, old, _ = stream(c, "/api/agui", run_input(Q_DEC))
+    t = types(live)
+    assert t[0] == "RUN_STARTED" and t[-2:] == ["STATE_SNAPSHOT", "RUN_FINISHED"], t
+    assert t.count("SUBAGENT_STARTED") >= 2
+    assert t.count("SUBAGENT_STARTED") == t.count("SUBAGENT_FINISHED") + t.count("SUBAGENT_ERROR")
+    assert any(e.get("subagentRunId") for e in real(live) if e["type"] == "STEP_STARTED")
+    assert_all_closed(live)
+    snaps = [AnswerState.model_validate(e["snapshot"]) for e in real(live) if e["type"] == "STATE_SNAPSHOT"]
+    assert any(s.status == "working" and s.blocks and s.blocks[0].type == "plan" for s in snaps[:-1])
+    assert all(s.status == "working" for s in snaps[:-1])
+    final = snaps[-1]
+    assert final.status == "answered"
+    kinds = [b.type for b in final.blocks]
+    assert kinds[0] == "summary" and "plan" in kinds and kinds.count("finding") >= 2, kinds
+    assert kinds.index("data_notes") < kinds.index("plan") < kinds.index("finding")
+    assert final.blocks[-1].route == "investigate"  # type: ignore[union-attr]
+    # the same question without the opt-in: today's stream, same final answer kinds
+    to = types(old)
+    assert not (set(to) & SUB) and to.count("STATE_SNAPSHOT") == 1
+    assert [b["type"] for b in old[-2]["snapshot"]["blocks"]] == kinds
+    assert_all_closed(old)
