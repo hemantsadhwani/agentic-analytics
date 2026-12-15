@@ -9,7 +9,7 @@ import type { Choice } from "@/blocks/model";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChatThread, type ChatItem } from "./ChatThread";
-import { MAX_Q } from "./Ask";
+import { InvestigateChips, MAX_Q } from "./Ask";
 import { SignedInOnly, WorkspaceHeader } from "./Workspace";
 
 const STARTERS = [
@@ -177,6 +177,7 @@ function ChatPanels() {
                     {s.text}
                   </button>
                 ))}
+                <InvestigateChips onPick={fill} className="flex w-full flex-wrap items-center gap-2" />
               </div>
             ) : null}
             <form

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { byCategory, eventsFor, refusedForecast } from "@/fixtures/answers";
 import { json, mockFetch, replay, sseText } from "./mock";
-import { MESSAGES, makeRunInput, resetAguiAvailability, runAgui, type RunRequest, type RunSnapshot } from "./run";
+import { investigationAnswer, investigationEvents, partialAnswer, partialEvents, Q_DEC } from "@/fixtures/investigation";
+import { MESSAGES, makeRunInput, resetAguiAvailability, runAgui, withProgress, type RunRequest, type RunSnapshot } from "./run";
 import { readSse } from "./sse";
 import { compatState } from "./compat";
 
@@ -221,5 +222,72 @@ describe("makeRunInput", () => {
     const i = makeRunInput("x".repeat(300), { metric: "gross_margin_pct", thread: "th-1" });
     expect(i.forwardedProps).toEqual({ metric: "gross_margin_pct", thread: "th-1" });
     expect(new TextEncoder().encode(JSON.stringify(i)).length).toBeLessThan(4096);
+  });
+});
+
+describe("investigations (sub-agents, tagged steps, working snapshots)", () => {
+  it("asks for live progress, keeps parallel agents apart, replaces working snapshots, ends only on RUN_FINISHED", async () => {
+    const f = mockFetch({ "/api/agui": () => replay(investigationEvents(), { chunk: 11 }) });
+    const { final, seen } = await collect(req(f, { input: makeRunInput(Q_DEC) }));
+    // the opt-in rides in forwardedProps, next to what the caller put there
+    expect((f.calls[0]!.body as { forwardedProps: unknown }).forwardedProps).toEqual({ progress: "1" });
+    expect(final.status).toBe("done");
+    expect(final.error).toBeNull();
+    expect(final.state).toEqual(investigationAnswer);
+    // four agents, three of them running at once
+    expect(final.agents.map((a) => [a.id, a.name, a.label, a.status])).toEqual([
+      ["r-1:t1", "sales", "Sales analyst", "done"],
+      ["r-1:t2", "forecast", "Forecast check", "done"],
+      ["r-1:t3", "documents", "Documents", "done"],
+      ["r-1:t4", "sales", "Sales analyst", "done"],
+    ]);
+    expect(seen.some((s) => s.agents.filter((a) => a.status === "running").length === 3)).toBe(true);
+    // steps keep their agent; the run's own steps have none
+    expect(final.steps.filter((s) => !s.agent).map((s) => s.name)).toEqual(["understand", "plan", "follow_up", "write_answer", "check"]);
+    expect(final.steps.filter((s) => s.agent === "r-1:t1").map((s) => s.name)).toEqual(["pick_cuts", "run_cut", "run_cut"]);
+    expect(final.steps.every((s) => s.status === "done")).toBe(true);
+    // a step closes by name AND agent: t2's call_tool finished while t1 and t3 still ran
+    const mid = seen.find((s) => s.agents.find((a) => a.id === "r-1:t2")?.status === "done")!;
+    expect(mid.steps.filter((s) => s.status === "running").map((s) => [s.agent, s.name])).toEqual([
+      ["r-1:t1", "pick_cuts"],
+      ["r-1:t3", "retrieve"],
+    ]);
+    // working snapshots came first, each replacing the last; the run stayed running through them
+    const workingSeen = seen.filter((s) => s.state?.status === "working");
+    expect(workingSeen.length).toBeGreaterThan(3);
+    expect(workingSeen.every((s) => s.status === "running")).toBe(true);
+    expect(workingSeen.every((s) => s.state!.blocks.every((b) => b.type === "plan" || b.type === "finding"))).toBe(true);
+    const counts = [...new Set(workingSeen.map((s) => s.state!.blocks.length))];
+    expect(counts).toEqual([1, 2, 3, 4, 5]); // the findings arrive one by one
+  });
+
+  it("a partial run: the failed agent is marked failed with its message; the answer is partial", async () => {
+    const f = mockFetch({ "/api/agui": () => replay(partialEvents()) });
+    const { final } = await collect(req(f, { input: makeRunInput(Q_DEC) }));
+    expect(final.status).toBe("done");
+    expect(final.agents.find((a) => a.id === "r-1:t3")).toMatchObject({ status: "failed", message: "Documents did not finish." });
+    expect(final.state).toEqual(partialAnswer);
+  });
+
+  it("a stream that drops after a working snapshot is an error, never a finished answer", async () => {
+    const f = mockFetch({ "/api/agui": () => replay(investigationEvents(), { dropAfter: 12 }) });
+    const { final } = await collect(req(f, { input: makeRunInput(Q_DEC) }));
+    expect(final.status).toBe("error");
+    expect(final.error?.kind).toBe("dropped");
+    expect(final.state?.status).toBe("working");
+  });
+
+  it("an older service without sub-agent events still works (untagged steps, one snapshot)", async () => {
+    const f = mockFetch({ "/api/agui": () => replay(eventsFor(investigationAnswer)) });
+    const { final } = await collect(req(f, { input: makeRunInput(Q_DEC) }));
+    expect(final.status).toBe("done");
+    expect(final.agents).toEqual([]);
+    expect(final.state).toEqual(investigationAnswer);
+  });
+
+  it("withProgress keeps the caller's props and adds the opt-in", () => {
+    const i = makeRunInput("q", { thread: "th-1" });
+    expect(withProgress(i).forwardedProps).toEqual({ thread: "th-1", progress: "1" });
+    expect(i.forwardedProps).toEqual({ thread: "th-1" }); // not changed in place
   });
 });

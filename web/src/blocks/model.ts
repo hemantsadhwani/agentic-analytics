@@ -22,6 +22,10 @@ export type {
   Check,
   Choice,
   UnderstoodLine,
+  Plan,
+  PlanTask,
+  Finding,
+  DataNotes,
 } from "./types";
 
 export type AnswerState = GenAnswerState;

@@ -77,6 +77,34 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
   },
 ];
 
+/** "Why did it change" investigations (ADR-0035): a plan, several agents at the same time, each
+ *  finding checked by code. The same three chips on the public Ask page and in the signed-in chat. */
+export const INVESTIGATE: string[] = [
+  "Why did total sales fall in December 2013?",
+  "Why did reseller sales jump in Q1 2013?",
+  "Why did total units fall in June 2013?",
+];
+
+/** The "Investigate" chip row. `onPick` asks (Ask page) or fills the box (signed-in chat). */
+export function InvestigateChips({ onPick, disabled, className }: { onPick: (q: string) => void; disabled?: boolean; className?: string }) {
+  return (
+    <div className={className ?? "flex flex-wrap items-center gap-2"} role="group" aria-label="Investigate">
+      <span className="mr-0.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Investigate</span>
+      {INVESTIGATE.map((q) => (
+        <button
+          key={q}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPick(q)}
+          className="inline-flex items-center rounded-full border border-primary/40 bg-card px-3 py-1 text-left text-[13.5px] font-medium hover:border-ring disabled:opacity-60"
+        >
+          {q}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The budget line under the question box, exactly as app.js wrote it. */
 export function healthLine(h: Health | undefined): string {
   if (!h) return RANGE;
@@ -215,6 +243,14 @@ export function Ask() {
                 </button>
               ))}
             </div>
+            <InvestigateChips
+              disabled={busy}
+              onPick={(q) => {
+                setText(q);
+                void ask(q);
+              }}
+              className="flex flex-wrap items-center gap-2 px-1.5 pt-2 pb-1"
+            />
             <p
               className="px-2 py-1.5 text-[13px] text-muted-foreground"
               data-testid="budget"

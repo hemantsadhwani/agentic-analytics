@@ -2,6 +2,9 @@
 // fallback. Blocks are drawn in the order the service sent them. A chart and the Table that
 // follows it are one figure: the table becomes the chart's "Show table" twin.
 import { NamesBlock } from "./components/NamesBlock";
+import { DataNotesBlock } from "./components/DataNotesBlock";
+import { FindingBlock } from "./components/FindingBlock";
+import { PlanBlock } from "./components/PlanBlock";
 import { lazy, Suspense } from "react";
 import type { Band, Bars, Block, Choice, Line, Share, Table, Tile, Working } from "./model";
 import { bandAlt, bandTwin, barsAlt, barsTwin, lineAlt, lineTwin, shareAlt, shareTwin, tileTwin } from "./alt";
@@ -117,6 +120,12 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
       return <QuestionBlock block={block} onChoice={onChoice} />;
     case "notice":
       return <NoticeBlock block={block} />;
+    case "data_notes":
+      return <DataNotesBlock block={block} />;
+    case "plan":
+      return <PlanBlock block={block} />;
+    case "finding":
+      return <FindingBlock block={block} />;
     default:
       return <UnknownBlock type={String((block as { type?: unknown }).type ?? "unknown")} />;
   }

@@ -2,6 +2,7 @@
 // served by `vite preview` with the strict CSP; only the network answers are recorded.
 import type { Page, Route } from "@playwright/test";
 import { ALL, eventsFor } from "../../src/fixtures/answers";
+import { investigationEvents, partialEvents } from "../../src/fixtures/investigation";
 import type { AnswerState } from "../../src/blocks/model";
 import { sseText } from "../../src/agui/mock";
 
@@ -33,7 +34,19 @@ export type MockOptions = {
   reportStatus?: string[]; // statuses returned on successive GET /api/reports/{id}
   decision?: { status: number; body: unknown };
   reportHtml?: string;
+  /** "Why did ...?" questions: the full investigation run (default) or the partial one */
+  investigation?: "full" | "partial";
 };
+
+/** An investigation's events with every snapshot carrying the question asked. */
+function investigationFor(q: string, kind: "full" | "partial" | undefined, thread: string | null) {
+  const events = kind === "partial" ? partialEvents() : investigationEvents();
+  return events.map((e) =>
+    e.type === "STATE_SNAPSHOT"
+      ? { ...e, snapshot: { ...(e.snapshot as object), question: q, thread: (e.snapshot as { status: string }).status === "working" ? null : thread } }
+      : e,
+  );
+}
 
 export type Recorded = { agui: Record<string, unknown>[]; ask: Record<string, unknown>[]; meAgui: Record<string, unknown>[]; decisions: unknown[] };
 
@@ -72,6 +85,7 @@ export async function installMocks(page: Page, opt: MockOptions = {}): Promise<R
     if (opt.runError) {
       return sseText([{ type: "RUN_STARTED", threadId: "t", runId: "r" }, { type: "STEP_STARTED", stepName: "understand" }, { type: "STEP_FINISHED", stepName: "understand" }, { type: "RUN_ERROR", ...opt.runError }]);
     }
+    if (/^why did/i.test(q)) return sseText(investigationFor(q, opt.investigation, thread), { keepAlive: true });
     const state = { ...answerFor(q), thread };
     return sseText(eventsFor(state), { keepAlive: true });
   };

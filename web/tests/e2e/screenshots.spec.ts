@@ -27,3 +27,20 @@ for (const [name, q] of CASES) {
     await answer.screenshot({ path: path.join(OUT, `${name}.png`) });
   });
 }
+
+// An investigation (ADR-0035): the full answer, and a phone-width view of the plan.
+for (const [name, opt, width] of [
+  ["ask-investigation", {}, 1280],
+  ["ask-investigation-partial", { investigation: "partial" as const }, 1280],
+  ["ask-investigation-phone", {}, 390],
+] as const) {
+  test(`screenshot ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installMocks(page, opt);
+    await page.goto("/?q=" + encodeURIComponent("Why did total sales fall in December 2013?"));
+    const answer = page.getByRole("region", { name: "Answer" });
+    await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
+    await page.waitForTimeout(300);
+    await answer.screenshot({ path: path.join(OUT, `${name}.png`) });
+  });
+}

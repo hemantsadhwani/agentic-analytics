@@ -1,0 +1,286 @@
+// One "why did it change" investigation as the service streams it (ADR-0035), written by hand
+// from blocks.py `blocks_from_answer` / `blocks_from_investigation` and service.py
+// `StreamProgress`. The lines are copied from a real dev run of "Why did total sales fall in
+// December 2013?" on Bedrock (15 Dec 2026, plan by the planner, 9 model calls); tables are cut
+// to their first rows. `partialRun` is the same run cut off by a time limit (one task failed,
+// status partial, the code-written answer). No relative-path aliases: Playwright imports this.
+import type { AnswerState, Block, Finding, Plan, PlanTask } from "../blocks/model";
+
+export const Q_DEC = "Why did total sales fall in December 2013?";
+const MODEL = "bedrock-converse/deepseek.v3.2";
+
+const UNDERSTOOD = [
+  "Total sales (USD): the governed metric total_sales",
+  "'december 2013' read as 2013-12-01 to 2013-12-31 (a calendar month), compared with the month before it (2013-11-01 to 2013-11-30)",
+];
+const NOTES: [string, ...string[]] = [
+  "reseller data ends on 2013-11-29, internet data on 2014-01-28; combined numbers stop at 2013-11-29",
+  "2013-12-01 to 2013-12-31 runs past 2013-11-29: it has no reseller data after 2013-11-29",
+];
+
+type TaskState = PlanTask["status"];
+const TASKS: Omit<PlanTask, "status" | "steps" | "ms">[] = [
+  { id: "t1", agent: "sales", label: "Sales analyst", ask: "What contributed to the total sales change between the two periods?", round: 1, note: "" },
+  { id: "t2", agent: "forecast", label: "Forecast check", ask: "Was the actual sales in the later period within the forecast range?", round: 1, note: "" },
+  { id: "t3", agent: "documents", label: "Documents", ask: "What promotions or data notes were recorded during these two periods?", round: 1, note: "" },
+  { id: "t4", agent: "sales", label: "Sales analyst", ask: "Split Reseller by product category", round: 2, note: "" },
+];
+const STEPS: Record<string, string[]> = {
+  t1: ["by channel", "by product category"],
+  t2: ["get_forecast for the total series"],
+  t3: ["9 promotions or data notes in the two periods"],
+  t4: ["by product category, inside Reseller"],
+};
+const MS: Record<string, number> = { t1: 1195, t2: 81, t3: 1866, t4: 806 };
+
+export const findings: Record<string, Finding> = {
+  channel: {
+    type: "finding",
+    task_id: "t1",
+    agent: "sales",
+    agent_label: "Sales analyst",
+    title: "Total sales by channel",
+    status: "ok",
+    lines: ["Reseller: 3,416,235 to 0, change -3,416,235, 102.8% of the fall", "Internet: 1,780,920 to 1,874,360, change +93,440, moved the other way"],
+    table: {
+      type: "table",
+      columns: ["channel", "November 2013", "December 2013", "change", "share of change (%)"],
+      rows: [
+        ["Reseller", 3416234.85, 0.0, -3416234.85, 102.8],
+        ["Internet", 1780920.06, 1874360.29, 93440.23, -2.8],
+      ],
+      truncated: false,
+    },
+    sources: [],
+    queries: ["SELECT FactSales.Channel, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales WHERE FactSales.OrderDate BETWEEN '2013-11-01' AND '2013-11-30' GROUP BY 1"],
+    checked: true,
+    note: "",
+  },
+  forecast: {
+    type: "finding",
+    task_id: "t2",
+    agent: "forecast",
+    agent_label: "Forecast check",
+    title: "Forecast against actual (total)",
+    status: "ok",
+    lines: ["The forecast for total units cannot be compared with the actual: a source's data stops inside the period."],
+    table: null,
+    sources: [],
+    queries: ["get_forecast {\"series_id\": \"total\"}"],
+    checked: null,
+    note: "Forecasts are in units, not Total sales (USD): this evidence is about units sold in the same scope.",
+  },
+  documents: {
+    type: "finding",
+    task_id: "t3",
+    agent: "documents",
+    agent_label: "Documents",
+    title: "Promotions and data notes",
+    status: "ok",
+    lines: ["Data note: Reseller data ends on 29 November 2013 [data_note:adventureworks:reseller-data-ends-on-29-november-2013]."],
+    table: null,
+    sources: [{ id: "data_note:adventureworks:reseller-data-ends-on-29-november-2013", title: "AdventureWorks data notes, Reseller data ends on 29 November 2013" }],
+    queries: ["documents: total sales promotion data note 2013-11 2013-12"],
+    checked: true,
+    note: "",
+  },
+  reseller: {
+    type: "finding",
+    task_id: "t4",
+    agent: "sales",
+    agent_label: "Sales analyst",
+    title: "Total sales by product category, inside Reseller",
+    status: "ok",
+    lines: [
+      "Inside Reseller: 3,416,235 to 0, change -3,416,235 (-100.0%)",
+      "Bikes: 2,716,129 to 0, change -2,716,129, 79.5% of the fall",
+      "Components: 577,852 to 0, change -577,852, 16.9% of the fall",
+    ],
+    table: {
+      type: "table",
+      columns: ["product category", "November 2013", "December 2013", "change", "share of change (%)"],
+      rows: [
+        ["Bikes", 2716128.86, 0.0, -2716128.86, 79.5],
+        ["Components", 577852.35, 0.0, -577852.35, 16.9],
+      ],
+      truncated: false,
+    },
+    sources: [],
+    queries: ["SELECT DimProductCategory.EnglishProductCategoryName, ROUND(SUM(FactSales.SalesAmount), 2) FROM FactSales ... WHERE FactSales.Channel = 'Reseller' ..."],
+    checked: true,
+    note: "",
+  },
+};
+
+export function plan(states: Partial<Record<string, TaskState>>, over: Partial<Plan> = {}): Plan {
+  return {
+    type: "plan",
+    status: "running",
+    plan_by: "planner",
+    understood: UNDERSTOOD,
+    tasks: TASKS.filter((t) => states[t.id]).map((t) => {
+      const st = states[t.id]!;
+      const ms = st === "done" ? MS[t.id]! : st === "failed" ? 15000 : null;
+      return { ...t, status: st, steps: st === "running" || st === "done" ? STEPS[t.id]! : [], ms, note: st === "failed" ? "did not finish within 15 s" : t.note };
+    }),
+    model_calls: 2,
+    cost_usd: 0.0009,
+    ms: 900,
+    ...over,
+  };
+}
+
+export function working(p: Plan, found: Finding[]): AnswerState {
+  return { version: 1, status: "working", question: Q_DEC, thread: null, blocks: [p, ...found] };
+}
+
+const SUMMARY =
+  "Data gap: reseller data ends on 2013-11-29, so December 2013 has no reseller data for 31 of its 31 days; the periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while Internet moved the other way.";
+
+function workingBlock(found: Finding[], check: { ok: boolean; used: boolean }): Block {
+  return {
+    type: "working",
+    route: "investigate",
+    understood: [],
+    assumptions: [...UNDERSTOOD, ...NOTES],
+    queries: found.flatMap((f) => f.queries ?? []),
+    tables: [],
+    tool: null,
+    check: { ok: check.ok, numbers_checked: 8, unsupported: check.ok ? [] : ["9"], used: check.used },
+    data_as_of: "2013-11-29",
+    model: MODEL,
+    cost_usd: 0.00636,
+    latency_ms: 7709,
+  };
+}
+
+const ALL_DONE = { t1: "done", t2: "done", t3: "done", t4: "done" } as const;
+const FOUND = [findings.channel!, findings.forecast!, findings.documents!, findings.reseller!];
+
+/** The final checked answer: summary, data notes, plan, findings, working. */
+export const investigationAnswer: AnswerState = {
+  version: 1,
+  status: "answered",
+  question: Q_DEC,
+  thread: null,
+  blocks: [
+    { type: "summary", text: SUMMARY, checked: true, written_by: "model", model_text_rejected: false },
+    { type: "data_notes", items: NOTES, basis: "Written by code from the data's own dates" },
+    plan(ALL_DONE, { status: "done", model_calls: 9, cost_usd: 0.00636, ms: 7414 }),
+    ...FOUND,
+    workingBlock(FOUND, { ok: true, used: true }),
+  ],
+};
+
+const ids = { threadId: "t-1", runId: "r-1" };
+type Ev = Record<string, unknown> & { type: string };
+const sub = (t: string) => `r-1:${t}`;
+const step = (name: string, agent?: string): Ev[] => {
+  const tag = agent ? { subagentRunId: sub(agent) } : {};
+  return [
+    { type: "STEP_STARTED", stepName: name, ...tag },
+    { type: "STEP_FINISHED", stepName: name, ...tag },
+  ];
+};
+const snap = (s: AnswerState): Ev => ({ type: "STATE_SNAPSHOT", snapshot: s });
+const started = (t: string, name: string, label: string): Ev => ({ type: "SUBAGENT_STARTED", subagentRunId: sub(t), name, description: label });
+
+/** The whole stream of one investigation, in the order the service sends it: the plan, three
+ *  agents at once (their steps interleaved), findings one by one, a follow-up round, the answer. */
+export function investigationEvents(final: AnswerState = investigationAnswer): Ev[] {
+  const q3 = { t1: "queued", t2: "queued", t3: "queued" } as const;
+  return [
+    { type: "RUN_STARTED", ...ids },
+    ...step("understand"),
+    ...step("plan"),
+    snap(working(plan(q3), [])),
+    started("t1", "sales", "Sales analyst"),
+    started("t2", "forecast", "Forecast check"),
+    started("t3", "documents", "Documents"),
+    snap(working(plan({ t1: "running", t2: "running", t3: "running" }), [])),
+    { type: "STEP_STARTED", stepName: "pick_cuts", subagentRunId: sub("t1") },
+    { type: "STEP_STARTED", stepName: "call_tool", subagentRunId: sub("t2") },
+    { type: "STEP_STARTED", stepName: "retrieve", subagentRunId: sub("t3") },
+    { type: "STEP_FINISHED", stepName: "call_tool", subagentRunId: sub("t2") },
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t2") },
+    snap(working(plan({ t1: "running", t2: "done", t3: "running" }), [findings.forecast!])),
+    { type: "STEP_FINISHED", stepName: "pick_cuts", subagentRunId: sub("t1") },
+    ...step("run_cut", "t1"),
+    ...step("run_cut", "t1"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t1") },
+    snap(working(plan({ t1: "done", t2: "done", t3: "running" }), [findings.channel!, findings.forecast!])),
+    { type: "STEP_FINISHED", stepName: "retrieve", subagentRunId: sub("t3") },
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t3") },
+    snap(working(plan({ t1: "done", t2: "done", t3: "done" }), [findings.channel!, findings.forecast!, findings.documents!])),
+    ...step("follow_up"),
+    started("t4", "sales", "Sales analyst"),
+    ...step("run_cut", "t4"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t4") },
+    snap(working(plan(ALL_DONE, { status: "writing" }), FOUND)),
+    ...step("write_answer"),
+    ...step("check"),
+    snap(final),
+    { type: "RUN_FINISHED", ...ids },
+  ];
+}
+
+/** The same run cut off: the documents agent passed its time limit, so the answer is partial
+ *  and written by code (the model's summary did not pass), with what did not finish named. */
+const PARTIAL_FOUND = [findings.channel!, findings.forecast!];
+export const partialAnswer: AnswerState = {
+  version: 1,
+  status: "answered",
+  question: Q_DEC,
+  thread: null,
+  blocks: [
+    { type: "summary", text: SUMMARY, checked: null, written_by: "code", model_text_rejected: true },
+    { type: "data_notes", items: NOTES, basis: "Written by code from the data's own dates" },
+    plan(
+      { t1: "done", t2: "done", t3: "failed" },
+      { status: "partial", plan_by: "standard", model_calls: 6, cost_usd: 0.0041, ms: 15880 },
+    ),
+    ...PARTIAL_FOUND,
+    {
+      type: "finding",
+      task_id: "t3",
+      agent: "documents",
+      agent_label: "Documents",
+      title: "Promotions and data notes",
+      status: "failed",
+      lines: [],
+      table: null,
+      sources: [],
+      queries: [],
+      checked: null,
+      note: "did not finish within 15 s",
+    },
+    { type: "notice", kind: "limit", text: "Not finished, so not in the answer: Documents (t3): did not finish within 15 s." },
+    workingBlock(PARTIAL_FOUND, { ok: false, used: false }),
+  ],
+};
+
+export function partialEvents(): Ev[] {
+  const q3 = { t1: "queued", t2: "queued", t3: "queued" } as const;
+  const standard = { plan_by: "standard" as const };
+  return [
+    { type: "RUN_STARTED", ...ids },
+    ...step("understand"),
+    ...step("plan"),
+    snap(working(plan(q3, standard), [])),
+    started("t1", "sales", "Sales analyst"),
+    started("t2", "forecast", "Forecast check"),
+    started("t3", "documents", "Documents"),
+    { type: "STEP_STARTED", stepName: "retrieve", subagentRunId: sub("t3") },
+    ...step("run_cut", "t1"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t1") },
+    ...step("call_tool", "t2"),
+    { type: "SUBAGENT_FINISHED", subagentRunId: sub("t2") },
+    snap(working(plan({ t1: "done", t2: "done", t3: "running" }, standard), PARTIAL_FOUND)),
+    { type: "STEP_FINISHED", stepName: "retrieve", subagentRunId: sub("t3") },
+    { type: "SUBAGENT_ERROR", subagentRunId: sub("t3"), message: "Documents did not finish.", code: "task_failed" },
+    ...step("write_answer"),
+    ...step("check"),
+    snap(partialAnswer),
+    { type: "RUN_FINISHED", ...ids },
+  ];
+}

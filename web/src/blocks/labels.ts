@@ -8,6 +8,7 @@ export const STATUS: Record<string, string> = {
   unavailable: "Unavailable",
   limited: "Limit reached",
   error: "Error",
+  working: "Working",
 };
 
 export const ROUTE: Record<string, string> = {
@@ -15,6 +16,7 @@ export const ROUTE: Record<string, string> = {
   documents: "from product documents",
   forecast: "from the forecast store (one forecast tool, over MCP)",
   graph: "from the knowledge graph (one read-only Cypher query, Amazon Neptune)",
+  investigate: "an investigation: a plan, several agents at the same time, every finding checked by code",
 };
 
 /** Stage names from agentic_reporting/progress.py, as the step list shows them. */
@@ -34,6 +36,38 @@ export const STEP: Record<string, string> = {
   run_cypher: "Running the graph query",
   write_answer: "Writing the answer",
   check: "Checking every number",
+  // investigations (agentic_reporting/investigate)
+  plan: "Planning which agents to ask",
+  pick_cuts: "Choosing how to split the change",
+  run_cut: "Splitting the change",
+  pick_drills: "Choosing where to look closer",
+  follow_up: "Deciding on follow-up questions",
+};
+
+/** The four agents of an investigation (investigate/wire.py AGENT_LABEL). */
+export const AGENT: Record<string, string> = {
+  sales: "Sales analyst",
+  forecast: "Forecast check",
+  documents: "Documents",
+  relationships: "Relationships",
+};
+
+/** A task's status in the plan, as words (never colour alone). */
+export const TASK_STATUS: Record<string, string> = {
+  queued: "Waiting",
+  running: "Running",
+  done: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
+};
+
+/** The investigation's own status, as the plan shows it. */
+export const PLAN_STATUS: Record<string, string> = {
+  planning: "Planning",
+  running: "Agents at work",
+  writing: "Writing the answer",
+  done: "Done",
+  partial: "Partly done",
 };
 
 export const stepLabel = (name: string) => STEP[name] ?? name.replace(/_/g, " ");
@@ -56,6 +90,12 @@ export const TONE: Record<string, Tone> = {
   paused: "warn",
   queued: "busy",
   running: "busy",
+  working: "busy",
+  planning: "busy",
+  writing: "busy",
+  done: "good",
+  partial: "warn",
+  skipped: "neutral",
   refused: "bad",
   rejected: "bad",
   failed: "bad",

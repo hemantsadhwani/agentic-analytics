@@ -6,13 +6,31 @@
 // the AG-UI package; on /api/me/agui it can also mean sign-in is off, and then the old route
 // answers the same 503, which is shown) the run calls the old JSON route once and lays the answer out
 // with `compat.ts` (text, table, no charts). The miss is remembered for the page's lifetime.
+//
+// Investigations (ADR-0035): the run asks for live progress (`forwardedProps.progress = "1"`).
+// Each task an investigation runs arrives as a sub-agent (SUBAGENT_STARTED, then SUBAGENT_FINISHED
+// or SUBAGENT_ERROR); the steps inside a task carry its `subagentRunId`. Snapshots with status
+// "working" (the plan and the findings so far) replace each other; only RUN_FINISHED ends the run.
 import { EventType } from "@ag-ui/core";
 import type { components } from "@/api/schema";
 import { isAnswerState, type AnswerState } from "@/blocks/model";
 import { readSse } from "./sse";
 
 export type RunInput = components["schemas"]["RunAgentInput"];
-export type Step = { id: number; name: string; status: "running" | "done" };
+/** One stage the core ran. `agent`: the sub-agent run it belongs to (an investigation's task);
+ *  null for the run's own steps. */
+export type Step = { id: number; name: string; status: "running" | "done"; agent?: string | null };
+/** One task of an investigation, as the stream announced it. `name`: the agent (sales,
+ *  forecast, documents, relationships); `label`: its plain name ("Sales analyst"). */
+export type SubAgent = {
+  id: string;
+  name: string;
+  label: string;
+  status: "running" | "done" | "failed";
+  message?: string;
+  /** how many steps the run had shown when this one started: places it among the run's own steps */
+  at: number;
+};
 export type RunStatus = "idle" | "running" | "done" | "error";
 export type RunErrorInfo = {
   kind: "http" | "run" | "network" | "dropped" | "protocol";
@@ -21,6 +39,8 @@ export type RunErrorInfo = {
 };
 export type RunSnapshot = {
   steps: Step[];
+  /** Sub-agents in the order they started (investigations only; empty otherwise). */
+  agents: SubAgent[];
   state: AnswerState | null;
   status: RunStatus;
   error: RunErrorInfo | null;
@@ -29,7 +49,7 @@ export type RunSnapshot = {
   readAs: string | null;
 };
 
-export const IDLE: RunSnapshot = { steps: [], state: null, status: "idle", error: null, mode: null, readAs: null };
+export const IDLE: RunSnapshot = { steps: [], agents: [], state: null, status: "idle", error: null, mode: null, readAs: null };
 
 export type RunRequest = {
   endpoint: string;
@@ -85,6 +105,15 @@ async function problem(res: Response): Promise<{ message: string; error?: string
   }
 }
 
+/** The run's input with the live-progress opt-in added (the service ignores keys it does not know). */
+export function withProgress(input: RunInput): RunInput {
+  const fp = input.forwardedProps;
+  const props = fp && typeof fp === "object" && !Array.isArray(fp) ? (fp as Record<string, unknown>) : {};
+  return { ...input, forwardedProps: { ...props, progress: "1" } } as RunInput;
+}
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
 function isAbort(e: unknown) {
   return e instanceof DOMException && e.name === "AbortError";
 }
@@ -138,7 +167,7 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
     res = await doFetch(req.endpoint, {
       method: "POST",
       headers: { ...headers, "content-type": "application/json", accept: "text/event-stream" },
-      body: JSON.stringify(req.input),
+      body: JSON.stringify(withProgress(req.input)),
       signal: req.signal,
     });
   } catch (e) {
@@ -176,15 +205,38 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
         case EventType.RUN_STARTED:
           break;
         case EventType.STEP_STARTED:
-          set({ steps: [...snap.steps, { id: nextStepId++, name: String(ev.stepName ?? ""), status: "running" }] });
+          set({ steps: [...snap.steps, { id: nextStepId++, name: String(ev.stepName ?? ""), status: "running", agent: str(ev.subagentRunId) }] });
           break;
         case EventType.STEP_FINISHED: {
           const name = String(ev.stepName ?? "");
-          const i = snap.steps.findLastIndex((s) => s.name === name && s.status === "running");
+          const agent = str(ev.subagentRunId);
+          const i = snap.steps.findLastIndex((s) => s.name === name && s.status === "running" && (s.agent ?? null) === agent);
           if (i >= 0) set({ steps: snap.steps.map((s, j) => (j === i ? { ...s, status: "done" } : s)) });
           break;
         }
+        case EventType.SUBAGENT_STARTED: {
+          const id = str(ev.subagentRunId);
+          if (!id) break;
+          const name = str(ev.name) ?? "agent";
+          set({ agents: [...snap.agents.filter((a) => a.id !== id), { id, name, label: str(ev.description) ?? name, status: "running", at: snap.steps.length }] });
+          break;
+        }
+        case EventType.SUBAGENT_FINISHED:
+        case EventType.SUBAGENT_ERROR: {
+          const id = str(ev.subagentRunId);
+          if (!id) break;
+          const failed = type === EventType.SUBAGENT_ERROR;
+          set({
+            agents: snap.agents.map((a) =>
+              a.id === id ? { ...a, status: failed ? "failed" : "done", ...(failed && str(ev.message) ? { message: str(ev.message)! } : {}) } : a,
+            ),
+            // the service closes a sub-agent's steps before it; this only guards an older stream
+            steps: snap.steps.map((s) => (s.agent === id && s.status === "running" ? { ...s, status: "done" } : s)),
+          });
+          break;
+        }
         case EventType.STATE_SNAPSHOT:
+          // a later snapshot replaces the earlier one; a "working" one never ends the run
           if (isAnswerState(ev.snapshot)) set({ state: ev.snapshot });
           else return fail({ kind: "protocol", message: MESSAGES.protocol });
           break;
