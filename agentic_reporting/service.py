@@ -43,6 +43,15 @@ one ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (
 the core itself through ``progress``, as each stage starts and ends), then ONE
 ``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then
 ``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.
+
+**Investigations (ADR-0035).** The two AG-UI routes, and only they, ask the core for a "why did it
+change" investigation (the internal ``"investigate": True``; the buffered routes' request models
+drop any such field). A page that sends ``forwardedProps.progress = "1"`` also gets live progress:
+each task the investigation runs is a sub-agent (``SUBAGENT_STARTED``, then ``SUBAGENT_FINISHED``,
+or ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subagentRunId``, and
+every state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so
+far, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any
+other client gets exactly the stream above. Every step and sub-agent that started is closed.
 """
 
 from __future__ import annotations
@@ -67,7 +76,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agentic_reporting import progress
-from agentic_reporting.blocks import AnswerState, blocks_from_answer
+from agentic_reporting.blocks import AnswerState, blocks_from_answer, blocks_from_investigation
 from agentic_reporting.demo_api import MAX_QUESTION, log
 from agentic_reporting.identity import NotSignedIn, User, is_google, user_from_claims
 from agentic_reporting.tokens import TokenVerifier, bearer, verifier_from_env
@@ -81,6 +90,9 @@ try:        # the AG-UI protocol's own event types and encoder (ADR-0031), pinne
         StateSnapshotEvent,
         StepFinishedEvent,
         StepStartedEvent,
+        SubagentErrorEvent,
+        SubagentFinishedEvent,
+        SubagentStartedEvent,
     )
     from ag_ui.encoder import EventEncoder
 except ImportError:   # an image built without it: the two AG-UI routes answer 503, nothing else changes
@@ -238,6 +250,119 @@ class AccessLog:
                  "status": status["code"], "latency_ms": int((time.perf_counter() - t0) * 1000)})
 
 
+# --- AG-UI progress: what the chat core reports, as protocol events ----------------------------
+
+def wants_progress(inp: Any) -> bool:
+    """The page opted in to live investigation progress: ``forwardedProps.progress = "1"``."""
+    return _forwarded(inp, "progress") in ("1", 1, True)
+
+
+class StreamProgress:
+    """Turns the core's progress items into AG-UI events, on the event loop, one item at a time.
+
+    Items (put on the queue by the callbacks, from any thread, in the order each thread sent them):
+    ``("stage", "started" | "finished", name, task_id | None)`` and ``("update", kind, data)``.
+
+    * ``live`` False (the page did not opt in): stages become untagged ``STEP_*`` pairs, exactly as
+      before; updates are ignored (none are sent: the stream sets no update callback then).
+    * ``live`` True: ``task_started`` / ``task_finished`` become ``SUBAGENT_STARTED`` and
+      ``SUBAGENT_FINISHED`` (``SUBAGENT_ERROR`` when ``ok`` is false); a stage inside a task carries
+      that task's ``subagentRunId``; an ``investigation`` update becomes a ``STATE_SNAPSHOT`` built
+      by ``snapshot`` (a snapshot that fails to build is skipped and logged, never fatal).
+
+    **Everything that starts is closed.** A task that passes its time limit is closed by the core
+    while one of its steps may still be open (its late events are dropped there), so a finished
+    sub-agent closes its own open steps first, and ``close()`` ends whatever is still open when the
+    core returns. A step of a sub-agent that already ended is dropped (it can only be a late one).
+    """
+
+    def __init__(self, run_id: str, live: bool = False,
+                 snapshot: Callable[[dict[str, Any]], AnswerState] | None = None) -> None:
+        self.run_id, self.live, self.snapshot = str(run_id), live, snapshot
+        self.subagents: dict[str, tuple[str, str]] = {}     # task id -> (open sub-agent run id, label)
+        self.starts: dict[str, int] = {}                     # task id -> times started
+        self.steps: list[tuple[str | None, str]] = []        # open steps: (sub-agent run id, name)
+        self.snapshots = 0
+
+    @staticmethod
+    def _step(started: bool, name: str, sub: str | None) -> Any:
+        kw: dict[str, Any] = {"step_name": name}
+        if sub is not None:
+            kw["subagent_run_id"] = sub
+        return StepStartedEvent(**kw) if started else StepFinishedEvent(**kw)
+
+    def _close_steps(self, sub: str | None, everything: bool = False) -> list[Any]:
+        out = []
+        for i in range(len(self.steps) - 1, -1, -1):
+            owner, name = self.steps[i]
+            if everything or owner == sub:
+                del self.steps[i]
+                out.append(self._step(False, name, owner))
+        return out
+
+    def feed(self, item: tuple[Any, ...]) -> list[Any]:
+        if item[0] == "stage":
+            _, event, name, task = item
+            sub = None
+            if self.live and task is not None:
+                if task not in self.subagents:
+                    return []                        # a late step of a task that already ended
+                sub = self.subagents[task][0]
+            if event == "started":
+                self.steps.append((sub, name))
+                return [self._step(True, name, sub)]
+            for i in range(len(self.steps) - 1, -1, -1):
+                if self.steps[i] == (sub, name):
+                    del self.steps[i]
+                    return [self._step(False, name, sub)]
+            return []                                # nothing open by that name: nothing to close
+        _, kind, data = item
+        if not self.live or not isinstance(data, dict):
+            return []
+        if kind == "investigation":
+            if self.snapshot is None:
+                return []
+            try:
+                state = self.snapshot(data)
+            except Exception as e:  # noqa: BLE001  a progress snapshot never fails the run
+                log({"event": "agui_snapshot_skipped", "error": type(e).__name__,
+                     "message": str(e)[:200]})
+                return []
+            self.snapshots += 1
+            return [StateSnapshotEvent(snapshot=state.model_dump())]
+        task = str(data.get("task_id") or "")
+        label = str(data.get("label") or data.get("agent") or "A task")
+        if kind == "task_started" and task:
+            out = self._end(task, ok=False, why="started again before it ended") \
+                if task in self.subagents else []
+            n = self.starts[task] = self.starts.get(task, 0) + 1
+            sub = f"{self.run_id}:{task}" + (f":{n}" if n > 1 else "")
+            self.subagents[task] = (sub, label)
+            return [*out, SubagentStartedEvent(subagent_run_id=sub,
+                                               name=str(data.get("agent") or "agent"),
+                                               description=label)]
+        if kind == "task_finished" and task in self.subagents:
+            return self._end(task, ok=bool(data.get("ok")))
+        return []
+
+    def _end(self, task: str, ok: bool, why: str = "did not finish") -> list[Any]:
+        sub, label = self.subagents.pop(task)
+        out = self._close_steps(sub)
+        if ok:
+            out.append(SubagentFinishedEvent(subagent_run_id=sub))
+        else:
+            out.append(SubagentErrorEvent(subagent_run_id=sub, message=f"{label} {why}.",
+                                          code="task_failed"))
+        return out
+
+    def close(self) -> list[Any]:
+        """End everything still open when the core returned: steps first, then sub-agents."""
+        out: list[Any] = []
+        for task in list(self.subagents):
+            out += self._end(task, ok=False, why="ended without reporting an end")
+        return out + self._close_steps(None, everything=True)
+
+
 # --- the app -----------------------------------------------------------------------------------
 
 def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], Any] | None = None,
@@ -342,26 +467,41 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     # -- AG-UI (ADR-0031): the same chat core, real steps, then the checked answer as blocks --
 
     def agui_stream(inp: Any, work: Callable[[], tuple[int, dict[str, Any]]],
-                    to_state: Callable[[dict[str, Any]], AnswerState]) -> StreamingResponse:
+                    to_state: Callable[[dict[str, Any]], AnswerState],
+                    live_state: Callable[[dict[str, Any]], AnswerState] | None = None
+                    ) -> StreamingResponse:
         """``work`` runs on the chat core's thread with a progress callback set; each stage the
-        core reports crosses to the event loop with ``call_soon_threadsafe``, in order. The
-        answer is turned into blocks only after the core returned it, checked."""
+        core reports crosses to the event loop with ``call_soon_threadsafe`` (an investigation
+        reports from its task threads too: each thread's events keep their order). The answer
+        is turned into blocks only after the core returned it, checked.
+
+        ``live_state``: the page opted in to live progress (``wants_progress``); the core's
+        task events and state updates are then sent as sub-agent events and ``working``
+        snapshots built by it (``StreamProgress``). None: today's stream exactly."""
         enc = EventEncoder()
+        live = live_state is not None
 
         async def events():
             loop = asyncio.get_running_loop()
-            queue: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
+            queue: asyncio.Queue[tuple[Any, ...] | None] = asyncio.Queue()
+            tracker = StreamProgress(inp.run_id, live=live, snapshot=live_state)
 
-            def on_stage(event: str, name: str) -> None:        # on the chat core's thread
-                loop.call_soon_threadsafe(queue.put_nowait, (event, name))
+            def on_stage(event: str, name: str) -> None:   # the core's thread, or a task's thread
+                loop.call_soon_threadsafe(queue.put_nowait,
+                                          ("stage", event, name, progress.current_task()))
+
+            def on_update(kind: str, data: dict[str, Any]) -> None:     # any thread of the run
+                loop.call_soon_threadsafe(queue.put_nowait, ("update", kind, data))
 
             def run() -> tuple[int, dict[str, Any]]:
-                with progress.reporting(on_stage):
+                with progress.reporting(on_stage), progress.updates(on_update if live else None):
                     return work()
 
             yield enc.encode(RunStartedEvent(thread_id=inp.thread_id, run_id=inp.run_id))
             job = asyncio.ensure_future(on_core(run))
-            # Scheduled after every stage event the core sent (same loop, FIFO), so it comes last.
+            # Scheduled after every event the run's threads sent before the core returned (the
+            # task threads are joined first; same loop, FIFO), so it comes last. A late thread's
+            # event after it is dropped; StreamProgress closes what it left open.
             job.add_done_callback(lambda _: queue.put_nowait(None))
             while True:
                 try:
@@ -371,9 +511,10 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
                     continue
                 if item is None:
                     break
-                event, name = item
-                yield enc.encode(StepStartedEvent(step_name=name) if event == "started"
-                                 else StepFinishedEvent(step_name=name))
+                for ev in tracker.feed(item):
+                    yield enc.encode(ev)
+            for ev in tracker.close():
+                yield enc.encode(ev)
             try:
                 code, body = job.result()
                 state = to_state(body) if code == 200 else None
@@ -403,10 +544,12 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
             question = last_user_text(inp)
             if question is None:
                 return reply(400, no_user_message)
-            payload: dict[str, Any] = {"question": question}
+            # "investigate": only these two routes set it (ADR-0035); the core still decides.
+            payload: dict[str, Any] = {"question": question, "investigate": True}
             if (metric := _forwarded(inp, "metric")) is not None:
                 payload["metric"] = metric                 # the core checks it is a governed metric
-            return agui_stream(inp, lambda: get_app().ask(payload), blocks_from_answer)
+            live = (lambda d: blocks_from_investigation(d)) if wants_progress(inp) else None
+            return agui_stream(inp, lambda: get_app().ask(payload), blocks_from_answer, live)
     else:
         @api.post("/api/agui", tags=["chat"], summary="AG-UI is not installed in this build.")
         async def agui_missing() -> Response:
@@ -430,11 +573,15 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
             message = last_user_text(inp)
             if message is None:
                 return reply(400, no_user_message)
-            turn: dict[str, Any] = {"message": message}
+            turn: dict[str, Any] = {"message": message, "investigate": True}   # see /api/agui
             if (thread := _forwarded(inp, "thread")) is not None:
                 turn["thread"] = thread                    # the web gate checks it is yours
+            # A working snapshot carries no thread: the turn is saved, and its thread known, at
+            # the end; the final snapshot says it, as before.
+            live = (lambda d: blocks_from_investigation(d)) if wants_progress(inp) else None
             return agui_stream(inp, lambda: web.ask(user, turn, get_app()),
-                               lambda b: blocks_from_answer(b["answer"], thread=b.get("thread")))
+                               lambda b: blocks_from_answer(b["answer"], thread=b.get("thread")),
+                               live)
     else:
         @api.post("/api/me/agui", tags=["me"], summary="AG-UI is not installed in this build.")
         async def me_agui_missing(who: tuple[User, Any] = Depends(signed_in)) -> Response:
