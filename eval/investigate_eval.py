@@ -653,6 +653,9 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
             out.setdefault(split, {})[arm] = {
                 "answers": len(rs), **{k: c.get(k, 0) for k in LABELS},
                 "wrong": sum(c.get(k, 0) for k in WRONG),
+                "wrong number, sign only": sum(
+                    1 for r in rs if r["label"] == "wrong number"
+                    and r["evidence"].get("pass_if_sign_ignored")),
                 "answerable": len(ans),
                 "p50_s": _s(pct([r["wall_ms"] for r in ans], 0.5)),
                 "p95_s": _s(pct([r["wall_ms"] for r in ans], 0.95)),
@@ -682,7 +685,7 @@ def _mean(xs: list[Any], nd: int = 0) -> float | None:
     return round(sum(xs) / len(xs), nd) if nd else round(sum(xs) / len(xs))
 
 
-ROWS = [*LABELS, "wrong", "answerable", "p50_s", "p95_s", "mean_model_calls",
+ROWS = [*LABELS, "wrong", "wrong number, sign only", "answerable", "p50_s", "p95_s", "mean_model_calls",
         "mean_input_tokens", "mean_output_tokens", "mean_cost_usd", "mean_tool_calls",
         "total_cost_usd", "drivers_named_in_text", "forecast_agrees", "checker_ok_on_final_text",
         "answers_with_fallback"]
