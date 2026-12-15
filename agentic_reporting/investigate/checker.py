@@ -177,8 +177,11 @@ INSIDE_RE = re.compile(r"(?i)\b(?:within|inside)\s+")
 def _basis_problems(text: str, ln: Any, years: list[int], names: list[str]) -> list[str]:
     """(c) A sentence about the inside of a mover ("within Reseller", "inside Touring Bikes")
     may carry only shares of THAT mover's own change: a share of the whole change, or of
-    another mover's change, there reads as the wrong basis."""
+    another mover's change, there reads as the wrong basis. X's own share of the whole change
+    is about X, not inside it, and passes ("Bikes accounts for 68.8% of the rise, with Touring
+    Bikes up 2,146,858 inside Bikes")."""
     from agentic_reporting.check import matches, scan
+    from agentic_reporting.investigate.lines import possessive
     bases = getattr(ln, "bases", {})
     insides = getattr(ln, "insides", set())
     if not bases or not insides:
@@ -197,10 +200,13 @@ def _basis_problems(text: str, ln: Any, years: list[int], names: list[str]) -> l
             keys = [k for k, v in ln.facts.items() if matches(h.cands, v)]
             if not keys or any(k not in bases for k in keys) or any(bases[k] == x for k in keys):
                 continue
-            of = sorted({"the whole change" if bases[k] == "whole" else f"{bases[k]}'s change"
-                         for k in keys})
-            out.append(f"{h.token} is a share of {' or '.join(of)}, not of {x}'s change: in a "
-                       f"sentence about inside {x}, give the shares of {x}'s own change")
+            if any(x in ln.owners.get(k, set()) for k in keys):     # X's own share: about X
+                continue
+            of = sorted({"the whole change" if bases[k] == "whole"
+                         else f"{possessive(bases[k])} change" for k in keys})
+            out.append(f"{h.token} is a share of {' or '.join(of)}, not of {possessive(x)} "
+                       f"change: in a sentence about inside {x}, give the shares of "
+                       f"{possessive(x)} own change")
     return list(dict.fromkeys(out))
 
 

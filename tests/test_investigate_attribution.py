@@ -188,6 +188,11 @@ def test_a_sentence_that_mixes_the_bases_fails() -> None:
                    "about inside Reseller, give the shares of Reseller's own change"], got
     ok = "Within Reseller, Bikes accounts for 79.5% of its fall."
     assert checker.attribution_problems(ok, ln, years, names) == []
+    # the mover's own share of the whole, with a part inside it in the same sentence (real
+    # Q1 summary, 15 Dec 2026): about Reseller itself, so it passes
+    own = ("Reseller accounts for 102.8% of the fall, with Bikes down 2,716,129 inside "
+           "Reseller.")
+    assert checker.attribution_problems(own, ln, years, names) == []
     assert checker.attribution_problems("Bikes accounts for 79.0% of the fall.", ln, years,
                                         names) == []
 
