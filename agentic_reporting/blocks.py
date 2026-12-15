@@ -14,6 +14,10 @@ built for additive measures (sales, units, counts), never for ratios or percenta
 **Rules pick the chart, never the model.** The shape of the result decides the blocks; the
 model's only contribution is the checked text in ``Summary``.
 
+**Investigations (ADR-0035).** ``Plan``, ``Finding`` and ``DataNotes`` copy the answer's
+``investigation`` (``investigate/wire.py``) as sent: lines written by code, numbers from rows.
+``blocks_from_investigation`` builds the progress snapshot (the plan and the findings so far).
+
     python -m agentic_reporting.blocks --schema     # the JSON Schema the web types are generated from
 """
 from __future__ import annotations
@@ -231,9 +235,71 @@ class Notice(_Block):
     text: str
 
 
+# --- investigations (ADR-0035): "why did it change", drawn from the WireInvestigation -----------
+#
+# Copied from the answer's ``investigation`` (``investigate/wire.py``), never computed here.
+# The plan and the findings' lines are written by code; the summary above them is the checked
+# words. A progress snapshot (status ``working``) carries the plan and the findings so far
+# only: no summary, no data notes, nothing the checker has not passed.
+
+AgentName = Literal["sales", "forecast", "documents", "relationships"]
+
+
+class PlanTask(_Block):
+    """One lane of the plan: one agent, one ask, its own steps as it takes them."""
+    id: str
+    agent: AgentName
+    label: str                        # "Sales analyst"
+    ask: str
+    round: Literal[1, 2] = 1          # 2: a follow-up the planner added after round 1 was checked
+    status: Literal["queued", "running", "done", "failed", "skipped"] = "queued"
+    steps: list[str] = []
+    ms: int | None = None
+    note: str = ""                    # why it failed or was skipped, in plain words
+
+
+class Plan(_Block):
+    """Who made the plan (the planner model, or the code's standard plan when the model's
+    plan did not pass), its tasks, the run's status and its totals."""
+    type: Literal["plan"] = "plan"
+    status: Literal["planning", "running", "writing", "done", "partial"]
+    plan_by: Literal["planner", "standard"]
+    understood: list[str] = []
+    tasks: list[PlanTask] = []
+    model_calls: int = 0
+    cost_usd: Number = 0
+    ms: int = 0
+
+
+class Finding(_Block):
+    """What one task found. ``lines`` are written by code from the rows; ``checked`` is the
+    code checker's verdict on this finding against its own rows (None: nothing to check)."""
+    type: Literal["finding"] = "finding"
+    task_id: str
+    agent: AgentName
+    agent_label: str
+    title: str
+    status: Literal["ok", "nothing", "failed", "unchecked"] = "ok"
+    lines: list[str] = []
+    table: Table | None = None
+    sources: list[Source] = []
+    queries: list[str] = []
+    checked: bool | None = None
+    note: str = ""
+
+
+class DataNotes(_Block):
+    """The completeness verdict (a period that runs past a source's data), written by code.
+    Drawn above the findings. A page that does not know this block skips it; the same notes
+    are also in ``Working.assumptions``, which every page draws."""
+    type: Literal["data_notes"] = "data_notes"
+    items: list[str] = Field(min_length=1)
+    basis: str = "Written by code from the data's own dates"
+
+
 Block = Annotated[
     Summary | Kpis | Tile | Bars | Line | Band | Share | Names | Table | Sources | Working
-    | Question | Notice,
+    | Question | Notice | DataNotes | Plan | Finding,
     Field(discriminator="type"),
 ]
 
@@ -740,7 +806,8 @@ def _choices(options: list[Any]) -> list[Choice]:
 
 
 WRITTEN_BY: dict[str, Literal["model", "code", "quote"]] = {
-    "model": "model", "template": "code", "quote": "quote"}
+    "model": "model", "template": "code", "quote": "quote",
+    "code": "code"}          # an investigation's code lines, after the model's summary failed
 
 
 def _summary(text: str, answer_mode: Any, check: Check | None) -> Summary:
@@ -761,12 +828,18 @@ def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> An
       ``Working`` when there is anything to show;
     * answered: ``Summary``, then at most one chart (``Tile``, ``Bars``, ``Line`` or ``Band``,
       by the result's shape), the ``Table`` whenever there are rows, ``Sources`` when documents
-      were cited, and ``Working`` last.
+      were cited, and ``Working`` last;
+    * an investigation (the body carries ``investigation``): ``Summary``, ``DataNotes``,
+      ``Plan``, one ``Finding`` per finding, a ``Notice`` (limit) naming what did not finish,
+      and ``Working`` last (see ``_investigation_answer``).
     """
     status = str(body.get("status") or "error")
     text = str(body.get("text") or "")
     blocks: list[Any] = []
     working = _working(body)
+    inv = _investigation(body.get("investigation")) if status == "answered" else None
+    if inv is not None:
+        return _investigation_answer(body, inv, text, working, thread)
     if status != "answered":
         choices = _choices(body.get("options") or [])
         if status == "clarify":
@@ -795,6 +868,85 @@ def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> An
         blocks.append(working)
     return AnswerState(status=status, question=str(body.get("question") or ""),
                        thread=thread, blocks=blocks)
+
+
+# --- investigations ------------------------------------------------------------------------------
+
+UNFINISHED = "Not finished, so not in the answer: "
+
+
+def _investigation(dump: Any) -> Any:
+    """The body's ``investigation`` as a ``WireInvestigation``, or None (absent or malformed:
+    the answer is then drawn as any other answer, never failed for its progress shape)."""
+    if not isinstance(dump, dict):
+        return None
+    from pydantic import ValidationError
+
+    from agentic_reporting.investigate.wire import WireInvestigation
+    try:
+        return WireInvestigation.model_validate(dump)
+    except ValidationError:
+        return None
+
+
+def _plan(inv: Any) -> Plan:
+    return Plan(status=inv.status, plan_by=inv.plan_source, understood=list(inv.understood),
+                tasks=[PlanTask(id=t.id, agent=t.agent, label=t.label, ask=t.ask, round=t.round,
+                                status=t.status, steps=list(t.steps), ms=t.ms, note=t.note)
+                       for t in inv.tasks],
+                model_calls=inv.model_calls, cost_usd=inv.cost_usd, ms=inv.ms)
+
+
+def _findings(inv: Any) -> list[Finding]:
+    from agentic_reporting.investigate.wire import AGENT_LABEL
+    return [Finding(task_id=f.task_id, agent=f.agent, agent_label=AGENT_LABEL.get(f.agent, f.agent),
+                    title=f.title, status=f.status, lines=list(f.lines),
+                    table=Table(columns=list(f.table.columns), rows=[list(r) for r in f.table.rows])
+                    if f.table is not None else None,
+                    sources=[Source(id=s.id, title=s.title) for s in f.sources],
+                    queries=list(f.queries), checked=f.checked, note=f.note)
+            for f in inv.findings]
+
+
+def _investigation_answer(body: dict[str, Any], inv: Any, text: str, working: Working,
+                          thread: str | None) -> AnswerState:
+    """``Summary`` (who wrote it, checked or not, as on every route), ``DataNotes`` (the code's
+    completeness verdict, above everything the agents found), ``Plan``, one ``Finding`` per
+    finding, a ``Notice`` of kind ``limit`` when a cap or the deadline cut something off, and
+    ``Working`` (route ``investigate``, every finding's queries, the check on the summary)."""
+    summary = _summary(text, body.get("answer_mode"), working.check)
+    if working.check is not None and summary.written_by is not None:
+        working.check.used = summary.written_by == "model"
+    queries: list[str] = []
+    for q in [*working.queries, *(q for f in inv.findings for q in f.queries)]:
+        if q and q not in queries:
+            queries.append(q)
+    working.queries = queries
+    working.route = str(body.get("route") or "investigate")
+    blocks: list[Any] = [summary]
+    if inv.data_notes:
+        blocks.append(DataNotes(items=list(inv.data_notes)))
+    blocks.append(_plan(inv))
+    blocks += _findings(inv)
+    if inv.unfinished:
+        blocks.append(Notice(kind="limit", text=UNFINISHED + "; ".join(inv.unfinished) + "."))
+    blocks.append(working)
+    return AnswerState(status=str(body.get("status") or "answered"),
+                       question=str(body.get("question") or inv.question), thread=thread,
+                       blocks=blocks)
+
+
+def blocks_from_investigation(dump: dict[str, Any], question: str | None = None,
+                              thread: str | None = None) -> AnswerState:
+    """A progress snapshot while an investigation runs (status ``working``): the ``Plan`` and
+    the findings so far, nothing else. No summary and no data notes: nothing is drawn before
+    the checker passed it except the plan and the code-written findings (each finding reaches
+    the wire only after the code checker read it). Raises on a malformed dump; the stream
+    skips that snapshot."""
+    from agentic_reporting.investigate.wire import WireInvestigation
+    inv = WireInvestigation.model_validate(dump)
+    return AnswerState(status="working", question=question or inv.question, thread=thread,
+                       blocks=[_plan(inv), *_findings(inv)])
 
 
 def main(argv: list[str] | None = None) -> int:

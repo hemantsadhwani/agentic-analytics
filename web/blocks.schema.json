@@ -301,6 +301,141 @@
       "title": "Choice",
       "type": "object"
     },
+    "DataNotes": {
+      "additionalProperties": false,
+      "description": "The completeness verdict (a period that runs past a source's data), written by code.\nDrawn above the findings. A page that does not know this block skips it; the same notes\nare also in ``Working.assumptions``, which every page draws.",
+      "properties": {
+        "basis": {
+          "default": "Written by code from the data's own dates",
+          "title": "Basis",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "type": {
+          "const": "data_notes",
+          "default": "data_notes",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "DataNotes",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "What one task found. ``lines`` are written by code from the rows; ``checked`` is the\ncode checker's verdict on this finding against its own rows (None: nothing to check).",
+      "properties": {
+        "agent": {
+          "enum": [
+            "sales",
+            "forecast",
+            "documents",
+            "relationships"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "agent_label": {
+          "title": "Agent Label",
+          "type": "string"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "lines": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "queries": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Queries",
+          "type": "array"
+        },
+        "sources": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "status": {
+          "default": "ok",
+          "enum": [
+            "ok",
+            "nothing",
+            "failed",
+            "unchecked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "table": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Table"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "type": {
+          "const": "finding",
+          "default": "finding",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "agent",
+        "agent_label",
+        "title"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
     "Kpi": {
       "additionalProperties": false,
       "properties": {
@@ -580,6 +715,163 @@
         "text"
       ],
       "title": "Notice",
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "description": "Who made the plan (the planner model, or the code's standard plan when the model's\nplan did not pass), its tasks, the run's status and its totals.",
+      "properties": {
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "default": 0,
+          "title": "Cost Usd"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "ms": {
+          "default": 0,
+          "title": "Ms",
+          "type": "integer"
+        },
+        "plan_by": {
+          "enum": [
+            "planner",
+            "standard"
+          ],
+          "title": "Plan By",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "planning",
+            "running",
+            "writing",
+            "done",
+            "partial"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tasks": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PlanTask"
+          },
+          "title": "Tasks",
+          "type": "array"
+        },
+        "type": {
+          "const": "plan",
+          "default": "plan",
+          "title": "Type",
+          "type": "string"
+        },
+        "understood": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Understood",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "plan_by"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "PlanTask": {
+      "additionalProperties": false,
+      "description": "One lane of the plan: one agent, one ask, its own steps as it takes them.",
+      "properties": {
+        "agent": {
+          "enum": [
+            "sales",
+            "forecast",
+            "documents",
+            "relationships"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "ask": {
+          "title": "Ask",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ms"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "round": {
+          "default": 1,
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Round",
+          "type": "integer"
+        },
+        "status": {
+          "default": "queued",
+          "enum": [
+            "queued",
+            "running",
+            "done",
+            "failed",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "steps": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "agent",
+        "label",
+        "ask"
+      ],
+      "title": "PlanTask",
       "type": "object"
     },
     "Question": {
@@ -1142,10 +1434,13 @@
           "mapping": {
             "band": "#/$defs/Band",
             "bars": "#/$defs/Bars",
+            "data_notes": "#/$defs/DataNotes",
+            "finding": "#/$defs/Finding",
             "kpis": "#/$defs/Kpis",
             "line": "#/$defs/Line",
             "names": "#/$defs/Names",
             "notice": "#/$defs/Notice",
+            "plan": "#/$defs/Plan",
             "question": "#/$defs/Question",
             "share": "#/$defs/Share",
             "sources": "#/$defs/Sources",
@@ -1195,6 +1490,15 @@
           },
           {
             "$ref": "#/$defs/Notice"
+          },
+          {
+            "$ref": "#/$defs/DataNotes"
+          },
+          {
+            "$ref": "#/$defs/Plan"
+          },
+          {
+            "$ref": "#/$defs/Finding"
           }
         ]
       },

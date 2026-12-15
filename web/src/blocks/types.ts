@@ -123,6 +123,40 @@ export type Type11 = "question";
 export type Kind = "refused" | "unavailable" | "limit" | "error";
 export type Text2 = string;
 export type Type12 = "notice";
+export type Basis2 = string;
+/**
+ * @minItems 1
+ */
+export type Items3 = [string, ...string[]];
+export type Type13 = "data_notes";
+export type CostUsd1 = number;
+export type ModelCalls = number;
+export type Ms = number;
+export type PlanBy = "planner" | "standard";
+export type Status = "planning" | "running" | "writing" | "done" | "partial";
+export type Agent = "sales" | "forecast" | "documents" | "relationships";
+export type Ask = string;
+export type Id1 = string;
+export type Label4 = string;
+export type Ms1 = number | null;
+export type Note2 = string;
+export type Round = 1 | 2;
+export type Status1 = "queued" | "running" | "done" | "failed" | "skipped";
+export type Steps = string[];
+export type Tasks = PlanTask[];
+export type Type14 = "plan";
+export type Understood1 = string[];
+export type Agent1 = "sales" | "forecast" | "documents" | "relationships";
+export type AgentLabel = string;
+export type Checked1 = boolean | null;
+export type Lines = string[];
+export type Note3 = string;
+export type Queries1 = string[];
+export type Sources1 = Source[];
+export type Status2 = "ok" | "nothing" | "failed" | "unchecked";
+export type TaskId = string;
+export type Title6 = string;
+export type Type15 = "finding";
 export type Blocks = (
   | Summary
   | Kpis
@@ -137,9 +171,12 @@ export type Blocks = (
   | Working
   | Question
   | Notice
+  | DataNotes
+  | Plan
+  | Finding
 )[];
 export type Question2 = string;
-export type Status = string;
+export type Status3 = string;
 export type Thread = string | null;
 export type Version = 1;
 
@@ -149,7 +186,7 @@ export type Version = 1;
 export interface AnswerState {
   blocks: Blocks;
   question: Question2;
-  status: Status;
+  status: Status3;
   thread?: Thread;
   version?: Version;
 }
@@ -418,4 +455,72 @@ export interface Notice {
   kind: Kind;
   text: Text2;
   type: Type12;
+}
+/**
+ * The completeness verdict (a period that runs past a source's data), written by code.
+ * Drawn above the findings. A page that does not know this block skips it; the same notes
+ * are also in ``Working.assumptions``, which every page draws.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "DataNotes".
+ */
+export interface DataNotes {
+  basis?: Basis2;
+  items: Items3;
+  type: Type13;
+}
+/**
+ * Who made the plan (the planner model, or the code's standard plan when the model's
+ * plan did not pass), its tasks, the run's status and its totals.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Plan".
+ */
+export interface Plan {
+  cost_usd?: CostUsd1;
+  model_calls?: ModelCalls;
+  ms?: Ms;
+  plan_by: PlanBy;
+  status: Status;
+  tasks?: Tasks;
+  type: Type14;
+  understood?: Understood1;
+}
+/**
+ * One lane of the plan: one agent, one ask, its own steps as it takes them.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "PlanTask".
+ */
+export interface PlanTask {
+  agent: Agent;
+  ask: Ask;
+  id: Id1;
+  label: Label4;
+  ms?: Ms1;
+  note?: Note2;
+  round?: Round;
+  status?: Status1;
+  steps?: Steps;
+}
+/**
+ * What one task found. ``lines`` are written by code from the rows; ``checked`` is the
+ * code checker's verdict on this finding against its own rows (None: nothing to check).
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Finding".
+ */
+export interface Finding {
+  agent: Agent1;
+  agent_label: AgentLabel;
+  checked?: Checked1;
+  lines?: Lines;
+  note?: Note3;
+  queries?: Queries1;
+  sources?: Sources1;
+  status?: Status2;
+  table?: Table | null;
+  task_id: TaskId;
+  title: Title6;
+  type: Type15;
 }
