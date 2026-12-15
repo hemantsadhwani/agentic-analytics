@@ -8,6 +8,9 @@
 # kind: sql   one chunk per row of a read-only SELECT over the sample warehouse
 # kind: files one chunk per "## " section of each Markdown file under a folder
 #
+# `requires` (either kind): tables (or Table.Column) the database must hold, else the source
+# is skipped.
+#
 # A source whose tables or folder do not exist is skipped, so one file serves every sample.
 sources:
   - id: product
@@ -36,3 +39,32 @@ sources:
     label: published report
     # Published monthly reviews on AdventureWorks (approved reports only).
     folder: reports/adventureworks
+
+  - id: promotion
+    kind: sql
+    label: promotion
+    requires: [DimPromotion.EnglishPromotionName, DimPromotion.EnglishPromotionType,
+               DimPromotion.EnglishPromotionCategory, DimPromotion.DiscountPct,
+               DimPromotion.StartDate, DimPromotion.EndDate]
+    # One short sentence per promotion: its type, category, discount and dates, read from the
+    # warehouse row (an investigation asks "was there a promotion then?"). The name is in the
+    # title, not repeated in the text, as for products: a name is not evidence of content
+    # (the offline RAG fake counts only text words outside the title's name).
+    sql: >-
+      SELECT EnglishPromotionName AS name,
+             'Type ' || EnglishPromotionType
+             || ', category ' || EnglishPromotionCategory || ', '
+             || CAST(ROUND(DiscountPct * 100) AS INTEGER) || '% discount, from '
+             || substr(StartDate, 1, 10) || ' to ' || substr(EndDate, 1, 10) || '.' AS text
+      FROM DimPromotion ORDER BY PromotionKey
+    title: "Promotion {name}"
+    entities:
+      DimPromotion.EnglishPromotionName: name
+
+  - id: data_note
+    kind: files
+    label: data note
+    # Facts about the AdventureWorks data itself (where it ends, months with no orders), one
+    # per "## " section. Each one is checked against the warehouse by tests/test_investigate_docs.py.
+    requires: [FactInternetSales, FactResellerSales]
+    folder: specs/data_notes

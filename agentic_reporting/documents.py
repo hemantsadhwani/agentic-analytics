@@ -69,12 +69,26 @@ def screen(text: str) -> str | None:
     return m.group(0) if m else None
 
 
-def _sql_chunks(src: dict[str, Any], db: str | Path) -> list[Chunk]:
+def _has_tables(db: str | Path, tables: list[str]) -> bool:
+    """True when ``db`` holds everything in ``tables`` (a source's ``requires``): a table, or
+    a ``Table.Column``."""
+    if not tables:
+        return True
     conn = connect_ro(db)
     try:
         have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if not set(src.get("requires", [])) <= have:
-            return []
+        for t in {x.split(".", 1)[0] for x in tables if "." in x} & have:
+            have |= {f"{t}.{r[1]}" for r in conn.execute(f'PRAGMA table_info("{t}")')}
+    finally:
+        conn.close()
+    return set(tables) <= have
+
+
+def _sql_chunks(src: dict[str, Any], db: str | Path) -> list[Chunk]:
+    if not _has_tables(db, src.get("requires", [])):
+        return []
+    conn = connect_ro(db)
+    try:
         cur = conn.execute(src["sql"])
         cols = [d[0] for d in cur.description]
         rows = [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
@@ -120,7 +134,8 @@ def load_chunks(db: str | Path, documents_path: str | Path = DEFAULT_DOCUMENTS,
         if src["kind"] == "sql":
             chunks += _sql_chunks(src, db)
         elif src["kind"] == "files":
-            chunks += _file_chunks(src, base)
+            if _has_tables(db, src.get("requires", [])):   # notes about one warehouse only
+                chunks += _file_chunks(src, base)
         else:
             raise ValueError(f"unknown document source kind {src['kind']!r}")
     chunks += extra or []
