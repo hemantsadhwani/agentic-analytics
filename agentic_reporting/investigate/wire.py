@@ -1,0 +1,90 @@
+"""The wire shape of an investigation: what the answer body carries under ``"investigation"``.
+
+This file is the contract between the investigation graph (which fills it) and the stream and
+the page (which draw it). It holds display values only: every number in ``lines`` and
+``table`` was computed by code from query rows before it got here. No logic lives here.
+
+One ``WireInvestigation`` is sent several times during a run (after the plan, when a task
+starts or ends, at the end); each copy is complete in itself, so the page replaces the old
+copy with the new one and never merges.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+WIRE_VERSION = 1
+
+Agent = Literal["sales", "forecast", "documents", "relationships"]
+AGENT_LABEL: dict[str, str] = {
+    "sales": "Sales analyst",
+    "forecast": "Forecast check",
+    "documents": "Documents",
+    "relationships": "Relationships",
+}
+TaskStatus = Literal["queued", "running", "done", "failed", "skipped"]
+FindingStatus = Literal["ok", "nothing", "failed", "unchecked"]
+RunStatus = Literal["planning", "running", "writing", "done", "partial"]
+
+
+class _Wire(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class WireTask(_Wire):
+    """One task of the plan: one agent, one ask. ``steps`` are the agent's own choices as it
+    makes them (the sales analyst's cuts: "by channel", "by category, inside Reseller")."""
+    id: str                              # "t1", "t2", ... stable for the whole run
+    agent: Agent
+    label: str                           # AGENT_LABEL[agent]
+    ask: str                             # one plain line: what this agent is asked to find
+    round: Literal[1, 2] = 1
+    status: TaskStatus = "queued"
+    steps: list[str] = Field(default_factory=list)
+    ms: int | None = None
+    note: str = ""                       # why it failed or was skipped, in plain words
+
+
+class WireTable(_Wire):
+    columns: list[str]
+    rows: list[list[Any]]
+
+
+class WireSource(_Wire):
+    id: str
+    title: str
+
+
+class WireFinding(_Wire):
+    """What one task found. ``lines`` are written by code from the rows. ``checked``: the code
+    checker's verdict on this finding against its own rows (None: nothing to check)."""
+    task_id: str
+    agent: Agent
+    title: str                           # "Total sales by channel"
+    status: FindingStatus = "ok"
+    lines: list[str] = Field(default_factory=list)
+    table: WireTable | None = None
+    sources: list[WireSource] = Field(default_factory=list)
+    queries: list[str] = Field(default_factory=list)   # SQL, Cypher or a tool call, as run
+    checked: bool | None = None
+    note: str = ""
+
+
+class WireInvestigation(_Wire):
+    """The whole run so far. ``data_notes`` is the completeness verdict, always written by
+    code. ``unfinished`` names what a cap or the deadline cut off (status ``partial``)."""
+    version: Literal[1] = WIRE_VERSION
+    id: str
+    status: RunStatus
+    question: str
+    understood: list[str] = Field(default_factory=list)   # metric, filters, the two periods
+    plan_source: Literal["planner", "standard"] = "planner"
+    tasks: list[WireTask] = Field(default_factory=list)
+    findings: list[WireFinding] = Field(default_factory=list)
+    data_notes: list[str] = Field(default_factory=list)
+    unfinished: list[str] = Field(default_factory=list)
+    model_calls: int = 0
+    cost_usd: float = 0.0
+    ms: int = 0

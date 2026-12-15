@@ -37,6 +37,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import Any
 
 Callback = Callable[[str, str], None]          # (event: "started" | "finished", stage name)
 
@@ -72,3 +73,73 @@ def stage(name: str) -> Iterator[None]:
         yield
     finally:
         _send(callback, "finished", name)
+
+
+# --- investigations (ADR-0035): tasks that run at the same time, and the run's state so far ---
+#
+# An investigation runs several tasks on worker threads. LangGraph copies the context into
+# each thread, so ``stage`` keeps working there. Two more things cross to the stream:
+#
+# * ``task(...)``: marks the block as one task of one agent. Stages reported inside it belong
+#   to that task: the stage callback may call ``current_task()`` (it runs on the task's own
+#   thread) to tag the step. Sends ``task_started`` and ``task_finished``.
+# * ``update("investigation", state)``: the whole run so far, as a ``WireInvestigation`` dump
+#   (``investigate/wire.py``), complete each time. Sent after the plan, when a task starts or
+#   ends, and at the end.
+#
+# With no ``updates`` callback set (every caller except the AG-UI routes) these do nothing.
+
+Update = Callable[[str, dict[str, Any]], None]          # (kind, data)
+
+_UPDATES: ContextVar[Update | None] = ContextVar("agentic_reporting_progress_updates", default=None)
+_TASK: ContextVar[str | None] = ContextVar("agentic_reporting_progress_task", default=None)
+
+
+@contextmanager
+def updates(callback: Update | None) -> Iterator[None]:
+    """Send this block's task events and state updates to ``callback``. Cleared on exit."""
+    token = _UPDATES.set(callback)
+    try:
+        yield
+    finally:
+        _UPDATES.reset(token)
+
+
+def wants_updates() -> bool:
+    """True when someone is listening; lets a caller skip building a state nobody reads."""
+    return _UPDATES.get() is not None
+
+
+def update(kind: str, data: dict[str, Any]) -> None:
+    """Report ``kind`` with ``data``. Kinds: ``investigation`` (a complete WireInvestigation
+    dump), ``task_started`` and ``task_finished`` (sent by ``task``). Fails open."""
+    callback = _UPDATES.get()
+    if callback is None:
+        return
+    try:
+        callback(kind, data)
+    except Exception:  # noqa: BLE001  progress fails open: the answer matters, the event does not
+        pass
+
+
+def current_task() -> str | None:
+    """The id of the task this thread is working on, or None outside a task."""
+    return _TASK.get()
+
+
+@contextmanager
+def task(task_id: str, agent: str, label: str) -> Iterator[None]:
+    """Run the block as task ``task_id`` of ``agent``. Reports ``task_started`` now and
+    ``task_finished`` when the block ends (``ok`` False when it raised; the pair always closes)."""
+    token = _TASK.set(task_id)
+    info = {"task_id": task_id, "agent": agent, "label": label}
+    update("task_started", dict(info))
+    ok = True
+    try:
+        yield
+    except BaseException:
+        ok = False
+        raise
+    finally:
+        update("task_finished", {**info, "ok": ok})
+        _TASK.reset(token)
