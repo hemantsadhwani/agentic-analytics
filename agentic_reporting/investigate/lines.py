@@ -107,6 +107,12 @@ def stops(gaps: list[Any], periods: Any) -> str:
     return " and ".join(out.values())
 
 
+def possessive(name: str | None) -> str:
+    """"Reseller" -> "Reseller's", "Touring Bikes" -> "Touring Bikes'"."""
+    n = name or ""
+    return n + ("'" if n.endswith("s") else "'s")
+
+
 def plain_label(label: str) -> str:
     """"Total sales (USD)" -> "Total sales"."""
     return re.sub(r"\s*\(.*?\)\s*$", "", label).strip()
@@ -125,6 +131,8 @@ class Lines:
     owners: dict[str, set[str]] = field(default_factory=dict)      # fact key -> its names
     date_owners: dict[str, set[str]] = field(default_factory=dict)  # "2012-12-28" -> promotions
     members: set[str] = field(default_factory=set)       # the parts the mover lines name
+    bases: dict[str, str] = field(default_factory=dict)  # share fact -> "whole" | the mover it is of
+    insides: set[str] = field(default_factory=set)       # the movers split inside themselves
     against: set[str] = field(default_factory=set)       # ... of which moved the other way
 
     def _key(self, key: str) -> str:
@@ -134,11 +142,13 @@ class Lines:
             k = f"{key}~{n}"
         return k
 
-    def _fact(self, key: str, v: float, owner: str | None) -> None:
+    def _fact(self, key: str, v: float, owner: str | None, base: str | None = None) -> None:
         k = self._key(key)
         self.facts[k] = v
         if owner:
             self.owners[k] = {owner}
+        if base:
+            self.bases[k] = base
 
     def value(self, key: str, v: float | None, *, signed: bool = False,
               owner: str | None = None) -> str:
@@ -156,11 +166,12 @@ class Lines:
         return sign + text
 
     def pct(self, key: str, v: float | None, *, signed: bool = True,
-            owner: str | None = None) -> str:
-        """A percent already in percent units (63.9 means 63.9%)."""
+            owner: str | None = None, base: str | None = None) -> str:
+        """A percent already in percent units (63.9 means 63.9%). ``base`` for a share: "whole"
+        (of the scope's change) or the mover whose own change it is a share of."""
         if v is None:
             return ""
-        self._fact(key, float(round(v, 1)), owner)
+        self._fact(key, float(round(v, 1)), owner, base)
         sign = ("+" if v > 0 else "-" if v < 0 else "") if signed else ""
         return f"{sign}{abs(v):.1f}%"
 
@@ -185,20 +196,20 @@ class Lines:
     def member(self, key: str, m: Member, total_change: float | None,
                whole: float | None = None, inside: str | None = None) -> str:
         """"Reseller: 3,416,235 to 0, change -3,416,235, 102.8% of the fall". Inside a
-        drill-down (``inside``), the share is of the change inside that part, and ``whole``
-        (the scope's total change) adds the share of the whole change."""
+        drill-down (``inside``), the share is of THAT mover's own change and says so ("79.5% of
+        Reseller's fall"); one basis per share, never the whole change's share as well
+        (``whole`` is kept for callers and not used)."""
         self.name(m.label, inside)
         text = (f"{m.label}: {self.value(key + '.a', m.a)} to {self.value(key + '.b', m.b)}, "
-                f"change {self.value(key + '.change', m.change, signed=True)}")
+                f"change {self.value(key + '.change', m.change, signed=True, owner=m.label)}")
         if m.share is not None and m.change:
             if m.share > 0:
-                text += f", {self.pct(key + '.share', 100 * m.share, signed=False)} of the " \
-                        f"{direction(total_change)}" + (f" inside {inside}" if inside else "")
-                if inside and whole and m.change / whole > 0:
-                    text += (f", {self.pct(key + '.whole', 100 * m.change / whole, signed=False)}"
-                             f" of the whole {direction(whole)}")
+                pct = self.pct(key + '.share', 100 * m.share, signed=False, owner=m.label,
+                               base=inside or "whole")
+                text += (f", {pct} of {possessive(inside)} {direction(total_change)}" if inside
+                         else f", {pct} of the {direction(total_change)}")
             else:
-                text += ", moved the other way"
+                text += ", moved the other way" + (f" inside {inside}" if inside else "")
         return text
 
 

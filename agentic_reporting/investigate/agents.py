@@ -117,7 +117,7 @@ def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
                          "summed across parts.")
         elif rest:
             ch = sum(m.change or 0 for m in rest)
-            lines.append(ln.member("o", rest[0], cut.change) if len(rest) == 1 else
+            lines.append(ln.member("o", rest[0], cut.change, inside=inside) if len(rest) == 1 else
                          f"{len(rest)} more parts together: change "
                          f"{ln.value('r', ch, signed=True)}")
     table = None

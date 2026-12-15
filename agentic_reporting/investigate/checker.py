@@ -171,6 +171,39 @@ def _said(names: set[str]) -> str:
     return " or ".join(sorted(names))
 
 
+INSIDE_RE = re.compile(r"(?i)\b(?:within|inside)\s+")
+
+
+def _basis_problems(text: str, ln: Any, years: list[int], names: list[str]) -> list[str]:
+    """(c) A sentence about the inside of a mover ("within Reseller", "inside Touring Bikes")
+    may carry only shares of THAT mover's own change: a share of the whole change, or of
+    another mover's change, there reads as the wrong basis."""
+    from agentic_reporting.check import matches, scan
+    bases = getattr(ln, "bases", {})
+    insides = getattr(ln, "insides", set())
+    if not bases or not insides:
+        return []
+    out: list[str] = []
+    hits = scan(text, ln.facts, years, names=names)
+    for m in INSIDE_RE.finditer(text):
+        x = next((n for n in sorted(insides, key=len, reverse=True)
+                  if text[m.end():m.end() + len(n)].lower() == n.lower()), None)
+        if x is None:
+            continue
+        s, e = _bounds(text, m.start())
+        for h in hits:
+            if not s <= h.start < e or h.fact_key is None:
+                continue
+            keys = [k for k, v in ln.facts.items() if matches(h.cands, v)]
+            if not keys or any(k not in bases for k in keys) or any(bases[k] == x for k in keys):
+                continue
+            of = sorted({"the whole change" if bases[k] == "whole" else f"{bases[k]}'s change"
+                         for k in keys})
+            out.append(f"{h.token} is a share of {' or '.join(of)}, not of {x}'s change: in a "
+                       f"sentence about inside {x}, give the shares of {x}'s own change")
+    return list(dict.fromkeys(out))
+
+
 def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
                          ) -> list[str]:
     """Code, no model. (a) A figure that belongs to named parts only (a member's value, change
@@ -207,6 +240,7 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
         if not own & here:
             problems.append(f"{m.group(0)} is a date of {_said(own)}: name it in the same "
                             "sentence")
+    problems += _basis_problems(text, ln, years, names)
     others = sorted(ln.against)
     for m in DIRECTION_PHRASE_RE.finditer(text):
         s, e = _bounds(text, m.start())

@@ -141,3 +141,71 @@ def test_the_q1_real_summary_passes(tmp_path) -> None:
     assert a.text.endswith(text)
     w = WireInvestigation.model_validate(a.investigation)
     assert w.status == "done"
+
+
+def _dec_with_drill():
+    """December's lines with Reseller split by product category inside it."""
+    from agentic_reporting.investigate import agents
+    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.plan import Within
+    from agentic_reporting.investigate.tasks import Task
+    run = make_run(DEC, dec())
+    t = Task(id="t1", agent="sales", ask="Which parts?")
+    run.board.add([t])
+    pa, pb = run.periods.a, run.periods.b
+    found = [agents.cut_finding(run, t, run_cut(run.scope, "channel", pa, pb, run.db)),
+             agents.cut_finding(run, t, run_cut(run.scope, "product_category", pa, pb, run.db)),
+             agents.cut_finding(run, t, run_cut(
+                 run.scope, "product_category", pa, pb, run.db,
+                 within=Within(dimension="channel", member="Reseller")))]
+    for f in found:
+        checker.check_finding(f, run)
+    ln, _ = writer.build_lines(run, found)
+    return run, ln, found
+
+
+def test_a_share_inside_a_mover_is_of_that_movers_change_and_says_so() -> None:
+    run, ln, found = _dec_with_drill()
+    inside = found[2]
+    rows = {r[0]: r for r in inside.wire.table.rows}             # [part, a, b, change, share %]
+    reseller = next(r for r in found[0].wire.table.rows if r[0] == "Reseller")
+    want = round(100 * rows["Bikes"][3] / reseller[3], 1)    # Bikes' Reseller change / Reseller's
+    assert rows["Bikes"][4] == want == 79.5
+    bikes = next(x for x in inside.wire.lines if x.startswith("Bikes:"))
+    assert bikes.endswith(f"{want}% of Reseller's fall") and "whole" not in bikes
+    line = next(x for x in ln.lines if x.startswith("By product category inside Reseller"))
+    assert "79.5% of Reseller's fall" in line and "81.7" not in line
+    assert not any(k.endswith(".whole") for k in ln.facts)      # the whole share is not offered
+
+
+def test_a_sentence_that_mixes_the_bases_fails() -> None:
+    run, ln, _ = _dec_with_drill()
+    years, names = writer._years(run, ln), sorted(ln.names)
+    # 79.0% is Bikes' share of the WHOLE fall, said inside Reseller
+    bad = "Within Reseller, Bikes accounts for 79.0% of the fall."
+    got = checker.attribution_problems(bad, ln, years, names)
+    assert got == ["79.0% is a share of the whole change, not of Reseller's change: in a sentence "
+                   "about inside Reseller, give the shares of Reseller's own change"], got
+    ok = "Within Reseller, Bikes accounts for 79.5% of its fall."
+    assert checker.attribution_problems(ok, ln, years, names) == []
+    assert checker.attribution_problems("Bikes accounts for 79.0% of the fall.", ln, years,
+                                        names) == []
+
+
+def test_inside_a_mover_against_the_total_the_shares_are_of_its_own_change() -> None:
+    """Internet rose while the total fell: inside Internet the shares are of Internet's rise."""
+    from agentic_reporting.investigate import agents
+    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.plan import Within
+    from agentic_reporting.investigate.tasks import Task
+    run = make_run(DEC, dec())
+    t = Task(id="t1", agent="sales", ask="Which parts?")
+    cut = run_cut(run.scope, "product_category", run.periods.a, run.periods.b, run.db,
+                  within=Within(dimension="channel", member="Internet"))
+    f = agents.cut_finding(run, t, cut)
+    assert cut.change > 0 > run.total.change
+    ups = [x for x in f.wire.lines[1:] if "% of Internet's rise" in x]
+    assert ups and all("fall" not in x for x in ups)
+    for m in cut.members:
+        if m.share and m.share > 0:
+            assert abs(100 * m.change / cut.change - 100 * m.share) < 1e-6

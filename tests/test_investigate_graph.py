@@ -94,7 +94,7 @@ def test_q1_story_touring_bikes_and_the_touring_promotions(tmp_path) -> None:
                  DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
                  FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
                  Summary=[summary("Reseller sales rose by 3,008,385; Touring Bikes accounts for "
-                                  "71.4% of the whole rise. At the same time two New Product "
+                                  "103.7% of Bikes' rise. At the same time two New Product "
                                   "promotions ran: Touring-1000 Promotion and Touring-3000 "
                                   "Promotion.")])
     docs = documents(FakeRagProvider(), index_dir=tmp_path)
@@ -442,9 +442,9 @@ def _q1_planner(**over: Any) -> RoleFake:
                    CutPicks=[cuts("product_category")],
                    DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
                    FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
-                   Summary=[summary("Touring Bikes accounts for 71.4% of the whole rise; inside "
-                                    "it, No Discount accounts for 62.4% of the rise and New "
-                                    "Product for 26.3%.")])
+                   Summary=[summary("Touring Bikes accounts for 103.7% of Bikes' rise. Inside "
+                                    "Touring Bikes, No Discount accounts for 62.4% of its rise "
+                                    "and New Product for 26.3%.")])
     scripts.update(over)
     return RoleFake(**scripts)
 
@@ -467,11 +467,11 @@ def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp
     shares = {r[0]: r[-1] for r in f.table.rows}
     assert shares == {"No Discount": 62.4, "New Product": 26.3, "Volume Discount": 11.3}
     given = p.calls("Summary")[0]["messages"][0]["content"]       # the writer's code lines
-    assert ("- Inside Touring Bikes by promotion type: No Discount 62.4% of the rise, New Product "
-            "26.3%, Volume Discount 11.3%.") in given
+    assert ("- Inside Touring Bikes by promotion type: No Discount 62.4% of Touring Bikes' rise, "
+            "New Product 26.3%, Volume Discount 11.3%.") in given
     assert a.answer_mode == "model", a.check
-    assert a.text.endswith("inside it, No Discount accounts for 62.4% of the rise and New "
-                           "Product for 26.3%.")
+    assert a.text.endswith("Inside Touring Bikes, No Discount accounts for 62.4% of its rise "
+                           "and New Product for 26.3%.")
 
 
 def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monkeypatch,

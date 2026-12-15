@@ -74,7 +74,7 @@ def test_a_drill_down_runs_inside_the_picked_member() -> None:
     assert drill.cut.within == Within(dimension="product_category", member="Bikes")
     assert drill.wire.title == "Reseller sales by product subcategory, inside Bikes"
     touring = next(x for x in drill.wire.lines if x.startswith("Touring Bikes"))
-    assert touring.endswith("103.7% of the rise inside Bikes, 71.4% of the whole rise")
+    assert touring.endswith("103.7% of Bikes' rise")          # one basis, named (Fix 14)
     inside = p.calls("DrillPicks")[0]["schema"].model_json_schema()
     assert "product category: Bikes" in str(inside)
 

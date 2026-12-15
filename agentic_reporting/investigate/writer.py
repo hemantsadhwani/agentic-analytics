@@ -37,6 +37,7 @@ from agentic_reporting.investigate.lines import (
     gap_line,
     plain_label,
     plain_period,
+    possessive,
     stops,
 )
 from agentic_reporting.investigate.run import Run
@@ -109,7 +110,6 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     if c is None or not c.members:
         return None
     key = f"cut{n}"
-    whole = run.total.change
     parts = []
     for i, m in enumerate(c.members[:MOVERS_PER_CUT]):
         if m.change is None:
@@ -120,17 +120,19 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
         other = False
         if not run.scope.additive:          # a percent: no share, nothing summed, no "of the"
             pass
-        elif c.within is not None:          # a drill-down: its share of the WHOLE change
-            if whole and m.change / whole > 0:
-                p += (f" ({ln.pct(f'{key}.{i}.whole', 100 * m.change / whole, signed=False, owner=who)} "
-                      f"of the whole {direction(whole)})")
-            elif whole:
-                p += " (moved the other way)"
+        elif c.within is not None:          # a drill-down: its share of THAT mover's change
+            mover = c.within.member
+            if m.share is not None and m.share > 0:
+                pct = ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who,
+                             base=mover)
+                p += f" ({pct} of {possessive(mover)} {direction(c.change)})"
+            elif m.share is not None:
+                p += f" (moved the other way inside {mover})"
                 other = True
         elif m.share is not None and m.change:
             other = m.share <= 0
-            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who)} of the "
-                  f"{direction(c.change)})" if m.share > 0 else " (moved the other way)")
+            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who, base='whole')} "
+                  f"of the {direction(c.change)})" if m.share > 0 else " (moved the other way)")
         ln.part(m.label, other)
         parts.append(p)
     if not parts:
@@ -138,7 +140,8 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     where = f"By {c.dimension_label}"
     if c.within is not None:
         ln.name(c.within.member)
-        where += (f" inside {c.within.member} (change "
+        ln.insides.add(c.within.member)
+        where += (f" inside {c.within.member} ({possessive(c.within.member)} change "
                   f"{ln.value(f'{key}.within', c.change, signed=True, owner=c.within.member)})")
     return f"{where}: " + "; ".join(parts) + "."
 
@@ -146,7 +149,7 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
 def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     """The coincidence tested: the mover's change split by promotion type, each share of the
     mover's own change bound to its promotion type ("Inside Touring Bikes by promotion type:
-    No Discount 62.4% of the rise, New Product 26.3%, Volume Discount 11.3%.")."""
+    No Discount 62.4% of Touring Bikes' rise, New Product 26.3%, Volume Discount 11.3%.")."""
     c = f.cut
     if c is None or c.within is None or not c.members or not c.change:
         return None
@@ -156,9 +159,10 @@ def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
             continue
         ln.name(m.label)
         if m.share > 0:
-            pct = ln.pct(f"promo{n}.{i}.share", 100 * m.share, signed=False, owner=m.label)
-            parts.append(f"{m.label} {pct}" + (f" of the {direction(c.change)}" if not parts
-                                               else ""))
+            pct = ln.pct(f"promo{n}.{i}.share", 100 * m.share, signed=False, owner=m.label,
+                         base=c.within.member)
+            parts.append(f"{m.label} {pct}" + (f" of {possessive(c.within.member)} "
+                                               f"{direction(c.change)}" if not parts else ""))
             ln.part(m.label, False)
         else:
             parts.append(f"{m.label} moved the other way")
@@ -166,6 +170,7 @@ def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     if not parts:
         return None
     ln.name(c.within.member)
+    ln.insides.add(c.within.member)
     return f"Inside {c.within.member} by promotion type: " + ", ".join(parts) + "."
 
 

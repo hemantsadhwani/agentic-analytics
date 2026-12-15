@@ -80,6 +80,10 @@ It does **not** answer, and says so with options instead:
   and write words that code checks.
 - The answer never states a cause. It may say "accounts for", "at the same time",
   "coincided with". The cause words are in `rules.yaml`; the checker reads them from there.
+- A part found by splitting inside a mover is stated as a share of THAT mover's change, and
+  the line names the base ("79.5% of Reseller's fall"); the share of the whole change is not
+  offered for it. A sentence about inside a mover carries only shares of that mover's change
+  (code checks it). A percent metric has no shares at all.
 - A promotion counts only when it began or ended within the two periods and overlaps one of
   them (code, from the warehouse row's dates).
 - Never put a number rule in a prompt. A rule is code or YAML that code reads.
