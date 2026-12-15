@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -7,8 +7,7 @@ import { AuthContext, type Auth } from "@/auth/AuthProvider";
 import { byCategory, eventsFor, refusedForecast } from "@/fixtures/answers";
 import { json, mockFetch, replay } from "@/agui/mock";
 import { resetAguiAvailability } from "@/agui/run";
-import { investigationEvents } from "@/fixtures/investigation";
-import { Ask, CHIPS, INVESTIGATE, healthLine } from "./Ask";
+import { Ask, CHIPS, healthLine } from "./Ask";
 
 const auth: Auth = {
   status: "out", env: "dev", google: true, name: "", approver: false, note: "", token: null,
@@ -61,8 +60,8 @@ describe("Ask", () => {
   it("the health line, as app.js wrote it", async () => {
     mount("/");
     await screen.findByText(/Today: 9 of 300 questions used\./);
-    expect(healthLine({ enabled: false, calls: 1, callCap: 2, noForecastStore: false })).toBe("Paused by the owner.");
-    expect(healthLine({ enabled: true, calls: 1, callCap: 2, noForecastStore: true })).toMatch(/No forecast store loaded yet\./);
+    expect(healthLine({ enabled: false, calls: 1, callCap: 2, noForecastStore: false, investigate: null, investigateCaps: null })).toBe("Paused by the owner.");
+    expect(healthLine({ enabled: true, calls: 1, callCap: 2, noForecastStore: true, investigate: null, investigateCaps: null })).toMatch(/No forecast store loaded yet\./);
   });
 
   it("a chip asks at once; a refusal shows its choice, and the choice asks the rephrased question", async () => {
@@ -88,26 +87,12 @@ describe("Ask", () => {
     expect(screen.getByRole("button", { name: /Refuses a join that double-counts/ })).toBeInTheDocument();
   });
 
-  it("an Investigate group with exactly three chips; one click asks with live progress and draws the plan", async () => {
-    expect(INVESTIGATE).toEqual([
-      "Why did total sales fall in December 2013?",
-      "Why did reseller sales jump in Q1 2013?",
-      "Why did total units fall in June 2013?",
-    ]);
-    f = mockFetch({ "/api/health": () => json(health), "/api/agui": () => replay(investigationEvents()) });
-    vi.stubGlobal("fetch", f);
-    const user = userEvent.setup();
+  it("no Investigate chip row: one quiet link to the Investigate page", () => {
     mount("/");
-    const group = screen.getByRole("group", { name: "Investigate" });
-    const chips = within(group).getAllByRole("button");
-    expect(chips.map((c) => c.textContent)).toEqual(INVESTIGATE);
-    await user.click(chips[0]!);
-    expect(screen.getByLabelText("Your question")).toHaveValue("Why did total sales fall in December 2013?");
-    await screen.findByRole("region", { name: "The plan" });
-    await screen.findByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/);
-    const sent = f.calls.find((c) => c.url === "/api/agui")!.body as { forwardedProps: unknown; messages: { content: string }[] };
-    expect(sent.forwardedProps).toEqual({ progress: "1" });
-    expect(sent.messages[0]!.content).toBe("Why did total sales fall in December 2013?");
+    expect(screen.queryByRole("group", { name: "Investigate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Why did/ })).toBeNull();
+    const link = screen.getByRole("link", { name: "Why did it change? Multi-agent investigations" });
+    expect(link).toHaveAttribute("href", "/investigate");
   });
 
   it("typing and Enter asks (keyboard only)", async () => {

@@ -9,7 +9,8 @@ import type { Choice } from "@/blocks/model";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChatThread, type ChatItem } from "./ChatThread";
-import { InvestigateChips, MAX_Q } from "./Ask";
+import { MAX_Q } from "./Ask";
+import { InvestigateChips } from "./investigate/examples";
 import { SignedInOnly, WorkspaceHeader } from "./Workspace";
 
 const STARTERS = [

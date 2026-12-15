@@ -1,20 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import { Link } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
-import { compatState } from "@/agui/compat";
-import { makeRunInput } from "@/agui/run";
-import { useAgui } from "@/agui/useAgui";
-import { keys, useHealth } from "@/api/queries";
+import { useHealth } from "@/api/queries";
 import type { Health } from "@/api/views";
 import { useAuth } from "@/auth/AuthProvider";
 import { AnswerView } from "@/blocks/AnswerView";
-import type { Choice } from "@/blocks/model";
 import { SignInButtons } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Marketing } from "./Marketing";
+import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 
-export const MAX_Q = 300;
+export { MAX_Q };
 const RANGE =
   'Data runs from Dec 2010 to Jan 2014, so "this quarter" means the latest quarter in the data.';
 
@@ -77,34 +73,6 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
   },
 ];
 
-/** "Why did it change" investigations (ADR-0035): a plan, several agents at the same time, each
- *  finding checked by code. The same three chips on the public Ask page and in the signed-in chat. */
-export const INVESTIGATE: string[] = [
-  "Why did total sales fall in December 2013?",
-  "Why did reseller sales jump in Q1 2013?",
-  "Why did total units fall in June 2013?",
-];
-
-/** The "Investigate" chip row. `onPick` asks (Ask page) or fills the box (signed-in chat). */
-export function InvestigateChips({ onPick, disabled, className }: { onPick: (q: string) => void; disabled?: boolean; className?: string }) {
-  return (
-    <div className={className ?? "flex flex-wrap items-center gap-2"} role="group" aria-label="Investigate">
-      <span className="mr-0.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Investigate</span>
-      {INVESTIGATE.map((q) => (
-        <button
-          key={q}
-          type="button"
-          disabled={disabled}
-          onClick={() => onPick(q)}
-          className="inline-flex items-center rounded-full border border-primary/40 bg-card px-3 py-1 text-left text-[13.5px] font-medium hover:border-ring disabled:opacity-60"
-        >
-          {q}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The budget line under the question box, exactly as app.js wrote it. */
 export function healthLine(h: Health | undefined): string {
   if (!h) return RANGE;
@@ -118,53 +86,10 @@ export function healthLine(h: Health | undefined): string {
 }
 
 export function Ask() {
-  const [params] = useSearchParams();
-  const [text, setText] = useState("");
-  const [asked, setAsked] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const run = useAgui();
+  const { run, text, setText, asked, ask, onChoice, busy } = usePublicAsk();
   const health = useHealth();
-  const qc = useQueryClient();
   const auth = useAuth();
-  const { run: start } = run;
-
-  const ask = useCallback(
-    async (question: string, metric?: string) => {
-      setAsked(question);
-      const forwarded: Record<string, string> = metric ? { metric } : {};
-      await start({
-        endpoint: "/api/agui",
-        fallback: "/api/ask",
-        input: makeRunInput(question, forwarded),
-        fallbackBody: metric ? { question, metric } : { question },
-        adapt: (b) => ({ state: compatState(b) }),
-      });
-      void qc.invalidateQueries({ queryKey: keys.health });
-    },
-    [start, qc],
-  );
-
-  // /?q=<question> fills the box and asks, as before (once per address).
-  const preset = params.get("q");
-  const done = useRef<string | null>(null);
-  useEffect(() => {
-    if (preset && preset.length <= MAX_Q && done.current !== preset) {
-      done.current = preset;
-      setText(preset);
-      void ask(preset);
-    }
-  }, [preset, ask]);
-
-  const onChoice = (c: Choice) => {
-    if (c.question) {
-      setText(c.question);
-      void ask(c.question);
-    } else if (c.metric) {
-      void ask(asked, c.metric);
-    }
-  };
-
-  const busy = run.status === "running";
 
   return (
     <>
@@ -243,14 +168,12 @@ export function Ask() {
                 </button>
               ))}
             </div>
-            <InvestigateChips
-              disabled={busy}
-              onPick={(q) => {
-                setText(q);
-                void ask(q);
-              }}
-              className="flex flex-wrap items-center gap-2 px-1.5 pt-2 pb-1"
-            />
+            <p className="px-1.5 pt-2 pb-1 text-[13.5px]">
+              <Link to="/investigate" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                Why did it change? Multi-agent investigations
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            </p>
             <p
               className="px-2 py-1.5 text-[13px] text-muted-foreground"
               data-testid="budget"
