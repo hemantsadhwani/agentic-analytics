@@ -268,3 +268,27 @@ def test_a_sign_after_a_direction_word_is_dropped() -> None:
             == "Total sales fell by 3,322,795 (-63.9%).")
     assert plain_signs("Sales rose by +3,008,385.") == "Sales rose by 3,008,385."
     assert plain_signs("a change of -3,322,795") == "a change of -3,322,795"      # no direction word
+
+
+def test_stages_are_honest_one_per_unit_of_work() -> None:
+    """The SQL of an investigation is compiled by code: no "write_sql" / "run_sql" stage (that
+    reads as a model writing SQL). One "measure" before the plan, one "run_cut" per cut."""
+    stages: list[tuple[str, str, str | None]] = []
+    lock = threading.Lock()
+
+    def on_stage(event: str, name: str) -> None:
+        with lock:
+            stages.append((event, name, progress.current_task()))
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    with progress.reporting(on_stage):
+        a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p)))
+    assert a.route == "investigate"
+    started = [(n, t) for e, n, t in stages if e == "started"]
+    assert not {n for n, _ in started} & {"write_sql", "run_sql", "run_sql_earlier"}
+    assert [n for n, t in started if t is None] == [
+        "understand", "measure", "plan", "follow_up", "write_answer", "check"]
+    assert [n for n, t in started if t == "t1"] == ["pick_cuts", "run_cut", "run_cut",
+                                                    "pick_drills"]
+    assert [n for n, t in started if t == "t3"] == ["write_answer", "check"]
+    assert sorted(n for e, n, _ in stages if e == "finished") == sorted(n for n, _ in started)
+

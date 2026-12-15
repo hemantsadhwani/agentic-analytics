@@ -22,6 +22,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting import progress
 from agentic_reporting.investigate import record
 from agentic_reporting.investigate.gate import Gate, decide
 
@@ -123,28 +124,32 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
     warm(inv.db, provider=inv.planner)
     g, _ = knowledge(inv.db)
     mdef = g.nodes[f"metric:{s.metric}"]
-    comp = completeness.check(s, pp.a, pp.b, inv.db)
-    total = cuts.run_cut(s, None, pp.a, pp.b, inv.db)
-    anchor = anchor_of(inv.db, s.metric)
-    base = dict(metric={"name": s.metric, **{k: mdef.get(k) for k in (
-                    "label", "expression", "grain", "time_column", "description", "owner",
-                    "unit")}},
-                filters=[f.model_dump(include={"column", "label", "values", "phrases",
-                                               "alternatives"}) for f in s.filters],
-                time_range={"start": pp.b.start, "end": pp.b.end, "phrase": nice(pp.b),
-                            "rule": pp.understood, "column": mdef.get("time_column")},
-                data_as_of=anchor.isoformat() if anchor else None,
-                assumptions=[*gate.understood, *comp.notes])
-    if total.status != "ok":
-        return None, base, (f"There is no {s.metric_label} to compare in {nice(pp.a)} and "
-                            f"{nice(pp.b)}: {total.note or total.status}.")
-    run = Run(id=inv_id, question=question, db=Path(inv.db), scope=s, periods=pp,
-              completeness=comp, total=total, pb=pb, meter=meter, planner=planner, board=board,
-              docs=docs, forecasts=inv.forecasts, graph=graph, gaps=gaps(s, pp, inv.db),
-              named_cuts=gate.named_cuts, understood=gate.understood,
-              anchor=anchor.isoformat() if anchor else None, owner=inv.owner)
-    if run.material_gaps():
-        run.like = cuts.like_for_like(s, None, pp.a, pp.b, inv.db, comp)
+    # One honest stage for the measurement before the plan. Its queries are compiled by code,
+    # so the chat route's inner "write_sql" / "run_sql" stages are not reported here.
+    with progress.stage("measure"), progress.reporting(None):
+        comp = completeness.check(s, pp.a, pp.b, inv.db)
+        total = cuts.run_cut(s, None, pp.a, pp.b, inv.db)
+        anchor = anchor_of(inv.db, s.metric)
+        base = dict(metric={"name": s.metric, **{k: mdef.get(k) for k in (
+                        "label", "expression", "grain", "time_column", "description", "owner",
+                        "unit")}},
+                    filters=[f.model_dump(include={"column", "label", "values", "phrases",
+                                                   "alternatives"}) for f in s.filters],
+                    time_range={"start": pp.b.start, "end": pp.b.end, "phrase": nice(pp.b),
+                                "rule": pp.understood, "column": mdef.get("time_column")},
+                    data_as_of=anchor.isoformat() if anchor else None,
+                    assumptions=[*gate.understood, *comp.notes])
+        if total.status != "ok":
+            return None, base, (f"There is no {s.metric_label} to compare in {nice(pp.a)} and "
+                                f"{nice(pp.b)}: {total.note or total.status}.")
+        run = Run(id=inv_id, question=question, db=Path(inv.db), scope=s, periods=pp,
+                  completeness=comp, total=total, pb=pb, meter=meter, planner=planner,
+                  board=board, docs=docs, forecasts=inv.forecasts, graph=graph,
+                  gaps=gaps(s, pp, inv.db), named_cuts=gate.named_cuts,
+                  understood=gate.understood, anchor=anchor.isoformat() if anchor else None,
+                  owner=inv.owner)
+        if run.material_gaps():
+            run.like = cuts.like_for_like(s, None, pp.a, pp.b, inv.db, comp)
     board.understood = list(gate.understood)
     board.data_notes = list(comp.notes)
     return run, base, ""

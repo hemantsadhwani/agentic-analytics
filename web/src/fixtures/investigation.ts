@@ -192,6 +192,7 @@ export function investigationEvents(final: AnswerState = investigationAnswer): E
   return [
     { type: "RUN_STARTED", ...ids },
     ...step("understand"),
+    ...step("measure"),
     ...step("plan"),
     snap(working(plan(q3), [])),
     started("t1", "sales", "Sales analyst"),
@@ -265,6 +266,7 @@ export function partialEvents(): Ev[] {
   return [
     { type: "RUN_STARTED", ...ids },
     ...step("understand"),
+    ...step("measure"),
     ...step("plan"),
     snap(working(plan(q3, standard), [])),
     started("t1", "sales", "Sales analyst"),

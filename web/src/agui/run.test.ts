@@ -243,7 +243,7 @@ describe("investigations (sub-agents, tagged steps, working snapshots)", () => {
     ]);
     expect(seen.some((s) => s.agents.filter((a) => a.status === "running").length === 3)).toBe(true);
     // steps keep their agent; the run's own steps have none
-    expect(final.steps.filter((s) => !s.agent).map((s) => s.name)).toEqual(["understand", "plan", "follow_up", "write_answer", "check"]);
+    expect(final.steps.filter((s) => !s.agent).map((s) => s.name)).toEqual(["understand", "measure", "plan", "follow_up", "write_answer", "check"]);
     expect(final.steps.filter((s) => s.agent === "r-1:t1").map((s) => s.name)).toEqual(["pick_cuts", "run_cut", "run_cut"]);
     expect(final.steps.every((s) => s.status === "done")).toBe(true);
     // a step closes by name AND agent: t2's call_tool finished while t1 and t3 still ran

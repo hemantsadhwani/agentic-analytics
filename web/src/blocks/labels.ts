@@ -36,10 +36,12 @@ export const STEP: Record<string, string> = {
   run_cypher: "Running the graph query",
   write_answer: "Writing the answer",
   check: "Checking every number",
-  // investigations (agentic_reporting/investigate)
+  // investigations (agentic_reporting/investigate). Their SQL is compiled by code, never written
+  // by a model, so they report "measure" and "run_cut", not write_sql / run_sql.
+  measure: "Measuring the change in both periods (queries compiled by code)",
   plan: "Planning which agents to ask",
   pick_cuts: "Choosing how to split the change",
-  run_cut: "Splitting the change",
+  run_cut: "Splitting the change (queries compiled by code)",
   pick_drills: "Choosing where to look closer",
   follow_up: "Deciding on follow-up questions",
 };

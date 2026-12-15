@@ -121,7 +121,7 @@ describe("live steps: grouped under their agent", () => {
     const groups = [...document.querySelectorAll("[data-agent]")].map((g) => g.textContent);
     expect(groups).toEqual(["Sales analyst(running)", "Forecast check(running)", "Documents(running)"]);
     const steps = screen.getByRole("list", { name: "Steps" });
-    expect(within(steps).getAllByText("(done)").length).toBe(2); // understand, plan
+    expect(within(steps).getAllByText("(done)").length).toBe(3); // understand, measure, plan
   });
 });
 

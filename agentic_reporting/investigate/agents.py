@@ -20,7 +20,10 @@
 
 Stages reported (``progress.stage``): ``pick_cuts``, ``run_cut``, ``pick_drills`` (sales);
 ``call_tool`` (forecast); ``retrieve``, then ``write_answer`` / ``check`` inside the documents
-route; ``write_cypher`` / ``run_cypher`` / ``write_answer`` inside the graph route.
+route; ``write_cypher`` / ``run_cypher`` / ``write_answer`` inside the graph route. A cut's
+queries (and the forecast check's actuals) are compiled by code, so they run under
+``progress.reporting(None)``: one ``run_cut`` (or ``call_tool``) stage, no inner ``write_sql`` /
+``run_sql`` stages that would read as a model writing SQL.
 """
 
 from __future__ import annotations
@@ -231,14 +234,14 @@ def sales(run: Run, task: Task) -> Result:
     for name in chosen:
         run.board.step(task, f"by {by_name(name).label}"
                        + (f", inside {task.within.member}" if task.within else ""))
-        with progress.stage("run_cut"):
+        with progress.stage("run_cut"), progress.reporting(None):    # SQL compiled by code
             cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=task.within)
         found.append(cut_finding(run, task, cut))
     if task.within is None and run.caps.drills_per_task:
         drills, _ = pick_drills(run, task, found)
         for w, name in drills:
             run.board.step(task, f"by {by_name(name).label}, inside {w.member}")
-            with progress.stage("run_cut"):
+            with progress.stage("run_cut"), progress.reporting(None):
                 cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=w)
             found.append(cut_finding(run, task, cut))
     return Result(task.id, "done", found=found, record={"cuts": [
@@ -255,7 +258,7 @@ def forecast(run: Run, task: Task) -> Result:
     reads it through the forecast MCP client, and says inside or outside the band, or "not
     comparable" with the reason."""
     from agentic_reporting.investigate.forecast_evidence import expected
-    with progress.stage("call_tool"):
+    with progress.stage("call_tool"), progress.reporting(None):   # the actuals: SQL by code
         ev = expected(run.scope, run.periods.a, run.periods.b, run.db, run.forecasts,
                       run.completeness)
     run.board.step(task, f"{ev.tool or 'no tool call'}"

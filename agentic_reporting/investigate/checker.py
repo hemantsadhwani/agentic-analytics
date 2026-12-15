@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from agentic_reporting import progress
 from agentic_reporting.check import CheckResult, check_section
 from agentic_reporting.investigate.cuts import _adds_up
 from agentic_reporting.investigate.run import Run
@@ -80,7 +81,8 @@ def check_forecast(f: Found, run: Run) -> tuple[bool | None, str]:
         for r in ev.rows:
             if r.actual is None:
                 continue
-            got = value(run.scope, _month(r.period), run.db)
+            with progress.reporting(None):          # SQL compiled by code: no inner stages
+                got = value(run.scope, _month(r.period), run.db)
             if got is None or abs(got - r.actual) > max(0.5, 0.005 * abs(got)):
                 return False, (f"{r.period}: the forecast store's actual differs from the "
                                "warehouse's units")
