@@ -416,13 +416,18 @@ def promotions_eligible(run: Run) -> bool:
 def _promotion_split(run: Run, mover: Mover, tasks: list[Task], ask: str) -> Task | None:
     """The biggest mover split by promotion type (inside it, a drill-down mover too): a preset
     cut, no model call. None when no promotion is eligible, the cut is not allowed inside the
-    mover, or a task already does it."""
-    if any(t.agent == "sales" and PROMOTION_CUT in t.cuts and t.within is not None
-           and t.within.member == mover.label for t in tasks):
-        return None
+    mover, or a task already splits that mover: then the split is required of that task
+    (``Task.require``), so it runs once, inside the model's own task."""
     if PROMOTION_CUT not in _drill_cuts(run, mover.cut, mover.label):
         return None
     if not promotions_eligible(run):
+        return None
+    same = [t for t in tasks if t.agent == "sales" and t.within is not None
+            and t.within.member == mover.label]
+    if same:
+        if PROMOTION_CUT not in [*same[0].cuts, *same[0].require]:
+            same[0].require.append(PROMOTION_CUT)
+            same[0].added_by = "the playbook rule added the split by promotion type"
         return None
     return Task(id="", agent="sales", ask=ask.format(mover=mover.label), round=2,
                 within=Within(dimension=mover.cut, member=mover.label), cuts=[PROMOTION_CUT],

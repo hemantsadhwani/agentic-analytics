@@ -95,6 +95,7 @@ class Task:
     mover_cut: str | None = None           # the cut the mover is a member of
     terms: list[str] = field(default_factory=list)       # documents: extra search words
     cuts: list[str] = field(default_factory=list)        # sales: preset cuts (no model pick)
+    require: list[str] = field(default_factory=list)     # sales: cuts run besides the picks
     problems: list[str] = field(default_factory=list)    # a retry: what failed last time
     status: str = "queued"
     steps: list[str] = field(default_factory=list)

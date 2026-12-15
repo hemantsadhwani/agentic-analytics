@@ -509,3 +509,18 @@ def test_the_headline_is_code_written_with_plain_period_names() -> None:
         "Gross margin fell from 8.1% in Q4 2012 to 4.4% in Q1 2013 (-3.7 points).")
     assert plain_period(Period(start="2013-11-01", end="2013-11-20", label="x", grain="day")) == (
         "1 November 2013 to 20 November 2013")
+
+
+def test_the_split_runs_once_inside_the_models_own_drill_into_the_same_mover() -> None:
+    """Real run (15 Dec 2026): the model asked to split Reseller itself and the rule added the
+    same split again. Now the rule requires the split of the model's task instead."""
+    p = dec_planner(FollowUp=[follow(("sales", "Reseller", "Split Reseller further"))],
+                    CutPicks=[cuts("channel", "product_category"), cuts("product_category")])
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    w = WireInvestigation.model_validate(a.investigation)
+    sales2 = [t for t in w.tasks if t.round == 2 and t.agent == "sales"]
+    assert len(sales2) == 1 and sales2[0].ask == "Split Reseller further"
+    assert sales2[0].steps == ["by promotion type, inside Reseller",
+                               "by product category, inside Reseller"]
+    assert sales2[0].note == "the playbook rule added the split by promotion type"

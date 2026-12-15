@@ -229,7 +229,8 @@ def sales(run: Run, task: Task) -> Result:
         options = [c for c in options if c not in failed] or options
     if not options:
         return Result(task.id, "failed", note="no cut can split this scope")
-    named = [c for c in run.named_cuts if c in options] if task.round == 1 else []
+    named = [c for c in [*(run.named_cuts if task.round == 1 else []), *task.require]
+             if c in options]
     if task.cuts:                             # preset by a playbook rule: no model pick
         picks, source = [c for c in task.cuts if c in options], "preset"
         if not picks:
