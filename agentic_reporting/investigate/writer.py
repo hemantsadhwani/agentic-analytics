@@ -213,6 +213,16 @@ def _years(run: Run, ln: Lines) -> list[int]:
     return sorted(ys)
 
 
+_SIGNED = re.compile(r"\b(fell|fall|dropped|drop|declined|decline|decreased|rose|rise|grew|jumped|"
+                     r"increased) by [-+\u2212](?=\d)", re.IGNORECASE)
+
+
+def plain_signs(text: str) -> str:
+    """"fell by -3,322,795" -> "fell by 3,322,795": the verb already gives the direction.
+    Only the sign goes; the number (checked as a magnitude) stays as written."""
+    return _SIGNED.sub(lambda m: f"{m.group(1)} by ", text)
+
+
 def write(run: Run, found: list[Found]) -> Written:
     ln, lead = build_lines(run, found)
     years, names = _years(run, ln), sorted(ln.names)
@@ -247,7 +257,7 @@ def write(run: Run, found: list[Found]) -> Written:
                 rec["attempts"].append({"error": f"{type(err).__name__}: {str(err)[:200]}"
                                         if err else "no summary returned"})
                 break
-            text = " ".join(resp.parsed.text.split())
+            text = plain_signs(" ".join(resp.parsed.text.split()))
             with progress.stage("check"):
                 chk, problems = check_text(text, ln.facts, years, names, run,
                                            max_sentences=caps.summary_sentences)
