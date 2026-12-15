@@ -9,6 +9,13 @@ Search won: more answers right, 11 times cheaper, and faster.
 Every number in an answer is still checked against its source.
 Published reports are a second source in the settings; none exist here yet.
 
+Two more sources came with investigations (ADR-0035), listed in `specs/documents.yaml`:
+- `promotion`: one short sentence per promotion (type, category, discount, dates), read from the warehouse table `DimPromotion`. 16 chunks.
+- `data_note`: facts about the data itself, such as where reseller data ends. One chunk per `## ` section of `specs/data_notes/adventureworks.md`. 5 chunks.
+
+How we counted: `documents.load_chunks` on `samples/adventureworks.sqlite` gives 118 product, 16 promotion and 5 data-note chunks.
+The measurements below were taken on the 118 product descriptions alone.
+
 ## Picture
 
 ```mermaid

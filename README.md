@@ -36,6 +36,41 @@ company data is used.
 | Sign-in and approval | Each person signs in (with Google, or a test account) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
+| Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md) |
+
+### "Why did it change?" investigations
+
+A question such as "Why did total sales fall in December 2013?" needs several kinds of evidence
+at once. Code in `agentic_reporting/investigate/` runs it in six parts:
+
+1. **Gate (code, no model).** A why-word, one governed metric and two periods start an
+   investigation. A target question is refused; a word with two meanings is asked about.
+2. **Measure (code).** Both period totals, the change, and how complete each period's data is.
+3. **Planner (a model).** It writes a typed plan: tasks, each naming one agent and one ask. Code
+   validates it, repairs it once, and falls back to a standard plan.
+4. **Four specialist agents, at the same time** (a LangGraph `StateGraph` with `Send`): a sales
+   analyst (the model picks cuts from a typed list; code writes the SQL), a forecast check (an MCP
+   tool call, no model), documents (promotions and data notes, cited), and relationships (the
+   knowledge graph, when one is set up).
+5. **Checker (code).** Every finding is read against its rows. One more round, at most, may
+   drill into the part that moved most.
+6. **Writer (a model, checked by code).** Code writes the lines; a model writes a short summary,
+   checked for every number, for cause words such as "because", and for each figure sitting next
+   to its own name. Each run leaves a run record.
+
+Caps (in [`rules.yaml`](skills/investigate-a-change/rules.yaml)): 6 tasks a round, 2 rounds,
+16 model calls, $0.02, 15 s a task, 75 s in all, 60 investigations a day. A run that hits a cap
+gives a partial answer that names what did not finish. The planner, the cut picks, the second
+round and the summary use `PLANNER_MODEL` (DeepSeek V3.2 by default); the documents agent uses
+the chat model.
+
+**Try it** on the console's **Investigate** page (`/investigate`) with one of these:
+"Why did total sales fall in December 2013?", "Why did reseller sales jump in Q1 2013?",
+"Why did total units fall in June 2013?". Offline, with no key:
+`python -m agentic_reporting.investigate "Why did total sales fall in December 2013?" --state off`
+(every model step then falls back to its code rule).
+Why it is built this way: [ADR-0035](docs/adr/0035-multi-agent-investigations.md). The playbook
+(agents, prompts, caps, forbidden words) is a skill: [skills/investigate-a-change/](skills/investigate-a-change/).
 
 ## Try it
 
@@ -142,7 +177,9 @@ nobody asks, so an idle day costs about nothing.
   for the document index. Chosen by measurement (`eval/model_bench.py`).
 - **Image build:** CodeBuild builds the training image on an ARM machine and keeps it in ECR.
 - **Schedule:** an EventBridge schedule for the training job exists, and is off by default.
-- **Alarms:** CloudWatch alarms fire if the chat or the training job fails.
+- **Alarms:** two CloudWatch alarms (`infra/modules/app/alarms.tf`). One fires if the zip chat
+  function (`aref-<env>-chat`) fails; `/api` is now served by the service and AG-UI functions
+  (below), and those two have no alarm. The other fires if the forecast pipeline function fails.
 - **Optional:** the forecast MCP server as its own Lambda, called with IAM signing.
 - **Limits that save money:** the public page stops at 300 questions or $1 of model spend a
   day; a signed-in person gets 50 questions and $0.50 a day; report runs are capped at 3 per
@@ -209,7 +246,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 33 of them, each with a diagram first |
+| [docs/adr](docs/adr/) | One page per decision, 34 pages, each with a diagram first (numbered 0001 to 0033, then 0035; number 0034 is kept for a later decision) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -226,7 +263,8 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 |---|---|---|
 | Default model | Gemma 3 12B on Amazon Bedrock, in Mumbai | `eval/results/model_bench_2026-11-15.json` |
 | Golden reports passed by it | 6 of 6 (2 report types x 3 runs), every section right first time | same |
-| Cost per report | about $0.0006 at Bedrock list price | same |
+| Cost per golden test report (the two 4-section test reports on the synthetic samples) | about $0.0006 ($0.000583) at Bedrock list price | same |
+| Cost of one real monthly review on dev (AdventureWorks, 7 sections, 52 numbers checked, 10 model calls) | $0.0036, one run on 5 Dec 2026 | [dev runbook, Evidence (Part E, step 38)](docs/runbooks/dev_deploy.md) |
 | Corrupted numbers the checker rejects | 46 of 46 beyond the 0.5% tolerance | `tests/test_check_mutation.py` |
 | Chat golden questions, Gemma 3 12B x 3 runs (15 Nov 2026 set) | right behaviour 66/66 (answer, ask back, refuse); SQL results correct 48/48 | `eval/results/chat_bench_gemma-3-12b_2026-11-15.json` |
 | Chat golden questions on Gemma, 5 Dec 2026 (34 questions, 1 run) | right behaviour 34/34 (answer, ask back, refuse); SQL results correct 27/27; about $0.0002 per answered question | `eval/results/chat_eval_gemma-3-12b_2026-12-05.json` |
@@ -270,12 +308,14 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | Folder | What is in it |
 |---|---|
 | `agentic_reporting/` | The product: report graph, checker, chat, sign-in claims, web API, stores |
-| `skills/` | The report skills: monthly and quarterly business reviews |
-| `specs/` | `metrics.yaml` (one meaning per business word) and two small test specs |
+| `agentic_reporting/investigate/` | "Why did it change?" investigations: gate, measure, planner, the four agents, checker, writer, run record (ADR-0035) |
+| `skills/` | The report skills (monthly and quarterly business reviews) and the investigation playbook `investigate-a-change/` (agents, rules and caps, prompts) |
+| `specs/` | `metrics.yaml` (one meaning per business word), `documents.yaml` (the only text the document index may read), `data_notes/`, and two small test specs |
+| `web/` | The React console; the Investigate page is `web/src/screens/Investigate.tsx` with its run board in `web/src/screens/investigate/` |
 | `forecasting/` | The forecast job, the gate, the forecast store and the MCP server |
 | `finetuning/` | Fine-tuning: `reader/` (question reader: verified data set generator, 11,376 examples), `section_writer/` (bronze, data set, arms, gate, the training job as a dry run), `data/`, `models/` (model cards; weights never in git) |
 | `ontology/` | The business words as an ontology (OWL, SKOS, SHACL), generated from the specs |
-| `eval/` | Golden sets and model benchmarks; results in `eval/results/` |
+| `eval/` | Golden sets and model benchmarks; results in `eval/results/`. `investigate_eval.py` measures investigations in four arms, A to D (`--fake` runs offline in CI) |
 | `tests/` | The tests |
 | `samples/` | Small synthetic databases and the AdventureWorks loader |
 | `infra/` | Terraform for AWS, the web page, the zip and image builders, the smoke test |
@@ -326,7 +366,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0030 the knowledge graph on Neptune graph sessions](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) ·
 [0031 the web console: React, typed blocks, AG-UI](docs/adr/0031-web-console-react-spa-typed-blocks-ag-ui.md) ·
 [0032 the tuned question reader](docs/adr/0032-tuned-question-reader.md) ·
-[0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md)
+[0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md) ·
+[0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

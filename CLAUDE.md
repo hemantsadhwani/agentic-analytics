@@ -37,7 +37,11 @@ agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn,
                        ../.venv-ar (made 7 Dec 2026)
 agentic_reporting/providers/   Provider protocol + fake, anthropic, bedrock, ollama
 specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.yaml = governed metric definitions
-skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review
+skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review;
+                       investigate-a-change/ = the investigation PLAYBOOK (ADR-0035; no report.yaml): SKILL.md,
+                       CHANGELOG.md, rules.yaml (caps, cause words, data-gap share), agents.yaml (agent catalogue,
+                       standard plan, cuts and follow-up), prompts/; read and validated by investigate/playbook.py (once
+                       per process, cached). Only prompts/ (and the cause words, into the writer prompt) reach a model
 forecasting/           demand forecasting (ADR-0010..0013, 0018): data checks, backtest, promotion gate, MLflow,
                        batch store read by the MCP server; the chat picks MCP tools, code checks the pick
 finetuning/            fine-tuning, map in finetuning/README.md: reader/ = the question reader (ADR-0032, active;
@@ -54,7 +58,9 @@ web/                   the React console (ADR-0031); web/csp.json = the ONE CSP 
                        deploy.yml builds it once (web.zip in the release), promote.yml uploads that same file; the
                        AG-UI routes stream from aref-<env>-agui (same image, function URL, agui.tf). LIVE on dev
                        since 24cfecd (9 Dec 2026; runbook prod_and_deploys.md, Part F); prod after its promote.
-                       Answers carry kpis/share blocks (code arithmetic on returned rows, blocks.py)
+                       Answers carry kpis/share blocks (code arithmetic on returned rows, blocks.py).
+                       /investigate = the public investigation page (web/src/screens/Investigate.tsx + investigate/:
+                       run board, the three example questions); the Ask page links to it
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)
@@ -62,7 +68,9 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        chat_eval --fake needs samples/adventureworks.sqlite, CI downloads it);
                        chat_eval --provider bedrock-converse --model M = real chatbot benchmark;
                        model_bench.py = real Bedrock calls, picks the model by cost per passing report
-                       (NOT a CI gate; results committed in eval/results/)
+                       (NOT a CI gate; results committed in eval/results/);
+                       investigate_eval.py = investigations in four arms (A today's chat, B one agent with all tools,
+                       C the product, D standard plan only); --fake runs in CI, real runs write eval/results/
 tests/                 pytest, offline only (fake providers, socket-patched private mode)
 deploy/k8s/            CronJob (runs to the gate) + approver pod + PVC, kustomize
 demo/site/ + infra/demo/   the OLD public demo (16 Nov 2026), DESTROYED 6 Dec 2026 (all 23 resources; its URL
@@ -73,8 +81,10 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
 agentic_reporting/tracing.py   optional Langfuse tracing (extra [observe], ADR-0009): off unless
-                       LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY are set; get_provider() wraps every model call as a
-                       generation; report step = one trace, session = thread; fails open; AR_TRACE_CONTENT=0 drops text.
+                       LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY are set; only then get_provider() wraps each model
+                       call as a generation; report step = one trace, session = thread; fails open; AR_TRACE_CONTENT=0
+                       drops text. No Langfuse keys are set in the deployed environments (none in infra/ or
+                       .github/), so tracing is off on dev and prod.
                        tests/test_tracing.py = real SDK, in-memory exporter. Not yet run against a live server
 ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
@@ -96,6 +106,19 @@ infra/neptune_graph.py   ensure/show/delete the graph session by name (aref-dev-
 agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/CALL/apoc, known labels and
                        types, typed hops, bounded paths, only resolved names) + namespace scoping + read transaction,
                        timeout, row cap; eval/cypher_eval.py = 24 golden graph questions, answers from SQL
+agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
+                       metric + two periods) → measure (investigator.prepare, completeness, cuts) → planner.py (typed
+                       plan, validated, one repair, else the standard plan) → four agents at once (agents.py: sales
+                       analyst = model picks cuts, code compiles SQL; forecast = MCP tool, no model; documents = the
+                       governed documents route over promotion + data_note sources; relationships = graph route) on a
+                       LangGraph StateGraph with Send (graph.py, no checkpointer: seconds, one request, the run record
+                       is the trace) → checker.py (code) → at most one follow-up round → writer.py (code lines + a
+                       checked summary, no cause words) → record.py (state store, kind `investigation`, 90 days;
+                       log events investigate_*). limits.py = caps + env overrides + the Meter; wire.py = the stream's
+                       typed state; `python -m agentic_reporting.investigate "<q>"` runs one by hand.
+                       Switches: INVESTIGATE_ENABLED (Terraform var investigate_enabled, default true; the kill switch)
+                       and PLANNER_MODEL (Terraform var planner_model, default deepseek.v3.2), infra/modules/app/investigate.tf;
+                       /api/health reports `investigate` {enabled, planner_model, caps}; runbook docs/runbooks/investigations.md
 ```
 
 ## Commands
@@ -132,5 +155,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * Generated SQL (ask.py) runs only over the tables the schema graph linked (SQLite authorizer); the
   fake SQL writer is hand-written SQL for the golden questions, so the offline eval proves the
   pipeline, not a model's SQL accuracy. Say so.
-* Keep `check.py` deterministic. No LLM in the checker, ever.
+* Keep `check.py` deterministic. No LLM in the checker, ever (the same for `investigate/checker.py`).
+* An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
+  the internal `"investigate": True`; every other route and handler drops it.
 * Ruff clean (`ruff check .`), tests offline. Commit messages end with the co-author line.

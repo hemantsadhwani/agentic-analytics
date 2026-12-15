@@ -7,7 +7,8 @@ No single lock is perfect.
 So we use several, and each one is enough on its own.
 The AI part can only read data.
 It never sees personal data, or tables it does not need.
-Everything is recorded, so tampering shows.
+Report decisions and investigations are recorded.
+On the command line, the chat log shows any tampering.
 
 ## Picture
 
@@ -29,10 +30,10 @@ flowchart LR
 | Bad text with no metric ("ignore your instructions ...") | It goes to document search; the model must cite passages; no SQL is written |
 | Personal data leaks | Personal data is never loaded |
 | Runaway cost on the live demo | A kill switch, daily caps and request limits |
-| Someone edits the chat log | Each line holds the previous line's fingerprint, so edits show |
+| Someone edits the chat log | On the command line, each line holds the previous line's fingerprint, so edits show. The cloud chat keeps no such chain (see Layer 4) |
 
 Users and an `approver` role exist. On the command line they are claimed, not verified.
-Sign-in is not built yet.
+On the web, people sign in (Cognito), and the service checks every token itself.
 
 ## Try it
 
@@ -112,16 +113,16 @@ and a test exist.
 
 | Risk | What it means | What this system does | Status |
 |---|---|---|---|
-| LLM01 Prompt injection | text that tricks the model into ignoring its rules | the chatbot stops on unknown words before any model call; the model's SQL is checked and run read-only; the model has no tools that act (its only "tool" is the JSON reply format) | built |
+| LLM01 Prompt injection | text that tricks the model into ignoring its rules | the chatbot stops on unknown words before any model call; the model's SQL is checked and run read-only; the model has no tools that act: on the forecast route it picks one of five read-only MCP tools and code checks the pick; in an investigation it names agents and picks cuts from closed lists, and code runs them read-only | built |
 | LLM02 Sensitive information disclosure | the model leaks private data | no personal data loaded; model sees only linked columns and its own query's rows | built |
 | LLM03 Supply chain | a poisoned library, model or dataset | pinned data with checksums; pinned lint version; dependency pinning and scanning | data built; dependency scanning designed |
-| LLM04 Data and model poisoning | bad training or retrieval data | no fine-tuning; data from a pinned, checksummed source | built (by design choice) |
+| LLM04 Data and model poisoning | bad training or retrieval data | fine-tuning data is checked by code: the question reader's labels by the product's own parsers, the section writer's targets by the number checker (`finetuning/`); data from a pinned, checksummed source | built |
 | LLM05 Improper output handling | trusting model output as code or fact | SQL guard and allow-list; every number checked; JSON validated against a schema | built |
-| LLM06 Excessive agency | the model can do too much | fixed workflow; no tools; read-only; human approves publishing; budgets | built |
+| LLM06 Excessive agency | the model can do too much | fixed workflows; only read-only tools, picked from closed lists and checked by code; an investigation's agents each have their own caps; human approves publishing; budgets | built |
 | LLM07 System prompt leakage | secrets in prompts | prompts hold no secrets or keys | built |
 | LLM08 Vector and embedding weaknesses | attacks through the search index | retrieved text treated as data, instruction-like chunks quarantined at ingestion, numbers checked against cited chunks, one embedding model per index ([chapter 13](13-rag-in-this-build.md)); a permission filter before ranking is designed for the enterprise version (row-level security on chunks) | built, except the permission filter (designed) |
 | LLM09 Misinformation | confident wrong answers | number checker; ask instead of guess; show SQL and assumptions | built |
-| LLM10 Unbounded consumption | runaway cost or denial of service | per-run budgets; fail-closed pricing; one repair, never a loop; public demo caps and rate limits | run limits built; demo caps designed |
+| LLM10 Unbounded consumption | runaway cost or denial of service | per-run budgets (`budget.py`); fail-closed pricing; one repair, never a loop; daily caps for the public page and for each person (`demo_api.py`, `session.py`); a per-minute limit (`ratelimit.py`) and API Gateway throttling; caps on each investigation and a daily count | built |
 
 ### Prompt injection, in a little more detail
 
@@ -133,8 +134,9 @@ You cannot fully prevent a model from being fooled. So the design makes being fo
 
 1. In the chatbot, words that match nothing in the warehouse stop the run, so most injected
    sentences never reach a model at all.
-2. If text does reach the model, the model can only produce a SQL string or prose. It has no
-   tools and no access.
+2. If text does reach the model, the model can only produce text: a SQL string, prose, or a
+   pick from a closed list (a forecast tool, an investigation's agents and cuts). It has no tool
+   that writes, and no access of its own.
 3. That SQL string is checked by code and run read-only, on allowed tables only.
 4. That prose is checked number by number.
 
@@ -144,18 +146,27 @@ very little.
 ### Layer 4. Everything is recorded
 
 * Reports: one audit row per publish or reject, with model, cost and spec version.
-* Chatbot: one line per question, each holding the SHA-256 fingerprint of the previous line
-  (a **hash chain**). Editing or deleting an old line breaks the chain, so tampering shows.
+* Chatbot, on the command line only (`python -m agentic_reporting.chat`, with or without
+  `--user`; on by default): one line per question in a local file, each holding the SHA-256
+  fingerprint of the previous line (a **hash chain**). Editing or deleting an old line breaks
+  the chain, so tampering shows.
+* Chatbot in the cloud: no hash chain. The public page prints one JSON log line per question
+  (`demo_api.py`); the signed-in chat sets no audit file (`web_api.py`).
+* Investigations: one run record per run in the state table (plan, tasks, findings, checks,
+  model calls and cost), kept 90 days (`investigate/record.py`).
 
 **In an enterprise.** Logs go to a central, append-only store with retention rules, alerts on
 unusual use, and access reviews.
 
 ### What is not built yet (say it first)
 
-* Login and roles (single sign-on, an approver role).
 * Row-level security per user.
-* Rate limiting and a cost kill switch for the public demo.
 * Dependency vulnerability scanning in CI.
+
+Built since this list was first written: sign-in and roles (Cognito with Google or an
+admin-made account, the `approver` group: `infra/modules/app/auth.tf`; tokens checked in the
+service: `tokens.py`; owners and roles: `identity.py`), and rate limits, daily caps and a kill
+switch for the public page (`ratelimit.py`, `demo_api.py`, `api_enabled`).
 
 </details>
 

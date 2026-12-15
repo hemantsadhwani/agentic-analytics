@@ -29,6 +29,7 @@ flowchart LR
 - `check.py` checks every number, with no model.
 - `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
 - `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
+- `investigate/` answers "why did it change?" with a planner and four agents at the same time (see "More detail").
 
 ## Try it
 
@@ -116,6 +117,66 @@ pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
                                      ▼
                                rows (printed by `python -m agentic_reporting.ask`)
 ```
+
+### "Why did it change?": the investigation route (ADR-0035)
+
+The chat has one more route, `investigate`. It starts only when two things hold: the switch
+`INVESTIGATE_ENABLED=1` is set, and the request came through one of the two AG-UI routes
+(`/api/agui`, `/api/me/agui`). Only those routes set the internal flag (`service.py`); the
+buffered routes drop it. Without both, a "why" question gets the answer it got before.
+
+```mermaid
+flowchart LR
+    Q[Question] --> G[Gate: code]
+    G --> M[Measure: code]
+    M --> P[Planner: model, typed plan]
+    P --> S[Sales analyst]
+    P --> F[Forecast check]
+    P --> D[Documents]
+    P --> R[Relationships]
+    S --> C[Checker: code]
+    F --> C
+    D --> C
+    R --> C
+    C -->|one more round, at most| P
+    C --> W[Writer: code lines + checked summary]
+    W --> A[Answer + run record]
+```
+
+In LangGraph terms (`investigate/graph.py`): `plan → work (one Send per task) → check →
+follow_up → work2 (one Send per task) → check2 → write → record`. A round with no tasks skips
+straight on. The tasks of one round run in parallel, up to 6 at once.
+
+**What is code and what is a model decision.**
+
+| Step | Code | Model |
+|---|---|---|
+| Gate (`gate.py`) | all of it: why-word, one governed metric, two periods; refuse a target question; ask about a tie | none |
+| Measure (`investigator.prepare`, `completeness.py`, `cuts.py`) | both totals, the change, each period's completeness, a like-for-like figure when a source is missing | none |
+| Plan (`planner.py`) | validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each |
+| Sales analyst (`agents.py`, `cuts.py`) | checks the picks; compiles and runs the SQL for each period; every share | which cuts and drill-downs, from a typed list |
+| Forecast check | an MCP tool call; inside or outside the band | none |
+| Documents | finds the promotions and data notes that match the dates and channel | which passages to cite (the documents route, on the chat model) |
+| Relationships | the graph route's guard; a template answer | the Cypher query (the graph route) |
+| Checker (`checker.py`) | every finding against its own rows; one retry for a failed pick | none |
+| Second round (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
+| Writer (`writer.py`) | the lines, the headline, the data-gap lines; checks the summary's numbers, cause words and names | a summary of at most 3 sentences, from the lines only |
+
+The planner, the cut picks, the second round and the summary use `PLANNER_MODEL`
+(default `deepseek.v3.2`) when the product runs on Bedrock Converse (`investigator.planner_provider`).
+
+**Where the caps live.** In the playbook, `skills/investigate-a-change/rules.yaml` (`caps:`).
+`investigate/limits.py` reads them and applies any environment override, and one `Meter` counts
+model calls, tokens and cost across every thread of a run. It refuses a model call once the
+calls, the dollars or the time are used up. A task that is late or refused is marked as not
+finished, and the answer is `partial`.
+
+**Why no checkpointer here.** A report run keeps LangGraph checkpoints because it pauses at the
+gate and waits for an approver. An investigation does not: it lasts seconds,
+inside one request, and never waits for a person. So it has no checkpointer
+(`graph.build(checkpointer=None)`). Its durable trace is the run record: one item per run in the
+state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
+kept 90 days; `investigate/record.py`).
 
 ### Modules
 
