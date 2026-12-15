@@ -44,3 +44,22 @@ for (const [name, opt, width] of [
     await answer.screenshot({ path: path.join(OUT, `${name}.png`) });
   });
 }
+
+// The Investigate page's run board (ADR-0035): idle and finished, light and dark, and a phone.
+for (const [name, scheme, width, q] of [
+  ["investigate-idle", "light", 1280, ""],
+  ["investigate-done", "light", 1280, "Why did total sales fall in December 2013?"],
+  ["investigate-done-dark", "dark", 1280, "Why did total sales fall in December 2013?"],
+  ["investigate-phone", "light", 390, "Why did total sales fall in December 2013?"],
+] as const) {
+  test(`screenshot ${name}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    await installMocks(page);
+    await page.goto("/investigate" + (q ? "?q=" + encodeURIComponent(q) : ""));
+    const board = page.getByRole("region", { name: "The run board" });
+    await expect(board).toHaveAttribute("data-phase", q ? "done" : "idle");
+    await page.waitForTimeout(400);
+    await board.screenshot({ path: path.join(OUT, `${name}.png`) });
+  });
+}

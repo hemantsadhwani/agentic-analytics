@@ -156,3 +156,46 @@
 .recharts-legend-item-text {
   fill: var(--muted-foreground);
 }
+
+/* The Investigate page's run board (screens/investigate/RunBoard.tsx). A connector to an agent at
+   work carries a moving dash; a task card rises in once; a "checked" tick pops once. Nothing
+   moves under prefers-reduced-motion: the states stay, only the motion goes. */
+.board-dash {
+  background-image: repeating-linear-gradient(to bottom, currentColor 0 4px, transparent 4px 8px);
+  background-size: 100% 8px;
+}
+.board-flow {
+  animation: board-flow 0.6s linear infinite;
+}
+.board-in {
+  animation: board-in 0.2s ease-out both;
+}
+.board-pop {
+  animation: board-pop 0.3s ease-out both;
+}
+@keyframes board-flow {
+  to {
+    background-position: 0 8px;
+  }
+}
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes board-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-flow,
+  .board-in,
+  .board-pop {
+    animation: none;
+  }
+}

@@ -36,7 +36,11 @@ export type MockOptions = {
   reportHtml?: string;
   /** "Why did ...?" questions: the full investigation run (default) or the partial one */
   investigation?: "full" | "partial";
+  /** health's `investigate` field: on with caps (default), off, or absent (an older service) */
+  investigateHealth?: "on" | "off" | "absent";
 };
+
+const INVESTIGATE_CAPS = { tasks_per_round: 6, rounds: 2, model_calls: 14, usd: 0.02, hard_stop_seconds: 75 };
 
 /** An investigation's events with every snapshot carrying the question asked. */
 function investigationFor(q: string, kind: "full" | "partial" | undefined, thread: string | null) {
@@ -75,8 +79,16 @@ export async function installMocks(page: Page, opt: MockOptions = {}): Promise<R
   }
 
   await page.route("**/config.json", (r) => json(r, { env: "dev", auth: AUTH }));
+  const inv = opt.investigateHealth ?? "on";
   await page.route("**/api/health", (r) =>
-    json(r, { ok: true, enabled: true, model: "bedrock-converse/google.gemma-3-12b-it", today: { calls: 9, call_cap: 300 }, forecast_store: { have_copy: true, checked_seconds_ago: 5 } }),
+    json(r, {
+      ok: true,
+      enabled: true,
+      model: "bedrock-converse/google.gemma-3-12b-it",
+      today: { calls: 9, call_cap: 300 },
+      forecast_store: { have_copy: true, checked_seconds_ago: 5 },
+      ...(inv === "absent" ? {} : { investigate: { enabled: inv === "on", planner_model: "deepseek.v3.2", caps: INVESTIGATE_CAPS } }),
+    }),
   );
 
   const aguiReply = (body: Record<string, unknown>, thread: string | null) => {

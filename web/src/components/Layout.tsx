@@ -90,6 +90,9 @@ export function Layout() {
             <NavLink to="/" end className={navCls}>
               Ask
             </NavLink>
+            <NavLink to="/investigate" className={navCls}>
+              Investigate
+            </NavLink>
             {a.status !== "off" ? (
               <>
                 <NavLink to="/chat" className={navCls}>

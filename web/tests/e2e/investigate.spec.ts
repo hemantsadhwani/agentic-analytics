@@ -1,79 +1,139 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { cspViolations, installMocks } from "./mock";
 
 const Q = "Why did total sales fall in December 2013?";
 
-test.describe("Investigate (public Ask page, API mocked)", () => {
-  test("one chip: the plan, the data note above the findings, each finding checked, the steps per agent", async ({ page }) => {
-    const rec = await installMocks(page);
+async function seriousOrCritical(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return r.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`);
+}
+
+test.describe("Investigate page (public, API mocked)", () => {
+  test("the nav entry shows signed out and opens the page; the Ask page has one quiet link, no chip row", async ({ page }) => {
+    await installMocks(page);
     await page.goto("/");
-    const group = page.getByRole("group", { name: "Investigate" });
-    await expect(group.getByRole("button")).toHaveCount(3);
-    await group.getByRole("button", { name: Q }).click();
+    await expect(page.getByRole("group", { name: "Investigate" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Why did it change? Multi-agent investigations" })).toHaveAttribute("href", "/investigate");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("link", { name: "Investigate", exact: true }).click();
+    await expect(page).toHaveURL(/\/investigate$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Why did it change?");
+    await expect(page.getByRole("region", { name: "The run board" })).toHaveAttribute("data-phase", "idle");
+  });
+
+  test("a deep link loads the page; a card runs the investigation: board, findings, no CSP violation", async ({ page }) => {
+    const rec = await installMocks(page);
+    await page.goto("/investigate");
+    const board = page.getByRole("region", { name: "The run board" });
+    await expect(board.getByText("The timeline of a run appears here.")).toBeVisible();
+    await expect(board.getByText("– of 14")).toBeVisible();
+    await page.getByRole("button", { name: new RegExp("^" + Q.replace(/\?/g, "\\?")) }).click();
     await expect(page.getByLabel("Your question")).toHaveValue(Q);
+
+    await expect(board).toHaveAttribute("data-phase", "done");
+    await expect(board.locator("[data-task-card]")).toHaveCount(4);
+    await expect(board.locator("[data-task-card='t4']")).toHaveAttribute("data-state", "done");
+    await expect(board.getByRole("region", { name: "Round 2 · after reading the findings" })).toBeVisible();
+    await expect(board.locator("[data-agent-column='relationships']")).toHaveAttribute("data-state", "unused");
+    await expect(board.getByText("3 tasks · planner · 1 follow-up")).toBeVisible();
+    await expect(board.getByText("9 of 14")).toBeVisible();
+    for (const n of ["Gate", "Measure", "Planner", "Checker", "Writer", "Run record"]) await expect(board.locator(`[data-node='${n}']`)).toHaveAttribute("data-state", "done");
+    await expect(board.locator("[data-bar]")).toHaveCount(4);
 
     const answer = page.getByRole("article", { name: Q });
     await expect(answer.getByText("Answered", { exact: true })).toBeVisible();
-    await expect(answer.getByText(/^Data gap: reseller data ends on 2013-11-29/)).toBeVisible();
-    const plan = answer.getByRole("region", { name: "The plan" });
-    await expect(plan.getByTestId("plan-by")).toHaveText("Plan by the planner");
-    await expect(plan.locator("[data-task]")).toHaveCount(4);
-    await expect(plan.locator("[data-task='t4']").getByText("Follow-up")).toBeVisible();
-    // the data note is drawn before the plan and the findings
-    const note = answer.getByRole("note", { name: "Data note" });
-    await expect(note).toBeVisible();
-    const noteY = (await note.boundingBox())!.y;
-    expect(noteY).toBeLessThan((await plan.boundingBox())!.y);
+    await expect(answer.getByRole("region", { name: "The plan" })).toHaveCount(0); // the board draws the plan
+    await expect(answer.getByRole("note", { name: "Data note" })).toBeVisible();
     const channel = answer.getByRole("article", { name: "Total sales by channel" });
     await expect(channel.getByText("Checked by code against its rows")).toBeVisible();
-    await channel.getByRole("button", { name: "Show table" }).click();
-    await expect(channel.getByRole("table")).toContainText("3,416,234.85");
 
-    await answer.getByText("Steps it ran").click();
-    await expect(answer.locator("[data-agent='r-1:t1']")).toContainText("Sales analyst");
-    await expect(answer.getByText("At the same time:")).toBeVisible();
+    // a done card takes you to its finding
+    await board.locator("[data-task-card='t1']").getByRole("button").click();
+    await expect(page.locator("[data-finding='t1']")).toBeFocused();
 
     expect(rec.agui).toHaveLength(1);
     expect(rec.agui[0]).toMatchObject({ forwardedProps: { progress: "1" } });
     expect(await cspViolations(page)).toEqual([]);
   });
 
-  test("a partial run says what did not finish, and that code wrote the answer", async ({ page }) => {
+  test("/investigate?q= pre-fills the box and asks once", async ({ page }) => {
+    const rec = await installMocks(page);
+    await page.goto("/investigate?q=" + encodeURIComponent(Q));
+    await expect(page.getByLabel("Your question")).toHaveValue(Q);
+    await expect(page.getByRole("region", { name: "The run board" })).toHaveAttribute("data-phase", "done");
+    expect(rec.agui).toHaveLength(1);
+  });
+
+  test("a partial run: the board says it stopped at a limit; the answer names what did not finish", async ({ page }) => {
     await installMocks(page, { investigation: "partial" });
-    await page.goto("/?q=" + encodeURIComponent(Q));
+    await page.goto("/investigate?q=" + encodeURIComponent(Q));
+    const board = page.getByRole("region", { name: "The run board" });
+    await expect(board.getByRole("note")).toHaveText("Stopped at a limit. The answer names what did not finish.");
+    await expect(board.locator("[data-task-card='t3']")).toHaveAttribute("data-state", "failed");
+    await expect(board.getByText("3 tasks · standard plan")).toBeVisible();
     const answer = page.getByRole("article", { name: Q });
-    await expect(answer.getByText("Partly done")).toBeVisible();
-    await expect(answer.getByTestId("plan-by")).toHaveText(/Standard plan/);
-    await expect(answer.locator("[data-task='t3']")).toHaveAttribute("data-status", "failed");
-    await expect(answer.getByText("Limit reached")).toBeVisible();
     await expect(answer.getByText(/Not finished, so not in the answer: Documents \(t3\)/)).toBeVisible();
     await expect(answer.getByText("Code wrote this answer from the rows; the model's wording did not pass the check.")).toBeVisible();
   });
 
-  test("at phone width nothing overflows sideways", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await installMocks(page);
-    await page.goto("/?q=" + encodeURIComponent(Q));
-    await expect(page.getByRole("region", { name: "The plan" })).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+  test("switched off in health: one plain line, cards disabled", async ({ page }) => {
+    await installMocks(page, { investigateHealth: "off" });
+    await page.goto("/investigate");
+    await expect(page.getByText("Investigations are switched off right now.")).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp("^" + Q.replace(/\?/g, "\\?")) })).toBeDisabled();
   });
 
-  for (const scheme of ["light", "dark"] as const) {
-    test(`axe, ${scheme}: an investigation answer with a finding's table open`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await installMocks(page, { investigation: "partial" });
-      await page.goto("/?q=" + encodeURIComponent(Q));
-      const channel = page.getByRole("article", { name: "Total sales by channel" });
-      await channel.getByRole("button", { name: "Show table" }).click();
-      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-      const bad = r.violations
-        .filter((v) => v.impact === "serious" || v.impact === "critical")
-        .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`);
-      expect(bad).toEqual([]);
+  test("an older service without caps: plain counts", async ({ page }) => {
+    await installMocks(page, { investigateHealth: "absent" });
+    await page.goto("/investigate?q=" + encodeURIComponent(Q));
+    const board = page.getByRole("region", { name: "The run board" });
+    await expect(board).toHaveAttribute("data-phase", "done");
+    await expect(board.locator("[data-meter='Model calls']")).toContainText("9");
+    await expect(board.getByRole("meter")).toHaveCount(0);
+  });
+
+  for (const width of [1280, 390]) {
+    test(`at ${width} px nothing overflows sideways, before and after a run`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installMocks(page);
+      await page.goto("/investigate");
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await expect(page.getByRole("region", { name: "The run board" })).toBeVisible();
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      await page.getByRole("button", { name: new RegExp("^" + Q.replace(/\?/g, "\\?")) }).click();
+      await expect(page.getByRole("region", { name: "The run board" })).toHaveAttribute("data-phase", "done");
+      await expect(page.locator("[data-bar]")).toHaveCount(4);
+      expect(await overflow()).toBeLessThanOrEqual(0);
     });
   }
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`axe, ${scheme}: the page idle, then a finished investigation with a finding's table open`, async ({ page }) => {
+      // reduced motion: axe reads colours, not a card halfway through its fade-in
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await installMocks(page, { investigation: "partial" });
+      await page.goto("/investigate");
+      await expect(page.getByRole("region", { name: "The run board" })).toBeVisible();
+      expect(await seriousOrCritical(page)).toEqual([]);
+      await page.goto("/investigate?q=" + encodeURIComponent(Q));
+      const channel = page.getByRole("article", { name: "Total sales by channel" });
+      await channel.getByRole("button", { name: "Show table" }).click();
+      expect(await seriousOrCritical(page)).toEqual([]);
+    });
+  }
+});
+
+test.describe("Investigate on the Ask page (API mocked)", () => {
+  test("a why-question asked on Ask still runs the investigation there, plan included", async ({ page }) => {
+    await installMocks(page);
+    await page.goto("/?q=" + encodeURIComponent(Q));
+    const answer = page.getByRole("article", { name: Q });
+    await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
+    await expect(answer.locator("[data-task]")).toHaveCount(4);
+  });
 });
 
 test.describe("Investigate (signed-in chat)", () => {

@@ -112,10 +112,16 @@ export function AnswerView({
   run,
   question,
   onChoice,
+  hideSteps = false,
+  omit,
 }: {
   run: Pick<RunSnapshot, "steps" | "state" | "status" | "error" | "mode"> & { agents?: SubAgent[] };
   question: string;
   onChoice?: (c: Choice) => void;
+  /** the live step list is drawn elsewhere (the Investigate page's run board) */
+  hideSteps?: boolean;
+  /** block types drawn elsewhere on the page (the Investigate page draws the plan on its board) */
+  omit?: string[];
 }) {
   const headingId = useId();
   if (run.status === "idle") return null;
@@ -125,7 +131,7 @@ export function AnswerView({
 
   return (
     <section aria-live="polite" aria-busy={run.status === "running"} className="space-y-4 text-left" aria-label="Answer">
-      {run.status === "running" || (run.steps.length > 0 && !run.state) ? (
+      {!hideSteps && (run.status === "running" || (run.steps.length > 0 && !run.state)) ? (
         <StepList steps={run.steps} agents={run.agents ?? []} running={run.status === "running"} />
       ) : null}
 
@@ -145,7 +151,7 @@ export function AnswerView({
             </div>
             <h2 id={headingId} className="text-2xl font-bold tracking-tight text-balance first-letter:uppercase">{run.state.question || question}</h2>
           </header>
-          <BlockList blocks={run.state.blocks} onChoice={onChoice} />
+          <BlockList blocks={omit?.length ? run.state.blocks.filter((b) => !omit.includes(b?.type)) : run.state.blocks} onChoice={onChoice} />
           {run.mode === "compat" ? (
             <p className="text-xs text-muted-foreground">
               Compatibility view: this service does not stream steps yet, so the answer is shown as text and rows.

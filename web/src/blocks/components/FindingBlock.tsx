@@ -25,7 +25,7 @@ export function FindingBlock({ block }: { block: Finding }) {
   const sources = block.sources ?? [];
   const quiet = block.status !== "ok";
   return (
-    <article aria-labelledby={id} className="space-y-2 rounded-xl border bg-card p-4" data-finding={block.task_id}>
+    <article aria-labelledby={id} tabIndex={-1} className="scroll-mt-24 space-y-2 rounded-xl border bg-card p-4" data-finding={block.task_id}>
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h3 id={id} className="text-base font-semibold">
           {block.title}
