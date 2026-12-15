@@ -84,6 +84,8 @@ def test_switched_off_is_off_not_a_failure(demo):
     # health says on, yet no investigation came back: that IS a failure, said plainly
     verdict, probs = smoke.investigation_problems(status, ctype, events, True)
     assert verdict == "FAIL"
+    assert probs[0].startswith("/api/health says investigations are on, but the answer came by "
+                               "route None (status 'not_understood')"), probs[0]
     assert any("no SUBAGENT_STARTED" in p for p in probs)
     assert any("no plan block" in p for p in probs) and any("findings" in p for p in probs)
 
@@ -94,6 +96,29 @@ def test_health_off_asks_nothing(monkeypatch, capsys):
     monkeypatch.setattr(smoke, "read_agui", boom)
     assert smoke.investigation_main("https://example.invalid", None, False) is False
     assert "[off] investigation" in capsys.readouterr().out
+
+
+def test_health_reports_the_switch_and_the_planner_model(demo, monkeypatch):
+    _, h = demo.health()
+    assert h["investigate"] == {"enabled": False, "planner_model": demo.sql_p.model}
+    assert smoke.investigate_switch(h) is False
+    monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
+    _, h = demo.health()
+    assert h["investigate"]["enabled"] is True and smoke.investigate_switch(h) is True
+
+
+def test_the_planner_model_on_bedrock_is_the_planner_setting(monkeypatch):
+    from agentic_reporting.investigate import investigator
+
+    class App:
+        sql_p = type("P", (), {"name": "bedrock-converse", "model": "google.gemma-3-12b-it"})()
+    monkeypatch.delenv("PLANNER_MODEL", raising=False)
+    assert investigator.health(App())["planner_model"] == "deepseek.v3.2"
+    monkeypatch.setenv("PLANNER_MODEL", "some.other-model")
+    assert investigator.health(App())["planner_model"] == "some.other-model"
+    built = App()
+    built._investigate_planner = type("P", (), {"model": "built.model"})()
+    assert investigator.health(built)["planner_model"] == "built.model"
 
 
 def test_the_health_switch_is_read_from_either_shape():

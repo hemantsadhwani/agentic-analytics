@@ -226,8 +226,13 @@ class Demo:
             b = self.budget.status()
         except Exception as e:  # noqa: BLE001  health must answer even if the counter is down
             b = {"error": type(e).__name__}
+        from agentic_reporting.investigate.investigator import health as investigate_health
+        try:
+            inv: dict[str, Any] | None = investigate_health(self)
+        except Exception as e:  # noqa: BLE001  health must answer; the smoke test reads None as "does not say"
+            inv = {"error": type(e).__name__}
         return 200, {"ok": True, "enabled": self.enabled, "model": self.label, "today": b,
-                     "reader": getattr(self.reader, "model", None)}
+                     "reader": getattr(self.reader, "model", None), "investigate": inv}
 
     def ask(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if not self.enabled:

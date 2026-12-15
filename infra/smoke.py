@@ -35,7 +35,8 @@ This adds one model call (the stream question).
     holds the plan, and a final snapshot with status ``answered``, a plan block and at least two
     findings. Investigations switched off (``INVESTIGATE_ENABLED=0``) are reported as "off", not
     as a failure: ``/api/health`` says so in ``investigate.enabled`` when the service sends that
-    field; without it, an answer that did not take the investigation route counts as off. This
+    field; without it, an answer that did not take the investigation route counts as off. When
+    health says on, an answer by any other route is a failure, named as such. This
     adds one investigation (about nine model calls, under $0.01 on DeepSeek V3.2).
 The old stream check above is unchanged: it sends no ``progress`` and expects today's stream.
 """
@@ -294,6 +295,9 @@ def investigation_problems(status: int, ctype: str, events: list[dict],
         return "off", [f"health does not say, and the answer came by route {route!r} "
                        f"(status {final.get('status')!r}): investigations look switched off"]
     out = []
+    if switch is True and route != "investigate":
+        out.append(f"/api/health says investigations are on, but the answer came by route "
+                   f"{route!r} (status {final.get('status')!r}), not 'investigate'")
     if not types or types[0] != "RUN_STARTED" or types[-1] != "RUN_FINISHED":
         out.append(f"events start {types[:1]} and end {types[-1:]} "
                    "(RUN_STARTED first and RUN_FINISHED last expected)")

@@ -33,6 +33,14 @@ def enabled() -> bool:
     return os.environ.get("INVESTIGATE_ENABLED", "").strip().lower() in ("1", "true", "yes")
 
 
+def planner_model(base: Any) -> str:
+    """The model id ``planner_provider(base)`` uses, without building a provider (for
+    ``/api/health``)."""
+    if getattr(base, "name", "") != "bedrock-converse":
+        return str(getattr(base, "model", "?"))
+    return os.environ.get("PLANNER_MODEL") or DEFAULT_PLANNER_MODEL
+
+
 def planner_provider(base: Any) -> Any:
     """The one provider for every investigation decision (planner, analyst, follow-up,
     writer): ``PLANNER_MODEL`` (default DeepSeek V3.2) on Bedrock Converse when the product
@@ -40,8 +48,16 @@ def planner_provider(base: Any) -> Any:
     if getattr(base, "name", "") != "bedrock-converse":
         return base
     from agentic_reporting.providers.router import get_provider
-    return get_provider("bedrock-converse", os.environ.get("PLANNER_MODEL")
-                        or DEFAULT_PLANNER_MODEL)
+    return get_provider("bedrock-converse", planner_model(base))
+
+
+def health(app: Any) -> dict[str, Any]:
+    """What ``/api/health`` says about investigations: the kill switch and the planner model
+    the investigator really uses (the one already built for this process, if any)."""
+    built = getattr(app, "_investigate_planner", None)
+    model = (str(getattr(built, "model", "?")) if built is not None
+             else planner_model(getattr(app, "sql_p", None)))
+    return {"enabled": enabled(), "planner_model": model}
 
 
 @dataclass
