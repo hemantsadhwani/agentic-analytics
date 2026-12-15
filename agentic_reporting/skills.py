@@ -44,7 +44,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict
@@ -65,7 +65,11 @@ class SkillError(ValueError):
 
 
 class SkillCard(BaseModel):
-    """The ``SKILL.md`` frontmatter: what the catalog shows. Nothing here reaches the model."""
+    """The ``SKILL.md`` frontmatter: what the catalog shows. Nothing here reaches the model.
+
+    ``kind``: ``report`` (the default: ``report.yaml``, SQL, prompts, a golden report) or
+    ``playbook`` (procedural know-how a code path runs, ADR-0035: ``skills/investigate-a-change``;
+    loaded by ``investigate.playbook``, never run as a report)."""
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -73,6 +77,7 @@ class SkillCard(BaseModel):
     owner: str
     schedule: str
     audience: str
+    kind: Literal["report", "playbook"] = "report"
 
 
 @dataclass
@@ -113,16 +118,31 @@ def read_card(skill_md: Path) -> SkillCard:
     raise SkillError(f"{skill_md}: the frontmatter block is not closed with '---'")
 
 
-def skill_folders(root: Path = SKILLS_ROOT) -> list[Path]:
-    """Every folder under ``root`` that is a skill. A name starting with ``_`` is not one."""
+def _all_folders(root: Path) -> list[Path]:
     if not root.is_dir():
         return []
     return sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", ".")))
 
 
+def _kind(folder: Path) -> str:
+    card = folder / "SKILL.md"
+    return read_card(card).kind if card.is_file() else "report"
+
+
+def skill_folders(root: Path = SKILLS_ROOT) -> list[Path]:
+    """Every folder under ``root`` that is a REPORT skill (what the Reports page lists and a
+    run may name). A name starting with ``_`` is not one; a playbook is not a report."""
+    return [p for p in _all_folders(Path(root)) if _kind(p) == "report"]
+
+
+def playbook_folders(root: Path = SKILLS_ROOT) -> list[Path]:
+    """Every playbook skill folder under ``root`` (``kind: playbook`` in its SKILL.md)."""
+    return [p for p in _all_folders(Path(root)) if _kind(p) == "playbook"]
+
+
 def catalog(root: Path | str = SKILLS_ROOT) -> list[SkillCard]:
     """The catalog: frontmatter only, one card per skill folder that has a ``SKILL.md``."""
-    return [read_card(d / "SKILL.md") for d in skill_folders(Path(root))
+    return [read_card(d / "SKILL.md") for d in _all_folders(Path(root))
             if (d / "SKILL.md").is_file()]
 
 

@@ -21,7 +21,13 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.skills import SkillCard, load_skill, read_card, skill_folders
+from agentic_reporting.skills import (
+    SkillCard,
+    load_skill,
+    playbook_folders,
+    read_card,
+    skill_folders,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = skill_folders(ROOT / "skills")
@@ -127,6 +133,29 @@ def test_the_lint_catches_a_misspelt_required_fact(tmp_path: Path) -> None:
     checks = checks.replace("[sales, margin_pct]", "[sales, margn_pct]").replace("[p50]", "[p5O]")
     (copy / "checks.yaml").write_text(checks, encoding="utf-8")
     assert misspelt_facts(copy) == {"headline": ["margn_pct"], "demand_outlook": ["p5O"]}
+
+
+# ------------------------------------------------------------------ playbooks (ADR-0035)
+PLAYBOOKS = playbook_folders(ROOT / "skills")
+PLAYBOOK_NEEDED = ("SKILL.md", "CHANGELOG.md", "agents.yaml", "rules.yaml")
+
+
+def test_a_playbook_is_never_listed_as_a_report() -> None:
+    assert PLAYBOOKS, "no playbook skill under skills/"
+    assert not {p.name for p in PLAYBOOKS} & {p.name for p in SKILLS}
+    assert all(not (p / "report.yaml").exists() and not (p / "golden.json").exists()
+               for p in PLAYBOOKS), "a playbook holds no report files (report_eval would run them)"
+
+
+@pytest.mark.parametrize("skill", PLAYBOOKS, ids=lambda p: p.name)
+def test_playbook_has_every_file_and_loads(skill: Path) -> None:
+    from agentic_reporting.investigate.playbook import load_from
+    missing = [f for f in PLAYBOOK_NEEDED if not (skill / f).is_file()]
+    assert not missing, f"{skill.name} is missing {missing}"
+    card = read_card(skill / "SKILL.md")
+    assert card.name == skill.name and card.kind == "playbook"
+    assert all(str(v).strip() for v in card.model_dump().values()), "an empty frontmatter key"
+    load_from(skill)                      # every file validates; unused prompts fail the load
 
 
 def test_report_eval_reads_only_report_goldens() -> None:

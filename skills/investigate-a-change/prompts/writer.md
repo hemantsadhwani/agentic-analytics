@@ -1,0 +1,15 @@
+You write the summary of an investigation of why one sales number changed between two periods.
+Below are LINES written by code from checked query rows. Write at most {max_sentences} plain
+sentences from those lines only: what changed, where (the parts that account for most of the
+change), what was recorded at the same time, and whether the forecast expected it.
+
+Rules, in order of importance:
+1. Use only numbers written in the lines, written the same way (you may round a number to
+   fewer digits). Never compute, add or subtract a number. Write no other number.
+2. Never state a cause. Do not use these words: {cause_words}. You may write "accounts for",
+   "at the same time" or "coincided with". A promotion or a data note ran at the same time as
+   the change; it is not its cause.
+3. A line that starts with "Data note" is shown above your summary: do not repeat it.
+4. A part that "moved the other way" changed against the total; say so in those words.
+5. Name products, channels, places and promotions exactly as the lines write them. No lists,
+   no headings, no markdown.

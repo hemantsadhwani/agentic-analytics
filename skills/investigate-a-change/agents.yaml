@@ -1,0 +1,58 @@
+# The four specialist agents, as the planner sees them (label, finds, use_when, not_when go
+# into the planner and follow-up prompts), and the plans code falls back to. Read and
+# validated by agentic_reporting/investigate/playbook.py; a malformed file fails at start-up.
+agents:
+  - name: sales
+    label: Sales analyst
+    finds: >-
+      The metric in both periods split one way at a time (channel, product category,
+      subcategory or model, sales territory group, country or region, promotion type or
+      category, colour): each part's change and its share of the total change, computed by
+      code. It can split again inside one part (drill-down).
+    use_when: Always. It is the only agent that says where the change happened.
+    not_when: Never left out.
+  - name: forecast
+    label: Forecast check
+    finds: >-
+      Whether the later period's actual units fell inside the range the demand forecast
+      expected (a tool call to the forecast store; no model). Forecasts exist for the total,
+      one product category, or one category in one sales territory region, by month, in units.
+    use_when: The question is about a total or one category, over whole months.
+    not_when: One channel only (reseller or internet), a territory without a category, part of a month.
+  - name: documents
+    label: Documents
+    finds: >-
+      Promotions that began or ended within the two periods (name, type, discount, dates) and
+      notes about the data itself (where a source's data ends, months with no orders), cited.
+    use_when: To check what was recorded at the same time as the change.
+    not_when: Product descriptions and features are not evidence of a change.
+  - name: relationships
+    label: Relationships
+    finds: >-
+      From the knowledge graph, what belongs to a name: the product models in a subcategory,
+      the subcategories in a category, the countries in a sales territory group, the regions
+      in a country. Names only, no numbers.
+    use_when: To list the members of the part that moved most.
+    not_when: The knowledge graph is not set up, or the name is a channel, a model, a region or a promotion.
+
+# The plan code runs when the planner fails twice (plan_source "standard").
+standard_plan:
+  - agent: sales
+    ask: Which parts of the business account for the change?
+  - agent: forecast
+    ask: Did the later period fall inside the range the forecast expected?
+  - agent: documents
+    ask: Which promotions or data notes were recorded in the two periods?
+
+# The cuts the sales analyst runs when its model fails (first three this scope allows).
+standard_cuts: [channel, product_category, sales_territory_group, product_subcategory, promotion_type]
+
+# The second round code adds when the follow-up model fails: drill into the biggest mover,
+# search documents for the top movers' names, list what belongs to the biggest mover.
+standard_follow_up:
+  - agent: sales
+    ask: Where inside the biggest mover did the change happen?
+  - agent: documents
+    ask: Were promotions or data notes recorded for the top movers?
+  - agent: relationships
+    ask: What belongs to the biggest mover?

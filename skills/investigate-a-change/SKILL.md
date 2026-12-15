@@ -1,0 +1,83 @@
+---
+name: investigate-a-change
+kind: playbook
+description: Explain why one governed metric changed between two periods. A planner splits the question into tasks for four specialist agents (sales analyst, forecast check, documents, relationships) that run at the same time; code computes and checks every number; a checked summary says what changed, where, what was recorded at the same time and whether the forecast expected it. It never states a cause.
+owner: analytics-team
+schedule: on demand, a "why did it change" question in chat (AG-UI routes only)
+audience: anyone who asks the chat assistant
+---
+
+# Investigate a change (playbook)
+
+This file is for people and for the skill catalog. **It never reaches a model.**
+This is a *playbook* skill, not a report skill: it has no `report.yaml`, no SQL and no golden
+report. The code in `agentic_reporting/investigate/` runs it (ADR-0035).
+
+## When it applies
+
+A chat question that asks why a governed metric changed, with a period:
+"Why did total sales fall in December 2013?", "What drove reseller sales in Q1 2013?".
+A code rule decides (`investigate/gate.py`), no model:
+
+- a why-phrase ("why", "what caused", "what drove", "what explains", "reason for", "how come")
+  and a governed metric;
+- not a forecast question (those keep the forecast route);
+- the investigator is switched on (`INVESTIGATE_ENABLED=1`) and the request came through a
+  streaming route.
+
+It does **not** answer, and says so with options instead:
+
+- a target or quota question (the data holds no targets);
+- an ambiguous metric ("margin": dollars or percent?);
+- no period, or a period outside the data.
+
+## The steps
+
+1. **Scope, by code.** The metric, the filters and the two periods come from the product's own
+   resolvers. The data's completeness is checked: a period that runs past one source's data
+   is not like for like, and that note leads the answer.
+2. **Plan, by a model.** The planner reads the question, the scope and the catalogue of agents
+   (`agents.yaml`) and returns up to 6 tasks, each one agent and one ask. Code validates the
+   plan, repairs once, else runs the standard plan in `agents.yaml`.
+3. **Specialists, at the same time.** Sales analyst (the model picks cuts and drill-downs from
+   a typed list; code compiles and runs the SQL), forecast check (a tool call, no model),
+   documents (promotions and data notes, cited), relationships (the knowledge graph).
+4. **Check, by code.** Every finding against its own rows: parts add up to the total, shares
+   recomputed, a forecast verdict recomputed. A failed pick gets one retry with the problem
+   quoted.
+5. **One more round, if useful.** The planner reads the finding lines (never document text)
+   and may add up to 3 tasks: drill into the biggest mover, search documents for its name,
+   list what belongs to it.
+6. **Answer.** Code writes the lines. A model writes a summary of at most 3 sentences from
+   those lines; the number checker and the cause-word rule check it; one repair; else the
+   answer is the code lines.
+
+## The files
+
+| File | Read by | What it holds |
+|---|---|---|
+| `SKILL.md` | people, the catalog | this page |
+| `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts |
+| `rules.yaml` | code only | the caps, the per-agent task limits, the forbidden cause words, the data-gap threshold |
+| `prompts/planner.md` | the planner model | how to split the question |
+| `prompts/follow_up.md` | the planner model | when to add a second round |
+| `prompts/cuts.md` | the sales analyst's model | how to pick cuts |
+| `prompts/drills.md` | the sales analyst's model | how to pick drill-downs |
+| `prompts/writer.md` | the writer model | how to write the summary |
+| `CHANGELOG.md` | people | one line per change |
+
+## Rules
+
+- No model writes SQL, a metric, a filter, a date or a number. Models pick from typed lists
+  and write words that code checks.
+- The answer never states a cause. It may say "accounts for", "at the same time",
+  "coincided with". The cause words are in `rules.yaml`; the checker reads them from there.
+- A promotion counts only when it began or ended within the two periods and overlaps one of
+  them (code, from the warehouse row's dates).
+- Never put a number rule in a prompt. A rule is code or YAML that code reads.
+
+## How to change it safely
+
+1. Change one file. Run `pytest -q tests/test_investigate_playbook.py tests/test_skill_lint.py`.
+2. Run the offline investigation tests: `pytest -q tests/test_investigate_*.py`.
+3. Add one line to `CHANGELOG.md`.

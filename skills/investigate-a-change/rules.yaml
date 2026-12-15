@@ -1,0 +1,55 @@
+# Read by code only (agentic_reporting/investigate/playbook.py); nothing here reaches a model,
+# except that the writer prompt is told which words are forbidden (filled in from cause_words).
+#
+# Caps: the starting values set by the R1.0 spike (15 Dec 2026: one investigation about
+# 10 to 15 s and $0.005). Each one can be overridden by an environment variable
+# (agentic_reporting/investigate/limits.py names them).
+caps:
+  tasks_per_round: 6
+  rounds: 2
+  model_calls: 14
+  usd: 0.02
+  task_seconds: 15
+  writer_start_seconds: 60
+  hard_stop_seconds: 75
+  daily_investigations: 60
+  follow_up_tasks: 3
+  cuts_per_task: 3
+  drills_per_task: 2
+  summary_sentences: 3
+
+# The most tasks of one agent in one round (the planner may not ask the forecast twice).
+per_agent:
+  sales: 2
+  forecast: 1
+  documents: 1
+  relationships: 1
+
+# The answer never states a cause. Each entry is a word or phrase, matched as whole words in
+# any case. Modelled on forecast_chat.hedge_problems.
+cause_words:
+  - because
+  - caused
+  - causes
+  - cause
+  - due to
+  - led to
+  - leads to
+  - driven by
+  - drove
+  - thanks to
+  - as a result of
+  - resulted in
+  - owing to
+
+# What the answer may say instead (told to the writer; not enforced).
+link_words:
+  - accounts for
+  - at the same time
+  - coincided with
+
+# A source missing from at least this share of a period's days is a data gap that leads the
+# answer, with the like-for-like figure. Less than this (November 2013: reseller data stops
+# one day before the month ends) is said in one line, and the full comparison stays the headline.
+data_gap:
+  material_share: 0.10
