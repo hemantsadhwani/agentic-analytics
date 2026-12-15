@@ -466,8 +466,15 @@ def documents(run: Run, task: Task) -> Result:
                         queries=[q], note=note)
         return Result(task.id, "done", found=[Found(wire=w)], record=rec)
     ln = Lines(run.scope)
+    lines = [doc_line(c, promos, ln) for c in keep]
+    rest = len({c.id for c in cands} - {c.id for c in keep})     # eligible, not cited: by code
+    if rest:
+        lines.append(f"{rest} more promotion{'s' if rest != 1 else ''} or data "
+                     f"note{'s' if rest != 1 else ''} in these periods "
+                     f"{'was' if rest == 1 else 'were'} not cited.")
+    rec["not_cited"] = rest
     w = WireFinding(task_id=task.id, agent="documents", title=title, status="ok",
-                    lines=[doc_line(c, promos, ln) for c in keep],
+                    lines=lines,
                     sources=[WireSource(id=c.id, title=c.title) for c in keep],
                     queries=[q], note=note)
     rows = [promos[c.entities["DimPromotion.EnglishPromotionName"]] for c in keep

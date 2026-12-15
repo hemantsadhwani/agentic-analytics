@@ -137,7 +137,9 @@ def test_documents_cite_what_the_model_cites_among_the_eligible() -> None:
     res = agents.execute(run, t)
     f = res.found[0]
     assert f.wire.status == "ok" and [s.id for s in f.wire.sources] == [RESELLER_NOTE]
-    assert f.wire.lines == [f"Data note: Reseller data ends on 29 November 2013 [{RESELLER_NOTE}]."]
+    assert f.wire.lines == [f"Data note: Reseller data ends on 29 November 2013 [{RESELLER_NOTE}].",
+                            "8 more promotions or data notes in these periods were not cited."]
+    assert res.record["not_cited"] == 8 == len(res.record["eligible"]) - 1    # counted by code
     given = docs_p.calls("RagAnswer")[0]["messages"][0]["content"]
     assert "Mountain-500 Silver Clearance Sale" in given            # ended inside December
     assert "No Discount" not in given and "Touring" not in given   # never / outside the periods
