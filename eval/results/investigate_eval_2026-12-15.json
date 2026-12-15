@@ -9,7 +9,7 @@
  "env": "bedrock-converse: decisions deepseek.v3.2; documents and SQL google.gemma-3-12b-it; embedder titan",
  "planner_model": "deepseek.v3.2",
  "forecast_store": {
-  "path": "C:/Users/Hemant/AppData/Local/Temp/claude/s/785302470781/scratchpad/spike_r10/store_prod/forecast_store.sqlite",
+  "path": "(a local copy of the production forecast store)/forecast_store.sqlite",
   "sha256": "62450f5bf5575d828dd3be23826ea3ae6acabea57682af167a6626c8578a99ed"
  },
  "graph": "Neptune Analytics g-6rf99icqi5 (read-only queries), Cypher by google.gemma-3-12b-it, fallback deepseek.v3.2; every arm",
