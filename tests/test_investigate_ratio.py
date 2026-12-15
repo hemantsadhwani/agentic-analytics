@@ -64,3 +64,17 @@ def test_a_distinct_count_that_does_not_add_up_writes_no_member_line() -> None:
     assert f.wire.lines == [] and f.cut.members == []
     ln, _ = writer.build_lines(run, found)
     assert not any(x.startswith("By ") for x in ln.lines)
+
+
+def test_a_percent_summary_may_not_say_a_part_accounts_for_the_change() -> None:
+    """The real i12 summary (15 Dec 2026) passed the number check and said "Clothing accounts
+    for -5.2 points": a percent's change has no parts that account for it."""
+    run = make_run(I12, RoleFake())
+    bad = ("Gross margin fell from 8.1% to 4.4%, a change of -3.7 points. Clothing accounts for "
+           "-5.2 points and Bikes accounts for -4.7 points.")
+    got = checker.ratio_problems(bad)
+    assert len(got) == 2 and got[0].startswith("'accounts for': the metric is a percent")
+    ok = ("Gross margin fell from 8.1% to 4.4%, a change of -3.7 points. Clothing changed by "
+          "-5.2 points and Bikes by -4.7 points, while Accessories rose by 19.5 points.")
+    assert checker.ratio_problems(ok) == []
+    assert run.scope.additive is False

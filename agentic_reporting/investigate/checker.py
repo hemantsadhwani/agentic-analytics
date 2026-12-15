@@ -230,6 +230,19 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
     return problems
 
 
+RATIO_SUM_RE = re.compile(r"(?i)\b(?:account(?:s|ed|ing)?\s+for|share\s+of|"
+                          r"of\s+the\s+(?:whole\s+|total\s+)?(?:rise|fall|change|drop|"
+                          r"decline|increase|decrease))\b")
+
+
+def ratio_problems(text: str) -> list[str]:
+    """A percent metric: a part's change in points is not a part of the total change, so the
+    text may not say a part "accounts for" it or give a share of it (case i12)."""
+    return [f"'{' '.join(m.group(0).split())}': the metric is a percent, so no part accounts "
+            "for a share of its change; give each part's change in points next to its name"
+            for m in RATIO_SUM_RE.finditer(text)]
+
+
 def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
                run: Run, *, max_sentences: int | None = None, lines: Any = None
                ) -> tuple[CheckResult, list[str]]:
@@ -240,6 +253,8 @@ def check_text(text: str, facts: dict[str, float], years: list[int], names: list
     problems += cause_problems(text, run.pb.rules.cause_words)
     if lines is not None:
         problems += attribution_problems(text, lines, years, names)
+    if not run.scope.additive:
+        problems += ratio_problems(text)
     if max_sentences is not None and sentences(text) > max_sentences:
         problems.append(f"{sentences(text)} sentences: at most {max_sentences}")
     return chk, problems
