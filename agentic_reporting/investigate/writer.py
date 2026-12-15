@@ -1,0 +1,256 @@
+"""The answer: lines written by code, and a short summary a model writes from them, checked.
+
+1. **Code writes the lines** from checked findings only: the data gap first when a period is
+   missing a source for a material share of its days (with the like-for-like figure), the
+   headline (from, to, change, percent), a short note when the gap is minor (November 2013:
+   reseller data stops one day before the month ends; the full comparison stays the
+   headline), the top movers of each cut with their share of the change ("moved the other
+   way" for a part that went against the total), what the forecast expected, what was
+   recorded at the same time (with its source), and what could not be checked or did not
+   finish. Every number in a line is a fact (``lines.Lines``).
+2. **A model writes a summary** of at most 3 sentences from those lines only. It is checked:
+   every number against the lines' facts (``check.check_section``), the cause words, the
+   length. One repair with the problems quoted. Then the answer is the code lines alone
+   (``answer_mode="code"``).
+3. **The completeness verdict is always code's**: the data-gap lines lead the text, before
+   the summary, whatever the model wrote.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from agentic_reporting import progress
+from agentic_reporting.investigate.checker import check_text, summary_of
+from agentic_reporting.investigate.limits import CapReached, bounded
+from agentic_reporting.investigate.lines import Lines, direction, nice, plain_label
+from agentic_reporting.investigate.run import Run
+from agentic_reporting.investigate.tasks import Found
+
+SUMMARY_TOKENS = 500
+MOVERS_PER_CUT = 3
+DOCS_SHOWN = 4
+
+
+class Summary(BaseModel):
+    text: str = Field(description="the summary: at most three plain sentences")
+
+
+@dataclass
+class Written:
+    text: str
+    answer_mode: str                      # "model" | "code"
+    lines: list[str]
+    lead: list[str]
+    facts: dict[str, float]
+    check: dict[str, Any]
+    record: dict[str, Any] = field(default_factory=dict)
+
+
+def _gap_lines(run: Run, ln: Lines) -> tuple[list[str], list[str]]:
+    """(lead lines for material gaps, note lines for minor gaps)."""
+    lead, minor = [], []
+    pp = run.periods
+    for i, g in enumerate(run.gaps):
+        period = nice(pp.a if g.period == "a" else pp.b)
+        where = (f"ends on {g.last}" if g.last else f"starts on {g.first}")
+        missing = ln.value(f"gap{i}.missing", g.missing_days)
+        days = ln.value(f"gap{i}.days", g.period_days)
+        src = f"{g.source.lower()} data" if g.source else "the data"
+        if g.share >= run.pb.rules.data_gap.material_share:
+            lead.append(f"Data gap: {src} {where}, so {period} has no {src} for {missing} of "
+                        f"its {days} days; the periods are not like for like.")
+        else:
+            minor.append(f"Note: {src} {where}, so {period} lacks {missing} of its {days} days "
+                         f"of {src}; the comparison is kept as it is.")
+    if lead:
+        c = run.like
+        if c is not None and c.status == "ok" and run.completeness.complete_filter is not None:
+            f = run.completeness.complete_filter
+            lead.append(f"Like for like ({', '.join(f.values)} only, the sources complete in "
+                        f"both periods): {ln.value('like.a', c.total_a)} in {nice(pp.a)} to "
+                        f"{ln.value('like.b', c.total_b)} in {nice(pp.b)}, change "
+                        f"{ln.value('like.change', c.change, signed=True)}"
+                        + (f" ({ln.pct('like.pct', c.change_pct)})." if c.change_pct is not None
+                           else "."))
+        else:
+            lead.append("There is no like-for-like comparison: no source is complete in both "
+                        "periods.")
+    return lead, minor
+
+
+def headline(run: Run, ln: Lines) -> str:
+    t, pp = run.total, run.periods
+    verb = ("rose" if (t.change or 0) > 0 else "fell" if (t.change or 0) < 0
+            else "did not change")
+    return (f"{plain_label(run.scope.metric_label)} {verb} from {ln.value('total.a', t.total_a)} "
+            f"in {nice(pp.a)} to {ln.value('total.b', t.total_b)} in {nice(pp.b)}: change "
+            f"{ln.value('total.change', t.change, signed=True)}"
+            + (f" ({ln.pct('total.pct', t.change_pct)})." if t.change_pct is not None else "."))
+
+
+def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
+    c = f.cut
+    if c is None or not c.members:
+        return None
+    key = f"cut{n}"
+    parts = []
+    for i, m in enumerate(c.members[:MOVERS_PER_CUT]):
+        if m.change is None:
+            continue
+        ln.name(m.label)
+        p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True)}"
+        if m.share is not None and m.change:
+            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False)} of the "
+                  f"{direction(c.change)})" if m.share > 0 else " (moved the other way)")
+        parts.append(p)
+    if not parts:
+        return None
+    where = f"By {c.dimension_label}"
+    if c.within is not None:
+        ln.name(c.within.member)
+        where += (f" inside {c.within.member} (change "
+                  f"{ln.value(f'{key}.within', c.change, signed=True)})")
+    return f"{where}: " + "; ".join(parts) + "."
+
+
+def forecast_line(f: Found, ln: Lines) -> str | None:
+    ev = f.evidence
+    if ev is None:
+        return None
+    if ev.status in ("inside", "outside"):
+        bits = [f"{r.period}: forecast {ln.value('fc.p50', r.p50)} (p50), actual "
+                f"{ln.value('fc.actual', r.actual)}" for r in ev.rows if r.actual is not None]
+        return (f"Forecast check ({ev.series} units): " + "; ".join(bits)
+                + f", {ev.status} the 80% band the forecast expected.")
+    if ev.status == "not_comparable":
+        return (f"Forecast check ({ev.series} units): the actual cannot be compared with the "
+                "forecast, as a source's data stops inside the period.")
+    return None
+
+
+def documents_line(run: Run, found: list[Found], ln: Lines, movers: list[str]) -> str | None:
+    items: list[tuple[int, str]] = []
+    first_words = [m.split()[0].lower() for m in movers if m.split()]
+    for f in found:
+        for r in f.rows:
+            ln.name(r["name"])
+            rank = 0 if any(r["name"].lower().startswith(w) for w in first_words) else 1
+            items.append((rank, f"{r['name']} ({r['type']}, for {r['category']}, ran "
+                                f"{r['start']} to {r['end']})"))
+        for s in f.wire.sources:
+            if s.id.startswith("data_note:"):
+                items.append((2, f"the data note \"{s.title.split(', ', 1)[-1]}\""))
+    if not items:
+        return None
+    shown = [t for _, t in sorted(dict.fromkeys(items), key=lambda x: x[0])][:DOCS_SHOWN]
+    return "Recorded at the same time: " + "; ".join(shown) + "."
+
+
+def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
+    """All lines (lead first) and the lead lines alone."""
+    ln = Lines(run.scope)
+    ln.name(*(v for f in run.scope.filters for v in f.values))
+    lead, minor = _gap_lines(run, ln)
+    for x in lead:
+        ln.add(x)
+    ln.add(headline(run, ln))
+    for x in minor:
+        ln.add(x)
+    sales = [f for f in found if f.wire.agent == "sales" and f.wire.status == "ok"
+             and f.wire.checked]
+    sales.sort(key=lambda f: (f.cut.within is not None if f.cut else True))
+    for n, f in enumerate(sales):
+        if (line := mover_line(run, f, ln, n)) is not None:
+            ln.add(line)
+    for f in found:
+        if f.wire.agent == "forecast" and f.wire.checked is not False:
+            if (line := forecast_line(f, ln)) is not None:
+                ln.add(line)
+    from agentic_reporting.investigate.planner import movers as top_movers
+    names = [m[0] for m in top_movers(run, found)]
+    docs = [f for f in found if f.wire.agent == "documents" and f.wire.status == "ok"
+            and f.wire.checked is not False]
+    if (line := documents_line(run, docs, ln, names)) is not None:
+        ln.add(line)
+    for f in found:
+        if f.wire.agent == "relationships" and f.wire.status == "ok":
+            ln.name(*(r["name"] for r in f.rows))
+            ln.add(f.wire.lines[0] if f.wire.lines else "")
+    bad = [f for f in found if f.wire.status in ("unchecked", "failed")]
+    if bad:
+        ln.add("Could not be checked: " + "; ".join(sorted({f.wire.title for f in bad})) + ".")
+    if run.board.unfinished:
+        ln.add("Did not finish: " + "; ".join(run.board.unfinished) + ".")
+    ln.lines = [x for x in ln.lines if x]
+    return ln, lead
+
+
+def _years(run: Run, ln: Lines) -> list[int]:
+    ys = {int(d[:4]) for d in (run.periods.a.start, run.periods.a.end, run.periods.b.start,
+                               run.periods.b.end)}
+    ys |= {int(y) for line in ln.lines for y in re.findall(r"\b(20\d\d)\b", line)}
+    return sorted(ys)
+
+
+def write(run: Run, found: list[Found]) -> Written:
+    ln, lead = build_lines(run, found)
+    years, names = _years(run, ln), sorted(ln.names)
+    caps = run.caps
+    rec: dict[str, Any] = {"attempts": []}
+    summary, problems, chk = None, [], None
+    if run.meter.remaining() <= 0:
+        run.board.unfinished_add("the summary (the time limit passed)")
+    else:
+        system = run.pb.prompt("writer", max_sentences=caps.summary_sentences,
+                               cause_words=", ".join(f'"{w}"' for w in run.pb.rules.cause_words))
+        user = "\n".join([f"QUESTION: {run.question}", "LINES:", *[f"- {x}" for x in ln.lines],
+                          "", "Return the summary as JSON only."])
+        previous = None
+        for attempt in range(2):
+            content = user if not attempt else (
+                user + "\n\nREPAIR: your previous summary was rejected: " + json.dumps(problems)
+                + f"\nPrevious summary: {previous}\nWrite it again, fixing every problem.")
+
+            def call(content: str = content) -> Any:
+                with progress.stage("write_answer"):
+                    return run.planner.complete(system=system, max_tokens=SUMMARY_TOKENS,
+                                                schema=Summary,
+                                                messages=[{"role": "user", "content": content}])
+            resp, err, late = bounded(call, run.meter.remaining(), "investigate-writer")
+            if late or isinstance(err, CapReached):
+                why = "the time limit passed" if late or err.kind == "deadline" else str(err)
+                run.board.unfinished_add(f"the summary ({why})")
+                rec["attempts"].append({"error": why})
+                break
+            if err is not None or resp is None or not isinstance(resp.parsed, Summary):
+                rec["attempts"].append({"error": f"{type(err).__name__}: {str(err)[:200]}"
+                                        if err else "no summary returned"})
+                break
+            text = " ".join(resp.parsed.text.split())
+            with progress.stage("check"):
+                chk, problems = check_text(text, ln.facts, years, names, run,
+                                           max_sentences=caps.summary_sentences)
+            rec["attempts"].append({"text": text, "problems": problems})
+            if not problems:
+                from agentic_reporting.chat import with_separators
+                fixed = with_separators(text, years, names)
+                if fixed != text and check_text(fixed, ln.facts, years, names, run)[1]:
+                    fixed = text
+                summary = fixed
+                break
+            previous = text
+    if summary is not None:
+        text, mode = " ".join([*lead, summary]), "model"
+    else:
+        head = headline(run, Lines(run.scope))
+        first = next((x for x in ln.lines if x.startswith("By ")), None)
+        text, mode = " ".join([*lead, head, *([first] if first else [])]), "code"
+    chk, final_problems = check_text(text, ln.facts, years, names, run)
+    return Written(text=text, answer_mode=mode, lines=ln.lines, lead=lead, facts=ln.facts,
+                   check=summary_of(chk, final_problems), record=rec)

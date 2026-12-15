@@ -1,0 +1,392 @@
+"""The planner: which agents to ask, and what (round 1); what to look at next (round 2).
+
+    tasks = plan(run)               # round 1: up to 6 tasks
+    more = follow_up(run, found)    # round 2: up to 3 tasks, after round 1 is checked
+
+**The model** (``PLANNER_MODEL``, default DeepSeek V3.2; chosen by the R1.0 spike: 73% of plans
+fully right against Gemma's 17%) returns a typed ``Plan`` by forced tool use. It writes only an
+agent name and a plain ask per task, and one line of reasoning. It never writes a metric, a
+filter, a date or a number: code copies the scope into every task.
+
+**Code validates the plan.** Problems a model made (an ask with a number, an empty or very
+long ask, the same task twice) get ONE repair with the problems quoted; then the standard plan
+in the playbook runs (``plan_source="standard"``). Things a model cannot know are fixed in code
+with a note, not repaired: a sales task always exists (code adds it); the forecast task is
+dropped when the store holds no matching series or the periods are not whole months; the
+relationships task is dropped when no knowledge graph is set up or no name can be looked up;
+extra tasks of one agent are dropped (``rules.yaml`` ``per_agent``).
+
+**Round 2** reads the code-written lines of the checked round-1 findings. Document text never
+crosses into a prompt: for a documents finding only its sources' titles and ids do. The model
+names a mover from an enum of the top movers; code turns that into a drill-down
+(``Within``), a document search on the mover's name, or a relationships question. If the model
+fails, a code rule (the playbook's ``standard_follow_up``) drills into the biggest mover and
+searches the documents for the top movers' names.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from agentic_reporting import progress
+from agentic_reporting.investigate.limits import CapReached
+from agentic_reporting.investigate.lines import nice
+from agentic_reporting.investigate.plan import Within
+from agentic_reporting.investigate.run import Run
+from agentic_reporting.investigate.tasks import (
+    Found,
+    Plan,
+    PlannedTask,
+    Task,
+    follow_up_model,
+)
+from agentic_reporting.schema_graph import DEFAULT_METRICS
+
+MAX_ASK = 160
+PLAN_TOKENS = 700
+FOLLOW_TOKENS = 600
+# Relationships questions code can write: the cut of a name -> what belongs to it.
+RELATIONS = {
+    "product_category": "Which product subcategories are in the {m} category?",
+    "product_subcategory": "Which product models are in the {m} subcategory?",
+    "sales_territory_group": "Which sales territory countries are in the {m} territory group?",
+    "sales_territory_country": "Which sales territory regions are in {m}?",
+}
+_DIGITS_RE = re.compile(r"\d[\d,.]*")
+
+
+# --- shared ------------------------------------------------------------------------------------
+
+def scope_lines(run: Run) -> list[str]:
+    s, pp = run.scope, run.periods
+    out = [f"metric: {s.metric_label}"]
+    out += [f"filter: {f.label} = {', '.join(f.values)}" for f in s.filters]
+    out += [f"period A (earlier): {nice(pp.a)}", f"period B (later): {nice(pp.b)}"]
+    if run.named_cuts:
+        out.append("the question names the split: " + ", ".join(run.named_cuts))
+    return out
+
+
+def _years(run: Run) -> set[str]:
+    return {d[:4] for d in (run.periods.a.start, run.periods.a.end, run.periods.b.start,
+                            run.periods.b.end)}
+
+
+def ask_problems(ask: str, run: Run, names: set[str] | None = None) -> list[str]:
+    """An ask is plain words: not empty, not long, and no number (a year of the periods and
+    a digit inside a name from the data are allowed)."""
+    a = ask.strip()
+    if not a:
+        return ["an ask is empty"]
+    out = [f"the ask {a[:60]!r} is longer than {MAX_ASK} characters"] if len(a) > MAX_ASK else []
+    masked = a
+    for n in sorted(names or set(), key=len, reverse=True):
+        masked = re.sub(re.escape(n), " ", masked, flags=re.I)
+    bad = [m.group(0) for m in _DIGITS_RE.finditer(masked)
+           if m.group(0).rstrip(".,") not in _years(run) and not re.fullmatch(r"q?[1-4]", m.group(0))]
+    if bad:
+        out.append(f"the ask {a[:60]!r} holds numbers {bad}: asks are plain words, code adds "
+                   "every number")
+    return out
+
+
+def availability(run: Run, round_: int = 1) -> dict[str, str]:
+    """Per agent: "available" or "not available: <why>". Code decides, from the scope."""
+    from agentic_reporting.investigate.forecast_evidence import months_of, series_for
+    out = {"sales": "available"}
+    table = _table(run)
+    if run.forecasts is None:
+        out["forecast"] = "not available: no forecast store is set up here"
+    elif round_ > 1:
+        out["forecast"] = "not available: the forecast check runs in round 1 only"
+    else:
+        args, _, why = series_for(run.scope, table)
+        if args is None:
+            out["forecast"] = f"not available: {why}"
+        elif months_of(run.periods.b) is None:
+            out["forecast"] = "not available: the later period is not whole calendar months"
+        else:
+            out["forecast"] = "available"
+    out["documents"] = "available" if run.docs is not None else \
+        "not available: no documents are set up here"
+    if run.graph is None:
+        out["relationships"] = "not available: no knowledge graph is set up here"
+    elif round_ == 1 and not _relation_target(run):
+        out["relationships"] = ("not available in round 1: the question names nothing to look "
+                                "up; it can run in round 2 on the biggest mover")
+    else:
+        out["relationships"] = "available"
+    return out
+
+
+def _table(run: Run) -> str:
+    from agentic_reporting.chat import knowledge
+    g, _ = knowledge(run.db)
+    return g.nodes[f"metric:{run.scope.metric}"]["table"]
+
+
+def _relation_target(run: Run) -> tuple[str, str] | None:
+    """(name, cut) of a filter in the scope that the knowledge graph can expand."""
+    from agentic_reporting.investigate.dims import catalogue
+    by_col = {d.column: d.name for d in catalogue()}
+    for f in run.scope.filters:
+        cut = by_col.get(f.column)
+        if cut in RELATIONS and len(f.values) == 1:
+            return f.values[0], cut
+    return None
+
+
+def _call(run: Run, system: str, user: str, schema: type[BaseModel], tokens: int,
+          problems: list[str] | None, previous: str | None) -> BaseModel:
+    """One forced-tool-use call through the metered planner; raises on any failure."""
+    content = user
+    if problems:
+        content += ("\n\nREPAIR: your previous answer was rejected: " + json.dumps(problems)
+                    + f"\nPrevious answer: {previous or ''}\nAnswer again, fixing every problem.")
+    resp = run.planner.complete(system=system, messages=[{"role": "user", "content": content}],
+                                max_tokens=tokens, schema=schema)
+    parsed = resp.parsed
+    if not isinstance(parsed, BaseModel):
+        parsed = schema.model_validate_json(resp.text)
+    return parsed
+
+
+def ask_model(run: Run, system: str, user: str, schema: type[BaseModel], tokens: int,
+              validate: Any, extra_problems: list[str] | None = None
+              ) -> tuple[Any, str, list[str], dict[str, Any]]:
+    """The model, then ``validate(parsed) -> (value, problems)``, ONE repair with the problems
+    quoted. Returns ``(value or None, source, problems, record)``; source is ``model``,
+    ``repaired`` or ``failed``. A cap stops at once (``failed``, the cap in the record)."""
+    rec: dict[str, Any] = {"attempts": []}
+    problems = list(extra_problems or []) or None
+    previous: str | None = None
+    for attempt in range(2):
+        try:
+            parsed = _call(run, system, user, schema, tokens, problems if attempt else None,
+                           previous)
+        except CapReached as e:
+            rec["cap"] = e.kind
+            rec["attempts"].append({"error": f"cap: {e}"})
+            return None, "failed", [str(e)], rec
+        except (ValidationError, ValueError) as e:
+            problems = [f"the reply did not fit the schema: {str(e)[:300]}"]
+            previous = None
+            rec["attempts"].append({"error": problems[0]})
+            continue
+        except Exception as e:  # noqa: BLE001  any model failure falls back to code
+            rec["attempts"].append({"error": f"{type(e).__name__}: {str(e)[:200]}"})
+            return None, "failed", [f"{type(e).__name__}: {str(e)[:200]}"], rec
+        value, problems = validate(parsed)
+        rec["attempts"].append({"reply": parsed.model_dump(), "problems": problems})
+        if not problems:
+            return value, "repaired" if attempt else "model", [], rec
+        previous = parsed.model_dump_json()
+    return None, "failed", problems or [], rec
+
+
+# --- round 1 -------------------------------------------------------------------------------------
+
+def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str]
+              ) -> tuple[list[Task], list[str]]:
+    """Code's part: per-agent limits, availability, the sales task, the relationships target."""
+    notes: list[str] = []
+    per = run.pb.rules.per_agent
+    count: dict[str, int] = {}
+    out: list[Task] = []
+    for p in planned:
+        count[p.agent] = count.get(p.agent, 0) + 1
+        if count[p.agent] > per.get(p.agent, 1):
+            notes.append(f"dropped a {p.agent} task: at most {per.get(p.agent, 1)} a round")
+            continue
+        t = Task(id=run.new_id(), agent=p.agent, ask=p.ask.strip(), round=1)
+        if avail.get(p.agent, "").startswith("not available"):
+            t.status, t.note = "skipped", avail[p.agent].replace("not available: ", "")
+        elif p.agent == "relationships":
+            target = _relation_target(run)
+            if target:
+                t.mover, t.mover_cut = target
+        out.append(t)
+    if not any(t.agent == "sales" and t.status != "skipped" for t in out):
+        std = next(s for s in run.pb.agents.standard_plan if s.agent == "sales")
+        out.insert(0, Task(id=run.new_id(), agent="sales", ask=std.ask, round=1))
+        notes.append("added a sales task: one always runs")
+    live = [t for t in out if t.status != "skipped"]
+    cap = run.caps.tasks_per_round
+    for t in live[cap:]:
+        t.status, t.note = "skipped", f"more than {cap} tasks in a round"
+    return out, notes
+
+
+def standard_plan(run: Run, avail: dict[str, str]) -> tuple[list[Task], list[str]]:
+    planned = [PlannedTask(agent=s.agent, ask=s.ask) for s in run.pb.agents.standard_plan]
+    return _to_tasks(run, planned, avail)
+
+
+def plan(run: Run) -> tuple[list[Task], str, list[str]]:
+    """Round 1: ``(tasks, plan_source, notes)``."""
+    avail = availability(run, 1)
+    system = run.pb.prompt("planner", catalogue=run.pb.catalogue())
+    user = "\n".join([f"QUESTION: {run.question}", "SCOPE (resolved by code):",
+                      *[f"- {x}" for x in scope_lines(run)], "AVAILABLE:",
+                      *[f"- {a}: {v}" for a, v in avail.items()],
+                      "", "Return the plan as JSON only."])
+    names = {v for f in run.scope.filters for v in f.values}
+
+    def validate(p: Plan) -> tuple[list[PlannedTask], list[str]]:
+        problems: list[str] = []
+        seen = set()
+        for t in p.tasks:
+            problems += ask_problems(t.ask, run, names)
+            key = (t.agent, " ".join(t.ask.lower().split()))
+            if key in seen:
+                problems.append(f"the task {t.agent}: {t.ask[:60]!r} is listed twice")
+            seen.add(key)
+        if len(p.tasks) > run.caps.tasks_per_round:
+            problems.append(f"{len(p.tasks)} tasks: at most {run.caps.tasks_per_round}")
+        return p.tasks, problems
+
+    with progress.stage("plan"):
+        planned, source, problems, rec = ask_model(run, system, user, Plan, PLAN_TOKENS,
+                                                   validate)
+    run.record["planner"] = {**rec, "source": source, "problems": problems}
+    if planned is None:
+        tasks, notes = standard_plan(run, avail)
+        reason = ("the model-call limit was reached" if rec.get("cap") else
+                  "the planner's plan failed twice" if problems else "the planner failed")
+        return tasks, "standard", [f"standard plan: {reason}", *notes]
+    tasks, notes = _to_tasks(run, planned, avail)
+    run.record["planner"]["reasoning"] = rec["attempts"][-1]["reply"].get("reasoning")
+    return tasks, "planner", notes
+
+
+# --- round 2 -------------------------------------------------------------------------------------
+
+def movers(run: Run, found: list[Found]) -> list[tuple[str, str, float]]:
+    """(label, cut, share) of the top two members of each checked sales cut that moved with
+    the total, biggest share first, one entry per name."""
+    from agentic_reporting.investigate.cuts import NO_LABEL
+    out: dict[str, tuple[str, str, float]] = {}
+    for f in found:
+        c = f.cut
+        if f.wire.agent != "sales" or c is None or f.wire.status != "ok" or not f.wire.checked:
+            continue
+        if c.dimension is None or c.within is not None:
+            continue
+        ranked = sorted((m for m in c.members if m.share and m.share > 0 and m.label != NO_LABEL),
+                        key=lambda m: -(m.share or 0))[:2]
+        for m in ranked:
+            if m.label not in out or out[m.label][2] < (m.share or 0):
+                out[m.label] = (m.label, c.dimension, m.share or 0.0)
+    return sorted(out.values(), key=lambda x: -x[2])
+
+
+def _drill_cuts(run: Run, cut: str, member: str) -> list[str]:
+    from agentic_reporting.investigate.cuts import _within_filter
+    from agentic_reporting.investigate.dims import allowed
+    try:
+        f = _within_filter(Within(dimension=cut, member=member), run.scope, run.db,
+                           DEFAULT_METRICS)
+    except Exception:  # noqa: BLE001  a cut that cannot be used here offers no drill
+        return []
+    return allowed(run.scope.model_copy(update={"filters": [*run.scope.filters, f]}), run.db)
+
+
+def finding_digest(found: list[Found]) -> list[str]:
+    """What round 2 may read: code-written lines; for documents only the sources' titles and
+    ids (their text never crosses into a prompt)."""
+    out = []
+    for f in found:
+        w = f.wire
+        if w.agent == "documents":
+            src = "; ".join(f"[{s.id}] {s.title}" for s in w.sources) or "nothing found"
+            out.append(f"{w.title} ({w.status}): {src}")
+        else:
+            out.append(f"{w.title} ({w.status}" + (", checked" if w.checked else "") + ")")
+            out += [f"  {line}" for line in w.lines[:6]]
+    return out
+
+
+def _round2_task(run: Run, agent: str, ask: str, mover: tuple[str, str, float],
+                 avail: dict[str, str]) -> tuple[Task | None, str]:
+    label, cut, _ = mover
+    if avail.get(agent, "").startswith("not available"):
+        return None, f"{agent} is {avail[agent]}"
+    t = Task(id="", agent=agent, ask=ask.strip(), round=2, mover=label, mover_cut=cut)
+    if agent == "sales":
+        if not _drill_cuts(run, cut, label):
+            return None, f"no cut can split {label} further"
+        t.within = Within(dimension=cut, member=label)
+    elif agent == "documents":
+        t.terms = [label]
+    elif agent == "relationships" and cut not in RELATIONS:
+        return None, f"the knowledge graph lists no members of a {cut.replace('_', ' ')}"
+    return t, ""
+
+
+def standard_follow_up(run: Run, top: list[tuple[str, str, float]], avail: dict[str, str]
+                       ) -> list[Task]:
+    out = []
+    for s in run.pb.agents.standard_follow_up:
+        if s.agent == "documents":
+            t, _ = _round2_task(run, "documents", s.ask, top[0], avail)
+            if t:
+                t.terms = [m[0] for m in top[:2]]
+                t.mover = ", ".join(t.terms)
+        else:
+            t, _ = _round2_task(run, s.agent, s.ask, top[0], avail)
+        if t:
+            out.append(t)
+    return out[:run.caps.follow_up_tasks]
+
+
+def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]:
+    """Round 2: ``(tasks, source, notes)``; source is ``model``, ``repaired``, ``standard``
+    or ``none``."""
+    top = movers(run, found)
+    if not top or run.caps.follow_up_tasks == 0:
+        return [], "none", ["no second round: no checked part moved with the total"]
+    avail = availability(run, 2)
+    names = [m[0] for m in top]
+    schema = follow_up_model(names)
+    system = run.pb.prompt("follow_up", max_tasks=run.caps.follow_up_tasks,
+                           catalogue=run.pb.catalogue())
+    user = "\n".join([f"QUESTION: {run.question}", "SCOPE (resolved by code):",
+                      *[f"- {x}" for x in scope_lines(run)], "FINDINGS (written by code):",
+                      *finding_digest(found), "MOVERS (name; the cut it is a part of):",
+                      *[f"- {n}; {c.replace('_', ' ')}" for n, c, _ in top], "AVAILABLE:",
+                      *[f"- {a}: {v}" for a, v in avail.items()], "",
+                      "Return the follow-up as JSON only."])
+    by_name = {m[0]: m for m in top}
+
+    def validate(p: Any) -> tuple[list[Task], list[str]]:
+        problems, out, seen = [], [], set()
+        for x in p.tasks:
+            problems += ask_problems(x.ask, run, set(names))
+            if (x.agent, x.mover) in seen:
+                problems.append(f"{x.agent} on {x.mover} is listed twice")
+                continue
+            seen.add((x.agent, x.mover))
+            t, why = _round2_task(run, x.agent, x.ask, by_name[x.mover], avail)
+            if t is None:
+                problems.append(f"{x.agent} on {x.mover} cannot run: {why}")
+            else:
+                out.append(t)
+        if len(p.tasks) > run.caps.follow_up_tasks:
+            problems.append(f"at most {run.caps.follow_up_tasks} tasks")
+        return out, problems
+
+    with progress.stage("follow_up"):
+        tasks, source, problems, rec = ask_model(run, system, user, schema, FOLLOW_TOKENS,
+                                                 validate)
+    run.record["follow_up"] = {**rec, "source": source, "problems": problems}
+    if tasks is None:
+        tasks = standard_follow_up(run, top, avail)
+        source = "standard"
+    for t in tasks:
+        t.id = run.new_id()
+    return tasks, source, ([] if source != "standard" else
+                           ["second round by code rule: the follow-up model failed"])

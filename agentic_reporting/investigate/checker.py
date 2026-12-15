@@ -1,0 +1,155 @@
+"""The investigation's checker. Code only: no model, ever (the same rule as ``check.py``).
+
+Two jobs:
+
+1. **Each finding against its own rows** (``check_finding``):
+   * a sales cut: its members (and the folded others) add up to its totals in both periods,
+     each share is the member's change over the total change, recomputed, and a cut that is
+     not a drill-down has the scope's own totals;
+   * a forecast: the verdict recomputed from the band when the band is there; the actual
+     compared with the warehouse's units when the scope is in units and complete;
+   * documents: every cited promotion read again from the warehouse and the counting rule
+     (dates, channel) applied again;
+   * relationships: nothing numeric to check (``checked`` stays None).
+   A finding that fails is ``unchecked`` and the writer may not use its numbers. A failed
+   finding a model picked (a sales cut) earns ONE retry of its task with the problem quoted.
+
+2. **The final text** (``check_text``): ``check.check_section`` with the facts of the lines
+   the text was written from, plus the cause-word rule (``cause_problems``, modelled on
+   ``forecast_chat.hedge_problems``): the words come from the playbook's ``rules.yaml``.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from agentic_reporting.check import CheckResult, check_section
+from agentic_reporting.investigate.cuts import _adds_up
+from agentic_reporting.investigate.run import Run
+from agentic_reporting.investigate.tasks import Found
+
+SHARE_TOL = 1e-6
+_SENTENCE_RE = re.compile(r"[.!?](?=\s|$)")
+
+
+def _close(x: float | None, y: float | None, tol: float) -> bool:
+    if x is None or y is None:
+        return x is None and y is None
+    return abs(x - y) <= tol
+
+
+def check_cut(f: Found, run: Run) -> tuple[bool | None, str]:
+    c = f.cut
+    if c is None:
+        return None, ""
+    if c.status == "inconsistent":
+        return False, c.note or "the parts do not add up to the total"
+    if c.status != "ok":
+        return None, ""
+    if not run.scope.additive:
+        return True, ""
+    parts = [*c.members, *([c.others] if c.others else [])]
+    ok, sums = _adds_up(parts, c.total_a or 0, c.total_b or 0)
+    if not ok:
+        return False, f"the parts do not add up: {sums}"
+    for m in parts:
+        want = (m.change / c.change) if (m.change is not None and c.change) else None
+        if not _close(m.share, want, SHARE_TOL):
+            return False, f"the share of {m.label} does not match its change"
+    if c.within is None:
+        t = run.total
+        tol = 0.005 * (len(parts) + 1) + 1e-6
+        if not (_close(c.total_a, t.total_a, tol) and _close(c.total_b, t.total_b, tol)):
+            return False, "the cut's totals are not the scope's totals"
+    return True, ""
+
+
+def check_forecast(f: Found, run: Run) -> tuple[bool | None, str]:
+    ev = f.evidence
+    if ev is None or ev.status in ("no_record", "not_comparable"):
+        return None, ""
+    banded = [r for r in ev.rows if None not in (r.p10, r.p90, r.actual)]
+    if banded and len(banded) == len(ev.rows):
+        calc = "inside" if all(r.p10 <= r.actual <= r.p90 for r in banded) else "outside"  # type: ignore[operator]
+        if calc != ev.status:
+            return False, f"the band says {calc}, the verdict says {ev.status}"
+    if run.scope.metric == "total_units" and not run.completeness.incomplete:
+        from agentic_reporting.investigate.cuts import value
+        from agentic_reporting.investigate.forecast_evidence import _month
+        for r in ev.rows:
+            if r.actual is None:
+                continue
+            got = value(run.scope, _month(r.period), run.db)
+            if got is None or abs(got - r.actual) > max(0.5, 0.005 * abs(got)):
+                return False, (f"{r.period}: the forecast store's actual differs from the "
+                               "warehouse's units")
+    return True, ""
+
+
+def check_documents(f: Found, run: Run) -> tuple[bool | None, str]:
+    if f.wire.status != "ok":
+        return None, ""
+    from agentic_reporting.investigate.agents import promotion_counts, promotion_rows, scope_channel
+    names = [r["name"] for r in f.rows]
+    fresh = promotion_rows(run.db, names)
+    channel = scope_channel(run)
+    for n in names:
+        row = fresh.get(n)
+        if row is None:
+            return False, f"promotion {n} is not in the warehouse"
+        ok, why = promotion_counts(row, run, channel)
+        if not ok:
+            return False, f"promotion {n} does not count: {why}"
+    return True, ""
+
+
+def check_finding(f: Found, run: Run) -> None:
+    """Set ``f.wire.checked`` (and ``status`` / ``note`` when it fails)."""
+    agent = f.wire.agent
+    verdict, why = ((check_cut if agent == "sales" else check_forecast if agent == "forecast"
+                     else check_documents if agent == "documents" else (lambda *_: (None, "")))
+                    (f, run))
+    f.wire.checked = verdict
+    if verdict is False:
+        if f.wire.status == "ok":
+            f.wire.status = "unchecked"
+        f.wire.note = (f"{f.wire.note} Not checked: {why}." if f.wire.note else
+                       f"Not checked: {why}.").strip()
+
+
+def needs_retry(found: list[Found]) -> list[str]:
+    """The problems of a task's findings that a retry could fix (a model picked them)."""
+    return [f"{f.wire.title}: {f.wire.note or f.wire.status}" for f in found
+            if f.retryable and f.wire.status in ("failed", "unchecked")]
+
+
+# --- the final text ----------------------------------------------------------------------------
+
+def cause_problems(text: str, words: list[str]) -> list[str]:
+    """Cause words in ``text`` (whole words, any case): the answer never states a cause."""
+    found = [w for w in words if re.search(rf"(?i)\b{re.escape(w)}\b", text)]
+    return [f"do not state a cause: remove the word '{w}' (say 'accounts for', 'at the same "
+            "time' or 'coincided with')" for w in found]
+
+
+def sentences(text: str) -> int:
+    return len([s for s in _SENTENCE_RE.split(text.strip()) if s.strip()])
+
+
+def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
+               run: Run, *, max_sentences: int | None = None) -> tuple[CheckResult, list[str]]:
+    """The number check (facts of the lines) plus the cause words and the length."""
+    chk = check_section(text, facts, years, None, None, names=names)
+    problems = [f"number not in the lines: {t}" for t in chk.unsupported]
+    problems += cause_problems(text, run.pb.rules.cause_words)
+    if max_sentences is not None and sentences(text) > max_sentences:
+        problems.append(f"{sentences(text)} sentences: at most {max_sentences}")
+    return chk, problems
+
+
+def summary_of(chk: CheckResult, problems: list[str]) -> dict[str, Any]:
+    d = chk.to_dict()
+    d["ok"] = not problems
+    d["problems"] = problems
+    return d

@@ -1,0 +1,485 @@
+"""The four specialist agents. Each runs one task and returns typed findings.
+
+    result = execute(run, task)       # on a worker thread, inside progress.task(...)
+
+* **Sales analyst** (a model decision, code numbers). The model picks up to 3 cuts from the
+  typed list this scope allows (``dims.allowed``: an enum in the tool schema); code checks the
+  picks and runs each cut (``cuts.run_cut``: SQL compiled by code for each period, never written
+  by a model). Then the model may pick up to 2 drill-downs (a cut inside one top member); code
+  checks and runs them. One repair per pick with the problems quoted; then the standard cuts
+  (and no drill-down). Lines are written by code.
+* **Forecast check** (tool only, no model). See ``forecast``.
+* **Documents** (the governed documents route). Code finds the eligible promotions and data
+  notes (dates and channel checked against the warehouse rows), ``DocIndex.retrieve`` ranks
+  them for a code-built query, ``rag.answer_from_documents`` has the model cite the ones that
+  answer it (its own number check applies). Cited passages only. Nothing found is a finding
+  with status ``nothing``, not a failure.
+* **Relationships** (the graph route). A code-built question ("which product models are in
+  the Touring Bikes subcategory?") through ``graph_chat.graph_answer``: text-to-Cypher under its
+  guard, the answer a template over the rows. Skipped when no knowledge graph is set up.
+
+Stages reported (``progress.stage``): ``pick_cuts``, ``run_cut``, ``pick_drills`` (sales);
+``call_tool`` (forecast); ``retrieve``, then ``write_answer`` / ``check`` inside the documents
+route; ``write_cypher`` / ``run_cypher`` / ``write_answer`` inside the graph route.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import time
+from typing import Any
+
+from agentic_reporting import progress
+from agentic_reporting.investigate import cuts as cutmod
+from agentic_reporting.investigate.dims import allowed, by_name
+from agentic_reporting.investigate.lines import Lines, nice, plain_label, table_value
+from agentic_reporting.investigate.plan import Cut, Within
+from agentic_reporting.investigate.planner import RELATIONS, ask_model, scope_lines
+from agentic_reporting.investigate.run import Run
+from agentic_reporting.investigate.tasks import (
+    Found,
+    Result,
+    Task,
+    cut_picks_model,
+    drill_picks_model,
+)
+from agentic_reporting.investigate.wire import WireFinding, WireSource, WireTable
+from agentic_reporting.schema_graph import DEFAULT_METRICS
+
+PICK_TOKENS = 400
+SHOWN = 5                    # members written as lines per cut (the table shows all)
+DOC_SOURCES = ("promotion", "data_note")
+DOC_K = 6
+CHANNEL_OF_TABLE = {"FactResellerSales": "Reseller", "FactInternetSales": "Internet"}
+PROMO_CHANNEL = {"Reseller": "Reseller", "Customer": "Internet"}
+_ISO_RE = re.compile(r"\b(20\d\d)-(\d\d)(?:-\d\d)?\b")
+_MONTHS = {m.lower(): i for i, m in enumerate(
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+     "October", "November", "December"], 1)}
+_SHORT = {k[:3]: v for k, v in _MONTHS.items()}
+_MONTH_YEAR_RE = re.compile(r"\b(?:\d{1,2}\s+)?(" + "|".join(
+    sorted([*_MONTHS, *_SHORT], key=len, reverse=True)) + r")\.?\s+(20\d\d)\b", re.I)
+
+
+def execute(run: Run, task: Task) -> Result:
+    t0 = time.perf_counter()
+    fn = {"sales": sales, "forecast": forecast, "documents": documents,
+          "relationships": relationships}[task.agent]
+    res: Result = fn(run, task)
+    res.ms = int((time.perf_counter() - t0) * 1000)
+    return res
+
+
+# --- sales analyst -------------------------------------------------------------------------------
+
+def _within_scope(run: Run, within: Within | None) -> Any:
+    if within is None:
+        return run.scope
+    f = cutmod._within_filter(within, run.scope, run.db, DEFAULT_METRICS)
+    return run.scope.model_copy(update={"filters": [*run.scope.filters, f]})
+
+
+def cut_title(run: Run, cut: Cut) -> str:
+    t = plain_label(run.scope.metric_label)
+    t += f" by {cut.dimension_label or cut.dimension}" if cut.dimension else ""
+    if cut.within is not None:
+        t += f", inside {cut.within.member}"
+    return t
+
+
+def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
+    """A cut as a finding: lines and table written by code from the cut's numbers."""
+    ln = Lines(run.scope)
+    status = {"ok": "ok", "inconsistent": "unchecked", "refused": "failed",
+              "empty": "nothing"}[cut.status]
+    lines: list[str] = []
+    if cut.status == "ok":
+        if cut.within is not None:
+            lines.append(f"Inside {cut.within.member}: {ln.value('a', cut.total_a)} to "
+                         f"{ln.value('b', cut.total_b)}, change "
+                         f"{ln.value('c', cut.change, signed=True)}"
+                         + (f" ({ln.pct('p', cut.change_pct)})" if cut.change_pct is not None
+                            else ""))
+        lines += [ln.member(f"m{i}", m, cut.change) for i, m in enumerate(cut.members[:SHOWN])]
+        rest = cut.members[SHOWN:] + ([cut.others] if cut.others else [])
+        if rest:
+            ch = sum(m.change or 0 for m in rest)
+            lines.append(ln.member("o", rest[0], cut.change) if len(rest) == 1 else
+                         f"{len(rest)} more parts together: change "
+                         f"{ln.value('r', ch, signed=True)}")
+    table = None
+    if cut.members:
+        rows = [[m.label, table_value(m.a), table_value(m.b), table_value(m.change),
+                 round(100 * m.share, 1) if m.share is not None else None]
+                for m in [*cut.members, *([cut.others] if cut.others else [])]]
+        table = WireTable(columns=[cut.dimension_label or "part", nice(run.periods.a),
+                                   nice(run.periods.b), "change", "share of change (%)"],
+                          rows=rows)
+    w = WireFinding(task_id=task.id, agent="sales", title=cut_title(run, cut), status=status,
+                    lines=lines, table=table, queries=[q for q in (cut.sql_a, cut.sql_b) if q],
+                    note=cut.note)
+    return Found(wire=w, cut=cut, retryable=True)
+
+
+def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]:
+    """The model picks cuts from ``options``; checked; one repair; else the standard cuts."""
+    most = run.caps.cuts_per_task
+    schema = cut_picks_model(options, most)
+    system = run.pb.prompt("cuts", max_cuts=most)
+    user = "\n".join([
+        f"QUESTION: {run.question}", f"ASK: {task.ask}", "SCOPE (resolved by code):",
+        *[f"- {x}" for x in scope_lines(run)],
+        *([f"INSIDE: {by_name(task.within.dimension).label} = {task.within.member}"]
+          if task.within else []),
+        "CUTS (name: what it splits by):", *[f"- {c}: {by_name(c).label}" for c in options],
+        *(["PROBLEMS:", *[f"- {p}" for p in task.problems]] if task.problems else []),
+        "", "Return the picks as JSON only."])
+
+    def validate(p: Any) -> tuple[list[str], list[str]]:
+        picks = list(dict.fromkeys(p.cuts))
+        bad = [c for c in picks if c not in options]
+        return picks, ([f"not in CUTS: {bad}"] if bad else []) + (
+            [] if picks else ["pick at least one cut"])
+
+    with progress.stage("pick_cuts"):
+        picks, source, _, rec = ask_model(run, system, user, schema, PICK_TOKENS, validate)
+    task_rec = run.record.setdefault("tasks", {}).setdefault(task.id, {})
+    task_rec.setdefault("picks", []).append({"kind": "cuts", "source": source, **rec})
+    if picks is None:
+        std = [c for c in run.pb.agents.standard_cuts if c in options][:most]
+        return std or options[:most], "standard"
+    return picks[:most], source
+
+
+def _inside_options(run: Run, found: list[Found]) -> dict[str, tuple[str, str, list[str]]]:
+    """"channel: Reseller" -> (cut, member, cuts allowed inside it), for the top two members of
+    each checked-ok cut that moved with the total (never "(none)" or the folded others)."""
+    out: dict[str, tuple[str, str, list[str]]] = {}
+    for f in found:
+        c = f.cut
+        if c is None or c.status != "ok" or c.dimension is None or c.within is not None:
+            continue
+        for m in sorted((m for m in c.members if (m.share or 0) > 0
+                         and m.label != cutmod.NO_LABEL), key=lambda m: -(m.share or 0))[:2]:
+            w = Within(dimension=c.dimension, member=m.label)
+            try:
+                inside = allowed(_within_scope(run, w), run.db)
+            except Exception:  # noqa: BLE001  a member that cannot be a filter offers no drill
+                continue
+            if inside:
+                out[f"{c.dimension_label}: {m.label}"] = (c.dimension, m.label, inside)
+    return out
+
+
+def pick_drills(run: Run, task: Task, found: list[Found]) -> tuple[list[tuple[Within, str]], str]:
+    opts = _inside_options(run, found)
+    most = run.caps.drills_per_task
+    if not opts or most == 0:
+        return [], "none"
+    every = sorted({c for _, _, cs in opts.values() for c in cs})
+    schema = drill_picks_model(list(opts), every, most)
+    system = run.pb.prompt("drills", max_drills=most)
+    results = [line for f in found if f.cut is not None and f.cut.status == "ok"
+               for line in [f.wire.title, *[f"  {x}" for x in f.wire.lines]]]
+    user = "\n".join([
+        f"QUESTION: {run.question}", f"ASK: {task.ask}", "RESULTS (written by code):", *results,
+        "INSIDE (a part you may split again):", *[f"- {k}" for k in opts],
+        "CUTS (name: what it splits by):", *[f"- {c}: {by_name(c).label}" for c in every],
+        "", "Return the drill-downs as JSON only (an empty list is fine)."])
+
+    def validate(p: Any) -> tuple[list[tuple[Within, str]], list[str]]:
+        out, problems = [], []
+        for d in p.drills:
+            cut, member, inside = opts[d.inside]
+            if d.cut not in inside:
+                problems.append(f"{d.cut} cannot split {d.inside} (allowed: {inside})")
+            elif (Within(dimension=cut, member=member), d.cut) not in out:
+                out.append((Within(dimension=cut, member=member), d.cut))
+        return out[:most], problems
+
+    with progress.stage("pick_drills"):
+        drills, source, _, rec = ask_model(run, system, user, schema, PICK_TOKENS, validate)
+    run.record.setdefault("tasks", {}).setdefault(task.id, {}).setdefault("picks", []).append(
+        {"kind": "drills", "source": source, **rec})
+    return (drills or []), (source if drills is not None else "none (model failed)")
+
+
+def sales(run: Run, task: Task) -> Result:
+    a, b = run.periods.a, run.periods.b
+    try:
+        scope = _within_scope(run, task.within)
+    except Exception as e:  # noqa: BLE001
+        return Result(task.id, "failed", note=f"cannot split inside {task.within}: {e}")
+    options = allowed(scope, run.db)
+    if task.problems:                         # a retry: the failed cuts are not offered again
+        failed = {f.cut.dimension for f in run.board.found.get(task.id, []) if f.cut
+                  and f.wire.status in ("failed", "unchecked")}
+        options = [c for c in options if c not in failed] or options
+    if not options:
+        return Result(task.id, "failed", note="no cut can split this scope")
+    named = [c for c in run.named_cuts if c in options] if task.round == 1 else []
+    picks, source = pick_cuts(run, task, options)
+    chosen = list(dict.fromkeys([*named, *picks]))[:run.caps.cuts_per_task]
+    if source == "standard":
+        run.board.step(task, "standard cuts (the model's picks failed)")
+    found: list[Found] = []
+    for name in chosen:
+        run.board.step(task, f"by {by_name(name).label}"
+                       + (f", inside {task.within.member}" if task.within else ""))
+        with progress.stage("run_cut"):
+            cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=task.within)
+        found.append(cut_finding(run, task, cut))
+    if task.within is None and run.caps.drills_per_task:
+        drills, _ = pick_drills(run, task, found)
+        for w, name in drills:
+            run.board.step(task, f"by {by_name(name).label}, inside {w.member}")
+            with progress.stage("run_cut"):
+                cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=w)
+            found.append(cut_finding(run, task, cut))
+    return Result(task.id, "done", found=found, record={"cuts": [
+        {"dimension": f.cut.dimension, "within": f.cut.within.model_dump() if f.cut.within
+         else None, "status": f.cut.status, "members": len(f.cut.members),
+         "sql": [f.cut.sql_a, f.cut.sql_b]} for f in found if f.cut]})
+
+
+# --- forecast check ---------------------------------------------------------------------------------
+
+def forecast(run: Run, task: Task) -> Result:
+    """Tool-only specialist: no model. Code builds the tool call (``forecast_evidence``: the
+    series from the scope, the months of period B), validates it against the tool's contract,
+    reads it through the forecast MCP client, and says inside or outside the band, or "not
+    comparable" with the reason."""
+    from agentic_reporting.investigate.forecast_evidence import expected
+    with progress.stage("call_tool"):
+        ev = expected(run.scope, run.periods.a, run.periods.b, run.db, run.forecasts,
+                      run.completeness)
+    run.board.step(task, f"{ev.tool or 'no tool call'}"
+                   + (f" for the {ev.series} series" if ev.series else ""))
+    ln = Lines(run.scope.model_copy(update={"unit": "units", "aggregation": "sum"}))
+    lines: list[str] = []
+    what = f"{'total' if ev.series == 'total' else ev.series} units"
+    for r in ev.rows:
+        if ev.status in ("inside", "outside") and r.actual is not None:
+            band = (f" (band {ln.value('p10', r.p10)} to {ln.value('p90', r.p90)})"
+                    if r.p10 is not None and r.p90 is not None else "")
+            lines.append(f"Forecast for {what} in {r.period} (p50): {ln.value('p50', r.p50)}"
+                         f"{band}; actual {ln.value('actual', r.actual)}: "
+                         f"{'inside' if ev.status == 'inside' else 'outside'} the 80% band.")
+    if ev.status == "not_comparable":
+        lines.append(f"The forecast for {what} cannot be compared with the actual: "
+                     + ("a source's data stops inside the period."
+                        if run.completeness.incomplete else "the period is not whole months."))
+    if ev.status == "no_record":
+        lines.append("No forecast record for this scope.")
+    status = "nothing" if ev.status == "no_record" else "ok"
+    title = "Forecast against actual" + (f" ({ev.series})" if ev.series else "")
+    call = f"{ev.tool} {json.dumps(ev.arguments, sort_keys=True)}" if ev.tool else ""
+    w = WireFinding(task_id=task.id, agent="forecast", title=title, status=status, lines=lines,
+                    table=WireTable(columns=["period", "p10", "p50", "p90", "actual"],
+                                    rows=[[r.period, r.p10, r.p50, r.p90, r.actual]
+                                          for r in ev.rows]) if ev.rows else None,
+                    queries=[call] if call else [], note=ev.note)
+    return Result(task.id, "done", found=[Found(wire=w, evidence=ev)],
+                  record={"tool": ev.tool, "arguments": ev.arguments, "status": ev.status,
+                          "rows": len(ev.rows)})
+
+
+# --- documents -------------------------------------------------------------------------------------
+
+def scope_channel(run: Run) -> str | None:
+    """"Reseller" / "Internet" when the scope is one channel, else None."""
+    from agentic_reporting.chat import knowledge
+    g, _ = knowledge(run.db)
+    table = g.nodes[f"metric:{run.scope.metric}"]["table"]
+    if table in CHANNEL_OF_TABLE:
+        return CHANNEL_OF_TABLE[table]
+    for f in run.scope.filters:
+        if f.column.endswith(".Channel") and len(f.values) == 1:
+            return f.values[0]
+    return None
+
+
+def promotion_rows(db: Any, names: list[str]) -> dict[str, dict[str, Any]]:
+    """The warehouse rows of the named promotions (dates, type, category, discount)."""
+    if not names:
+        return {}
+    conn = sqlite3.connect(f"file:{run_path(db)}?mode=ro", uri=True)
+    try:
+        q = ("SELECT EnglishPromotionName, EnglishPromotionType, EnglishPromotionCategory, "
+             "DiscountPct, substr(StartDate, 1, 10), substr(EndDate, 1, 10) FROM DimPromotion "
+             f"WHERE EnglishPromotionName IN ({','.join('?' * len(names))})")
+        rows = conn.execute(q, names).fetchall()
+    finally:
+        conn.close()
+    return {r[0]: {"name": r[0], "type": r[1], "category": r[2], "discount_pct": r[3],
+                   "start": r[4], "end": r[5]} for r in rows}
+
+
+def run_path(db: Any) -> str:
+    from pathlib import Path
+    return Path(db).resolve().as_posix()
+
+
+def promotion_counts(row: dict[str, Any], run: Run, channel: str | None) -> tuple[bool, str]:
+    """A promotion counts when it overlaps period A or B AND began or ended within the two
+    periods (a programme that ran through both says nothing about the change), is a real
+    promotion (not "No Discount"), and is for the scope's channel. Code, from the row."""
+    a, b = run.periods.a, run.periods.b
+    s, e = row["start"], row["end"]
+    if row["type"] == "No Discount":
+        return False, "not a promotion"
+    if PROMO_CHANNEL.get(row["category"]) not in (None, channel) and channel is not None:
+        return False, f"for {row['category']} customers, not {channel}"
+    overlaps = (s <= a.end and e >= a.start) or (s <= b.end and e >= b.start)
+    if not overlaps:
+        return False, "ran outside both periods"
+    if not (a.start <= s <= b.end or a.start <= e <= b.end):
+        return False, "ran through both periods unchanged"
+    return True, ""
+
+
+def note_months(text: str) -> set[str]:
+    """The year-months a data note mentions ("29 Nov 2013", "2013-11-29", "December 2013")."""
+    out = {f"{y}-{m}" for y, m in _ISO_RE.findall(text)}
+    for m in _MONTH_YEAR_RE.finditer(text):
+        key = m.group(1).lower()
+        month = _MONTHS.get(key) or _SHORT.get(key[:3])
+        out.add(f"{m.group(2)}-{month:02d}")
+    return out
+
+
+def note_counts(chunk: Any, run: Run, channel: str | None) -> bool:
+    lo, hi = run.periods.a.start[:7], run.periods.b.end[:7]
+    if not any(lo <= ym <= hi for ym in note_months(chunk.text + " " + chunk.title)):
+        return False
+    title = chunk.title.lower()
+    named = {c for c in ("Reseller", "Internet") if c.lower() in title}
+    return channel is None or not named or channel in named
+
+
+def eligible(run: Run, task: Task) -> tuple[list[Any], dict[str, dict[str, Any]]]:
+    """The promotions and data notes that may be evidence for this scope and these periods,
+    found by code; with ``task.terms``, only those whose title names a term's first word."""
+    docs = run.docs
+    chunks = [c for c in docs.chunks if c.source in DOC_SOURCES]
+    channel = scope_channel(run)
+    promos = promotion_rows(run.db, [c.entities.get("DimPromotion.EnglishPromotionName", "")
+                                     for c in chunks if c.source == "promotion"])
+    out = []
+    for c in chunks:
+        if c.source == "promotion":
+            row = promos.get(c.entities.get("DimPromotion.EnglishPromotionName", ""))
+            if row is None or not promotion_counts(row, run, channel)[0]:
+                continue
+        elif not note_counts(c, run, channel):
+            continue
+        out.append(c)
+    if task.terms:
+        words = [t.split()[0].lower() for t in task.terms if t.split()]
+        out = [c for c in out if any(re.search(rf"\b{re.escape(w)}", c.title.lower())
+                                     for w in words)]
+    return out, promos
+
+
+def doc_question(run: Run, task: Task) -> str:
+    what = plain_label(run.scope.metric_label).lower()
+    flt = "; ".join(f"{f.label} {', '.join(f.values)}" for f in run.scope.filters)
+    about = f"{what}{' (' + flt + ')' if flt else ''}"
+    if task.terms:
+        about += f", and {', '.join(task.terms)}"
+    return (f"Which promotions or notes about the data concern {about} between "
+            f"{run.periods.a.start} and {run.periods.b.end}?")
+
+
+def doc_line(c: Any, promos: dict[str, dict[str, Any]], ln: Lines) -> str:
+    if c.source == "promotion":
+        r = promos[c.entities["DimPromotion.EnglishPromotionName"]]
+        ln.name(r["name"])
+        return (f"Promotion {r['name']}: {r['type']}, for {r['category']}, "
+                f"{ln.pct('disc', 100 * float(r['discount_pct']), signed=False)} discount, "
+                f"ran {r['start']} to {r['end']} [{c.id}].")
+    return f"Data note: {c.title.split(', ', 1)[-1]} [{c.id}]."
+
+
+def documents(run: Run, task: Task) -> Result:
+    from agentic_reporting.rag import answer_from_documents
+    cands, promos = eligible(run, task)
+    run.board.step(task, f"{len(cands)} promotions or data notes in the two periods"
+                   + (f", naming {', '.join(task.terms)}" if task.terms else ""))
+    title = "Promotions and data notes" + (f" for {', '.join(task.terms)}" if task.terms else "")
+    rec: dict[str, Any] = {"eligible": [c.id for c in cands]}
+    if not cands:
+        w = WireFinding(task_id=task.id, agent="documents", title=title, status="nothing",
+                        lines=["No promotion or data note was recorded for this scope in the "
+                               "two periods."])
+        return Result(task.id, "done", found=[Found(wire=w)], record=rec)
+    q = doc_question(run, task)
+    passages = cands
+    if run.docs.index is not None:
+        with progress.stage("retrieve"):
+            r = run.docs.index.retrieve(q, k=DOC_K, only={c.id for c in cands})
+        run.meter.add_cost(task.id, r.embed_cost_usd)
+        passages = [h.chunk for h in r.hits] or cands[:DOC_K]
+    else:
+        passages = cands[:DOC_K]
+    note = ""
+    try:
+        res = answer_from_documents(q, passages, run.docs.provider)
+        cited = [c["id"] for c in res.citations] if res.found else []
+        rec.update(answer_mode=res.answer_mode, model=res.model, problems=res.problems,
+                   cited=cited)
+        if not res.found and res.problems:          # the model failed, not "nothing found"
+            raise RuntimeError("; ".join(res.problems)[:200])
+    except Exception as e:  # noqa: BLE001  the documents are listed by code instead
+        cited = [c.id for c in passages]
+        note = (f"listed by code: the documents model did not answer "
+                f"({type(e).__name__}: {str(e)[:120]})")
+        rec["error"] = note
+    by_id = {c.id: c for c in passages}
+    keep = [by_id[i] for i in cited if i in by_id]
+    if not keep:
+        w = WireFinding(task_id=task.id, agent="documents", title=title, status="nothing",
+                        lines=["The promotions and data notes of the two periods say nothing "
+                               "about this scope."],
+                        queries=[q], note=note)
+        return Result(task.id, "done", found=[Found(wire=w)], record=rec)
+    ln = Lines(run.scope)
+    w = WireFinding(task_id=task.id, agent="documents", title=title, status="ok",
+                    lines=[doc_line(c, promos, ln) for c in keep],
+                    sources=[WireSource(id=c.id, title=c.title) for c in keep],
+                    queries=[q], note=note)
+    rows = [promos[c.entities["DimPromotion.EnglishPromotionName"]] for c in keep
+            if c.source == "promotion"]
+    return Result(task.id, "done", found=[Found(wire=w, rows=rows)], record=rec)
+
+
+# --- relationships --------------------------------------------------------------------------------
+
+def relationships(run: Run, task: Task) -> Result:
+    from agentic_reporting.chat import knowledge
+    from agentic_reporting.graph_chat import graph_answer
+    if run.graph is None:
+        return Result(task.id, "failed", note="no knowledge graph is set up here")
+    if not task.mover or task.mover_cut not in RELATIONS:
+        return Result(task.id, "failed", note="no name to look up in the knowledge graph")
+    q = RELATIONS[task.mover_cut].format(m=task.mover)
+    run.board.step(task, q)
+    _, idx = knowledge(run.db)
+    ans = graph_answer(q, idx, run.graph, run.db)
+    rec = {"question": q, "status": ans.status, "cypher": ans.cypher, "rows": len(ans.rows)}
+    if ans.status != "answered":
+        w = WireFinding(task_id=task.id, agent="relationships", title=f"What belongs to "
+                        f"{task.mover}", status="failed", note=ans.text[:300])
+        return Result(task.id, "done", found=[Found(wire=w)], record=rec)
+    names = sorted({str(r[-1]) for r in ans.rows if r and r[-1] is not None})
+    kind = q.split(" are in ")[0].replace("Which ", "")
+    lines = [f"{task.mover} holds {len(names)} {kind}: {', '.join(names[:12])}"
+             + (f", and {len(names) - 12} more" if len(names) > 12 else "") + "."]
+    w = WireFinding(task_id=task.id, agent="relationships", title=f"What belongs to {task.mover}",
+                    status="ok" if names else "nothing", lines=lines,
+                    table=WireTable(columns=list(ans.columns), rows=[list(r) for r in ans.rows]),
+                    queries=[ans.cypher] if ans.cypher else [])
+    return Result(task.id, "done", found=[Found(wire=w, rows=[{"name": n} for n in names])],
+                  record=rec)

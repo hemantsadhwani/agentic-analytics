@@ -206,8 +206,15 @@ class DocIndex:
         return sorted(scored, key=lambda x: -x[1])[:n]
 
     def retrieve(self, question: str, k: int = 5,
-                 entities: dict[str, list[str]] | None = None) -> Retrieval:
+                 entities: dict[str, list[str]] | None = None,
+                 only: set[str] | None = None) -> Retrieval:
+        """``only``: search these chunk ids and no others (an investigation searches the
+        promotions and data notes code found eligible). None: every chunk, as before."""
         allowed = self._allowed(entities)
+        if only is not None:
+            allowed = set(only) if allowed is None else allowed & set(only)
+            if not allowed:
+                return Retrieval([], 0, 0.0)
         dropped = False
         if allowed is not None and not allowed:
             allowed, dropped = None, True
