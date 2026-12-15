@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import threading
 from typing import Any, Literal, Protocol
 
 from agentic_reporting.providers import pricing
@@ -80,6 +81,9 @@ class FakeEmbedder:
     def embed(self, texts: list[str], kind: Kind) -> list[list[float]]:
         return [self._one(t) for t in texts]
 
+    def embed_with_cost(self, texts: list[str], kind: Kind) -> tuple[list[list[float]], float]:
+        return self.embed(texts, kind), 0.0
+
 
 class BedrockEmbedder:
     """Titan Text Embeddings V2 or Cohere Embed v3 through ``bedrock-runtime.invoke_model``."""
@@ -91,6 +95,7 @@ class BedrockEmbedder:
         self.region = region or os.environ.get("AWS_REGION") or "ap-south-1"
         self._client = client
         self.tokens, self.cost_usd = 0, 0.0
+        self._lock = threading.Lock()
 
     @property
     def client(self) -> Any:
@@ -108,12 +113,19 @@ class BedrockEmbedder:
         return json.loads(resp["body"].read())
 
     def embed(self, texts: list[str], kind: Kind) -> list[list[float]]:
+        return self.embed_with_cost(texts, kind)[0]
+
+    def embed_with_cost(self, texts: list[str], kind: Kind) -> tuple[list[list[float]], float]:
+        """The vectors and what THIS call cost. The running totals (``tokens``,
+        ``cost_usd``) are added to under a lock, so two calls at once each know their own cost
+        (diffing the shared total would count the other call's cost too)."""
         out: list[list[float]] = []
+        n = 0
         if self.model_id.startswith("amazon.titan-embed-text"):
             for t in texts:                      # Titan V2 takes one text per call
                 r = self._invoke({"inputText": t, "dimensions": self.dim, "normalize": True})
                 out.append(normalise(r["embedding"]))
-                self._charge(int(r.get("inputTextTokenCount", 0)))
+                n += int(r.get("inputTextTokenCount", 0))
         elif self.model_id.startswith("cohere.embed"):
             for i in range(0, len(texts), 96):  # Cohere v3: up to 96 texts per call
                 batch = texts[i:i + 96]
@@ -122,15 +134,18 @@ class BedrockEmbedder:
                                   else "search_query"})
                 out += [normalise(v) for v in r["embeddings"]]
                 # Cohere v3 returns no token count; estimate 1 token per 4 characters.
-                self._charge(sum(len(t) for t in batch) // 4)
+                n += sum(len(t) for t in batch) // 4
             self.dim = len(out[0]) if out else self.dim
         else:
             raise ProviderUnavailable(f"no embedding adapter for {self.model_id!r}")
-        return out
+        return out, self._charge(n)
 
-    def _charge(self, n: int) -> None:
-        self.tokens += n
-        self.cost_usd += pricing.estimate_cost(self.model_id, n, 0)
+    def _charge(self, n: int) -> float:
+        cost = pricing.estimate_cost(self.model_id, n, 0)
+        with self._lock:
+            self.tokens += n
+            self.cost_usd += cost
+        return cost
 
 
 EMBEDDERS = {"fake": None, "titan": "amazon.titan-embed-text-v2:0",

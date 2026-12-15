@@ -894,10 +894,9 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents) -> Cha
     assumptions: list[str] = []
     embed_cost = 0.0
     if docs.index is not None:
-        c0 = docs.index.embedder.cost_usd
         with progress.stage("retrieve"):
             r = docs.index.retrieve(question, k=docs.k, entities=entities)
-        embed_cost = docs.index.embedder.cost_usd - c0
+        embed_cost = r.embed_cost_usd     # this call's own cost (calls may overlap)
         passages = [h.chunk for h in r.hits]
         assumptions.append(f"searched {len(docs.chunks)} document chunks (keyword + vector, "
                            f"rank fusion); the top {len(passages)} went to the model")

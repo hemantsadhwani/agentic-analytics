@@ -30,6 +30,11 @@ enterprise version is Postgres with pgvector and an HNSW index (``docs/guide/13`
 
 **One embedding model per index.** The model id is stored; opening the index with another
 embedder rebuilds it, because vectors from different models cannot be compared.
+
+**Any thread.** One connection, opened with ``check_same_thread=False``, and every use of it
+(and of the chunk cache) under one lock: an index built on one thread can be searched from
+several at once (an investigation fans out). The query is embedded outside the lock, and
+``Retrieval.embed_cost_usd`` is the cost of that one call, not a diff of a shared total.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import threading
 from array import array
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -76,6 +82,7 @@ class Retrieval:
     max_cosine: float
     filtered_by: dict[str, list[str]] = field(default_factory=dict)
     filter_dropped: bool = False
+    embed_cost_usd: float = 0.0       # the query embedding of this call only
 
 
 def _blob(v: list[float]) -> bytes:
@@ -108,7 +115,8 @@ class DocIndex:
         self.path = Path(path)
         self.embedder = embedder
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(self.path)
+        self._lock = threading.RLock()
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.executescript(DDL)
         model = self._meta("embed_model")
         if model is not None and model != embedder.model_id:
@@ -119,16 +127,22 @@ class DocIndex:
         self._cache: list[tuple[Chunk, list[float]]] | None = None
 
     def _meta(self, key: str) -> str | None:
-        row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        with self._lock:
+            row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return row[0] if row else None
 
     def close(self) -> None:
-        self.conn.close()
+        with self._lock:
+            self.conn.close()
 
     # --- ingestion -----------------------------------------------------------------------
 
     def sync(self, chunks: list[Chunk]) -> dict[str, Any]:
         """Make the index hold exactly ``chunks``. Unchanged text is never re-embedded."""
+        with self._lock:
+            return self._sync(chunks)
+
+    def _sync(self, chunks: list[Chunk]) -> dict[str, Any]:
         have = dict(self.conn.execute("SELECT id, hash FROM chunks").fetchall())
         want = {c.id: c for c in chunks}
         todo = [c for c in chunks if have.get(c.id) != c.hash]
@@ -156,12 +170,13 @@ class DocIndex:
     # --- reading -------------------------------------------------------------------------
 
     def all(self) -> list[tuple[Chunk, list[float]]]:
-        if self._cache is None:
-            rows = self.conn.execute(
-                "SELECT id, source, title, text, entities, vector FROM chunks ORDER BY id")
-            self._cache = [(Chunk(r[0], r[1], r[2], r[3], json.loads(r[4])), _vec(r[5]))
-                           for r in rows]
-        return self._cache
+        with self._lock:
+            if self._cache is None:
+                rows = self.conn.execute(
+                    "SELECT id, source, title, text, entities, vector FROM chunks ORDER BY id")
+                self._cache = [(Chunk(r[0], r[1], r[2], r[3], json.loads(r[4])), _vec(r[5]))
+                               for r in rows]
+            return self._cache
 
     def chunks(self) -> list[Chunk]:
         return [c for c, _ in self.all()]
@@ -177,9 +192,10 @@ class DocIndex:
         q = fts_query(question)
         if not q:
             return []
-        rows = self.conn.execute(
-            "SELECT id FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts)",
-            (q,)).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT id FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts)",
+                (q,)).fetchall()
         ids = [r[0] for r in rows if allowed is None or r[0] in allowed]
         return ids[:n]
 
@@ -195,7 +211,7 @@ class DocIndex:
         dropped = False
         if allowed is not None and not allowed:
             allowed, dropped = None, True
-        qvec = self.embedder.embed([question], kind="query")[0]
+        qvec, cost = self._embed_query(question)
         kw = self.keyword(question, allowed)
         vec = self.vector(qvec, allowed)
         cos = dict(vec)
@@ -208,4 +224,16 @@ class DocIndex:
                     round(cos.get(cid, 0.0), 4)) for cid in order]
         return Retrieval(hits, len(kw), round(max(cos.values(), default=0.0), 4),
                          filtered_by={} if dropped else dict(entities or {}),
-                         filter_dropped=dropped)
+                         filter_dropped=dropped, embed_cost_usd=cost)
+
+    def _embed_query(self, question: str) -> tuple[list[float], float]:
+        """The query's vector and the cost of this one call. An embedder without
+        ``embed_with_cost`` is diffed under the lock, so overlapping calls cannot mix."""
+        with_cost = getattr(self.embedder, "embed_with_cost", None)
+        if with_cost is not None:
+            vecs, cost = with_cost([question], kind="query")
+            return vecs[0], cost
+        with self._lock:
+            c0 = self.embedder.cost_usd
+            vec = self.embedder.embed([question], kind="query")[0]
+            return vec, self.embedder.cost_usd - c0
