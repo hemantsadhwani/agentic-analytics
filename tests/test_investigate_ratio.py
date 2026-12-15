@@ -43,9 +43,9 @@ def test_a_percent_metric_sums_nothing_in_any_line() -> None:
                    ("product_subcategory", Within(dimension="product_category", member="Bikes")))
     sub = found[0]
     assert sub.wire.status == "ok" and len(sub.cut.members) > agents.SHOWN
-    more = len(sub.cut.members) - agents.SHOWN
-    assert sub.wire.lines[-1] == (f"{more} more parts are in the table, not added up: a percent "
-                                  "cannot be summed across parts.")
+    assert sub.wire.lines[-1] == ("More parts are in the table, not added up: a percent cannot "
+                                  "be summed across parts.")
+    assert f"Showing {len(sub.cut.members)} of" in sub.wire.note      # how many, in the note
     finding_lines = [x for f in found for x in f.wire.lines]
     ln, _ = writer.build_lines(run, found)
     for line in [*finding_lines, *ln.lines]:

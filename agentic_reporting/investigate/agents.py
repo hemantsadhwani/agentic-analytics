@@ -111,9 +111,10 @@ def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
                   for i, m in enumerate(cut.members[:SHOWN])]
         rest = cut.members[SHOWN:] + ([cut.others] if cut.others else [])
         if rest and not run.scope.additive:
-            # a percent (ratio) is never added across parts: say how many, with no figure
-            lines.append(f"{len(rest)} more part{'s are' if len(rest) != 1 else ' is'} in the "
-                         "table, not added up: a percent cannot be summed across parts.")
+            # a percent (ratio) is never added across parts: no figure (the note says how many
+            # parts the table shows; a line holds only numbers the rows support)
+            lines.append("More parts are in the table, not added up: a percent cannot be "
+                         "summed across parts.")
         elif rest:
             ch = sum(m.change or 0 for m in rest)
             lines.append(ln.member("o", rest[0], cut.change) if len(rest) == 1 else
@@ -480,10 +481,10 @@ def documents(run: Run, task: Task) -> Result:
     ln = Lines(run.scope)
     lines = [doc_line(c, promos, ln) for c in keep]
     rest = len({c.id for c in cands} - {c.id for c in keep})     # eligible, not cited: by code
-    if rest:
-        lines.append(f"{rest} more promotion{'s' if rest != 1 else ''} or data "
-                     f"note{'s' if rest != 1 else ''} in these periods "
-                     f"{'was' if rest == 1 else 'were'} not cited.")
+    if rest:            # in the note, not a line: a line holds only numbers the rows support
+        note = (f"{note} {rest} more promotion{'s' if rest != 1 else ''} or data "
+                f"note{'s' if rest != 1 else ''} in these periods "
+                f"{'was' if rest == 1 else 'were'} not cited.").strip()
     rec["not_cited"] = rest
     w = WireFinding(task_id=task.id, agent="documents", title=title, status="ok",
                     lines=lines,
