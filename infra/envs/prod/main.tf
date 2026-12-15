@@ -63,6 +63,8 @@ module "app" {
   kg_graph_id = var.kg_graph_id # infra/neptune_graph.py ensure (ADR-0030); "" = no graph route
   # ADR-0032: the tuned question reader's deployment ARN; "" = reader off (the default)
   reader_model_arn = var.reader_model_arn
+  # ADR-0035: investigations on the AG-UI routes; false = the kill switch (env only, no resource)
+  investigate_enabled = var.investigate_enabled
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

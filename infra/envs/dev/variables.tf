@@ -32,3 +32,9 @@ variable "reader_model_arn" {
   type        = string
   default     = ""
 }
+
+variable "investigate_enabled" {
+  description = "Kill switch for \"why did it change\" investigations (ADR-0035) in this environment. false: answered as before the feature."
+  type        = bool
+  default     = true
+}

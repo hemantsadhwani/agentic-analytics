@@ -573,3 +573,51 @@ run "prod_streams_from_dev_service_image_by_digest" {
     error_message = "prod gets the same behaviours, in the same order"
   }
 }
+
+# ADR-0035: investigations need two environment values on every function that runs the chat
+# core, and the planner's model on the shared role, granted once (the graph route's fallback is
+# the same model by default). The kill switch is an environment change only.
+run "investigate_on_by_default_on_every_chat_function" {
+  command = plan
+  variables {
+    name              = "aref-dev"
+    service_image_tag = "abc1234-feedbeef00"
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+    f.environment[0].variables["INVESTIGATE_ENABLED"] == "1" && f.environment[0].variables["PLANNER_MODEL"] == "deepseek.v3.2"])
+    error_message = "the chat, service and AG-UI functions all carry INVESTIGATE_ENABLED=1 and PLANNER_MODEL"
+  }
+  assert {
+    condition     = one([for s in data.aws_iam_policy_document.chat_investigate.statement : s.resources if s.sid == "InvestigationPlannerModel"]) == toset(["arn:aws:bedrock:ap-south-1::foundation-model/deepseek.v3.2"])
+    error_message = "without the graph route, the role gets the planner's model, and only that model"
+  }
+}
+
+run "investigate_planner_model_granted_once_with_the_graph" {
+  command = plan
+  variables {
+    name        = "aref-dev"
+    kg_graph_id = "g-abc123"
+  }
+  assert {
+    condition     = length(data.aws_iam_policy_document.chat_investigate.statement) == 0
+    error_message = "the graph route's fallback already grants deepseek.v3.2: no second statement"
+  }
+}
+
+run "investigate_kill_switch" {
+  command = plan
+  variables {
+    name                = "aref-dev"
+    investigate_enabled = false
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["INVESTIGATE_ENABLED"] == "0"
+    error_message = "the kill switch sets INVESTIGATE_ENABLED=0"
+  }
+  assert {
+    condition     = length(data.aws_iam_policy_document.chat_investigate.statement) == 0
+    error_message = "switched off, the planner's model is not granted for investigations"
+  }
+}
