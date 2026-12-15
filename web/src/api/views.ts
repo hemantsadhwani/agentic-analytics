@@ -11,21 +11,36 @@ const list = (v: unknown): O[] => (Array.isArray(v) ? v.map(obj) : []);
 const s = (v: unknown): string => (typeof v === "string" ? v : v === null || v === undefined ? "" : String(v));
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/** The caps one investigation is held to, as the service reads them (health `investigate.caps`). */
+export type InvestigateCaps = { tasksPerRound: number; rounds: number; modelCalls: number; usd: number; hardStopSeconds: number };
 export type Health = {
   enabled: boolean;
   calls: number | null;
   callCap: number | null;
   noForecastStore: boolean;
+  /** Investigations on (true), off (false), or the service does not say (null: an older service). */
+  investigate: boolean | null;
+  /** null: the service does not send its caps (the page then shows plain counts). */
+  investigateCaps: InvestigateCaps | null;
 };
+function readCaps(v: unknown): InvestigateCaps | null {
+  const c = obj(v);
+  const caps = { tasksPerRound: n(c.tasks_per_round), rounds: n(c.rounds), modelCalls: n(c.model_calls), usd: n(c.usd), hardStopSeconds: n(c.hard_stop_seconds) };
+  return Object.values(caps).every((x) => x !== null && x > 0) ? (caps as InvestigateCaps) : null;
+}
 export function readHealth(v: unknown): Health {
   const h = obj(v);
   const t = obj(h.today);
   const fs = obj(h.forecast_store);
+  const inv = h.investigate;
+  const invEnabled = typeof inv === "boolean" ? inv : obj(inv).enabled;
   return {
     enabled: h.enabled !== false,
     calls: n(t.calls),
     callCap: n(t.call_cap),
     noForecastStore: fs.have_copy === false && fs.checked_seconds_ago !== null && fs.checked_seconds_ago !== undefined,
+    investigate: typeof invEnabled === "boolean" ? invEnabled : null,
+    investigateCaps: readCaps(obj(inv).caps),
   };
 }
 
