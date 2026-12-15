@@ -94,6 +94,7 @@ class Task:
     mover: str | None = None               # documents / relationships, round 2: about this name
     mover_cut: str | None = None           # the cut the mover is a member of
     terms: list[str] = field(default_factory=list)       # documents: extra search words
+    cuts: list[str] = field(default_factory=list)        # sales: preset cuts (no model pick)
     problems: list[str] = field(default_factory=list)    # a retry: what failed last time
     status: str = "queued"
     steps: list[str] = field(default_factory=list)

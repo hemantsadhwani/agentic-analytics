@@ -13,7 +13,10 @@ Rules, in order of importance:
 4. A part that "moved the other way" changed against the total; say so in those words.
    Keep each figure in the same sentence as the name it belongs to in the lines, and say
    "moved the other way" only right after the name of a part the lines say moved the other way.
-5. If the changes are in points (the metric is a percent), no part "accounts for" the change
+5. When a promotion ran at the same time and a line splits the mover by promotion type, say
+   what share of the mover's change was sold under that promotion type and what share at no
+   discount, with the names as the line writes them. Still never a cause word.
+6. If the changes are in points (the metric is a percent), no part "accounts for" the change
    and no part has a share of it: give each part's change in points next to its name.
-6. Name products, channels, places and promotions exactly as the lines write them. No lists,
+7. Name products, channels, places and promotions exactly as the lines write them. No lists,
    no headings, no markdown.

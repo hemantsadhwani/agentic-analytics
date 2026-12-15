@@ -51,8 +51,11 @@ It does **not** answer, and says so with options instead:
    `agents.yaml`): when the model's round 2 lacks them and the cap leaves room, code adds a
    document search on the top movers' names and, when the knowledge graph is set up, "what
    belongs to" the biggest mover the graph can expand (a product category, subcategory, sales
-   territory group or country; names only, no numbers). The plan marks each such task
-   "added by the playbook rule".
+   territory group or country; names only, no numbers). A promotion that ran at the same
+   time is tested, not just listed: the mover is split by promotion type (inside it; a preset
+   cut, no model call) when the documents agent found an eligible promotion. The plan marks
+   each such task "added by the playbook rule". The follow-up cap is 4, so these minimums
+   never displace the model's own task.
 6. **Answer.** Code writes the lines. A model writes a summary of at most 3 sentences from
    those lines; the number checker and the cause-word rule check it; one repair; else the
    answer is the code lines.

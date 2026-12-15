@@ -365,9 +365,10 @@ def round2_minimum(run: Run, top: list[Mover], avail: dict[str, str], tasks: lis
                    ) -> tuple[list[Task], list[str]]:
     """The playbook's minimum for round 2 (``agents.yaml`` ``round2_minimum``), added by code
     when the model's tasks lack it, while the follow-up cap leaves room: a document search on
-    the top movers' names; with a knowledge graph, what belongs to the biggest mover the graph
-    can expand (``RELATIONS``: a product category, subcategory, sales territory group or
-    country). Returns ``(added tasks, notes)``."""
+    the top movers' names; when a promotion ran at the same time, the biggest mover split by
+    promotion type (the coincidence tested, not just listed); with a knowledge graph, what
+    belongs to the biggest mover the graph can expand (``RELATIONS``: a product category,
+    subcategory, sales territory group or country). Returns ``(added tasks, notes)``."""
     asks = {m.agent: m.ask for m in run.pb.agents.round2_minimum}
     room = run.caps.follow_up_tasks - len(tasks)
     added: list[Task] = []
@@ -378,6 +379,12 @@ def round2_minimum(run: Run, top: list[Mover], avail: dict[str, str], tasks: lis
             added.append(t)
             notes.append("added a document search on the top movers' names")
             room -= 1
+    if room > 0 and "sales" in asks and (t := _promotion_split(run, top[0], tasks, asks["sales"])):
+        t.added_by = f"{PLAYBOOK_RULE} (a promotion ran at the same time: the mover split by " \
+                     "promotion type)"
+        added.append(t)
+        notes.append(f"added a split of {top[0].label} by promotion type")
+        room -= 1
     big = next((m for m in top if m.cut in RELATIONS), None)
     if (room > 0 and big is not None and "relationships" in asks
             and not any(t.agent == "relationships" for t in tasks)):
@@ -388,6 +395,38 @@ def round2_minimum(run: Run, top: list[Mover], avail: dict[str, str], tasks: lis
             added.append(t)
             notes.append(f"added a relationships task on {big.label}")
     return added, notes
+
+
+PROMOTION_CUT = "promotion_type"
+
+
+def promotions_eligible(run: Run) -> bool:
+    """At least one promotion counts for this scope and these periods (code: the documents
+    agent's own eligibility, whatever the model cited). False with no documents set up."""
+    if run.docs is None:
+        return False
+    from agentic_reporting.investigate.agents import eligible
+    try:
+        cands, _ = eligible(run, Task(id="", agent="documents", ask=""))
+    except Exception:  # noqa: BLE001  no eligibility, no rule
+        return False
+    return any(c.source == "promotion" for c in cands)
+
+
+def _promotion_split(run: Run, mover: Mover, tasks: list[Task], ask: str) -> Task | None:
+    """The biggest mover split by promotion type (inside it, a drill-down mover too): a preset
+    cut, no model call. None when no promotion is eligible, the cut is not allowed inside the
+    mover, or a task already does it."""
+    if any(t.agent == "sales" and PROMOTION_CUT in t.cuts and t.within is not None
+           and t.within.member == mover.label for t in tasks):
+        return None
+    if PROMOTION_CUT not in _drill_cuts(run, mover.cut, mover.label):
+        return None
+    if not promotions_eligible(run):
+        return None
+    return Task(id="", agent="sales", ask=ask.format(mover=mover.label), round=2,
+                within=Within(dimension=mover.cut, member=mover.label), cuts=[PROMOTION_CUT],
+                mover=mover.label, mover_cut=mover.cut)
 
 
 def standard_follow_up(run: Run, top: list[Mover], avail: dict[str, str]) -> list[Task]:
@@ -454,10 +493,9 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
         tasks = standard_follow_up(run, top, avail)
         source = "standard"
         notes.append("second round by code rule: the follow-up model failed")
-    else:
-        added, more = round2_minimum(run, top, avail, tasks)
-        tasks += added
-        notes += more
+    added, more = round2_minimum(run, top, avail, tasks)
+    tasks += added
+    notes += more
     for t in tasks:
         t.id = run.new_id()
     return tasks, source, notes

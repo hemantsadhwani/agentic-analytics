@@ -63,8 +63,14 @@ standard_follow_up:
 # - relationships: when the knowledge graph is set up and the biggest mover is a name the
 #   graph can expand (a product category, subcategory, sales territory group or country),
 #   what belongs to it ("{mover}" is its name). Names only, no numbers.
+# - sales: a promotion that ran at the same time is tested, not just listed: when round 1's
+#   documents agent found at least one eligible promotion and the promotion_type cut is allowed,
+#   the biggest mover is split by promotion type (inside it, also when it came from a
+#   drill-down; a preset cut, no model call).
 round2_minimum:
   - agent: documents
     ask: Were promotions or data notes recorded for the top movers?
+  - agent: sales
+    ask: How much of the change in {mover} was sold under each promotion type?
   - agent: relationships
     ask: What belongs to {mover}?

@@ -138,6 +138,32 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     return f"{where}: " + "; ".join(parts) + "."
 
 
+def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
+    """The coincidence tested: the mover's change split by promotion type, each share of the
+    mover's own change bound to its promotion type ("Inside Touring Bikes by promotion type:
+    No Discount 62.4% of the rise, New Product 26.3%, Volume Discount 11.3%.")."""
+    c = f.cut
+    if c is None or c.within is None or not c.members or not c.change:
+        return None
+    parts = []
+    for i, m in enumerate(c.members[:MOVERS_PER_CUT]):
+        if m.change is None or m.share is None:
+            continue
+        ln.name(m.label)
+        if m.share > 0:
+            pct = ln.pct(f"promo{n}.{i}.share", 100 * m.share, signed=False, owner=m.label)
+            parts.append(f"{m.label} {pct}" + (f" of the {direction(c.change)}" if not parts
+                                               else ""))
+            ln.part(m.label, False)
+        else:
+            parts.append(f"{m.label} moved the other way")
+            ln.part(m.label, True)
+    if not parts:
+        return None
+    ln.name(c.within.member)
+    return f"Inside {c.within.member} by promotion type: " + ", ".join(parts) + "."
+
+
 def forecast_line(f: Found, ln: Lines, where: str = "") -> str | None:
     """``where``: which source stops, and where (``lines.stops``), for "not comparable"."""
     ev = f.evidence
@@ -196,7 +222,9 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
              and f.wire.checked]
     sales.sort(key=lambda f: (f.cut.within is not None if f.cut else True))
     for n, f in enumerate(sales):
-        if (line := mover_line(run, f, ln, n)) is not None:
+        promo = (run.scope.additive and f.cut is not None and f.cut.within is not None
+                 and f.cut.dimension == "promotion_type")
+        if (line := (promotion_line if promo else mover_line)(run, f, ln, n)) is not None:
             ln.add(line)
     for f in found:
         if f.wire.agent == "forecast" and f.wire.checked is not False:

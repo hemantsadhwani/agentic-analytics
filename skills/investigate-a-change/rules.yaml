@@ -13,7 +13,7 @@ caps:
   writer_start_seconds: 60
   hard_stop_seconds: 75
   daily_investigations: 60
-  follow_up_tasks: 3
+  follow_up_tasks: 4          # 4 since 15 Dec: three round-2 minimums never displace the model's own task
   cuts_per_task: 3
   drills_per_task: 2
   summary_sentences: 3

@@ -65,9 +65,9 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
     assert w.status == "done" and w.plan_source == "planner"
     assert [(t.agent, t.round, t.status) for t in w.tasks] == [
         ("sales", 1, "done"), ("forecast", 1, "skipped"), ("documents", 1, "done"),
-        ("documents", 2, "done")]
+        ("documents", 2, "done"), ("sales", 2, "done")]     # + the promotion-type split
     sales = [f for f in w.findings if f.agent == "sales"]
-    assert [f.checked for f in sales] == [True, True]
+    assert [f.checked for f in sales] == [True, True, True]      # channel, category, by promotion type
     assert w.data_notes == [
         "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
         "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "
@@ -398,9 +398,10 @@ def test_round2_adds_the_playbook_minimum_and_says_who_added_it(monkeypatch) -> 
     r2 = [t for t in w.tasks if t.round == 2]
     assert [(t.agent, t.ask, t.status) for t in r2] == [
         ("documents", "Were promotions or data notes recorded for the top movers?", "done"),
+        ("sales", "How much of the change in Reseller was sold under each promotion type?", "done"),
         ("relationships", "What belongs to Bikes?", "done")]
     assert r2[0].note == "added by the playbook rule (a document search on the top movers' names)"
-    assert r2[1].note.startswith("added by the playbook rule (what belongs to the biggest mover")
+    assert r2[2].note.startswith("added by the playbook rule (what belongs to the biggest mover")
     assert asked == ["Which product subcategories are in the Bikes category?"]
     rel = next(f for f in w.findings if f.agent == "relationships")
     assert rel.lines == ["Bikes holds these product subcategories: Mountain Bikes, Road Bikes, "
@@ -412,7 +413,7 @@ def test_round2_adds_no_relationships_task_without_a_graph_or_when_the_model_ask
     docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
     a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p)))
     w = WireInvestigation.model_validate(a.investigation)
-    assert [t.agent for t in w.tasks if t.round == 2] == ["documents"]
+    assert [t.agent for t in w.tasks if t.round == 2] == ["documents", "sales"]
 
 
 def test_the_model_asking_for_relationships_gets_no_second_one(monkeypatch) -> None:
@@ -425,5 +426,66 @@ def test_the_model_asking_for_relationships_gets_no_second_one(monkeypatch) -> N
     a = ask(DEC, investigator(p, docs=documents(docs_p), graph=g))
     w = WireInvestigation.model_validate(a.investigation)
     r2 = [(t.agent, t.note) for t in w.tasks if t.round == 2]
-    assert r2 == [("relationships", ""), ("documents", "added by the playbook rule (a document "
-                                                       "search on the top movers' names)")]
+    assert r2[:2] == [("relationships", ""), ("documents", "added by the playbook rule (a "
+                                                           "document search on the top movers' "
+                                                           "names)")]
+    assert [a for a, _ in r2].count("relationships") == 1
+
+
+def _q1_planner(**over: Any) -> RoleFake:
+    scripts = dict(Plan=[plan(("sales", "Which products account for the rise?"),
+                              ("documents", "What promotions ran?"))],
+                   CutPicks=[cuts("product_category")],
+                   DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
+                   FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
+                   Summary=[summary("Touring Bikes accounts for 71.4% of the whole rise; inside "
+                                    "it, No Discount accounts for 62.4% of the rise and New "
+                                    "Product for 26.3%.")])
+    scripts.update(over)
+    return RoleFake(**scripts)
+
+
+def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp_path) -> None:
+    """The real Q1 story offline: Touring promotions ran, so code splits the biggest mover
+    (Touring Bikes, from the drill-down inside Bikes) by promotion type, with no model call."""
+    from agentic_reporting.rag import FakeRagProvider
+    p = _q1_planner()
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    w = WireInvestigation.model_validate(a.investigation)
+    split = [t for t in w.tasks if t.round == 2 and t.agent == "sales"]
+    assert len(split) == 1 and split[0].status == "done"
+    assert split[0].ask == "How much of the change in Touring Bikes was sold under each promotion type?"
+    assert split[0].note.startswith("added by the playbook rule (a promotion ran at the same time")
+    assert split[0].steps == ["by promotion type, inside Touring Bikes"]
+    assert p.asked.count("CutPicks") == 1                      # the preset cut asked no model
+    f = next(f for f in w.findings if f.task_id == split[0].id)
+    assert f.checked is True and f.lines[1].startswith("No Discount: ")
+    shares = {r[0]: r[-1] for r in f.table.rows}
+    assert shares == {"No Discount": 62.4, "New Product": 26.3, "Volume Discount": 11.3}
+    given = p.calls("Summary")[0]["messages"][0]["content"]       # the writer's code lines
+    assert ("- Inside Touring Bikes by promotion type: No Discount 62.4% of the rise, New Product "
+            "26.3%, Volume Discount 11.3%.") in given
+    assert a.answer_mode == "model", a.check
+    assert a.text.endswith("inside it, No Discount accounts for 62.4% of the rise and New "
+                           "Product for 26.3%.")
+
+
+def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monkeypatch,
+                                                                          tmp_path) -> None:
+    from agentic_reporting.investigate import planner
+    from agentic_reporting.rag import FakeRagProvider
+    monkeypatch.setattr(planner, "promotions_eligible", lambda run: False)
+    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
+    monkeypatch.undo()
+    monkeypatch.setattr(planner, "_drill_cuts", lambda run, cut, member: ["product_model"])
+    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
+
+
+def test_june_has_no_promotion_so_no_split() -> None:
+    a = ask(JUNE, investigator(dec_planner(), docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert not any("promotion type" in t.note for t in w.tasks)

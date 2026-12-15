@@ -230,7 +230,13 @@ def sales(run: Run, task: Task) -> Result:
     if not options:
         return Result(task.id, "failed", note="no cut can split this scope")
     named = [c for c in run.named_cuts if c in options] if task.round == 1 else []
-    picks, source = pick_cuts(run, task, options)
+    if task.cuts:                             # preset by a playbook rule: no model pick
+        picks, source = [c for c in task.cuts if c in options], "preset"
+        if not picks:
+            return Result(task.id, "failed", note=f"the preset cuts {task.cuts} cannot split "
+                                                  "this scope")
+    else:
+        picks, source = pick_cuts(run, task, options)
     chosen = list(dict.fromkeys([*named, *picks]))[:run.caps.cuts_per_task]
     if source == "standard":
         run.board.step(task, "standard cuts (the model's picks failed)")
