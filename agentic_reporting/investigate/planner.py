@@ -1,7 +1,7 @@
 """The planner: which agents to ask, and what (round 1); what to look at next (round 2).
 
     tasks = plan(run)               # round 1: up to 6 tasks
-    more = follow_up(run, found)    # round 2: up to 3 tasks, after round 1 is checked
+    more = follow_up(run, found)    # round 2: up to 4 tasks, after round 1 is checked
 
 **The model** (``PLANNER_MODEL``, default DeepSeek V3.2; chosen by the R1.0 spike: 73% of plans
 fully right against Gemma's 17%) returns a typed ``Plan`` by forced tool use. It writes only an

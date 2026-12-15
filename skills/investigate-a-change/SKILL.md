@@ -46,7 +46,7 @@ It does **not** answer, and says so with options instead:
    recomputed, a forecast verdict recomputed. A failed pick gets one retry with the problem
    quoted.
 5. **One more round, if useful.** The planner reads the finding lines (never document text)
-   and may add up to 3 tasks: drill into the biggest mover, search documents for its name,
+   and may add up to 4 tasks: drill into the biggest mover, search documents for its name,
    list what belongs to it. **Playbook minimum, enforced by code** (`round2_minimum` in
    `agents.yaml`): when the model's round 2 lacks them and the cap leaves room, code adds a
    document search on the top movers' names and, when the knowledge graph is set up, "what

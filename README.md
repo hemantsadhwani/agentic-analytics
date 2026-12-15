@@ -36,7 +36,7 @@ company data is used.
 | Sign-in and approval | Each person signs in (with Google, or a test account) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
-| Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md) |
+| Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 
 ### "Why did it change?" investigations
 
@@ -71,6 +71,11 @@ the chat model.
 (every model step then falls back to its code rule).
 Why it is built this way: [ADR-0035](docs/adr/0035-multi-agent-investigations.md). The playbook
 (agents, prompts, caps, forbidden words) is a skill: [skills/investigate-a-change/](skills/investigate-a-change/).
+
+Measured on 16 development questions, three repeats, real models
+([evidence](docs/evidence/multi_agent_value.md)): one agent holding every tool was right in 35 of
+48 answers at $0.0204 each; the product was right in 47 of 48 at $0.0073. The same run showed no
+gain from the model planner over a fixed plan (48 of 48 at $0.0019), which the ADR says plainly.
 
 ## Try it
 
