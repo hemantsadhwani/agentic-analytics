@@ -187,10 +187,10 @@ def write_node(state: State, config: RunnableConfig) -> dict[str, Any]:
 def record_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run = _run(config)
     run.board.status = "partial" if run.board.unfinished else "done"
-    wire = run.board.wire(run.meter)
+    wire = run.board.final = run.board.wire(run.meter)
     record.save(config["configurable"].get("store"), run, state.get("written"), wire,
                 state.get("results", []))
-    run.board.publish(run.meter)
+    run.board.publish(wire=wire)        # the stream's last state equals the answer's
     return {}
 
 

@@ -103,7 +103,8 @@ jobs:
           path: samples/.cache
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       # [mcp]: forecast questions read the fixture forecast store over in-process MCP (ADR-0018).
-      - run: pip install -e ".[dev,mcp]"
+      # [api]: the investigation hook test posts to the service's /api/ask (FastAPI TestClient).
+      - run: pip install -e ".[dev,mcp,api]"
       - run: python samples/load_adventureworks.py
       - run: python -m eval.chat_eval --fake
       - run: python -m eval.rag_eval --fake
@@ -111,6 +112,8 @@ jobs:
       # Investigations (step A): the reference stories and every cut need AdventureWorks, which
       # the test job does not download, so their tests run here (they skip without it).
       - run: pytest -q tests/test_investigate_periods.py tests/test_investigate_cuts.py tests/test_investigate_forecast.py tests/test_investigate_threads.py tests/test_investigate_docs.py
+      # Investigations (step B): gate, playbook, planner, agents, graph, and the hook (offline).
+      - run: pytest -q tests/test_investigate_gate.py tests/test_investigate_playbook.py tests/test_investigate_planner.py tests/test_investigate_agents.py tests/test_investigate_graph.py tests/test_investigate_hook.py
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
           python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \

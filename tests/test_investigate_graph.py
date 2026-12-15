@@ -1,0 +1,262 @@
+"""The investigation graph end to end, offline: the fan-out runs tasks at the same time and
+keeps going when one fails or is slow; the progress updates follow the contract; the caps
+give a partial answer; the writer's checks and fallback; the cause-word rule; the record."""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any
+
+import pytest
+from investigate_helpers import (
+    AW,
+    DEC,
+    JUNE,
+    Q1,
+    RESELLER_NOTE,
+    STANDARD_TASKS,
+    RoleFake,
+    ask,
+    cuts,
+    documents,
+    drills,
+    follow,
+    investigator,
+    plan,
+    rag,
+    summary,
+)
+
+from agentic_reporting import progress
+from agentic_reporting.investigate import agents, checker, graph
+from agentic_reporting.investigate.tasks import Result
+from agentic_reporting.investigate.wire import WireInvestigation
+from agentic_reporting.store.memory import MemoryStore
+
+pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
+              pytest.mark.filterwarnings("ignore::UserWarning")]
+
+GOOD_DEC = ("Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while "
+            "Internet moved the other way.")
+
+
+def dec_planner(**over: Any) -> RoleFake:
+    scripts = dict(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],
+                   DrillPicks=[drills()], FollowUp=[follow()], Summary=[summary(GOOD_DEC)])
+    scripts.update(over)
+    return RoleFake(**scripts)
+
+
+def test_december_end_to_end_leads_with_the_data_gap() -> None:
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    store = MemoryStore()
+    inv = investigator(dec_planner(), docs=documents(docs_p), store=store)
+    a = ask(DEC, inv)
+    assert (a.status, a.route, a.answer_mode) == ("answered", "investigate", "model")
+    assert a.text.startswith("Data gap: reseller data ends on 2013-11-29, so December 2013 has "
+                             "no reseller data for 31 of its 31 days")
+    assert "Like for like (Internet only" in a.text and "+93,440 (+5.2%)" in a.text
+    assert a.text.endswith(GOOD_DEC)
+    assert a.check["ok"] is True
+    w = WireInvestigation.model_validate(a.investigation)
+    assert w.status == "done" and w.plan_source == "planner"
+    assert [(t.agent, t.round, t.status) for t in w.tasks] == [
+        ("sales", 1, "done"), ("forecast", 1, "skipped"), ("documents", 1, "done"),
+        ("documents", 2, "done")]
+    sales = [f for f in w.findings if f.agent == "sales"]
+    assert [f.checked for f in sales] == [True, True]
+    assert any(n.startswith("reseller data ends on 2013-11-29") for n in w.data_notes)
+    body = a.to_dict()
+    assert body["route"] == "investigate" and body["investigation"]["id"] == w.id
+    rec = store.get("org", "investigation", w.id)
+    assert rec["status"] == "done" and rec["plan_source"] == "planner"
+    assert rec["tasks"][0]["used"]["cuts"][0]["sql"][0].startswith("SELECT")
+    assert rec["model_calls"] == w.model_calls
+
+
+def test_q1_story_touring_bikes_and_the_touring_promotions(tmp_path) -> None:
+    from agentic_reporting.rag import FakeRagProvider
+    p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
+                            ("documents", "What promotions ran?"))],
+                 CutPicks=[cuts("product_category"), cuts("product_subcategory")],
+                 DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
+                 FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
+                 Summary=[summary("Reseller sales rose by 3,008,385; Touring Bikes accounts for "
+                                  "71.4% of the whole rise. At the same time two New Product "
+                                  "promotions ran: Touring-1000 Promotion and Touring-3000 "
+                                  "Promotion.")])
+    docs = documents(FakeRagProvider(), index_dir=tmp_path)
+    a = ask(Q1, investigator(p, docs=docs))
+    assert a.answer_mode == "model", a.investigation and a.check
+    w = WireInvestigation.model_validate(a.investigation)
+    round2 = [f for f in w.findings if f.title.startswith("Promotions and data notes for")]
+    assert sorted(s.id for s in round2[0].sources) == ["promotion:touring-1000-promotion",
+                                                       "promotion:touring-3000-promotion"]
+
+
+def test_the_fan_out_runs_tasks_at_the_same_time(monkeypatch) -> None:
+    """Three tasks wait for each other at a barrier: they pass only if all run at once."""
+    gate = threading.Barrier(3, timeout=10)
+    seen: dict[str, str] = {}
+
+    def meet(run: Any, task: Any) -> Result:
+        gate.wait()
+        seen[task.id] = threading.current_thread().name
+        return Result(task.id, "done")
+    for name in ("sales", "forecast", "documents"):
+        monkeypatch.setattr(agents, name, meet)
+    p = dec_planner(Summary=[summary(GOOD_DEC)])
+    a = ask(JUNE, investigator(p, docs=documents(None), forecasts="store.sqlite"))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert [t.status for t in w.tasks] == ["done", "done", "done"]
+    assert len(set(seen.values())) == 3
+
+
+def test_one_failed_task_never_blocks_the_others(monkeypatch) -> None:
+    def broken(run: Any, task: Any) -> Result:
+        raise RuntimeError("the store is gone")
+    monkeypatch.setattr(agents, "forecast", broken)
+    docs_p = RoleFake(RagAnswer=[rag(), rag()])
+    a = ask(JUNE, investigator(dec_planner(), docs=documents(docs_p),
+                               forecasts="store.sqlite"))
+    w = WireInvestigation.model_validate(a.investigation)
+    by = {t.agent: t for t in w.tasks if t.round == 1}
+    assert by["forecast"].status == "failed" and "the store is gone" in by["forecast"].note
+    assert by["sales"].status == "done" and by["documents"].status == "done"
+    assert w.status == "done"            # a failure is not a cap: the answer is complete
+
+
+def test_a_slow_task_is_cut_off_and_the_answer_is_partial(monkeypatch) -> None:
+    monkeypatch.setenv("INVESTIGATE_TASK_SECONDS", "1")
+    release = threading.Event()
+
+    def slow(run: Any, task: Any) -> Result:
+        release.wait(5)
+        run.board.step(task, "a late step")
+        return Result(task.id, "done")
+    monkeypatch.setattr(agents, "documents", slow)
+    t0 = time.perf_counter()
+    a = ask(JUNE, investigator(dec_planner(), docs=documents(None)))
+    assert time.perf_counter() - t0 < 4
+    w = WireInvestigation.model_validate(a.investigation)
+    docs = next(t for t in w.tasks if t.agent == "documents")
+    assert docs.status == "failed" and "did not finish within 1 s" in docs.note
+    assert w.status == "partial" and any("Documents" in u for u in w.unfinished)
+    assert next(t for t in w.tasks if t.agent == "sales").status == "done"
+    release.set()
+    time.sleep(0.2)
+    assert "a late step" not in docs.steps          # the late result is ignored
+
+
+def test_the_call_cap_gives_a_partial_answer_written_by_code(monkeypatch) -> None:
+    monkeypatch.setenv("INVESTIGATE_MAX_CALLS", "1")
+    p = dec_planner()
+    a = ask(JUNE, investigator(p, docs=documents(RoleFake(RagAnswer=[rag()]))))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert a.answer_mode == "code" and w.status == "partial"
+    assert w.model_calls == 1 and p.asked == ["Plan"]
+    assert any("summary" in u for u in w.unfinished)
+    assert a.text.startswith("Total units sold fell from 14,973 in May 2013 to 9,662 in June "
+                             "2013: change -5,311 (-35.5%).")
+    sales = next(t for t in w.tasks if t.agent == "sales")
+    assert sales.steps[0] == "standard cuts (the model's picks failed)"
+
+
+def test_a_summary_with_a_cause_word_is_repaired_then_replaced_by_code() -> None:
+    bad = summary("Total sales fell by 3,322,795 because reseller data ends.")
+    worse = summary("Total sales fell by 3,500,000.")
+    p = dec_planner(Summary=[bad, worse])
+    a = ask(DEC, investigator(p, docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    assert a.answer_mode == "code"
+    repair = p.calls("Summary")[1]["messages"][0]["content"]
+    assert "REPAIR" in repair and "'because'" in repair
+    assert "because" not in a.text and a.check["ok"] is True
+    assert a.text.startswith("Data gap:")                 # code's verdict leads, always
+
+
+def test_the_cause_word_rule() -> None:
+    from agentic_reporting.investigate import playbook
+    words = playbook.load().rules.cause_words
+    for bad in ("Sales fell because reseller data ends.", "The fall was driven by Reseller.",
+                "Due to the promotion, sales rose.", "The promotion led to the rise.",
+                "Thanks to Touring Bikes sales rose.", "As a result of the gap, sales fell.",
+                "The promotion caused it."):
+        assert checker.cause_problems(bad, words), bad
+    for ok in ("Reseller accounts for 102.8% of the fall.",
+               "Two promotions ran at the same time.", "The rise coincided with a promotion."):
+        assert checker.cause_problems(ok, words) == [], ok
+
+
+def test_progress_updates_follow_the_contract() -> None:
+    updates: list[tuple[str, dict]] = []
+    stages: list[tuple[str, str, str | None]] = []
+    lock = threading.Lock()
+
+    def on_update(kind: str, data: dict) -> None:
+        with lock:
+            updates.append((kind, data))
+
+    def on_stage(event: str, name: str) -> None:
+        with lock:
+            stages.append((event, name, progress.current_task()))
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    with progress.reporting(on_stage), progress.updates(on_update):
+        a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p)))
+    assert a.route == "investigate"
+    dumps = [WireInvestigation.model_validate(d) for k, d in updates if k == "investigation"]
+    assert dumps[0].status == "running" and dumps[-1].status == "done"
+    assert dumps[-1].model_dump() == a.investigation
+    started = [d["task_id"] for k, d in updates if k == "task_started"]
+    finished = [d["task_id"] for k, d in updates if k == "task_finished"]
+    assert sorted(started) == sorted(finished) and len(started) >= 3
+    for tid in set(started):
+        first_start = next(i for i, (k, d) in enumerate(updates)
+                           if k == "task_started" and d["task_id"] == tid)
+        last_end = max(i for i, (k, d) in enumerate(updates)
+                       if k == "task_finished" and d["task_id"] == tid)
+        assert first_start < last_end
+    picks = [s for s in stages if s[1] == "pick_cuts"]
+    assert picks and all(t == "t1" for _, _, t in picks)         # tagged with their task
+    assert ("started", "plan", None) in stages
+
+
+def test_no_updates_are_built_without_a_listener(monkeypatch) -> None:
+    from agentic_reporting.investigate import run as runmod
+    built = []
+    real = runmod.Board.wire
+
+    def counting(self: Any, meter: Any = None) -> Any:
+        built.append(1)
+        return real(self, meter)
+    monkeypatch.setattr(runmod.Board, "wire", counting)
+    ask(JUNE, investigator(dec_planner(), docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    assert len(built) == 1                   # one final state for the record and the answer
+
+
+def test_a_failed_record_write_never_breaks_the_answer(capsys) -> None:
+    class Broken(MemoryStore):
+        def put(self, *a: Any, **k: Any) -> bool:
+            raise OSError("disk full")
+    a = ask(JUNE, investigator(dec_planner(), docs=documents(RoleFake(RagAnswer=[rag(), rag()])),
+                               store=Broken()))
+    assert a.status == "answered" and a.route == "investigate"
+    assert "investigate_record_failed" in capsys.readouterr().out
+
+
+def test_every_log_line_of_a_run_carries_its_trace_id(capsys) -> None:
+    import json
+    a = ask(JUNE, investigator(dec_planner(), docs=documents(RoleFake(RagAnswer=[rag(), rag()])),
+                               store=MemoryStore()))
+    inv_id = a.investigation["id"]
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    run_lines = [x for x in lines if str(x.get("event", "")).startswith("investigate_")]
+    assert len(run_lines) >= 6 and {x["trace"] for x in run_lines} == {inv_id}
+
+
+def test_gaps_are_computed_from_each_sources_dates() -> None:
+    from investigate_helpers import gate_for
+    g = gate_for(DEC)
+    got = graph.gaps(g.scope, g.periods, AW)
+    assert [(x.source, x.period, x.missing_days, x.period_days) for x in got] == [
+        ("Reseller", "a", 1, 30), ("Reseller", "b", 31, 31)]
