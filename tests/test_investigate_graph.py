@@ -581,3 +581,40 @@ def test_the_same_relationships_question_is_not_asked_twice(monkeypatch) -> None
     assert first.status == "done" and len(asked) == 1
     assert (second.status, second.note, second.found) == (
         "skipped", "Already answered in this investigation.", [])
+
+
+def test_a_cause_word_in_an_ask_is_repaired_once() -> None:
+    p = dec_planner(Plan=[plan(("sales", "What drove the fall?"), ("documents", "What ran?")),
+                          plan(("sales", "Where does the fall sit?"), ("documents", "What ran?"))])
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    repair = p.calls("Plan")[1]["messages"][0]["content"]
+    assert "states a cause ('drove')" in repair
+    w = WireInvestigation.model_validate(a.investigation)
+    assert w.plan_source == "planner" and w.tasks[0].ask == "Where does the fall sit?"
+
+
+def test_a_cause_word_left_after_the_repair_takes_the_catalogue_ask_for_that_task_only() -> None:
+    bad = plan(("sales", "What drove the fall?"), ("documents", "What promotions ran?"))
+    p = dec_planner(Plan=[bad, bad])
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert w.plan_source == "planner"                          # not the whole standard plan
+    sales, docs = w.tasks[0], w.tasks[1]
+    assert sales.ask == "Which parts of the business account for the change?"
+    assert sales.note.startswith("ask reworded by the playbook rule")
+    assert docs.ask == "What promotions ran?" and "reworded" not in docs.note
+
+
+def test_a_cause_word_in_a_follow_up_ask_is_reworded_after_one_repair() -> None:
+    bad = follow(("documents", "Reseller", "What caused the Reseller drop?"))
+    p = dec_planner(FollowUp=[bad, bad])
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    assert "states a cause ('caused')" in p.calls("FollowUp")[1]["messages"][0]["content"]
+    w = WireInvestigation.model_validate(a.investigation)
+    t = next(t for t in w.tasks if t.round == 2 and t.agent == "documents")
+    assert t.ask == "Were promotions or data notes recorded for the top movers?"
+    assert t.note.startswith("ask reworded by the playbook rule")
+    assert not any("caus" in x.ask.lower() or "drove" in x.ask.lower() for x in w.tasks)

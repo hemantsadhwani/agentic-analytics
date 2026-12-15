@@ -15,6 +15,8 @@ The useful follow-ups, in plain words:
 - search the documents for the movers' names;
 - list what belongs to the mover.
 
+Ask "where" the change sits and "what was recorded"; never ask what drove or caused it.
+
 Add a task only when it can show something the first round did not. Add none when the findings
 already show where the change sits and what was recorded at the same time.
 reasoning: one sentence, with no numbers.

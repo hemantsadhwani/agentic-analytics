@@ -192,10 +192,31 @@ def ask_model(run: Run, system: str, user: str, schema: type[BaseModel], tokens:
     return None, "failed", problems or [], rec
 
 
+REWORDED = "ask reworded by the playbook rule"
+
+
+def cause_ask_problems(ask: str, run: Run) -> list[str]:
+    """An ask is shown on the plan, and the product never states a cause: a cause word in it is
+    a problem (``rules.yaml`` ``cause_words``, whole words, any case)."""
+    found = [w for w in run.pb.rules.cause_words if re.search(rf"(?i)\b{re.escape(w)}\b", ask)]
+    return [f"the ask {ask[:60]!r} states a cause ('{w}'): ask where the change sits or what "
+            "was recorded, never what drove or caused it" for w in found]
+
+
+def standard_ask(run: Run, agent: str, round_: int) -> str:
+    """The catalogue's standard ask for ``agent``: the standard plan's (round 1) or the
+    standard follow-up's (round 2), else the other one's."""
+    first, second = ((run.pb.agents.standard_plan, run.pb.agents.standard_follow_up)
+                     if round_ == 1 else
+                     (run.pb.agents.standard_follow_up, run.pb.agents.standard_plan))
+    return next((s.ask for s in [*first, *second] if s.agent == agent),
+                "Where does the change sit?")
+
+
 # --- round 1 -------------------------------------------------------------------------------------
 
-def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str]
-              ) -> tuple[list[Task], list[str]]:
+def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str],
+              reworded: set[int] | None = None) -> tuple[list[Task], list[str]]:
     """Code's part: per-agent limits, availability, the sales task, the relationships target."""
     notes: list[str] = []
     per = run.pb.rules.per_agent
@@ -207,6 +228,8 @@ def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str]
             notes.append(f"dropped a {p.agent} task: at most {per.get(p.agent, 1)} a round")
             continue
         t = Task(id=run.new_id(), agent=p.agent, ask=p.ask.strip(), round=1)
+        if id(p) in (reworded or set()):
+            t.added_by = REWORDED
         if avail.get(p.agent, "").startswith("not available"):
             t.status, t.note = "skipped", avail[p.agent].replace("not available: ", "")
         elif p.agent == "relationships":
@@ -239,11 +262,20 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
                       *[f"- {a}: {v}" for a, v in avail.items()],
                       "", "Return the plan as JSON only."])
     names = {v for f in run.scope.filters for v in f.values}
+    seen_calls: list[int] = []
+    reworded: set[int] = set()
 
     def validate(p: Plan) -> tuple[list[PlannedTask], list[str]]:
+        seen_calls.append(1)
         problems: list[str] = []
         seen = set()
         for t in p.tasks:
+            if causes := cause_ask_problems(t.ask, run):
+                if len(seen_calls) == 1:        # one repair with the problem quoted
+                    problems += causes
+                else:                           # still there: the catalogue's ask instead
+                    t.ask = standard_ask(run, t.agent, 1)
+                    reworded.add(id(t))
             problems += ask_problems(t.ask, run, names)
             key = (t.agent, " ".join(t.ask.lower().split()))
             if key in seen:
@@ -262,7 +294,9 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
         reason = ("the model-call limit was reached" if rec.get("cap") else
                   "the planner's plan failed twice" if problems else "the planner failed")
         return tasks, "standard", [f"standard plan: {reason}", *notes]
-    tasks, notes = _to_tasks(run, planned, avail)
+    tasks, notes = _to_tasks(run, planned, avail, reworded)
+    if reworded:
+        notes.append(f"{len(reworded)} ask(s) reworded by the playbook rule (a cause word)")
     run.record["planner"]["reasoning"] = rec["attempts"][-1]["reply"].get("reasoning")
     return tasks, "planner", notes
 
@@ -474,9 +508,18 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
 
     round1 = {" ".join(t.ask.lower().split()) for t in run.board.tasks.values() if t.round == 1}
 
+    calls: list[int] = []
+
     def validate(p: Any) -> tuple[list[Task], list[str]]:
+        calls.append(1)
         problems, out, seen = [], [], set()
         for x in p.tasks:
+            reword = False
+            if causes := cause_ask_problems(x.ask, run):
+                if len(calls) == 1:
+                    problems += causes
+                else:
+                    x.ask, reword = standard_ask(run, x.agent, 2), True
             problems += ask_problems(x.ask, run, set(names))
             if " ".join(x.ask.lower().split()) in round1:
                 problems.append(f"the ask {x.ask[:60]!r} repeats a first-round task word for "
@@ -489,6 +532,8 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
             if t is None:
                 problems.append(f"{x.agent} on {x.mover} cannot run: {why}")
             else:
+                if reword:
+                    t.added_by = REWORDED
                 out.append(t)
         if len(p.tasks) > run.caps.follow_up_tasks:
             problems.append(f"at most {run.caps.follow_up_tasks} tasks")

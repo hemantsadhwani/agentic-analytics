@@ -81,6 +81,9 @@ It does **not** answer, and says so with options instead:
 
 - No model writes SQL, a metric, a filter, a date or a number. Models pick from typed lists
   and write words that code checks.
+- No ask states a cause either (the plan is shown): a model ask with a cause word gets one
+  repair, then the catalogue's standard ask for that agent, noted "ask reworded by the
+  playbook rule".
 - The answer never states a cause. It may say "accounts for", "at the same time",
   "coincided with". The cause words are in `rules.yaml`; the checker reads them from there.
 - Nothing is measured twice: a cut (dimension, inside which member) that already ran is not run

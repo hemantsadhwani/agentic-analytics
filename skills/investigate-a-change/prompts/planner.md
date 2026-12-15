@@ -17,3 +17,4 @@ Rules:
 4. Add the documents task to find promotions or data notes recorded in the two periods.
 5. Add the relationships task only when a name in the question must be expanded into its members.
 6. reasoning: one sentence saying why these tasks, with no numbers.
+7. Ask "where" the change sits and "what was recorded"; never ask what drove or caused it.
