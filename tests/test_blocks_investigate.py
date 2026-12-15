@@ -67,7 +67,8 @@ def test_final_answer_order_and_values():
     assert isinstance(plan, Plan) and plan.plan_by == "planner" and plan.status == "done"
     assert [t.id for t in plan.tasks] == ["t1", "t2", "t3", "t4"]
     assert [t.round for t in plan.tasks] == [1, 1, 1, 2]
-    assert plan.tasks[0].label == "Sales analyst" and plan.tasks[0].steps == ["by channel", "by product category"]
+    assert plan.tasks[0].label == "Sales analyst"
+    assert plan.tasks[0].steps == ["by channel", "by product category"]
     assert (plan.model_calls, plan.cost_usd, plan.ms) == (9, 0.00636, 7414)
     f = s.blocks[3]
     assert isinstance(f, Finding) and f.agent == "sales" and f.agent_label == "Sales analyst"

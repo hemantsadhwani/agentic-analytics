@@ -232,7 +232,8 @@ def test_live_progress_sub_agents_working_snapshots_then_the_answer(api, scripte
     assert [len(s.blocks) for s in snaps[:-1]][0] == 1                    # the plan, nothing found yet
     assert max(len(s.blocks) for s in snaps[:-1]) == 3                    # two findings arrived
     final = snaps[-1]
-    assert final.status == "answered" and [b.type for b in final.blocks][:3] == ["summary", "data_notes", "plan"]
+    assert final.status == "answered"
+    assert [b.type for b in final.blocks][:3] == ["summary", "data_notes", "plan"]
     assert final.blocks[-1].type == "working" and final.blocks[-1].route == "investigate"  # type: ignore[union-attr]
 
 
@@ -397,7 +398,8 @@ def test_the_lambda_handler_strips_the_flag():
 # --- the translator on its own -------------------------------------------------------------------
 
 def test_stream_progress_unit_rules():
-    sp = service.StreamProgress("r", live=True, snapshot=lambda d: AnswerState(status="working", question="q", blocks=[]))
+    sp = service.StreamProgress("r", live=True,
+                                snapshot=lambda d: AnswerState(status="working", question="q", blocks=[]))
     ev = sp.feed(("update", "task_started", {"task_id": "t1", "agent": "sales", "label": "Sales analyst"}))
     assert [e.type.value for e in ev] == ["SUBAGENT_STARTED"] and ev[0].subagent_run_id == "r:t1"
     assert sp.feed(("stage", "started", "run_cut", "t1"))[0].subagent_run_id == "r:t1"
@@ -405,7 +407,8 @@ def test_stream_progress_unit_rules():
     ev = sp.feed(("update", "task_started", {"task_id": "t1", "agent": "sales", "label": "Sales analyst"}))
     assert [e.type.value for e in ev] == ["STEP_FINISHED", "SUBAGENT_ERROR", "SUBAGENT_STARTED"]
     assert ev[-1].subagent_run_id == "r:t1:2"
-    assert sp.feed(("update", "task_finished", {"task_id": "t1", "ok": True}))[0].type.value == "SUBAGENT_FINISHED"
+    done = sp.feed(("update", "task_finished", {"task_id": "t1", "ok": True}))
+    assert done[0].type.value == "SUBAGENT_FINISHED"
     assert sp.feed(("stage", "started", "run_cut", "t1")) == []       # late: its task has ended
     assert sp.feed(("stage", "finished", "nothing_open", None)) == []
     assert sp.feed(("update", "task_finished", {"task_id": "t9", "ok": True})) == []
