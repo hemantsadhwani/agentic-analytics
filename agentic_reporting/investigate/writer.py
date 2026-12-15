@@ -14,14 +14,18 @@
    way" only of a part that did (``checker.attribution_problems``). One repair with the
    problems quoted. Then the answer is the code lines alone
    (``answer_mode="code"``).
-3. **The completeness verdict and the headline are always code's**: the text is the data-gap
-   lines (if any), then the code's headline (metric, both values, change, percent), then the
-   model's summary, whatever the model wrote.
+3. **The completeness verdict, the headline and a comparable forecast verdict are always
+   code's**: the text is the data-gap lines (if any), then the code's headline (metric, both
+   values, change, percent), then the model's summary, whatever the model wrote, then the
+   forecast line when the actual can be compared with the band (inside or outside). The model
+   is told code adds it; code drops any model sentence about the forecast or its band
+   (``checker.drop_forecast_sentences``), so the verdict is said exactly once.
 4. **The code-written answer** (no summary passed, or every model sentence only repeated the
-   headline) carries one line per kind of evidence, in this order (``fallback``): the first
-   "By" line (the planner's first cut, the biggest movers), the forecast verdict when it is
-   comparable, and what the documents agent cited ("At the same time, 2 promotions ran
-   (...)"). Each is code's own line, so the model's sentence cap does not apply to them.
+   headline or spoke of the forecast) carries one line per kind of evidence, in this order
+   (``fallback``): the first "By" line (the planner's first cut, the biggest movers), the
+   forecast verdict when it is comparable, and what the documents agent cited ("At the same
+   time, 2 promotions ran (...)"). Each is code's own line, so the model's sentence cap does
+   not apply to them.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from pydantic import BaseModel, Field
 from agentic_reporting import progress
 from agentic_reporting.investigate.checker import (
     check_text,
+    drop_forecast_sentences,
     drop_headline_repeats,
     summary_of,
 )
@@ -195,7 +200,7 @@ def _month(ym: str) -> str:
 def forecast_line(f: Found, ln: Lines, where: str = "") -> str | None:
     """The forecast verdict in one plain sentence; the band's level ("80%") and every number
     are facts ("Forecast check: the actual 9,662 total units in June 2013 was outside the 80%
-    band the forecast expected (p50 15,029)."; the band's ends too when the tool returned them).
+    band the forecast expected (p50 11,505)."; the band's ends too when the tool returned them).
     ``where``: which source stops, and where (``lines.stops``), for "not comparable"."""
     ev = f.evidence
     if ev is None:
@@ -406,9 +411,19 @@ def write(run: Run, found: list[Found]) -> Written:
         if not summary:
             rec["all_sentences_repeated_the_headline"] = True
             summary = None
+    verdict = ln.kinds.get("forecast")       # comparable only: code says it, exactly once
+    if summary is not None and verdict:
+        summary, dropped = drop_forecast_sentences(summary)
+        if dropped:
+            rec["dropped_forecast_sentences"] = dropped
+        if not summary:
+            rec["all_sentences_spoke_of_the_forecast"] = True
+            summary = None
     head = headline(run, Lines(run.scope))      # code's first sentence, in every answer
     if summary is not None:
-        text, mode = " ".join([*lead, head, summary]), "model"
+        text, mode = " ".join([*lead, head, summary, *([verdict] if verdict else [])]), "model"
+        if verdict:
+            rec["code_lines_after_summary"] = ["forecast"]
     else:
         text, mode = " ".join([*lead, head, *fallback(ln)]), "code"
     chk, final_problems = check_text(text, ln.facts, years, names, run, lines=ln)

@@ -61,7 +61,10 @@ It does **not** answer, and says so with options instead:
    those lines; the number checker and the cause-word rule check it; one repair; else the
    answer is the code lines. After it passes, code drops any model sentence that only repeats
    the headline (no number but the headline's, no part named); if none is left, the code
-   lines follow the headline. The code-written answer is the data-gap lead, the headline,
+   lines follow the headline. When the actual can be compared with the forecast band (inside
+   or outside), code's forecast line closes every answer, said once: the model is told code
+   adds it, and code drops any model sentence about the forecast or its band. The
+   code-written answer is the data-gap lead, the headline,
    then one line per kind of evidence: the first "By" line (the biggest movers), the
    forecast verdict when it is comparable ("outside the 80% band the forecast expected"),
    and what was recorded ("At the same time, 2 promotions ran (...)" or the data note).

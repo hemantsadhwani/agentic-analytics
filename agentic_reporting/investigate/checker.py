@@ -313,6 +313,20 @@ def drop_headline_repeats(text: str, ln: Any, years: list[int], names: list[str]
     return " ".join(kept), dropped
 
 
+FORECAST_RE = re.compile(r"(?i)\b(?:forecast\w*|band|p10|p50|p90)\b")
+
+
+def drop_forecast_sentences(text: str) -> tuple[str, list[str]]:
+    """Code, after the summary passed its checks, when the forecast is comparable: drop each
+    model sentence that speaks of the forecast or its band (``FORECAST_RE``). The verdict is
+    code's own line (``writer.forecast_line``), added once after the summary, so it never
+    depends on the model choosing to say it. Returns ``(kept text, dropped sentences)``."""
+    kept, dropped = [], []
+    for sent in [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x.strip()]:
+        (dropped if FORECAST_RE.search(sent) else kept).append(sent)
+    return " ".join(kept), dropped
+
+
 BAND_RE = re.compile(r"(?i)\b(?P<num>\d+(?:\.\d+)?)\s?%(?=\s+(?:forecast\s+|prediction\s+)?"
                      r"(?:band|range|interval)\b)")
 

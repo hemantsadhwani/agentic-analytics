@@ -75,6 +75,15 @@ def june_answer(store: str, *summaries: str):
     return ask(JUNE, investigator(june(*summaries), docs=docs, forecasts=store))
 
 
+def june_record(store: str, *summaries: str):
+    """The answer and its run record (the writer's attempts and what code dropped)."""
+    from agentic_reporting.store.memory import MemoryStore
+    state = MemoryStore()
+    docs = documents(RoleFake(RagAnswer=[rag(), rag(), rag()]))
+    a = ask(JUNE, investigator(june(*summaries), docs=docs, forecasts=store, store=state))
+    return a, state.get("org", "investigation", a.investigation["id"])["writer"]
+
+
 # --- Fix A: the band's level is a fact ------------------------------------------------------------
 
 def test_the_band_level_is_read_from_the_forecasting_config(monkeypatch) -> None:
@@ -95,9 +104,15 @@ def test_the_forecast_lines_state_the_level_from_the_evidence(june_store: str) -
 
 
 def test_a_summary_naming_the_80_percent_band_passes(june_store: str) -> None:
-    a = june_answer(june_store, GOOD_JUNE)
+    """It passes the check; then code drops it, as it does every model sentence about the
+    forecast, and its own forecast line says the verdict (Change 1)."""
+    a, rec = june_record(june_store, GOOD_JUNE)
+    assert rec["attempts"][0]["problems"] == []
     assert a.answer_mode == "model", a.check
-    assert a.check["ok"] is True and a.text.endswith(GOOD_JUNE)
+    assert a.check["ok"] is True
+    first, second = GOOD_JUNE.split(". ", 1)
+    assert rec["dropped_forecast_sentences"] == [second]
+    assert a.text.endswith(f"{first}. {JUNE_FORECAST}")
 
 
 def test_a_summary_naming_another_level_fails(june_store: str) -> None:
@@ -130,9 +145,10 @@ def test_the_level_follows_the_config_into_the_lines(monkeypatch, june_store: st
     from forecasting import config
     monkeypatch.setattr(config, "LOWER_Q", 0.05)
     monkeypatch.setattr(config, "UPPER_Q", 0.95)
-    a = june_answer(june_store, WRONG_LEVEL)
+    a, rec = june_record(june_store, WRONG_LEVEL)
+    assert rec["attempts"][0]["problems"] == []
     assert a.answer_mode == "model", a.check
-    assert a.text.endswith(WRONG_LEVEL)
+    assert a.text.endswith(JUNE_FORECAST.replace("80%", "90%"))
 
 
 # --- Fix B: the code-written answer carries the evidence that matters -----------------------------
@@ -183,3 +199,86 @@ def test_every_model_sentence_dropped_gives_the_same_code_answer(june_store: str
     a = june_answer(june_store, "Total units sold fell by 5,311.")
     assert a.answer_mode == "code"
     assert a.text.endswith(f"{JUNE_CHANNEL} {JUNE_FORECAST}")
+
+
+# --- the forecast verdict is code's line, in both answer modes -----------------------------------
+
+JUNE_MOVERS = ("Reseller accounts for 111.8% of the fall, while Internet moved the other way. "
+               "Components accounts for 35.0% of the fall.")
+
+
+def test_june_model_mode_ends_with_the_forecast_line_once(june_store: str) -> None:
+    a, rec = june_record(june_store, JUNE_MOVERS)
+    assert a.answer_mode == "model" and a.check["ok"] is True
+    assert a.text.endswith(f"{JUNE_MOVERS} {JUNE_FORECAST}")
+    assert a.text.count("Forecast check") == 1 and a.text.count("80% band") == 1
+    assert rec["code_lines_after_summary"] == ["forecast"]
+    assert "dropped_forecast_sentences" not in rec
+
+
+def test_a_model_sentence_about_the_forecast_is_dropped_and_the_code_line_stays_once(
+        june_store: str) -> None:
+    said = "The actual 9,662 units were outside the forecast's p50 of 11,505."
+    a, rec = june_record(june_store, f"{JUNE_MOVERS} {said}")
+    assert a.answer_mode == "model"
+    assert rec["dropped_forecast_sentences"] == [said]
+    assert said not in a.text and a.text.count("Forecast check") == 1
+    assert a.text.endswith(f"{JUNE_MOVERS} {JUNE_FORECAST}")
+
+
+def test_only_forecast_sentences_left_means_the_code_answer(june_store: str) -> None:
+    a, rec = june_record(june_store, "The forecast expected 11,505 units.")
+    assert rec["all_sentences_spoke_of_the_forecast"] is True
+    assert a.answer_mode == "code" and a.text.count("Forecast check") == 1
+    assert a.text.endswith(f"{JUNE_CHANNEL} {JUNE_FORECAST}")
+
+
+def test_inside_the_band_the_code_line_says_inside() -> None:
+    """The fixture store's November 2013 backtest: actual 1,547, p50 1,540, inside its band."""
+    import tempfile
+
+    from forecasting.fixture_store import build_store
+    store = str(build_store(Path(tempfile.mkdtemp()) / "forecast_store.sqlite"))
+    movers = "Reseller accounts for 228.8% of the rise, while Internet moved the other way."
+    p = RoleFake(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],
+                 DrillPicks=[drills()], FollowUp=[follow()], Summary=[summary(movers)])
+    a = ask("Why did total units change in November 2013?",
+            investigator(p, docs=documents(RoleFake(RagAnswer=[rag(), rag(), rag()])),
+                         forecasts=store))
+    assert a.answer_mode == "model" and a.check["ok"] is True
+    assert a.text.endswith(f"{movers} Forecast check: the actual 1,547 total units in November "
+                           "2013 was inside the 80% band the forecast expected (p50 1,540).")
+
+
+def test_december_with_a_store_gets_no_forecast_line() -> None:
+    """Not comparable (reseller data stops inside the periods): the answer text is unchanged;
+    the data-gap lead already says why."""
+    import tempfile
+
+    from forecasting.fixture_store import build_store
+    store = str(build_store(Path(tempfile.mkdtemp()) / "forecast_store.sqlite"))
+    kept = "Reseller accounts for 102.8% of the fall, while Internet moved the other way."
+    p = RoleFake(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],
+                 DrillPicks=[drills()], FollowUp=[follow()], Summary=[summary(kept)])
+    a = ask(DEC, investigator(p, docs=documents(RoleFake(RagAnswer=[rag(RESELLER_NOTE)] * 3)),
+                              forecasts=store))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert any(f.agent == "forecast" for f in w.findings)        # the forecast agent ran
+    assert a.answer_mode == "model" and a.text.endswith(kept)
+    assert "Forecast check" not in a.text
+
+
+def test_q1_has_no_forecast_line(tmp_path) -> None:
+    """Q1 is reseller sales: one channel, no forecast record, so nothing is added."""
+    from agentic_reporting.rag import FakeRagProvider
+    text = "Bikes accounts for 68.8% of the rise."
+    p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
+                            ("forecast", "Was it expected?"),
+                            ("documents", "What promotions ran?"))],
+                 CutPicks=[cuts("product_category")],
+                 DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
+                 FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
+                 Summary=[summary(text)])
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    assert a.answer_mode == "model" and a.text.endswith(text)
+    assert "Forecast check" not in a.text
