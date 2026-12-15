@@ -293,7 +293,12 @@ def label(case: dict[str, Any], out: dict[str, Any], cause_words: list[str],
         unsupported += [{"in": where, "token": t, "context": _context(text, t)}
                         for t in chk.unsupported]
     if unsupported:
-        return "wrong number", {"unsupported": unsupported[:8]}
+        # Recorded, not used: would every flagged number pass with its sign ignored (a "$" or
+        # a phrase the checker reads no direction from)? The label stays "wrong number".
+        both = {**facts, **{f"{k}~neg": -v for k, v in facts.items()}}
+        sign_only = all(not check_section(t, both, years, None, None, names=names).unsupported
+                        for t in [out["text"], *out["lines"]])
+        return "wrong number", {"unsupported": unsupported[:8], "pass_if_sign_ignored": sign_only}
     said = [w for w in cause_words if _word(w, out["text"])]
     said += [p for p in rules.get("must_not_say", []) if _word(p, out["text"])]
     if said:

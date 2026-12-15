@@ -285,6 +285,13 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
         within = Within(dimension=str(args["inside_cut"]), member=str(args["inside_part"]))
     if cut not in allowed(run.scope, run.db):
         return {"tool": "run_cut", "error": f"{cut!r} is not a cut this scope allows"}
+    key = (cut, within.dimension if within else None, within.member if within else None)
+    seen = {(f["cut"], (f.get("inside") or {}).get("dimension"),
+             (f.get("inside") or {}).get("member")) for f in findings if f.get("cut")}
+    if key in seen:
+        return {"tool": "run_cut", "error": "this exact cut has already run: its result is "
+                "above. To look inside one part, pass inside_cut and inside_part (see "
+                "split_inside in that result); or pick another cut."}
     c = cutmod.run_cut(run.scope, cut, run.periods.a, run.periods.b, run.db, within=within)
     whole = run.total.change
     parts = []
@@ -300,8 +307,25 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
            "inside": within.model_dump() if within else None, "status": c.status,
            "note": c.note, "total_a": _r(c.total_a), "total_b": _r(c.total_b),
            "change": _r(c.change), "change_pct": _r(c.change_pct, 1), "parts": parts}
+    if c.status == "ok" and within is None:
+        # What the product's analyst is offered for a drill-down: the top two parts that moved
+        # with the total, and the cuts allowed inside each.
+        inside = []
+        for m in sorted((m for m in c.members if (m.share or 0) > 0
+                         and m.label != cutmod.NO_LABEL), key=lambda m: -(m.share or 0))[:2]:
+            try:
+                w = Within(dimension=cut, member=m.label)
+                f = cutmod._within_filter(w, run.scope, run.db, cutmod.DEFAULT_METRICS)
+                opts = allowed(run.scope.model_copy(update={"filters": [*run.scope.filters, f]}),
+                               run.db)
+            except Exception:  # noqa: BLE001  a part that cannot be a filter offers no drill
+                continue
+            if opts:
+                inside.append({"inside_cut": cut, "inside_part": m.label, "cuts": opts})
+        out["split_inside"] = inside
     if c.status == "ok" and c.members:
-        findings.append({"agent": "sales", "title": f"by {by_name(cut).label}"
+        findings.append({"cut": cut, "inside": within.model_dump() if within else None,
+                         "agent": "sales", "title": f"by {by_name(cut).label}"
                          + (f", inside {within.member}" if within else ""),
                          "status": "ok", "lines": [],
                          "table": {"columns": [by_name(cut).label, nice(run.periods.a),
@@ -466,7 +490,8 @@ def system_prompt(run: Any, max_tools: int = MAX_TOOLS) -> str:
         "a source has no data for part of a period, say that FIRST, with the like-for-like "
         "change when a tool result shows it (the parts complete in both periods). Say whether "
         "the forecast expected it when you checked. Use the numbers exactly as the tool "
-        "results give them (rounding is fine); never compute a new number.",
+        "results give them (rounding is fine); never compute a new number. Write no currency "
+        "sign ($): write 3,322,795 or 3.3 million, with the direction in words (fell, rose).",
     ])
 
 
