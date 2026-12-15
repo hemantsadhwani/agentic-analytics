@@ -139,8 +139,9 @@ class ChatAnswer:
     time_range: dict[str, Any] | None = None
     compare: dict[str, Any] | None = None     # relation, rule, second_range, second_sql
     data_as_of: str | None = None
-    answer_mode: Literal["template", "model", "quote", "none"] = "none"
-    route: Literal["sql", "documents", "forecast", "graph", "memory", "none"] = "none"
+    answer_mode: Literal["template", "model", "quote", "code", "none"] = "none"
+    route: Literal["sql", "documents", "forecast", "graph", "memory", "investigate",
+                   "none"] = "none"
     citations: list[dict[str, str]] = field(default_factory=list)   # documents: {"id", "title"}
     check: dict[str, Any] | None = None
     sql_repaired: bool = False
@@ -156,9 +157,15 @@ class ChatAnswer:
     cost_usd: float = 0.0
     latency_ms: int = 0
     reader: dict[str, Any] | None = None    # the question reader's call, if made (ADR-0032)
+    # A "why did it change" investigation (ADR-0035): a WireInvestigation dump. Left out of
+    # ``to_dict`` when None, so every other answer's body is exactly what it was.
+    investigation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if d.get("investigation") is None:
+            d.pop("investigation", None)
+        return d
 
 
 # --- caches: the graph and the value index are built once per database file -------------
@@ -471,13 +478,16 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
         audit: Path | None = None, documents: Documents | None = None,
         forecasts: Any = None, audit_extra: dict[str, Any] | None = None,
-        graph: Any = None, reader: Any = None) -> ChatAnswer:
+        graph: Any = None, reader: Any = None, investigator: Any = None) -> ChatAnswer:
     """``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
     questions then get a plain "not set up here" answer, never a SQL answer.
     ``graph``: a ``graph_chat.Graph`` (the knowledge graph and its Cypher writer), or None:
     graph questions then go to the documents, as before.
     ``reader``: a ``reader.Reader`` (the tuned question reader, ADR-0032), or None (off): it
     is asked only where word matching gives up or two metric phrases tie.
+    ``investigator``: an ``investigate.investigator.Investigator`` (ADR-0035), or None (off,
+    today's behaviour exactly): a "why did it change" question with a governed metric is
+    investigated instead of answered "not understood". Only the streaming routes set one.
     ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
     the raw message); the pipeline itself never reads them."""
     t0 = time.perf_counter()
@@ -486,7 +496,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
         asked = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
         out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
-                   metrics_path, documents, forecasts, graph, reader)
+                   metrics_path, documents, forecasts, graph, reader, investigator)
         if fixes:
             out.assumptions = [f"spelling: read '{asked}' as '{question}' ("
                                + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
@@ -506,7 +516,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
          metric: str | None, metrics_path: str | Path,
          documents: Documents | None = None, forecasts: Any = None,
-         graph: Any = None, reader: Any = None) -> ChatAnswer:
+         graph: Any = None, reader: Any = None, investigator: Any = None) -> ChatAnswer:
     g, idx = knowledge(db, metrics_path)
     from agentic_reporting import forecast_chat
     if forecast_chat.is_forecast_question(question):
@@ -526,6 +536,14 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
     if lr.clarify:
         return ChatAnswer("clarify", question, lr.clarify["ask"], options=[
             {"label": o["label"], "metric": o["metric"]} for o in lr.clarify["options"]])
+
+    # A "why did it change" question (ADR-0035): only with an investigator, and only when its
+    # code gate says yes (else None and the routing below is today's, unchanged). Before the
+    # reader: the reader would read "why did sales fall in December" as a plain lookup.
+    if investigator is not None:
+        investigated = investigator(question, g, idx, lr, metric=metric)
+        if investigated is not None:
+            return investigated
 
     # The question reader (ADR-0032): only where word matching gives up or two metric phrases
     # tie, and never for a metric the user chose. Any failure falls through to today's answer.

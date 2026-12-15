@@ -180,7 +180,9 @@ class Web:
             return 400, {"error": "bad_request", "message": "Bad thread id."}
         from agentic_reporting.session import ask_as
         t0 = time.perf_counter()
-        t = ask_as(user, msg, self.deps(app), thread=thread)
+        deps = self.deps(app)
+        deps.investigator = self.investigator(user, body, app)
+        t = ask_as(user, msg, deps, thread=thread)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000)})
@@ -188,6 +190,36 @@ class Web:
                      "standalone": t.standalone,
                      "read_as": t.standalone if t.standalone != msg else None,
                      "rewrites": t.rewrites, "answer": public(t.answer)}
+
+    def investigator(self, user: User, body: dict[str, Any], app: Any) -> Any:
+        """An investigator for this turn, or None (today's chat). Only with
+        ``INVESTIGATE_ENABLED=1`` and the internal ``"investigate": True`` that the AG-UI route
+        sets (``handle`` strips it from a raw body). Counted per user: the investigation's
+        model calls and cost go on the user's daily budget, and ``INVESTIGATE_DAILY_MAX``
+        investigations a day."""
+        from agentic_reporting.investigate.investigator import enabled, investigator_for
+        if body.get("investigate") is not True or not enabled():
+            return None
+        from agentic_reporting.investigate.limits import caps
+        owner, cap = owner_of(user), caps().daily_investigations
+
+        def day_key() -> tuple[str, int]:
+            now = self.clock()
+            return _now_iso(now)[:10], int((math.floor(now / 86400) + 3) * 86400)
+
+        def admit() -> str | None:
+            day, expires = day_key()
+            ok = self.store.add(owner, "budget", day, {"investigations": 1},
+                                limits={"investigations": cap}, expires_at=expires)
+            return None if ok is not None else (
+                f"You have run {cap} investigations today, the most allowed. It resets at "
+                "00:00 UTC. You can still ask for the numbers of one period.")
+
+        def charge_calls(n: int) -> None:
+            day, expires = day_key()
+            self.store.add(owner, "budget", day, {"calls": n}, expires_at=expires)
+        return investigator_for(app, owner=owner, store=self.store, admit=admit,
+                                charge_calls=charge_calls)
 
     def threads(self, user: User) -> tuple[int, dict[str, Any]]:
         from agentic_reporting.session import threads
@@ -465,6 +497,7 @@ def handle(event: dict[str, Any], get_app: Callable[[], Any], web: Web | None = 
         if body is None:
             return respond(400, {"error": "bad_request", "message": "Send a small JSON object."})
     if method == "POST" and path == "/api/me/ask":
+        body.pop("investigate", None)      # internal: only the AG-UI route sets it
         code, out = web.ask(user, body, get_app())
         from agentic_reporting import tracing
         tracing.flush()

@@ -71,6 +71,11 @@ class MemoryBudget:
             d["calls"] += 1
             return True
 
+    def add_calls(self, n: int) -> None:
+        """Model calls past the one ``admit`` counted (an investigation makes several)."""
+        with self.lock:
+            self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})["calls"] += n
+
     def spend(self, usd: float) -> None:
         with self.lock:
             self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})["spent_usd"] += usd
@@ -84,9 +89,14 @@ class MemoryBudget:
 class DynamoBudget:
     """One item per UTC day: ``{day, calls, spent_usd, expires}``; expired by TTL after 30 days."""
 
-    def __init__(self, table: str, call_cap: int, usd_cap: float, client: Any = None) -> None:
+    def __init__(self, table: str, call_cap: int, usd_cap: float, client: Any = None,
+                 key_prefix: str = "") -> None:
         self.table, self.call_cap, self.usd_cap = table, call_cap, usd_cap
         self._client = client
+        self.key_prefix = key_prefix      # "investigate#": a second counter in the same table
+
+    def _key(self) -> dict[str, Any]:
+        return {"day": {"S": self.key_prefix + today()}}
 
     @property
     def client(self) -> Any:
@@ -99,7 +109,7 @@ class DynamoBudget:
         expires = int((datetime.now(UTC) + timedelta(days=30)).timestamp())
         try:
             self.client.update_item(
-                TableName=self.table, Key={"day": {"S": today()}},
+                TableName=self.table, Key=self._key(),
                 UpdateExpression="ADD calls :one SET expires = :exp",
                 ConditionExpression="attribute_not_exists(calls) OR "
                                     "(calls < :cap AND (attribute_not_exists(spent_usd) "
@@ -114,12 +124,19 @@ class DynamoBudget:
     def spend(self, usd: float) -> None:
         if usd > 0:
             self.client.update_item(
-                TableName=self.table, Key={"day": {"S": today()}},
+                TableName=self.table, Key=self._key(),
                 UpdateExpression="ADD spent_usd :c",
                 ExpressionAttributeValues={":c": {"N": f"{usd:.8f}"}})
 
+    def add_calls(self, n: int) -> None:
+        """Model calls past the one ``admit`` counted (an investigation makes several)."""
+        if n > 0:
+            self.client.update_item(
+                TableName=self.table, Key=self._key(), UpdateExpression="ADD calls :n",
+                ExpressionAttributeValues={":n": {"N": str(int(n))}})
+
     def status(self) -> dict[str, Any]:
-        item = self.client.get_item(TableName=self.table, Key={"day": {"S": today()}},
+        item = self.client.get_item(TableName=self.table, Key=self._key(),
                                     ConsistentRead=True).get("Item", {})
         return {"day": today(), "calls": int(item.get("calls", {}).get("N", 0)),
                 "spent_usd": round(float(item.get("spent_usd", {}).get("N", 0)), 6),
@@ -162,6 +179,48 @@ class Demo:
         to the documents. ``cloud_api`` builds one when ``NEPTUNE_GRAPH_ID`` is set."""
         return None
 
+    # --- investigations (ADR-0035) --------------------------------------------------------------
+    def investigator(self, body: dict[str, Any]) -> Any:
+        """An investigator for this request, or None (today's chat, exactly). Only when
+        ``INVESTIGATE_ENABLED=1`` AND the request carries ``"investigate": True``: the AG-UI
+        route sets that flag; ``route`` strips it from a raw body, and the service's buffered
+        request model never carries it."""
+        from agentic_reporting.investigate.investigator import enabled, investigator_for
+        if body.get("investigate") is not True or not enabled():
+            return None
+        return investigator_for(self, owner="org", store=self.investigation_store(),
+                                admit=self._admit_investigation,
+                                charge_calls=getattr(self.budget, "add_calls", None))
+
+    def investigation_counter(self) -> Any:
+        """Today's public investigations: ``INVESTIGATE_DAILY_MAX`` a day, a second counter
+        (key ``investigate#<day>``) in the budget table, or in memory locally."""
+        if getattr(self, "_inv_counter", None) is None:
+            from agentic_reporting.investigate.limits import caps
+            cap = caps().daily_investigations
+            table = os.environ.get("BUDGET_TABLE")
+            self._inv_counter = (DynamoBudget(table, cap, 1e9, key_prefix="investigate#")
+                                 if table else MemoryBudget(cap, 1e9))
+        return self._inv_counter
+
+    def _admit_investigation(self) -> str | None:
+        c = self.investigation_counter()
+        if c.admit():
+            return None
+        return (f"Today's investigations are used up ({c.call_cap} a day). It resets at "
+                "midnight UTC. You can still ask for the numbers of one period.")
+
+    def investigation_store(self) -> Any:
+        """Where run records go: the state table in the cloud (``STATE_TABLE``), else
+        ``STATE_STORE`` if set, else nowhere (the record is logged only)."""
+        if getattr(self, "_inv_store", None) is None:
+            from agentic_reporting.store import open_store
+            if os.environ.get("STATE_TABLE"):
+                self._inv_store = open_store(f"dynamodb://{os.environ['STATE_TABLE']}")
+            elif os.environ.get("STATE_STORE"):
+                self._inv_store = open_store()
+        return getattr(self, "_inv_store", None)
+
     def health(self) -> tuple[int, dict[str, Any]]:
         try:
             b = self.budget.status()
@@ -191,7 +250,7 @@ class Demo:
         t0 = time.perf_counter()
         a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
                 forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
-                reader=self.reader)
+                reader=self.reader, investigator=self.investigator(body))
         try:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
@@ -299,7 +358,9 @@ def route(event: dict[str, Any], get_app: Any) -> dict[str, Any]:
         else:
             try:
                 parsed = json.loads(raw)
-                code, body = app.ask(parsed if isinstance(parsed, dict) else {})
+                parsed = parsed if isinstance(parsed, dict) else {}
+                parsed.pop("investigate", None)     # internal: only the AG-UI route sets it
+                code, body = app.ask(parsed)
                 from agentic_reporting import tracing
                 tracing.flush()   # Lambda freezes after the response; send spans first
             except json.JSONDecodeError:
