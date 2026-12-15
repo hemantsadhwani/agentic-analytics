@@ -110,7 +110,7 @@ def test_end_to_end_one_repair_then_the_right_summary() -> None:
     p = dec(WRONG_WAY, RIGHT_DEC)
     docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
     a = ask(DEC, investigator(p, docs=documents(docs_p)))
-    assert a.answer_mode == "model" and a.text.endswith(RIGHT_DEC)
+    assert a.answer_mode == "model" and a.text.endswith(RIGHT_DEC.split(". ", 1)[1])
     repair = p.calls("Summary")[1]["messages"][0]["content"]
     assert "REPAIR" in repair and "only Internet moved the other way" in repair
 
@@ -209,3 +209,37 @@ def test_inside_a_mover_against_the_total_the_shares_are_of_its_own_change() -> 
     for m in cut.members:
         if m.share and m.share > 0:
             assert abs(100 * m.change / cut.change - 100 * m.share) < 1e-6
+
+
+def test_a_sentence_that_only_repeats_the_headline_is_dropped() -> None:
+    run, ln = dec_lines()
+    years, names = writer._years(run, ln), sorted(ln.names)
+    kept, dropped = checker.drop_headline_repeats(
+        "Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while Internet "
+        "moved the other way.", ln, years, names, set())
+    assert dropped == ["Total sales fell by 3,322,795."]
+    assert kept == "Reseller accounts for 102.8% of the fall, while Internet moved the other way."
+    # a sentence that adds a part stays whole, even with the headline's number in it
+    kept, dropped = checker.drop_headline_repeats(
+        "Total sales fell by 3,322,795, with Reseller accounting for 102.8% of the fall.", ln,
+        years, names, set())
+    assert dropped == [] and kept.startswith("Total sales fell by 3,322,795, with Reseller")
+
+
+def test_a_percent_headline_repeat_is_dropped_and_all_dropped_means_code_lines() -> None:
+    from agentic_reporting.investigate.lines import Lines
+    run = make_run("Why did gross margin percent change in Q1 2013?", dec())
+    ln = Lines(run.scope)
+    writer.headline(run, ln)
+    years = writer._years(run, ln)
+    kept, dropped = checker.drop_headline_repeats("Gross margin fell 3.7 points.", ln, years, [],
+                                                  set())
+    assert (kept, dropped) == ("", ["Gross margin fell 3.7 points."])
+
+
+def test_end_to_end_a_summary_that_only_repeats_the_headline_gives_the_code_lines() -> None:
+    p = dec("Total sales fell by 3,322,795.")
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    assert a.answer_mode == "code" and "Total sales fell by 3,322,795." not in a.text
+    assert a.text.endswith("Internet +93,440 (moved the other way).")

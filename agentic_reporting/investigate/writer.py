@@ -29,7 +29,11 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from agentic_reporting import progress
-from agentic_reporting.investigate.checker import check_text, summary_of
+from agentic_reporting.investigate.checker import (
+    check_text,
+    drop_headline_repeats,
+    summary_of,
+)
 from agentic_reporting.investigate.limits import CapReached, bounded
 from agentic_reporting.investigate.lines import (
     Lines,
@@ -324,6 +328,14 @@ def write(run: Run, found: list[Found]) -> Written:
                 summary = fixed
                 break
             previous = text
+    if summary is not None:          # code drops a model sentence that repeats the headline
+        filters = {v for f in run.scope.filters for v in f.values}
+        summary, dropped = drop_headline_repeats(summary, ln, years, names, filters)
+        if dropped:
+            rec["dropped_repeats"] = dropped
+        if not summary:
+            rec["all_sentences_repeated_the_headline"] = True
+            summary = None
     head = headline(run, Lines(run.scope))      # code's first sentence, in every answer
     if summary is not None:
         text, mode = " ".join([*lead, head, summary]), "model"

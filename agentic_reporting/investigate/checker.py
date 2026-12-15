@@ -277,6 +277,33 @@ def ratio_problems(text: str) -> list[str]:
             for m in RATIO_SUM_RE.finditer(text)]
 
 
+HEADLINE_KEYS = ("total.a", "total.b", "total.change", "total.pct")
+EVIDENCE_RE = re.compile(r"(?i)\b(?:data\s+notes?|promotions?|forecast\w*|discount\w*)\b")
+
+
+def drop_headline_repeats(text: str, ln: Any, years: list[int], names: list[str],
+                          filters: set[str]) -> tuple[str, list[str]]:
+    """Code, after the summary passed its checks: drop each model sentence that repeats the
+    code headline, i.e. (a) carries no number other than the headline's own (either total, the
+    change, the percent, in any rounding the number check accepts) AND (b) names no part (no
+    member, promotion, data note or forecast). Returns ``(kept text, dropped sentences)``."""
+    from agentic_reporting.check import matches, scan
+    parts = ((set(ln.names) - filters) | set(ln.members)
+             | {n for o in ln.owners.values() for n in o}
+             | {n for o in ln.date_owners.values() for n in o})
+    kept, dropped = [], []
+    for sent in [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if x.strip()]:
+        own = True
+        for h in scan(sent, ln.facts, years, names=names):
+            keys = [k for k, v in ln.facts.items() if matches(h.cands, v)] if h.cands else []
+            if not any(k in HEADLINE_KEYS for k in keys):
+                own = False
+                break
+        named = bool(_spans(sent, parts)) or bool(EVIDENCE_RE.search(sent))
+        (dropped if own and not named else kept).append(sent)
+    return " ".join(kept), dropped
+
+
 def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
                run: Run, *, max_sentences: int | None = None, lines: Any = None
                ) -> tuple[CheckResult, list[str]]:

@@ -59,12 +59,13 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
                              "like for like. Like for like (Internet only")
     assert "2013-11-29" not in a.text and a.check["ok"] is True       # plain dates, checked
     assert "Like for like (Internet only" in a.text and "+93,440 (+5.2%)" in a.text
-    assert a.text.endswith(GOOD_DEC)
+    kept = GOOD_DEC.split(". ", 1)[1]                 # its first sentence repeated the headline
+    assert a.text.endswith(kept) and "Total sales fell by 3,322,795." not in a.text
     assert a.check["ok"] is True
     # the order: the data gap, the like-for-like, code's headline, then the model's sentences
     head = ("Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013 "
             "(-3,322,795, -63.9%).")
-    assert a.text.index("Like for like") < a.text.index(head) < a.text.index(GOOD_DEC)
+    assert a.text.index("Like for like") < a.text.index(head) < a.text.index(kept)
     w = WireInvestigation.model_validate(a.investigation)
     assert w.status == "done" and w.plan_source == "planner"
     assert [(t.agent, t.round, t.status) for t in w.tasks] == [

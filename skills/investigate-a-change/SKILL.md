@@ -56,9 +56,12 @@ It does **not** answer, and says so with options instead:
    cut, no model call) when the documents agent found an eligible promotion. The plan marks
    each such task "added by the playbook rule". The follow-up cap is 4, so these minimums
    never displace the model's own task.
-6. **Answer.** Code writes the lines. A model writes a summary of at most 3 sentences from
+6. **Answer.** The answer opens with code's headline (both values, the change, the percent).
+   Code writes the lines. A model writes a summary of at most 3 sentences from
    those lines; the number checker and the cause-word rule check it; one repair; else the
-   answer is the code lines.
+   answer is the code lines. After it passes, code drops any model sentence that only repeats
+   the headline (no number but the headline's, no part named); if none is left, the code
+   lines follow the headline.
 
 ## The files
 
