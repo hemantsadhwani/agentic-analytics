@@ -186,3 +186,22 @@ def test_fake_run_writes_labels_for_every_arm(tmp_path: Path) -> None:
                                               "reference": "not_comparable", "agrees": True}
     assert body["summary"]["dev"]["C"]["right"] >= 3
     assert body["single_agent_prompt_example"]["system"].startswith("You investigate")
+
+
+# --- the recorded attribution column (not a label) -----------------------------------------------
+
+def test_attribution_column_uses_the_products_check(golden: dict) -> None:
+    cut = sales("channel", [["Reseller", 3416234.85, 0.0, -3416234.85, 102.8],
+                            ["Internet", 1780920.06, 1874360.29, 93440.23, -2.8]])
+    ok = ev.attribution(golden["i01"], out(RIGHT_I01 + " Internet moved the other way.",
+                                           findings=[cut]), {}, {})
+    assert ok == {"ok": True, "problems": []}
+    bad = ev.attribution(golden["i01"], out(
+        "Total sales fell 63.9%. Internet accounts for 102.8% of the fall.", findings=[cut]), {}, {})
+    assert bad["ok"] is False and "Reseller" in bad["problems"][0]
+    wrong_way = ev.attribution(golden["i01"], out(
+        "Total sales fell 63.9%. Reseller moved the other way.", findings=[cut]), {}, {})
+    assert wrong_way["ok"] is False
+    pct = ev.attribution(golden["i12"], out("Reseller accounts for most of the change."), {}, {})
+    assert pct["ok"] is False                                  # ratio_problems on a percent
+    assert ev.attribution(golden["i13"], out("x", status="refused"), {}, {}) is None

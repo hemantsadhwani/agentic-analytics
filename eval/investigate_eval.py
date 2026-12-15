@@ -83,6 +83,25 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
 GOLDEN = ROOT / "eval" / "datasets" / "golden" / "investigate_questions_adventureworks.json"
+PROMO_DATES: dict[str, tuple[str, str]] = {}
+THROTTLES = [0]                 # Bedrock / Neptune throttling responses seen (retried by boto3)
+
+
+def watch_throttling() -> None:
+    """Count every throttling response the AWS clients retry, so timings taken under
+    throttling are flagged per answer instead of silently averaged in."""
+    try:
+        import boto3
+    except ImportError:
+        return
+
+    def seen(**kw: Any) -> None:
+        resp = kw.get("response")
+        parsed = resp[1] if isinstance(resp, tuple) and len(resp) > 1 else {}
+        code = (parsed or {}).get("Error", {}).get("Code", "")
+        if "Throttl" in code or "TooManyRequests" in code or "ServiceUnavailable" in code:
+            THROTTLES[0] += 1
+    boto3._get_default_session().events.register("needs-retry", seen)
 LABELS = ["right", "missed a driver", "wrong number", "stated a cause with no source",
           "missed a data note", "did not answer", "answered, should refuse"]
 WRONG = ("missed a driver", "wrong number", "stated a cause with no source",
@@ -115,7 +134,9 @@ def promotion_discounts(db: Path = DB) -> dict[str, float]:
 
 
 def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive: bool,
-                  promos: dict[str, float] | None = None) -> tuple[dict[str, float], list[str]]:
+                  promos: dict[str, float] | None = None,
+                  owners: dict[str, set[str]] | None = None
+                  ) -> tuple[dict[str, float], list[str]]:
     """The numbers a run's own rows support, and the names in them (whose digits are names).
 
     For each cut table ``[part, A, B, change, share %]``: every value; for an additive metric
@@ -126,10 +147,14 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
     80. Documents: each cited promotion's discount, and the number of promotions and notes."""
     facts: dict[str, float] = {}
     names: list[str] = []
+    own = owners if owners is not None else {}
+    owner: list[str | None] = [None]          # the part the next facts belong to
 
     def put(key: str, v: Any) -> None:
         if _num(v):
             facts[key] = float(v)
+            if owner[0]:
+                own[key] = {owner[0]}
 
     for i, f in enumerate(findings):
         t = f.get("table") or {}
@@ -158,8 +183,10 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
                 name = re.sub(r"^Promotion\s+", "", str(s.get("title", "")))
                 names.append(name)
                 if promos and name in promos:
+                    owner[0] = name
                     put(f"d{i}.{j}.disc", promos[name])
                     put(f"d{i}.{j}.discpct", round(100 * promos[name], 1))
+                    owner[0] = None
             put(f"d{i}.promotions", len(promo))
             put(f"d{i}.notes", len(note))
             put(f"d{i}.sources", len(srcs))
@@ -172,6 +199,7 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
         for j, r in enumerate(rows):
             part, a, b, ch, share = (list(r) + [None] * 5)[:5]
             names.append(str(part))
+            owner[0] = str(part)
             put(f"{k}.{j}.a", a)
             put(f"{k}.{j}.b", b)
             put(f"{k}.{j}.change", ch)
@@ -184,6 +212,7 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
                     put(f"{k}.{j}.whole", round(100.0 * ch / whole, 4))
                 if _num(ch) and _num(a) and a:
                     put(f"{k}.{j}.pct", round(100.0 * ch / abs(a), 4))
+        owner[0] = None
         put(f"{k}.rows", len(rows))
         if additive:
             put(f"{k}.sum.a", sums[0])
@@ -193,7 +222,9 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
                 put(f"{k}.sum.pct", round(100.0 * sums[2] / abs(sums[0]), 4))
             if sums[2]:
                 for j, ch in enumerate(changes):
+                    owner[0] = str(rows[j][0])
                     put(f"{k}.{j}.cutshare", round(100.0 * ch / sums[2], 4))
+            owner[0] = None
             for j in range(1, len(rows)):
                 put(f"{k}.tail{j}", sum(changes[j:]))
                 put(f"{k}.tailn{j}", len(rows) - j)
@@ -313,6 +344,66 @@ def label(case: dict[str, Any], out: dict[str, Any], cause_words: list[str],
     if missing:
         return "missed a driver", {"missing": missing}
     return "right", {}
+
+
+def promotion_dates(db: Path = DB) -> dict[str, tuple[str, str]]:
+    """Each promotion's start and end date (ISO), read with the eval's SQL."""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return {n: (str(a)[:10], str(b)[:10]) for n, a, b in conn.execute(
+            "SELECT EnglishPromotionName, StartDate, EndDate FROM DimPromotion")}
+    finally:
+        conn.close()
+
+
+def attribution(case: dict[str, Any], out: dict[str, Any], promos: dict[str, float],
+                dates: dict[str, tuple[str, str]]) -> dict[str, Any] | None:
+    """Recorded, not a label: the product's own attribution check
+    (``checker.attribution_problems``: a part's figure sits in a sentence that names it; "the
+    other way" only of a part that moved against the whole change) and, for a percent metric,
+    ``checker.ratio_problems``, run on the arm's final shown text. The same for every arm: the
+    ownership map is built here from the rows the run returned (each figure of a part belongs to
+    that part; totals, sums, counts and gaps to none; a cited promotion owns its discount and
+    dates) plus the reference facts (a must_name member owns its figures). The drill-down
+    basis sub-check needs the product writer's own basis map and is not applied (empty)."""
+    from types import SimpleNamespace
+
+    from agentic_reporting.investigate.checker import attribution_problems, ratio_problems
+    if case["label_rules"]["kind"] != "answerable" or out["status"] != "answered" \
+            or not out["text"].strip():
+        return None
+    ref = case["reference"]
+    owners: dict[str, set[str]] = {}
+    facts, names = derived_facts(out["findings"], ref["change"], ref["additive"], promos, owners)
+    rf = reference_facts(case)
+    facts.update(rf)
+    for i, m in enumerate(ref.get("must_name", [])):
+        for k in ("a", "b", "change", "share_pct"):
+            if f"ref.m{i}.{k}" in rf:
+                owners[f"ref.m{i}.{k}"] = {m["member"]}
+    members, against, date_owners = set(), set(), {}
+    whole = ref["change"] or 0
+    for f in out["findings"]:
+        t = f.get("table") or {}
+        if f.get("agent") == "sales":
+            for r in t.get("rows") or []:
+                members.add(str(r[0]))
+                if len(r) > 3 and _num(r[3]) and whole and r[3] * whole < 0:
+                    against.add(str(r[0]))
+        if f.get("agent") == "documents":
+            for s_ in f.get("sources") or []:
+                name = re.sub(r"^Promotion\s+", "", str(s_.get("title", "")))
+                for d in dates.get(name, ()):
+                    date_owners.setdefault(d, set()).add(name)
+    names += [m["member"] for m in ref.get("must_name", [])]
+    names += [str(v) for v in case.get("filters", {}).values()]
+    ln = SimpleNamespace(facts=facts, owners=owners, names=set(names), members=members,
+                         date_owners=date_owners, lines=list(out["lines"]), bases={},
+                         insides=set(), against=against)
+    problems = attribution_problems(out["text"], ln, data_years(case), names)
+    if not ref["additive"]:
+        problems += ratio_problems(out["text"])
+    return {"ok": not problems, "problems": problems[:6]}
 
 
 def _context(text: str, token: str, width: int = 60) -> str:
@@ -525,6 +616,8 @@ class Env:
     agent_client: Any
     label: str
     tmp: Any = None
+    graph: Any = None
+    graph_note: str = "none: relationships skipped in every arm"
 
 
 def build_env(fake: bool, store: str | None) -> Env:
@@ -556,7 +649,19 @@ def build_env(fake: bool, store: str | None) -> Env:
         client = ConverseClient(planner)
         lab = (f"bedrock-converse: decisions {planner.model}; documents and SQL "
                f"{getattr(sql_p, 'model', '?')}; embedder titan")
-    return Env(fake, DB, sql_p, ans_p, planner, docs, forecasts, store, client, lab, tmp)
+    env = Env(fake, DB, sql_p, ans_p, planner, docs, forecasts, store, client, lab, tmp)
+    gid = os.environ.get("NEPTUNE_GRAPH_ID")
+    if gid and not fake:
+        # As cloud_api builds it: the SQL model writes the Cypher, DeepSeek V3.2 once on a
+        # refusal (infra/modules/app/graph.tf default). Read-only queries.
+        from agentic_reporting.graph_chat import Graph
+        from agentic_reporting.graphdb import NeptuneBackend
+        from agentic_reporting.providers.router import get_provider
+        env.graph = Graph(NeptuneBackend(gid), sql_p, fallback=get_provider(
+            "bedrock-converse", os.environ.get("GRAPH_FALLBACK_MODEL") or "deepseek.v3.2"))
+        env.graph_note = (f"Neptune Analytics {gid} (read-only queries), Cypher by "
+                          f"{getattr(sql_p, 'model', '?')}, fallback deepseek.v3.2; every arm")
+    return env
 
 
 def investigator_for(env: Env, arm: str) -> Any:
@@ -566,9 +671,9 @@ def investigator_for(env: Env, arm: str) -> Any:
         return None
     if arm == "B":
         return SingleAgent(env.db, env.planner, docs=env.docs, forecasts=env.forecasts,
-                           graph=None, client=env.agent_client)
+                           graph=env.graph, client=env.agent_client)
     planner = StandardOnly(env.planner) if arm == "D" else env.planner
-    return Investigator(env.db, planner, docs=env.docs, forecasts=env.forecasts, graph=None,
+    return Investigator(env.db, planner, docs=env.docs, forecasts=env.forecasts, graph=env.graph,
                         store=None)
 
 
@@ -577,10 +682,11 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Event
             forecast: dict[str, Any] | None) -> dict[str, Any]:
     from agentic_reporting.chat import ask
     inv = investigator_for(env, arm)
+    throttles0 = THROTTLES[0]
     t0 = time.perf_counter()
     try:
         ans = ask(case["question"], env.db, env.sql_p, env.ans_p, documents=env.docs,
-                  forecasts=env.forecasts, graph=None, investigator=inv, audit=None)
+                  forecasts=env.forecasts, graph=env.graph, investigator=inv, audit=None)
         err = None
     except Exception as e:  # noqa: BLE001  an error is a measured outcome
         from agentic_reporting.chat import ChatAnswer
@@ -603,6 +709,8 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Event
         "cost_usd": round(float(ans.cost_usd or 0.0), 8), "tool_calls": tool_calls(arm, ans),
         "plan_source": inv_d.get("plan_source"), "fallbacks": fallbacks(arm, ans, ev),
         "check": ans.check, "error": err,
+        "attribution": attribution(case, out, promos, PROMO_DATES),
+        "throttled": THROTTLES[0] - throttles0,
     }
     if rules["kind"] == "answerable":
         r["drivers_in_text"] = {w["member"]: _word(w["member"], ans.text or "")
@@ -670,6 +778,19 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
                 "forecast_agrees": f"{sum(fc)}/{len(fc)}",
                 "checker_ok_on_final_text": f"{sum(chk)}/{len(chk)}",
                 "answers_with_fallback": sum(1 for r in ans if r["fallbacks"]),
+                "attribution_ok": "{}/{}".format(
+                    sum(1 for r in ans if (r.get("attribution") or {}).get("ok")),
+                    sum(1 for r in ans if r.get("attribution") is not None)),
+                "cap_forced_answer": sum(1 for r in ans if any(
+                    x.startswith(("made to answer", "stopped: cap", "unfinished"))
+                    for x in r["fallbacks"])),
+                "plan_planner/standard": "{}/{}".format(
+                    sum(1 for r in inv if r["plan_source"] == "planner"),
+                    sum(1 for r in inv if r["plan_source"] == "standard")),
+                "summary_model/code": "{}/{}".format(
+                    sum(1 for r in inv if r["answer_mode"] == "model"),
+                    sum(1 for r in inv if r["answer_mode"] == "code")),
+                "throttled_answers": sum(1 for r in rs if r.get("throttled")),
             }
     return out
 
@@ -688,7 +809,8 @@ def _mean(xs: list[Any], nd: int = 0) -> float | None:
 ROWS = [*LABELS, "wrong", "wrong number, sign only", "answerable", "p50_s", "p95_s", "mean_model_calls",
         "mean_input_tokens", "mean_output_tokens", "mean_cost_usd", "mean_tool_calls",
         "total_cost_usd", "drivers_named_in_text", "forecast_agrees", "checker_ok_on_final_text",
-        "answers_with_fallback"]
+        "answers_with_fallback", "attribution_ok", "cap_forced_answer",
+        "plan_planner/standard", "summary_model/code", "throttled_answers"]
 
 
 def print_table(s: dict[str, Any]) -> None:
@@ -718,6 +840,17 @@ def _git() -> str:
         return "?"
 
 
+def _git_full() -> str:
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
+                               capture_output=True, text=True, check=True).stdout.strip()
+        return head + (" (tracked files modified)" if dirty else "")
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
 def _sha(path: str | None) -> str | None:
     if not path or not Path(path).is_file():
         return None
@@ -742,7 +875,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"INVESTIGATE EVAL FAIL: {DB} is missing; python samples/load_adventureworks.py")
         return 1
     if os.environ.get("NEPTUNE_GRAPH_ID"):
-        print("note: NEPTUNE_GRAPH_ID is set but every arm runs with graph=None")
+        print(f"note: NEPTUNE_GRAPH_ID={os.environ['NEPTUNE_GRAPH_ID']}: the graph is used "
+              "in every arm (not in --fake)")
     golden = load_golden()
     cases = [c for c in golden["cases"] if args.split == "all" or c["split"] == args.split]
     if args.cases:
@@ -760,8 +894,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from agentic_reporting.investigate.playbook import load
     pb = load()
+    if not args.fake:
+        watch_throttling()
     env = build_env(args.fake, args.forecast_store)
     promos = promotion_discounts()
+    PROMO_DATES.update(promotion_dates())
     events = Events(echo=args.echo_log)
     events.install()
     refs = {c["id"]: forecast_reference(env.store, c) for c in cases if c.get("reference")}
@@ -795,7 +932,8 @@ def main(argv: list[str] | None = None) -> int:
         runs = list(prev.get("runs", []))
         runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
                      "split": args.split, "cases": [c["id"] for c in cases], "arms": args.arms,
-                     "repeats": args.repeats, "env": env.label, "stopped": stopped or None,
+                     "repeats": args.repeats, "env": env.label, "commit": _git_full(),
+                     "stopped": stopped or None,
                      "spent_usd_after": round(spent, 6)})
         sample = next((c for c in cases if c["label_rules"]["kind"] == "answerable"), None)
         body = {
@@ -805,7 +943,7 @@ def main(argv: list[str] | None = None) -> int:
             "fake": args.fake, "env": env.label,
             "planner_model": getattr(env.planner, "model", None),
             "forecast_store": {"path": env.store, "sha256": _sha(env.store)},
-            "graph": "none (NEPTUNE_GRAPH_ID unset): relationships skipped in every arm",
+            "graph": env.graph_note,
             "reader": "off (READER_MODEL_ID unset)",
             "golden": str(GOLDEN.relative_to(ROOT)), "golden_sha256": _sha(str(GOLDEN)),
             "caps": pb.rules.caps.model_dump(),
