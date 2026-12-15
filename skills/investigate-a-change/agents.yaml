@@ -56,3 +56,15 @@ standard_follow_up:
     ask: Were promotions or data notes recorded for the top movers?
   - agent: relationships
     ask: What belongs to the biggest mover?
+
+# Round 2's minimum, added by code when the follow-up model did not ask for it (within the
+# caps), marked on the plan as "added by the playbook rule":
+# - documents: one search for what was recorded about the top movers' names;
+# - relationships: when the knowledge graph is set up and the biggest mover is a name the
+#   graph can expand (a product category, subcategory, sales territory group or country),
+#   what belongs to it ("{mover}" is its name). Names only, no numbers.
+round2_minimum:
+  - agent: documents
+    ask: Were promotions or data notes recorded for the top movers?
+  - agent: relationships
+    ask: What belongs to {mover}?

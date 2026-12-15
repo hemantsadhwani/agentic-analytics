@@ -21,7 +21,10 @@ crosses into a prompt: for a documents finding only its sources' titles and ids 
 names a mover from an enum of the top movers; code turns that into a drill-down
 (``Within``), a document search on the mover's name, or a relationships question. If the model
 fails, a code rule (the playbook's ``standard_follow_up``) drills into the biggest mover and
-searches the documents for the top movers' names.
+searches the documents for the top movers' names. When the model's round 2 lacks them, code
+adds the playbook's ``round2_minimum`` (within the caps): a document search on the top movers'
+names, and, with a knowledge graph, "what belongs to" the biggest mover the graph can expand.
+Every task code adds says so on the plan (``Task.added_by``).
 """
 
 from __future__ import annotations
@@ -355,6 +358,38 @@ def _documents_for_movers(run: Run, top: list[Mover], avail: dict[str, str],
     return t
 
 
+PLAYBOOK_RULE = "added by the playbook rule"
+
+
+def round2_minimum(run: Run, top: list[Mover], avail: dict[str, str], tasks: list[Task]
+                   ) -> tuple[list[Task], list[str]]:
+    """The playbook's minimum for round 2 (``agents.yaml`` ``round2_minimum``), added by code
+    when the model's tasks lack it, while the follow-up cap leaves room: a document search on
+    the top movers' names; with a knowledge graph, what belongs to the biggest mover the graph
+    can expand (``RELATIONS``: a product category, subcategory, sales territory group or
+    country). Returns ``(added tasks, notes)``."""
+    asks = {m.agent: m.ask for m in run.pb.agents.round2_minimum}
+    room = run.caps.follow_up_tasks - len(tasks)
+    added: list[Task] = []
+    notes: list[str] = []
+    if room > 0 and "documents" in asks and not any(t.agent == "documents" for t in tasks):
+        if (t := _documents_for_movers(run, top, avail, asks["documents"])) is not None:
+            t.added_by = f"{PLAYBOOK_RULE} (a document search on the top movers' names)"
+            added.append(t)
+            notes.append("added a document search on the top movers' names")
+            room -= 1
+    big = next((m for m in top if m.cut in RELATIONS), None)
+    if (room > 0 and big is not None and "relationships" in asks
+            and not any(t.agent == "relationships" for t in tasks)):
+        t, _ = _round2_task(run, "relationships", asks["relationships"].format(mover=big.label),
+                            big, avail)
+        if t is not None:
+            t.added_by = f"{PLAYBOOK_RULE} (what belongs to the biggest mover the graph can expand)"
+            added.append(t)
+            notes.append(f"added a relationships task on {big.label}")
+    return added, notes
+
+
 def standard_follow_up(run: Run, top: list[Mover], avail: dict[str, str]) -> list[Task]:
     out = []
     first = next((m for m in top if not m.nested), top[0])
@@ -364,14 +399,16 @@ def standard_follow_up(run: Run, top: list[Mover], avail: dict[str, str]) -> lis
         else:
             t, _ = _round2_task(run, s.agent, s.ask, first, avail)
         if t:
+            t.added_by = f"{PLAYBOOK_RULE} (the follow-up model failed)"
             out.append(t)
     return out[:run.caps.follow_up_tasks]
 
 
 def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]:
     """Round 2: ``(tasks, source, notes)``; source is ``model``, ``repaired``, ``standard``
-    or ``none``. Code adds one document search on the top movers' names when the model asked
-    for none (what was recorded about the parts that moved is always looked for)."""
+    or ``none``. Code adds the playbook's round-2 minimum the model did not ask for
+    (``round2_minimum``: what was recorded about the parts that moved is always looked for;
+    with a knowledge graph, what belongs to the biggest mover it can expand)."""
     top = movers(run, found)
     if not top or run.caps.follow_up_tasks == 0:
         return [], "none", ["no second round: no checked part moved with the total"]
@@ -417,13 +454,10 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
         tasks = standard_follow_up(run, top, avail)
         source = "standard"
         notes.append("second round by code rule: the follow-up model failed")
-    elif not any(t.agent == "documents" for t in tasks) and \
-            len(tasks) < run.caps.follow_up_tasks:
-        std = next((s.ask for s in run.pb.agents.standard_follow_up if s.agent == "documents"),
-                   "Were promotions or data notes recorded for the top movers?")
-        if (t := _documents_for_movers(run, top, avail, std)) is not None:
-            tasks.append(t)
-            notes.append("added a document search on the top movers' names")
+    else:
+        added, more = round2_minimum(run, top, avail, tasks)
+        tasks += added
+        notes += more
     for t in tasks:
         t.id = run.new_id()
     return tasks, source, notes

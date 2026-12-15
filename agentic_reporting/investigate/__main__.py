@@ -45,10 +45,13 @@ def build(args: argparse.Namespace) -> tuple[Any, Any, Any]:
     store_path = args.forecast_store or default_forecast_store()
     forecasts = forecasts_for(store_path, args.provider, sql_p)
     graph = None
-    if os.environ.get("NEPTUNE_GRAPH_ID"):
+    if os.environ.get("NEPTUNE_GRAPH_ID"):          # built as cloud_api.CloudApp builds it
         from agentic_reporting.graph_chat import Graph
         from agentic_reporting.graphdb import NeptuneBackend
-        graph = Graph(NeptuneBackend(os.environ["NEPTUNE_GRAPH_ID"]), sql_p)
+        from agentic_reporting.providers.router import get_provider
+        fb = os.environ.get("GRAPH_FALLBACK_MODEL")
+        graph = Graph(NeptuneBackend(os.environ["NEPTUNE_GRAPH_ID"]), sql_p,
+                      fallback=get_provider("bedrock-converse", fb) if fb else None)
     store = None
     if args.state != "off":
         from agentic_reporting.store import open_store

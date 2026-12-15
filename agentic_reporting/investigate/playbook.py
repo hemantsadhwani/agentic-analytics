@@ -65,6 +65,9 @@ class Agents(_Strict):
     standard_plan: list[StandardTask] = Field(min_length=1, max_length=6)
     standard_cuts: list[str] = Field(min_length=1)
     standard_follow_up: list[StandardTask] = Field(default_factory=list, max_length=3)
+    # round 2's minimum: code adds these when the follow-up model did not ask for them
+    # (planner.follow_up; within the caps). "{mover}" in an ask is the mover's name.
+    round2_minimum: list[StandardTask] = Field(default_factory=list, max_length=2)
 
     @model_validator(mode="after")
     def _complete(self) -> Agents:
@@ -79,6 +82,9 @@ class Agents(_Strict):
             raise ValueError("the standard plan must hold a sales task")
         if any(t.agent == "forecast" for t in self.standard_follow_up):
             raise ValueError("the standard follow-up may not ask the forecast again")
+        if bad_min := [t.agent for t in self.round2_minimum
+                       if t.agent not in ("documents", "relationships")]:
+            raise ValueError(f"round2_minimum holds documents and relationships only: {bad_min}")
         from agentic_reporting.investigate.dims import catalogue
         known = {d.name for d in catalogue()}
         if bad := [c for c in self.standard_cuts if c not in known]:

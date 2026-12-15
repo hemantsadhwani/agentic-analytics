@@ -502,8 +502,10 @@ def relationships(run: Run, task: Task) -> Result:
         return Result(task.id, "done", found=[Found(wire=w)], record=rec)
     names = sorted({str(r[-1]) for r in ans.rows if r and r[-1] is not None})
     kind = q.split(" are in ")[0].replace("Which ", "")
-    lines = [f"{task.mover} holds {len(names)} {kind}: {', '.join(names[:12])}"
-             + (f", and {len(names) - 12} more" if len(names) > 12 else "") + "."]
+    # names only, no numbers (no count either: the writer's number check would see an
+    # unbound number); the table lists every name
+    lines = [f"{task.mover} holds these {kind}: {', '.join(names[:12])}"
+             + (", and more (the table lists every one)" if len(names) > 12 else "") + "."]
     w = WireFinding(task_id=task.id, agent="relationships", title=f"What belongs to {task.mover}",
                     status="ok" if names else "nothing", lines=lines,
                     table=WireTable(columns=list(ans.columns), rows=[list(r) for r in ans.rows]),

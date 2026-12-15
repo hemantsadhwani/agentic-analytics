@@ -192,7 +192,7 @@ def test_relationships_ask_the_graph_route_a_code_built_question(monkeypatch) ->
                                    mover_cut="product_subcategory"))
     assert asked == ["Which product models are in the Touring Bikes subcategory?"]
     assert res.found[0].wire.lines == [
-        "Touring Bikes holds 3 product models: Touring-1000, Touring-2000, Touring-3000."]
+        "Touring Bikes holds these product models: Touring-1000, Touring-2000, Touring-3000."]
 
 
 def test_relationships_without_a_graph_fail_with_a_note() -> None:

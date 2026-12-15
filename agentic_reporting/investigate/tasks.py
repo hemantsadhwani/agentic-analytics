@@ -99,15 +99,17 @@ class Task:
     steps: list[str] = field(default_factory=list)
     ms: int | None = None
     note: str = ""
+    added_by: str = ""                     # who added the task when no model asked for it
 
     @property
     def label(self) -> str:
         return AGENT_LABEL[self.agent]
 
     def wire(self) -> WireTask:
+        note = "; ".join(x for x in (self.added_by, self.note) if x)
         return WireTask(id=self.id, agent=self.agent, label=self.label,  # type: ignore[arg-type]
                         ask=self.ask, round=self.round, status=self.status,  # type: ignore[arg-type]
-                        steps=list(self.steps), ms=self.ms, note=self.note)
+                        steps=list(self.steps), ms=self.ms, note=note)
 
 
 @dataclass

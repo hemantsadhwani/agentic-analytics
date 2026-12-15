@@ -358,3 +358,60 @@ def test_an_investigation_sends_no_two_equal_states_in_a_row() -> None:
     assert updates and all(x != y for x, y in zip(updates, updates[1:], strict=False))
     assert updates[-1] == {k: v for k, v in a.investigation.items()
                            if k not in ("ms", "cost_usd")}
+
+
+def _graph_answer_stub(asked: list[str]) -> Any:
+    from agentic_reporting.chat import ChatAnswer
+
+    def stub(q: str, idx: Any, graph: Any, db: Any) -> Any:
+        asked.append(q)
+        return ChatAnswer("answered", q, "4 found", route="graph", cypher="MATCH (s) RETURN s",
+                          columns=["Product category", "Product subcategory"],
+                          rows=[["Bikes", "Mountain Bikes"], ["Bikes", "Road Bikes"],
+                                ["Bikes", "Touring Bikes"]])
+    return stub
+
+
+def test_round2_adds_the_playbook_minimum_and_says_who_added_it(monkeypatch) -> None:
+    """The follow-up model asked for nothing; with a knowledge graph, code adds the document
+    search AND "what belongs to" the biggest mover the graph can expand (Bikes: Reseller, the
+    biggest, is a channel), each marked on the plan."""
+    from agentic_reporting import graph_chat
+    asked: list[str] = []
+    monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    g = graph_chat.Graph(backend=None, provider=RoleFake())
+    a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p), graph=g))
+    w = WireInvestigation.model_validate(a.investigation)
+    r2 = [t for t in w.tasks if t.round == 2]
+    assert [(t.agent, t.ask, t.status) for t in r2] == [
+        ("documents", "Were promotions or data notes recorded for the top movers?", "done"),
+        ("relationships", "What belongs to Bikes?", "done")]
+    assert r2[0].note == "added by the playbook rule (a document search on the top movers' names)"
+    assert r2[1].note.startswith("added by the playbook rule (what belongs to the biggest mover")
+    assert asked == ["Which product subcategories are in the Bikes category?"]
+    rel = next(f for f in w.findings if f.agent == "relationships")
+    assert rel.lines == ["Bikes holds these product subcategories: Mountain Bikes, Road Bikes, "
+                         "Touring Bikes."]
+    assert not any(c.isdigit() for c in rel.lines[0])          # names only, no numbers
+
+
+def test_round2_adds_no_relationships_task_without_a_graph_or_when_the_model_asked() -> None:
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p)))
+    w = WireInvestigation.model_validate(a.investigation)
+    assert [t.agent for t in w.tasks if t.round == 2] == ["documents"]
+
+
+def test_the_model_asking_for_relationships_gets_no_second_one(monkeypatch) -> None:
+    from agentic_reporting import graph_chat
+    asked: list[str] = []
+    monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
+    p = dec_planner(FollowUp=[follow(("relationships", "Bikes", "What is in Bikes?"))])
+    g = graph_chat.Graph(backend=None, provider=RoleFake())
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p), graph=g))
+    w = WireInvestigation.model_validate(a.investigation)
+    r2 = [(t.agent, t.note) for t in w.tasks if t.round == 2]
+    assert r2 == [("relationships", ""), ("documents", "added by the playbook rule (a document "
+                                                       "search on the top movers' names)")]

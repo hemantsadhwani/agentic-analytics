@@ -47,7 +47,12 @@ It does **not** answer, and says so with options instead:
    quoted.
 5. **One more round, if useful.** The planner reads the finding lines (never document text)
    and may add up to 3 tasks: drill into the biggest mover, search documents for its name,
-   list what belongs to it.
+   list what belongs to it. **Playbook minimum, enforced by code** (`round2_minimum` in
+   `agents.yaml`): when the model's round 2 lacks them and the cap leaves room, code adds a
+   document search on the top movers' names and, when the knowledge graph is set up, "what
+   belongs to" the biggest mover the graph can expand (a product category, subcategory, sales
+   territory group or country; names only, no numbers). The plan marks each such task
+   "added by the playbook rule".
 6. **Answer.** Code writes the lines. A model writes a summary of at most 3 sentences from
    those lines; the number checker and the cause-word rule check it; one repair; else the
    answer is the code lines.
@@ -57,7 +62,7 @@ It does **not** answer, and says so with options instead:
 | File | Read by | What it holds |
 |---|---|---|
 | `SKILL.md` | people, the catalog | this page |
-| `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts |
+| `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts, the standard follow-up, the round-2 minimum |
 | `rules.yaml` | code only | the caps, the per-agent task limits, the forbidden cause words, the data-gap threshold |
 | `prompts/planner.md` | the planner model | how to split the question |
 | `prompts/follow_up.md` | the planner model | when to add a second round |
