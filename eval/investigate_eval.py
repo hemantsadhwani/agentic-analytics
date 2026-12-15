@@ -952,6 +952,7 @@ def main(argv: list[str] | None = None) -> int:
             "B" in args.arms else prev.get("single_agent_prompt_example"),
             "runs": runs, "summary": s, "results": results,
         }
+        body = {**{k: v for k, v in prev.items() if k not in body}, **body}  # keep other keys
         Path(args.out).write_text(json.dumps(body, indent=1, default=str, ensure_ascii=False)
                                   + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {args.out}")
