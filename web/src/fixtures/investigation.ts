@@ -2,7 +2,9 @@
 // from blocks.py `blocks_from_answer` / `blocks_from_investigation` and service.py
 // `StreamProgress`. The lines are copied from a real dev run of "Why did total sales fall in
 // December 2013?" on Bedrock (15 Dec 2026, plan by the planner, 9 model calls); tables are cut
-// to their first rows. `partialRun` is the same run cut off by a time limit (one task failed,
+// to their first rows. The summary and the drill-down lines are in the wording of the final
+// backend (a7d58b7, real local run 15 Dec 2026): a share inside a part names its one basis
+// ("79.5% of Reseller's fall"), and the summary opens with the code-written headline. `partialRun` is the same run cut off by a time limit (one task failed,
 // status partial, the code-written answer). No relative-path aliases: Playwright imports this.
 import type { AnswerState, Block, Finding, Plan, PlanTask } from "../blocks/model";
 
@@ -99,8 +101,9 @@ export const findings: Record<string, Finding> = {
     status: "ok",
     lines: [
       "Inside Reseller: 3,416,235 to 0, change -3,416,235 (-100.0%)",
-      "Bikes: 2,716,129 to 0, change -2,716,129, 79.5% of the fall",
-      "Components: 577,852 to 0, change -577,852, 16.9% of the fall",
+      "Bikes: 2,716,129 to 0, change -2,716,129, 79.5% of Reseller's fall",
+      "Components: 577,852 to 0, change -577,852, 16.9% of Reseller's fall",
+      "Clothing: 83,642 to 0, change -83,642, 2.4% of Reseller's fall",
     ],
     table: {
       type: "table",
@@ -108,6 +111,7 @@ export const findings: Record<string, Finding> = {
       rows: [
         ["Bikes", 2716128.86, 0.0, -2716128.86, 79.5],
         ["Components", 577852.35, 0.0, -577852.35, 16.9],
+        ["Clothing", 83642.49, 0.0, -83642.49, 2.4],
       ],
       truncated: false,
     },
@@ -141,7 +145,7 @@ export function working(p: Plan, found: Finding[]): AnswerState {
 }
 
 const SUMMARY =
-  "Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing). The periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while Internet moved the other way.";
+  "Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing). The periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013 (-3,322,795, -63.9%). Reseller accounts for 102.8% of the fall, while Internet moved the other way. Inside Reseller, Bikes accounts for 79.5% of Reseller's fall, Components accounts for 16.9% of Reseller's fall, and Clothing accounts for 2.4% of Reseller's fall. At the same time, the data note 'Reseller data ends on 29 November 2013' was recorded, and the forecast cannot be compared.";
 
 function workingBlock(found: Finding[], check: { ok: boolean; used: boolean }): Block {
   return {
