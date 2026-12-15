@@ -2,7 +2,7 @@
 
     pb = playbook.load()          # once per process (with the warm-up); cached
     pb.prompt("planner", catalogue=pb.catalogue())
-    pb.rules.caps.model_calls     # 14
+    pb.rules.caps.model_calls     # 16
 
 The playbook is procedural memory kept as data, in the format of the report skills (ADR-0017):
 

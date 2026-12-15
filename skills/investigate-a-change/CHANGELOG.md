@@ -10,3 +10,4 @@
 - 2026-12-15: a model sentence that only repeats the code headline (no other number, no part named) is dropped by code; all dropped -> code lines, answer_mode "code".
 - 2026-12-15: nothing measured twice (cuts and relationships questions; a repeat is skipped, a task with nothing new is marked skipped); the follow-up repairs a round-2 ask that repeats a round-1 ask word for word.
 - 2026-12-15: no cause word in an ask: one repair, then the catalogue's standard ask for that agent ("ask reworded by the playbook rule"); both planner prompts say ask where and what was recorded.
+- 2026-12-15: model_calls 14 -> 16. Real runs of the three reference questions use 8 to 13 calls now that round 2 may hold four tasks; 14 left one spare call, so a single repair could cut a run short. The dollar cap ($0.02) is unchanged; the dearest real run cost $0.0104.

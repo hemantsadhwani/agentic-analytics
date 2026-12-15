@@ -7,7 +7,7 @@
 caps:
   tasks_per_round: 6
   rounds: 2
-  model_calls: 14
+  model_calls: 16             # 16 since 15 Dec: real runs use 8 to 13 with four follow-up tasks; 14 left one spare
   usd: 0.02
   task_seconds: 15
   writer_start_seconds: 60

@@ -22,7 +22,7 @@ the parallel fan-out, the checker's repair and the code-written lines:
 * **The same playbook text**: the agent catalogue (what each tool finds, when to use it, when
   not), the planner's rules, the analyst's cut and drill-down prompts and the writer's rules
   with the forbidden cause words, all read from ``skills/investigate-a-change/``.
-* **The same caps**: one ``limits.Meter`` with the playbook's caps (14 model calls including the
+* **The same caps**: one ``limits.Meter`` with the playbook's caps (16 model calls including the
   documents model's, $0.02, 60 s to start writing, 75 s hard stop). Before a call that could
   pass a cap (calls, 75% of the dollars, the writer's start time) the agent is made to answer.
 * **Its final text is NOT repaired**: no code-written lead, no number check with a retry. The

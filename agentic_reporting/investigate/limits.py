@@ -22,7 +22,7 @@ cap                    env                                  default
 =====================  ===================================  =======
 tasks_per_round        INVESTIGATE_MAX_TASKS                6
 rounds                 INVESTIGATE_MAX_ROUNDS               2
-model_calls            INVESTIGATE_MAX_CALLS                14
+model_calls            INVESTIGATE_MAX_CALLS                16
 usd                    INVESTIGATE_MAX_USD                  0.02
 task_seconds           INVESTIGATE_TASK_SECONDS             15
 writer_start_seconds   INVESTIGATE_WRITER_START_SECONDS     60

@@ -28,7 +28,7 @@ def test_the_shipped_playbook_loads_with_every_part() -> None:
     assert [a.name for a in pb.agents.agents] == ["sales", "forecast", "documents",
                                                   "relationships"]
     assert set(pb.prompts) == set(playbook.PROMPTS)
-    assert pb.rules.caps.model_calls == 14 and pb.rules.caps.usd == 0.02
+    assert pb.rules.caps.model_calls == 16 and pb.rules.caps.usd == 0.02
     assert pb.rules.caps.hard_stop_seconds == 75
     assert "because" in pb.rules.cause_words
 
