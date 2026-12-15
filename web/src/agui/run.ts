@@ -19,7 +19,15 @@ import { readSse } from "./sse";
 export type RunInput = components["schemas"]["RunAgentInput"];
 /** One stage the core ran. `agent`: the sub-agent run it belongs to (an investigation's task);
  *  null for the run's own steps. */
-export type Step = { id: number; name: string; status: "running" | "done"; agent?: string | null };
+export type Step = {
+  id: number;
+  name: string;
+  status: "running" | "done";
+  agent?: string | null;
+  /** when this page received the step's start and end (`performance.now()`, ms): the page's own clock */
+  t0?: number;
+  t1?: number;
+};
 /** One task of an investigation, as the stream announced it. `name`: the agent (sales,
  *  forecast, documents, relationships); `label`: its plain name ("Sales analyst"). */
 export type SubAgent = {
@@ -30,6 +38,9 @@ export type SubAgent = {
   message?: string;
   /** how many steps the run had shown when this one started: places it among the run's own steps */
   at: number;
+  /** when this page received SUBAGENT_STARTED and SUBAGENT_FINISHED/ERROR (`performance.now()`, ms) */
+  t0?: number;
+  t1?: number;
 };
 export type RunStatus = "idle" | "running" | "done" | "error";
 export type RunErrorInfo = {
@@ -47,9 +58,14 @@ export type RunSnapshot = {
   mode: "agui" | "compat" | null;
   /** Signed-in chat: the follow-up rewritten as one full question (compat route only sends it). */
   readAs: string | null;
+  /** when the run started and ended, as this page saw it (`performance.now()`, ms) */
+  startedAt: number | null;
+  endedAt: number | null;
 };
 
-export const IDLE: RunSnapshot = { steps: [], agents: [], state: null, status: "idle", error: null, mode: null, readAs: null };
+export const IDLE: RunSnapshot = { steps: [], agents: [], state: null, status: "idle", error: null, mode: null, readAs: null, startedAt: null, endedAt: null };
+
+const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 
 export type RunRequest = {
   endpoint: string;
@@ -120,7 +136,7 @@ function isAbort(e: unknown) {
 
 export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): Promise<RunSnapshot> {
   const doFetch = req.fetchImpl ?? globalThis.fetch.bind(globalThis);
-  let snap: RunSnapshot = { ...IDLE, status: "running" };
+  let snap: RunSnapshot = { ...IDLE, status: "running", startedAt: now() };
   const set = (patch: Partial<RunSnapshot>) => {
     snap = { ...snap, ...patch };
     emit(snap);
@@ -129,7 +145,7 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
   emit(snap);
   const headers = { ...(req.headers ? await req.headers() : {}) };
 
-  const fail = (error: RunErrorInfo) => set({ status: "error", error });
+  const fail = (error: RunErrorInfo) => set({ status: "error", error, endedAt: now() });
 
   async function compat(): Promise<RunSnapshot> {
     set({ mode: "compat" });
@@ -157,7 +173,7 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
       return fail({ kind: "protocol", message: MESSAGES.protocol });
     }
     const { state, readAs } = req.adapt(body);
-    return set({ state, readAs: readAs ?? null, status: "done" });
+    return set({ state, readAs: readAs ?? null, status: "done", endedAt: now() });
   }
 
   if (missing.has(req.endpoint)) return compat();
@@ -205,20 +221,20 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
         case EventType.RUN_STARTED:
           break;
         case EventType.STEP_STARTED:
-          set({ steps: [...snap.steps, { id: nextStepId++, name: String(ev.stepName ?? ""), status: "running", agent: str(ev.subagentRunId) }] });
+          set({ steps: [...snap.steps, { id: nextStepId++, name: String(ev.stepName ?? ""), status: "running", agent: str(ev.subagentRunId), t0: now() }] });
           break;
         case EventType.STEP_FINISHED: {
           const name = String(ev.stepName ?? "");
           const agent = str(ev.subagentRunId);
           const i = snap.steps.findLastIndex((s) => s.name === name && s.status === "running" && (s.agent ?? null) === agent);
-          if (i >= 0) set({ steps: snap.steps.map((s, j) => (j === i ? { ...s, status: "done" } : s)) });
+          if (i >= 0) set({ steps: snap.steps.map((s, j) => (j === i ? { ...s, status: "done", t1: now() } : s)) });
           break;
         }
         case EventType.SUBAGENT_STARTED: {
           const id = str(ev.subagentRunId);
           if (!id) break;
           const name = str(ev.name) ?? "agent";
-          set({ agents: [...snap.agents.filter((a) => a.id !== id), { id, name, label: str(ev.description) ?? name, status: "running", at: snap.steps.length }] });
+          set({ agents: [...snap.agents.filter((a) => a.id !== id), { id, name, label: str(ev.description) ?? name, status: "running", at: snap.steps.length, t0: now() }] });
           break;
         }
         case EventType.SUBAGENT_FINISHED:
@@ -226,12 +242,13 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
           const id = str(ev.subagentRunId);
           if (!id) break;
           const failed = type === EventType.SUBAGENT_ERROR;
+          const t = now();
           set({
             agents: snap.agents.map((a) =>
-              a.id === id ? { ...a, status: failed ? "failed" : "done", ...(failed && str(ev.message) ? { message: str(ev.message)! } : {}) } : a,
+              a.id === id ? { ...a, status: failed ? "failed" : "done", t1: t, ...(failed && str(ev.message) ? { message: str(ev.message)! } : {}) } : a,
             ),
             // the service closes a sub-agent's steps before it; this only guards an older stream
-            steps: snap.steps.map((s) => (s.agent === id && s.status === "running" ? { ...s, status: "done" } : s)),
+            steps: snap.steps.map((s) => (s.agent === id && s.status === "running" ? { ...s, status: "done", t1: t } : s)),
           });
           break;
         }
@@ -242,7 +259,7 @@ export async function runAgui(req: RunRequest, emit: (s: RunSnapshot) => void): 
           break;
         case EventType.RUN_FINISHED:
           finished = true;
-          return set({ status: "done" });
+          return set({ status: "done", endedAt: now() });
         case EventType.RUN_ERROR:
           finished = true;
           return fail({
