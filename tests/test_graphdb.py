@@ -196,9 +196,11 @@ def test_adventureworks_counts() -> None:
     plan = graphdb.build_lpg(AW)
     # 1621 / 3105 until ADR-0014: 5 company-total metrics added, 4 channel ambiguity groups
     # became 1 ("margin"): +5 - 3 nodes; NARROWER 8 → 2 and DERIVES_FROM +2 relationships.
-    assert len(plan.nodes) == 1623 and len(plan.rels) == 3101
+    # 1623 / 3101 until the investigation document sources (specs/documents.yaml): +21 chunk
+    # nodes (16 promotions, 5 data notes); each promotion chunk MENTIONS its promotion (+16).
+    assert len(plan.nodes) == 1644 and len(plan.rels) == 3117
     c = plan.rel_counts()
-    assert (c["LOCATED_IN"], c["HAS_BUSINESS_TYPE"], c["HAS_COLOUR"], c["MENTIONS"]) == (701, 701, 504, 354)
+    assert (c["LOCATED_IN"], c["HAS_BUSINESS_TYPE"], c["HAS_COLOUR"], c["MENTIONS"]) == (701, 701, 504, 370)
 
 
 # --- the database equals the plan ---------------------------------------------------------------
