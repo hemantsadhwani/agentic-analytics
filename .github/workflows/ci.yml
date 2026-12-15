@@ -109,11 +109,12 @@ jobs:
       - run: python -m eval.chat_eval --fake
       - run: python -m eval.rag_eval --fake
       - run: python -m eval.forecast_chat_eval
-      # Investigations (step A): the reference stories and every cut need AdventureWorks, which
-      # the test job does not download, so their tests run here (they skip without it).
-      - run: pytest -q tests/test_investigate_periods.py tests/test_investigate_cuts.py tests/test_investigate_forecast.py tests/test_investigate_threads.py tests/test_investigate_docs.py
-      # Investigations (step B): gate, playbook, planner, agents, graph, and the hook (offline).
-      - run: pytest -q tests/test_investigate_gate.py tests/test_investigate_playbook.py tests/test_investigate_planner.py tests/test_investigate_agents.py tests/test_investigate_graph.py tests/test_investigate_hook.py tests/test_investigate_eval.py
+      # Investigations (ADR-0035): every investigation test needs AdventureWorks, which the test
+      # job does not download, so they all run here (a glob: a new test file is never left out).
+      # The AG-UI stream, the blocks and the smoke check's investigation tests run here too: the
+      # test job runs them as well, but skips the ones that need AdventureWorks; [api] gives them
+      # FastAPI, uvicorn, PyJWT and ag-ui-protocol, [dev] gives moto.
+      - run: pytest -q tests/test_investigate_*.py tests/test_agui_investigate.py tests/test_blocks_investigate.py tests/test_smoke_investigate.py
       # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).
       - run: python -m eval.investigate_eval --fake
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
