@@ -292,3 +292,45 @@ def test_stages_are_honest_one_per_unit_of_work() -> None:
     assert [n for n, t in started if t == "t3"] == ["write_answer", "check"]
     assert sorted(n for e, n, _ in stages if e == "finished") == sorted(n for n, _ in started)
 
+
+def test_a_state_equal_to_the_last_one_sent_is_not_sent_again() -> None:
+    from agentic_reporting.investigate.run import Board
+    sent: list[dict] = []
+    b = Board("inv-1", DEC)
+
+    class Meter:
+        def __init__(self) -> None:
+            self.ms, self.cost = 0, 0.0
+
+        def to_dict(self) -> dict:
+            self.ms += 7
+            self.cost += 0.001
+            return {"model_calls": 1, "cost_usd": self.cost, "ms": self.ms}
+    m = Meter()
+    with progress.updates(lambda kind, data: sent.append(data)):
+        b.publish(m)
+        b.publish(m)                     # only the time and the cost moved: not sent
+        assert len(sent) == 1
+        b.status = "running"
+        b.publish(m)                     # a real change: sent
+        assert [d["status"] for d in sent] == ["planning", "running"]
+        b.publish(wire=b.wire(m))        # the final state: always sent, even when equal
+    assert len(sent) == 3 and sent[-1]["status"] == "running"
+    b.publish(m)                         # nobody listening: nothing built, nothing sent
+    assert len(sent) == 3
+
+
+def test_an_investigation_sends_no_two_equal_states_in_a_row() -> None:
+    updates: list[dict] = []
+    lock = threading.Lock()
+
+    def on_update(kind: str, data: dict) -> None:
+        if kind == "investigation":
+            with lock:
+                updates.append({k: v for k, v in data.items() if k not in ("ms", "cost_usd")})
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    with progress.updates(on_update):
+        a = ask(DEC, investigator(dec_planner(), docs=documents(docs_p)))
+    assert updates and all(x != y for x, y in zip(updates, updates[1:], strict=False))
+    assert updates[-1] == {k: v for k, v in a.investigation.items()
+                           if k not in ("ms", "cost_usd")}

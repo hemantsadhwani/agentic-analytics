@@ -24,6 +24,8 @@ from agentic_reporting.investigate.playbook import Playbook
 from agentic_reporting.investigate.tasks import Found, Task
 from agentic_reporting.investigate.wire import WireInvestigation
 
+SAME_STATE_SKIPS = ("ms", "cost_usd")     # change on every dump: not a reason to send one again
+
 
 @dataclass
 class Gap:
@@ -94,6 +96,7 @@ class Board:
         self.unfinished: list[str] = []
         self.closed: set[str] = set()
         self.final: WireInvestigation | None = None     # the last state sent; the answer reuses it
+        self._last_sent: dict[str, Any] | None = None   # the last published dump, minus SAME_STATE_SKIPS
 
     # --- tasks ---------------------------------------------------------------------------
     def add(self, tasks: list[Task]) -> None:
@@ -142,6 +145,16 @@ class Board:
                 cost_usd=round(float(m.get("cost_usd", 0.0)), 6), ms=int(m.get("ms", 0)))
 
     def publish(self, meter: Meter | None = None, wire: WireInvestigation | None = None) -> None:
-        """Send the whole state to the stream, if one is listening."""
-        if progress.wants_updates():
-            progress.update("investigation", (wire or self.wire(meter)).model_dump())
+        """Send the whole state to the stream, if one is listening. A state equal to the last
+        one sent (apart from the running time and cost, ``SAME_STATE_SKIPS``) is not sent again;
+        the final state (``wire`` given: the answer's own) is always sent. Built and sent under
+        the lock, so states from parallel tasks reach the stream in the order they were built."""
+        if not progress.wants_updates():
+            return
+        with self._lock:
+            dump = (wire or self.wire(meter)).model_dump()
+            same = {k: v for k, v in dump.items() if k not in SAME_STATE_SKIPS}
+            if wire is None and same == self._last_sent:
+                return
+            self._last_sent = same
+            progress.update("investigation", dump)
