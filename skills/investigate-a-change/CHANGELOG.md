@@ -5,3 +5,4 @@
 - 2026-12-15: round2_minimum (agents.yaml): code adds a document search on the top movers and, with a knowledge graph, "what belongs to" the biggest mover the graph can expand, when the follow-up model did not ask; the plan marks tasks code added ("added by the playbook rule"). Relationships findings list names only.
 - 2026-12-15: a percent metric: no line sums or shares a change across parts, and the summary may not say a part "accounts for" it (checker.ratio_problems; writer rule 5).
 - 2026-12-15: a promotion that ran at the same time is tested, not just listed: the mover is split by promotion type (round2_minimum sales, preset cut); follow_up_tasks 3 -> 4; the follow-up prompt names the useful follow-ups; the writer says what share of the mover's change was sold under the promotion type.
+- 2026-12-15: every answer opens with a code-written headline (metric, both values, change, percent; plain period names); the writer is told not to repeat it.

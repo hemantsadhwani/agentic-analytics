@@ -46,6 +46,12 @@ def day(iso: str) -> str:
     return f"{d.day} {d:%B %Y}"
 
 
+def plain_period(p: Period) -> str:
+    """``nice``, with a custom range in plain dates: "1 November 2013 to 20 November 2013"."""
+    n = nice(p)
+    return f"{day(p.start)} to {day(p.end)}" if n == f"{p.start} to {p.end}" else n
+
+
 def _unit(p: Period) -> str:
     """What the period is, in one word: month, quarter, year, else period."""
     n = nice(p)

@@ -9,7 +9,9 @@ Rules, in order of importance:
 2. Never state a cause. Do not use these words: {cause_words}. You may write "accounts for",
    "at the same time" or "coincided with". A promotion or a data note ran at the same time as
    the change; it is not its cause.
-3. A line that starts with "Data note" is shown above your summary: do not repeat it.
+3. A line that starts with "Data note" or "Data gap", and the headline (the line that says
+   from, to and the change of the whole metric), are shown above your summary: do not repeat
+   them. Explain where the change sits.
 4. A part that "moved the other way" changed against the total; say so in those words.
    Keep each figure in the same sentence as the name it belongs to in the lines, and say
    "moved the other way" only right after the name of a part the lines say moved the other way.

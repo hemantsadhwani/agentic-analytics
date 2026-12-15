@@ -14,8 +14,9 @@
    way" only of a part that did (``checker.attribution_problems``). One repair with the
    problems quoted. Then the answer is the code lines alone
    (``answer_mode="code"``).
-3. **The completeness verdict is always code's**: the data-gap lines lead the text, before
-   the summary, whatever the model wrote.
+3. **The completeness verdict and the headline are always code's**: the text is the data-gap
+   lines (if any), then the code's headline (metric, both values, change, percent), then the
+   model's summary (or the code's first "By" line), whatever the model wrote.
 """
 
 from __future__ import annotations
@@ -34,8 +35,8 @@ from agentic_reporting.investigate.lines import (
     Lines,
     direction,
     gap_line,
-    nice,
     plain_label,
+    plain_period,
     stops,
 )
 from agentic_reporting.investigate.run import Run
@@ -78,8 +79,8 @@ def _gap_lines(run: Run, ln: Lines) -> tuple[list[str], list[str]]:
         if c is not None and c.status == "ok" and run.completeness.complete_filter is not None:
             f = run.completeness.complete_filter
             lead.append(f"Like for like ({', '.join(f.values)} only, the sources complete in "
-                        f"both periods): {ln.value('like.a', c.total_a)} in {nice(pp.a)} to "
-                        f"{ln.value('like.b', c.total_b)} in {nice(pp.b)}, change "
+                        f"both periods): {ln.value('like.a', c.total_a)} in {plain_period(pp.a)} "
+                        f"to {ln.value('like.b', c.total_b)} in {plain_period(pp.b)}, change "
                         f"{ln.value('like.change', c.change, signed=True)}"
                         + (f" ({ln.pct('like.pct', c.change_pct)})." if c.change_pct is not None
                            else "."))
@@ -90,13 +91,17 @@ def _gap_lines(run: Run, ln: Lines) -> tuple[list[str], list[str]]:
 
 
 def headline(run: Run, ln: Lines) -> str:
+    """The answer's first sentence, always written by code: the metric, both period values,
+    the change and the percent ("Reseller sales rose from 7,534,276 in Q4 2012 to 10,542,661
+    in Q1 2013 (+3,008,385, +39.9%)."); a percent metric's change in points."""
     t, pp = run.total, run.periods
     verb = ("rose" if (t.change or 0) > 0 else "fell" if (t.change or 0) < 0
             else "did not change")
+    change = ln.value('total.change', t.change, signed=True)
+    pct = f", {ln.pct('total.pct', t.change_pct)}" if t.change_pct is not None else ""
     return (f"{plain_label(run.scope.metric_label)} {verb} from {ln.value('total.a', t.total_a)} "
-            f"in {nice(pp.a)} to {ln.value('total.b', t.total_b)} in {nice(pp.b)}: change "
-            f"{ln.value('total.change', t.change, signed=True)}"
-            + (f" ({ln.pct('total.pct', t.change_pct)})." if t.change_pct is not None else "."))
+            f"in {plain_period(pp.a)} to {ln.value('total.b', t.total_b)} in "
+            f"{plain_period(pp.b)} ({change}{pct}).")
 
 
 def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
@@ -314,10 +319,10 @@ def write(run: Run, found: list[Found]) -> Written:
                 summary = fixed
                 break
             previous = text
+    head = headline(run, Lines(run.scope))      # code's first sentence, in every answer
     if summary is not None:
-        text, mode = " ".join([*lead, summary]), "model"
+        text, mode = " ".join([*lead, head, summary]), "model"
     else:
-        head = headline(run, Lines(run.scope))
         first = next((x for x in ln.lines if x.startswith("By ")), None)
         text, mode = " ".join([*lead, head, *([first] if first else [])]), "code"
     chk, final_problems = check_text(text, ln.facts, years, names, run, lines=ln)

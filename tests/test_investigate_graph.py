@@ -29,7 +29,7 @@ from investigate_helpers import (
 )
 
 from agentic_reporting import progress
-from agentic_reporting.investigate import agents, checker, graph
+from agentic_reporting.investigate import agents, checker, graph, writer
 from agentic_reporting.investigate.tasks import Result
 from agentic_reporting.investigate.wire import WireInvestigation
 from agentic_reporting.store.memory import MemoryStore
@@ -61,6 +61,10 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
     assert "Like for like (Internet only" in a.text and "+93,440 (+5.2%)" in a.text
     assert a.text.endswith(GOOD_DEC)
     assert a.check["ok"] is True
+    # the order: the data gap, the like-for-like, code's headline, then the model's sentences
+    head = ("Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013 "
+            "(-3,322,795, -63.9%).")
+    assert a.text.index("Like for like") < a.text.index(head) < a.text.index(GOOD_DEC)
     w = WireInvestigation.model_validate(a.investigation)
     assert w.status == "done" and w.plan_source == "planner"
     assert [(t.agent, t.round, t.status) for t in w.tasks] == [
@@ -165,7 +169,7 @@ def test_the_call_cap_gives_a_partial_answer_written_by_code(monkeypatch) -> Non
     assert w.model_calls == 1 and p.asked == ["Plan"]
     assert any("summary" in u for u in w.unfinished)
     assert a.text.startswith("Total units sold fell from 14,973 in May 2013 to 9,662 in June "
-                             "2013: change -5,311 (-35.5%).")
+                             "2013 (-5,311, -35.5%).")
     sales = next(t for t in w.tasks if t.agent == "sales")
     assert sales.steps[0] == "standard cuts (the model's picks failed)"
 
@@ -489,3 +493,19 @@ def test_june_has_no_promotion_so_no_split() -> None:
     a = ask(JUNE, investigator(dec_planner(), docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any("promotion type" in t.note for t in w.tasks)
+
+
+def test_the_headline_is_code_written_with_plain_period_names() -> None:
+    from investigate_helpers import make_run
+
+    from agentic_reporting.investigate.lines import Lines, plain_period
+    from agentic_reporting.investigate.plan import Period
+    run = make_run(Q1, RoleFake())
+    assert writer.headline(run, Lines(run.scope)) == (
+        "Reseller sales rose from 7,534,276 in Q4 2012 to 10,542,661 in Q1 2013 "
+        "(+3,008,385, +39.9%).")
+    ratio = make_run("Why did gross margin percent change in Q1 2013?", RoleFake())
+    assert writer.headline(ratio, Lines(ratio.scope)) == (
+        "Gross margin fell from 8.1% in Q4 2012 to 4.4% in Q1 2013 (-3.7 points).")
+    assert plain_period(Period(start="2013-11-01", end="2013-11-20", label="x", grain="day")) == (
+        "1 November 2013 to 20 November 2013")
