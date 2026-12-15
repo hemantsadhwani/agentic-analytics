@@ -29,6 +29,15 @@ its provenance (the run that made it). The cost per answer is printed from the r
     held back and sent in one piece. Time to the first event, to the first step and the total
     are printed (and appended to ``--summary``, GitHub's job summary).
 This adds one model call (the stream question).
+
+  * an investigation (ADR-0035): the first "Investigate" chip on ``POST /api/agui`` with
+    ``forwardedProps.progress = "1"``: sub-agent events, at least one ``working`` snapshot that
+    holds the plan, and a final snapshot with status ``answered``, a plan block and at least two
+    findings. Investigations switched off (``INVESTIGATE_ENABLED=0``) are reported as "off", not
+    as a failure: ``/api/health`` says so in ``investigate.enabled`` when the service sends that
+    field; without it, an answer that did not take the investigation route counts as off. This
+    adds one investigation (about nine model calls, under $0.01 on DeepSeek V3.2).
+The old stream check above is unchanged: it sends no ``progress`` and expects today's stream.
 """
 
 from __future__ import annotations
@@ -191,17 +200,18 @@ def old_route_problems(base: str, stream: bool = True) -> list[str]:
     return out
 
 
-def agui_input(question: str) -> dict:
+def agui_input(question: str, props: dict | None = None) -> dict:
     run = f"smoke-{int(time.time())}"
-    return {"threadId": run, "runId": run, "state": {}, "tools": [], "context": [], "forwardedProps": {},
-            "messages": [{"id": "u1", "role": "user", "content": question}]}
+    return {"threadId": run, "runId": run, "state": {}, "tools": [], "context": [],
+            "forwardedProps": props or {}, "messages": [{"id": "u1", "role": "user", "content": question}]}
 
 
-def read_agui(base: str, question: str,
-              timeout: float = 120.0) -> tuple[int, str, list[tuple[float, str]], float]:
+def read_agui(base: str, question: str, timeout: float = 120.0, props: dict | None = None,
+              events: list[dict] | None = None) -> tuple[int, str, list[tuple[float, str]], float]:
     """POST /api/agui and read the stream line by line as it arrives: (status, content type,
-    [(seconds since the request, event type or ':keepalive')], total seconds)."""
-    data = json.dumps(agui_input(question)).encode("utf-8")
+    [(seconds since the request, event type or ':keepalive')], total seconds). ``events``, when
+    given, also receives every parsed event, whole."""
+    data = json.dumps(agui_input(question, props)).encode("utf-8")
     req = urllib.request.Request(base + "/api/agui", data=data, method="POST", headers={
         "content-type": "application/json", "accept": "text/event-stream", "user-agent": "aref-smoke"})
     t0 = time.perf_counter()
@@ -221,7 +231,10 @@ def read_agui(base: str, question: str,
                 seen.append((now, ":keepalive"))
             elif line.startswith(b"data:"):
                 try:
-                    seen.append((now, str(json.loads(line[5:]).get("type"))))
+                    ev = json.loads(line[5:])
+                    seen.append((now, str(ev.get("type"))))
+                    if events is not None:
+                        events.append(ev)
                 except ValueError:
                     seen.append((now, "?"))
         return r.status, r.headers.get("content-type", ""), seen, time.perf_counter() - t0
@@ -254,7 +267,57 @@ def stream_problems(status: int, ctype: str, seen: list[tuple[float, str]]) -> t
     return out, timing
 
 
-def site_main(base: str, csp_file: Path, summary: Path | None, stream: bool = True) -> bool:
+INVESTIGATE_Q = "Why did total sales fall in December 2013?"   # the first "Investigate" chip
+
+
+def investigate_switch(health: dict) -> bool | None:
+    """What ``/api/health`` says about investigations: True (on), False (off), None (it does not
+    say). Read from ``investigate.enabled`` (or a plain ``investigate`` boolean)."""
+    v = health.get("investigate")
+    if isinstance(v, dict):
+        v = v.get("enabled")
+    return v if isinstance(v, bool) else None
+
+
+def investigation_problems(status: int, ctype: str, events: list[dict],
+                           switch: bool | None) -> tuple[str, list[str]]:
+    """The live investigation stream. Returns (verdict "ok" | "off" | "FAIL", problems)."""
+    if status != 200 or "text/event-stream" not in ctype:
+        return "FAIL", [f"POST /api/agui (investigation): HTTP {status} {ctype}"]
+    types = [str(e.get("type")) for e in events]
+    snaps = [e.get("snapshot") or {} for e in events if e.get("type") == "STATE_SNAPSHOT"]
+    final = snaps[-1] if snaps else {}
+    kinds = [str(b.get("type")) for b in final.get("blocks") or [] if isinstance(b, dict)]
+    route = next((b.get("route") for b in final.get("blocks") or []
+                  if isinstance(b, dict) and b.get("type") == "working"), None)
+    if switch is None and "SUBAGENT_STARTED" not in types and route != "investigate":
+        return "off", [f"health does not say, and the answer came by route {route!r} "
+                       f"(status {final.get('status')!r}): investigations look switched off"]
+    out = []
+    if not types or types[0] != "RUN_STARTED" or types[-1] != "RUN_FINISHED":
+        out.append(f"events start {types[:1]} and end {types[-1:]} "
+                   "(RUN_STARTED first and RUN_FINISHED last expected)")
+    if "RUN_ERROR" in types:
+        err = next(e for e in events if e.get("type") == "RUN_ERROR")
+        out.append(f"RUN_ERROR {err.get('code')}: {err.get('message')}")
+    if "SUBAGENT_STARTED" not in types:
+        out.append("no SUBAGENT_STARTED event: the tasks were not streamed as sub-agents")
+    elif types.count("SUBAGENT_STARTED") != types.count("SUBAGENT_FINISHED") + types.count("SUBAGENT_ERROR"):
+        out.append("a sub-agent started and never finished or failed")
+    working = [s for s in snaps[:-1] if s.get("status") == "working"]
+    if not any((s.get("blocks") or [{}])[0].get("type") == "plan" for s in working):
+        out.append(f"no working snapshot with a plan ({len(working)} working snapshots)")
+    if final.get("status") != "answered":
+        out.append(f"final snapshot status {final.get('status')!r}, expected 'answered'")
+    if "plan" not in kinds:
+        out.append(f"final snapshot has no plan block (blocks {kinds})")
+    if kinds.count("finding") < 2:
+        out.append(f"final snapshot has {kinds.count('finding')} findings, expected at least 2")
+    return ("FAIL" if out else "ok"), out
+
+
+def site_main(base: str, csp_file: Path, summary: Path | None, stream: bool = True,
+              health: dict | None = None) -> bool:
     """The --site checks. True when something failed."""
     csp = load_csp(csp_file)
     failed = False
@@ -277,7 +340,30 @@ def site_main(base: str, csp_file: Path, summary: Path | None, stream: bool = Tr
         with summary.open("a", encoding="utf-8") as f:
             f.write(f"AG-UI stream on {base}: {timing or 'no events'}; "
                     f"{'streamed' if not probs else 'FAILED: ' + '; '.join(probs)}\n\n")
+    failed |= investigation_main(base, summary, investigate_switch(health or {}))
     return failed
+
+
+def investigation_main(base: str, summary: Path | None, switch: bool | None) -> bool:
+    """The investigation check (ADR-0035). True when it failed; "off" is not a failure."""
+    if switch is False:
+        verdict, probs, line = "off", ["health reports investigations switched off"], ""
+    else:
+        events: list[dict] = []
+        status, ctype, seen, total = read_agui(base, INVESTIGATE_Q, props={"progress": "1"},
+                                               events=events)
+        verdict, probs = investigation_problems(status, ctype, events, switch)
+        types = [str(e.get("type")) for e in events]
+        line = (f"{types.count('SUBAGENT_STARTED')} sub-agents, "
+                f"{types.count('STATE_SNAPSHOT')} snapshots, {total:.1f} s")
+    print(f"\n[{verdict}] investigation: {INVESTIGATE_Q} {line}")
+    for p in probs:
+        print(f"  {'problem' if verdict == 'FAIL' else 'note'}: {p}")
+    if summary:
+        with summary.open("a", encoding="utf-8") as f:
+            f.write(f"Investigation on {base}: {verdict}{'; ' + line if line else ''}"
+                    f"{'; ' + '; '.join(probs) if probs else ''}\n\n")
+    return verdict == "FAIL"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -300,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     code, h = call(base + "/api/health")
     print(f"health: HTTP {code}, enabled {h.get('enabled')}, model {h.get('model')}, "
           f"today {h.get('today')}, forecast store {h.get('forecast_store')}, "
-          f"knowledge graph {h.get('knowledge_graph')}")
+          f"knowledge graph {h.get('knowledge_graph')}, investigate {h.get('investigate', 'not reported')}")
     failed = code != 200 or not h.get("enabled")
     service = served_by_service(base + "/api/health")
     print(f"served by: {'the agent service image (FastAPI)' if service else 'the zip chat function'}")
@@ -327,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  problem: {p}")
         failed |= bool(bad)
     if args.site:
-        failed |= site_main(base, args.csp_file, args.summary, stream=not args.no_stream)
+        failed |= site_main(base, args.csp_file, args.summary, stream=not args.no_stream, health=h)
     print(f"\n{'FAILED' if failed else 'all checks passed'}; model cost of these answers ${total:.6f}")
     return 1 if failed else 0
 
