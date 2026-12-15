@@ -68,6 +68,8 @@ class Run:
     retried: set[str] = field(default_factory=set)
     notes: list[str] = field(default_factory=list)     # plan and follow-up notes (record)
     record: dict[str, Any] = field(default_factory=dict)
+    measured: dict[Any, str] = field(default_factory=dict)   # what ran -> the task that ran it
+    _measured_lock: Any = field(default_factory=threading.Lock, repr=False)
 
     @property
     def caps(self) -> Any:
@@ -76,6 +78,13 @@ class Run:
     def new_id(self) -> str:
         self.next_id += 1
         return f"t{self.next_id}"
+
+    def claim(self, key: Any, task_id: str) -> bool:
+        """Nothing measured twice: True when ``key`` (a cut: dimension and inside which member;
+        the scope's filters are the run's) is new, or was claimed by this same task (a retry)."""
+        with self._measured_lock:
+            owner = self.measured.setdefault(key, task_id)
+            return owner == task_id
 
     def material_gaps(self) -> list[Gap]:
         return [g for g in self.gaps if g.share >= self.pb.rules.data_gap.material_share]

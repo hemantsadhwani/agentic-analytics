@@ -8,3 +8,4 @@
 - 2026-12-15: every answer opens with a code-written headline (metric, both values, change, percent; plain period names); the writer is told not to repeat it.
 - 2026-12-15: one basis for a drill-down share: a part inside a mover is a share of that mover's change, named ("of Reseller's fall"); no whole-change share is offered for it; the checker rejects a whole-change share in a sentence about inside a mover.
 - 2026-12-15: a model sentence that only repeats the code headline (no other number, no part named) is dropped by code; all dropped -> code lines, answer_mode "code".
+- 2026-12-15: nothing measured twice (cuts and relationships questions; a repeat is skipped, a task with nothing new is marked skipped); the follow-up repairs a round-2 ask that repeats a round-1 ask word for word.

@@ -83,6 +83,10 @@ It does **not** answer, and says so with options instead:
   and write words that code checks.
 - The answer never states a cause. It may say "accounts for", "at the same time",
   "coincided with". The cause words are in `rules.yaml`; the checker reads them from there.
+- Nothing is measured twice: a cut (dimension, inside which member) that already ran is not run
+  again; the next valid pick is used, and a round-2 sales task with nothing new is marked
+  skipped ("Already measured in round 1."). The same for a relationships question. Document
+  searches may overlap. A round-2 ask that repeats a round-1 ask word for word is repaired.
 - A part found by splitting inside a mover is stated as a share of THAT mover's change, and
   the line names the base ("79.5% of Reseller's fall"); the share of the whole change is not
   offered for it. A sentence about inside a mover carries only shares of that mover's change

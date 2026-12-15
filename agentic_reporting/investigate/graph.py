@@ -98,9 +98,9 @@ def run_one(run: Run, task: Task) -> Result:
                 res.ms = ms
             for f in res.found:
                 checker.check_finding(f, run)
-            run.board.finish(task, "done" if res.status == "done" else "failed", res.ms,
-                             res.note, res.found)
-            if res.status != "done":
+            status = res.status if res.status in ("done", "skipped") else "failed"
+            run.board.finish(task, status, res.ms, res.note, res.found)
+            if status == "failed":
                 raise _TaskFailed(res.note)
     except _TaskFailed:
         pass

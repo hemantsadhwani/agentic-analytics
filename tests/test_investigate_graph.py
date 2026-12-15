@@ -525,3 +525,59 @@ def test_the_split_runs_once_inside_the_models_own_drill_into_the_same_mover() -
     assert sales2[0].steps == ["by promotion type, inside Reseller",
                                "by product category, inside Reseller"]
     assert sales2[0].note == "the playbook rule added the split by promotion type"
+
+
+def _june(second: str) -> RoleFake:
+    """June: round 1 splits by product category and drills Components by subcategory; round 2
+    asks to split Components again, picking ``second``."""
+    return RoleFake(Plan=[plan(*STANDARD_TASKS)],
+                    CutPicks=[cuts("product_category"), cuts(*second.split(","))],
+                    DrillPicks=[drills(("product category: Components", "product_subcategory"))],
+                    FollowUp=[follow(("sales", "Components", "Split Components further"))],
+                    Summary=[summary("Components accounts for 35.0% of the fall.")])
+
+
+def test_a_repeated_measurement_is_skipped_not_run_again() -> None:
+    a = ask(JUNE, investigator(_june("product_subcategory"),
+                               docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    w = WireInvestigation.model_validate(a.investigation)
+    t2 = next(t for t in w.tasks if t.round == 2 and t.agent == "sales")
+    assert (t2.status, t2.note, t2.steps) == ("skipped", "Already measured in round 1.", [])
+    assert not [f for f in w.findings if f.task_id == t2.id]
+    inside = [f.title for f in w.findings if "inside Components" in f.title]
+    assert inside == ["Total units sold by product subcategory, inside Components"]   # once
+
+
+def test_a_drill_one_level_deeper_still_runs() -> None:
+    a = ask(JUNE, investigator(_june("product_subcategory,product_model"),
+                               docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    w = WireInvestigation.model_validate(a.investigation)
+    t2 = next(t for t in w.tasks if t.round == 2 and t.agent == "sales")
+    assert t2.status == "done" and t2.steps == ["by product model, inside Components"]
+
+
+def test_a_round2_ask_word_for_word_from_round1_is_repaired() -> None:
+    p = _june("product_model")
+    p.fakes["FollowUp"].scripted = [
+        follow(("sales", "Components", "Which channels account for the change?")),
+        follow(("sales", "Components", "Split Components further"))]
+    ask(JUNE, investigator(p, docs=documents(RoleFake(RagAnswer=[rag(), rag()]))))
+    repair = p.calls("FollowUp")[1]["messages"][0]["content"]
+    assert "repeats a first-round task word for word" in repair
+
+
+def test_the_same_relationships_question_is_not_asked_twice(monkeypatch) -> None:
+    from investigate_helpers import make_run
+
+    from agentic_reporting import graph_chat
+    from agentic_reporting.investigate.tasks import Task
+    asked: list[str] = []
+    monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
+    run = make_run(Q1, RoleFake())
+    run.graph = object()
+    tasks = [Task(id=f"t{i}", agent="relationships", ask="What belongs to Bikes?", round=2,
+                  mover="Bikes", mover_cut="product_category") for i in (1, 2)]
+    first, second = (agents.execute(run, t) for t in tasks)
+    assert first.status == "done" and len(asked) == 1
+    assert (second.status, second.note, second.found) == (
+        "skipped", "Already answered in this investigation.", [])

@@ -472,10 +472,15 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
                       "Return the follow-up as JSON only."])
     by_name = {m.label: m for m in top}
 
+    round1 = {" ".join(t.ask.lower().split()) for t in run.board.tasks.values() if t.round == 1}
+
     def validate(p: Any) -> tuple[list[Task], list[str]]:
         problems, out, seen = [], [], set()
         for x in p.tasks:
             problems += ask_problems(x.ask, run, set(names))
+            if " ".join(x.ask.lower().split()) in round1:
+                problems.append(f"the ask {x.ask[:60]!r} repeats a first-round task word for "
+                                "word: ask for something the first round did not measure")
             if (x.agent, x.mover) in seen:
                 problems.append(f"{x.agent} on {x.mover} is listed twice")
                 continue

@@ -217,6 +217,12 @@ def pick_drills(run: Run, task: Task, found: list[Found]) -> tuple[list[tuple[Wi
     return (drills or []), (source if drills is not None else "none (model failed)")
 
 
+def cut_key(name: str, within: Within | None) -> tuple[str, str, str | None, str | None]:
+    """A cut's identity in one run: the dimension and inside which member (the scope's filters
+    are the run's own, the same for every task)."""
+    return ("cut", name, within.dimension if within else None, within.member if within else None)
+
+
 def sales(run: Run, task: Task) -> Result:
     a, b = run.periods.a, run.periods.b
     try:
@@ -239,11 +245,16 @@ def sales(run: Run, task: Task) -> Result:
                                                   "this scope")
     else:
         picks, source = pick_cuts(run, task, options)
-    chosen = list(dict.fromkeys([*named, *picks]))[:run.caps.cuts_per_task]
     if source == "standard":
         run.board.step(task, "standard cuts (the model's picks failed)")
     found: list[Found] = []
-    for name in chosen:
+    repeats = 0
+    for name in dict.fromkeys([*named, *picks]):     # a pick already measured: the next one
+        if len(found) >= run.caps.cuts_per_task:
+            break
+        if not run.claim(cut_key(name, task.within), task.id):
+            repeats += 1
+            continue
         run.board.step(task, f"by {by_name(name).label}"
                        + (f", inside {task.within.member}" if task.within else ""))
         with progress.stage("run_cut"), progress.reporting(None):    # SQL compiled by code
@@ -252,11 +263,18 @@ def sales(run: Run, task: Task) -> Result:
     if task.within is None and run.caps.drills_per_task:
         drills, _ = pick_drills(run, task, found)
         for w, name in drills:
+            if not run.claim(cut_key(name, w), task.id):
+                repeats += 1
+                continue
             run.board.step(task, f"by {by_name(name).label}, inside {w.member}")
             with progress.stage("run_cut"), progress.reporting(None):
                 cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=w)
             found.append(cut_finding(run, task, cut))
-    return Result(task.id, "done", found=found, record={"cuts": [
+    if not found and repeats:
+        return Result(task.id, "skipped", note="Already measured in round 1."
+                      if task.round > 1 else "Already measured by another task.",
+                      record={"repeats": repeats})
+    return Result(task.id, "done", found=found, record={"repeats": repeats, "cuts": [
         {"dimension": f.cut.dimension, "within": f.cut.within.model_dump() if f.cut.within
          else None, "status": f.cut.status, "members": len(f.cut.members),
          "sql": [f.cut.sql_a, f.cut.sql_b]} for f in found if f.cut]})
@@ -505,6 +523,8 @@ def relationships(run: Run, task: Task) -> Result:
     if not task.mover or task.mover_cut not in RELATIONS:
         return Result(task.id, "failed", note="no name to look up in the knowledge graph")
     q = RELATIONS[task.mover_cut].format(m=task.mover)
+    if not run.claim(("relationships", q), task.id):
+        return Result(task.id, "skipped", note="Already answered in this investigation.")
     run.board.step(task, q)
     _, idx = knowledge(run.db)
     ans = graph_answer(q, idx, run.graph, run.db)
