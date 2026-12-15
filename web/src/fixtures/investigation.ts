@@ -141,7 +141,7 @@ export function working(p: Plan, found: Finding[]): AnswerState {
 }
 
 const SUMMARY =
-  "Data gap: reseller data ends on 2013-11-29, so December 2013 has no reseller data for 31 of its 31 days; the periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while Internet moved the other way.";
+  "Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing). The periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while Internet moved the other way.";
 
 function workingBlock(found: Finding[], check: { ok: boolean; used: boolean }): Block {
   return {

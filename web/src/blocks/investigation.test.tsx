@@ -16,7 +16,7 @@ describe("investigation blocks", () => {
     const { container } = render(<BlockList blocks={investigationAnswer.blocks} />);
     const order = [...container.querySelectorAll(":scope > div > [data-block]")].map((n) => n.getAttribute("data-block"));
     expect(order).toEqual(["summary", "data_notes", "plan", "finding", "finding", "finding", "finding", "working"]);
-    expect(screen.getByText(/^Data gap: reseller data ends on 2013-11-29/)).toBeInTheDocument();
+    expect(screen.getByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
     expect(screen.getByText("Every number in this answer was checked against the data.")).toBeInTheDocument();
     const note = screen.getByRole("note", { name: "Data note" });
     expect(within(note).getByText(/^December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe("an old cached page (before this release) still draws the answer", () =
     const state: AnswerState = JSON.parse(JSON.stringify(investigationAnswer));
     expect(isAnswerState(state)).toBe(true);
     render(<OldBlockList blocks={state.blocks} />);
-    expect(screen.getByText(/^Data gap: reseller data ends on 2013-11-29/)).toBeInTheDocument();
+    expect(screen.getByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
     // the new blocks are skipped quietly, one line each, never a crash
     expect(screen.getAllByText(/needs a newer version of this page/)).toHaveLength(6);
     // the data notes still reach an old page through the working's assumptions

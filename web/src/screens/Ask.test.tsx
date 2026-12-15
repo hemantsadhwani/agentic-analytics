@@ -104,7 +104,7 @@ describe("Ask", () => {
     await user.click(chips[0]!);
     expect(screen.getByLabelText("Your question")).toHaveValue("Why did total sales fall in December 2013?");
     await screen.findByRole("region", { name: "The plan" });
-    await screen.findByText(/^Data gap: reseller data ends on 2013-11-29/);
+    await screen.findByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/);
     const sent = f.calls.find((c) => c.url === "/api/agui")!.body as { forwardedProps: unknown; messages: { content: string }[] };
     expect(sent.forwardedProps).toEqual({ progress: "1" });
     expect(sent.messages[0]!.content).toBe("Why did total sales fall in December 2013?");

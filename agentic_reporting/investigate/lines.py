@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -52,33 +53,37 @@ def _unit(p: Period) -> str:
             else "period" if " to " in n else "month")
 
 
-def gap_notes(gaps: list[Any], periods: Any, material_share: float) -> list[str]:
-    """The data notes the page shows: one plain line per real gap (``run.Gap``), the material
-    ones first, written by code from the gap's own values; no line repeated.
+def gap_line(g: Any, periods: Any, material_share: float,
+             num: Callable[[str, float], str] | None = None) -> str:
+    """One gap (``run.Gap``) in plain words, from its own values; ``num(key, value)`` writes
+    each number (the writer passes ``Lines.value`` so the number check knows them).
 
         December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31
         days missing).
         November 2013 is missing its last day of reseller data (1 of 30 days); the comparison
         keeps the full month."""
-    major, minor = [], []
-    for g in gaps:
-        p = periods.a if g.period == "a" else periods.b
-        src = f"{g.source.lower()} data" if g.source else "data"
-        edge = (f"{src} ends on {day(g.last)}" if g.last
-                else f"{src} starts on {day(g.first)}" if g.first else "")
-        n, of = g.missing_days, g.period_days
-        if g.share >= material_share:
-            if n >= of:
-                text = f"{nice(p)} has no {src}" + (f": {edge}" if edge else "")
-            else:
-                text = f"{nice(p)} is missing {n} of its {of} days of {src}" + (
-                    f": {edge}" if edge else "")
-            major.append(f"{text} ({n} of {of} days missing).")
-        else:
-            which = "last" if g.last else "first"
-            days = "day" if n == 1 else f"{n} days"
-            minor.append(f"{nice(p)} is missing its {which} {days} of {src} ({n} of {of} days); "
-                         f"the comparison keeps the full {_unit(p)}.")
+    w = num or (lambda _k, v: f"{v:,.0f}")
+    p = periods.a if g.period == "a" else periods.b
+    src = f"{g.source.lower()} data" if g.source else "data"
+    edge = (f"{src} ends on {day(g.last)}" if g.last
+            else f"{src} starts on {day(g.first)}" if g.first else "")
+    n, of = g.missing_days, g.period_days
+    if g.share >= material_share:
+        head = (f"{nice(p)} has no {src}" if n >= of else
+                f"{nice(p)} is missing {w('missing', n)} of its {w('days', of)} days of {src}")
+        return (head + (f": {edge}" if edge else "")
+                + f" ({w('missing', n)} of {w('days', of)} days missing).")
+    which = "last" if g.last else "first"
+    days = "day" if n == 1 else f"{w('missing', n)} days"
+    return (f"{nice(p)} is missing its {which} {days} of {src} ({w('missing', n)} of "
+            f"{w('days', of)} days); the comparison keeps the full {_unit(p)}.")
+
+
+def gap_notes(gaps: list[Any], periods: Any, material_share: float) -> list[str]:
+    """The data notes the page shows: one plain line per real gap (``gap_line``), the material
+    ones first; no line repeated."""
+    major = [gap_line(g, periods, material_share) for g in gaps if g.share >= material_share]
+    minor = [gap_line(g, periods, material_share) for g in gaps if g.share < material_share]
     return list(dict.fromkeys([*major, *minor]))
 
 

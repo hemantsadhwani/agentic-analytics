@@ -30,7 +30,13 @@ from pydantic import BaseModel, Field
 from agentic_reporting import progress
 from agentic_reporting.investigate.checker import check_text, summary_of
 from agentic_reporting.investigate.limits import CapReached, bounded
-from agentic_reporting.investigate.lines import Lines, direction, nice, plain_label
+from agentic_reporting.investigate.lines import (
+    Lines,
+    direction,
+    gap_line,
+    nice,
+    plain_label,
+)
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
 
@@ -58,18 +64,14 @@ def _gap_lines(run: Run, ln: Lines) -> tuple[list[str], list[str]]:
     """(lead lines for material gaps, note lines for minor gaps)."""
     lead, minor = [], []
     pp = run.periods
+    material = run.pb.rules.data_gap.material_share
     for i, g in enumerate(run.gaps):
-        period = nice(pp.a if g.period == "a" else pp.b)
-        where = (f"ends on {g.last}" if g.last else f"starts on {g.first}")
-        missing = ln.value(f"gap{i}.missing", g.missing_days)
-        days = ln.value(f"gap{i}.days", g.period_days)
-        src = f"{g.source.lower()} data" if g.source else "the data"
-        if g.share >= run.pb.rules.data_gap.material_share:
-            lead.append(f"Data gap: {src} {where}, so {period} has no {src} for {missing} of "
-                        f"its {days} days; the periods are not like for like.")
+        # the same plain words as the data notes (lines.gap_line); numbers through ``ln``
+        text = gap_line(g, pp, material, lambda k, v, i=i: ln.value(f"gap{i}.{k}", v))
+        if g.share >= material:
+            lead.append(f"Data gap: {text} The periods are not like for like.")
         else:
-            minor.append(f"Note: {src} {where}, so {period} lacks {missing} of its {days} days "
-                         f"of {src}; the comparison is kept as it is.")
+            minor.append(f"Note: {text}")
     if lead:
         c = run.like
         if c is not None and c.status == "ok" and run.completeness.complete_filter is not None:

@@ -18,9 +18,10 @@ from agentic_reporting.investigate.wire import (
 )
 
 Q_DEC = "Why did total sales fall in December 2013?"
-SUMMARY = ("Data gap: reseller data ends on 2013-11-29, so December 2013 has no reseller data; "
-           "the periods are not like for like. Like for like (Internet only): 1,780,920 in "
-           "November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%).")
+SUMMARY = ("Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 "
+           "(31 of 31 days missing). The periods are not like for like. Like for like (Internet "
+           "only): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 "
+           "(+5.2%).")
 DATA_NOTES = [
     "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
     "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "

@@ -54,8 +54,10 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
     inv = investigator(dec_planner(), docs=documents(docs_p), store=store)
     a = ask(DEC, inv)
     assert (a.status, a.route, a.answer_mode) == ("answered", "investigate", "model")
-    assert a.text.startswith("Data gap: reseller data ends on 2013-11-29, so December 2013 has "
-                             "no reseller data for 31 of its 31 days")
+    assert a.text.startswith("Data gap: December 2013 has no reseller data: reseller data ends "
+                             "on 29 November 2013 (31 of 31 days missing). The periods are not "
+                             "like for like. Like for like (Internet only")
+    assert "2013-11-29" not in a.text and a.check["ok"] is True       # plain dates, checked
     assert "Like for like (Internet only" in a.text and "+93,440 (+5.2%)" in a.text
     assert a.text.endswith(GOOD_DEC)
     assert a.check["ok"] is True
