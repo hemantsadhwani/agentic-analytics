@@ -17,6 +17,9 @@ Two jobs:
 2. **The final text** (``check_text``): ``check.check_section`` with the facts of the lines
    the text was written from, plus the cause-word rule (``cause_problems``, modelled on
    ``forecast_chat.hedge_problems``): the words come from the playbook's ``rules.yaml``.
+   A forecast band's level ("the 80% band") is a level, not a change, even after "fell"
+   (``band_level_problems``): it must equal the level the forecast lines state (fact
+   ``fc.level``, from the forecasting config); then the number check does not read it again.
 """
 
 from __future__ import annotations
@@ -310,16 +313,38 @@ def drop_headline_repeats(text: str, ln: Any, years: list[int], names: list[str]
     return " ".join(kept), dropped
 
 
+BAND_RE = re.compile(r"(?i)\b(?P<num>\d+(?:\.\d+)?)\s?%(?=\s+(?:forecast\s+|prediction\s+)?"
+                     r"(?:band|range|interval)\b)")
+
+
+def band_level_problems(text: str, facts: dict[str, float]) -> tuple[str, list[str]]:
+    """``(text with each matching band level masked, problems)``. "the 80% band" is the
+    forecast band's coverage, a level: the number check would read "fell outside the 80%
+    band" as a fall of 80%. A level equal to a ``fc.level`` fact is masked (it was checked
+    here); any other level stays in the text (the number check rejects it) and is named."""
+    levels = {float(v) for k, v in facts.items() if k.split("~")[0] == "fc.level"}
+    out, problems = list(text), []
+    for m in BAND_RE.finditer(text):
+        if float(m.group("num")) in levels:
+            out[m.start("num"):m.end()] = " " * (m.end() - m.start("num"))
+        else:
+            want = ", ".join(f"{v:g}%" for v in sorted(levels)) or "no band level"
+            problems.append(f"band level not in the lines: {m.group(0)} (the lines say {want})")
+    return "".join(out), problems
+
+
 def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
                run: Run, *, max_sentences: int | None = None, lines: Any = None
                ) -> tuple[CheckResult, list[str]]:
     """The number check (facts of the lines) plus the cause words and the length; with
-    ``lines`` (the writer's ``Lines``), the attribution check too."""
-    chk = check_section(text, facts, years, None, None, names=names)
-    problems = [f"number not in the lines: {t}" for t in chk.unsupported]
+    ``lines`` (the writer's ``Lines``), the attribution check too. A band level the lines
+    state is checked by ``band_level_problems`` and masked from the number check."""
+    masked, band = band_level_problems(text, facts)
+    chk = check_section(masked, facts, years, None, None, names=names)
+    problems = [f"number not in the lines: {t}" for t in chk.unsupported] + band
     problems += cause_problems(text, run.pb.rules.cause_words)
     if lines is not None:
-        problems += attribution_problems(text, lines, years, names)
+        problems += attribution_problems(masked, lines, years, names)
     if not run.scope.additive:
         problems += ratio_problems(text)
     if max_sentences is not None and sentences(text) > max_sentences:

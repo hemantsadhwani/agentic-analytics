@@ -247,4 +247,8 @@ def test_end_to_end_a_summary_that_only_repeats_the_headline_gives_the_code_line
     docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
     a = ask(DEC, investigator(p, docs=documents(docs_p)))
     assert a.answer_mode == "code" and "Total sales fell by 3,322,795." not in a.text
-    assert a.text.endswith("Internet +93,440 (moved the other way).")
+    # the code-written answer: lead, headline, then one line per kind of evidence
+    assert a.text.startswith("Data gap: December 2013 has no reseller data")
+    assert ("Internet +93,440 (moved the other way). At the same time, the data note "
+            "\"Reseller data ends on 29 November 2013\" was recorded.") in a.text
+    assert a.text.endswith("was recorded.")

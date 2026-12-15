@@ -134,6 +134,8 @@ class Lines:
     bases: dict[str, str] = field(default_factory=dict)  # share fact -> "whole" | the mover it is of
     insides: set[str] = field(default_factory=set)       # the movers split inside themselves
     against: set[str] = field(default_factory=set)       # ... of which moved the other way
+    kinds: dict[str, str] = field(default_factory=dict)  # evidence kind -> its line, for the
+    #                                                      code-written answer (writer.fallback)
 
     def _key(self, key: str) -> str:
         k, n = key, 1
@@ -174,6 +176,17 @@ class Lines:
         self._fact(key, float(round(v, 1)), owner, base)
         sign = ("+" if v > 0 else "-" if v < 0 else "") if signed else ""
         return f"{sign}{abs(v):.1f}%"
+
+    def units(self, key: str, v: float) -> str:
+        """A count in whole units ("9,662"; a forecast, a number of documents), kept as a
+        fact; never in the metric's unit (a percent metric would print "%")."""
+        self._fact(key, float(v), None)
+        return f"{v:,.0f}"
+
+    def level(self, key: str, v: float) -> str:
+        """A band's coverage level as people write it ("80%"), kept as a fact."""
+        self._fact(key, float(v), None)
+        return f"{v:g}%"
 
     def add(self, text: str) -> None:
         self.lines.append(text)

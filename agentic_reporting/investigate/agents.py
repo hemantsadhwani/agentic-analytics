@@ -296,13 +296,15 @@ def forecast(run: Run, task: Task) -> Result:
     ln = Lines(run.scope.model_copy(update={"unit": "units", "aggregation": "sum"}))
     lines: list[str] = []
     what = f"{'total' if ev.series == 'total' else ev.series} units"
+    level = f"{ev.level}% band" if ev.level else "band"     # the config's level, not typed here
     for r in ev.rows:
         if ev.status in ("inside", "outside") and r.actual is not None:
             band = (f" (band {ln.value('p10', r.p10)} to {ln.value('p90', r.p90)})"
                     if r.p10 is not None and r.p90 is not None else "")
+            verdict = (r.inside if r.inside is not None else ev.status == "inside")
             lines.append(f"Forecast for {what} in {r.period} (p50): {ln.value('p50', r.p50)}"
                          f"{band}; actual {ln.value('actual', r.actual)}: "
-                         f"{'inside' if ev.status == 'inside' else 'outside'} the 80% band.")
+                         f"{'inside' if verdict else 'outside'} the {level}.")
     if ev.status == "not_comparable":
         who = stops(run.gaps, run.periods) or "a source's data stops inside the period"
         lines.append(f"The forecast for {what} cannot be compared with the actual: "

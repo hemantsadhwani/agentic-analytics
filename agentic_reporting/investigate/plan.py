@@ -125,12 +125,16 @@ class ForecastRow(_Model):
     p50: float | None = None
     p90: float | None = None
     actual: float | None = None
+    inside: bool | None = None      # this month's actual inside the band (None: not compared)
 
 
 class ForecastEvidence(_Model):
-    """What the forecast expected for period B, and whether the actual fell in its band."""
+    """What the forecast expected for period B, and whether the actual fell in its band.
+    ``level``: the band's coverage in percent (80 for p10 to p90), read from the forecasting
+    config (``forecast_evidence.band_level``), never typed into a line or a prompt."""
     status: EvidenceStatus
     series: str | None = None       # "total", "Bikes", "Bikes|Northwest"
+    level: int | None = None
     rows: list[ForecastRow] = Field(default_factory=list)
     tool: str | None = None
     arguments: dict[str, Any] = Field(default_factory=dict)

@@ -8,7 +8,8 @@
    store holds). Anything else (a territory group, a subcategory, one channel's metric, a
    region with no category) has no record, said in a plain note.
 2. **Backtest.** If the months of period B are in the store's one-month-ahead backtest,
-   ``forecast_vs_actual`` says whether each actual fell inside the 80% band (p10 to p90).
+   ``forecast_vs_actual`` says whether each actual fell inside the band (p10 to p90: an 80%
+   band, ``band_level`` reads it from ``forecasting.config``).
 3. **Forecast.** Else, if they are in the forecast horizon, ``get_forecast`` gives the band and
    the actual units come from the warehouse (``cuts.value`` on ``total_units``). If a source's
    data stops inside the period (``completeness``), the actual is not comparable.
@@ -98,6 +99,14 @@ def _call(name: str, args: dict[str, Any], forecasts: Any) -> dict[str, Any]:
     return call_tool(name, args, store=str(store) if store else None, transport=transport)
 
 
+def band_level() -> int:
+    """The band's coverage in percent, from the quantiles the forecasting config defines
+    (``LOWER_Q`` 0.10 and ``UPPER_Q`` 0.90: 80). Every line that names the band's level says
+    this number, so the number check knows it."""
+    from forecasting import config
+    return round(100 * (config.UPPER_Q - config.LOWER_Q))
+
+
 def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
@@ -139,11 +148,12 @@ def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forec
         return ForecastEvidence(status="not_comparable", series=sid, note=units_note + (
             f"{period_b.label} is not whole calendar months; forecasts are monthly."))
 
+    level = band_level()
     args = {**series, "from_period": months[0], "to_period": months[-1]}
     res = _call("forecast_vs_actual", args, forecasts)
     if res["status"] in ("unknown_series", "too_short"):
         return ForecastEvidence(status="no_record", series=sid, tool="forecast_vs_actual",
-                                arguments=args, note=units_note + (
+                                arguments=args, level=level, note=units_note + (
                                     f"The forecast store answered {res['status']} for {sid}."))
     rows = [dict(zip(res["columns"], r, strict=True)) for r in res["rows"]]
     rows = [r for r in rows if r["series_id"] == sid]
@@ -152,10 +162,11 @@ def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forec
         out = [r["period"] for r in rows if r["inside_interval"] != "yes"]
         return ForecastEvidence(
             status="inside" if inside else "outside", series=sid, tool="forecast_vs_actual",
-            arguments=args,
+            arguments=args, level=level,
             rows=[ForecastRow(period=r["period"], p50=_num(r["forecast_p50"]),
-                              actual=_num(r["actual"])) for r in rows],
-            note=units_note + "One-month-ahead backtest forecast; the band is the 80% "
+                              actual=_num(r["actual"]), inside=r["inside_interval"] == "yes")
+                  for r in rows],
+            note=units_note + f"One-month-ahead backtest forecast; the band is the {level}% "
                  "interval (p10 to p90). The tool returns the p50 and whether the actual fell "
                  "inside the band, not the band's ends. "
                  + ("Every month was inside." if inside else
@@ -167,13 +178,13 @@ def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forec
     frows = sorted((r for r in frows if r["series_id"] == sid and r["period"] in months),
                    key=lambda r: r["period"])
     if fres["status"] != "ok" or [r["period"] for r in frows] != months:
-        return ForecastEvidence(status="no_record", series=sid, note=units_note + (
+        return ForecastEvidence(status="no_record", series=sid, level=level, note=units_note + (
             f"The store has no backtest record and no forecast for {', '.join(months)}."))
     band = [ForecastRow(period=r["period"], p10=_num(r["p10"]), p50=_num(r["p50"]),
                         p90=_num(r["p90"])) for r in frows]
     if completeness is not None and completeness.incomplete:
         return ForecastEvidence(status="not_comparable", series=sid, rows=band,
-                                tool="get_forecast", arguments=fargs,
+                                tool="get_forecast", arguments=fargs, level=level,
                                 note=not_comparable_note(s, gaps))
     from agentic_reporting.investigate.cuts import value
     from agentic_reporting.investigate.dims import scope
@@ -181,12 +192,14 @@ def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forec
     out_rows, outside = [], []
     for r in band:
         actual = value(units, _month(r.period), db, metrics_path=metrics_path)
-        out_rows.append(r.model_copy(update={"actual": actual}))
-        if actual is None or r.p10 is None or r.p90 is None or not r.p10 <= actual <= r.p90:
+        ok = (actual is not None and r.p10 is not None and r.p90 is not None
+              and r.p10 <= actual <= r.p90)
+        out_rows.append(r.model_copy(update={"actual": actual, "inside": ok}))
+        if not ok:
             outside.append(r.period)
     return ForecastEvidence(
         status="outside" if outside else "inside", series=sid, rows=out_rows,
-        tool="get_forecast", arguments=fargs,
-        note=units_note + "Forecast band p10 to p90 from the store; actual units from the "
+        tool="get_forecast", arguments=fargs, level=level,
+        note=units_note + f"Forecast band p10 to p90 ({level}%) from the store; actual units from the "
              "warehouse. " + (f"Outside the band: {', '.join(outside)}." if outside
                               else "Every month was inside."))

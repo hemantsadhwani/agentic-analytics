@@ -16,11 +16,17 @@
    (``answer_mode="code"``).
 3. **The completeness verdict and the headline are always code's**: the text is the data-gap
    lines (if any), then the code's headline (metric, both values, change, percent), then the
-   model's summary (or the code's first "By" line), whatever the model wrote.
+   model's summary, whatever the model wrote.
+4. **The code-written answer** (no summary passed, or every model sentence only repeated the
+   headline) carries one line per kind of evidence, in this order (``fallback``): the first
+   "By" line (the planner's first cut, the biggest movers), the forecast verdict when it is
+   comparable, and what the documents agent cited ("At the same time, 2 promotions ran
+   (...)"). Each is code's own line, so the model's sentence cap does not apply to them.
 """
 
 from __future__ import annotations
 
+import calendar
 import json
 import re
 from dataclasses import dataclass, field
@@ -39,11 +45,13 @@ from agentic_reporting.investigate.lines import (
     Lines,
     direction,
     gap_line,
+    nice,
     plain_label,
     plain_period,
     possessive,
     stops,
 )
+from agentic_reporting.investigate.plan import Period
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
 
@@ -178,19 +186,48 @@ def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     return f"Inside {c.within.member} by promotion type: " + ", ".join(parts) + "."
 
 
+def _month(ym: str) -> str:
+    """"2013-06" -> "June 2013"."""
+    return nice(Period(label=ym, start=f"{ym}-01", grain="month",
+                       end=f"{ym}-{calendar.monthrange(int(ym[:4]), int(ym[5:7]))[1]:02d}"))
+
+
 def forecast_line(f: Found, ln: Lines, where: str = "") -> str | None:
-    """``where``: which source stops, and where (``lines.stops``), for "not comparable"."""
+    """The forecast verdict in one plain sentence; the band's level ("80%") and every number
+    are facts ("Forecast check: the actual 9,662 total units in June 2013 was outside the 80%
+    band the forecast expected (p50 15,029)."; the band's ends too when the tool returned them).
+    ``where``: which source stops, and where (``lines.stops``), for "not comparable"."""
     ev = f.evidence
     if ev is None:
         return None
+    what = f"{'total' if ev.series == 'total' else ev.series} units"
     if ev.status in ("inside", "outside"):
-        bits = [f"{r.period}: forecast {ln.value('fc.p50', r.p50)} (p50), actual "
-                f"{ln.value('fc.actual', r.actual)}" for r in ev.rows if r.actual is not None]
-        return (f"Forecast check ({ev.series} units): " + "; ".join(bits)
-                + f", {ev.status} the 80% band the forecast expected.")
+        rows = [r for r in ev.rows if r.actual is not None]
+        if not rows:
+            return None
+        band = f"the {ln.level('fc.level', ev.level)} band" if ev.level else "the band"
+
+        def expected(r: Any) -> str:
+            ends = (f"{ln.units('fc.p10', r.p10)} to {ln.units('fc.p90', r.p90)}, "
+                    if r.p10 is not None and r.p90 is not None else "")
+            return ends + (f"p50 {ln.units('fc.p50', r.p50)}" if r.p50 is not None else "")
+
+        if len(rows) == 1:
+            r = rows[0]
+            return (f"Forecast check: the actual {ln.units('fc.actual', r.actual)} {what} in "
+                    f"{_month(r.period)} was {ev.status} {band} the forecast expected"
+                    + (f" ({x})." if (x := expected(r)) else "."))
+        bits = []
+        for r in rows:
+            inside = r.inside if r.inside is not None else ev.status == "inside"
+            bits.append(f"{_month(r.period)} {ln.units('fc.actual', r.actual)} ("
+                        + ", ".join(x for x in (expected(r), "inside" if inside else "outside")
+                                    if x) + ")")
+        return (f"Forecast check: the actual {what} was {ev.status} {band} the forecast "
+                "expected: " + "; ".join(bits) + ".")
     if ev.status == "not_comparable":
         why = where or "a source's data stops inside the period"
-        return (f"Forecast check ({ev.series} units): the actual cannot be compared with the "
+        return (f"Forecast check ({what}): the actual cannot be compared with the "
                 f"forecast, as {why}.")
     return None
 
@@ -215,11 +252,31 @@ def documents_line(run: Run, found: list[Found], ln: Lines, movers: list[str]) -
     n_promo = sum(1 for r, _ in unique if r < 2)
     n_note = len(unique) - n_promo
     counts = ", ".join(x for x in (
-        f"{ln.value('docs.promotions', n_promo)} promotion{'s' if n_promo != 1 else ''}"
+        f"{ln.units('docs.promotions', n_promo)} promotion{'s' if n_promo != 1 else ''}"
         if n_promo else "",
-        f"{ln.value('docs.notes', n_note)} data note{'s' if n_note != 1 else ''}"
+        f"{ln.units('docs.notes', n_note)} data note{'s' if n_note != 1 else ''}"
         if n_note else "") if x)
+    ln.kinds["documents"] = short_documents_line(unique, ln)
     return f"Recorded at the same time ({counts}): " + "; ".join(shown) + "."
+
+
+def short_documents_line(unique: list[tuple[int, str]], ln: Lines) -> str:
+    """What the documents agent cited, short, for the code-written answer: "At the same
+    time, 2 promotions ran (Touring-3000 Promotion, Touring-1000 Promotion) and the data note
+    "..." was recorded." Names only, no dates; the counts are facts."""
+    promos = [t.split(" (", 1)[0] for r, t in unique if r < 2]
+    notes = [t.removeprefix("the data note ") for r, t in unique if r >= 2]
+    parts = []
+    if promos:
+        n = len(promos)
+        parts.append(f"{ln.units('docs.promotions', n)} promotion{'s' if n != 1 else ''} ran ("
+                     + ", ".join(promos[:DOCS_SHOWN]) + (", ..." if n > DOCS_SHOWN else "") + ")")
+    if len(notes) == 1:
+        parts.append(f"the data note {notes[0]} was recorded")
+    elif notes:
+        parts.append(f"{ln.units('docs.notes', len(notes))} data notes were recorded ("
+                     + "; ".join(notes[:DOCS_SHOWN]) + ")")
+    return "At the same time, " + " and ".join(parts) + "."
 
 
 def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
@@ -240,10 +297,14 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
                  and f.cut.dimension == "promotion_type")
         if (line := (promotion_line if promo else mover_line)(run, f, ln, n)) is not None:
             ln.add(line)
+            if not promo:
+                ln.kinds.setdefault("mover", line)
     for f in found:
         if f.wire.agent == "forecast" and f.wire.checked is not False:
             if (line := forecast_line(f, ln, stops(run.gaps, run.periods))) is not None:
                 ln.add(line)
+                if f.evidence is not None and f.evidence.status in ("inside", "outside"):
+                    ln.kinds.setdefault("forecast", line)
     from agentic_reporting.investigate.planner import movers as top_movers
     names = [m.label for m in top_movers(run, found)]
     docs = [f for f in found if f.wire.agent == "documents" and f.wire.status == "ok"
@@ -261,6 +322,15 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
         ln.add("Did not finish: " + "; ".join(run.board.unfinished) + ".")
     ln.lines = [x for x in ln.lines if x]
     return ln, lead
+
+
+FALLBACK_KINDS = ("mover", "forecast", "documents")
+
+
+def fallback(ln: Lines) -> list[str]:
+    """The code-written answer after the lead and the headline: one line per kind of
+    evidence, in ``FALLBACK_KINDS`` order, each only when the run found it."""
+    return [ln.kinds[k] for k in FALLBACK_KINDS if ln.kinds.get(k)]
 
 
 def _years(run: Run, ln: Lines) -> list[int]:
@@ -340,8 +410,7 @@ def write(run: Run, found: list[Found]) -> Written:
     if summary is not None:
         text, mode = " ".join([*lead, head, summary]), "model"
     else:
-        first = next((x for x in ln.lines if x.startswith("By ")), None)
-        text, mode = " ".join([*lead, head, *([first] if first else [])]), "code"
+        text, mode = " ".join([*lead, head, *fallback(ln)]), "code"
     chk, final_problems = check_text(text, ln.facts, years, names, run, lines=ln)
     return Written(text=text, answer_mode=mode, lines=ln.lines, lead=lead, facts=ln.facts,
                    check=summary_of(chk, final_problems), record=rec)
