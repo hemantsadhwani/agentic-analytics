@@ -10,7 +10,9 @@
    finish. Every number in a line is a fact (``lines.Lines``).
 2. **A model writes a summary** of at most 3 sentences from those lines only. It is checked:
    every number against the lines' facts (``check.check_section``), the cause words, the
-   length. One repair with the problems quoted. Then the answer is the code lines alone
+   length, and the attribution: a part's figure next to that part's name, "moved the other
+   way" only of a part that did (``checker.attribution_problems``). One repair with the
+   problems quoted. Then the answer is the code lines alone
    (``answer_mode="code"``).
 3. **The completeness verdict is always code's**: the data-gap lines lead the text, before
    the summary, whatever the model wrote.
@@ -105,16 +107,21 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
         if m.change is None:
             continue
         ln.name(m.label)
-        p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True)}"
+        who = m.label
+        p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True, owner=who)}"
+        other = False
         if c.within is not None:            # a drill-down: its share of the WHOLE change
             if whole and m.change / whole > 0:
-                p += (f" ({ln.pct(f'{key}.{i}.whole', 100 * m.change / whole, signed=False)} "
+                p += (f" ({ln.pct(f'{key}.{i}.whole', 100 * m.change / whole, signed=False, owner=who)} "
                       f"of the whole {direction(whole)})")
             elif whole:
                 p += " (moved the other way)"
+                other = True
         elif m.share is not None and m.change:
-            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False)} of the "
+            other = m.share <= 0
+            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who)} of the "
                   f"{direction(c.change)})" if m.share > 0 else " (moved the other way)")
+        ln.part(m.label, other)
         parts.append(p)
     if not parts:
         return None
@@ -122,7 +129,7 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
     if c.within is not None:
         ln.name(c.within.member)
         where += (f" inside {c.within.member} (change "
-                  f"{ln.value(f'{key}.within', c.change, signed=True)})")
+                  f"{ln.value(f'{key}.within', c.change, signed=True, owner=c.within.member)})")
     return f"{where}: " + "; ".join(parts) + "."
 
 
@@ -147,6 +154,7 @@ def documents_line(run: Run, found: list[Found], ln: Lines, movers: list[str]) -
     for f in found:
         for r in f.rows:
             ln.name(r["name"])
+            ln.dates_of(r["name"], r["start"], r["end"])
             rank = 0 if any(r["name"].lower().startswith(w) for w in first_words) else 1
             items.append((rank, f"{r['name']} ({r['type']}, for {r['category']}, ran "
                                 f"{r['start']} to {r['end']})"))
@@ -260,12 +268,13 @@ def write(run: Run, found: list[Found]) -> Written:
             text = plain_signs(" ".join(resp.parsed.text.split()))
             with progress.stage("check"):
                 chk, problems = check_text(text, ln.facts, years, names, run,
-                                           max_sentences=caps.summary_sentences)
+                                           max_sentences=caps.summary_sentences, lines=ln)
             rec["attempts"].append({"text": text, "problems": problems})
             if not problems:
                 from agentic_reporting.chat import with_separators
                 fixed = with_separators(text, years, names)
-                if fixed != text and check_text(fixed, ln.facts, years, names, run)[1]:
+                if fixed != text and check_text(fixed, ln.facts, years, names, run,
+                                                lines=ln)[1]:
                     fixed = text
                 summary = fixed
                 break
@@ -276,6 +285,6 @@ def write(run: Run, found: list[Found]) -> Written:
         head = headline(run, Lines(run.scope))
         first = next((x for x in ln.lines if x.startswith("By ")), None)
         text, mode = " ".join([*lead, head, *([first] if first else [])]), "code"
-    chk, final_problems = check_text(text, ln.facts, years, names, run)
+    chk, final_problems = check_text(text, ln.facts, years, names, run, lines=ln)
     return Written(text=text, answer_mode=mode, lines=ln.lines, lead=lead, facts=ln.facts,
                    check=summary_of(chk, final_problems), record=rec)

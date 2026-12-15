@@ -11,5 +11,7 @@ Rules, in order of importance:
    the change; it is not its cause.
 3. A line that starts with "Data note" is shown above your summary: do not repeat it.
 4. A part that "moved the other way" changed against the total; say so in those words.
+   Keep each figure in the same sentence as the name it belongs to in the lines, and say
+   "moved the other way" only right after the name of a part the lines say moved the other way.
 5. Name products, channels, places and promotions exactly as the lines write them. No lists,
    no headings, no markdown.

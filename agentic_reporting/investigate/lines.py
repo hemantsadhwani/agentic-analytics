@@ -7,6 +7,11 @@
 Every number that goes into a line goes through ``Lines``, which keeps its full value as a
 fact. The writer's summary is then checked against exactly the numbers the lines show
 (``check.check_section``), so a summary can round a line's number but never bring its own.
+
+A number that belongs to one named part (a member's value, change or share) is bound to that
+name (``owner=``, kept in ``owners``); a promotion's dates to the promotion (``date_owners``);
+the parts that moved against the whole change are in ``against``. The checker
+(``checker.attribution_problems``) uses them: a figure must sit next to its own name.
 """
 
 from __future__ import annotations
@@ -49,6 +54,10 @@ class Lines:
     lines: list[str] = field(default_factory=list)
     facts: dict[str, float] = field(default_factory=dict)
     names: set[str] = field(default_factory=set)
+    owners: dict[str, set[str]] = field(default_factory=dict)      # fact key -> its names
+    date_owners: dict[str, set[str]] = field(default_factory=dict)  # "2012-12-28" -> promotions
+    members: set[str] = field(default_factory=set)       # the parts the mover lines name
+    against: set[str] = field(default_factory=set)       # ... of which moved the other way
 
     def _key(self, key: str) -> str:
         k, n = key, 1
@@ -57,12 +66,19 @@ class Lines:
             k = f"{key}~{n}"
         return k
 
-    def value(self, key: str, v: float | None, *, signed: bool = False) -> str:
+    def _fact(self, key: str, v: float, owner: str | None) -> None:
+        k = self._key(key)
+        self.facts[k] = v
+        if owner:
+            self.owners[k] = {owner}
+
+    def value(self, key: str, v: float | None, *, signed: bool = False,
+              owner: str | None = None) -> str:
         """A value in the metric's unit: whole numbers from 100 up, else two decimals; a
-        percent metric in percentage points."""
+        percent metric in percentage points. ``owner``: the name the number belongs to."""
         if v is None:
             return "no data"
-        self.facts[self._key(key)] = float(v)
+        self._fact(key, float(v), owner)
         if not self.scope.additive:
             text = f"{abs(v):,.1f}"
             sign = ("+" if v > 0 else "-" if v < 0 else "") if signed else ("-" if v < 0 else "")
@@ -71,11 +87,12 @@ class Lines:
         sign = ("+" if v > 0 else "-" if v < 0 else "") if signed else ("-" if v < 0 else "")
         return sign + text
 
-    def pct(self, key: str, v: float | None, *, signed: bool = True) -> str:
+    def pct(self, key: str, v: float | None, *, signed: bool = True,
+            owner: str | None = None) -> str:
         """A percent already in percent units (63.9 means 63.9%)."""
         if v is None:
             return ""
-        self.facts[self._key(key)] = float(round(v, 1))
+        self._fact(key, float(round(v, 1)), owner)
         sign = ("+" if v > 0 else "-" if v < 0 else "") if signed else ""
         return f"{sign}{abs(v):.1f}%"
 
@@ -84,6 +101,18 @@ class Lines:
 
     def name(self, *names: str | None) -> None:
         self.names |= {n for n in names if n}
+
+    def dates_of(self, owner: str, *dates: str | None) -> None:
+        """Bind ``dates`` (as the line writes them) to ``owner``."""
+        for d in dates:
+            if d:
+                self.date_owners.setdefault(d, set()).add(owner)
+
+    def part(self, name: str, against: bool) -> None:
+        """A part a mover line names; ``against``: it moved against the whole change."""
+        self.members.add(name)
+        if against:
+            self.against.add(name)
 
     def member(self, key: str, m: Member, total_change: float | None,
                whole: float | None = None, inside: str | None = None) -> str:

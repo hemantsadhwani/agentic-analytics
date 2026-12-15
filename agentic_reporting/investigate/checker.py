@@ -139,12 +139,107 @@ def sentences(text: str) -> int:
     return len([s for s in _SENTENCE_RE.split(text.strip()) if s.strip()])
 
 
+# --- attribution: a figure next to its own name; "moved the other way" only of a part that did ---
+
+DIRECTION_PHRASE_RE = re.compile(
+    r"(?i)\b(?:moved\s+the\s+other\s+way|(?:in\s+the\s+)?opposite\s+direction|"
+    r"against\s+the\s+(?:overall\s+|whole\s+|total\s+)?(?:fall|rise|trend|total|drop|decline|"
+    r"increase|decrease|change|direction|movement)|(?:partly\s+|partially\s+)?offset(?:s|ting)?"
+    r"(?P<by>\s+by)?)\b")
+ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def _bounds(text: str, at: int) -> tuple[int, int]:
+    """The sentence around ``at``: (start, end)."""
+    left = max((m.end() for m in _SENTENCE_RE.finditer(text, 0, at)), default=0)
+    m = _SENTENCE_RE.search(text, at)
+    return left, (m.end() if m else len(text))
+
+
+def _spans(text: str, names: set[str]) -> list[tuple[int, int, str]]:
+    """Where each name stands in ``text``, longest first, never inside a longer one ("Bikes"
+    is not found inside "Touring Bikes"). Case is ignored."""
+    out: list[tuple[int, int, str]] = []
+    for n in sorted({x for x in names if x}, key=len, reverse=True):
+        for m in re.finditer(r"(?<!\w)" + re.escape(n) + r"(?!\w)", text, re.IGNORECASE):
+            if not any(a < m.end() and m.start() < b for a, b, _ in out):
+                out.append((m.start(), m.end(), n))
+    return sorted(out)
+
+
+def _said(names: set[str]) -> str:
+    return " or ".join(sorted(names))
+
+
+def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
+                         ) -> list[str]:
+    """Code, no model. (a) A figure that belongs to named parts only (a member's value, change
+    or share; a promotion's dates) needs one of those names in its sentence; a figure that is
+    also a total (or a like-for-like total, a count, a gap) needs none. (b) "moved the other way"
+    (and "opposite direction", "against the ...", "offset") must describe a part that moved
+    against the whole change: the nearest part named before the phrase in its sentence ("offset
+    by X": the part after it)."""
+    from agentic_reporting.check import matches, scan
+    facts, owners = ln.facts, ln.owners
+    every = set(ln.names) | set(ln.members) | {n for o in owners.values() for n in o} | {
+        n for o in ln.date_owners.values() for n in o}
+    problems: list[str] = []
+    for h in scan(text, facts, years, names=names):
+        if h.fact_key is None:
+            continue
+        keys = [k for k, v in facts.items() if matches(h.cands, v)]
+        if not keys or any(k not in owners for k in keys):
+            continue
+        own = set().union(*(owners[k] for k in keys))
+        s, e = _bounds(text, h.start)
+        here = {n for _, _, n in _spans(text[s:e], every)}
+        if not own & here:
+            problems.append(f"{h.token} is the figure of {_said(own)}, not of "
+                            f"{_said(here) if here else 'the sentence it is in'}: write it next "
+                            f"to {_said(own)}, in the same sentence")
+    for m in ISO_DATE_RE.finditer(text):
+        own = ln.date_owners.get(m.group(0))
+        if not own or any(m.group(0) in line and not any(o in line for o in own)
+                          for line in ln.lines):
+            continue
+        s, e = _bounds(text, m.start())
+        here = {n for _, _, n in _spans(text[s:e], every)}
+        if not own & here:
+            problems.append(f"{m.group(0)} is a date of {_said(own)}: name it in the same "
+                            "sentence")
+    others = sorted(ln.against)
+    for m in DIRECTION_PHRASE_RE.finditer(text):
+        s, e = _bounds(text, m.start())
+        parts = _spans(text[s:e], set(ln.members))
+        if m.group("by"):
+            after = [x for x in parts if x[0] >= m.end() - s]
+            who = after[0][2] if after else None
+        else:
+            before = [x for x in parts if x[1] <= m.start() - s]
+            who = before[-1][2] if before else None
+        if who is not None and who in ln.against:
+            continue
+        phrase = " ".join(m.group(0).split())
+        if others:
+            problems.append(f"'{phrase}' is said of {who or 'no named part'}, but only "
+                            f"{', '.join(others)} moved the other way: say it only right "
+                            f"after {', '.join(others)}")
+        else:
+            problems.append(f"'{phrase}' is said of {who or 'no named part'}, but no part "
+                            "moved the other way: do not say it")
+    return problems
+
+
 def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
-               run: Run, *, max_sentences: int | None = None) -> tuple[CheckResult, list[str]]:
-    """The number check (facts of the lines) plus the cause words and the length."""
+               run: Run, *, max_sentences: int | None = None, lines: Any = None
+               ) -> tuple[CheckResult, list[str]]:
+    """The number check (facts of the lines) plus the cause words and the length; with
+    ``lines`` (the writer's ``Lines``), the attribution check too."""
     chk = check_section(text, facts, years, None, None, names=names)
     problems = [f"number not in the lines: {t}" for t in chk.unsupported]
     problems += cause_problems(text, run.pb.rules.cause_words)
+    if lines is not None:
+        problems += attribution_problems(text, lines, years, names)
     if max_sentences is not None and sentences(text) > max_sentences:
         problems.append(f"{sentences(text)} sentences: at most {max_sentences}")
     return chk, problems

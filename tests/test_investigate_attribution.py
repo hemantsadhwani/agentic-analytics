@@ -1,0 +1,143 @@
+"""The investigation's attribution check (``checker.attribution_problems``), offline.
+
+A summary can use only numbers the lines show (the number check), and since 15 Dec 2026 each
+part's figure must stand next to that part's name, and "moved the other way" may be said only
+of a part that did. Real output that passed the number check and was wrong: "Reseller accounts
+for 102.8% of the fall and moved the other way" (it was Internet that moved the other way).
+"""
+
+from __future__ import annotations
+
+import pytest
+from investigate_helpers import (
+    AW,
+    DEC,
+    Q1,
+    RESELLER_NOTE,
+    STANDARD_TASKS,
+    RoleFake,
+    ask,
+    cuts,
+    documents,
+    drills,
+    follow,
+    investigator,
+    make_run,
+    plan,
+    rag,
+    summary,
+)
+
+from agentic_reporting.investigate import checker, writer
+from agentic_reporting.investigate.wire import WireInvestigation
+
+pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
+              pytest.mark.filterwarnings("ignore::UserWarning")]
+
+WRONG_WAY = ("Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall and moved "
+             "the other way, while Bikes accounts for 79.0% of the fall.")
+WRONG_NAME = "Total sales fell by 3,322,795. Components accounts for 79.0% of the fall."
+RIGHT_DEC = ("Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall, while "
+             "Internet moved the other way.")
+
+
+def dec(*summaries: str) -> RoleFake:
+    return RoleFake(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],
+                    DrillPicks=[drills()], FollowUp=[follow()],
+                    Summary=[summary(s) for s in summaries])
+
+
+def dec_lines():
+    """The December run's writer lines, as the writer builds them, with no model call."""
+    from agentic_reporting.investigate import agents
+    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.tasks import Task
+    run = make_run(DEC, dec())
+    t = Task(id="t1", agent="sales", ask="Which parts?")
+    run.board.add([t])
+    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods.a, run.periods.b,
+                                                run.db))
+             for name in ("channel", "product_category")]
+    for f in found:
+        checker.check_finding(f, run)
+    ln, _ = writer.build_lines(run, found)
+    return run, ln
+
+
+def problems(text: str) -> list[str]:
+    run, ln = dec_lines()
+    return checker.attribution_problems(text, ln, writer._years(run, ln), sorted(ln.names))
+
+
+def test_the_wrong_direction_is_caught() -> None:
+    got = problems(WRONG_WAY)
+    assert len(got) == 1, got
+    assert got[0].startswith("'moved the other way' is said of Reseller, but only Internet moved "
+                             "the other way")
+
+
+def test_a_share_given_to_the_wrong_name_is_caught() -> None:
+    got = problems(WRONG_NAME)
+    assert got == ["79.0% is the figure of Bikes, not of Components: write it next to Bikes, in "
+                   "the same sentence"], got
+
+
+def test_correct_sentences_pass() -> None:
+    for ok in (RIGHT_DEC,
+               # the saved real runs (15 Dec 2026), with this run's lines
+               "Total sales fell by 3,322,795. Reseller accounts for 102.8% of the fall.",
+               "Bikes accounts for 79.0% of the fall, and Components for 17.4%.",
+               "Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013: "
+               "change -3,322,795 (-63.9%). By channel: Reseller -3,416,235 (102.8% of the "
+               "fall); Internet +93,440 (moved the other way).",
+               "Reseller fell by 3,416,235, partly offset by Internet.",
+               "Internet went against the fall."):
+        assert problems(ok) == [], ok
+
+
+def test_a_figure_that_is_also_a_total_needs_no_name() -> None:
+    # +93,440 is Internet's change AND the like-for-like change (Internet is the only source
+    # complete in both periods): the like-for-like total needs no name
+    assert problems("Like for like, sales rose by 93,440.") == []
+
+
+def test_direction_words_with_no_part_named_fail() -> None:
+    got = problems("Total sales fell by 3,322,795, though one channel moved the other way.")
+    assert got and "is said of no named part" in got[0]
+
+
+def test_end_to_end_one_repair_then_the_right_summary() -> None:
+    p = dec(WRONG_WAY, RIGHT_DEC)
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    assert a.answer_mode == "model" and a.text.endswith(RIGHT_DEC)
+    repair = p.calls("Summary")[1]["messages"][0]["content"]
+    assert "REPAIR" in repair and "only Internet moved the other way" in repair
+
+
+def test_end_to_end_two_wrong_summaries_give_the_code_lines() -> None:
+    p = dec(WRONG_NAME, WRONG_NAME)
+    docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
+    a = ask(DEC, investigator(p, docs=documents(docs_p)))
+    assert a.answer_mode == "code" and "Components accounts" not in a.text
+    assert a.check["ok"] is True
+
+
+def test_the_q1_real_summary_passes(tmp_path) -> None:
+    """The saved real Q1 summary (chip 2): a drill-down mover, a part that moved the other way,
+    two promotions with their dates."""
+    from agentic_reporting.rag import FakeRagProvider
+    text = ("Reseller sales rose by 3,008,385, with Touring Bikes accounting for 2,146,858 of the "
+            "change while Road Bikes moved the other way. At the same time, the Touring-3000 "
+            "Promotion and Touring-1000 Promotion ran from 2012-12-28 to 2013-03-29.")
+    p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
+                            ("documents", "What promotions ran?"))],
+                 CutPicks=[cuts("product_category"), cuts("product_subcategory")],
+                 DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
+                 FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
+                 Summary=[summary(text)])
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    assert a.answer_mode == "model", a.check
+    assert a.text.endswith(text)
+    w = WireInvestigation.model_validate(a.investigation)
+    assert w.status == "done"
