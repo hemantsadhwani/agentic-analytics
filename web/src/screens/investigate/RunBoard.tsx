@@ -2,7 +2,7 @@
 // measure, planner; four specialists; checker, writer, run record; limits). During a run every
 // node, card, line, bar and meter follows the live stream (board.ts says which signal drives
 // what); nothing here is recorded or replayed.
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CheckCheck, ListTree, PenLine, Ruler, ScrollText, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { RunSnapshot } from "@/agui/run";
 import type { InvestigateCaps } from "@/api/views";
@@ -65,7 +65,7 @@ function Round({ board, round }: { board: BoardModel; round: 1 | 2 }) {
           const label = AGENT_META[a].label;
           if (cards.length)
             return (
-              <ul key={a} aria-label={`${label}, ${title}`} className="space-y-2">
+              <ul key={a} aria-label={`${label}, ${title}`} className="min-w-0 space-y-2">
                 {cards.map((c) => (
                   <TaskCard key={c.id} card={c} />
                 ))}
@@ -73,7 +73,7 @@ function Round({ board, round }: { board: BoardModel; round: 1 | 2 }) {
             );
           if (round === 1 && board.columns[a].state === "unused")
             return (
-              <p key={a} className="rounded-lg border border-dashed bg-muted p-2.5 text-xs text-muted-foreground" data-unused={a}>
+              <p key={a} className="min-w-0 rounded-lg border border-dashed bg-muted p-2.5 text-xs text-muted-foreground" data-unused={a}>
                 <span className="font-medium lg:sr-only">{label}: </span>
                 Not needed for this question
               </p>
@@ -85,8 +85,27 @@ function Round({ board, round }: { board: BoardModel; round: 1 | 2 }) {
   );
 }
 
+/** The width of an element in pixels, kept current (for "does the label fit in its band"). */
+function useWidth(): [(el: HTMLElement | null) => void, number] {
+  const [w, setW] = useState(0);
+  const ro = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    ro.current = new ResizeObserver((entries) => setW(entries[0]?.contentRect.width ?? 0));
+    ro.current.observe(el);
+  }, []);
+  useEffect(() => () => ro.current?.disconnect(), []);
+  return [ref, w];
+}
+
+/** about 6 px a character at 10 px, plus the band's padding */
+const fits = (label: string, px: number) => px >= label.length * 6 + 10;
+
 function Timeline({ board, run, clock }: { board: BoardModel; run: Pick<RunSnapshot, "startedAt" | "endedAt">; clock: number | null }) {
   const id = useId();
+  const [track, trackW] = useWidth();
   const rows = board.cards.filter((c): c is Card & { t0: number } => c.t0 !== null);
   const origin = run.startedAt;
   const end = run.endedAt ?? clock ?? Math.max(origin ?? 0, ...rows.map((c) => c.t1 ?? c.t0), ...board.bands.map((b) => b.t1 ?? b.t0));
@@ -115,15 +134,16 @@ function Timeline({ board, run, clock }: { board: BoardModel; run: Pick<RunSnaps
           {bands.length ? (
             <div aria-hidden className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
               <span className="text-[11px] text-muted-foreground">Run</span>
-              <div className="relative h-4 overflow-hidden">
+              <div ref={track} className="relative h-4 overflow-hidden">
                 {bands.map((b, i) => (
                   <span
                     key={i}
                     className="absolute inset-y-0 overflow-hidden rounded-sm border border-primary/20 bg-wash-info px-1 text-[10px] leading-[14px] whitespace-nowrap text-accent-foreground"
                     style={pos(b.t0, b.t1)}
                     title={b.name}
+                    data-band={b.name}
                   >
-                    {at(b.t0, b.t1).w >= 8 ? b.name : ""}
+                    {fits(b.name, (at(b.t0, b.t1).w / 100) * trackW) ? b.name : ""}
                   </span>
                 ))}
               </div>
@@ -152,6 +172,11 @@ function Timeline({ board, run, clock }: { board: BoardModel; run: Pick<RunSnaps
               <span>{seconds(span)}</span>
             </span>
           </div>
+          {bands.length ? (
+            <p className="text-[11px] text-muted-foreground" data-testid="band-legend">
+              Light bands, in order: {bands.map((b) => b.name.toLowerCase()).join(" · ")}
+            </p>
+          ) : null}
         </div>
       )}
       <p className="text-[11px] text-muted-foreground">Times as this page received the events.</p>

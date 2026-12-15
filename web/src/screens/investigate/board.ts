@@ -40,7 +40,7 @@ export type Card = {
 export type ColumnState = "idle" | "queued" | "active" | "done" | "failed" | "unused";
 export type Column = { agent: AgentName; state: ColumnState; cards: Card[] };
 
-export type Band = { name: "Planning" | "Writing" | "Checking"; t0: number; t1: number | null };
+export type Band = { name: "Planning" | "Planning round 2" | "Writing and checking"; t0: number; t1: number | null };
 
 export type Meter = { value: number | null; cap: number | null; hit: boolean };
 
@@ -141,6 +141,22 @@ function columnState(cards: Card[], unused: boolean): ColumnState {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The checker's line, counting only findings where a check applies. A Relationships finding is
+ *  names only (`checked` null): nothing to check, said as such. Another finding with nothing to
+ *  check (a forecast that could not be compared) is said as such too. Never "k of n", which
+ *  reads as a failure when nothing failed. */
+export function checkerText(findings: Finding[]): string {
+  const passed = findings.filter((f) => f.checked === true).length;
+  const couldNot = findings.filter((f) => f.checked === false || (f.status === "unchecked" && f.checked !== true)).length;
+  const open = findings.filter((f) => (f.checked === null || f.checked === undefined) && (f.status ?? "ok") === "ok");
+  const names = open.filter((f) => f.agent === "relationships").length;
+  const nothing = open.length - names;
+  const head = couldNot
+    ? `${passed} checked · ${couldNot} could not be checked`
+    : `${plural(passed, "finding", "findings")} checked against ${passed === 1 ? "its" : "their"} rows`;
+  return [head, names ? `${names} ${names === 1 ? "lists" : "list"} names only` : "", nothing ? `${nothing} with nothing to check` : ""].filter(Boolean).join(" · ");
+}
+
 export function boardModel(
   run: Pick<RunSnapshot, "steps" | "agents" | "state" | "status" | "error" | "startedAt" | "endedAt">,
   caps: InvestigateCaps | null,
@@ -204,11 +220,7 @@ export function boardModel(
   const rounds: (1 | 2)[] = !cards.length ? [] : cards.some((c) => c.round === 2) ? [1, 2] : [1];
 
   // --- exit rail ------------------------------------------------------------------------------
-  const checkedCount = findings.filter((f) => f.checked === true || f.checked === false).length;
-  const failedChecks = findings.filter((f) => f.checked === false).length;
-  const checkText = findings.length
-    ? `${checkedCount} of ${plural(findings.length, "finding", "findings")} checked against their rows${failedChecks ? `; ${failedChecks} did not pass` : ""}`
-    : "Waiting for the first finding";
+  const checkText = findings.length ? checkerText(findings) : "Waiting for the first finding";
   const anyEnded = run.agents.some((a) => a.status !== "running") || findings.length > 0;
   let checker: BoardNode = { state: "idle", text: IDLE_TEXT.checker };
   if (ok) checker = { state: "done", text: checkText };
@@ -235,11 +247,18 @@ export function boardModel(
   const record: BoardNode = ok ? { state: "done", text: partial ? "Run closed: partly done" : "Run closed: done" } : { state: "idle", text: IDLE_TEXT.record };
 
   // --- bands (the run's own timed stages, as this page received them) -----------------------
+  // the writer's write_answer and check steps (a repair repeats them) make ONE band
   const bands: Band[] = [];
   for (const s of own) {
     if (typeof s.t0 !== "number") continue;
-    const name = s.name === "plan" || s.name === "follow_up" ? "Planning" : s.name === "write_answer" ? "Writing" : s.name === "check" && planAt >= 0 && own.indexOf(s) > planAt ? "Checking" : null;
-    if (name) bands.push({ name, t0: s.t0, t1: typeof s.t1 === "number" ? s.t1 : null });
+    const t1 = typeof s.t1 === "number" ? s.t1 : null;
+    if (s.name === "plan") bands.push({ name: "Planning", t0: s.t0, t1 });
+    else if (s.name === "follow_up") bands.push({ name: "Planning round 2", t0: s.t0, t1 });
+    else if ((s.name === "write_answer" || s.name === "check") && planAt >= 0 && own.indexOf(s) > planAt) {
+      const last = bands[bands.length - 1];
+      if (last?.name === "Writing and checking") last.t1 = t1;
+      else bands.push({ name: "Writing and checking", t0: s.t0, t1 });
+    }
   }
 
   // --- limits ---------------------------------------------------------------------------------

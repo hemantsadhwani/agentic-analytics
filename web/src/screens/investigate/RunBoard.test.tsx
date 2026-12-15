@@ -5,7 +5,9 @@ import type { InvestigateCaps } from "@/api/views";
 import type { AnswerState } from "@/blocks/model";
 import { findings, investigationAnswer, partialAnswer, plan, working } from "@/fixtures/investigation";
 import { RunBoard } from "./RunBoard";
-import { boardModel, parallelSentence, taskOf, type Card } from "./board";
+import type { Finding } from "@/blocks/model";
+import { findingMark } from "@/blocks/components/FindingBlock";
+import { boardModel, checkerText, parallelSentence, taskOf, type Card } from "./board";
 
 const CAPS: InvestigateCaps = { tasksPerRound: 6, rounds: 2, modelCalls: 14, usd: 0.02, hardStopSeconds: 75 };
 type Run = Pick<RunSnapshot, "steps" | "agents" | "state" | "status" | "error" | "startedAt" | "endedAt">;
@@ -84,7 +86,7 @@ describe("the run board", () => {
     expect(within(t1).getByText("Working")).toBeInTheDocument();
     expect(within(t1).getByText("Choosing how to split the change")).toBeInTheDocument();
     expect(node("Checker")).toHaveAttribute("data-state", "active");
-    expect(within(node("Checker")).getByText("1 of 1 finding checked against their rows")).toBeInTheDocument();
+    expect(within(node("Checker")).getByText("1 finding checked against its rows")).toBeInTheDocument();
     expect(screen.getByText("Agents at work.")).toBeInTheDocument(); // the polite live line, once per stage
   });
 
@@ -114,7 +116,7 @@ describe("the run board", () => {
     expect(within(t1).getByRole("button")).toHaveTextContent("Total sales by channel");
     expect(within(t1).getByText("Checked by code")).toBeInTheDocument();
     expect(within(t1).getByText("1.2 s")).toBeInTheDocument();
-    expect(within(node("Checker")).getByText("3 of 4 findings checked against their rows")).toBeInTheDocument();
+    expect(within(node("Checker")).getByText("3 findings checked against their rows · 1 with nothing to check")).toBeInTheDocument();
     expect(within(node("Writer")).getByText("Summary written; its numbers passed the check")).toBeInTheDocument();
     expect(screen.queryByText(/Stopped at a limit/)).toBeNull();
     expect(container.querySelectorAll("[data-bar]")).toHaveLength(4);
@@ -181,6 +183,47 @@ describe("the run board", () => {
     });
     // service: 1195 + 81 + 1866 + 806 ms = 3.9 s of work; this page saw 1.0 s to 3.8 s = 2.8 s
     expect(screen.getByTestId("parallel")).toHaveTextContent("4 tasks: 3.9 s of agent work in 2.8 s on the clock.");
+  });
+
+  it("the checker counts only findings a check applies to, and says the rest plainly", () => {
+    const names: Finding = { type: "finding", task_id: "t6", agent: "relationships", agent_label: "Relationships", title: "What belongs to Bikes", status: "ok", lines: ["Mountain Bikes, Road Bikes"], checked: null };
+    const ok = findings.channel!;
+    expect(checkerText([ok, ok, ok, ok, ok, names])).toBe("5 findings checked against their rows · 1 lists names only");
+    expect(checkerText([ok])).toBe("1 finding checked against its rows");
+    const bad: Finding = { ...ok, checked: false, status: "unchecked" };
+    expect(checkerText([ok, ok, ok, ok, bad])).toBe("4 checked · 1 could not be checked");
+    expect(checkerText([ok, bad, names, names])).toBe("1 checked · 1 could not be checked · 2 list names only");
+    // the forecast that could not be compared: nothing to check, not a failure
+    expect(checkerText([ok, findings.forecast!])).toBe("1 finding checked against its rows · 1 with nothing to check");
+    // the card and the answer say the same of a names-only finding
+    expect(findingMark(names)).toEqual({ tone: "plain", text: "Names only: no numbers to check." });
+    const p = plan({ t1: "done" });
+    p.tasks = [...p.tasks!, { id: "t6", agent: "relationships", label: "Relationships", ask: "What belongs to Bikes?", round: 2, status: "done", ms: 900, steps: [], note: "" }];
+    const { container } = draw({ status: "running", startedAt: 0, steps: GATE_PLAN, agents: [sub("t6", "relationships", "done", 10, 20)], state: working(p, [ok, names]) });
+    expect(within(container.querySelector("[data-task-card='t6']") as HTMLElement).getByText("Names only: no numbers to check")).toBeInTheDocument();
+    expect(within(node("Checker")).getByText("1 finding checked against its rows · 1 lists names only")).toBeInTheDocument();
+  });
+
+  it("the timeline's light bands: the writer's steps make one band, and a legend names them in order", () => {
+    const m = boardModel(
+      { ...IDLE, status: "done", startedAt: 0, endedAt: 9000, steps: [step("understand", "done", null, 1, 2), step("plan", "done", null, 100, 900), step("follow_up", "done", null, 3000, 3200), step("write_answer", "done", null, 4000, 5000), step("check", "done", null, 5000, 5100), step("write_answer", "done", null, 5100, 6000), step("check", "done", null, 6000, 6050)], state: investigationAnswer },
+      CAPS,
+    );
+    expect(m.bands.map((b) => [b.name, b.t0, b.t1])).toEqual([
+      ["Planning", 100, 900],
+      ["Planning round 2", 3000, 3200],
+      ["Writing and checking", 4000, 6050],
+    ]);
+    draw({
+      status: "done",
+      startedAt: 0,
+      endedAt: 9000,
+      steps: [step("plan", "done", null, 100, 900), step("follow_up", "done", null, 3000, 3200), step("write_answer", "done", null, 4000, 5000), step("check", "done", null, 5000, 5100)],
+      agents: [sub("t1", "sales", "done", 1000, 2200)],
+      state: investigationAnswer,
+    });
+    expect(screen.getByTestId("band-legend")).toHaveTextContent("Light bands, in order: planning · planning round 2 · writing and checking");
+    for (const b of document.querySelectorAll("[data-band]")) expect(b).toHaveAttribute("title", b.getAttribute("data-band"));
   });
 
   it("a sub-agent id names its task, retries included", () => {

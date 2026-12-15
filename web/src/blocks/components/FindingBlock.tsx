@@ -13,6 +13,8 @@ export function findingMark(f: Finding): { tone: "good" | "plain"; text: string 
     return { tone: "plain", text: "Could not be checked against its rows, so its numbers are not used in the answer." };
   if (f.status === "nothing") return { tone: "plain", text: "Nothing found for this question." };
   if (f.checked === true) return { tone: "good", text: "Checked by code against its rows" };
+  // the knowledge graph's answer is a list of names: no number to check against rows
+  if (f.agent === "relationships" && f.status === "ok") return { tone: "plain", text: "Names only: no numbers to check." };
   return null;
 }
 
@@ -58,7 +60,7 @@ export function FindingBlock({ block }: { block: Finding }) {
         </p>
       ) : mark ? (
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          {block.status === "nothing" ? <Info aria-hidden className="size-4" /> : <CircleSlash aria-hidden className="size-4" />} {mark.text}
+          {block.status === "nothing" || (block.agent === "relationships" && block.status === "ok") ? <Info aria-hidden className="size-4" /> : <CircleSlash aria-hidden className="size-4" />} {mark.text}
         </p>
       ) : null}
     </article>

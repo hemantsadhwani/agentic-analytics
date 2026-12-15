@@ -189,11 +189,12 @@ function CardPill({ state }: { state: CardState }) {
 }
 
 /** What the code checker said about this task's finding, in a few words. */
-function checkMark(f: NonNullable<Card["finding"]>): { good: boolean; text: string } | null {
+function checkMark(f: NonNullable<Card["finding"]>, agent: AgentName): { good: boolean; text: string } | null {
   if (f.status === "failed") return null;
   if (f.checked === true) return { good: true, text: "Checked by code" };
   if (f.status === "unchecked" || f.checked === false) return { good: false, text: "Could not be checked" };
   if (f.status === "nothing") return { good: false, text: "Nothing found" };
+  if (agent === "relationships") return { good: false, text: "Names only: no numbers to check" };
   return null;
 }
 
@@ -209,7 +210,7 @@ export function showFinding(taskId: string) {
 
 export function TaskCard({ card }: { card: Card }) {
   const m = AGENT_META[card.agent];
-  const mark = card.finding ? checkMark(card.finding) : null;
+  const mark = card.finding ? checkMark(card.finding, card.agent) : null;
   const body = (
     <>
       <span className="flex items-center gap-2">
@@ -242,7 +243,7 @@ export function TaskCard({ card }: { card: Card }) {
     </>
   );
   const cls = cn(
-    "board-in block w-full space-y-1 rounded-lg border border-l-4 bg-card p-2.5 text-left",
+    "board-in block w-full min-w-0 space-y-1 rounded-lg border border-l-4 bg-card p-2.5 text-left",
     m.left,
     card.state === "running" && "ring-2 ring-primary/30",
     (card.state === "queued" || card.state === "skipped") && "border-dashed",
