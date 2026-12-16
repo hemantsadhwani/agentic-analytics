@@ -9,8 +9,9 @@ name: deploy
 #              ONE chat zip, ONE pipeline image and ONE agent service image (ADR-0029) for this
 #              commit (an image is built only when its source changed: same content, same image)
 #   dev     ── terraform plan, guard (no deletes), apply; the AG-UI stream's URL permission and
-#              its two CloudFront routes; the site upload (assets first, index.html last, nothing
-#              deleted); smoke test (page, headers, old addresses, the stream); then the release:
+#              its two CloudFront routes; the demand agent's URL permission (ADR-0036); the site
+#              upload (assets first, index.html last, nothing deleted); smoke test (page, headers,
+#              old addresses, the stream, the demand agent's card and token check); then the release:
 #              both images get the tag release-<sha7> (same digests), and the exact chat zip and
 #              web.zip, their sha256 and release.json go to
 #              s3://aref-dev-artifacts-<account>/releases/<sha7>/
@@ -40,6 +41,7 @@ on:
       - 'forecasting/**'
       - 'specs/**'
       - 'skills/**'
+      - 'demand_agent/**'
       - 'samples/**'
       - 'infra/**'
       - 'web/**'
@@ -135,7 +137,7 @@ jobs:
           sed -n 's/^sha256=/sha256=/p' web-pack.txt >> "$GITHUB_OUTPUT"
       # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
       # tests below and the zip use the same versions.
-      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology,a2a]"
       - run: make samples PY=python && python samples/load_adventureworks.py
       - run: pytest -q
 
@@ -326,6 +328,14 @@ jobs:
           if [ -z "$FN" ]; then echo "No streaming function yet (no service image)."; exit 0; fi
           python infra/function_url_access.py ensure --function "$FN"
 
+      # ADR-0036: the demand agent's front door has a public function URL too (its card is public;
+      # every task call carries a bearer token the code checks). The same second permission.
+      - name: Let only the function URL invoke the demand agent's front door
+        run: |
+          FN=$(terraform -chdir=infra/envs/dev output -raw demand_function)
+          if [ -z "$FN" ]; then echo "No demand agent in this stack (no pipeline image or no sign-in)."; exit 0; fi
+          python infra/function_url_access.py ensure --function "$FN"
+
       # Only on the run that first makes the function URL (or if it ever changed): plan again
       # with its host, guard, apply. Every later run planned with it above, and skips this.
       - name: Route the AG-UI paths to the streaming function (a second guarded plan, when needed)
@@ -387,7 +397,10 @@ jobs:
       # With a service image, the smoke test also proves FastAPI answered (ADR-0029), and the
       # streaming function exists, so --site also proves the page, its headers, every old address
       # and that POST /api/agui arrives in pieces (ADR-0031; timings in the job summary).
-      - name: Smoke test dev (questions, the page, the headers, the old addresses, the stream)
+      # --demand (ADR-0036, only while the agent exists and its switch is on): the public agent
+      # card names the skill, a task call without a token is refused (401), and the sales
+      # assistant's public review route answers. No credentials needed.
+      - name: Smoke test dev (questions, the page, the headers, the old addresses, the stream, the demand agent)
         env:
           URL: ${{ steps.env.outputs.url }}
         run: |
@@ -395,6 +408,12 @@ jobs:
           if [ -n "$SVC_TAG" ]; then ARGS+=(--expect-service); else ARGS+=(--no-stream); fi
           FN=$(terraform -chdir=infra/envs/dev output -raw agui_function)
           [ -n "$FN" ] && python infra/function_url_access.py check --function "$FN"
+          DEMAND_FN=$(terraform -chdir=infra/envs/dev output -raw demand_function)
+          DEMAND_URL=$(terraform -chdir=infra/envs/dev output -raw demand_agent_url)
+          [ -n "$DEMAND_FN" ] && python infra/function_url_access.py check --function "$DEMAND_FN"
+          if [ -n "$DEMAND_URL" ] && [ "$(terraform -chdir=infra/envs/dev output -raw demand_enabled)" = "true" ]; then
+            ARGS+=(--demand "$DEMAND_URL")
+          fi
           python infra/smoke.py "$URL" "${ARGS[@]}" || { sleep 30; python infra/smoke.py "$URL" "${ARGS[@]}"; } # one retry: a cold start
 
       # The web project's own browser check against the real dev site: one question in a real

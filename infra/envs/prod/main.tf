@@ -65,6 +65,8 @@ module "app" {
   reader_model_arn = var.reader_model_arn
   # ADR-0035: investigations on the AG-UI routes; false = the kill switch (env only, no resource)
   investigate_enabled = var.investigate_enabled
+  # ADR-0036: the demand-planning agent over A2A; false = the kill switch (env only, no resource)
+  demand_enabled = var.demand_enabled
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

@@ -98,3 +98,9 @@ variable "investigate_enabled" {
   type        = bool
   default     = true
 }
+
+variable "demand_enabled" {
+  description = "Kill switch for the demand-planning agent (ADR-0036) in this environment. false: the sales assistant hides reviews and calls nothing; every resource stays."
+  type        = bool
+  default     = true
+}

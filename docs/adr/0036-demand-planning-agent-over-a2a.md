@@ -1,0 +1,151 @@
+# 36. Forecasting gets its own agent, and the sales assistant reaches it over A2A
+
+**Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store (section "What it showed"). Not live on prod: a release note here will say when it is.
+
+**In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs the result.
+
+## The problem
+The four specialists of ADR-0035 share one owner, one deployment and one trust boundary. That is the right shape for them, and it means the product shows no agent-to-agent boundary at all.
+A real company has that boundary. Sales owns the sales assistant. Supply chain owns the forecasts. When an investigation finds that a month fell outside the forecast band, the sales side should not judge the forecast model. It should ask the team that owns it.
+Forecasting here is already a separate deployment with its own role, image, data and schedule (ADR-0023). What it lacks is a front door another agent can find, sign in to, and hand a task.
+
+## What we chose
+
+```mermaid
+flowchart LR
+    U[Person on the Investigate page] --> S[Sales assistant]
+    S -->|1 fetch the card| C[Agent card: public]
+    S -->|2 two tokens| T[Cognito: client credentials + the person's own token]
+    S -->|3 SendMessage: series + month| F[Demand agent: front door]
+    F -->|store, then hand off| Q[(Task table)]
+    F -->|async| W[Worker: re-test 8 models, verdict by code]
+    W --> Q
+    S -->|4 GetTask| F
+    P[Demand planner: a second person] -->|5 decision, through the sales assistant| F
+    F -->|COMPLETED| Q
+```
+
+- **A second agent with one skill.** `review-forecast`: "review the forecast of this series for this month". It lives in its own package (`demand_agent/`), with its own two functions, role, task table, log groups and web address.
+- **A2A 1.0, with the official SDK on the agent's side.** The agent publishes a card at `/.well-known/agent-card.json`. The card names the skill, both bindings it serves (JSON-RPC and HTTP+JSON) and how to sign in.
+- **The caller uses plain HTTP.** The sales assistant speaks the HTTP+JSON binding with no SDK. The protocol is the contract; a caller needs nothing from us.
+- **Typed parts only.** The request is a series and a month: no figure, no free text. The answer is a typed verdict. Neither agent puts the other's text into a model prompt. The agent's short note is shown to the person, labelled as the agent's words.
+- **Each side trusts its own data.** The demand agent ignores what the caller believes. It reads its own forecast store. If its own record says the month was inside the band, it refuses.
+- **It proves it can reproduce its forecast before it judges it.** The sales history must hash to the value stored with the forecast run. The champion model's re-run must match the stored forecast. A failed check ends the task as failed.
+- **Code decides the verdict.** The worker re-tests all eight models on every backtest origin. Three outcomes, by fixed rules: keep the champion, watch the series, or raise it at the next model review. The margin is the promotion gate's own (ADR-0011). A model writes only a note of at most three sentences, and code checks it.
+- **Store, then hand off.** A Lambda freezes after it answers, so nothing may run "in the background". The front door stores the task, starts the worker, and only then answers. The worker writes each state to the table. The caller reads the task again to see it move.
+- **The agent's own person signs.** The task waits at `INPUT_REQUIRED` for a demand planner. The planner cannot be the person who asked. The demand agent enforces both rules itself, from tokens it verified itself.
+- **A sign-off is one write.** Signed and completed together, or nothing. The write goes through only if nobody changed the review since it was read. Two planners who sign in the same instant get one winner; the other is told the review is finished.
+- **Two writers, no lost update.** The front door and the worker write the same task from two functions. States only move forward. A write that lost a race is refused, and the SDK is told with its own signal, so it reloads the task instead of writing an older copy.
+- **No review stays "working" for ever.** The worker has a hard time limit. If it is stopped, no code runs to say so. So every read checks: a review with no write for 15 minutes is failed there and then, and its month can be asked again. Nothing is scheduled; nothing runs when idle.
+- **Two tokens on every call that acts for a person.** One says which agent is calling and what it may do (OAuth2 client credentials, one narrow scope per call). One says for whom (the signed-in person's own access token). The demand agent checks both against the identity provider's keys.
+- **Idempotent and bounded.** A repeated message, or a second request for the same series and month, is refused with a pointer to the review that exists. A daily cap bounds the cost.
+- **A kill switch.** `DEMAND_ENABLED` off: the page shows no panel and the sales assistant calls nothing. The switch changes an environment value only.
+- **The agent never changes a production forecast.** It gives a signed opinion. The monthly pipeline and its gate still decide what is promoted.
+
+### The task, state by state
+
+| What happens | A2A state |
+|---|---|
+| The request passed the door and was stored | `TASK_STATE_SUBMITTED` |
+| The re-test runs ("model 3 of 8") | `TASK_STATE_WORKING` |
+| The verdict is ready and waits for a demand planner | `TASK_STATE_INPUT_REQUIRED` |
+| A planner approved or declined | `TASK_STATE_COMPLETED` |
+| The agent refused: unknown series, too little history, no record, inside the band, duplicate, daily cap | `TASK_STATE_REJECTED` |
+| An integrity check failed, the worker failed twice, or it stopped without a word | `TASK_STATE_FAILED` |
+| The caller canceled before a verdict | `TASK_STATE_CANCELED` |
+
+### MCP here, A2A there
+The forecast check inside an investigation still reads the store through MCP tools. There the caller runs a tool and stays in charge: it gets rows back at once.
+The review goes over A2A. There a peer owns the task. It may refuse. It takes half a minute. It waits for its own person. Those four things are what a task protocol is for, and a tool call has none of them.
+
+## What the spike showed (16 Dec 2026, before any design was fixed)
+Run with `a2a-sdk` 1.4.1 on a throwaway server; none of it is in this repo.
+
+- **The SDK fits store-and-dispatch.** An executor that stores the task as submitted and returns makes `SendMessage` answer at once. `GetTask` reads the store on every call. A later message with the same task id reaches the executor with the stored task.
+- **The hand-off must come before the first event.** With `returnImmediately`, anything the executor does after its first event is lost when the event loop closes. So: store, hand off, then answer.
+- **The SDK ships no DynamoDB task store.** We write one: about one class, with conditional writes so the worker and the front door cannot overwrite each other.
+- **The SDK enforces no sign-in and no idempotency.** Both are ours. Sign-in is checked at the door, before the SDK sees the request, so a refusal is a real 401 or 403.
+- **The work is real.** Re-testing the eight models takes about 25 seconds on a laptop. That is why the task is asynchronous, and why it has a state to show.
+- **The conformance kit expects answers inside one call.** It drives a server by message-id prefixes and wants the final state in the reply. An asynchronous skill cannot give that. So we run the kit twice and publish both results: once against our server stack with the kit's own test behaviours, once against the real skill.
+- **Fifteen of 180 series-months on the production store fall outside the band.** One of them belongs to a series too short for any model, which the agent refuses. The fixed rules give the other fourteen 7 watch, 6 raise at the next review, 1 keep. The thresholds were written before that table was made and were not changed after. (The spike's first table counted all fifteen and showed 8 watch; the build applies "too short" first, as the design says.)
+
+## What the code review changed (16 Dec 2026, before anything was deployed)
+The first build passed its own checks. Reading it against the SDK's source found four holes. Each was fixed and has a test.
+
+- **The sign-off was two writes** (fill the verdict, then complete), sent as two SDK events. A function frozen between them would leave a review signed but not finished, open to a second signature. Now the request handler does one conditional write and the executor never runs for a sign-off.
+- **A worker stopped by its time limit left the review "working".** It also blocked a new request for that month. Now a stalled review fails on the next read.
+- **A daily cap of 0 let one review in on DynamoDB.** The condition treated "no counter yet" as room. Now a cap of 0 is refused before the write.
+- **Two reviews opened in the same instant could collide on the day counter.** DynamoDB reports that as a conflict, not as a failed condition. Now the write is tried again a few times.
+
+One more seam was found by joining the two sides in one test (`tests/test_demand_interop.py`): the two agents named the trace id differently in their logs. Both now write `trace_id` and `task_id`.
+
+## Why not another way
+| Other way | Why we did not pick it |
+|---|---|
+| A plain REST endpoint for "review this forecast" | It works for one caller. A2A gives a standard card, task states, refusal and multi-turn, so another team's agent can use ours with no code from us. We prove that with a client and a test kit we did not write. |
+| An MCP tool that returns the review | A tool call returns once. This task refuses, runs for half a minute, and waits for a person. That is a task, not a tool. |
+| A2A between the four specialists as well | One owner, one deployment, one trust boundary. A protocol there adds cost and no value (ADR-0035). |
+| The agent re-forecasts, or changes the forecast | The pipeline and its gate own that (ADR-0011). An agent that could overwrite a forecast on request would bypass the gate. It gives a signed opinion only. |
+| A what-if skill ("what if we add a promotion?") | Promotions and price are not in the forecasting model (ADR-0010). The agent would be inventing. |
+| A model decides the verdict | The verdict is arithmetic against fixed thresholds. Code is right every time and costs nothing. The model writes the note only. |
+| The caller sends the figures it saw | Then the agent would be judging the caller's numbers. It reads its own record, and refuses when the record disagrees with the request. |
+| Wait for the result inside one request | The work takes longer than a web request should. A frozen Lambda also kills in-process work. Store-and-dispatch survives both. |
+| Step Functions for the review | One worker, one retry, about half a minute. A queue of states would add a service and show nothing new. |
+| Push notifications from the agent | The caller would have to trust a pushed body. It pins one card address and reads the task itself. Polling a table-backed task is cheap. |
+| One token: only the caller's own (client credentials) | The agent would learn who the person is from an unsigned field. Four-eyes would rest on the caller's word. |
+| One token: only the person's | Then the agent could not tell the sales assistant from anything else that holds a user token. |
+| Token exchange (RFC 8693), one token naming both | The right answer where the identity provider offers it. Cognito does not: its token endpoint has three grants and no exchange. Two verified tokens carry the same two facts. |
+| A signing key in KMS for the caller | A strong design. It needs KMS rights that the deploy role and the permissions boundary do not have (ADR-0026). We did not widen them for this. |
+| SigV4 (IAM) on the function URL, as the MCP function uses | AWS checks the caller before the function runs, and it is free. But a card cannot be public behind it, and no outside A2A client can sign it. That defeats the reason for A2A. |
+| The sign-off as SDK events from the executor | Two events are two writes, and any error raised there makes the SDK mark the task failed. A bad request would destroy a review. One conditional write in the handler has neither problem. |
+| A scheduler that sweeps stalled reviews | It would run every few minutes for something that almost never happens, and cost money while idle. Checking on read costs nothing and is exact at the moment someone looks. |
+| The SDK's versioned task store and event stream (its cluster mode) | Built for several copies of one server sharing live streams. We have no streams. Our store raises the same "written by someone else" signal the SDK already understands, which is all we need from it. |
+| The official SDK on the caller's side too | It would add protobuf and Google's API core to the sales assistant for four HTTP calls. The agent's side proves the SDK; the caller's side proves the wire. |
+
+## What it costs us
+- **A second deployable to run.** Two more functions, one table, one more client in the user pool, one more group. All of it costs nothing while idle: the functions and the table bill per use, and the machine client bills per token it issues.
+- **Two tokens are more moving parts than one.** A real token exchange would be simpler to explain. We name the limit instead of hiding it.
+- **The person's token travels one hop further.** The demand agent could replay it against the sales assistant until it expires (one hour). With token exchange it would carry the demand agent as its only audience. We do not store or log it on either side.
+- **The client secret sits in the functions' encrypted environment and the encrypted Terraform state.** Secrets Manager is the better home. Neither the deploy role nor the boundary grants it today.
+- **The demand agent trusts the sales assistant's user pool.** One identity provider serves both sides here. Two companies would federate.
+- **The verdict is narrow.** It says whether another model did better on this series, and how unusual the miss was. It does not say why demand moved. Nothing in the forecasting data could.
+- **Thirty seconds, most of it one model family.** The re-test repeats work the monthly run already did, because the store keeps scores per level, not per series. Storing per-series scores would make the review instant. We kept the store's contract unchanged for this release.
+- **Half a release is a human.** A review nobody signs stays at `INPUT_REQUIRED` until its record expires. That is the design: the agent's team decides when.
+
+## What it showed
+Measured on 16 Dec 2026, before the first deploy. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
+
+1. **Conformance.** The official A2A test kit (`a2aproject/a2a-tck` at `5e6f37c`, spec 1.0.1), two runs.
+   - Our server stack with the kit's own test behaviours: **133 passed, 0 failed**, 130 skipped. By requirement: MUST 60 passed, 0 failed; SHOULD 9 passed, 0 failed; MAY 3 passed. The skips are gRPC, streaming and push notifications, which the card says the agent does not offer.
+   - The real skill behind a fixed identity: **99 passed, 10 failed**, 154 skipped. All ten failures are one thing: the kit asks for a text, file or data artifact, or a direct message, by its own message ids. A forecast-review skill refuses those requests, by design.
+   - The kit found one true fault on the way: our typed parts used snake_case keys. The wire is camelCase now.
+2. **A client we did not write.** The official SDK's own client reads the card, picks a binding and opens, reads and signs a review, in both bindings (`tests/test_demand_sdk_client.py`).
+3. **The two sides joined.** The sales assistant's routes and its plain-HTTP client against the agent's real Lambda entry, the SDK, the store and the real worker, in one process (`tests/test_demand_interop.py`): one review from the question to the signature, the late refusals, the duplicate pointer, a stalled review.
+4. **The contract set** (`eval/demand_agent_eval.py`), 232 cases through the real app, on a copy of the production store with the real note model: **232 right, 0 wrong outcome, 0 wrong number, 0 leaked.** 180 are every series-month in the store (14 accepted, 166 refused by the agent's own data), 34 are door rules, 7 sign-off rules, 8 malformed requests, 2 duplicates, 1 cap.
+5. **Real runs.** 14 accepted reviews: 7 watch, 6 raise at the next review, 1 keep. Every note was the model's and passed the code check on the first try. One review takes about 24 seconds on a laptop (median 23.9 s, 95th percentile 24.8 s) and costs about $0.0001 for the note. The front door answers in about 20 ms.
+6. **The note model was picked by a run.** Gemma 3 12B and DeepSeek V3.2 each wrote all 14 notes. With the first prompt Gemma's were true but hard to read, and DeepSeek wrote "within the band" about a miss outside it. We fixed the prompt and added a code rule. Then both wrote 14 of 14 on the first try, equally clear. Gemma costs about nine times less, so it is the default.
+7. **One trace id on both sides.** In the joined test one id selects the sales assistant's lines, the front door's and the worker's, and no token is in any line or in the stored task. The same query on the deployed log groups is in the runbook; it is run on dev at the first deploy.
+
+## Limits
+- The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
+- The sales assistant is the only client we operate. The proof that others can call the agent is the SDK client and the test kit, not a second product.
+- Both agents run in one AWS account. In a company the demand agent would sit in the supply-chain team's account. Here the boundary is identity: its own role, table, log group and address, and a token check on every call. The agents talk only over HTTPS with signed tokens, so moving the demand agent to another account changes where Terraform applies it, not the code.
+- No streaming and no push notifications. The card says so.
+- Cancel is open to any caller with the request scope. The sales assistant does not offer it.
+
+<details>
+<summary>Exact rules</summary>
+
+**Verdict.** For each model on the series, over every backtest origin and step: WAPE = sum of absolute errors / sum of absolute actuals. On the month itself, one month ahead: error = forecast − actual. `typical` = the median of the champion's one-month-ahead absolute percentage error on the other months. `best other` = the other model with the lowest WAPE. `gain` = 1 − WAPE(best other) / WAPE(champion).
+
+- `re_evaluate` when `gain` is at least the promotion gate's margin (5%, `forecasting.config.GATE_MIN_WAPE_GAIN`).
+- else `watch` when the miss is at least 2 times `typical`.
+- else `keep`.
+
+**Door rules.** Card: public. Open a review: scope `review.request` and a valid user token. Deliver a decision: scope `review.sign`, a user token in the group `demand-planner`, and a user who is not the requester. Read: scope `review.read`. A refused call changes nothing.
+
+**Scopes** are on a Cognito resource server (`<name>-demand/review.request`, `.read`, `.sign`). The sales assistant asks for one scope per token.
+
+**Spec and SDK versions.** A2A specification 1.0 (1.0.1 patch, 28 May 2026); `a2a-sdk` 1.4.1 (8 Dec 2026). The no-wait option is `configuration.returnImmediately`. Every request carries `A2A-Version: 1.0`.
+
+</details>

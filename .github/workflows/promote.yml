@@ -210,6 +210,13 @@ jobs:
           if [ -z "$FN" ]; then echo "This release has no AG-UI streaming function."; exit 0; fi
           python infra/function_url_access.py ensure --function "$FN"
 
+      # ADR-0036. Only when this release has the demand agent (its output names the front door).
+      - name: Let only the function URL invoke the demand agent's front door
+        run: |
+          FN=$(terraform -chdir=infra/envs/prod output -raw demand_function 2>/dev/null || true)
+          if [ -z "$FN" ]; then echo "This release has no demand agent."; exit 0; fi
+          python infra/function_url_access.py ensure --function "$FN"
+
       # Only on the promotion that first makes prod's function URL: plan again with its host,
       # guard, apply (the same rule as dev's deploy).
       - name: Route the AG-UI paths to the streaming function (a second guarded plan, when needed)
@@ -276,5 +283,13 @@ jobs:
             ARGS+=(--site --summary "$GITHUB_STEP_SUMMARY")
             FN=$(terraform -chdir=infra/envs/prod output -raw agui_function 2>/dev/null || true)
             if [ -n "$FN" ]; then python infra/function_url_access.py check --function "$FN"; else ARGS+=(--no-stream); fi
+          fi
+          # ADR-0036: the demand agent's card, its 401 without a token, and the public review route
+          # (smoke.py from the release's own commit; a release without the agent has no output).
+          DEMAND_FN=$(terraform -chdir=infra/envs/prod output -raw demand_function 2>/dev/null || true)
+          DEMAND_URL=$(terraform -chdir=infra/envs/prod output -raw demand_agent_url 2>/dev/null || true)
+          [ -n "$DEMAND_FN" ] && python infra/function_url_access.py check --function "$DEMAND_FN"
+          if [ -n "$DEMAND_URL" ] && [ "$(terraform -chdir=infra/envs/prod output -raw demand_enabled 2>/dev/null || true)" = "true" ]; then
+            ARGS+=(--demand "$DEMAND_URL")
           fi
           python infra/smoke.py "$URL" "${ARGS[@]}" || { sleep 30; python infra/smoke.py "$URL" "${ARGS[@]}"; } # one retry: a cold start

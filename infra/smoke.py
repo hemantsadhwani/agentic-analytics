@@ -34,12 +34,24 @@ This adds one model call (the stream question).
   * an investigation (ADR-0035): the first "Investigate" chip on ``POST /api/agui`` with
     ``forwardedProps.progress = "1"``: sub-agent events, at least one ``working`` snapshot that
     holds the plan, and a final snapshot with status ``answered``, a plan block and at least two
-    findings. Investigations switched off (``INVESTIGATE_ENABLED=0``) are reported as "off", not
+    findings, and no task of the plan in status ``failed`` (an answer that hides a failed agent
+    is not a pass). Investigations switched off (``INVESTIGATE_ENABLED=0``) are reported as "off", not
     as a failure: ``/api/health`` says so in ``investigate.enabled`` when the service sends that
     field; without it, an answer that did not take the investigation route counts as off. When
     health says on, an answer by any other route is a failure, named as such. This
     adds one investigation (about nine model calls, under $0.01 on DeepSeek V3.2).
 The old stream check above is unchanged: it sends no ``progress`` and expects today's stream.
+
+``--demand <agent url>`` (ADR-0036, the demand-planning agent over A2A; the Terraform output
+``demand_agent_url``). With no credentials, it proves three things:
+  * ``GET <agent url>/.well-known/agent-card.json`` answers 200 JSON whose skills name
+    ``review-forecast`` (the card is public: that is how another agent finds it);
+  * a task call with no token (JSON-RPC ``GetTask`` with header ``A2A-Version: 1.0``) answers 401:
+    the front door refuses before it reads anything;
+  * through the sales assistant, ``GET <site>/api/reviews?series_id=total&period=2013-06``
+    answers 200 JSON with ``"available": true`` (the route exists and the feature is on).
+Only those facts are checked; the rest of each body belongs to the agent's and the service's code.
+No model is called.
 """
 
 from __future__ import annotations
@@ -319,7 +331,23 @@ def investigation_problems(status: int, ctype: str, events: list[dict],
         out.append(f"final snapshot has no plan block (blocks {kinds})")
     if kinds.count("finding") < 2:
         out.append(f"final snapshot has {kinds.count('finding')} findings, expected at least 2")
+    out += failed_task_problems(final)
     return ("FAIL" if out else "ok"), out
+
+
+def failed_task_problems(final: dict) -> list[str]:
+    """Every task of the final plan that ended ``failed``, one line each. The answer can still
+    say "answered" with a failed agent (the writer uses what the others found), so the status
+    alone does not prove every agent ran."""
+    out = []
+    for b in final.get("blocks") or []:
+        if not isinstance(b, dict) or b.get("type") != "plan":
+            continue
+        for t in b.get("tasks") or []:
+            if isinstance(t, dict) and t.get("status") == "failed":
+                note = f": {t.get('note')}" if t.get("note") else ""
+                out.append(f"task {t.get('id')} ({t.get('label') or t.get('agent')}) failed{note}")
+    return out
 
 
 def site_main(base: str, csp_file: Path, summary: Path | None, stream: bool = True,
@@ -372,6 +400,75 @@ def investigation_main(base: str, summary: Path | None, switch: bool | None) -> 
     return verdict == "FAIL"
 
 
+# --- the demand-planning agent (ADR-0036) ----------------------------------------------------------
+
+DEMAND_SKILL = "review-forecast"
+DEMAND_CARD_PATH = "/.well-known/agent-card.json"
+DEMAND_NO_TOKEN_CALL = {"jsonrpc": "2.0", "id": 1, "method": "GetTask", "params": {"id": "does-not-exist"}}
+DEMAND_REVIEWS_PATH = "/api/reviews?series_id=total&period=2013-06"
+
+
+def _json(body: bytes) -> object:
+    try:
+        return json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def card_problems(status: int, body: bytes) -> list[str]:
+    """The public agent card: 200, JSON, and a skill with id ``review-forecast``."""
+    card = _json(body)
+    if status != 200 or not isinstance(card, dict):
+        return [f"GET {DEMAND_CARD_PATH}: HTTP {status}, {'JSON' if card is not None else 'not JSON'} "
+                f"({body[:80]!r})"]
+    ids = [s.get("id") for s in card.get("skills") or [] if isinstance(s, dict)]
+    if DEMAND_SKILL not in ids:
+        return [f"agent card names skills {ids}, not {DEMAND_SKILL!r}"]
+    return []
+
+
+def no_token_problems(status: int, body: bytes) -> list[str]:
+    """A task call without a token must be refused with 401, before anything is read."""
+    if status != 401:
+        return [f"task call without a token: HTTP {status}, expected 401 ({body[:80]!r})"]
+    return []
+
+
+def reviews_problems(status: int, body: bytes) -> list[str]:
+    """The sales assistant's public review route: 200 JSON with ``"available": true``."""
+    data = _json(body)
+    if status != 200 or not isinstance(data, dict):
+        return [f"GET {DEMAND_REVIEWS_PATH}: HTTP {status}, {'JSON' if data is not None else 'not JSON'} "
+                f"({body[:80]!r})"]
+    if data.get("available") is not True:
+        return [f"GET {DEMAND_REVIEWS_PATH}: available is {data.get('available')!r}, expected true"]
+    return []
+
+
+def demand_main(agent_url: str, base: str, summary: Path | None) -> bool:
+    """The --demand checks. True when something failed. No credentials, no model call."""
+    agent = agent_url.rstrip("/")
+    checks: list[tuple[str, list[str]]] = []
+    c, _, b = fetch(agent + DEMAND_CARD_PATH)
+    checks.append(("agent card", card_problems(c, b)))
+    c, _, b = fetch(agent + "/", "POST", DEMAND_NO_TOKEN_CALL, headers={"A2A-Version": "1.0"})
+    checks.append(("task call without a token", no_token_problems(c, b)))
+    c, _, b = fetch(base + DEMAND_REVIEWS_PATH)
+    checks.append(("reviews through the sales assistant", reviews_problems(c, b)))
+    failed = False
+    for label, probs in checks:
+        print(f"\n[{'ok' if not probs else 'FAIL'}] demand agent: {label}")
+        for p in probs:
+            print(f"  problem: {p}")
+        failed |= bool(probs)
+    if summary:
+        with summary.open("a", encoding="utf-8") as f:
+            f.write(f"Demand agent {agent}: " + "; ".join(
+                f"{label} {'ok' if not probs else 'FAILED: ' + ', '.join(probs)}" for label, probs in checks)
+                + "\n\n")
+    return failed
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("base_url", help="the site_url output, e.g. https://dxxxx.cloudfront.net")
@@ -387,6 +484,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="the policy the page must carry (default web/csp.json)")
     ap.add_argument("--summary", type=Path, default=None,
                     help="append the stream timing here ($GITHUB_STEP_SUMMARY)")
+    ap.add_argument("--demand", metavar="AGENT_URL", default=None,
+                    help="also check the demand-planning agent (ADR-0036): its public card, a 401 "
+                         "without a token, and /api/reviews on the site (output demand_agent_url)")
     args = ap.parse_args(argv)
     base = args.base_url.rstrip("/")
     code, h = call(base + "/api/health")
@@ -420,6 +520,8 @@ def main(argv: list[str] | None = None) -> int:
         failed |= bool(bad)
     if args.site:
         failed |= site_main(base, args.csp_file, args.summary, stream=not args.no_stream, health=h)
+    if args.demand:
+        failed |= demand_main(args.demand, base, args.summary)
     print(f"\n{'FAILED' if failed else 'all checks passed'}; model cost of these answers ${total:.6f}")
     return 1 if failed else 0
 

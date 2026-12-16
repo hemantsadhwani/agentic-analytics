@@ -8,8 +8,9 @@ It prints the image tag to use and the two commands that upload the zip and star
 
 What goes in: ``forecasting/`` (the code, its SQL, ``Dockerfile.lambda`` and the pinned
 ``requirements-lambda.txt``; never ``forecasting/out/``), ``agentic_reporting/``, ``specs/``,
-``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the files and a content
-hash). No data: the pipeline reads the warehouse from S3 when it runs.
+``demand_agent/`` (the demand-planning agent, ADR-0036: two more functions run this same image
+with their own command), ``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the
+files and a content hash). No data: the pipeline reads the warehouse from S3 when it runs.
 
 The zip is **reproducible**: files in a fixed order with a fixed date, so the same code gives
 the same bytes. The suggested tag ends with the content hash, so a new tag means new code,
@@ -29,7 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "build" / "pipeline_source.zip"
-FOLDERS = ("forecasting", "agentic_reporting", "specs")
+FOLDERS = ("forecasting", "agentic_reporting", "specs", "demand_agent")
 EXTRA = ("infra/buildspec.yml",)
 SKIP_PARTS = {"__pycache__", "out", ".pytest_cache"}
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)       # the earliest date a zip can hold
@@ -53,8 +54,11 @@ def source_files() -> list[str]:
 
 def build(out: Path, commit: str) -> dict[str, str]:
     files = source_files()
+    # The two demand handlers too: the functions name them as the image's command
+    # (infra/modules/app/demand.tf), so an image without them would fail only when called.
     for must in ("forecasting/Dockerfile.lambda", "forecasting/requirements-lambda.txt",
-                 "forecasting/sql/demand_monthly.sql", "infra/buildspec.yml"):
+                 "forecasting/sql/demand_monthly.sql", "infra/buildspec.yml",
+                 "demand_agent/lambda_front.py", "demand_agent/worker.py"):
         if must not in files:
             raise SystemExit(f"missing {must}: the image cannot be built without it")
     digest = hashlib.sha256()

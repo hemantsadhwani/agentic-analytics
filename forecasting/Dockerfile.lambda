@@ -39,9 +39,12 @@ RUN pip install --only-binary=:all: --no-deps -r /tmp/requirements-lambda.txt \
         --target "${LAMBDA_TASK_ROOT}" \
     && rm /tmp/requirements-lambda.txt
 
-# The code: the pipeline and the small part of agentic_reporting it uses (reading the warehouse).
+# The code: the pipeline and the small part of agentic_reporting it uses (reading the warehouse),
+# and the demand-planning agent (ADR-0036). Its two functions run this same image and override
+# CMD with their own handler (infra/modules/app/demand.tf); the pipeline keeps the CMD below.
 COPY agentic_reporting ${LAMBDA_TASK_ROOT}/agentic_reporting
 COPY forecasting ${LAMBDA_TASK_ROOT}/forecasting
 COPY specs ${LAMBDA_TASK_ROOT}/specs
+COPY demand_agent ${LAMBDA_TASK_ROOT}/demand_agent
 
 CMD ["forecasting.lambda_handler.handler"]

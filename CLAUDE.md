@@ -119,6 +119,31 @@ agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): 
                        Switches: INVESTIGATE_ENABLED (Terraform var investigate_enabled, default true; the kill switch)
                        and PLANNER_MODEL (Terraform var planner_model, default deepseek.v3.2), infra/modules/app/investigate.tf;
                        /api/health reports `investigate` {enabled, planner_model, caps}; runbook docs/runbooks/investigations.md
+demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, deployed on its own, that the sales
+                       assistant reaches over A2A 1.0. Two Lambdas on the PIPELINE image with their own commands
+                       (infra/modules/app/demand.tf): aref-<env>-demand = the front door behind a public function URL
+                       (lambda_front.py: one event, a new app; card.py = the public agent card; door.py = every
+                       sign-in rule as ASGI middleware, real 401/403, before the SDK sees a call; executor.py = open a
+                       review: ONE conditional write (message claim, series-month claim, daily cap, task), then start
+                       the worker, then answer; a planner's sign-off = ONE conditional write in the request handler,
+                       the executor never runs for it) and aref-<env>-demand-worker (worker.py: refusals from its own
+                       store, two integrity checks, every model re-tested with the pipeline's backtest, verdict.py =
+                       the verdict BY CODE from rules.py (fixed before any run), note.py = 3 sentences by a model,
+                       checked by code, else the code's lines). taskstore.py = the task table (DynamoDB
+                       aref-<env>-demand-tasks; SQLite in local mode): states only move forward, a write that lost a
+                       race is refused, a review with no write for 15 min is failed on the next read. contracts.py =
+                       the typed parts that cross the boundary (FROZEN; version 1). Local: `python -m demand_agent`
+                       (devkeys.py signs local tokens; refuses to run in Lambda); `python -m demand_agent.conformance`
+                       = the same stack for the official a2a-tck. Only this package uses a2a-sdk (extra [a2a])
+agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
+                       to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
+                       person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
+                       = our record of each review (state table); contract.py = our own copy of the typed parts (a
+                       test proves it equals the agent's). Routes in service.py: GET /api/reviews[/{id}], POST/GET
+                       /api/me/reviews[/{id}], POST /api/me/reviews/{id}/decision. Page: the panel under the Forecast
+                       check on /investigate (web/src/screens/investigate/DemandReview.tsx). Switch: DEMAND_ENABLED
+                       (Terraform var demand_enabled; env only). Group `demand-planner` signs; never the requester.
+                       Runbook docs/runbooks/demand_agent.md
 ```
 
 ## Commands
@@ -158,4 +183,9 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * Keep `check.py` deterministic. No LLM in the checker, ever (the same for `investigate/checker.py`).
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
+* The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`
+  imports from `agentic_reporting` only `tokens`, `identity`, `providers` (`tests/test_demand_boundary.py`). They
+  agree through `contracts.py` alone; a change there is a new contract version.
+* The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
+  `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.
 * Ruff clean (`ruff check .`), tests offline. Commit messages end with the co-author line.

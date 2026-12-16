@@ -621,3 +621,232 @@ run "investigate_kill_switch" {
     error_message = "switched off, the planner's model is not granted for investigations"
   }
 }
+
+# ADR-0036: the demand-planning agent. Two functions from the PIPELINE image (each overrides the
+# command), a task table, a resource server with three scopes, the sales assistant's machine
+# client and the demand-planner group, on the existing pool. Only with the pipeline image and
+# sign-in. The kill switch is an environment change only: every resource stays.
+run "demand_agent_on_dev" {
+  command = apply
+  variables {
+    name                 = "aref-dev"
+    service_image_tag    = "abc1234-feedbeef00"
+    permissions_boundary = "aref-workload-boundary"
+  }
+  assert {
+    condition = (aws_lambda_function.demand[0].function_name == "aref-dev-demand"
+      && aws_lambda_function.demand_worker[0].function_name == "aref-dev-demand-worker"
+      && aws_dynamodb_table.demand_tasks[0].name == "aref-dev-demand-tasks"
+    && aws_iam_role.demand[0].name == "aref-dev-demand" && aws_iam_role.demand_worker[0].name == "aref-dev-demand-worker")
+    error_message = "the names the design fixed: aref-dev-demand, -demand-worker, -demand-tasks"
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.demand[0], aws_lambda_function.demand_worker[0]] :
+      f.package_type == "Image" && f.image_uri == aws_lambda_function.pipeline[0].image_uri
+    && tolist(f.architectures) == tolist(["arm64"])])
+    error_message = "both run the pipeline's own image, on arm64"
+  }
+  assert {
+    condition = (tolist(aws_lambda_function.demand[0].image_config[0].command) == tolist(["demand_agent.lambda_front.handler"])
+    && tolist(aws_lambda_function.demand_worker[0].image_config[0].command) == tolist(["demand_agent.worker.handler"]))
+    error_message = "each function overrides the image command with its own handler"
+  }
+  assert {
+    condition = (aws_lambda_function.demand[0].memory_size == 1024 && aws_lambda_function.demand[0].timeout == 30
+      && aws_lambda_function.demand_worker[0].memory_size == 2048 && aws_lambda_function.demand_worker[0].timeout == 600
+    && aws_lambda_function.demand_worker[0].ephemeral_storage[0].size == 1024)
+    error_message = "front door 1024 MB / 30 s; worker the pipeline's memory, 600 s, 1 GB of /tmp"
+  }
+  assert {
+    condition     = aws_lambda_function_event_invoke_config.demand_worker[0].maximum_retry_attempts == 0
+    error_message = "AWS never retries the worker; the code does its own single retry"
+  }
+  assert {
+    condition = (toset(keys(aws_lambda_function.demand[0].environment[0].variables)) == toset(["DEMAND_TABLE", "DEMAND_WORKER_FUNCTION",
+      "AUTH_ISSUER", "AUTH_CLIENT_ID", "DEMAND_AGENT_CLIENT_ID", "DEMAND_RESOURCE", "DEMAND_TOKEN_URL", "DEMAND_DAILY_CAP", "PYTHONIOENCODING"])
+      && aws_lambda_function.demand[0].environment[0].variables["DEMAND_TABLE"] == "aref-dev-demand-tasks"
+      && aws_lambda_function.demand[0].environment[0].variables["DEMAND_WORKER_FUNCTION"] == "aref-dev-demand-worker"
+      && aws_lambda_function.demand[0].environment[0].variables["AUTH_CLIENT_ID"] == aws_cognito_user_pool_client.web[0].id
+      && aws_lambda_function.demand[0].environment[0].variables["DEMAND_AGENT_CLIENT_ID"] == aws_cognito_user_pool_client.sales_assistant[0].id
+      && aws_lambda_function.demand[0].environment[0].variables["DEMAND_RESOURCE"] == "aref-dev-demand"
+      && aws_lambda_function.demand[0].environment[0].variables["DEMAND_TOKEN_URL"] == "${output.sign_in_domain}/oauth2/token"
+    && aws_lambda_function.demand[0].environment[0].variables["DEMAND_DAILY_CAP"] == "40")
+    error_message = "the front door's environment is exactly the design's, and never its own URL (a cycle)"
+  }
+  assert {
+    condition = (toset(keys(aws_lambda_function.demand_worker[0].environment[0].variables)) == toset(["DEMAND_TABLE", "ARTIFACTS_BUCKET",
+      "DATA_KEY", "FORECAST_KEY", "DEMAND_MODEL", "WORK_DIR", "PYTHONIOENCODING"])
+      && aws_lambda_function.demand_worker[0].environment[0].variables["DEMAND_MODEL"] == "google.gemma-3-12b-it"
+    && aws_lambda_function.demand_worker[0].environment[0].variables["WORK_DIR"] == "/tmp/demand")
+    error_message = "the worker's environment is exactly the design's"
+  }
+  assert {
+    condition     = aws_lambda_function_url.demand[0].authorization_type == "NONE" && aws_lambda_permission.demand_url[0].function_url_auth_type == "NONE" && aws_lambda_permission.demand_url[0].action == "lambda:InvokeFunctionUrl"
+    error_message = "a public URL (the card is public; the code checks every task call's token)"
+  }
+  assert {
+    condition = (aws_dynamodb_table.demand_tasks[0].billing_mode == "PAY_PER_REQUEST" && aws_dynamodb_table.demand_tasks[0].hash_key == "pk"
+      && aws_dynamodb_table.demand_tasks[0].range_key == "sk" && aws_dynamodb_table.demand_tasks[0].ttl[0].attribute_name == "ttl"
+    && aws_dynamodb_table.demand_tasks[0].ttl[0].enabled)
+    error_message = "on demand (nothing billed for requests while idle), pk/sk, items expire by ttl"
+  }
+  assert {
+    condition = (aws_iam_role.demand[0].permissions_boundary == "arn:aws:iam::111122223333:policy/aref-workload-boundary"
+    && aws_iam_role.demand_worker[0].permissions_boundary == aws_iam_role.demand[0].permissions_boundary)
+    error_message = "both new roles wear the boundary"
+  }
+  assert {
+    condition = (toset(flatten([for s in jsondecode(aws_iam_role_policy.demand[0].policy).Statement : s.Action if s.Sid == "TaskTableItems"]))
+      == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"])
+      && one([for s in jsondecode(aws_iam_role_policy.demand[0].policy).Statement : s.Resource if s.Sid == "StartTheWorker"]) == aws_lambda_function.demand_worker[0].arn
+    && length(jsondecode(aws_iam_role_policy.demand[0].policy).Statement) == 3)
+    error_message = "the front door: items on its table (no Scan, no admin), invoke the worker, its own logs; nothing else"
+  }
+  assert {
+    condition = (toset(one([for s in jsondecode(aws_iam_role_policy.demand_worker[0].policy).Statement : s.Resource if s.Sid == "ReadWarehouseAndForecastStore"]))
+      == toset(["arn:aws:s3:::mock/data/adventureworks.sqlite", "arn:aws:s3:::mock/forecast/forecast_store.sqlite"])
+      && one([for s in jsondecode(aws_iam_role_policy.demand_worker[0].policy).Statement : s.Resource if s.Sid == "OneModelInRegion"]) == "arn:aws:bedrock:ap-south-1::foundation-model/google.gemma-3-12b-it"
+    && !strcontains(aws_iam_role_policy.demand_worker[0].policy, "dynamodb:Scan") && !strcontains(aws_iam_role_policy.demand[0].policy, "dynamodb:Scan"))
+    error_message = "the worker reads exactly the warehouse and the forecast store, and calls one model"
+  }
+  assert {
+    condition     = length(aws_iam_role_policy.demand_pull_shared) == 0 && length(aws_iam_role_policy.demand_worker_pull_shared) == 0
+    error_message = "dev pulls from its own repository; no extra pull right"
+  }
+  assert {
+    condition = (aws_cognito_resource_server.demand[0].identifier == "aref-dev-demand"
+      && toset([for s in aws_cognito_resource_server.demand[0].scope : s.scope_name]) == toset(["review.request", "review.read", "review.sign"])
+    && aws_cognito_user_pool.users[0].user_pool_tier == "LITE")
+    error_message = "one resource server, three scopes, and the pool stays on LITE"
+  }
+  assert {
+    condition = (aws_cognito_user_pool_client.sales_assistant[0].name == "aref-dev-sales-assistant"
+      && aws_cognito_user_pool_client.sales_assistant[0].generate_secret
+      && tolist(aws_cognito_user_pool_client.sales_assistant[0].allowed_oauth_flows) == tolist(["client_credentials"])
+      && toset(aws_cognito_user_pool_client.sales_assistant[0].allowed_oauth_scopes) == toset(["aref-dev-demand/review.request", "aref-dev-demand/review.read", "aref-dev-demand/review.sign"])
+      && tolist(aws_cognito_user_pool_client.sales_assistant[0].explicit_auth_flows) == tolist(["ALLOW_REFRESH_TOKEN_AUTH"])
+      && aws_cognito_user_pool_client.sales_assistant[0].access_token_validity == 60
+    && aws_cognito_user_pool_client.sales_assistant[0].enable_token_revocation)
+    error_message = "the machine client: a secret, client_credentials only, the three scopes, no user sign-in, 60-minute tokens"
+  }
+  assert {
+    condition     = aws_cognito_user_group.demand_planner[0].name == "demand-planner" && output.demand_planner_group == "demand-planner"
+    error_message = "the demand-planner group"
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+      f.environment[0].variables["DEMAND_ENABLED"] == "1"
+      && f.environment[0].variables["DEMAND_AGENT_URL"] == "https://mockurlid0123.lambda-url.ap-south-1.on.aws"
+      && f.environment[0].variables["DEMAND_TOKEN_URL"] == "${output.sign_in_domain}/oauth2/token"
+      && f.environment[0].variables["DEMAND_CLIENT_ID"] == aws_cognito_user_pool_client.sales_assistant[0].id
+      && f.environment[0].variables["DEMAND_CLIENT_SECRET"] == aws_cognito_user_pool_client.sales_assistant[0].client_secret
+    && f.environment[0].variables["DEMAND_RESOURCE"] == "aref-dev-demand"])
+    error_message = "the chat, service and AG-UI functions know where the agent is (URL without the trailing slash) and how to get a token"
+  }
+  assert {
+    condition = (toset(keys(aws_apigatewayv2_route.demand_public)) == toset(["GET /api/reviews", "GET /api/reviews/{id}"])
+    && alltrue([for r in aws_apigatewayv2_route.demand_public : r.authorization_type != "JWT" && r.authorizer_id == null && r.target == "integrations/${aws_apigatewayv2_integration.chat.id}"]))
+    error_message = "two public review routes on the same integration, no authorizer"
+  }
+  assert {
+    condition = (toset(keys(aws_apigatewayv2_route.demand_signed_in)) == toset(["POST /api/me/reviews", "GET /api/me/reviews",
+      "GET /api/me/reviews/{id}", "POST /api/me/reviews/{id}/decision"])
+      && alltrue([for r in aws_apigatewayv2_route.demand_signed_in : r.authorization_type == "JWT" && r.authorizer_id == aws_apigatewayv2_authorizer.jwt[0].id
+    && r.target == "integrations/${aws_apigatewayv2_integration.chat.id}"]))
+    error_message = "four signed-in review routes behind the JWT authorizer"
+  }
+  assert {
+    condition = (output.demand_agent_url == "https://mockurlid0123.lambda-url.ap-south-1.on.aws"
+      && output.demand_agent_card_url == "https://mockurlid0123.lambda-url.ap-south-1.on.aws/.well-known/agent-card.json"
+      && output.demand_function == "aref-dev-demand" && output.demand_worker_function == "aref-dev-demand-worker"
+    && output.demand_table == "aref-dev-demand-tasks" && output.demand_enabled)
+    error_message = "the outputs the deploy and the smoke test read"
+  }
+}
+
+run "demand_kill_switch_changes_the_environment_only" {
+  command = plan
+  variables {
+    name           = "aref-dev"
+    demand_enabled = false
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !output.demand_enabled
+    error_message = "the kill switch sets DEMAND_ENABLED=0"
+  }
+  assert {
+    condition = (length(aws_lambda_function.demand) == 1 && length(aws_lambda_function.demand_worker) == 1
+      && length(aws_dynamodb_table.demand_tasks) == 1 && length(aws_cognito_user_pool_client.sales_assistant) == 1
+      && length(aws_cognito_resource_server.demand) == 1 && length(aws_cognito_user_group.demand_planner) == 1
+    && length(aws_apigatewayv2_route.demand_public) == 2 && length(aws_apigatewayv2_route.demand_signed_in) == 4)
+    error_message = "switched off, every resource stays: a deploy never deletes (plan_guard.py)"
+  }
+}
+
+run "demand_agent_needs_sign_in" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    auth_enabled = false
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !contains(keys(aws_lambda_function.chat.environment[0].variables), "DEMAND_AGENT_URL")
+    error_message = "no sign-in: DEMAND_ENABLED=0 and nothing else"
+  }
+  assert {
+    condition = (length(aws_lambda_function.demand) == 0 && length(aws_lambda_function.demand_worker) == 0 && length(aws_dynamodb_table.demand_tasks) == 0
+      && length(aws_cognito_resource_server.demand) == 0 && length(aws_apigatewayv2_route.demand_signed_in) == 0
+    && output.demand_agent_url == "" && output.demand_agent_card_url == "" && output.demand_function == "")
+    error_message = "no sign-in: no demand resource at all, empty outputs"
+  }
+}
+
+run "demand_agent_needs_the_pipeline_image" {
+  command = plan
+  variables {
+    name               = "aref-dev"
+    pipeline_image_tag = ""
+  }
+  assert {
+    condition     = length(aws_lambda_function.demand) == 0 && length(aws_cognito_user_pool_client.sales_assistant) == 0 && length(aws_apigatewayv2_route.demand_public) == 0
+    error_message = "no image: no demand resource"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !contains(keys(aws_lambda_function.chat.environment[0].variables), "DEMAND_CLIENT_SECRET")
+    error_message = "no image: DEMAND_ENABLED=0"
+  }
+}
+
+run "prod_demand_agent_runs_dev_image_by_digest" {
+  command = apply
+  variables {
+    name                   = "aref-prod"
+    pipeline_build_enabled = false
+    pipeline_image_tag     = ""
+    pipeline_image_uri     = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-pipeline@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    permissions_boundary   = "aref-workload-boundary"
+  }
+  assert {
+    condition = (aws_lambda_function.demand[0].image_uri == var.pipeline_image_uri && aws_lambda_function.demand_worker[0].image_uri == var.pipeline_image_uri
+    && aws_lambda_function.demand[0].function_name == "aref-prod-demand")
+    error_message = "prod's agent runs exactly the digest dev ran"
+  }
+  assert {
+    condition = (jsondecode(aws_iam_role_policy.demand_pull_shared[0].policy).Statement[0].Resource == "arn:aws:ecr:ap-south-1:111122223333:repository/aref-dev-pipeline"
+    && jsondecode(aws_iam_role_policy.demand_worker_pull_shared[0].policy).Statement[0].Resource == "arn:aws:ecr:ap-south-1:111122223333:repository/aref-dev-pipeline")
+    error_message = "both prod roles may pull from dev's pipeline repository, and only that one"
+  }
+  assert {
+    condition     = aws_cognito_resource_server.demand[0].identifier == "aref-prod-demand" && aws_cognito_user_pool_client.sales_assistant[0].name == "aref-prod-sales-assistant"
+    error_message = "prod's own resource server and machine client"
+  }
+}
+
+run "demand_model_must_be_a_model_id" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    demand_model = "Gemma 3"
+  }
+  expect_failures = [var.demand_model]
+}

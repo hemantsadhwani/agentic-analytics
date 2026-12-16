@@ -12,6 +12,10 @@ name: ci
 #                         ask-back, refusals, understanding, execution, dropped-filter control;
 #                         forecast questions over the fixture store: tool, arguments, numbers,
 #                         four faulty-picker controls and a fabricating writer
+#   demand-agent (3.12, 3.13) ── the demand-planning agent over A2A (ADR-0036) on AdventureWorks:
+#                         the door, the task store on SQLite and DynamoDB (moto), the worker, the
+#                         sales assistant's real client against the real agent in one process, the
+#                         official SDK client, and the contract set offline (232 cases)
 #   ontology           ── the ontology layer (optional extra): ontology/*.ttl match the specs, SHACL
 #                         conforms, every shape's mutation is caught, SPARQL = SQL on AdventureWorks
 #   graphdb            ── Neo4j 5 as a service container: the graph loads idempotently, equals the RDF
@@ -63,7 +67,8 @@ jobs:
       # in-memory exporter; no keys, no server, no network). [forecast] = pandas and the model
       # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
-      - run: pip install -e ".[dev,observe,forecast,mcp,api]"
+      # [a2a] = the official A2A SDK the demand-planning agent serves with (tests/test_demand_*.py, ADR-0036).
+      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a]"
       - run: make samples PY=python
       - run: pytest -q
 
@@ -123,6 +128,35 @@ jobs:
             --out /tmp/aw --checkpoint-db /tmp/aw/cp.sqlite | tee /tmp/aw.log
           grep -q "0 unverified" /tmp/aw.log
           test -f /tmp/aw/reports/monthly-business-review/*.html
+
+  # The demand-planning agent over A2A (ADR-0036). Its worker, interop and eval tests need
+  # AdventureWorks, which the test job does not download, so every demand test runs here (a glob:
+  # a new file is never left out). Both Pythons: the Lambda runs 3.12, and the A2A SDK takes a
+  # different code path below 3.13. [forecast] = the pipeline's backtest the worker re-runs;
+  # [a2a] = the official SDK; [api] = the sales assistant's routes and its HTTP client.
+  demand-agent:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/cache@v4
+        with:
+          path: samples/.cache
+          key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
+      - run: pip install -e ".[dev,forecast,mcp,api,a2a]"
+      - run: python samples/load_adventureworks.py
+      - run: pytest -q tests/test_demand_*.py tests/test_smoke_checks.py
+      # The contract set, offline: every series-month of the store, every door rule, the
+      # sign-off rules, duplicates and the cap, through the real app (fake note model, $0).
+      - run: python -m eval.demand_agent_eval --fake
 
   # The ontology layer (ADR-0007). It needs the optional [ontology] extra (rdflib, pyshacl), so it
   # has its own job; the test job above installs only [dev] and skips tests/test_ontology.py.
