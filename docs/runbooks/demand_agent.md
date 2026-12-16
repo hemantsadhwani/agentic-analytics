@@ -207,18 +207,44 @@ the agent exists and its switch is on. With no credentials it checks:
 No model is called. Before the smoke test, `infra/function_url_access.py check --function
 aref-<env>-demand` checks the URL's two permissions.
 
-## 9. Not proven until the first deploy
+## 9. What the first deploy proved, and what is still open
 
-- That the deploy role may create the new API Gateway routes and the Cognito resource server,
-  client and group. Its rights on these child resources rest on the tag of the API and of the user
-  pool (ADR-0026, "Not proven until the first run"). Partly proven since: CloudTrail, read on
-  16 Dec 2026, shows deploy-role sessions making `CreateIdentityProvider` and
-  `UpdateUserPoolClient` on the pool (6 Dec) and `UpdateIntegration` on the API (7 Dec, dev and
-  prod). Only the tag statements allow those calls, so the tag does reach child resources. Not
-  yet made by the deploy role: `CreateRoute`, `CreateResourceServer`, `CreateUserPoolClient`,
-  `CreateGroup`. If one fails, it fails closed with `AccessDenied` during the apply: see
-  [prod_and_deploys.md](prod_and_deploys.md), "What could fail on the first run", item 2.
-- That a `client_credentials` client works on this pool's Lite tier. The Cognito pricing page lists
-  machine-to-machine authorization as an add-on for Lite; the deployed behaviour is not yet seen.
-- The agent's own behaviour (the card, the 401, the review flow): proved by the smoke test above
-  on dev, then on prod after its promotion.
+Proved on dev, 16 Dec 2026 (`release-d2aaa1c`; details in
+[the evidence page](../evidence/a2a_demand_agent.md), section 8):
+
+- The deploy role may create the API Gateway routes and the Cognito resource server, client and
+  group. The apply made all of them with no refused call.
+- A `client_credentials` client works on this pool's Lite tier: a token for each scope.
+- The agent's own behaviour: the card, the 401, the scope rules, a review through the worker.
+
+Still open: a review asked by a signed-in person through the deployed door (its role's write
+of a new review and its hand-off to the worker have not run for real), and the same on prod.
+
+## 10. Checks to run by hand
+
+**The image loads.** Every deploy does this; by hand:
+
+```bash
+aws lambda invoke --function-name aref-dev-pipeline --cli-binary-format raw-in-base64-out \
+  --payload '{"check":"imports"}' out.json && cat out.json      # {"ok": true, ...}; runs nothing
+```
+
+A 502 from the agent's address with `PermissionError` in `/aws/lambda/aref-<env>-demand` means
+the image's files are not readable by the function's user. `infra/package_pipeline_source.py`
+sets the mode (`READABLE`); `tests/test_demand_infra.py` checks it.
+
+**One winner when many sign at once, on the real table.** With AWS credentials:
+
+```bash
+DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/test_demand_store.py -k eight_signers
+```
+
+It writes under random names, counts against its own "day", and deletes its rows.
+
+## 11. How long a review takes
+
+Measured on dev, 16 Dec 2026: about 60 seconds on a warm worker, about 137 seconds from a cold
+start. Nearly all of it is the re-test of `auto_arima` on all 45 bottom series. A cold start
+also runs past Lambda's 10-second limit for loading code, so Lambda loads it a second time
+inside the call. The worker's limit is 600 seconds; a review with no write for 15 minutes is
+failed on the next read (section 5).

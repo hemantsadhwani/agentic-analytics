@@ -4,8 +4,8 @@ The measurements behind [ADR-0036](../adr/0036-demand-planning-agent-over-a2a.md
 proofs was written in the ADR before any run. This page says what each one showed, how to run
 it again, and what is not proved yet.
 
-Everything here ran on a laptop, before the first deploy. Nothing on this page is a claim
-about the deployed agent; the last section lists what the first deploy must still show.
+Sections 1 to 7 ran on a laptop, before the first deploy. Section 8 is the deployed agent on
+dev. The last section lists what is still not proved. Nothing here is a claim about prod.
 
 ## What ran
 
@@ -149,13 +149,70 @@ two sides, found these. Each has a test.
 | A percent-encoded path was not decoded in the Lambda entry | Decoded as a web server does; an encoded slash matches no route | `tests/test_demand_lambda.py` |
 | A non-text task id or method made the door fail with a 500 | A plain 400 | `tests/test_demand_door.py` |
 
-## Not proved here
+## 8. On dev (16 Dec 2026, `release-d2aaa1c`)
 
-- **Real Cognito.** The machine sign-in (client credentials) on the user pool's Lite tier, and real key fetching by the verifier. Local runs sign tokens with a local key.
-- **Real DynamoDB.** Conditional writes and transactions ran against `moto`, an in-process stand-in. `moto` is not atomic under threads: on the first CI run, two of eight signers won there. DynamoDB itself makes a conditional write atomic. So the eight-signer race runs on SQLite, and on a real table when `DEMAND_TEST_TABLE` names one.
-- **The deployed image on Python 3.12 and arm64.** CI runs the tests on 3.12; the image itself is proved by the smoke test on dev.
-- **Time per review on Lambda.** The 24 seconds are a laptop's.
-- **One log query across the deployed log groups.** The query is in the [runbook](../runbooks/demand_agent.md), section 4.
+The agent is deployed on dev: two Lambda functions on the pipeline image, their own roles, the
+task table, a Cognito resource server with three scopes, a machine client and the group
+`demand-planner`. The deploy role created all of it in one apply, with no refused call.
+
+### What the deploy found first
+
+The first deploy (`c9ba0aa`) failed its smoke test: the agent's address answered 502.
+
+- **Cause.** The image's source files were packed `rw-------`. Python packs a file that way when a zip is made on Linux. CodeBuild and Docker keep the mode, so the files belonged to root alone. Lambda runs a function as another user, and the import failed with "Permission denied".
+- **It was older than this release.** The image of `release-941b1d0`, the one on prod, has the same modes (read layer by layer from the registry). Nothing had shown it: the image's own command is the forecasting pipeline, only the monthly schedule calls it, and the function last ran on 5 December.
+- **What it would have cost.** Prod's schedule is on. Its run on 1 January would have failed the same way.
+- **Fix (`d2aaa1c`).** Every file is packed `rw-r--r--`, and a test checks it. Every deploy now sends the pipeline function `{"check": "imports"}`: it loads the whole pipeline and every model library, and runs nothing. That step passed on dev.
+
+No test before the deploy runs the image. The pull request, the local run on real models and
+2,471 tests were all green.
+
+### The deployed agent, checked
+
+| Check | Result |
+|---|---|
+| The public card, at the function's address | 200. One skill, `review-forecast`. Two bindings, JSON-RPC and HTTP+JSON, both 1.0. No streaming, no push |
+| A task call with no token, or a made-up token | 401 |
+| Machine sign-in on the real pool (client credentials, Cognito Lite tier) | A token for each of the three scopes |
+| The door, on Lambda, with those real tokens | Verified against Cognito's keys. Read scope: a missing task is 404, the list is 200 (real table, the function's own role). Request scope on a read: 403 `missing_scope`. Read scope on a send: 403 `missing_scope` |
+| A send with the right scope and no person's token | 403 `no_user`. The same with a made-up person's token |
+| JSON-RPC `GetTask` with a real token | Answers "Task not found" |
+| The sales assistant on dev | `/api/health` reports the agent on and its card read. The public review route answers. A signed-out request to open a review gets 401 |
+| The page on dev | The June 2013 investigation shows the panel under the Forecast check; a signed-out visitor sees "Sign in to ask for a review". Eleven of eleven older example questions answer as before. No console error |
+| The smoke test of the deploy | Passed: the card, the 401, the review route, and an investigation with no failed agent |
+
+### One review through the deployed worker
+
+Two reviews ran on the deployed worker function, on the deployed image: real S3, real
+DynamoDB, real Bedrock.
+
+| | Components, June 2013 | Bikes in Canada, June 2013 |
+|---|---|---|
+| Worker | cold start | warm |
+| Answer to "open a review" | 1.2 s | 0.9 s |
+| Verdict ready after | 137 s | 60 s |
+| Verdict | raise at the next model review | raise at the next model review |
+| Note | by the model, passed the code check | by the model, passed the code check |
+| Note cost | $0.0001 | $0.0001 |
+| The asker signs | refused, `not_a_planner` | refused, `not_a_planner` |
+| A planner signs | completed | completed |
+
+- **How it was driven.** No person had signed in on dev, and a real person's token needs one. So the front door's code ran on a laptop with dev's own settings: real machine tokens, the real task table, and the real hand-off to the worker function. Only the person's token came from a local test key. The worker did the review in the cloud. The test's rows were deleted afterwards.
+- **A review is slower on Lambda than on a laptop**: 60 seconds warm and 137 seconds from a cold start, against 24. The eight models are re-tested on all 45 bottom series, one thread, on a slower processor. A cold start adds the model libraries' load and compile time. The page shows each step while it waits.
+- **A cold start runs past Lambda's 10-second limit for loading code.** Lambda then loads it again inside the call. It costs seconds, not correctness.
+
+### Eight signers on the real table
+
+`DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/test_demand_store.py -k eight_signers`:
+eight threads sign one review at the same instant on the real DynamoDB table. One winner, in
+four runs of four. The test deletes its rows.
+
+## Not proved yet
+
+- **A review asked by a signed-in person on dev.** It is the one path that needs a person's sign-in. Until it runs, two rights of the front door's role have not been used for real: its write of a new review and its hand-off to the worker. Terraform grants both, and the policy test covers the write.
+- **The two-person sign-off on the page on dev.** It ran on a laptop with the real page, service, agent and models.
+- **One log query across the four deployed log groups for one review.** The worker's lines carry the trace id on dev. The query is in the [runbook](../runbooks/demand_agent.md), section 4.
+- **Prod.** Nothing in this release is on prod.
 - **A second product calling the agent.** The sales assistant is the only caller we operate. The SDK client and the kit stand in for "another team's agent".
 
 ## Run it again

@@ -1,6 +1,6 @@
 # 36. Forecasting gets its own agent, and the sales assistant reaches it over A2A
 
-**Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store (section "What it showed"). Not live on prod: a release note here will say when it is.
+**Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store, then deployed to dev the same day (`release-d2aaa1c`; section "What it showed"). Not live on prod: a release note here will say when it is.
 
 **In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs the result.
 
@@ -113,7 +113,7 @@ One more seam was found by joining the two sides in one test (`tests/test_demand
 - **Half a release is a human.** A review nobody signs stays at `INPUT_REQUIRED` until its record expires. That is the design: the agent's team decides when.
 
 ## What it showed
-Measured on 16 Dec 2026, before the first deploy. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
+Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
 
 1. **Conformance.** The official A2A test kit (`a2aproject/a2a-tck` at `5e6f37c`, spec 1.0.1), two runs.
    - Our server stack with the kit's own test behaviours: **133 passed, 0 failed**, 130 skipped. By requirement: MUST 60 passed, 0 failed; SHOULD 9 passed, 0 failed; MAY 3 passed. The skips are gRPC, streaming and push notifications, which the card says the agent does not offer.
@@ -124,13 +124,21 @@ Measured on 16 Dec 2026, before the first deploy. Details, commands and files: [
 4. **The contract set** (`eval/demand_agent_eval.py`), 232 cases through the real app, on a copy of the production store with the real note model: **232 right, 0 wrong outcome, 0 wrong number, 0 leaked.** 180 are every series-month in the store (14 accepted, 166 refused by the agent's own data), 34 are door rules, 7 sign-off rules, 8 malformed requests, 2 duplicates, 1 cap.
 5. **Real runs.** 14 accepted reviews: 7 watch, 6 raise at the next review, 1 keep. Every note was the model's and passed the code check on the first try. One review takes about 24 seconds on a laptop (median 23.9 s, 95th percentile 24.8 s) and costs about $0.0001 for the note. The front door answers in about 20 ms.
 6. **The note model was picked by a run.** Gemma 3 12B and DeepSeek V3.2 each wrote all 14 notes. With the first prompt Gemma's were true but hard to read, and DeepSeek wrote "within the band" about a miss outside it. We fixed the prompt and added a code rule. Then both wrote 14 of 14 on the first try, equally clear. Gemma costs about nine times less, so it is the default.
-7. **One trace id on both sides.** In the joined test one id selects the sales assistant's lines, the front door's and the worker's, and no token is in any line or in the stored task. The same query on the deployed log groups is in the runbook; it is run on dev at the first deploy.
+7. **One trace id on both sides.** In the joined test one id selects the sales assistant's lines, the front door's and the worker's, and no token is in any line or in the stored task. The same query on the deployed log groups is in the runbook. On dev the worker's lines carry the id; the query across all four groups waits for the first review asked by a signed-in person (item 8).
+8. **On dev** (`release-d2aaa1c`, 16 Dec 2026).
+   - The card is live. A call with no token gets 401. Machine sign-in works on the real Cognito pool for all three scopes. The deployed door verifies those tokens, reads the real table under its own role, and answers 403 `missing_scope` and 403 `no_user` where it must, in both bindings.
+   - Two reviews ran through the deployed worker: real S3, DynamoDB and Bedrock. Both ended in a verdict, a model-written note that passed the check, a refused signature from the asker and an accepted one from a planner.
+   - Eight signers at the same instant on the real DynamoDB table: one winner, four runs of four.
+   - **A review takes 60 seconds on a warm worker and 137 seconds from a cold start**, against 24 on a laptop.
+   - The first deploy failed its smoke test, and the cause was older than this release: the pipeline image's files were readable by root alone, so no function on it could load its code. The forecasting function had not run since 5 December, and prod's run on 1 January would have failed. Fixed, tested, and every deploy now makes that function load its code.
+   - Not yet run on dev: a review asked by a signed-in person through the deployed door, and the two-person sign-off on the page.
 
 ## Limits
 - The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
 - The sales assistant is the only client we operate. The proof that others can call the agent is the SDK client and the test kit, not a second product.
 - Both agents run in one AWS account. In a company the demand agent would sit in the supply-chain team's account. Here the boundary is identity: its own role, table, log group and address, and a token check on every call. The agents talk only over HTTPS with signed tokens, so moving the demand agent to another account changes where Terraform applies it, not the code.
 - No streaming and no push notifications. The card says so.
+- A review is slow on Lambda: about a minute warm, over two from a cold start. Every model is re-tested on all 45 bottom series, because a level above the bottom is the sum of bottom forecasts. The page shows each step while it runs.
 - Cancel is open to any caller with the request scope. The sales assistant does not offer it.
 
 <details>

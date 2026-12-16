@@ -135,6 +135,8 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        the typed parts that cross the boundary (FROZEN; version 1). Local: `python -m demand_agent`
                        (devkeys.py signs local tokens; refuses to run in Lambda); `python -m demand_agent.conformance`
                        = the same stack for the official a2a-tck. Only this package uses a2a-sdk (extra [a2a])
+                       LIVE ON DEV since d2aaa1c (16 Dec 2026); NOT on prod until its release note says so.
+                       A review takes about 60 s warm and 137 s cold on Lambda (docs/evidence/a2a_demand_agent.md)
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
@@ -188,4 +190,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
   agree through `contracts.py` alone; a change there is a new contract version.
 * The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
   `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.
+* A file packed for an image is `rw-r--r--` (`READABLE` in both `infra/package_*_source.py`): Lambda does not run
+  as root. A new function on an image is not tested until a deploy step has called it: the pipeline function
+  answers `{"check": "imports"}` for that.
 * Ruff clean (`ruff check .`), tests offline. Commit messages end with the co-author line.
