@@ -95,7 +95,7 @@ agentic_reporting/graphdb.py   the graph in a graph DB (ADR-0030; extra [graphdb
                        Cypher twins of the SPARQL helpers. Two backends, ONE Cypher dialect (Neptune's subset: no list
                        properties (a|b text), static labels, no constraint DDL, nodes found by ~id = <ns>/<iri>):
                        NeptuneBackend = DEPLOYED (Neptune Analytics graph session, env NEPTUNE_GRAPH_ID, IAM-signed,
-                       retries "resubmit"); Neo4jBackend = CI test engine only. AdventureWorks: 1,623 nodes, 3,101 rels
+                       retries "resubmit"); Neo4jBackend = CI test engine only. AdventureWorks: 1,644 nodes, 3,117 rels (dev and prod, 16 Dec 2026; 1,623 and 3,101 before the promotion and data-note chunks)
 agentic_reporting/graph_chat.py   the graph route in chat (ADR-0030): is_graph_question (code rule from entity labels +
                        relation words; all golden graph Qs yes, all document Qs no) → text_to_cypher with the SQL model,
                        DeepSeek V3.2 fallback once on refusal → answer = template over rows; refused → documents route.
