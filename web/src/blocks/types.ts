@@ -152,6 +152,12 @@ export type Checked1 = boolean | null;
 export type Lines = string[];
 export type Note3 = string;
 export type Queries1 = string[];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type Periods = [string] | [string, string] | [string, string, string];
+export type SeriesId = string;
 export type Sources1 = Source[];
 export type Status2 = "ok" | "nothing" | "failed" | "unchecked";
 export type TaskId = string;
@@ -506,6 +512,8 @@ export interface PlanTask {
 /**
  * What one task found. ``lines`` are written by code from the rows; ``checked`` is the
  * code checker's verdict on this finding against its own rows (None: nothing to check).
+ * ``review_target``: only on a forecast finding outside the band while demand reviews are on;
+ * absent from the snapshot otherwise (a page that does not know it ignores it).
  *
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Finding".
@@ -517,10 +525,22 @@ export interface Finding {
   lines?: Lines;
   note?: Note3;
   queries?: Queries1;
+  review_target?: ReviewTarget | null;
   sources?: Sources1;
   status?: Status2;
   table?: Table | null;
   task_id: TaskId;
   title: Title6;
   type: Type15;
+}
+/**
+ * A forecast finding's offer to the demand-planning agent (ADR-0036): the series and the
+ * months outside the band, copied from ``WireFinding.review_target``.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "ReviewTarget".
+ */
+export interface ReviewTarget {
+  periods: Periods;
+  series_id: SeriesId;
 }

@@ -1,7 +1,8 @@
-import { useId } from "react";
+import { useContext, useId } from "react";
 import { CircleSlash, Info, ShieldCheck } from "lucide-react";
 import type { Finding } from "@/blocks/model";
 import { AGENT } from "@/blocks/labels";
+import { FindingExtra } from "@/blocks/findingExtra";
 import { SourcesBlock } from "./SourcesBlock";
 import { TwinToggle } from "./TwinToggle";
 
@@ -26,6 +27,7 @@ export function FindingBlock({ block }: { block: Finding }) {
   const lines = block.lines ?? [];
   const sources = block.sources ?? [];
   const quiet = block.status !== "ok";
+  const extra = useContext(FindingExtra);
   return (
     <article aria-labelledby={id} tabIndex={-1} className="scroll-mt-24 space-y-2 rounded-xl border bg-card p-4" data-finding={block.task_id}>
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -63,6 +65,7 @@ export function FindingBlock({ block }: { block: Finding }) {
           {block.status === "nothing" || (block.agent === "relationships" && block.status === "ok") ? <Info aria-hidden className="size-4" /> : <CircleSlash aria-hidden className="size-4" />} {mark.text}
         </p>
       ) : null}
+      {extra ? extra(block) : null}
     </article>
   );
 }

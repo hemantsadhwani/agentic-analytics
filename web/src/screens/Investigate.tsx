@@ -4,8 +4,11 @@
 import { ArrowRight, Calculator, Network, Search, ShieldBan, Timer } from "lucide-react";
 import { useHealth } from "@/api/queries";
 import { AnswerView } from "@/blocks/AnswerView";
+import { FindingExtra } from "@/blocks/findingExtra";
+import type { Finding } from "@/blocks/model";
 import { Button } from "@/components/ui/button";
 import { healthLine } from "./Ask";
+import { DemandReviews } from "./investigate/DemandReview";
 import { EXAMPLES } from "./investigate/examples";
 import { RunBoard } from "./investigate/RunBoard";
 import { Kicker, Step } from "./Marketing";
@@ -14,6 +17,10 @@ import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 export const ADR_URL = "https://github.com/hemantsadhwani/agentic-analytics/blob/main/docs/adr/0035-multi-agent-investigations.md";
 
 const OMIT = ["plan"];
+
+/** Under the Forecast check's finding: the demand-planning agent's review panel (ADR-0036),
+ *  when the finding names months outside the band. Nothing under any other finding. */
+const reviewPanel = (f: Finding) => (f.agent === "forecast" && f.review_target ? <DemandReviews finding={f} /> : null);
 
 export function Investigate() {
   const { run, text, setText, asked, ask, onChoice, busy } = usePublicAsk();
@@ -103,7 +110,9 @@ export function Investigate() {
 
       <section aria-label="The run" className="mx-auto max-w-6xl space-y-6 px-6 pb-10">
         <RunBoard run={run} caps={health.data?.investigateCaps ?? null} />
-        <AnswerView run={run} question={asked} onChoice={onChoice} hideSteps omit={OMIT} />
+        <FindingExtra.Provider value={reviewPanel}>
+          <AnswerView run={run} question={asked} onChoice={onChoice} hideSteps omit={OMIT} />
+        </FindingExtra.Provider>
       </section>
 
       <section id="built" className="border-t border-grid">

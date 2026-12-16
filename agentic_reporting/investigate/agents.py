@@ -53,7 +53,7 @@ from agentic_reporting.investigate.tasks import (
     cut_picks_model,
     drill_picks_model,
 )
-from agentic_reporting.investigate.wire import WireFinding, WireSource, WireTable
+from agentic_reporting.investigate.wire import ReviewTarget, WireFinding, WireSource, WireTable
 from agentic_reporting.schema_graph import DEFAULT_METRICS
 
 PICK_TOKENS = 400
@@ -359,6 +359,9 @@ def forecast(run: Run, task: Task) -> Result:
                                     rows=[[r.period, r.p10, r.p50, r.p90, r.actual]
                                           for r in ev.rows]) if ev.rows else None,
                     queries=[call] if call else [], note=ev.note)
+    from agentic_reporting.demand_review import review_target  # ADR-0036: None while it is off
+    if (target := review_target(ev)) is not None:
+        w.review_target = ReviewTarget(**target)
     return Result(task.id, "done", found=[Found(wire=w, evidence=ev)],
                   record={"tool": ev.tool, "arguments": ev.arguments, "status": ev.status,
                           "rows": len(ev.rows)})

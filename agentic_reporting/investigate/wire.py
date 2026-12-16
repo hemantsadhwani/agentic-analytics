@@ -57,9 +57,24 @@ class WireSource(_Wire):
     title: str
 
 
+class ReviewTarget(_Wire):
+    """What the Forecast check offers to the demand-planning agent for review (ADR-0036): the
+    series and the months whose actual fell outside the band (at most 3). A pointer for the
+    page, not evidence: no line, number or check reads it."""
+    series_id: str
+    periods: list[str] = Field(min_length=1, max_length=3)
+
+
+def _absent(v: Any) -> bool:
+    return v is None
+
+
 class WireFinding(_Wire):
     """What one task found. ``lines`` are written by code from the rows. ``checked``: the code
-    checker's verdict on this finding against its own rows (None: nothing to check)."""
+    checker's verdict on this finding against its own rows (None: nothing to check).
+    ``review_target``: on a forecast finding outside the band, only when the demand-review
+    feature is on in this process; left out of the dump when absent, so a run without it is
+    the same JSON, byte for byte, as before the field existed."""
     task_id: str
     agent: Agent
     title: str                           # "Total sales by channel"
@@ -70,6 +85,7 @@ class WireFinding(_Wire):
     queries: list[str] = Field(default_factory=list)   # SQL, Cypher or a tool call, as run
     checked: bool | None = None
     note: str = ""
+    review_target: ReviewTarget | None = Field(default=None, exclude_if=_absent)
 
 
 class WireInvestigation(_Wire):

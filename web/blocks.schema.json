@@ -333,7 +333,7 @@
     },
     "Finding": {
       "additionalProperties": false,
-      "description": "What one task found. ``lines`` are written by code from the rows; ``checked`` is the\ncode checker's verdict on this finding against its own rows (None: nothing to check).",
+      "description": "What one task found. ``lines`` are written by code from the rows; ``checked`` is the\ncode checker's verdict on this finding against its own rows (None: nothing to check).\n``review_target``: only on a forecast finding outside the band while demand reviews are on;\nabsent from the snapshot otherwise (a page that does not know it ignores it).",
       "properties": {
         "agent": {
           "enum": [
@@ -381,6 +381,17 @@
           },
           "title": "Queries",
           "type": "array"
+        },
+        "review_target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "sources": {
           "default": [],
@@ -901,6 +912,31 @@
         "text"
       ],
       "title": "Question",
+      "type": "object"
+    },
+    "ReviewTarget": {
+      "additionalProperties": false,
+      "description": "A forecast finding's offer to the demand-planning agent (ADR-0036): the series and the\nmonths outside the band, copied from ``WireFinding.review_target``.",
+      "properties": {
+        "periods": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Periods",
+          "type": "array"
+        },
+        "series_id": {
+          "title": "Series Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "series_id",
+        "periods"
+      ],
+      "title": "ReviewTarget",
       "type": "object"
     },
     "Series": {

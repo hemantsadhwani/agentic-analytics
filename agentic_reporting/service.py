@@ -14,6 +14,11 @@
     POST /api/reports/run                 {"skill"}  -> 202, a run is queued
     GET  /api/reports | /api/reports/{thread}
     POST /api/reports/{thread}/decision   {"decision", "note"?, "edits"?}
+    GET  /api/reviews[?series_id&period]  forecast reviews by the demand-planning agent (ADR-0036)
+    GET  /api/reviews/{id}                one review the sales assistant knows
+    POST /api/me/reviews                  {"series_id", "period", "investigation_id"?} -> 202
+    GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags
+    POST /api/me/reviews/{id}/decision    {"decision": "approve"|"decline", "comment"?}
     GET  /docs, /openapi.json             the contract, generated from the models below
 
 **One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter
@@ -52,6 +57,14 @@ or ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subag
 every state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so
 far, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any
 other client gets exactly the stream above. Every step and sub-agent that started is closed.
+
+**Forecast reviews (ADR-0036).** The sales assistant is an A2A client of the demand-planning
+agent, another team's agent at its own address (``demand_review``). These routes do HTTP and
+state-store calls only, never the chat core: they run on FastAPI's thread pool (plain ``def``),
+not on the core's one thread, because nothing they touch is tied to a thread (see
+``demand_review``). ``DEMAND_ENABLED`` off: the reads say ``available: false`` and nothing is
+called; the writes answer 503. Who may sign a review is the agent's rule: the service only
+requires a sign-in and passes the agent's 403 through with its code.
 """
 
 from __future__ import annotations
@@ -61,14 +74,15 @@ import asyncio
 import hmac
 import json
 import os
+import re
 import sys
 import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -77,8 +91,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agentic_reporting import progress
 from agentic_reporting.blocks import AnswerState, blocks_from_answer, blocks_from_investigation
+from agentic_reporting.demand_review.views import ReviewEnvelope, ReviewList, Viewer
 from agentic_reporting.demo_api import MAX_QUESTION, log
-from agentic_reporting.identity import NotSignedIn, User, is_google, user_from_claims
+from agentic_reporting.identity import NotSignedIn, User, groups_from_claim, is_google, user_from_claims
 from agentic_reporting.tokens import TokenVerifier, bearer, verifier_from_env
 
 try:        # the AG-UI protocol's own event types and encoder (ADR-0031), pinned in the [api] extra
@@ -131,6 +146,52 @@ class DecisionRequest(BaseModel):
     decision: str = Field(max_length=16, examples=["approve"])
     note: str = Field(default="", max_length=MAX_BODY)
     edits: dict[str, Any] | None = None
+
+
+SERIES = r"^[^#\x00-\x1f\x7f]{1,120}$"      # a forecast series id: "total", "Bikes|Northwest"
+PERIOD = r"^\d{4}-(0[1-9]|1[0-2])$"
+REVIEW_ID = r"^[A-Za-z0-9_-]{1,64}$"
+
+
+class ReviewOpenRequest(BaseModel):
+    """Ask the demand-planning agent to review one forecast series for one month. A series and a
+    month, nothing else: the agent reads its own numbers. Who asks comes from the token."""
+    model_config = ConfigDict(extra="ignore")
+    series_id: str = Field(pattern=SERIES, examples=["total"])
+    period: str = Field(pattern=PERIOD, examples=["2013-06"])
+    investigation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.:-]{1,64}$",
+                                         description="The investigation that found the miss.")
+
+
+class ReviewDecisionRequest(BaseModel):
+    """A demand planner's decision on a review that waits for one. The agent checks the
+    planner group and that the signer is not the person who asked."""
+    model_config = ConfigDict(extra="ignore")
+    decision: Literal["approve", "decline"]
+    comment: str = Field(default="", max_length=300)
+
+
+class Person:
+    """A signed-in person on the review routes: who, whether in the group ``demand-planner``,
+    and the access token exactly as the service verified it (passed to the demand agent in one
+    header, never kept, never logged)."""
+
+    def __init__(self, token: str, claims: dict[str, Any], user: User) -> None:
+        from agentic_reporting.demand_review.contract import PLANNER_GROUP
+        self.token, self.user = token, user
+        self.viewer = Viewer(user_id=user.user_id,
+                             planner=PLANNER_GROUP in groups_from_claim(claims.get("cognito:groups")))
+
+    def __repr__(self) -> str:             # never the token, even in a traceback
+        return f"Person({self.user.user_id!r})"
+
+
+def _series_q() -> Any:
+    return Query(default=None, pattern=SERIES, examples=["total"])
+
+
+def _period_q() -> Any:
+    return Query(default=None, pattern=PERIOD, examples=["2013-06"])
 
 
 class Answer(BaseModel):
@@ -366,9 +427,14 @@ class StreamProgress:
 # --- the app -----------------------------------------------------------------------------------
 
 def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], Any] | None = None,
-               verifier: TokenVerifier | None | str = "env") -> FastAPI:
-    """Build the service. The three arguments exist for tests; in a deployment they default
-    to the cloud chat app (``cloud_api``), the web gate (``web_api``) and the env verifier."""
+               verifier: TokenVerifier | None | str = "env",
+               get_reviews: Callable[[], Any] | None = None) -> FastAPI:
+    """Build the service. The arguments exist for tests; in a deployment they default to the
+    cloud chat app (``cloud_api``), the web gate (``web_api``), the env verifier and the
+    forecast reviews from the environment (``demand_review.from_env``: None while it is off)."""
+    if get_reviews is None:
+        from agentic_reporting import demand_review
+        get_reviews = demand_review.from_env
     if get_app is None:
         from agentic_reporting import cloud_api
         get_app = cloud_api._app
@@ -407,7 +473,8 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
 
     # -- who you are: the token, verified here, on every runtime --
 
-    def signed_in(request: Request) -> tuple[User, Any]:
+    def verified(request: Request) -> tuple[str, dict[str, Any], User]:
+        """The bearer token, its verified claims and the user, or 401."""
         token = bearer(request.headers.get("authorization"))
         try:
             if verifier is None:
@@ -416,6 +483,10 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
             user = user_from_claims(claims)
         except NotSignedIn as e:
             raise StarletteHTTPException(401, f"Please sign in ({e}).") from e
+        return str(token), claims, user
+
+    def signed_in(request: Request) -> tuple[User, Any]:
+        token, claims, user = verified(request)
         web = get_web()
         if web is None:
             raise StarletteHTTPException(503, "Sign-in is not set up here.")
@@ -433,6 +504,9 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     @api.get("/api/health", tags=["ops"], summary="The chat core: model and today's budget.")
     async def health() -> Response:
         code, body = await on_core(lambda: get_app().health())
+        if isinstance(body, dict):              # no network call: card_ok is None until first use
+            from agentic_reporting import demand_review
+            body["demand"] = demand_review.health(get_reviews())
         return reply(code, body)
 
     # -- the public chat --
@@ -617,6 +691,122 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     def decision(thread: str, req: DecisionRequest,
                  who: tuple[User, Any] = Depends(signed_in)) -> Response:
         return reply(*who[1].decision(who[0], thread, req.model_dump(exclude_none=True)))
+
+    # -- forecast reviews by the demand-planning agent (ADR-0036): HTTP and state store only --
+
+    def person(request: Request) -> Person:
+        return Person(*verified(request))
+
+    signed_in_person = Depends(person)
+
+    not_available = {"error": "not_set_up", "message": "Forecast reviews are not available here."}
+    refused_words = {"not_a_planner": "Only a demand planner can sign a review.",
+                     "four_eyes": "You asked for this review, so another person must sign it."}
+
+    def review_call(fn: Callable[[], tuple[int, dict[str, Any]]]) -> Response:
+        """One review action; the package's errors become the service's one error shape."""
+        from agentic_reporting import demand_review as dr
+        try:
+            return reply(*fn())
+        except dr.NotAvailable:
+            return reply(503, not_available)
+        except dr.DailyLimit as e:
+            return reply(429, {"error": "limit", "message": f"You have asked for {e.args[0]} "
+                               "reviews today, the most allowed. It resets at 00:00 UTC."})
+        except (dr.NoSuchReview, dr.AgentNotFound):
+            return reply(404, {"error": "not_found", "message": "No such review."})
+        except dr.AgentRefused as e:
+            if e.status == 403:
+                return reply(403, {"error": e.code, "message": refused_words.get(
+                    e.code, "The demand-planning agent refused this request.")})
+            if e.code == "finished":
+                return reply(409, {"error": "finished", "message": "This review is already finished."})
+            return reply(502, {"error": "agent_refused",
+                               "message": "The demand-planning agent did not accept this request."})
+        except dr.AgentUnavailable:
+            return reply(502, {"error": "agent_unavailable", "message": "The demand-planning agent "
+                               "did not answer. Try again in a minute."})
+
+    def lookup(series_id: str | None, period: str | None, viewer: Viewer) -> tuple[int, dict[str, Any]]:
+        if (series_id is None) != (period is None):
+            return 400, {"error": "bad_request", "message": "Send both series_id and period, or neither."}
+        many = series_id is None
+        reviews = get_reviews()
+        if reviews is None or not reviews.available():
+            return 200, ({"available": False, "reviews": []} if many else
+                         {"available": False, "review": None})
+        if many:
+            return 200, ReviewList(available=True, reviews=reviews.recent(viewer)).model_dump(mode="json")
+        view = reviews.find(series_id, period, viewer)
+        return 200, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
+
+    def one(review: str, viewer: Viewer) -> tuple[int, dict[str, Any]]:
+        from agentic_reporting.demand_review import NoSuchReview
+        reviews = get_reviews()
+        if reviews is None or not reviews.available():
+            return 200, {"available": False, "review": None}
+        if not re.fullmatch(REVIEW_ID, review):
+            raise NoSuchReview(review)
+        return 200, ReviewEnvelope(available=True, review=reviews.one(review, viewer)).model_dump(mode="json")
+
+    def ready() -> Any:
+        from agentic_reporting.demand_review import NotAvailable
+        reviews = get_reviews()
+        if reviews is None:
+            raise NotAvailable("off")
+        return reviews
+
+    envelope_or_list = {200: {"model": ReviewEnvelope | ReviewList}}
+    envelope = {200: {"model": ReviewEnvelope}, 404: {"model": Problem}}
+
+    @api.get("/api/reviews", tags=["reviews"], responses=envelope_or_list,
+             summary="Forecast reviews by the demand-planning agent. With series_id and period: "
+                     "the newest review of that month, or null. Without: the 10 newest, from our "
+                     "own records (no call to the agent).")
+    def reviews_public(series_id: str | None = _series_q(),
+                       period: str | None = _period_q()) -> Response:
+        return review_call(lambda: lookup(series_id, period, Viewer()))
+
+    @api.get("/api/reviews/{review}", tags=["reviews"], responses=envelope,
+             summary="One review the sales assistant knows. Finished: from our record, no call.")
+    def review_public(review: str) -> Response:
+        return review_call(lambda: one(review, Viewer()))
+
+    @api.get("/api/me/reviews", tags=["reviews"], responses=envelope_or_list,
+             summary="The same as /api/reviews, with your own flags (asked by you, can you sign).")
+    def reviews_me(series_id: str | None = _series_q(),
+                   period: str | None = _period_q(), p: Person = signed_in_person) -> Response:
+        return review_call(lambda: lookup(series_id, period, p.viewer))
+
+    @api.get("/api/me/reviews/{review}", tags=["reviews"], responses=envelope,
+             summary="One review, with your own flags.")
+    def review_me(review: str, p: Person = signed_in_person) -> Response:
+        return review_call(lambda: one(review, p.viewer))
+
+    @api.post("/api/me/reviews", tags=["reviews"], status_code=202,
+              responses={202: {"model": ReviewEnvelope}, 409: {"model": Problem},
+                         502: {"model": Problem}},
+              summary="Ask the demand-planning agent to review one series and month (A2A). "
+                      "At most 10 a day per person through this service.")
+    def review_open(req: ReviewOpenRequest, p: Person = signed_in_person) -> Response:
+        def go() -> tuple[int, dict[str, Any]]:
+            view = ready().open(p.viewer, p.token, req.series_id, req.period, req.investigation_id)
+            return 202, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
+        return review_call(go)
+
+    @api.post("/api/me/reviews/{review}/decision", tags=["reviews"],
+              responses={200: {"model": ReviewEnvelope}, 404: {"model": Problem},
+                         409: {"model": Problem}, 502: {"model": Problem}},
+              summary="A demand planner approves or declines. The agent checks the planner group "
+                      "and that the signer is not the person who asked.")
+    def review_decision(review: str, req: ReviewDecisionRequest, p: Person = signed_in_person) -> Response:
+        def go() -> tuple[int, dict[str, Any]]:
+            from agentic_reporting.demand_review import NoSuchReview
+            if not re.fullmatch(REVIEW_ID, review):
+                raise NoSuchReview(review)
+            view = ready().decide(p.viewer, p.token, review, req.decision, req.comment)
+            return 200, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
+        return review_call(go)
 
     return api
 

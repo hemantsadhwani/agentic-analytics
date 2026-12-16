@@ -3,6 +3,8 @@
 import type { Page, Route } from "@playwright/test";
 import { ALL, eventsFor } from "../../src/fixtures/answers";
 import { investigationEvents, partialEvents } from "../../src/fixtures/investigation";
+import { juneEvents } from "../../src/fixtures/demandReview";
+import type { ReviewView } from "../../src/api/reviews";
 import type { AnswerState } from "../../src/blocks/model";
 import { sseText } from "../../src/agui/mock";
 
@@ -38,13 +40,15 @@ export type MockOptions = {
   investigation?: "full" | "partial";
   /** health's `investigate` field: on with caps (default), off, or absent (an older service) */
   investigateHealth?: "on" | "off" | "absent";
+  /** forecast reviews (ADR-0036): off by default (available: false); else what each call returns */
+  reviews?: { lookup: ReviewView | null; afterAsk?: ReviewView; afterDecision?: ReviewView; decision?: { status: number; body: unknown } };
 };
 
 const INVESTIGATE_CAPS = { tasks_per_round: 6, rounds: 2, model_calls: 14, usd: 0.02, hard_stop_seconds: 75 };
 
 /** An investigation's events with every snapshot carrying the question asked. */
 function investigationFor(q: string, kind: "full" | "partial" | undefined, thread: string | null) {
-  const events = kind === "partial" ? partialEvents() : investigationEvents();
+  const events = kind === "partial" ? partialEvents() : /june/i.test(q) ? juneEvents() : investigationEvents();
   return events.map((e) =>
     e.type === "STATE_SNAPSHOT"
       ? { ...e, snapshot: { ...(e.snapshot as object), question: q, thread: (e.snapshot as { status: string }).status === "working" ? null : thread } }
@@ -52,10 +56,17 @@ function investigationFor(q: string, kind: "full" | "partial" | undefined, threa
   );
 }
 
-export type Recorded = { agui: Record<string, unknown>[]; ask: Record<string, unknown>[]; meAgui: Record<string, unknown>[]; decisions: unknown[] };
+export type Recorded = {
+  agui: Record<string, unknown>[];
+  ask: Record<string, unknown>[];
+  meAgui: Record<string, unknown>[];
+  decisions: unknown[];
+  /** every call to the review routes: method, path and query, body, whether a token was sent */
+  reviews: { method: string; path: string; body: unknown; signedIn: boolean }[];
+};
 
 export async function installMocks(page: Page, opt: MockOptions = {}): Promise<Recorded> {
-  const rec: Recorded = { agui: [], ask: [], meAgui: [], decisions: [] };
+  const rec: Recorded = { agui: [], ask: [], meAgui: [], decisions: [], reviews: [] };
   await page.addInitScript(() => {
     (window as unknown as { __csp: string[] }).__csp = [];
     document.addEventListener("securitypolicyviolation", (e) => {
@@ -174,6 +185,24 @@ export async function installMocks(page: Page, opt: MockOptions = {}): Promise<R
       summary: status === "paused" || status === "approved" ? { sections: 7, numbers_checked: 52, unverified: 0, llm_calls: 8, usd: 0.0041 } : null,
       html: status === "queued" || status === "running" ? "" : opt.reportHtml ?? "<!doctype html><html lang=\"en\"><head><title>Monthly business review</title></head><body><main><h1>Monthly business review</h1><p>Sales were 52.</p></main></body></html>",
     });
+  });
+  // forecast reviews by the demand-planning agent (ADR-0036)
+  let current: ReviewView | null = opt.reviews?.lookup ?? null;
+  await page.route(/\/api\/(me\/)?reviews(\/.*)?(\?.*)?$/, (r) => {
+    const req = r.request();
+    const u = new URL(req.url());
+    rec.reviews.push({ method: req.method(), path: u.pathname + u.search, body: req.postDataJSON(), signedIn: !!req.headers()["authorization"] });
+    if (!opt.reviews) return json(r, { available: false, review: null });
+    if (req.method() === "POST" && u.pathname === "/api/me/reviews") {
+      current = opt.reviews.afterAsk ?? current;
+      return json(r, { available: true, review: current }, 202);
+    }
+    if (req.method() === "POST" && u.pathname.endsWith("/decision")) {
+      if (opt.reviews.decision) return json(r, opt.reviews.decision.body, opt.reviews.decision.status);
+      current = opt.reviews.afterDecision ?? current;
+      return json(r, { available: true, review: current });
+    }
+    return json(r, { available: true, review: current });
   });
   return rec;
 }

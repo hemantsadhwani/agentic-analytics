@@ -56,6 +56,43 @@
         "title": "ActivityMessage",
         "type": "object"
       },
+      "AgentInfo": {
+        "additionalProperties": false,
+        "description": "Which agent, where its card is, how it was reached.",
+        "properties": {
+          "binding": {
+            "const": "HTTP+JSON",
+            "default": "HTTP+JSON",
+            "title": "Binding",
+            "type": "string"
+          },
+          "card_url": {
+            "title": "Card Url",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "protocol": {
+            "const": "A2A 1.0",
+            "default": "A2A 1.0",
+            "title": "Protocol",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "card_url",
+          "task_id"
+        ],
+        "title": "AgentInfo",
+        "type": "object"
+      },
       "Answer": {
         "additionalProperties": true,
         "description": "The checked answer (documentation of the main fields; the body carries a few more).",
@@ -345,6 +382,52 @@
           "source"
         ],
         "title": "AudioPart",
+        "type": "object"
+      },
+      "Basis": {
+        "additionalProperties": false,
+        "description": "Which data and code the verdict stands on.",
+        "properties": {
+          "data_hash": {
+            "title": "Data Hash",
+            "type": "string"
+          },
+          "git_commit": {
+            "title": "Git Commit",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "origins": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Origins",
+            "type": "array"
+          },
+          "store_run_id": {
+            "title": "Store Run Id",
+            "type": "string"
+          },
+          "trained_through": {
+            "title": "Trained Through",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_run_id",
+          "trained_through",
+          "data_hash",
+          "git_commit",
+          "origins",
+          "models"
+        ],
+        "title": "Basis",
         "type": "object"
       },
       "Context": {
@@ -693,6 +776,83 @@
         "title": "ImagePart",
         "type": "object"
       },
+      "Miss": {
+        "additionalProperties": false,
+        "properties": {
+          "abs_error_pct": {
+            "title": "Abs Error Pct",
+            "type": "number"
+          },
+          "closer_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Closer Models",
+            "type": "array"
+          },
+          "times_typical": {
+            "title": "Times Typical",
+            "type": "number"
+          },
+          "typical_abs_error_pct": {
+            "title": "Typical Abs Error Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "abs_error_pct",
+          "typical_abs_error_pct",
+          "times_typical",
+          "closer_models"
+        ],
+        "title": "Miss",
+        "type": "object"
+      },
+      "ModelRow": {
+        "additionalProperties": false,
+        "description": "One model on this series: its error over every backtest origin, and on the month itself.",
+        "properties": {
+          "bias_pct": {
+            "title": "Bias Pct",
+            "type": "number"
+          },
+          "error_pct": {
+            "title": "Error Pct",
+            "type": "number"
+          },
+          "forecast": {
+            "title": "Forecast",
+            "type": "number"
+          },
+          "is_baseline": {
+            "title": "Is Baseline",
+            "type": "boolean"
+          },
+          "is_champion": {
+            "title": "Is Champion",
+            "type": "boolean"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "wape_pct": {
+            "title": "Wape Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model_name",
+          "is_champion",
+          "is_baseline",
+          "wape_pct",
+          "bias_pct",
+          "forecast",
+          "error_pct"
+        ],
+        "title": "ModelRow",
+        "type": "object"
+      },
       "Problem": {
         "description": "Every error has this shape.",
         "properties": {
@@ -778,6 +938,70 @@
         "title": "ReasoningMessage",
         "type": "object"
       },
+      "Record": {
+        "additionalProperties": false,
+        "description": "What the agent's own store says about that month (one-month-ahead backtest forecast).",
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "number"
+          },
+          "band_level": {
+            "title": "Band Level",
+            "type": "integer"
+          },
+          "error_pct": {
+            "title": "Error Pct",
+            "type": "number"
+          },
+          "forecast_p50": {
+            "title": "Forecast P50",
+            "type": "number"
+          },
+          "inside_band": {
+            "title": "Inside Band",
+            "type": "boolean"
+          },
+          "p10": {
+            "title": "P10",
+            "type": "number"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "number"
+          }
+        },
+        "required": [
+          "forecast_p50",
+          "p10",
+          "p90",
+          "actual",
+          "band_level",
+          "inside_band",
+          "error_pct"
+        ],
+        "title": "Record",
+        "type": "object"
+      },
+      "RefusalView": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "RefusalView",
+        "type": "object"
+      },
       "ResumeEntry": {
         "additionalProperties": true,
         "description": "An answer to one interrupt, sent on the run that continues from it.",
@@ -821,6 +1045,232 @@
           "status"
         ],
         "title": "ResumeEntry",
+        "type": "object"
+      },
+      "ReviewDecisionRequest": {
+        "description": "A demand planner's decision on a review that waits for one. The agent checks the\nplanner group and that the signer is not the person who asked.",
+        "properties": {
+          "comment": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Comment",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewDecisionRequest",
+        "type": "object"
+      },
+      "ReviewEnvelope": {
+        "additionalProperties": false,
+        "description": "``available``: false when the feature is off here or the agent's card failed its check;\nthen ``review`` is null and nothing was called.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ReviewEnvelope",
+        "type": "object"
+      },
+      "ReviewList": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewView"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ReviewList",
+        "type": "object"
+      },
+      "ReviewOpenRequest": {
+        "description": "Ask the demand-planning agent to review one forecast series for one month. A series and a\nmonth, nothing else: the agent reads its own numbers. Who asks comes from the token.",
+        "properties": {
+          "investigation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The investigation that found the miss.",
+            "title": "Investigation Id"
+          },
+          "period": {
+            "examples": [
+              "2013-06"
+            ],
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "series_id": {
+            "examples": [
+              "total"
+            ],
+            "pattern": "^[^#\\x00-\\x1f\\x7f]{1,120}$",
+            "title": "Series Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "series_id",
+          "period"
+        ],
+        "title": "ReviewOpenRequest",
+        "type": "object"
+      },
+      "ReviewView": {
+        "additionalProperties": false,
+        "description": "One forecast review on the demand-planning agent, for one person looking at it.\n\n``state`` is the A2A task state in short form (``unknown`` for any other). ``can_sign`` is\ntrue only while the review waits for a decision and the viewer is signed in, in the group\n``demand-planner`` and not the person who asked; ``sign_block`` says why not. The demand\nagent enforces both rules itself: these two fields only let the page explain itself before\nthe click. ``not_understood``: the agent sent a part that failed its contract; nothing from\nit is shown.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentInfo"
+          },
+          "can_sign": {
+            "default": false,
+            "title": "Can Sign",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "not_understood": {
+            "default": false,
+            "title": "Not Understood",
+            "type": "boolean"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefusalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_by_you": {
+            "default": false,
+            "title": "Requested By You",
+            "type": "boolean"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "string"
+          },
+          "sign_block": {
+            "default": "",
+            "enum": [
+              "",
+              "sign_in",
+              "not_a_planner",
+              "four_eyes"
+            ],
+            "title": "Sign Block",
+            "type": "string"
+          },
+          "sign_off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignOffView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "submitted",
+              "working",
+              "input_required",
+              "completed",
+              "rejected",
+              "failed",
+              "canceled",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status_text": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Status Text",
+            "type": "string"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "series_id",
+          "period",
+          "agent",
+          "trace_id",
+          "updated_at"
+        ],
+        "title": "ReviewView",
         "type": "object"
       },
       "RunAgentInput": {
@@ -982,6 +1432,68 @@
           "skill"
         ],
         "title": "RunRequest",
+        "type": "object"
+      },
+      "ShownSignOff": {
+        "additionalProperties": false,
+        "description": "The verdict's sign-off without the signer's id.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "title": "Comment",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "at"
+        ],
+        "title": "ShownSignOff",
+        "type": "object"
+      },
+      "SignOffView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by_you": {
+            "default": false,
+            "title": "By You",
+            "type": "boolean"
+          },
+          "comment": {
+            "default": "",
+            "title": "Comment",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "at"
+        ],
+        "title": "SignOffView",
         "type": "object"
       },
       "SystemMessage": {
@@ -1503,6 +2015,136 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VerdictView": {
+        "additionalProperties": false,
+        "description": "The agent's ``ReviewVerdict`` as the page gets it: every field as the agent sent it,\nexcept ``requested_by`` (dropped) and ``sign_off.by`` (dropped).",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/Basis"
+          },
+          "best_other": {
+            "title": "Best Other",
+            "type": "string"
+          },
+          "champion": {
+            "title": "Champion",
+            "type": "string"
+          },
+          "cost_usd": {
+            "default": 0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "gain_pct": {
+            "title": "Gain Pct",
+            "type": "number"
+          },
+          "kind": {
+            "const": "forecast_review",
+            "default": "forecast_review",
+            "title": "Kind",
+            "type": "string"
+          },
+          "miss": {
+            "$ref": "#/components/schemas/Miss"
+          },
+          "model_calls": {
+            "default": 0,
+            "title": "Model Calls",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRow"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "note_source": {
+            "enum": [
+              "model",
+              "code"
+            ],
+            "title": "Note Source",
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Period",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "review_id": {
+            "title": "Review Id",
+            "type": "string"
+          },
+          "seconds": {
+            "default": 0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "string"
+          },
+          "sign_off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownSignOff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "watch",
+              "re_evaluate"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "review_id",
+          "series_id",
+          "period",
+          "record",
+          "champion",
+          "best_other",
+          "gain_pct",
+          "models",
+          "miss",
+          "verdict",
+          "reasons",
+          "note",
+          "note_source",
+          "basis"
+        ],
+        "title": "VerdictView",
+        "type": "object"
+      },
       "VideoPart": {
         "additionalProperties": true,
         "description": "A video part.",
@@ -1565,7 +2207,7 @@
     }
   },
   "info": {
-    "description": "    uvicorn agentic_reporting.service:app --port 8080        # what the image runs\n    python -m agentic_reporting.service --port 8080          # the same, fake model, offline\n\n    GET  /healthz                         liveness: the process is up (builds nothing)\n    GET  /api/health                      the chat core's health: model, today's budget\n    POST /api/ask                         {\"question\", \"metric\"?}  -> the checked answer\n    POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)\n    POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks\n    POST /api/me/ask                      {\"message\", \"thread\"?}   -> your turn (signed in)\n    POST /api/me/agui                     the same turn over AG-UI (signed in)\n    GET  /api/me/threads | /api/me/threads/{id} | /api/me/memory\n    POST /api/reports/run                 {\"skill\"}  -> 202, a run is queued\n    GET  /api/reports | /api/reports/{thread}\n    POST /api/reports/{thread}/decision   {\"decision\", \"note\"?, \"edits\"?}\n    GET  /docs, /openapi.json             the contract, generated from the models below\n\n**One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter\nturns each invocation into an HTTP request to uvicorn) and on ECS Fargate behind a load\nbalancer. Lambda suits spiky, low traffic: nothing runs, nothing is paid, while idle.\nFargate suits steady traffic and long requests: no 29-second gateway limit, and streaming.\nThe choice is a deployment setting, not a code change.\n\n**What this file is.** The HTTP edge only: typed request models, the error contract, the\nCloudFront secret, the token, and the route table. Every rule about questions, budgets,\nthreads, isolation and approvals stays where it was (``demo_api.Demo``, ``cloud_api.CloudApp``,\n``web_api.Web``). The edge validates shape; the domain validates meaning.\n\n**The chat core runs on one dedicated thread per process.** It holds SQLite handles (the\nwarehouse, the document index) that belong to the thread that opened them. Lambda never\nruns two requests in one process, so this is the same model; on Fargate it scales with\nprocesses and tasks, not threads. The event loop stays free for health checks and streams.\n\n**Streaming sends progress, never tokens.** The number checker must read the whole answer\nbefore anyone does. So the stream says \"accepted\", keeps the connection alive while the\nagent works, then sends the checked answer in one piece.\n\n**AG-UI (ADR-0031).** ``/api/agui`` and ``/api/me/agui`` take the protocol's ``RunAgentInput``\n(the question is the last user message; ``forwardedProps.metric`` answers a clarifying\nquestion, ``forwardedProps.thread`` continues one of your threads) and send ``RUN_STARTED``,\none ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (reported by\nthe core itself through ``progress``, as each stage starts and ends), then ONE\n``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then\n``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.\n\n**Investigations (ADR-0035).** The two AG-UI routes, and only they, ask the core for a \"why did it\nchange\" investigation (the internal ``\"investigate\": True``; the buffered routes' request models\ndrop any such field). A page that sends ``forwardedProps.progress = \"1\"`` also gets live progress:\neach task the investigation runs is a sub-agent (``SUBAGENT_STARTED``, then ``SUBAGENT_FINISHED``,\nor ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subagentRunId``, and\nevery state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so\nfar, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any\nother client gets exactly the stream above. Every step and sub-agent that started is closed.\n",
+    "description": "    uvicorn agentic_reporting.service:app --port 8080        # what the image runs\n    python -m agentic_reporting.service --port 8080          # the same, fake model, offline\n\n    GET  /healthz                         liveness: the process is up (builds nothing)\n    GET  /api/health                      the chat core's health: model, today's budget\n    POST /api/ask                         {\"question\", \"metric\"?}  -> the checked answer\n    POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)\n    POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks\n    POST /api/me/ask                      {\"message\", \"thread\"?}   -> your turn (signed in)\n    POST /api/me/agui                     the same turn over AG-UI (signed in)\n    GET  /api/me/threads | /api/me/threads/{id} | /api/me/memory\n    POST /api/reports/run                 {\"skill\"}  -> 202, a run is queued\n    GET  /api/reports | /api/reports/{thread}\n    POST /api/reports/{thread}/decision   {\"decision\", \"note\"?, \"edits\"?}\n    GET  /api/reviews[?series_id&period]  forecast reviews by the demand-planning agent (ADR-0036)\n    GET  /api/reviews/{id}                one review the sales assistant knows\n    POST /api/me/reviews                  {\"series_id\", \"period\", \"investigation_id\"?} -> 202\n    GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags\n    POST /api/me/reviews/{id}/decision    {\"decision\": \"approve\"|\"decline\", \"comment\"?}\n    GET  /docs, /openapi.json             the contract, generated from the models below\n\n**One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter\nturns each invocation into an HTTP request to uvicorn) and on ECS Fargate behind a load\nbalancer. Lambda suits spiky, low traffic: nothing runs, nothing is paid, while idle.\nFargate suits steady traffic and long requests: no 29-second gateway limit, and streaming.\nThe choice is a deployment setting, not a code change.\n\n**What this file is.** The HTTP edge only: typed request models, the error contract, the\nCloudFront secret, the token, and the route table. Every rule about questions, budgets,\nthreads, isolation and approvals stays where it was (``demo_api.Demo``, ``cloud_api.CloudApp``,\n``web_api.Web``). The edge validates shape; the domain validates meaning.\n\n**The chat core runs on one dedicated thread per process.** It holds SQLite handles (the\nwarehouse, the document index) that belong to the thread that opened them. Lambda never\nruns two requests in one process, so this is the same model; on Fargate it scales with\nprocesses and tasks, not threads. The event loop stays free for health checks and streams.\n\n**Streaming sends progress, never tokens.** The number checker must read the whole answer\nbefore anyone does. So the stream says \"accepted\", keeps the connection alive while the\nagent works, then sends the checked answer in one piece.\n\n**AG-UI (ADR-0031).** ``/api/agui`` and ``/api/me/agui`` take the protocol's ``RunAgentInput``\n(the question is the last user message; ``forwardedProps.metric`` answers a clarifying\nquestion, ``forwardedProps.thread`` continues one of your threads) and send ``RUN_STARTED``,\none ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (reported by\nthe core itself through ``progress``, as each stage starts and ends), then ONE\n``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then\n``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.\n\n**Investigations (ADR-0035).** The two AG-UI routes, and only they, ask the core for a \"why did it\nchange\" investigation (the internal ``\"investigate\": True``; the buffered routes' request models\ndrop any such field). A page that sends ``forwardedProps.progress = \"1\"`` also gets live progress:\neach task the investigation runs is a sub-agent (``SUBAGENT_STARTED``, then ``SUBAGENT_FINISHED``,\nor ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subagentRunId``, and\nevery state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so\nfar, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any\nother client gets exactly the stream above. Every step and sub-agent that started is closed.\n\n**Forecast reviews (ADR-0036).** The sales assistant is an A2A client of the demand-planning\nagent, another team's agent at its own address (``demand_review``). These routes do HTTP and\nstate-store calls only, never the chat core: they run on FastAPI's thread pool (plain ``def``),\nnot on the core's one thread, because nothing they touch is tied to a thread (see\n``demand_review``). ``DEMAND_ENABLED`` off: the reads say ``available: false`` and nothing is\ncalled; the writes answer 503. Who may sign a review is the agent's rule: the service only\nrequires a sign-in and passes the agent's 403 through with its code.\n",
     "summary": "A sales assistant: checked answers, forecasts, reports with a human gate.",
     "title": "agentic-analytics agent service",
     "version": "1.0"
@@ -2212,6 +2854,520 @@
         ]
       }
     },
+    "/api/me/reviews": {
+      "get": {
+        "operationId": "reviews_me_api_me_reviews_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "series_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[^#\\x00-\\x1f\\x7f]{1,120}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "total"
+              ],
+              "title": "Series Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "2013-06"
+              ],
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewEnvelope"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReviewList"
+                    }
+                  ],
+                  "title": "Response 200 Reviews Me Api Me Reviews Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The same as /api/reviews, with your own flags (asked by you, can you sign).",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "operationId": "review_open_api_me_reviews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewOpenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ask the demand-planning agent to review one series and month (A2A). At most 10 a day per person through this service.",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/me/reviews/{review}": {
+      "get": {
+        "operationId": "review_me_api_me_reviews__review__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "title": "Review",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "One review, with your own flags.",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/me/reviews/{review}/decision": {
+      "post": {
+        "operationId": "review_decision_api_me_reviews__review__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "title": "Review",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "A demand planner approves or declines. The agent checks the planner group and that the signer is not the person who asked.",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/api/me/threads": {
       "get": {
         "operationId": "me_threads_api_me_threads_get",
@@ -2776,6 +3932,259 @@
         "summary": "Approve or reject at the gate. Approvers only; not the person who started it.",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/reviews": {
+      "get": {
+        "operationId": "reviews_public_api_reviews_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "series_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[^#\\x00-\\x1f\\x7f]{1,120}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "total"
+              ],
+              "title": "Series Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "2013-06"
+              ],
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewEnvelope"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReviewList"
+                    }
+                  ],
+                  "title": "Response 200 Reviews Public Api Reviews Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Forecast reviews by the demand-planning agent. With series_id and period: the newest review of that month, or null. Without: the 10 newest, from our own records (no call to the agent).",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/reviews/{review}": {
+      "get": {
+        "operationId": "review_public_api_reviews__review__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review",
+            "required": true,
+            "schema": {
+              "title": "Review",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "One review the sales assistant knows. Finished: from our record, no call.",
+        "tags": [
+          "reviews"
         ]
       }
     },

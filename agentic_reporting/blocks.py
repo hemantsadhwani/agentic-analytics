@@ -271,9 +271,18 @@ class Plan(_Block):
     ms: int = 0
 
 
+class ReviewTarget(_Block):
+    """A forecast finding's offer to the demand-planning agent (ADR-0036): the series and the
+    months outside the band, copied from ``WireFinding.review_target``."""
+    series_id: str
+    periods: list[str] = Field(min_length=1, max_length=3)
+
+
 class Finding(_Block):
     """What one task found. ``lines`` are written by code from the rows; ``checked`` is the
-    code checker's verdict on this finding against its own rows (None: nothing to check)."""
+    code checker's verdict on this finding against its own rows (None: nothing to check).
+    ``review_target``: only on a forecast finding outside the band while demand reviews are on;
+    absent from the snapshot otherwise (a page that does not know it ignores it)."""
     type: Literal["finding"] = "finding"
     task_id: str
     agent: AgentName
@@ -286,6 +295,7 @@ class Finding(_Block):
     queries: list[str] = []
     checked: bool | None = None
     note: str = ""
+    review_target: ReviewTarget | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class DataNotes(_Block):
@@ -904,7 +914,10 @@ def _findings(inv: Any) -> list[Finding]:
                     table=Table(columns=list(f.table.columns), rows=[list(r) for r in f.table.rows])
                     if f.table is not None else None,
                     sources=[Source(id=s.id, title=s.title) for s in f.sources],
-                    queries=list(f.queries), checked=f.checked, note=f.note)
+                    queries=list(f.queries), checked=f.checked, note=f.note,
+                    review_target=ReviewTarget(series_id=f.review_target.series_id,
+                                               periods=list(f.review_target.periods))
+                    if f.review_target is not None else None)
             for f in inv.findings]
 
 

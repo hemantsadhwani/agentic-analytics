@@ -123,6 +123,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same as /api/reviews, with your own flags (asked by you, can you sign). */
+        get: operations["reviews_me_api_me_reviews_get"];
+        put?: never;
+        /** Ask the demand-planning agent to review one series and month (A2A). At most 10 a day per person through this service. */
+        post: operations["review_open_api_me_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/reviews/{review}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review, with your own flags. */
+        get: operations["review_me_api_me_reviews__review__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/reviews/{review}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A demand planner approves or declines. The agent checks the planner group and that the signer is not the person who asked. */
+        post: operations["review_decision_api_me_reviews__review__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/threads": {
         parameters: {
             query?: never;
@@ -225,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast reviews by the demand-planning agent. With series_id and period: the newest review of that month, or null. Without: the 10 newest, from our own records (no call to the agent). */
+        get: operations["reviews_public_api_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review the sales assistant knows. Finished: from our record, no call. */
+        get: operations["review_public_api_reviews__review__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -275,6 +361,30 @@ export interface components {
             subagentRunId?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * AgentInfo
+         * @description Which agent, where its card is, how it was reached.
+         */
+        AgentInfo: {
+            /**
+             * Binding
+             * @default HTTP+JSON
+             * @constant
+             */
+            binding: "HTTP+JSON";
+            /** Card Url */
+            card_url: string;
+            /** Name */
+            name: string;
+            /**
+             * Protocol
+             * @default A2A 1.0
+             * @constant
+             */
+            protocol: "A2A 1.0";
+            /** Task Id */
+            task_id: string;
         };
         /**
          * Answer
@@ -397,6 +507,24 @@ export interface components {
             type: "audio";
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Basis
+         * @description Which data and code the verdict stands on.
+         */
+        Basis: {
+            /** Data Hash */
+            data_hash: string;
+            /** Git Commit */
+            git_commit: string;
+            /** Models */
+            models: string[];
+            /** Origins */
+            origins: string[];
+            /** Store Run Id */
+            store_run_id: string;
+            /** Trained Through */
+            trained_through: string;
         };
         /**
          * Context
@@ -550,6 +678,37 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Miss */
+        Miss: {
+            /** Abs Error Pct */
+            abs_error_pct: number;
+            /** Closer Models */
+            closer_models: string[];
+            /** Times Typical */
+            times_typical: number;
+            /** Typical Abs Error Pct */
+            typical_abs_error_pct: number;
+        };
+        /**
+         * ModelRow
+         * @description One model on this series: its error over every backtest origin, and on the month itself.
+         */
+        ModelRow: {
+            /** Bias Pct */
+            bias_pct: number;
+            /** Error Pct */
+            error_pct: number;
+            /** Forecast */
+            forecast: number;
+            /** Is Baseline */
+            is_baseline: boolean;
+            /** Is Champion */
+            is_champion: boolean;
+            /** Model Name */
+            model_name: string;
+            /** Wape Pct */
+            wape_pct: number;
+        };
         /**
          * Problem
          * @description Every error has this shape.
@@ -587,6 +746,33 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * Record
+         * @description What the agent's own store says about that month (one-month-ahead backtest forecast).
+         */
+        Record: {
+            /** Actual */
+            actual: number;
+            /** Band Level */
+            band_level: number;
+            /** Error Pct */
+            error_pct: number;
+            /** Forecast P50 */
+            forecast_p50: number;
+            /** Inside Band */
+            inside_band: boolean;
+            /** P10 */
+            p10: number;
+            /** P90 */
+            p90: number;
+        };
+        /** RefusalView */
+        RefusalView: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
          * ResumeEntry
          * @description An answer to one interrupt, sent on the run that continues from it.
          */
@@ -606,6 +792,120 @@ export interface components {
             status: "resolved" | "cancelled";
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * ReviewDecisionRequest
+         * @description A demand planner's decision on a review that waits for one. The agent checks the
+         *     planner group and that the signer is not the person who asked.
+         */
+        ReviewDecisionRequest: {
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline";
+        };
+        /**
+         * ReviewEnvelope
+         * @description ``available``: false when the feature is off here or the agent's card failed its check;
+         *     then ``review`` is null and nothing was called.
+         */
+        ReviewEnvelope: {
+            /** Available */
+            available: boolean;
+            review?: components["schemas"]["ReviewView"] | null;
+        };
+        /** ReviewList */
+        ReviewList: {
+            /** Available */
+            available: boolean;
+            /** Reviews */
+            reviews?: components["schemas"]["ReviewView"][];
+        };
+        /**
+         * ReviewOpenRequest
+         * @description Ask the demand-planning agent to review one forecast series for one month. A series and a
+         *     month, nothing else: the agent reads its own numbers. Who asks comes from the token.
+         */
+        ReviewOpenRequest: {
+            /**
+             * Investigation Id
+             * @description The investigation that found the miss.
+             */
+            investigation_id?: string | null;
+            /**
+             * Period
+             * @example 2013-06
+             */
+            period: string;
+            /**
+             * Series Id
+             * @example total
+             */
+            series_id: string;
+        };
+        /**
+         * ReviewView
+         * @description One forecast review on the demand-planning agent, for one person looking at it.
+         *
+         *     ``state`` is the A2A task state in short form (``unknown`` for any other). ``can_sign`` is
+         *     true only while the review waits for a decision and the viewer is signed in, in the group
+         *     ``demand-planner`` and not the person who asked; ``sign_block`` says why not. The demand
+         *     agent enforces both rules itself: these two fields only let the page explain itself before
+         *     the click. ``not_understood``: the agent sent a part that failed its contract; nothing from
+         *     it is shown.
+         */
+        ReviewView: {
+            agent: components["schemas"]["AgentInfo"];
+            /**
+             * Can Sign
+             * @default false
+             */
+            can_sign: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Not Understood
+             * @default false
+             */
+            not_understood: boolean;
+            /** Period */
+            period: string;
+            refusal?: components["schemas"]["RefusalView"] | null;
+            /**
+             * Requested By You
+             * @default false
+             */
+            requested_by_you: boolean;
+            /** Series Id */
+            series_id: string;
+            /**
+             * Sign Block
+             * @default
+             * @enum {string}
+             */
+            sign_block: "" | "sign_in" | "not_a_planner" | "four_eyes";
+            sign_off?: components["schemas"]["SignOffView"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "submitted" | "working" | "input_required" | "completed" | "rejected" | "failed" | "canceled" | "unknown";
+            /**
+             * Status Text
+             * @default
+             */
+            status_text: string;
+            /** Trace Id */
+            trace_id: string;
+            /** Updated At */
+            updated_at: string;
+            verdict?: components["schemas"]["VerdictView"] | null;
         };
         /**
          * RunAgentInput
@@ -646,6 +946,44 @@ export interface components {
              * @example monthly-business-review
              */
             skill: string;
+        };
+        /**
+         * ShownSignOff
+         * @description The verdict's sign-off without the signer's id.
+         */
+        ShownSignOff: {
+            /** At */
+            at: string;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline";
+        };
+        /** SignOffView */
+        SignOffView: {
+            /** At */
+            at: string;
+            /**
+             * By You
+             * @default false
+             */
+            by_you: boolean;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline";
         };
         /**
          * SystemMessage
@@ -832,6 +1170,72 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VerdictView
+         * @description The agent's ``ReviewVerdict`` as the page gets it: every field as the agent sent it,
+         *     except ``requested_by`` (dropped) and ``sign_off.by`` (dropped).
+         */
+        VerdictView: {
+            basis: components["schemas"]["Basis"];
+            /** Best Other */
+            best_other: string;
+            /** Champion */
+            champion: string;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /** Gain Pct */
+            gain_pct: number;
+            /**
+             * Kind
+             * @default forecast_review
+             * @constant
+             */
+            kind: "forecast_review";
+            miss: components["schemas"]["Miss"];
+            /**
+             * Model Calls
+             * @default 0
+             */
+            model_calls: number;
+            /** Models */
+            models: components["schemas"]["ModelRow"][];
+            /** Note */
+            note: string;
+            /**
+             * Note Source
+             * @enum {string}
+             */
+            note_source: "model" | "code";
+            /** Period */
+            period: string;
+            /** Reasons */
+            reasons: string[];
+            record: components["schemas"]["Record"];
+            /** Review Id */
+            review_id: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Series Id */
+            series_id: string;
+            sign_off?: components["schemas"]["ShownSignOff"] | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "keep" | "watch" | "re_evaluate";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
         };
         /**
          * VideoPart
@@ -1438,6 +1842,407 @@ export interface operations {
             };
         };
     };
+    reviews_me_api_me_reviews_get: {
+        parameters: {
+            query?: {
+                series_id?: string | null;
+                period?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"] | components["schemas"]["ReviewList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    review_open_api_me_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewOpenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    review_me_api_me_reviews__review__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    review_decision_api_me_reviews__review__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     me_threads_api_me_threads_get: {
         parameters: {
             query?: never;
@@ -1887,6 +2692,186 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reviews_public_api_reviews_get: {
+        parameters: {
+            query?: {
+                series_id?: string | null;
+                period?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"] | components["schemas"]["ReviewList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    review_public_api_reviews__review__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
