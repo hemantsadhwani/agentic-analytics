@@ -127,6 +127,7 @@ function Verdict({ v, period }: { v: VerdictView; period: string }) {
         <table className="w-full min-w-[34rem] text-left text-xs tabular-nums" aria-describedby={capId}>
           <caption id={capId} className="mb-1 text-left text-xs text-muted-foreground">
             Every model the agent re-tested on {v.series_id}: its error over the backtest, and its forecast for {monthLabel(period)} (actual {formatNumber(v.record.actual)}).
+            {" "}The champion's row is a fresh re-run. The agent gives a verdict only if it agrees with its stored forecast ({formatNumber(v.record.forecast_p50)}).
           </caption>
           <thead className="border-b text-muted-foreground">
             <tr>
