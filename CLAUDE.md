@@ -135,7 +135,8 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        the typed parts that cross the boundary (FROZEN; version 1). Local: `python -m demand_agent`
                        (devkeys.py signs local tokens; refuses to run in Lambda); `python -m demand_agent.conformance`
                        = the same stack for the official a2a-tck. Only this package uses a2a-sdk (extra [a2a])
-                       LIVE ON DEV since d2aaa1c (16 Dec 2026); NOT on prod until its release note says so.
+                       LIVE ON PROD since 16 Dec 2026 (release-d2aaa1c; dev the same day). On prod the planner is the
+                       owner's Google sign-in: a test user asks, the planner signs (if the only planner asks, nobody can sign).
                        A review takes about 60 s warm and 137 s cold on Lambda (docs/evidence/a2a_demand_agent.md)
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in

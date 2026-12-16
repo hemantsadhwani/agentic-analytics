@@ -226,7 +226,9 @@ Proved on dev, 16 Dec 2026 (`release-d2aaa1c`; details in
   worker, the verdict came in 81 seconds, a second person signed it, and one trace id selects its
   lines in three log groups (the evidence page has the table).
 
-Still open: the same on prod.
+Proved on prod the same day, after the promote of `release-d2aaa1c`: the card, the 401s, and one
+review asked by a test user and signed by the planner on the live page (the evidence page,
+section 9).
 
 ## 10. Checks to run by hand
 

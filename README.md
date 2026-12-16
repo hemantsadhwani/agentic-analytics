@@ -37,6 +37,7 @@ company data is used.
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
 | Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
+| A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
 
 ### "Why did it change?" investigations
 
@@ -80,6 +81,42 @@ Measured on 16 development questions, three repeats, real models
 gain from the model planner over a fixed plan (48 of 48 at $0.0019), which the ADR says plainly.
 So code now runs the standard splits itself and the planner only adds to them: 48 of 48 at $0.0084
 on the same development questions (not a fresh test; the held-out questions were not run again).
+
+### A second agent, reached over A2A
+
+Forecasting belongs to another team. So it has its own agent, in `demand_agent/`, deployed on
+its own: two Lambda functions, its own role, table, log group and public address. The sales
+assistant reaches it over the [A2A protocol](https://a2a-protocol.org/latest/specification/)
+(version 1.0), and never calls its code.
+
+1. **The hand-off.** An investigation finds sales outside the forecast band. The page then offers
+   "Ask for a review" to a signed-in person.
+2. **Two tokens.** The sales assistant sends its own token (OAuth2 client credentials, one narrow
+   scope per call) and the signed-in person's token. The agent verifies both, on every call.
+3. **A task, not a reply.** The agent accepts the task and answers at once. A worker re-tests
+   every model on that series. The page shows each state: submitted, working, waiting for a
+   demand planner, signed off.
+4. **Code decides.** The verdict (keep, watch, or raise at the next model review) comes from
+   rules fixed before any run. A model writes a three-sentence note, and code checks its numbers.
+5. **Its own person signs.** A demand planner approves or declines. The person who asked can
+   never sign. A sign-off is one conditional write.
+
+The tool calls stay on MCP, where the caller runs a tool and stays in charge. The review goes
+over A2A, where a peer owns the task, may refuse it, and waits for its own person.
+
+Measured ([evidence](docs/evidence/a2a_demand_agent.md)): the official A2A test kit passed 133
+checks with 0 failed against this server stack. A set of 232 cases (sign-in, refusals, duplicates,
+sign-off, and 180 series-months from a copy of the production forecast store) gave 232 right
+outcomes on real models. On the live site, one review of June 2013 came back in 43 seconds, and
+a second person signed it. From a cold start a review took 137 seconds on dev.
+
+Limits, said plainly: both agents run in one AWS account, so the boundary is identity, not
+accounts. The sales assistant is the only caller we operate. No streaming and no push.
+
+**Try it:** open **Investigate**, run "Why did total units fall in June 2013?", and read the
+"Demand-planning agent" panel. Asking for a review needs a sign-in; signing one needs the
+`demand-planner` group, set by an admin. The agent's card is public at
+`/.well-known/agent-card.json` on its own address (linked from the panel).
 
 ## Try it
 
@@ -318,6 +355,7 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 |---|---|
 | `agentic_reporting/` | The product: report graph, checker, chat, sign-in claims, web API, stores |
 | `agentic_reporting/investigate/` | "Why did it change?" investigations: gate, measure, planner, the four agents, checker, writer, run record (ADR-0035) |
+| `demand_agent/` | The demand-planning agent: card, sign-in rules, task store, worker, verdict rules, note (ADR-0036). `agentic_reporting/demand_review/` is the caller's side |
 | `skills/` | The report skills (monthly and quarterly business reviews) and the investigation playbook `investigate-a-change/` (agents, rules and caps, prompts) |
 | `specs/` | `metrics.yaml` (one meaning per business word), `documents.yaml` (the only text the document index may read), `data_notes/`, and two small test specs |
 | `web/` | The React console; the Investigate page is `web/src/screens/Investigate.tsx` with its run board in `web/src/screens/investigate/` |
@@ -376,7 +414,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0031 the web console: React, typed blocks, AG-UI](docs/adr/0031-web-console-react-spa-typed-blocks-ag-ui.md) ·
 [0032 the tuned question reader](docs/adr/0032-tuned-question-reader.md) ·
 [0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md) ·
-[0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md)
+[0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
+[0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

@@ -5,7 +5,7 @@ proofs was written in the ADR before any run. This page says what each one showe
 it again, and what is not proved yet.
 
 Sections 1 to 7 ran on a laptop, before the first deploy. Section 8 is the deployed agent on
-dev. The last section lists what is still not proved. Nothing here is a claim about prod.
+dev. Section 9 is prod. The last section lists what is still not proved.
 
 ## What ran
 
@@ -235,10 +235,44 @@ from the asker, and a waiting review does not expire. So nobody could sign it. A
 was added for the check and removed afterwards. It is a limit in the ADR, and the
 [runbook](../runbooks/demand_agent.md) says how to unblock it.
 
+## 9. On prod (16 Dec 2026, `release-d2aaa1c`)
+
+Promoted with "Promote to prod" (run 10) after the dev check above. Every step succeeded:
+the plan (any delete or replace is refused), the apply, "Check that the pipeline image loads",
+the knowledge-graph load and the smoke test with the demand checks.
+
+| Check | Result |
+|---|---|
+| Agent card on prod's own address | 200: skill `review-forecast`, JSON-RPC 1.0 and HTTP+JSON 1.0, schemes `agentToken` and `userToken` |
+| Task call with no token; with a made-up token | 401; 401 |
+| `/api/health` | `demand.enabled` true |
+| Signed-out `POST /api/me/reviews` | 401 |
+| Three example investigations through prod's stream | all answered, every task done, June carries the review target |
+| Eleven older example questions on the page | all as before; no console error |
+
+One review on the live page, series `total`, June 2013. Task `dfb0ff5b`, trace
+`2bde9f9584a04abaa19cd814c3107a76`.
+
+| Time (UTC, 16 Dec) | Log group | Line |
+|---|---|---|
+| 08:41:29 | `aref-prod-service` | `demand_review_opened`, state submitted |
+| 08:41:29 | `aref-prod-demand` | `demand_opened`, then `demand_dispatched` |
+| 08:41:32 | `aref-prod-demand-worker` | `demand_worker_started` |
+| 08:41:34 | `aref-prod-service` | `demand_review_state`, working |
+| 08:42:12 | `aref-prod-demand-worker` | `demand_worker_ready`: verdict watch, note by the model, 1 model call, $0.000098 |
+| 08:42:14 | `aref-prod-service` | `demand_review_state`, input_required |
+| 08:44:06 | `aref-prod-demand` | `demand_signed`, approve |
+| 08:44:06 | `aref-prod-service` | `demand_review_decided`, completed, approve |
+
+- **A test user asked; a second person signed.** The asker saw the verdict and no buttons. The planner, signed in with Google, saw Approve and Decline, and approved with a comment. The stored task is `TASK_STATE_COMPLETED`, and the signer's id differs from the asker's.
+- **43 seconds from the ask to the verdict**, on a worker the smoke test had already started.
+- **The figures equal dev's and the laptop's**: forecast 11,505, actual 9,662, 19.1% over, 3.7 times the typical miss of 5.2%.
+- **No error line** in prod's service, stream, front-door, worker or pipeline log groups in the hour around the promote.
+
 ## Not proved yet
 
 - **The refusal of a planner who asked (`four_eyes`) on the deployed door.** The asker did not try to sign. Tests and the contract set cover it; the deployed door has refused only a signer outside the group.
-- **Prod.** Nothing in this release is on prod.
+- **A cold start on prod.** The one prod review ran on a warm worker. Dev's cold start took 137 seconds.
 - **A second product calling the agent.** The sales assistant is the only caller we operate. The SDK client and the kit stand in for "another team's agent".
 
 ## Run it again

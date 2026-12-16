@@ -30,6 +30,7 @@ flowchart LR
 - `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
 - `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
 - `investigate/` answers "why did it change?" with a planner and four agents at the same time (see "More detail").
+- `demand_agent/` is a second agent, deployed on its own. The sales assistant asks it for a forecast review over A2A (see "More detail").
 
 ## Try it
 
@@ -177,6 +178,44 @@ inside one request, and never waits for a person. So it has no checkpointer
 (`graph.build(checkpointer=None)`). Its durable trace is the run record: one item per run in the
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `investigate/record.py`).
+
+### A second agent over A2A: the forecast review (ADR-0036)
+
+The four specialists above share one deployment and one owner, so they exchange typed findings
+in one process. Forecasting is different: it has its own role, image, data and schedule, and in
+a company it belongs to another team. So it gets its own agent, and the two talk over A2A 1.0.
+
+```
+sales assistant (aref-<env>-service)                 demand-planning agent
+  routes /api/reviews, /api/me/reviews      HTTPS      aref-<env>-demand         (front door, function URL)
+  demand_review/client.py  ───────────────────────►     door.py: two tokens, 401/403
+  plain HTTP+JSON, two tokens                           executor.py: ONE write, then start the worker
+                                                      aref-<env>-demand-worker  (up to 600 s)
+  reads the task again (GetTask)  ◄──────────────       re-test models → verdict by code → note
+                                                      aref-<env>-demand-tasks   (DynamoDB)
+```
+
+| Part | What it does | Model |
+|---|---|---|
+| Card (`card.py`) | Public at `/.well-known/agent-card.json`: one skill, both bindings, the sign-in it needs | none |
+| Door (`door.py`) | Verifies the agent's token and the person's token before the SDK sees a call; real 401 and 403 | none |
+| Executor (`executor.py`) | Opens a review in one conditional write (message claim, series-month claim, daily cap, task), then starts the worker | none |
+| Worker (`worker.py`) | Two integrity checks, every model re-tested with the pipeline's backtest | none |
+| Verdict (`verdict.py`, `rules.py`) | Keep, watch, or re-evaluate, from rules fixed before any run | none |
+| Note (`note.py`) | Three sentences; code checks every number, else the code's own lines | the chat model |
+| Sign-off | One conditional write in the request handler; group `demand-planner`; never the asker | none |
+
+**Why the task is stored and dispatched.** A Lambda function freezes when it has answered. Work
+left running in it would die. So the front door writes the task and hands it to a second
+function; the caller reads the task again until it changes.
+
+**Why the caller is plain HTTP.** Four calls do not justify the SDK and its dependencies in the
+sales assistant. The protocol is the contract: `demand_review/contract.py` is the caller's own
+copy of the typed parts, and a test proves it equals the agent's.
+
+**The boundary in code.** Nothing under `agentic_reporting/` imports `demand_agent`, and
+`demand_agent` imports only `tokens`, `identity` and `providers` from it
+(`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
 ### Modules
 

@@ -1,6 +1,6 @@
 # 36. Forecasting gets its own agent, and the sales assistant reaches it over A2A
 
-**Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store, then deployed to dev the same day (`release-d2aaa1c`; section "What it showed"). Not live on prod: a release note here will say when it is.
+**Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store, then deployed to dev the same day (`release-d2aaa1c`; section "What it showed"). **Live on prod since 16 Dec 2026** (`release-d2aaa1c`, promoted after the dev check; item 9 below).
 
 **In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs the result.
 
@@ -113,7 +113,7 @@ One more seam was found by joining the two sides in one test (`tests/test_demand
 - **Half a release is a human.** A review nobody signs stays at `INPUT_REQUIRED` until its record expires. That is the design: the agent's team decides when.
 
 ## What it showed
-Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
+Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev; item 9 is prod. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
 
 1. **Conformance.** The official A2A test kit (`a2aproject/a2a-tck` at `5e6f37c`, spec 1.0.1), two runs.
    - Our server stack with the kit's own test behaviours: **133 passed, 0 failed**, 130 skipped. By requirement: MUST 60 passed, 0 failed; SHOULD 9 passed, 0 failed; MAY 3 passed. The skips are gRPC, streaming and push notifications, which the card says the agent does not offer.
@@ -132,6 +132,11 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - **A review takes 60 seconds on a warm worker and 137 seconds from a cold start**, against 24 on a laptop.
    - The first deploy failed its smoke test, and the cause was older than this release: the pipeline image's files were readable by root alone, so no function on it could load its code. The forecasting function had not run since 5 December, and prod's run on 1 January would have failed. Fixed, tested, and every deploy now makes that function load its code.
    - One review ran start to end on the dev page: a person signed in with Google asked, the deployed door wrote it and started the worker, the verdict came 81 seconds later, and a second person in `demand-planner` approved it. One trace id selects its lines in the service's, the door's and the worker's log groups.
+9. **On prod** (`release-d2aaa1c`, promoted 16 Dec 2026).
+   - The promote applied with no refused call, the pipeline image loaded its code, and the smoke test passed with the demand checks.
+   - The card is live; a call with no token and one with a made-up token both get 401.
+   - One review ran on the live page: a test user asked for June 2013, the verdict (watch) came 43 seconds later, and a second person in `demand-planner` approved it. One trace id selects its lines in the service's, the door's and the worker's log groups. No error line in any of them.
+   - The three example investigations and the eleven older example questions gave the same answers as before.
 
 ## Limits
 - The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
