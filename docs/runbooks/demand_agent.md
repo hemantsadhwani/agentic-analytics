@@ -22,7 +22,7 @@ none of it is created, and the sales assistant gets `DEMAND_ENABLED=0` only.
 | Resource | Name | What it is for |
 |---|---|---|
 | Lambda (image) | `aref-<env>-demand` | The front door. A function URL with auth `NONE`: the agent card at `/.well-known/agent-card.json` is public; every task call must carry a bearer token, which the code checks. 1024 MB, 30 s. |
-| Lambda (image) | `aref-<env>-demand-worker` | Does one review: reads the warehouse and the forecast store from S3, calls one model, writes the result. The pipeline's memory, 600 s, 1 GB of `/tmp`. AWS retries it 0 times; the code retries once itself. |
+| Lambda (image) | `aref-<env>-demand-worker` | Does one review: reads the warehouse and the forecast store from S3, calls one model, writes the result. 3,008 MB (two CPUs; Terraform var `demand_worker_memory_mb`), 600 s, 1 GB of `/tmp`. AWS retries it 0 times; the code retries once itself. |
 | DynamoDB table | `aref-<env>-demand-tasks` | The agent's tasks and its daily counter. `pk`/`sk`, items expire by the `ttl` attribute. On demand. |
 | Cognito resource server | `aref-<env>-demand` | Three scopes: `review.request`, `review.read`, `review.sign`. |
 | Cognito app client | `aref-<env>-sales-assistant` | The sales assistant's own identity. `client_credentials` only, with a secret; no person signs in through it. Access tokens last 60 minutes. |
@@ -253,8 +253,42 @@ It writes under random names, counts against its own "day", and deletes its rows
 
 ## 11. How long a review takes
 
-Measured on dev, 16 Dec 2026: about 60 seconds on a warm worker, about 137 seconds from a cold
-start. Nearly all of it is the re-test of `auto_arima` on all 45 bottom series. A cold start
-also runs past Lambda's 10-second limit for loading code, so Lambda loads it a second time
-inside the call. The worker's limit is 600 seconds; a review with no write for 15 minutes is
+Measured on dev, 16 Dec 2026 (`release-873ad38`): about 25 seconds on a warm worker, about 45
+from a cold start. Before that release: 60 and 137. Most of it is the re-test of `auto_arima`
+on all 40 bottom series.
+
+**How the re-test runs.** `auto_ets` and `auto_arima` are re-tested in one process per CPU
+(`demand_agent/retest.py`); the other six models in the worker's own process. The numbers are
+the same either way. The worker has two CPUs at 3,008 MB.
+
+**Time it on the worker itself.** This reads the store and the warehouse, re-tests every model
+and writes nothing. It opens no task and calls no model.
+
+```bash
+aws lambda invoke --function-name aref-dev-demand-worker \
+  --payload '{"check":"retest","compare":true}' --cli-binary-format raw-in-base64-out \
+  --cli-read-timeout 620 out.json && cat out.json
+```
+
+| Field | Meaning |
+|---|---|
+| `cpus`, `workers` | CPUs Lambda gave, and processes the re-test used |
+| `seconds` | Seconds per model, as a review runs them |
+| `one_process_seconds` | With `compare`: the two split families again, in one process |
+| `equal` | With `compare`: the split frame equals the one-process frame. Must be `true` |
+| `data_hash_matches` | The sales history is the one the forecast was made on |
+
+Each review also logs its own split: `demand_worker_ready` carries `seconds` and `retest_seconds`.
+
+**If a split fails.** The log line `demand_worker_retest_in_one_process` names the model and the
+error. That review still finishes, in one process, and the worker does not split again until it
+restarts. A child that runs past 60 seconds is killed.
+
+**Switches.** `DEMAND_RETEST_WORKERS` (environment, a number from 1 to 6) overrides the count;
+`1` turns the split off. Terraform does not set it today, so the worker uses its CPU count. `demand_worker_memory_mb`
+(Terraform, 2,048 to 10,240) sets the worker's size. More than 3,008 MB gives more CPUs; whether
+this account allows it was not tried.
+
+A cold start can run past Lambda's 10-second limit for loading code, so Lambda loads it a second
+time inside the call. The worker's limit is 600 seconds; a review with no write for 15 minutes is
 failed on the next read (section 5).

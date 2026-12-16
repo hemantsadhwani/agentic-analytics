@@ -5,7 +5,8 @@ proofs was written in the ADR before any run. This page says what each one showe
 it again, and what is not proved yet.
 
 Sections 1 to 7 ran on a laptop, before the first deploy. Section 8 is the deployed agent on
-dev. Section 9 is prod. The last section lists what is still not proved.
+dev. Section 9 is prod. Section 10 is the speed release, on dev. The last section lists what is
+still not proved.
 
 ## What ran
 
@@ -198,7 +199,7 @@ DynamoDB, real Bedrock.
 | A planner signs | completed | completed |
 
 - **How it was driven.** No person had signed in on dev, and a real person's token needs one. So the front door's code ran on a laptop with dev's own settings: real machine tokens, the real task table, and the real hand-off to the worker function. Only the person's token came from a local test key. The worker did the review in the cloud. The test's rows were deleted afterwards.
-- **A review is slower on Lambda than on a laptop**: 60 seconds warm and 137 seconds from a cold start, against 24. The eight models are re-tested on all 45 bottom series, one thread, on a slower processor. A cold start adds the model libraries' load and compile time. The page shows each step while it waits.
+- **A review is slower on Lambda than on a laptop**: 60 seconds warm and 137 seconds from a cold start, against 24. The eight models are re-tested on all 40 bottom series, in one process, on a slower processor. A cold start adds the model libraries' load time. The page shows each step while it waits. Section 10 changed these numbers.
 - **A cold start runs past Lambda's 10-second limit for loading code.** Lambda then loads it again inside the call. It costs seconds, not correctness.
 
 ### Eight signers on the real table
@@ -265,14 +266,70 @@ One review on the live page, series `total`, June 2013. Task `dfb0ff5b`, trace
 | 08:44:06 | `aref-prod-service` | `demand_review_decided`, completed, approve |
 
 - **A test user asked; a second person signed.** The asker saw the verdict and no buttons. The planner, signed in with Google, saw Approve and Decline, and approved with a comment. The stored task is `TASK_STATE_COMPLETED`, and the signer's id differs from the asker's.
-- **43 seconds from the ask to the verdict**, on a worker the smoke test had already started.
+- **43 seconds from the ask to the verdict.** The worker's own report line says 41.1 seconds, after a 1.9-second start from cold.
 - **The figures equal dev's and the laptop's**: forecast 11,505, actual 9,662, 19.1% over, 3.7 times the typical miss of 5.2%.
 - **No error line** in prod's service, stream, front-door, worker or pipeline log groups in the hour around the promote.
+
+## 10. Review speed (16 Dec 2026, `release-873ad38`, on dev)
+
+The review was slow: 60 seconds warm and 137 from a cold start on dev (section 8). This release
+makes it faster and changes nothing the agent claims.
+
+### Measured before any change (a laptop, one processor)
+
+| What | Seconds |
+|---|---|
+| The whole re-test, eight models | 24.8 |
+| `auto_arima` alone | 19.7 |
+| `auto_ets` alone | 3.8 |
+| The other six together | 1.3 |
+| The same re-test on 2, 3, 4, 6 and 9 threads | 29.9, 31.1, 31.0, 31.5, 28.9 |
+
+- **Threads gave nothing.** The ARIMA fit holds Python's lock, so threads wait for each other.
+- **Loading code later would gain nothing.** The worker's start-up took 2 seconds.
+
+### What changed
+
+- **One process per CPU for the two slow families.** `auto_ets` and `auto_arima` fit one model per series. The worker deals the 40 bottom series into one group per CPU, longest series first, and re-tests each group in its own process (`demand_agent/retest.py`).
+- **Two CPUs.** The worker's memory went from 2,048 to 3,008 MB. Lambda gives CPU with memory, and two CPUs at this size.
+- **`lgbm_global` is never split.** It is one model trained on all series, so a split would change its numbers. A test proves that it would.
+- **A fallback.** If a child process fails or runs past 60 seconds, the parent kills what is left and re-tests that model in one process. After one failure the worker stops splitting.
+
+### Same numbers, proved three ways
+
+| Where | What ran | Result |
+|---|---|---|
+| Tests (`tests/test_demand_retest.py`) | The split frame against `run_backtest`'s, real models: `auto_ets` in 2 and 6 groups, `auto_arima` in 2, and one series per group | Equal, value for value |
+| CI on Linux, Python 3.12 and 3.13 | The same with real processes (3 workers), a failing child and a hanging child | Equal; the fallback ran; no child left |
+| The dev worker itself | `{"check": "retest", "compare": true}`, five calls: both families split and in one process | Equal every time, 8,640 rows, data hash matches |
+
+### Measured on the dev worker (3,008 MB, 2 CPUs, 2 processes)
+
+| | Before (`release-d2aaa1c`) | Now (`release-873ad38`) |
+|---|---|---|
+| Verdict ready, warm worker | 60 s | 26 s and 25 s (two reviews) |
+| Verdict ready, cold start | 137 s | 45 s (one review) |
+| The worker's own time, warm | 58.3 s | 23.9 s and 23.4 s |
+| The worker's own time, cold | 77.9 s and 98.6 s | 39.4 s |
+
+| On the same warm worker (four calls) | In one process | Split in two |
+|---|---|---|
+| `auto_arima` | 24.9 to 25.4 s | 17.9 to 18.6 s |
+| `auto_ets` | 2.8 to 2.9 s | 2.1 to 2.2 s |
+| The whole re-test | about 30 s | 21.9 to 22.7 s |
+
+- **The reviews were real.** Components and Bikes in Canada, June 2013, driven as in section 8: real machine tokens, the real table, the deployed worker. Same verdicts and figures as before. The test's rows were deleted.
+- **What part is the split.** About 8 of the seconds saved, measured on one worker. The rest came with the larger worker.
+- **Lambda's speed varies between runs.** Prod's one review on the old settings took 43 seconds, faster than any old run on dev. So read the before-and-after as dev's, not as a law.
+- **Two processes did not halve the time.** `auto_arima` took 18 seconds against 25, not 12.5. The two groups are balanced: on a laptop they cost 10.5 and 10.7 seconds. Why Lambda's two CPUs gave less was not measured.
+- **The fallback did not run.** No `demand_worker_retest_in_one_process` line and no error line in the worker's log.
+- **The cold start was forced.** A timing call kept the warm worker busy, so the review landed on a new one (start-up 3.7 seconds).
 
 ## Not proved yet
 
 - **The refusal of a planner who asked (`four_eyes`) on the deployed door.** The asker did not try to sign. Tests and the contract set cover it; the deployed door has refused only a signer outside the group.
-- **A cold start on prod.** The one prod review ran on a warm worker. Dev's cold start took 137 seconds.
+- **The speed release on prod.** `release-873ad38` is on dev. Prod runs `release-d2aaa1c` until its promote, so section 10's numbers are dev's.
+- **A worker with more than two CPUs.** Lambda gives two at 3,008 MB and more above it. Whether this account allows a larger setting was not tried.
 - **A second product calling the agent.** The sales assistant is the only caller we operate. The SDK client and the kit stand in for "another team's agent".
 
 ## Run it again

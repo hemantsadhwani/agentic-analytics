@@ -109,7 +109,7 @@ One more seam was found by joining the two sides in one test (`tests/test_demand
 - **The client secret sits in the functions' encrypted environment and the encrypted Terraform state.** Secrets Manager is the better home. Neither the deploy role nor the boundary grants it today.
 - **The demand agent trusts the sales assistant's user pool.** One identity provider serves both sides here. Two companies would federate.
 - **The verdict is narrow.** It says whether another model did better on this series, and how unusual the miss was. It does not say why demand moved. Nothing in the forecasting data could.
-- **Thirty seconds, most of it one model family.** The re-test repeats work the monthly run already did, because the store keeps scores per level, not per series. Storing per-series scores would make the review instant. We kept the store's contract unchanged for this release.
+- **Thirty seconds, most of it one model family.** The re-test repeats work the monthly run already did, because the store keeps scores per level, not per series. Storing per-series scores would make the review instant. We kept the store's contract unchanged for this release. Since `release-873ad38` the two slow families are re-tested in one process per CPU, with the same numbers (step 10).
 - **Half a release is a human.** A review nobody signs stays at `INPUT_REQUIRED` until its record expires. That is the design: the agent's team decides when.
 
 ## What it showed
@@ -129,7 +129,7 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - The card is live. A call with no token gets 401. Machine sign-in works on the real Cognito pool for all three scopes. The deployed door verifies those tokens, reads the real table under its own role, and answers 403 `missing_scope` and 403 `no_user` where it must, in both bindings.
    - Two reviews ran through the deployed worker: real S3, DynamoDB and Bedrock. Both ended in a verdict, a model-written note that passed the check, a refused signature from the asker and an accepted one from a planner.
    - Eight signers at the same instant on the real DynamoDB table: one winner, four runs of four.
-   - **A review takes 60 seconds on a warm worker and 137 seconds from a cold start**, against 24 on a laptop.
+   - **A review takes 60 seconds on a warm worker and 137 seconds from a cold start**, against 24 on a laptop. (Step 10 changed this.)
    - The first deploy failed its smoke test, and the cause was older than this release: the pipeline image's files were readable by root alone, so no function on it could load its code. The forecasting function had not run since 5 December, and prod's run on 1 January would have failed. Fixed, tested, and every deploy now makes that function load its code.
    - One review ran start to end on the dev page: a person signed in with Google asked, the deployed door wrote it and started the worker, the verdict came 81 seconds later, and a second person in `demand-planner` approved it. One trace id selects its lines in the service's, the door's and the worker's log groups.
 9. **On prod** (`release-d2aaa1c`, promoted 16 Dec 2026).
@@ -137,13 +137,20 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - The card is live; a call with no token and one with a made-up token both get 401.
    - One review ran on the live page: a test user asked for June 2013, the verdict (watch) came 43 seconds later, and a second person in `demand-planner` approved it. One trace id selects its lines in the service's, the door's and the worker's log groups. No error line in any of them.
    - The three example investigations and the eleven older example questions gave the same answers as before.
+10. **Review speed** (`release-873ad38`, on dev 16 Dec 2026; prod after its promote).
+   - **What we measured first.** On one processor the re-test takes 24 seconds, and `auto_arima` is 20 of them. Threads gave nothing: 29 to 31 seconds on 2 to 9 threads, because the ARIMA fit holds Python's lock. The worker's start-up was 2 seconds, so loading code later would gain nothing.
+   - **What changed.** `auto_ets` and `auto_arima` fit one model per series, so no series' forecast depends on another's. The worker deals the 40 bottom series into one group per CPU and re-tests each group in its own process (`demand_agent/retest.py`). The worker's memory went from 2,048 to 3,008 MB, which is where Lambda gives two CPUs. `lgbm_global` is one model for all series, so it is never split.
+   - **The claim did not change.** It is the same backtest on the same series and cutoffs. A test proves the split frame equals the plain one, value for value, with the real models. The worker can prove it on itself: `{"check": "retest", "compare": true}` ran five times on dev and reported equal frames each time (8,640 rows).
+   - **Measured on dev.** Two reviews on a warm worker reached the verdict in 26 and 25 seconds, and one from a cold start in 45. Before, dev took 60 and 137. The verdicts and figures are the same as before.
+   - **What part is the split.** On the same warm worker the whole re-test took 22 seconds split and 30 in one process (`auto_arima` 18 against 25). The rest of the gain came with the larger worker. Lambda's speed also varies from run to run: prod's one review on the old settings took 43 seconds.
+   - **If a process fails or hangs.** The parent waits 60 seconds, kills what is left, and re-tests that model in one process. After one failure the worker stops splitting. A log line says so (`demand_worker_retest_in_one_process`); it has not appeared.
 
 ## Limits
 - The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
 - The sales assistant is the only client we operate. The proof that others can call the agent is the SDK client and the test kit, not a second product.
 - Both agents run in one AWS account. In a company the demand agent would sit in the supply-chain team's account. Here the boundary is identity: its own role, table, log group and address, and a token check on every call. The agents talk only over HTTPS with signed tokens, so moving the demand agent to another account changes where Terraform applies it, not the code.
 - No streaming and no push notifications. The card says so.
-- A review is slow on Lambda: about a minute warm, over two from a cold start. Every model is re-tested on all 45 bottom series, because a level above the bottom is the sum of bottom forecasts. The page shows each step while it runs.
+- A review takes about 25 seconds on a warm worker and 45 from a cold start (dev, `release-873ad38`; prod runs the older release until its promote, where one review took 43). Every model is re-tested on all 40 bottom series, because a level above the bottom is the sum of bottom forecasts. The page shows each step while it runs. At 3,008 MB Lambda gives the worker two CPUs. A larger setting gives more; whether this account allows one was not tried.
 - Cancel is open to any caller with the request scope. The sales assistant does not offer it.
 - A review asked by the only demand planner cannot be signed. The asker may never sign, and a waiting review does not expire. It happened on dev on 16 Dec 2026; a second planner signed. The page has no "withdraw". Keep two planners, or let someone outside the group ask.
 

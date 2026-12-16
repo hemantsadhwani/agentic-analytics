@@ -137,7 +137,11 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        = the same stack for the official a2a-tck. Only this package uses a2a-sdk (extra [a2a])
                        LIVE ON PROD since 16 Dec 2026 (release-d2aaa1c; dev the same day). On prod the planner is the
                        owner's Google sign-in: a test user asks, the planner signs (if the only planner asks, nobody can sign).
-                       A review takes about 60 s warm and 137 s cold on Lambda (docs/evidence/a2a_demand_agent.md)
+                       retest.py = the re-test of auto_ets and auto_arima in one process per CPU (fork + pipes; same
+                       numbers, proved by tests and by the worker's own `{"check": "retest", "compare": true}`; a failed
+                       or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
+                       A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
+                       137); prod has that release only after its promote (docs/evidence/a2a_demand_agent.md, section 10)
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
