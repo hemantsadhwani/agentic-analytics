@@ -562,7 +562,7 @@ def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[
              notes: list[str], answer_provider: Any) -> ChatAnswer:
     from agentic_reporting.forecast_source import refusal_reason
     try:
-        with progress.stage("call_tool"):
+        with progress.stage("call_tool", tool=str(choice.tool)):
             table = call(fc, str(choice.tool), choice.arguments)
     except (RuntimeError, ValueError) as e:
         ans.status, ans.text = "unavailable", f"The forecast tool failed: {e}"

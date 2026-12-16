@@ -26,7 +26,7 @@ from typing import Annotated, Any, TypedDict
 
 from langchain_core.runnables import RunnableConfig
 
-from agentic_reporting import progress
+from agentic_reporting import progress, tracing
 from agentic_reporting.investigate import agents, checker, planner, record, writer
 from agentic_reporting.investigate.limits import CapReached, bounded
 from agentic_reporting.investigate.run import Gap, Run
@@ -99,6 +99,9 @@ def run_one(run: Run, task: Task) -> Result:
             for f in res.found:
                 checker.check_finding(f, run)
             status = res.status if res.status in ("done", "skipped") else "failed"
+            tracing.annotate(status=status, round=task.round, findings=len(res.found),
+                             checked=sum(1 for f in res.found if f.wire.checked),
+                             unfinished=res.unfinished or None)
             run.board.finish(task, status, res.ms, res.note, res.found)
             if status == "failed":
                 raise _TaskFailed(res.note)
@@ -114,7 +117,9 @@ def run_one(run: Run, task: Task) -> Result:
 
 def plan_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run = _run(config)
-    tasks, source, notes = planner.plan(run)
+    with tracing.observation("planner", as_type="agent", metadata={"round": 1}):
+        tasks, source, notes = planner.plan(run)
+        tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes
     run.board.plan_source = source
     run.board.add(tasks)
@@ -165,7 +170,9 @@ def follow_up_node(state: State, config: RunnableConfig) -> dict[str, Any]:
                                  f"{run.caps.writer_start_seconds:.0f} s)")
         return {"round": 2, "tasks": []}
     found = _found(run, state.get("results", []))
-    tasks, source, notes = planner.follow_up(run, found)
+    with tracing.observation("planner", as_type="agent", metadata={"round": 2}):
+        tasks, source, notes = planner.follow_up(run, found)
+        tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes + [f"round 2: {source}"]
     live = tasks[:run.caps.tasks_per_round]
     run.board.add(live)
@@ -179,7 +186,9 @@ def write_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run.board.status = "writing"
     run.board.publish(run.meter)
     found = _found(run, state.get("results", []))
-    w = writer.write(run, found)
+    with tracing.observation("writer", as_type="agent"):
+        w = writer.write(run, found)
+        tracing.annotate(answer_mode=w.answer_mode, check_ok=w.check.get("ok"))
     record.log(run.id, "written", answer_mode=w.answer_mode, check_ok=w.check.get("ok"))
     return {"written": w}
 

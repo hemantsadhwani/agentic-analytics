@@ -40,7 +40,7 @@ State is plain JSON, so any checkpointer round-trips it. The provider, the state
 the blob store are not checkpointed: nodes open them from the URLs in the state
 (``state_store``, ``blob_store``) unless objects are injected into ``build_graph`` (tests).
 
-With Langfuse configured (``tracing``), every node but the gate is a span and ``check`` is a
+With tracing on (``tracing``, ADR-0037), every node but the gate is a span and ``check`` is a
 ``guardrail`` span. The gate is left out: its ``interrupt()`` ends the process step, and the
 run's root span records whether the report paused, published or was rejected.
 """

@@ -180,8 +180,11 @@ def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
     run, base, why = prepare(inv, gate, question)
     if run is None:
         return ChatAnswer("refused", question, why, **base)
+    from agentic_reporting import tracing
+    tracing.annotate(investigation=run.id)       # the trace names its run record ...
     record.log(run.id, "started", question=question[:300], metric=run.scope.metric,
-               periods=[run.periods.a.label, run.periods.b.label], owner=inv.owner)
+               periods=[run.periods.a.label, run.periods.b.label], owner=inv.owner,
+               trace_id=tracing.trace_id())     # ... and the run's first log line names its trace
     try:
         state = execute(run, inv.store)
     except Exception as e:  # noqa: BLE001  a fault in the run must not take the chat down

@@ -178,11 +178,14 @@ class Web:
         thread = body.get("thread")
         if thread is not None and (not isinstance(thread, str) or not 1 <= len(thread) <= 64):
             return 400, {"error": "bad_request", "message": "Bad thread id."}
+        from agentic_reporting import metrics
         from agentic_reporting.session import ask_as
         t0 = time.perf_counter()
         deps = self.deps(app)
         deps.investigator = self.investigator(user, body, app)
-        t = ask_as(user, msg, deps, thread=thread)
+        with metrics.answering(signed_in=True) as m:
+            t = ask_as(user, msg, deps, thread=thread)
+            m.update(route=t.answer.route, status=t.status, cost_usd=t.answer.cost_usd)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000)})

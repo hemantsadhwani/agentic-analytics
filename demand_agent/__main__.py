@@ -31,9 +31,20 @@ RESOURCE = "local-demand"
 
 
 def thread_dispatch(review: Any, deps: Any) -> Any:
+    """Start the worker on a thread. As in the cloud, the worker gets the door's span as its
+    parent (``lambda_front.worker_event`` there), so a local review is one trace too."""
+    import agentic_reporting.tracing as tracing
+
     def dispatch(task_id: str, trace_id: str) -> None:
-        threading.Thread(target=review, args=(task_id, trace_id, deps), name=f"review-{task_id[:8]}",
-                         daemon=True).start()
+        parent = tracing.traceparent()
+
+        def run() -> None:
+            with tracing.remote(parent), tracing.observation(
+                    "demand-planner", as_type="agent", kind="consumer",
+                    metadata={"task": task_id, "part": "worker"}):
+                review(task_id, trace_id, deps)
+            tracing.flush()
+        threading.Thread(target=run, name=f"review-{task_id[:8]}", daemon=True).start()
     return dispatch
 
 

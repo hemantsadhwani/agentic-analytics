@@ -792,7 +792,10 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
         def go() -> tuple[int, dict[str, Any]]:
             view = ready().open(p.viewer, p.token, req.series_id, req.period, req.investigation_id)
             return 202, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
-        return review_call(go)
+        try:
+            return review_call(go)
+        finally:
+            _flush_traces()
 
     @api.post("/api/me/reviews/{review}/decision", tags=["reviews"],
               responses={200: {"model": ReviewEnvelope}, 404: {"model": Problem},
@@ -806,7 +809,10 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
                 raise NoSuchReview(review)
             view = ready().decide(p.viewer, p.token, review, req.decision, req.comment)
             return 200, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
-        return review_call(go)
+        try:
+            return review_call(go)
+        finally:
+            _flush_traces()
 
     return api
 

@@ -39,12 +39,12 @@ def get_provider(name: str | None = None, model: str | None = None) -> Provider:
     """Build the provider named by ``name`` / ``$LLM_PROVIDER`` (see the module docstring).
 
     ``model`` (or ``$LLM_MODEL``) overrides the provider's default model. No network
-    call happens here; credentials are checked on the first ``complete``. When Langfuse
-    is configured, the provider comes back wrapped so every call is traced (``tracing``).
+    call happens here; credentials are checked on the first ``complete``. When tracing
+    is on, the provider comes back wrapped so every call is a span (``tracing``, ADR-0037).
     """
     chosen = resolve_name(name)
     provider = _build(chosen, model or os.environ.get("LLM_MODEL") or None)
-    return tracing.wrap(provider)   # a no-op unless Langfuse is configured
+    return tracing.wrap(provider)   # a no-op unless tracing is on
 
 
 def _build(chosen: str, model: str | None) -> Provider:

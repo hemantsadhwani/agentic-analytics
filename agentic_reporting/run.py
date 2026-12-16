@@ -123,12 +123,12 @@ def _stream(graph, payload, cfg) -> None:
 
 
 def _traced(graph, cfg, step: str, run) -> None:
-    """Run one process step. With Langfuse configured the step is one trace; every step of a
+    """Run one process step. With tracing on the step is one trace; every step of a
     thread shares one session (the thread id), so the run to the gate and the approval read
     as one story."""
     thread = cfg["configurable"]["thread_id"]
     try:
-        with tracing.trace("report", session_id=thread, tags=["report", step],
+        with tracing.trace("report-writer", session_id=thread, tags=["report", step],
                            metadata={"thread": thread, "step": step}) as root:
             run()
             if tracing.enabled():

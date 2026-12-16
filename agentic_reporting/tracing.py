@@ -1,42 +1,89 @@
-"""Optional Langfuse tracing (ADR-0009). Off unless the SDK is installed and keys are set.
+"""Tracing with OpenTelemetry and its GenAI names (ADR-0037; replaces Langfuse, ADR-0009).
 
-What a trace shows when it is on:
+What one trace shows when tracing is on:
 
-* **Report run.** One trace per process step (the run to the gate; the resume after it),
-  grouped into one Langfuse *session* per thread. A span per graph node; the number
-  checker is a ``guardrail`` span. Every model call is a ``generation`` with the model,
-  tokens and cost. Scores on the trace: ``numbers_checked``, ``unverified_numbers``,
-  ``outcome`` (paused / published / rejected / stopped).
-* **Chat question.** One trace per question: the model calls inside it, then the route,
-  answer mode, tables and cost. Score: ``answered`` (1/0).
+* **A question.** One root span for the sales assistant. Under it: each agent of an
+  investigation, each tool, each check, and every model call with its model, tokens and cost.
+* **A demand review.** One trace across three functions: the sales assistant's call, the
+  demand agent's front door, and its worker. The caller sends the standard ``traceparent``
+  header; the front door hands it to the worker.
+* **A report run.** One trace per process step; the thread id is the ``session.id``.
+
+The span names and attributes follow OpenTelemetry's GenAI conventions (``invoke_agent
+<agent>``, ``execute_tool <tool>``, ``chat <model>``, ``gen_ai.usage.input_tokens`` ...). The
+conventions carry no cost field, so cost is our own attribute, ``aref.cost_usd``: the number
+the provider already computed, the same one the audit row and the run record hold.
 
 Rules:
 
-* **Off by default.** On only when ``langfuse`` imports and both ``LANGFUSE_PUBLIC_KEY``
-  and ``LANGFUSE_SECRET_KEY`` are set. ``LANGFUSE_BASE_URL`` picks the server (self-hosted
-  Langfuse is the plan; the SDK defaults to Langfuse Cloud). ``AR_TRACING=off`` forces it off.
-* **Fail open.** A tracing error is logged once and dropped. It never stops a report or an
-  answer, and it never hides an error from the code being traced.
-* **Content switch.** ``AR_TRACE_CONTENT=0`` sends no prompt, answer or SQL text: only names,
-  timings, tokens, cost and scores.
-* **Not the audit.** The hash-chained audit row stays the record of what was published.
-  A trace is for debugging and dashboards, and it can be sampled or deleted.
+* **Off by default.** On only when ``AR_TRACE_EXPORT`` names where the spans go: ``log`` (one
+  JSON line per span on stdout, so in Lambda the function's own log group) or ``otlp``
+  (CloudWatch's OTLP address, signed with the function's own role). ``AR_TRACING=off`` wins.
+* **Fail open.** A tracing error is logged once and dropped. It never stops an answer, and it
+  never hides an error from the code being traced.
+* **No thread, no collector.** Spans are written when they end (``log``) or held and sent by
+  ``flush()`` at the end of the request (``otlp``), within a time limit. A frozen or forked
+  process therefore leaves nothing half sent.
+* **No text by default.** Prompts, answers and SQL stay out of spans unless
+  ``AR_TRACE_CONTENT=1``. Names, timings, tokens, cost and check results are always there.
+* **Our own provider.** The tracer provider is private to this module and never installed as
+  OpenTelemetry's global one, so no library starts emitting spans we did not design.
+* **Not the audit.** The hash-chained audit row stays the record of what was published, and
+  the run record stays the record of an investigation. A trace is for finding where time and
+  money went, and it can be sampled or deleted.
 """
 
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
+import threading
 from collections.abc import Iterator
+from contextvars import ContextVar
 from typing import Any
 
 log = logging.getLogger(__name__)
 
 _OFF = {"0", "off", "false", "no"}
-_client: Any = None
+_ON = {"1", "on", "true", "yes"}
+MODES = ("log", "otlp")
+TEXT_LIMIT = 4000                 # characters of a prompt, an answer or a metadata value
+FLUSH_SECONDS = 3.0               # how long flush() may hold a request
+
+# OpenTelemetry GenAI conventions, by their literal names (tests compare them with the installed
+# conventions package, which still calls them "development").
+OPERATION = "gen_ai.operation.name"
+AGENT_NAME = "gen_ai.agent.name"
+TOOL_NAME = "gen_ai.tool.name"
+PROVIDER_NAME = "gen_ai.provider.name"
+REQUEST_MODEL = "gen_ai.request.model"
+RESPONSE_MODEL = "gen_ai.response.model"
+MAX_TOKENS = "gen_ai.request.max_tokens"
+INPUT_TOKENS = "gen_ai.usage.input_tokens"
+OUTPUT_TOKENS = "gen_ai.usage.output_tokens"
+CACHE_READ_TOKENS = "gen_ai.usage.cache_read.input_tokens"
+CACHE_WRITE_TOKENS = "gen_ai.usage.cache_creation.input_tokens"
+SESSION_ID = "session.id"
+# Ours (the conventions have no name for them).
+COST = "aref.cost_usd"
+KIND = "aref.kind"
+INPUT = "aref.input"
+OUTPUT = "aref.output"
+
+_USAGE = {"input": INPUT_TOKENS, "output": OUTPUT_TOKENS,
+          "cache_read_input_tokens": CACHE_READ_TOKENS,
+          "cache_creation_input_tokens": CACHE_WRITE_TOKENS}
+
+_lock = threading.Lock()
+_provider: Any = None             # an opentelemetry.sdk TracerProvider, or None (off)
+_processor: Any = None            # its one span processor (flush() calls it directly)
+_tracer: Any = None
 _resolved = False
 _warned = False
+_ROOT: ContextVar[Any] = ContextVar("agentic_reporting_trace_root", default=None)
+_LAST: ContextVar[str | None] = ContextVar("agentic_reporting_trace_last", default=None)
 
 
 class _Null:
@@ -63,111 +110,243 @@ def _warn(err: BaseException) -> None:
         _warned = True
 
 
-def _quiet(fn: Any, **kw: Any) -> None:
+def capture_content() -> bool:
+    """True only when ``AR_TRACE_CONTENT=1``: prompts, answers and SQL go into spans."""
+    return os.environ.get("AR_TRACE_CONTENT", "0").strip().lower() in _ON
+
+
+def export_mode() -> str | None:
+    """``log`` or ``otlp`` when the environment turns tracing on, else None."""
+    if os.environ.get("AR_TRACING", "").strip().lower() in _OFF:
+        return None
+    mode = os.environ.get("AR_TRACE_EXPORT", "").strip().lower()
+    return mode if mode in MODES else None
+
+
+def service_name() -> str:
+    return (os.environ.get("AR_TRACE_SERVICE") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+            or "agentic-analytics")
+
+
+def _install(processor: Any) -> None:
+    """Build our own tracer provider around ``processor`` (never the global one)."""
+    global _provider, _processor, _tracer
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    attrs = {"service.name": service_name()}
+    if env := os.environ.get("AR_ENV"):
+        attrs["deployment.environment.name"] = env
+    if release := os.environ.get("AR_RELEASE"):
+        attrs["service.version"] = release
+    _provider = TracerProvider(resource=Resource.create(attrs))
+    _provider.add_span_processor(processor)
+    _processor = processor
+    _tracer = _provider.get_tracer("agentic_reporting")
+
+
+def get_tracer() -> Any:
+    """Our tracer, or ``None`` when tracing is off. Resolved once per process."""
+    global _resolved, _provider, _processor, _tracer
+    if _resolved:
+        return _tracer
+    with _lock:
+        if _resolved:
+            return _tracer
+        mode = export_mode()
+        if mode is not None:
+            try:
+                from agentic_reporting import trace_export
+                _install(trace_export.processor_for(mode))
+            except Exception as e:   # noqa: BLE001 - SDK missing or misconfigured: run untraced
+                _warn(e)
+                _provider = _processor = _tracer = None
+        _resolved = True
+    return _tracer
+
+
+def set_exporter(exporter: Any) -> None:
+    """Send every span to ``exporter`` as it ends (tests pass an in-memory one). ``None`` = off."""
+    global _resolved, _provider, _processor, _tracer, _warned
+    with _lock:
+        _provider = _processor = _tracer = None
+        _warned = False
+        if exporter is not None:
+            from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+            _install(SimpleSpanProcessor(exporter))
+        _resolved = True
+
+
+def set_tracer(tracer: Any) -> None:
+    """Use this tracer as it is (tests pass a broken one to prove tracing fails open)."""
+    global _resolved, _provider, _processor, _tracer, _warned
+    with _lock:
+        _provider = _processor = None
+        _tracer, _warned, _resolved = tracer, False, True
+
+
+def reset() -> None:
+    """Forget the resolved tracer, so the next call reads the environment again."""
+    global _resolved, _provider, _processor, _tracer, _warned
+    with _lock:
+        _provider = _processor = _tracer = None
+        _resolved = _warned = False
+
+
+def enabled() -> bool:
+    return get_tracer() is not None
+
+
+def flush(seconds: float = FLUSH_SECONDS) -> None:
+    """Send held spans now, within ``seconds`` (a Lambda freezes after it answers)."""
+    get_tracer()
+    if _processor is None:
+        return
     try:
-        fn(**kw)
+        # The processor, not the provider: the SDK's provider logs a stack trace on every
+        # failed flush, and one line, once, is all a failed send deserves.
+        _processor.force_flush(int(seconds * 1000))
     except Exception as e:   # noqa: BLE001 - tracing must never break the traced code
         _warn(e)
 
 
-def capture_content() -> bool:
-    """False when ``AR_TRACE_CONTENT=0``: prompts, answers and SQL stay out of traces."""
-    return os.environ.get("AR_TRACE_CONTENT", "1").strip().lower() not in _OFF
+# --- attributes ---------------------------------------------------------------------------------
 
-
-def _env_on() -> bool:
-    if os.environ.get("AR_TRACING", "").strip().lower() in _OFF:
-        return False
-    return bool(os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY"))
-
-
-def get_client() -> Any:
-    """The Langfuse client, or ``None`` when tracing is off. Resolved once per process."""
-    global _client, _resolved
-    if _resolved:
-        return _client
-    _resolved = True
-    if not _env_on():
-        return None
+def _value(v: Any) -> Any:
+    """A span attribute value: a plain scalar as it is, anything else as short JSON text."""
+    if isinstance(v, (bool, int, float)):
+        return v
+    if isinstance(v, str):
+        return v[:TEXT_LIMIT]
+    if isinstance(v, (list, tuple)) and v and all(isinstance(x, str) for x in v):
+        return [x[:TEXT_LIMIT] for x in v]
     try:
-        from langfuse import get_client as _lf_client
-        _client = _lf_client()
-    except Exception as e:   # noqa: BLE001 - SDK missing or misconfigured: run untraced
-        _warn(e)
-        _client = None
-    return _client
+        return json.dumps(v, default=str, ensure_ascii=False)[:TEXT_LIMIT]
+    except Exception:   # noqa: BLE001
+        return str(v)[:TEXT_LIMIT]
 
 
-def set_client(client: Any) -> None:
-    """Use this client (tests build one with an in-memory exporter). ``None`` = off."""
-    global _client, _resolved, _warned
-    _client, _resolved, _warned = client, True, False
+def provider_name(name: str | None) -> str | None:
+    """Our provider name as the conventions spell it (``bedrock-converse`` -> ``aws.bedrock``)."""
+    if not name:
+        return None
+    return "aws.bedrock" if name.startswith("bedrock") else name
 
 
-def reset() -> None:
-    """Forget the resolved client, so the next call reads the environment again."""
-    global _client, _resolved, _warned
-    _client, _resolved, _warned = None, False, False
+def _attributes(kw: dict[str, Any]) -> dict[str, Any]:
+    """The keyword arguments of ``observation`` / ``update`` as span attributes."""
+    out: dict[str, Any] = {}
+    if capture_content():
+        if kw.get("input") is not None:
+            out[INPUT] = _value(kw["input"])
+        if kw.get("output") is not None:
+            out[OUTPUT] = _value(kw["output"])
+    for k, v in (kw.get("metadata") or {}).items():
+        if v is not None:
+            out[f"aref.{k}"] = _value(v)
+    for k, v in (kw.get("usage_details") or {}).items():
+        if k in _USAGE and v is not None:
+            out[_USAGE[k]] = int(v)
+    cost = (kw.get("cost_details") or {}).get("total")
+    if cost is not None:
+        out[COST] = float(cost)
+    max_tokens = (kw.get("model_parameters") or {}).get("max_tokens")
+    if max_tokens is not None:
+        out[MAX_TOKENS] = int(max_tokens)
+    if kw.get("provider"):
+        out[PROVIDER_NAME] = provider_name(kw["provider"])
+    for k, v in (kw.get("attributes") or {}).items():
+        if v is not None:
+            out[k] = _value(v)
+    return out
 
 
-def enabled() -> bool:
-    return get_client() is not None
+def _named(name: str, as_type: str, kw: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """The span's name and first attributes, by the GenAI conventions where they have a name."""
+    if as_type == "generation":
+        model = kw.get("model") or "model"
+        return f"chat {model}", {OPERATION: "chat", REQUEST_MODEL: model}
+    if as_type == "agent":
+        return f"invoke_agent {name}", {OPERATION: "invoke_agent", AGENT_NAME: name}
+    if as_type == "tool":
+        return f"execute_tool {name}", {OPERATION: "execute_tool", TOOL_NAME: name}
+    return name, {KIND: as_type}
 
 
-def flush() -> None:
-    """Send buffered spans now (short-lived processes: the CLI, a Lambda request)."""
-    client = get_client()
-    if client is not None:
-        _quiet(client.flush)
+def _kind(kw: dict[str, Any], as_type: str) -> Any:
+    from opentelemetry.trace import SpanKind
+    asked = str(kw.get("kind") or ("client" if as_type == "generation" else "internal")).upper()
+    return getattr(SpanKind, asked, SpanKind.INTERNAL)
+
+
+def _fail(span: Any, message: str) -> None:
+    from opentelemetry.trace import Status, StatusCode
+    span.set_status(Status(StatusCode.ERROR, message[:500]))
 
 
 class _Safe:
     """An observation whose calls cannot raise and that respects the content switch."""
 
-    def __init__(self, obs: Any) -> None:
-        self._obs = obs
+    def __init__(self, span: Any) -> None:
+        self._span = span
 
     def update(self, **kw: Any) -> None:
-        if not capture_content():
-            kw.pop("input", None)
-            kw.pop("output", None)
-        _quiet(self._obs.update, **kw)
+        try:
+            if kw.get("model"):
+                self._span.set_attribute(RESPONSE_MODEL, str(kw["model"]))
+            for k, v in _attributes(kw).items():
+                self._span.set_attribute(k, v)
+            if str(kw.get("level") or "").upper() == "ERROR":
+                _fail(self._span, str(kw.get("status_message") or "error"))
+        except Exception as e:   # noqa: BLE001
+            _warn(e)
 
-    def score(self, **kw: Any) -> None:
-        _quiet(self._obs.score, **kw)
+    def score(self, *, name: str, value: Any, **_: Any) -> None:
+        try:
+            self._span.set_attribute(f"aref.score.{name}", _value(value))
+        except Exception as e:   # noqa: BLE001
+            _warn(e)
 
-    def score_trace(self, **kw: Any) -> None:
-        _quiet(self._obs.score_trace, **kw)
+    def score_trace(self, *, name: str, value: Any, **_: Any) -> None:
+        """A score on the trace: an attribute of its root span (the nearest ``trace()``)."""
+        try:
+            (_ROOT.get() or self._span).set_attribute(f"aref.score.{name}", _value(value))
+        except Exception as e:   # noqa: BLE001
+            _warn(e)
 
 
 @contextlib.contextmanager
 def observation(name: str, *, as_type: str = "span", **kw: Any) -> Iterator[Any]:
-    """A child observation of whatever is current (or a root one). Yields a no-op when off.
+    """A child span of whatever is current (or a root one). Yields a no-op when off.
 
-    ``kw`` goes to ``start_as_current_observation`` (input, metadata, model, ...). An
-    exception from the body is recorded on the observation and re-raised unchanged.
+    ``as_type``: ``agent``, ``tool`` and ``generation`` get the GenAI names; anything else
+    (``span``, ``chain``, ``guardrail``) keeps ``name`` and says its kind in ``aref.kind``.
+    ``kw``: ``input`` / ``output`` (kept only with the content switch on), ``metadata`` (a dict;
+    each key becomes ``aref.<key>``), ``model``, ``model_parameters``, ``provider``, ``kind``
+    (``client`` / ``server`` for a call that crosses to another agent) and ``attributes`` (set
+    as they are). An exception from the body is recorded on the span and re-raised unchanged.
     """
-    client = get_client()
-    if client is None:
+    tracer = get_tracer()
+    if tracer is None:
         yield NULL
         return
-    if not capture_content():
-        kw.pop("input", None)
-        kw.pop("output", None)
     try:
-        cm = client.start_as_current_observation(name=name, as_type=as_type, **kw)
-        obs = cm.__enter__()
+        span_name, attrs = _named(name, as_type, kw)
+        attrs.update(_attributes(kw))
+        cm = tracer.start_as_current_span(span_name, kind=_kind(kw, as_type), attributes=attrs,
+                                          record_exception=False, set_status_on_exception=False)
+        span = cm.__enter__()
     except Exception as e:   # noqa: BLE001
         _warn(e)
         yield NULL
         return
     try:
-        yield _Safe(obs)
+        yield _Safe(span)
     except BaseException as exc:
         with contextlib.suppress(Exception):
-            obs.update(level="ERROR", status_message=f"{type(exc).__name__}: {exc}"[:500])
+            span.set_attribute("error.type", type(exc).__name__)
+            _fail(span, f"{type(exc).__name__}: {exc}")
         with contextlib.suppress(Exception):
-            cm.__exit__(type(exc), exc, exc.__traceback__)
+            cm.__exit__(None, None, None)
         raise
     else:
         with contextlib.suppress(Exception):
@@ -177,18 +356,48 @@ def observation(name: str, *, as_type: str = "span", **kw: Any) -> Iterator[Any]
 @contextlib.contextmanager
 def trace(name: str, *, session_id: str | None = None, user_id: str | None = None,
           tags: list[str] | None = None, as_type: str = "agent", **kw: Any) -> Iterator[Any]:
-    """A root observation; ``session_id`` / ``user_id`` / ``tags`` apply to the whole trace."""
-    with observation(name, as_type=as_type, **kw) as root:
-        attrs: contextlib.AbstractContextManager[Any] = contextlib.nullcontext()
-        if root is not NULL and (session_id or user_id or tags):
-            try:
-                from langfuse import propagate_attributes
-                attrs = propagate_attributes(session_id=session_id, user_id=user_id,
-                                             tags=tags, trace_name=name)
-            except Exception as e:   # noqa: BLE001
-                _warn(e)
-        with attrs:
+    """The root of one piece of work (a question, a review, a report step). Trace scores set
+    inside it land on this span. Under a span that is already current it is a child."""
+    attrs = dict(kw.pop("attributes", None) or {})
+    if session_id:
+        attrs[SESSION_ID] = session_id
+    if user_id:
+        attrs["user.id"] = user_id
+    if tags:
+        attrs["aref.tags"] = list(tags)
+    with observation(name, as_type=as_type, attributes=attrs, **kw) as root:
+        token = _ROOT.set(root._span) if root is not NULL else None
+        if token is not None:
+            _LAST.set(trace_id())
+        try:
             yield root
+        finally:
+            if token is not None:
+                _ROOT.reset(token)
+
+
+def last_trace_id(clear: bool = False) -> str | None:
+    """The id of the trace most recently started in this context, after it has ended (a log
+    line written once the answer is back names its trace this way). ``clear`` forgets it."""
+    if clear:
+        _LAST.set(None)
+        return None
+    return _LAST.get()
+
+
+def annotate(**metadata: Any) -> None:
+    """Add ``aref.<key>`` attributes to the span that is current now (an id, a verdict, a
+    count). Nothing when tracing is off or no span is open; never text a person wrote."""
+    if get_tracer() is None:
+        return
+    try:
+        from opentelemetry import trace as ot
+        span = ot.get_current_span()
+        for k, v in metadata.items():
+            if v is not None:
+                span.set_attribute(f"aref.{k}", _value(v))
+    except Exception as e:   # noqa: BLE001
+        _warn(e)
 
 
 def traced_node(name: str, fn: Any, *, as_type: str = "span",
@@ -210,11 +419,66 @@ def traced_node(name: str, fn: Any, *, as_type: str = "span",
     return node
 
 
+# --- one trace across two agents (W3C trace context) ------------------------------------------------
+
+def trace_id() -> str | None:
+    """The current trace's id (32 hex characters), or None when no span is open."""
+    if get_tracer() is None:
+        return None
+    try:
+        from opentelemetry import trace as ot
+        ctx = ot.get_current_span().get_span_context()
+        return f"{ctx.trace_id:032x}" if ctx.is_valid else None
+    except Exception as e:   # noqa: BLE001
+        _warn(e)
+        return None
+
+
+def traceparent() -> str | None:
+    """The W3C ``traceparent`` header value for the current span, or None when there is none."""
+    if get_tracer() is None:
+        return None
+    try:
+        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+        carrier: dict[str, str] = {}
+        TraceContextTextMapPropagator().inject(carrier)
+        return carrier.get("traceparent")
+    except Exception as e:   # noqa: BLE001
+        _warn(e)
+        return None
+
+
+@contextlib.contextmanager
+def remote(header: str | None) -> Iterator[None]:
+    """Make the caller's span (its ``traceparent`` header) the parent of spans opened inside.
+    A missing or malformed header, or tracing off: nothing happens."""
+    token = None
+    if header and get_tracer() is not None:
+        try:
+            from opentelemetry import context as ot_context
+            from opentelemetry.trace.propagation.tracecontext import (
+                TraceContextTextMapPropagator,
+            )
+            ctx = TraceContextTextMapPropagator().extract({"traceparent": str(header)[:120]})
+            token = ot_context.attach(ctx)
+        except Exception as e:   # noqa: BLE001
+            _warn(e)
+    try:
+        yield
+    finally:
+        if token is not None:
+            with contextlib.suppress(Exception):
+                from opentelemetry import context as ot_context
+                ot_context.detach(token)
+
+
+# --- model calls --------------------------------------------------------------------------------------
+
 class TracedProvider:
-    """A provider whose every ``complete`` call is a Langfuse generation.
+    """A provider whose every ``complete`` call is a ``chat <model>`` span.
 
     Records the model, tokens (input, output, cache read, cache write) and the cost the
-    provider already computed, so the dashboard's cost is the same number the audit row has.
+    provider already computed, so a trace's cost is the same number the audit row has.
     """
 
     def __init__(self, inner: Any) -> None:
@@ -235,22 +499,21 @@ class TracedProvider:
         schema = kw.get("schema")
         label = getattr(schema, "__name__", None) or "text"
         with observation(
-                f"llm.{label}", as_type="generation", model=self.model,
+                f"llm.{label}", as_type="generation", model=self.model, provider=self.name,
                 input={"system": kw.get("system"), "messages": kw.get("messages")},
                 model_parameters={"max_tokens": kw.get("max_tokens")},
-                metadata={"provider": self.name, "schema": label}) as gen:
+                metadata={"schema": label}) as gen:
             resp = self.inner.complete(**kw)
             if gen is not NULL:
                 parsed = getattr(resp, "parsed", None)
                 out = parsed.model_dump() if hasattr(parsed, "model_dump") else resp.text
                 gen.update(
-                    output=out, model=resp.model,
+                    output=out, model=resp.model, provider=resp.provider,
                     usage_details={"input": resp.input_tokens, "output": resp.output_tokens,
                                    "cache_read_input_tokens": resp.cache_read_tokens,
                                    "cache_creation_input_tokens": resp.cache_write_tokens},
                     cost_details={"total": float(resp.cost_usd)},
-                    metadata={"provider": resp.provider, "schema": label,
-                              "structured_mode": resp.structured_mode})
+                    metadata={"structured_mode": resp.structured_mode})
             return resp
 
 

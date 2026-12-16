@@ -248,11 +248,18 @@ class Reviews:
             return self._show(self._refresh(known), viewer)
         if not self._count(viewer.user_id):
             raise DailyLimit(self.per_user_day)
-        trace = uuid.uuid4().hex
-        request = ReviewRequest(series_id=series_id, period=period, trace_id=trace,
-                                investigation_id=investigation_id)
-        task = self.agent.send(request, user_token)
-        view, who = self._build(task, series_id=series_id, period=period, trace_id=trace)
+        from agentic_reporting import tracing
+        with tracing.trace("sales-assistant", tags=["demand-review"],
+                           metadata={"action": "open_review", "series": series_id,
+                                     "period": period, "investigation": investigation_id}):
+            # With tracing on, the review's trace id IS the trace: the id in the request body,
+            # in both agents' log lines and on every span is one value. Off: a random id.
+            trace = tracing.trace_id() or uuid.uuid4().hex
+            request = ReviewRequest(series_id=series_id, period=period, trace_id=trace,
+                                    investigation_id=investigation_id)
+            task = self.agent.send(request, user_token)
+            view, who = self._build(task, series_id=series_id, period=period, trace_id=trace)
+            tracing.annotate(task=task["id"], state=view.state)
         log("opened", task_id=task["id"], trace_id=trace, state=view.state,
             investigation=investigation_id)
         if (other := self._duplicate_of(task)) is not None:
@@ -274,9 +281,16 @@ class Reviews:
             raise NoSuchReview(task_id)
         if not self.available():
             raise NotAvailable("the demand agent is not available")
+        from agentic_reporting import tracing
         part = PlannerDecision(decision=decision, comment=comment)
         try:
-            task = self.agent.decide(task_id, part, user_token)
+            # A sign-off comes minutes later, in its own request: its own trace, which names
+            # the task and the trace of the review it decides.
+            with tracing.trace("sales-assistant", tags=["demand-review"],
+                               metadata={"action": "sign_review", "task": task_id,
+                                         "decision": decision,
+                                         "review_trace_id": rec.get("trace_id")}):
+                task = self.agent.decide(task_id, part, user_token)
         except AgentRefused as e:
             log("decision_refused", task_id=task_id, trace_id=rec.get("trace_id"), code=e.code)
             if e.code == "finished":

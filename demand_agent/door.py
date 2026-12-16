@@ -39,6 +39,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+import agentic_reporting.tracing as tracing
 from agentic_reporting.identity import NotSignedIn, groups_from_claim
 from agentic_reporting.tokens import TokenVerifier, bearer
 from demand_agent.card import BASE_URL
@@ -207,6 +208,18 @@ def replay(body: bytes) -> Receive:
     return receive
 
 
+AGENT_NAME = "demand-planner"          # this agent, as the trace names it
+TRACE_HEADER = "traceparent"           # W3C trace context
+
+
+def header_of(scope: Scope, name: str) -> str | None:
+    wanted = name.lower().encode("latin-1")
+    for k, v in scope.get("headers") or []:
+        if k.lower() == wanted:
+            return v.decode("latin-1")
+    return None
+
+
 class Door:
     """ASGI middleware: the card is public; every other call proves who it is first."""
 
@@ -231,7 +244,15 @@ class Door:
             await answer(send, r.status, {"error": r.code, "message": r.message}, extra)
             return
         scope[SCOPE_KEY] = caller
-        await self.app(scope, replay(body), send)
+        if method != "POST":                         # a read: no span, no trace taken over
+            await self.app(scope, replay(body), send)
+            return
+        # The caller proved who it is, so its trace context is taken: this agent's spans join
+        # the caller's trace. An unsigned call never reaches this line.
+        with tracing.remote(header_of(scope, TRACE_HEADER)), tracing.observation(
+                AGENT_NAME, as_type="agent", kind="server",
+                metadata={"path": path, "caller": caller.agent}):
+            await self.app(scope, replay(body), send)
 
     async def check(self, scope: Scope, receive: Receive, method: str,
                     path: str) -> tuple[Caller, bytes]:

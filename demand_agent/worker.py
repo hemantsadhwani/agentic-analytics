@@ -45,6 +45,7 @@ from typing import Any
 import pandas as pd
 from a2a.types import Task, TaskState, TaskStatus
 
+import agentic_reporting.tracing as tracing
 from demand_agent import rules
 from demand_agent import verdict as v
 from demand_agent.contracts import Basis, Refusal, ReviewVerdict
@@ -66,6 +67,7 @@ BAND_LEVEL = round(100 * (UPPER_Q - LOWER_Q))           # p10 to p90: an 80% ban
 READY = "The review is ready. A demand planner must approve or decline it."
 FAILED_TWICE = "The review failed twice and was stopped. Nothing was changed; ask again later."
 DEFAULT_MODEL = "google.gemma-3-12b-it"
+AGENT_NAME = "demand-planner"          # this agent, as the trace names it
 
 Retest = Callable[[pd.DataFrame, str, ModelFn], pd.DataFrame]
 
@@ -143,33 +145,40 @@ class Review:
         db = self.deps.warehouse()
         if db is None:
             raise Failed("The sales history is not available, so nothing was reviewed.")
-        panel, _ = load_panel(db, meta["as_of"])
-        if data_hash(panel) != meta["data_hash"]:
-            raise Failed("The sales history changed since the forecast was made, so the review "
-                         "was stopped.")
+        with tracing.observation("data_hash", as_type="guardrail"):
+            panel, _ = load_panel(db, meta["as_of"])
+            if data_hash(panel) != meta["data_hash"]:
+                raise Failed("The sales history changed since the forecast was made, so the "
+                             "review was stopped.")
 
         chosen = self.deps.models()
         frames = []
         retest_started = self.deps.clock()
         for i, (name, fn) in enumerate(chosen.items(), 1):
             self.write(S.TASK_STATE_WORKING, text=f"Re-testing model {i} of {len(chosen)}: {name}")
-            frames.append(self.deps.retest(panel, name, fn))
+            with tracing.observation("backtest", as_type="tool", metadata={"model": name}):
+                frames.append(self.deps.retest(panel, name, fn))
         retest_seconds = round(self.deps.clock() - retest_started, 1)
         frame = level_frame(pd.concat(frames, ignore_index=True), level_of(own))
         rows = frame[frame["series_id"] == own]
 
         champion = str(meta["model_name"])
-        mine = rows[(rows["model_name"] == champion) & (rows["step"] == 1)
-                    & (rows["period"] == period)]
-        if len(mine) != 1 or abs(float(mine["yhat"].iloc[0]) - record.forecast_p50) > max(
-                rules.MATCH_UNITS, rules.MATCH_SHARE * abs(record.forecast_p50)):
-            raise Failed("The agent could not reproduce its own stored forecast for this month, "
-                         "so it does not judge it.")
+        with tracing.observation("reproduce_forecast", as_type="guardrail"):
+            mine = rows[(rows["model_name"] == champion) & (rows["step"] == 1)
+                        & (rows["period"] == period)]
+            if len(mine) != 1 or abs(float(mine["yhat"].iloc[0]) - record.forecast_p50) > max(
+                    rules.MATCH_UNITS, rules.MATCH_SHARE * abs(record.forecast_p50)):
+                raise Failed("The agent could not reproduce its own stored forecast for this "
+                             "month, so it does not judge it.")
 
-        c = v.compute(rows, champion, period, fmodels.BASELINES, list(chosen))
-        reasons = v.reasons(period, record, champion, c)
-        note = self.note(v.facts(own, period, record, champion, c),
-                         c.verdict, v.allowed_numbers(period, record, c), reasons)
+        with tracing.observation("verdict", metadata={"by": "code"}):
+            c = v.compute(rows, champion, period, fmodels.BASELINES, list(chosen))
+            reasons = v.reasons(period, record, champion, c)
+            tracing.annotate(verdict=c.verdict)
+        with tracing.observation("note"):
+            note = self.note(v.facts(own, period, record, champion, c),
+                             c.verdict, v.allowed_numbers(period, record, c), reasons)
+            tracing.annotate(source=note.source, attempts=len(note.attempts))
         verdict = ReviewVerdict(
             review_id=task.id, series_id=own, period=period, record=record, champion=champion,
             best_other=c.best_other, gain_pct=c.gain_pct, models=c.models, miss=c.miss,
@@ -270,6 +279,18 @@ def review(task_id: str, trace_id: str | None, deps: WorkerDeps) -> str:
     return "TASK_STATE_FAILED"
 
 
+def run_event(event: dict[str, Any], deps: WorkerDeps) -> str:
+    """One review, as the front door's event asks for it. The event's ``traceparent`` (the
+    door's span) makes this run part of the caller's trace, later and in another function."""
+    task_id = str(event.get("task_id") or "")
+    with tracing.remote(event.get("traceparent")), tracing.observation(
+            AGENT_NAME, as_type="agent", kind="consumer",
+            metadata={"task": task_id, "part": "worker"}):
+        state = review(task_id, event.get("trace_id"), deps)
+        tracing.annotate(state=state)
+    return state
+
+
 # --- the Lambda -----------------------------------------------------------------------------------
 
 _DEPS: WorkerDeps | None = None
@@ -346,5 +367,7 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     if not task_id:
         log("worker_bad_event", None, None)
         return {"task_id": None, "state": "ignored"}
-    trace = event.get("trace_id")
-    return {"task_id": task_id, "state": review(task_id, trace, cloud_deps())}
+    try:
+        return {"task_id": task_id, "state": run_event(event, cloud_deps())}
+    finally:
+        tracing.flush()                    # Lambda freezes after the answer: send spans first

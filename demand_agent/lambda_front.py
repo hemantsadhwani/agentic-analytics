@@ -33,12 +33,23 @@ from urllib.parse import unquote
 
 import anyio
 
+import agentic_reporting.tracing as tracing
 from demand_agent.app import Deps, build_app
 from demand_agent.config import Settings
 from demand_agent.door import CARD_PATH, MAX_BODY, Signin, route_of
 from demand_agent.taskstore import DynamoTable, ReviewStore
 
 _DEPS: Deps | None = None
+
+
+def worker_event(task_id: str, trace_id: str) -> dict[str, Any]:
+    """What the worker is started with. With tracing on it also carries ``traceparent``: the
+    span that is current now (the door's), so the worker's spans hang under it in the caller's
+    trace. Off: the event is as it always was."""
+    event = {"task_id": task_id, "trace_id": trace_id}
+    if (parent := tracing.traceparent()) is not None:
+        event["traceparent"] = parent
+    return event
 
 
 def lambda_dispatch(function_name: str, client: Any = None) -> Any:
@@ -49,7 +60,7 @@ def lambda_dispatch(function_name: str, client: Any = None) -> Any:
             import boto3
             client = boto3.client("lambda")
         resp = client.invoke(FunctionName=function_name, InvocationType="Event",
-                             Payload=json.dumps({"task_id": task_id, "trace_id": trace_id}).encode())
+                             Payload=json.dumps(worker_event(task_id, trace_id)).encode())
         if resp.get("StatusCode") != 202:
             raise RuntimeError(f"the worker was not started (status {resp.get('StatusCode')})")
     return dispatch
@@ -144,4 +155,7 @@ async def handle(event: dict[str, Any], deps: Deps) -> dict[str, Any]:
 
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """Lambda entry point (function URL, auth NONE: the door checks every call itself)."""
-    return anyio.run(handle, event, cloud_deps())
+    try:
+        return anyio.run(handle, event, cloud_deps())
+    finally:
+        tracing.flush()                    # Lambda freezes after the answer: send spans first

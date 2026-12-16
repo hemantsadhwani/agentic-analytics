@@ -61,18 +61,36 @@ def _send(callback: Callback, event: str, name: str) -> None:
         pass
 
 
+# A stage is also a span of the trace (``tracing``, ADR-0037), whether or not a stream listens.
+# These stages run a tool or a check, so they get the tool's name or the kind ``guardrail``;
+# every other stage is a plain span under its own name.
+_TOOLS = {"run_sql": "governed_sql", "run_sql_earlier": "governed_sql", "run_cypher": "graph_query",
+          "retrieve": "document_search", "call_tool": "forecast_mcp"}
+_CHECKS = {"check", "check_reading", "check_pick"}
+
+
+def _span(name: str, tool: str | None) -> Any:
+    from agentic_reporting import tracing
+    if tool or name in _TOOLS:
+        return tracing.observation(tool or _TOOLS[name], as_type="tool", metadata={"stage": name})
+    return tracing.observation(name, as_type="guardrail" if name in _CHECKS else "span")
+
+
 @contextmanager
-def stage(name: str) -> Iterator[None]:
-    """Report ``name`` as started now and finished when the block ends. No callback: nothing."""
-    callback = _CALLBACK.get()
-    if callback is None:
-        yield
-        return
-    _send(callback, "started", name)
-    try:
-        yield
-    finally:
-        _send(callback, "finished", name)
+def stage(name: str, tool: str | None = None) -> Iterator[None]:
+    """Report ``name`` as started now and finished when the block ends; with no callback only
+    the span is made. ``tool``: the name of the tool this stage runs, when the caller knows it
+    (the forecast tool the model picked)."""
+    with _span(name, tool):
+        callback = _CALLBACK.get()
+        if callback is None:
+            yield
+            return
+        _send(callback, "started", name)
+        try:
+            yield
+        finally:
+            _send(callback, "finished", name)
 
 
 # --- investigations (ADR-0035): tasks that run at the same time, and the run's state so far ---
@@ -131,12 +149,15 @@ def current_task() -> str | None:
 def task(task_id: str, agent: str, label: str) -> Iterator[None]:
     """Run the block as task ``task_id`` of ``agent``. Reports ``task_started`` now and
     ``task_finished`` when the block ends (``ok`` False when it raised; the pair always closes)."""
+    from agentic_reporting import tracing
     token = _TASK.set(task_id)
     info = {"task_id": task_id, "agent": agent, "label": label}
     update("task_started", dict(info))
     ok = True
     try:
-        yield
+        # One agent's task is one ``invoke_agent <agent>`` span; a task that failed ends in error.
+        with tracing.observation(agent, as_type="agent", metadata={"task": task_id}):
+            yield
     except BaseException:
         ok = False
         raise

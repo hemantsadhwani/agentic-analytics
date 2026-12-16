@@ -491,7 +491,8 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
     ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
     the raw message); the pipeline itself never reads them."""
     t0 = time.perf_counter()
-    with tracing.trace("chat", tags=["chat"], input={"question": question, "metric": metric}
+    with tracing.trace("sales-assistant", tags=["chat"],
+                       input={"question": question, "metric": metric}
                        ) as tr:
         asked = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown

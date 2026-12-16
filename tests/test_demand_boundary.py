@@ -2,8 +2,9 @@
 
 * the sales assistant (``agentic_reporting``) never imports the demand agent: it talks to it
   over HTTP only;
-* the demand agent takes from ``agentic_reporting`` only three platform modules: token
-  verification, identity parsing and the model gateway (``demand_agent/__init__.py``);
+* the demand agent takes from ``agentic_reporting`` only four platform modules: token
+  verification, identity parsing, the model gateway and the tracing set-up
+  (``demand_agent/__init__.py``);
 * the Lambda front door loads light: no pandas, no forecasting code, no boto3, no provider;
 * neither Lambda handler imports the laptop-only modules, and those refuse to run in Lambda.
 """
@@ -20,7 +21,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED = ("agentic_reporting.tokens", "agentic_reporting.identity", "agentic_reporting.providers")
+ALLOWED = ("agentic_reporting.tokens", "agentic_reporting.identity", "agentic_reporting.providers",
+           "agentic_reporting.tracing")
 LOCAL_ONLY = ("demand_agent.devkeys", "demand_agent.sample", "demand_agent.conformance",
               "demand_agent.__main__")
 HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker")
@@ -81,9 +83,9 @@ def test_importing_the_sales_assistants_demand_review_loads_no_demand_agent() ->
     assert not [m for m in mods if under(m, "demand_agent")]
 
 
-# --- (b) the demand agent's three platform modules ---------------------------------------------
+# --- (b) the demand agent's four platform modules ----------------------------------------------
 
-def test_the_demand_agent_imports_only_three_platform_modules_from_the_sales_assistant() -> None:
+def test_the_demand_agent_imports_only_four_platform_modules_from_the_sales_assistant() -> None:
     used = {m for p in files("demand_agent") for m in imports_of(p) if under(m, "agentic_reporting")}
     assert used, "the agent verifies tokens with agentic_reporting.tokens"
     assert all(under(m, ALLOWED) for m in used), sorted(m for m in used if not under(m, ALLOWED))

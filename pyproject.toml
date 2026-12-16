@@ -32,7 +32,7 @@ ontology = ["rdflib>=7.1,<8", "pyshacl>=0.30,<1"]
 graphdb = ["neo4j>=5.28,<7", "boto3>=1.44.19", "agentic-reporting[ontology]"]
 # Tracing (agentic_reporting/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
 # no LANGFUSE_* keys nothing is sent, and tests/test_tracing.py skips without the SDK.
-observe = ["langfuse>=5.3,<6"]
+observe = ["opentelemetry-sdk>=1.46,<2"]
 # Demand forecasting (forecasting/): the pipeline that trains, backtests and writes the forecast
 # store. Heavy, and needed only where the pipeline runs (a laptop, CI, the scheduled job).
 # sagemaker-mlflow: MLflow's plugin for a SageMaker MLflow App ARN as the tracking URI (ADR-0023).

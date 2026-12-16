@@ -231,8 +231,12 @@ class Demo:
             inv: dict[str, Any] | None = investigate_health(self)
         except Exception as e:  # noqa: BLE001  health must answer; the smoke test reads None as "does not say"
             inv = {"error": type(e).__name__}
+        from agentic_reporting import metrics, tracing
         return 200, {"ok": True, "enabled": self.enabled, "model": self.label, "today": b,
-                     "reader": getattr(self.reader, "model", None), "investigate": inv}
+                     "reader": getattr(self.reader, "model", None), "investigate": inv,
+                     # ADR-0037: where spans go (log | otlp | None = off) and the metrics namespace
+                     "observability": {"traces": tracing.export_mode(),
+                                       "metrics": metrics.namespace()}}
 
     def ask(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if not self.enabled:
@@ -251,11 +255,14 @@ class Demo:
         if not self.budget.admit():
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
+        from agentic_reporting import metrics
         from agentic_reporting.chat import ask
         t0 = time.perf_counter()
-        a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
-                forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
-                reader=self.reader, investigator=self.investigator(body))
+        with metrics.answering() as m:      # one metrics line per answer; a raise is an error
+            a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
+                    forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
+                    reader=self.reader, investigator=self.investigator(body))
+            m.update(route=a.route, status=a.status, cost_usd=a.cost_usd)
         try:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail

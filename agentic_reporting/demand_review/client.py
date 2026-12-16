@@ -49,6 +49,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from agentic_reporting import tracing
 from agentic_reporting.demand_review.contract import (
     SCOPE_READ,
     SCOPE_REQUEST,
@@ -62,6 +63,8 @@ from agentic_reporting.demand_review.contract import (
 from agentic_reporting.demand_review.errors import AgentNotFound, AgentRefused, AgentUnavailable
 
 A2A_VERSION = "1.0"
+AGENT_NAME = "demand-planner"      # the agent we call, as our trace names it
+TRACE_HEADER = "traceparent"       # W3C trace context (A2A recommends it; ADR-0037)
 BINDING = "HTTP+JSON"
 CARD_PATH = "/.well-known/agent-card.json"
 TIMEOUT = httpx.Timeout(10.0, connect=3.0)
@@ -215,9 +218,14 @@ class DemandAgent:
         """Open a review. Returns the task. Never retried."""
         body = {"message": message(to_wire(request.model_dump(mode="json"))),
                 "configuration": {"returnImmediately": True}}
-        out = self._json(self._call("POST", self.card() + "/message:send", scope=SCOPE_REQUEST,
-                                    user_token=user_token, body=body))
-        return _task_of(out)
+        url = self.card() + "/message:send"
+        with tracing.observation(AGENT_NAME, as_type="agent", kind="client",
+                                 metadata={"operation": "open"}):
+            out = self._json(self._call("POST", url, scope=SCOPE_REQUEST,
+                                        user_token=user_token, body=body))
+            task = _task_of(out)
+            tracing.annotate(task=task.get("id"))
+        return task
 
     def get(self, task_id: str) -> dict[str, Any]:
         """Read one task. Retried once after a connection error. No user token."""
@@ -233,8 +241,11 @@ class DemandAgent:
         if not TASK_ID.fullmatch(task_id or ""):
             raise AgentNotFound("not a task id")
         body = {"message": message(to_wire(decision.model_dump(mode="json")), task_id=task_id)}
-        out = self._json(self._call("POST", self.card() + "/message:send", scope=SCOPE_SIGN,
-                                    user_token=user_token, body=body))
+        url = self.card() + "/message:send"
+        with tracing.observation(AGENT_NAME, as_type="agent", kind="client",
+                                 metadata={"operation": "sign", "task": task_id}):
+            out = self._json(self._call("POST", url, scope=SCOPE_SIGN,
+                                        user_token=user_token, body=body))
         return _task_of(out)
 
     # --- HTTP -----------------------------------------------------------------------------
@@ -249,6 +260,8 @@ class DemandAgent:
             headers["Authorization"] = f"Bearer {self.tokens.token(scope)}"
         if user_token is not None:
             headers[USER_TOKEN_HEADER] = f"Bearer {user_token}"
+        if (parent := tracing.traceparent()) is not None:
+            headers[TRACE_HEADER] = parent     # W3C trace context: the agent's spans join ours
         tries = 2 if read else 1
         for attempt in range(tries):
             try:
