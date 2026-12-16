@@ -15,11 +15,16 @@ from collections.abc import Callable
 
 import pytest
 
-from agentic_reporting.blobs import LocalBlobs
-from agentic_reporting.ingest import describe as d
-from agentic_reporting.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256
-from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, render_page
-from agentic_reporting.providers import pricing
+# Pages and pictures are rendered with pdfium and Pillow (the [ingest] extra). The test job does
+# not install them; the ingest job does, and runs this file in full.
+pytest.importorskip("pypdfium2")
+pytest.importorskip("PIL")
+
+from agentic_reporting.blobs import LocalBlobs  # noqa: E402
+from agentic_reporting.ingest import describe as d  # noqa: E402
+from agentic_reporting.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
+from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, render_page  # noqa: E402
+from agentic_reporting.providers import pricing  # noqa: E402
 
 # --- element builders ----------------------------------------------------------------------
 

@@ -151,6 +151,20 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); prod has that release only after its promote (docs/evidence/a2a_demand_agent.md, section 10)
+agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
+                       Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
+                       specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN
+                       choice, pdfplumber + pdfium; textract.py, bda.py = tested adapters) -> describe (describe.py: captions
+                       and scan reads by a vision model; a number read from pixels needs a second source: the PDF's text
+                       layer, or a second read by ANOTHER VENDOR's model; confirm() is the rule) -> chunk and stamp
+                       (chunker.py) -> check (checks.py: injection, PII, unconfirmed numbers -> quarantine/) -> index
+                       (indexer.py: one SQLite file in S3, docs/index/, replaced by a conditional write). The chat copies
+                       those rows into its own index (agentic_reporting/remote_index.py, DocIndex.adopt; ETag check every
+                       5 min). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
+                       Terraform infra/modules/app/ingest.tf, OFF by default (ingest_enabled): the deploy role and the
+                       boundary need new lines first (docs/runbooks/ingestion.md). NOT deployed. Evals: eval/parser_bench.py,
+                       eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
+                       docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
