@@ -663,7 +663,8 @@ run "demand_agent_on_dev" {
   }
   assert {
     condition = (toset(keys(aws_lambda_function.demand[0].environment[0].variables)) == toset(["DEMAND_TABLE", "DEMAND_WORKER_FUNCTION",
-      "AUTH_ISSUER", "AUTH_CLIENT_ID", "DEMAND_AGENT_CLIENT_ID", "DEMAND_RESOURCE", "DEMAND_TOKEN_URL", "DEMAND_DAILY_CAP", "PYTHONIOENCODING"])
+      "AUTH_ISSUER", "AUTH_CLIENT_ID", "DEMAND_AGENT_CLIENT_ID", "DEMAND_RESOURCE", "DEMAND_TOKEN_URL", "DEMAND_DAILY_CAP", "PYTHONIOENCODING",
+      "AR_ENV", "AR_TRACE_EXPORT", "AR_METRICS_NAMESPACE"])
       && aws_lambda_function.demand[0].environment[0].variables["DEMAND_TABLE"] == "aref-dev-demand-tasks"
       && aws_lambda_function.demand[0].environment[0].variables["DEMAND_WORKER_FUNCTION"] == "aref-dev-demand-worker"
       && aws_lambda_function.demand[0].environment[0].variables["AUTH_CLIENT_ID"] == aws_cognito_user_pool_client.web[0].id
@@ -671,14 +672,14 @@ run "demand_agent_on_dev" {
       && aws_lambda_function.demand[0].environment[0].variables["DEMAND_RESOURCE"] == "aref-dev-demand"
       && aws_lambda_function.demand[0].environment[0].variables["DEMAND_TOKEN_URL"] == "${output.sign_in_domain}/oauth2/token"
     && aws_lambda_function.demand[0].environment[0].variables["DEMAND_DAILY_CAP"] == "40")
-    error_message = "the front door's environment is exactly the design's, and never its own URL (a cycle)"
+    error_message = "the front door's environment is exactly the design's plus the observability settings, and never its own URL (a cycle)"
   }
   assert {
     condition = (toset(keys(aws_lambda_function.demand_worker[0].environment[0].variables)) == toset(["DEMAND_TABLE", "ARTIFACTS_BUCKET",
-      "DATA_KEY", "FORECAST_KEY", "DEMAND_MODEL", "WORK_DIR", "PYTHONIOENCODING"])
+      "DATA_KEY", "FORECAST_KEY", "DEMAND_MODEL", "WORK_DIR", "PYTHONIOENCODING", "AR_ENV", "AR_TRACE_EXPORT", "AR_METRICS_NAMESPACE"])
       && aws_lambda_function.demand_worker[0].environment[0].variables["DEMAND_MODEL"] == "google.gemma-3-12b-it"
     && aws_lambda_function.demand_worker[0].environment[0].variables["WORK_DIR"] == "/tmp/demand")
-    error_message = "the worker's environment is exactly the design's"
+    error_message = "the worker's environment is exactly the design's plus the observability settings"
   }
   assert {
     condition     = aws_lambda_function_url.demand[0].authorization_type == "NONE" && aws_lambda_permission.demand_url[0].function_url_auth_type == "NONE" && aws_lambda_permission.demand_url[0].action == "lambda:InvokeFunctionUrl"
@@ -849,4 +850,133 @@ run "demand_model_must_be_a_model_id" {
     demand_model = "Gemma 3"
   }
   expect_failures = [var.demand_model]
+}
+
+# ADR-0037: observability. Every function that answers a person carries AR_ENV, the trace
+# export ("log": JSON lines on stdout, no new permission) and the metrics namespace; the pipeline
+# and MCP functions do not. Every entry point has an error alarm; the /api alarm keeps its name
+# (its identity) and reads the service function and the HTTP API once the service serves /api.
+run "observability_on_every_function_that_answers_and_every_entry_point_alarmed" {
+  command = apply
+  variables {
+    name               = "aref-dev"
+    service_image_tag  = "abc1234-feedbeef00"
+    mcp_lambda_enabled = true
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0],
+      aws_lambda_function.report[0], aws_lambda_function.demand[0], aws_lambda_function.demand_worker[0]] :
+      f.environment[0].variables["AR_TRACE_EXPORT"] == "log" && f.environment[0].variables["AR_ENV"] == "aref-dev"
+    && f.environment[0].variables["AR_METRICS_NAMESPACE"] == "Aref"])
+    error_message = "the chat, service, AG-UI, report, demand and demand-worker functions trace to their log and name their environment"
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.pipeline[0], aws_lambda_function.mcp[0]] :
+    length([for k in keys(f.environment[0].variables) : k if startswith(k, "AR_")]) == 0])
+    error_message = "the pipeline and MCP functions get no observability setting"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.chat_errors.alarm_name == "aref-dev-chat-errors"
+      && aws_cloudwatch_metric_alarm.chat_errors.metric_name == null && aws_cloudwatch_metric_alarm.chat_errors.namespace == null
+    && length(aws_cloudwatch_metric_alarm.chat_errors.metric_query) == 3)
+    error_message = "the /api alarm keeps its name and reads metric math, not one metric"
+  }
+  assert {
+    condition = (one([for q in aws_cloudwatch_metric_alarm.chat_errors.metric_query : q.expression if q.return_data == true]) == "fn_errors + api_5xx"
+      && one(flatten([for q in aws_cloudwatch_metric_alarm.chat_errors.metric_query : [for m in q.metric : m.dimensions["FunctionName"] if m.metric_name == "Errors" && m.namespace == "AWS/Lambda"]])) == "aref-dev-service"
+    && one(flatten([for q in aws_cloudwatch_metric_alarm.chat_errors.metric_query : [for m in q.metric : m.dimensions["ApiId"] if m.metric_name == "5xx" && m.namespace == "AWS/ApiGateway"]])) == aws_apigatewayv2_api.api.id)
+    error_message = "the /api alarm = the service function's Errors + the HTTP API's 5xx"
+  }
+  assert {
+    condition = alltrue([for a in [aws_cloudwatch_metric_alarm.chat_errors, aws_cloudwatch_metric_alarm.stream_errors[0],
+      aws_cloudwatch_metric_alarm.demand_errors[0], aws_cloudwatch_metric_alarm.demand_worker_errors[0]] :
+      a.threshold == 1 && a.evaluation_periods == 1 && a.comparison_operator == "GreaterThanOrEqualToThreshold"
+      && a.treat_missing_data == "notBreaching" && a.alarm_actions == toset([aws_sns_topic.alarms.arn])
+    && alltrue([for q in a.metric_query : alltrue([for m in q.metric : m.period == 300 && m.stat == "Sum"])])])
+    error_message = "every error alarm: 1 or more in 5 minutes, no traffic is not an error, to the alarms topic"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.stream_errors[0].alarm_name == "aref-dev-stream-errors"
+      && toset(flatten([for q in aws_cloudwatch_metric_alarm.stream_errors[0].metric_query : [for m in q.metric : "${m.metric_name}=${m.dimensions["FunctionName"]}"]]))
+      == toset(["Errors=aref-dev-agui", "Url5xxCount=aref-dev-agui"])
+      && aws_cloudwatch_metric_alarm.demand_errors[0].alarm_name == "aref-dev-demand-errors"
+      && toset(flatten([for q in aws_cloudwatch_metric_alarm.demand_errors[0].metric_query : [for m in q.metric : "${m.metric_name}=${m.dimensions["FunctionName"]}"]]))
+    == toset(["Errors=aref-dev-demand", "Url5xxCount=aref-dev-demand"]))
+    error_message = "the stream and the demand front door: function Errors + function URL 5xx"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.demand_worker_errors[0].alarm_name == "aref-dev-demand-worker-errors"
+      && aws_cloudwatch_metric_alarm.demand_worker_errors[0].metric_name == "Errors"
+    && aws_cloudwatch_metric_alarm.demand_worker_errors[0].dimensions["FunctionName"] == "aref-dev-demand-worker")
+    error_message = "the demand worker: its Lambda Errors"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.budget_near_cap[0].alarm_name == "aref-dev-budget-near-cap"
+      && aws_cloudwatch_metric_alarm.budget_near_cap[0].namespace == "Aref" && aws_cloudwatch_metric_alarm.budget_near_cap[0].metric_name == "Answers"
+      && aws_cloudwatch_metric_alarm.budget_near_cap[0].dimensions == tomap({ Environment = "aref-dev" })
+      && aws_cloudwatch_metric_alarm.budget_near_cap[0].period == 86400 && aws_cloudwatch_metric_alarm.budget_near_cap[0].statistic == "Sum"
+      && aws_cloudwatch_metric_alarm.budget_near_cap[0].threshold == 240
+    && try(length(aws_cloudwatch_metric_alarm.budget_near_cap[0].ok_actions), 0) == 0)
+    error_message = "the budget alarm: a day's Answers >= 80% of daily_call_cap (300), one mail, no OK mail"
+  }
+  assert {
+    condition = alltrue([for t in [aws_dynamodb_table.budget, aws_dynamodb_table.state[0], aws_dynamodb_table.checkpoints[0],
+    aws_dynamodb_table.demand_tasks[0]] : t.point_in_time_recovery[0].enabled])
+    error_message = "point-in-time recovery on all four tables"
+  }
+}
+
+run "chat_errors_watches_the_zip_function_until_the_service_exists" {
+  command = plan
+  variables {
+    name = "aref-dev"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.chat_errors.alarm_name == "aref-dev-chat-errors"
+      && aws_cloudwatch_metric_alarm.chat_errors.namespace == "AWS/Lambda" && aws_cloudwatch_metric_alarm.chat_errors.metric_name == "Errors"
+      && aws_cloudwatch_metric_alarm.chat_errors.dimensions == tomap({ FunctionName = "aref-dev-chat" })
+    && length(aws_cloudwatch_metric_alarm.chat_errors.metric_query) == 0)
+    error_message = "without the service function the /api alarm reads the zip chat function, as it always did"
+  }
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.stream_errors) == 0
+    error_message = "no stream function, no stream alarm"
+  }
+}
+
+run "trace_export_off_and_no_metrics" {
+  command = plan
+  variables {
+    name              = "aref-prod"
+    trace_export      = "off"
+    metrics_namespace = ""
+  }
+  assert {
+    condition = (aws_lambda_function.chat.environment[0].variables["AR_ENV"] == "aref-prod"
+      && !contains(keys(aws_lambda_function.chat.environment[0].variables), "AR_TRACE_EXPORT")
+    && !contains(keys(aws_lambda_function.chat.environment[0].variables), "AR_METRICS_NAMESPACE"))
+    error_message = "off: no AR_TRACE_EXPORT and no metrics namespace; AR_ENV stays"
+  }
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.budget_near_cap) == 0 && aws_cloudwatch_metric_alarm.chat_errors.alarm_name == "aref-prod-chat-errors"
+    error_message = "no metrics, no budget alarm; the /api alarm stays"
+  }
+}
+
+run "trace_export_must_be_a_known_route" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    trace_export = "xray"
+  }
+  expect_failures = [var.trace_export]
+}
+
+run "metrics_namespace_may_not_be_aws_reserved" {
+  command = plan
+  variables {
+    name              = "aref-dev"
+    metrics_namespace = "AWS/Lambda"
+  }
+  expect_failures = [var.metrics_namespace]
 }

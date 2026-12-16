@@ -43,7 +43,8 @@ PY = "3.12"                      # the Lambda runtime and the pipeline base imag
 # What each artefact imports, as distribution names (the roots of the tree).
 ROOTS = {
     # The chat Lambda: the chatbot's light core and the forecast MCP client (in-process).
-    "chat": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema",
+    # opentelemetry-sdk (every artefact): tracing (ADR-0037); pure Python, loaded only when on.
+    "chat": ["networkx", "pydantic", "pyyaml", "mcp", "jsonschema", "opentelemetry-sdk",
              # the web gate (ADR-0025): report runs and decisions, paused runs in DynamoDB
              "langgraph", "langgraph-checkpoint-aws",
              # the graph route (ADR-0030): the graph schema comes from the ontology (pure Python)
@@ -55,7 +56,7 @@ ROOTS = {
     # official A2A SDK with its routes (a2a-sdk[fastapi]) and PyJWT to verify both tokens.
     "pipeline": ["pandas", "numpy", "statsforecast", "mlforecast", "lightgbm", "mlflow",
                  "sagemaker-mlflow", "networkx", "pydantic", "pyyaml",
-                 "a2a-sdk[fastapi]", "pyjwt[crypto]"],
+                 "a2a-sdk[fastapi]", "pyjwt[crypto]", "opentelemetry-sdk"],
     # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
     # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
     # ag-ui-protocol: the AG-UI events and encoder of /api/agui (ADR-0031); without it those
@@ -64,7 +65,7 @@ ROOTS = {
                 "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3",
                 "rdflib", "ag-ui-protocol",
                 # the A2A client of the demand-planning agent (ADR-0036): plain HTTP+JSON
-                "httpx"],
+                "httpx", "opentelemetry-sdk"],
 }
 # The Lambda Python runtime and its base image already have these; packing a second copy
 # would only add size (and could shadow the runtime's own version).

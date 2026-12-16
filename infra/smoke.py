@@ -492,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
     code, h = call(base + "/api/health")
     print(f"health: HTTP {code}, enabled {h.get('enabled')}, model {h.get('model')}, "
           f"today {h.get('today')}, forecast store {h.get('forecast_store')}, "
-          f"knowledge graph {h.get('knowledge_graph')}, investigate {h.get('investigate', 'not reported')}")
+          f"knowledge graph {h.get('knowledge_graph')}, investigate {h.get('investigate', 'not reported')}, "
+          f"observability {h.get('observability', 'not reported')}")
     failed = code != 200 or not h.get("enabled")
     service = served_by_service(base + "/api/health")
     print(f"served by: {'the agent service image (FastAPI)' if service else 'the zip chat function'}")

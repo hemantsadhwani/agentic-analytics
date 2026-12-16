@@ -19,6 +19,7 @@ resource "aws_dynamodb_table" "budget" {
     attribute_name = "expires"
     enabled        = true
   }
+  point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
 }
 
 resource "aws_cloudwatch_log_group" "chat" {
@@ -104,7 +105,8 @@ locals {
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
     }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
-  local.chat_demand_env)
+  local.chat_demand_env, local.observability_env)
+  # observability.tf always sets AR_ENV, and AR_TRACE_EXPORT / AR_METRICS_NAMESPACE unless off;
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always
   # sets DEMAND_ENABLED ("0" when the agent does not exist) and, with the agent, where it is

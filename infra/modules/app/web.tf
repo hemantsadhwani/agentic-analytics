@@ -61,6 +61,7 @@ resource "aws_dynamodb_table" "state" {
     attribute_name = "expires"
     enabled        = true
   }
+  point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
 }
 
 # Paused report runs (agentic_reporting/checkpoint.py, table_definition): LangGraph's
@@ -79,6 +80,7 @@ resource "aws_dynamodb_table" "checkpoints" {
     name = "SK"
     type = "S"
   }
+  point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
 }
 
 # --- the report Lambda ---------------------------------------------------------------------------
@@ -157,7 +159,8 @@ resource "aws_lambda_function" "report" {
   timeout          = var.report_timeout_s
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy and the forecast store
   environment {
-    variables = {
+    # + local.observability_env (observability.tf: AR_ENV, and tracing and metrics unless off)
+    variables = merge({
       DEMO_ENABLED           = tostring(var.api_enabled) # the kill switch stops report runs too
       LLM_PROVIDER           = "bedrock-converse"        # never the fake model in the cloud
       LLM_MODEL              = var.chat_model
@@ -172,7 +175,7 @@ resource "aws_lambda_function" "report" {
       FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
       PYTHONIOENCODING       = "utf-8"
       ANTHROPIC_API_KEY      = ""
-    }
+    }, local.observability_env)
   }
   depends_on = [aws_cloudwatch_log_group.report, aws_iam_role_policy.report]
 }

@@ -3,7 +3,7 @@ name: ci
 # Every job is offline and deterministic: the fake provider, synthetic data, no keys.
 #
 #   test (3.12, 3.13) ── pytest over the whole pipeline, private-mode test included,
-#                         Langfuse tracing tested against the real SDK (in-memory exporter)
+#                         tracing tested against the real OpenTelemetry SDK (in-memory exporter)
 #   eval               ── golden reports (one with a forecast section over the fixture store) and
 #                         every report skill's golden (skills/*/golden.json, on AdventureWorks): every
 #                         section present, 0 unverified, fabrication caught, skill checks pass;
@@ -63,8 +63,8 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      # [observe] = the Langfuse SDK, so tests/test_tracing.py runs (spans go to an
-      # in-memory exporter; no keys, no server, no network). [forecast] = pandas and the model
+      # [observe] = the OpenTelemetry SDK, so tests/test_tracing.py runs (spans go to an
+      # in-memory exporter; no keys, no server, no network; ADR-0037). [forecast] = pandas and the model
       # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
       # [a2a] = the official A2A SDK the demand-planning agent serves with (tests/test_demand_*.py, ADR-0036).
@@ -109,7 +109,8 @@ jobs:
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       # [mcp]: forecast questions read the fixture forecast store over in-process MCP (ADR-0018).
       # [api]: the investigation hook test posts to the service's /api/ask (FastAPI TestClient).
-      - run: pip install -e ".[dev,mcp,api]"
+      # [observe]: the OpenTelemetry SDK; without it tests/test_investigate_tracing.py would skip.
+      - run: pip install -e ".[dev,mcp,api,observe]"
       - run: python samples/load_adventureworks.py
       - run: python -m eval.chat_eval --fake
       - run: python -m eval.rag_eval --fake
@@ -119,7 +120,9 @@ jobs:
       # The AG-UI stream, the blocks and the smoke check's investigation tests run here too: the
       # test job runs them as well, but skips the ones that need AdventureWorks; [api] gives them
       # FastAPI, uvicorn, PyJWT and ag-ui-protocol, [dev] gives moto.
-      - run: pytest -q tests/test_investigate_*.py tests/test_agui_investigate.py tests/test_blocks_investigate.py tests/test_smoke_investigate.py
+      - run: pytest -q tests/test_investigate_*.py tests/test_agui_investigate.py tests/test_blocks_investigate.py tests/test_smoke_investigate.py tests/test_metrics.py
+      # One investigation is one trace (ADR-0037): it must RUN here, not skip for a missing SDK.
+      - run: python -c "import opentelemetry.sdk.trace"
       # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).
       - run: python -m eval.investigate_eval --fake
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
@@ -151,8 +154,11 @@ jobs:
         with:
           path: samples/.cache
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
-      - run: pip install -e ".[dev,forecast,mcp,api,a2a]"
+      # [observe]: the OpenTelemetry SDK; without it tests/test_demand_tracing.py (one review,
+      # one trace across both agents, ADR-0037) would skip.
+      - run: pip install -e ".[dev,forecast,mcp,api,a2a,observe]"
       - run: python samples/load_adventureworks.py
+      - run: python -c "import opentelemetry.sdk.trace"
       - run: pytest -q tests/test_demand_*.py tests/test_smoke_checks.py
       # The contract set, offline: every series-month of the store, every door rule, the
       # sign-off rules, duplicates and the cap, through the real app (fake note model, $0).

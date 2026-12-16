@@ -1,0 +1,158 @@
+# Observability (ADR-0037): the environment that turns tracing and the answer metrics on, and
+# the alarms on every entry point. All alarms notify the one topic in alarms.tf.
+#
+#   functions that answer people ── spans: JSON lines on stdout (AR_TRACE_EXPORT=log), so they
+#   (chat, service, agui, report,     land in each function's own log group: no new permission
+#    demand front door and worker) ── metrics: CloudWatch Embedded Metric Format lines, namespace
+#                                     AR_METRICS_NAMESPACE, one dimension Environment = AR_ENV;
+#                                     CloudWatch turns the log lines into metrics (no PutMetricData)
+#
+#   alarms (5 minutes, threshold 1, missing data = not breaching: no traffic is not an error)
+#     chat-errors (alarms.tf)  the function behind /api + the HTTP API's 5xx
+#     stream-errors            the AG-UI stream function + its function URL's 5xx
+#     demand-errors            the demand agent's front door + its function URL's 5xx
+#     demand-worker-errors     the demand worker
+#     budget-near-cap          answers in the last 24 h >= 80% of daily_call_cap
+#
+# Not here, on purpose: dashboards, X-Ray and Application Signals (the deploy role may not create
+# them). The pipeline and MCP functions get no observability environment: they answer no person.
+# Cost: an alarm bills about $0.10 a month per metric it reads, whatever the traffic.
+
+locals {
+  # Merged into the chat environment (api.tf: the zip chat, service and AG-UI functions), the
+  # report function (web.tf) and the demand front door and worker (demand.tf). The values come
+  # from var.name, var.trace_export and var.metrics_namespace (variables_observability.tf).
+  observability_env = merge(
+    { AR_ENV = local.name },
+    var.trace_export != "off" ? { AR_TRACE_EXPORT = var.trace_export } : {},
+    var.metrics_namespace != "" ? { AR_METRICS_NAMESPACE = var.metrics_namespace } : {},
+  )
+
+  # What chat_errors (alarms.tf) reads once the service function serves /api (ADR-0029). Empty
+  # while the zip chat function still does: the alarm then watches that function alone.
+  api_error_metrics = local.service_on ? [
+    { id = "fn_errors", namespace = "AWS/Lambda", metric = "Errors",
+    dimensions = tomap({ FunctionName = aws_lambda_function.service[0].function_name }) },
+    { id = "api_5xx", namespace = "AWS/ApiGateway", metric = "5xx",
+    dimensions = tomap({ ApiId = aws_apigatewayv2_api.api.id }) },
+  ] : []
+}
+
+# The AG-UI stream (agui.tf): a function error, or a 5xx its function URL returned (a timeout,
+# a throttle, a crash before the first byte). Metric math treats a missing point as 0.
+resource "aws_cloudwatch_metric_alarm" "stream_errors" {
+  count               = local.agui_on ? 1 : 0
+  alarm_name          = "${local.name}-stream-errors"
+  alarm_description   = "The AG-UI stream function ${aws_lambda_function.agui[0].function_name} failed, or its function URL answered 5xx, at least once in 5 minutes."
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+
+  metric_query {
+    id = "fn_errors"
+    metric {
+      namespace   = "AWS/Lambda"
+      metric_name = "Errors"
+      dimensions  = { FunctionName = aws_lambda_function.agui[0].function_name }
+      period      = 300
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id = "url_5xx"
+    metric {
+      namespace   = "AWS/Lambda"
+      metric_name = "Url5xxCount"
+      dimensions  = { FunctionName = aws_lambda_function.agui[0].function_name }
+      period      = 300
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id          = "failures"
+    expression  = "fn_errors + url_5xx"
+    label       = "Stream function errors + URL 5xx"
+    return_data = true
+  }
+}
+
+# The demand agent's front door (demand.tf): the same two signals as the stream.
+resource "aws_cloudwatch_metric_alarm" "demand_errors" {
+  count               = local.demand_on ? 1 : 0
+  alarm_name          = "${local.name}-demand-errors"
+  alarm_description   = "The demand agent's front door ${aws_lambda_function.demand[0].function_name} failed, or its function URL answered 5xx, at least once in 5 minutes."
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+
+  metric_query {
+    id = "fn_errors"
+    metric {
+      namespace   = "AWS/Lambda"
+      metric_name = "Errors"
+      dimensions  = { FunctionName = aws_lambda_function.demand[0].function_name }
+      period      = 300
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id = "url_5xx"
+    metric {
+      namespace   = "AWS/Lambda"
+      metric_name = "Url5xxCount"
+      dimensions  = { FunctionName = aws_lambda_function.demand[0].function_name }
+      period      = 300
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id          = "failures"
+    expression  = "fn_errors + url_5xx"
+    label       = "Front door errors + URL 5xx"
+    return_data = true
+  }
+}
+
+# The worker is started asynchronously (no URL): a Lambda error is its only failure signal. A
+# review the worker itself marks failed is not an error here; the task table holds that.
+resource "aws_cloudwatch_metric_alarm" "demand_worker_errors" {
+  count               = local.demand_on ? 1 : 0
+  alarm_name          = "${local.name}-demand-worker-errors"
+  alarm_description   = "The demand worker ${aws_lambda_function.demand_worker[0].function_name} failed (an exception or a timeout) at least once in 5 minutes. AWS does not retry it: read its log."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = aws_lambda_function.demand_worker[0].function_name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+# The daily question cap (DAILY_CALL_CAP) is near. The code counts the cap per UTC day; this
+# alarm sums the Answers metric over the last 24 hours, so it is an early warning, not the cap.
+# One mail when it fires (no OK action: it clears on its own as the day rolls on).
+resource "aws_cloudwatch_metric_alarm" "budget_near_cap" {
+  count               = var.metrics_namespace != "" ? 1 : 0
+  alarm_name          = "${local.name}-budget-near-cap"
+  alarm_description   = "Answers in the last 24 hours reached 80% of the daily question cap (${var.daily_call_cap})."
+  namespace           = var.metrics_namespace
+  metric_name         = "Answers"
+  dimensions          = { Environment = local.name } # the same value as AR_ENV
+  statistic           = "Sum"
+  period              = 86400
+  evaluation_periods  = 1
+  threshold           = var.daily_call_cap * 0.8
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+}

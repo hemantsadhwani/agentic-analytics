@@ -1,0 +1,59 @@
+name: scan
+
+# Known vulnerabilities in what the deployed images and the page are built from. NOT a deploy
+# gate: no other workflow waits for this one, so an advisory published today never blocks a
+# deploy. It runs on every change, on push to main, weekly (advisories appear without a commit)
+# and by hand. Read-only: no secrets, no AWS.
+#
+#   python ── pip-audit over the two pinned lists the images install, exactly as pinned
+#             (--no-deps: no resolution, every line is already ==; --disable-pip: no virtualenv,
+#             nothing installed): infra/service/requirements.txt (the agent service image) and
+#             forecasting/requirements-lambda.txt (the pipeline image, which also runs the demand
+#             agent). Fails if any pinned version has a known vulnerability.
+#   web     ── npm audit over web/package-lock.json, runtime dependencies only (--omit=dev: the
+#             build tools never reach the browser), failing at severity high or above. Reads the
+#             lock file; installs nothing.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1' # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        requirements: [infra/service/requirements.txt, forecasting/requirements-lambda.txt]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12' # the images' Python, so environment markers read the same
+      - run: pip install 'pip-audit==2.10.1'
+      # Pins without hashes: pip-audit's documentation pairs --disable-pip with --no-deps for
+      # exactly this case (--require-hashes is for hashed files).
+      - run: pip-audit --requirement ${{ matrix.requirements }} --no-deps --disable-pip --progress-spinner off
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+      - run: npm audit --omit=dev --audit-level=high

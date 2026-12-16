@@ -38,7 +38,8 @@
 # Cost when idle: nothing runs. Lambda bills per request and duration, DynamoDB on demand bills
 # per request (plus the storage of what it holds, which expires by TTL), Cognito bills a
 # machine client per successful token request, not per month. No provisioned concurrency, no
-# alarm, no schedule. Runbook: docs/runbooks/demand_agent.md.
+# schedule. Its two error alarms are in observability.tf (about $0.10 a month per metric read).
+# Runbook: docs/runbooks/demand_agent.md.
 
 variable "demand_enabled" {
   description = "Kill switch for the demand-planning agent (ADR-0036). false: the sales assistant hides reviews and calls nothing. An environment change only: no resource is created or deleted."
@@ -150,6 +151,7 @@ resource "aws_dynamodb_table" "demand_tasks" {
     attribute_name = "ttl"
     enabled        = true
   }
+  point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
 }
 
 # --- sign-in between the agents (the existing pool; its tier stays LITE) --------------------------
@@ -251,7 +253,8 @@ resource "aws_lambda_function" "demand" {
   environment {
     # Not its own URL: that would be a cycle (the URL needs the function). The code reads its
     # public address from each request's host.
-    variables = {
+    # + local.observability_env (observability.tf: AR_ENV, and tracing and metrics unless off)
+    variables = merge({
       DEMAND_TABLE           = aws_dynamodb_table.demand_tasks[0].name
       DEMAND_WORKER_FUNCTION = aws_lambda_function.demand_worker[0].function_name
       AUTH_ISSUER            = local.auth_issuer
@@ -261,7 +264,7 @@ resource "aws_lambda_function" "demand" {
       DEMAND_TOKEN_URL       = local.demand_token_url
       DEMAND_DAILY_CAP       = tostring(var.demand_daily_cap)
       PYTHONIOENCODING       = "utf-8"
-    }
+    }, local.observability_env)
   }
   depends_on = [aws_cloudwatch_log_group.demand, aws_iam_role_policy.demand,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.demand_pull_shared]
@@ -335,7 +338,8 @@ resource "aws_lambda_function" "demand_worker" {
   timeout     = 600
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy and the forecast store
   environment {
-    variables = {
+    # + local.observability_env (observability.tf: AR_ENV, and tracing and metrics unless off)
+    variables = merge({
       DEMAND_TABLE     = aws_dynamodb_table.demand_tasks[0].name
       ARTIFACTS_BUCKET = aws_s3_bucket.artifacts.id
       DATA_KEY         = var.data_key
@@ -343,7 +347,7 @@ resource "aws_lambda_function" "demand_worker" {
       DEMAND_MODEL     = var.demand_model
       WORK_DIR         = "/tmp/demand"
       PYTHONIOENCODING = "utf-8"
-    }
+    }, local.observability_env)
   }
   depends_on = [aws_cloudwatch_log_group.demand_worker, aws_iam_role_policy.demand_worker,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.demand_worker_pull_shared]
