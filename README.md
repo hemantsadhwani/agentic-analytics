@@ -46,10 +46,12 @@ at once. Code in `agentic_reporting/investigate/` runs it in six parts:
 1. **Gate (code, no model).** A why-word, one governed metric and two periods start an
    investigation. A target question is refused; a word with two meanings is asked about.
 2. **Measure (code).** Both period totals, the change, and how complete each period's data is.
-3. **Planner (a model).** It writes a typed plan: tasks, each naming one agent and one ask. Code
-   validates it, repairs it once, and falls back to a standard plan.
+3. **Standard splits (code) and a planner (a model).** Code always adds one task that splits the
+   change the standard ways (channel, product category, sales territory), with no model call. The
+   planner writes a typed plan on top: tasks, each naming one agent and one ask. Code validates it,
+   repairs it once, and falls back to a standard plan.
 4. **Four specialist agents, at the same time** (a LangGraph `StateGraph` with `Send`): a sales
-   analyst (the model picks cuts from a typed list; code writes the SQL), a forecast check (an MCP
+   analyst (the model picks further cuts from a typed list; code writes the SQL), a forecast check (an MCP
    tool call, no model), documents (promotions and data notes, cited), and relationships (the
    knowledge graph, when one is set up).
 5. **Checker (code).** Every finding is read against its rows. One more round, at most, may
@@ -58,7 +60,7 @@ at once. Code in `agentic_reporting/investigate/` runs it in six parts:
    checked for every number, for cause words such as "because", and for each figure sitting next
    to its own name. Each run leaves a run record.
 
-Caps (in [`rules.yaml`](skills/investigate-a-change/rules.yaml)): 6 tasks a round, 2 rounds,
+Caps (in [`rules.yaml`](skills/investigate-a-change/rules.yaml)): 6 tasks a round (code's own task is one of round 1's), 2 rounds,
 16 model calls, $0.02, 15 s a task, 75 s in all, 60 investigations a day. A run that hits a cap
 gives a partial answer that names what did not finish. The planner, the cut picks, the second
 round and the summary use `PLANNER_MODEL` (DeepSeek V3.2 by default); the documents agent uses
@@ -76,6 +78,8 @@ Measured on 16 development questions, three repeats, real models
 ([evidence](docs/evidence/multi_agent_value.md)): one agent holding every tool was right in 35 of
 48 answers at $0.0204 each; the product was right in 47 of 48 at $0.0073. The same run showed no
 gain from the model planner over a fixed plan (48 of 48 at $0.0019), which the ADR says plainly.
+So code now runs the standard splits itself and the planner only adds to them: 48 of 48 at $0.0084
+on the same development questions (not a fresh test; the held-out questions were not run again).
 
 ## Try it
 

@@ -153,14 +153,14 @@ straight on. The tasks of one round run in parallel, up to 6 at once.
 |---|---|---|
 | Gate (`gate.py`) | all of it: why-word, one governed metric, two periods; refuse a target question; ask about a tie | none |
 | Measure (`investigator.prepare`, `completeness.py`, `cuts.py`) | both totals, the change, each period's completeness, a like-for-like figure when a source is missing | none |
-| Plan (`planner.py`) | validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each |
-| Sales analyst (`agents.py`, `cuts.py`) | checks the picks; compiles and runs the SQL for each period; every share | which cuts and drill-downs, from a typed list |
+| Plan (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
+| Sales analyst (`agents.py`, `cuts.py`) | runs the standard splits; checks the picks; skips a repeat; compiles and runs the SQL for each period; every share | which further cuts and drill-downs, from a typed list |
 | Forecast check | an MCP tool call; inside or outside the band | none |
 | Documents | finds the promotions and data notes that match the dates and channel | which passages to cite (the documents route, on the chat model) |
 | Relationships | the graph route's guard; a template answer | the Cypher query (the graph route) |
 | Checker (`checker.py`) | every finding against its own rows; one retry for a failed pick | none |
 | Second round (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
-| Writer (`writer.py`) | the lines, the headline, the data-gap lines; checks the summary's numbers, cause words and names | a summary of at most 3 sentences, from the lines only |
+| Writer (`writer.py`) | the lines, the headline, the data-gap lines, the forecast verdict when it can be compared; checks the summary's numbers, cause words and names | a summary of at most 3 sentences, from the lines only |
 
 The planner, the cut picks, the second round and the summary use `PLANNER_MODEL`
 (default `deepseek.v3.2`) when the product runs on Bedrock Converse (`investigator.planner_provider`).

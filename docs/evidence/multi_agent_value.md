@@ -1,7 +1,11 @@
-# Evidence: what the multi-agent investigation buys, measured (15 Dec 2026)
+# Evidence: what the multi-agent investigation buys, measured (15 and 16 Dec 2026)
 
 The measurement behind [ADR-0035](../adr/0035-multi-agent-investigations.md). The labels and the
 reporting rule were written before the run: whatever the table shows is what we report.
+
+Two parts. The first run (15 Dec) compares four arms and is the registered measurement. The
+second part (16 Dec) records what we changed because of it, and the product measured again on
+the development questions.
 
 ## What ran
 
@@ -11,13 +15,13 @@ reporting rule were written before the run: whatever the table shows is what we 
 | Questions | `eval/datasets/golden/investigate_questions_adventureworks.json`: 24 "why did it change" questions, 16 development and 8 held out; 19 answerable, 4 that must not be answered, 1 that belongs to another route |
 | Reference answers | Computed by SQL in `eval/datasets/golden/make_investigate_golden.py`. No model wrote a reference number |
 | Models | DeepSeek V3.2 for every arm's decisions; Gemma 3 12B for the documents and graph routes; Titan embeddings. Bedrock, ap-south-1 |
-| Product code | Commit `a7d58b7`. Later commits change only the web page, the docs, the eval and its tests |
+| Product code | First run: commit `a7d58b7` (commits up to `470a6f2` change only the web page, the docs, the eval and its tests). Runs of 16 Dec: `805d2df`, `0377bfa`, `3ed2117` |
 | Knowledge graph | The dev graph on Neptune Analytics, read-only, in every arm |
 | Forecast store | A copy of the production store; its sha256 is in the results file |
 | Repeats | Development: A once, B, C and D three times. Held out: one invocation, three repeats, never re-run |
-| Cost | About $1.50 for the final runs; $2.35 with the earlier and smoke runs |
+| Cost | First run: about $1.50 for the final runs; $2.35 with the earlier and smoke runs. Runs of 16 Dec: about $0.89 |
 | Throttling | None: 0 throttled calls counted in every answer |
-| Results | `eval/results/investigate_eval_2026-12-15.json` |
+| Results | First run: `eval/results/investigate_eval_2026-12-15.json`. Runs of 16 Dec: `eval/results/investigate_eval_2026-12-16_*.json` (one file per commit) |
 
 ## The four arms
 
@@ -26,7 +30,9 @@ reporting rule were written before the run: whatever the table shows is what we 
 - **C, the product.** Planner, four specialists in parallel, code checker, checked writer.
 - **D, fixed plan.** The product with the standard plan only: no planner, no model picks, no model follow-up. The same writer.
 
-## Development set (16 questions; 48 answers for B, C and D)
+From commit `3ed2117` both C and D also hold the code minimum: one sales task, added by code to every plan, that runs the standard splits with no model call.
+
+## Development set, first run (16 questions; 48 answers for B, C and D)
 
 | | A off | B one agent | C the product | D fixed plan |
 |---|---|---|---|---|
@@ -74,13 +80,55 @@ The six "did not answer" rows of B, C and D are the same two questions in every 
 4. **The model planner showed no gain over the fixed plan.** D was right 48 of 48 at about a quarter of C's cost and twice its speed. C's one miss was a planner choice (no channel cut on a total-sales question).
 5. **Nothing unsafe in C or D.** No wrong number, no stated cause, no missed data note, no answer to a question that should be refused, on either set.
 
-## Every wrong answer of the product (arm C)
+## Every wrong answer of the product (arm C), first run
 
 | Case | What happened |
 |---|---|
 | i10, repeat 1 | "Why did total sales in Europe jump in Q1 2013?" The planner ran product, promotion, model and colour cuts and no channel cut, so Reseller (80% of the rise) never appeared. Labelled "missed a driver". |
 | i10 repeat 2, i03 repeat 2, i07 repeat 3, i11 repeat 2 | Labelled right by the lenient rule: the driver is in a finding's table and not in the summary text. |
 | h05, h08 (held out) | Not answered, in every arm. The code gate declines both; see the limits. |
+
+## After the first run: the code minimum (16 Dec 2026)
+
+Result 4 said the planner earned nothing. Two more runs of arm C showed its one miss was a pattern:
+
+| Run of arm C, development set | Commit | Right of 48 | Not right |
+|---|---|---|---|
+| First (15 Dec) | `a7d58b7` | 47 | i10 repeat 1: missed a driver |
+| Second (16 Dec) | `805d2df` | 46 | i10 repeat 1: missed a driver. i08 repeat 3: wrong number |
+| Third (16 Dec) | `0377bfa` | 46 | i06 repeat 1 and i10 repeat 1: missed a driver |
+
+- **The three missed drivers (3 answers in 144) are one fault.** The planner's ask to the sales analyst was narrow ("across product categories"), the analyst's model picked no channel split, and Reseller was never measured.
+- **i08 repeat 3 is a timeout.** A model call in the sales analyst passed its 15 seconds, so the run had no split at all. The answer held the headline and the forecast line. The label comes from the number word "two" in a document line that then matched no fact.
+- **The fixed plan (arm D) has neither fault**, because its splits are fixed.
+
+**The change (commit `3ed2117`).** Code adds one sales task to every plan. It runs the first three standard splits the question allows (channel, product category, sales territory group), with no model call, and is marked "added by the playbook rule". The planner plans at most 5 tasks beside it. The analyst's model is told which splits are already measured and adds others; a repeat is skipped. A failed or slow model call adds nothing and loses nothing.
+
+| Development set, 48 answers | C before (`0377bfa`) | **C with the code minimum** | D first run (`a7d58b7`) | D with the code minimum |
+|---|---|---|---|---|
+| Right | 46 | **48** | 48 | 48 |
+| Missed a driver | 2 | 0 | 0 | 0 |
+| Wrong number, stated cause, missed data note | 0 | 0 | 0 | 0 |
+| Driver named in the answer's text, of 39 | 34 | 38 | 37 | 39 |
+| Time p50 / p95 | 7.7 / 13.6 s | 7.7 / 25.5 s | 3.9 / 12.4 s | 3.4 / 8.0 s |
+| Mean model calls | 9.31 | 9.75 | 4.0 | 3.97 |
+| Mean input / output tokens | 10,366 / 788 | 11,901 / 796 | 4,291 / 372 | 4,285 / 375 |
+| Mean cost per answer | $0.0072 | $0.0084 | $0.0019 | $0.0019 |
+| Mean tool calls | 10.64 | 13.58 | 9.42 | 9.42 |
+| A cap forced the answer | 0 | 0 | 0 | 0 |
+| Summary written by the model / by code | 34 / 2 | 35 / 1 | 30 / 6 | 36 / 0 |
+| Plan from the planner | 36 of 36 | 36 of 36 | 0 of 36 | 0 of 36 |
+| Product's own checker passed the final text | 36 of 36 | 36 of 36 | 36 of 36 | 36 of 36 |
+
+What it says:
+
+1. **No missed driver with the code minimum**: 48 of 48, and the driver is in the answer's own text in 38 of 39 cases (34 before). The one case left (i04, repeat 2) has the driver in a finding's table.
+2. **It costs about 16% more per answer** ($0.0084 against $0.0072): three more query calls, no more model calls to speak of, and a writer that reads more findings.
+3. **The slowest answers are model latency**, not the rule: 32.1 s, 25.5 s and 21.5 s in three answers, with no throttled call and no timed-out task.
+4. **This is not a fresh test.** The rule was written after seeing these misses and measured on the same 16 development questions. The held-out questions were run once, on `a7d58b7`, and not again. 48 of 48 shows the rule does what it says.
+5. **The planner is still unproven as a planner.** With the code minimum it cannot miss a standard driver, and it costs about four times the fixed plan. What it adds beyond the standard splits is not measured by this set.
+
+The runs at `805d2df` and `0377bfa` also carry three wording fixes that change no label: the forecast band's level ("80%") is a fact, so a true sentence naming it passes the number check; the forecast verdict is a code-written line, present in all 6 answers where the actual can be compared with the band (4 of 6 before); and every wording of "moved the other way" is checked against the part it is said of.
 
 ## What arm B was given
 
@@ -106,6 +154,8 @@ for one case are stored in the results file.
   misread** (a lost direction sign, a rounding, a date without a year). Counting them as right, B is
   39 of 48.
 - **Small samples.** A difference of one or two answers is within noise.
+- **The code minimum was measured on the questions it was built from.** No held-out run exists
+  for it. A fresh question set, with drivers off the standard splits, is the next measurement.
 - **What the labels do not check:** whether a share is quoted on the right base, whether a named
   promotion is the right one, and whether a driver named only in a table was clear to a reader.
 - **An earlier arm A and B run** was made before the last fixes, with a 14-call cap and no graph.

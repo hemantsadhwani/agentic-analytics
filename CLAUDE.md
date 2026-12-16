@@ -109,7 +109,7 @@ agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/
 agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
                        metric + two periods) → measure (investigator.prepare, completeness, cuts) → planner.py (typed
                        plan, validated, one repair, else the standard plan) → four agents at once (agents.py: sales
-                       analyst = model picks cuts, code compiles SQL; forecast = MCP tool, no model; documents = the
+                       analyst = code runs the standard splits in its own task (round 1's minimum), the model picks further cuts, code compiles SQL; forecast = MCP tool, no model; documents = the
                        governed documents route over promotion + data_note sources; relationships = graph route) on a
                        LangGraph StateGraph with Send (graph.py, no checkpointer: seconds, one request, the run record
                        is the trace) → checker.py (code) → at most one follow-up round → writer.py (code lines + a
