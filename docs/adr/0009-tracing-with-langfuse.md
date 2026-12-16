@@ -1,5 +1,7 @@
 # 9. How do we see what happened inside a run?
 
+**Status:** replaced on 16 Dec 2026 by [ADR-0037](0037-observability-opentelemetry-genai-on-cloudwatch.md). This choice was built and tested, but no key was ever set in the cloud, so it never ran there. The page is kept as the record of the first decision.
+
 **In one line:** Every run and every model call is traced with Langfuse, but only when switched on.
 
 ## The problem

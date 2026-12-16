@@ -80,12 +80,21 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
-agentic_reporting/tracing.py   optional Langfuse tracing (extra [observe], ADR-0009): off unless
-                       LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY are set; only then get_provider() wraps each model
-                       call as a generation; report step = one trace, session = thread; fails open; AR_TRACE_CONTENT=0
-                       drops text. No Langfuse keys are set in the deployed environments (none in infra/ or
-                       .github/), so tracing is off on dev and prod.
-                       tests/test_tracing.py = real SDK, in-memory exporter. Not yet run against a live server
+agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
+                       ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
+                       span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both
+                       routes); AR_TRACING=off wins. Spans come from two existing seams: progress.stage (every chat
+                       step; tools = execute_tool <name>, checks = guardrail) and progress.task (each agent's task =
+                       invoke_agent <agent>), plus get_provider() wrapping every model call (chat <model>, tokens,
+                       aref.cost_usd). One trace across both agents: demand_review/client.py sends `traceparent`,
+                       demand_agent/door.py takes it only after sign-in, lambda_front.worker_event hands the door's
+                       span to the worker. No thread, no collector; flush() at the end of each request. No text in
+                       spans unless AR_TRACE_CONTENT=1. Our own tracer provider, never the global one. Fails open.
+                       metrics.py = one EMF line per answer (Answers, AnswerErrors, AnswerSeconds, AnswerCostUsd;
+                       namespace AR_METRICS_NAMESPACE, dimension Environment = AR_ENV). Terraform:
+                       infra/modules/app/observability.tf (var trace_export, default "log"; var metrics_namespace).
+                       tests: test_tracing.py, test_investigate_tracing.py, test_demand_tracing.py, test_metrics.py
+                       (real SDK, in-memory exporter)
 ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
                        or metrics.yaml, run `make ontology`; `make ontology-check` and CI job `ontology` fail on drift
@@ -175,7 +184,7 @@ server tests skip. Tests load into `TestKG*` namespaces and drop them; the CLI a
 A query on a graph session needs StartGraph too (it wakes the compute). Neptune checks no tags on queries.
 
 Run anything that could reach a model with `ANTHROPIC_API_KEY= LOGFIRE_TOKEN=` prefixed
-(and `AR_TRACING=off` if Langfuse keys are in the shell)
+(and `AR_TRACING=off` if `AR_TRACE_EXPORT` is set in the shell)
 unless a real call is intended. No key set = the offline `fake` provider.
 
 ## Rules
@@ -191,7 +200,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
 * The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`
-  imports from `agentic_reporting` only `tokens`, `identity`, `providers` (`tests/test_demand_boundary.py`). They
+  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing` (`tests/test_demand_boundary.py`). They
   agree through `contracts.py` alone; a change there is a new contract version.
 * The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
   `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.

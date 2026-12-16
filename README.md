@@ -292,7 +292,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 34 pages, each with a diagram first (numbered 0001 to 0033, then 0035; number 0034 is kept for a later decision) |
+| [docs/adr](docs/adr/) | One page per decision, 36 pages, each with a diagram first (numbered 0001 to 0033, then 0035 to 0037; number 0034 is kept for a later decision) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -370,8 +370,9 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
 | `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026, destroyed on 6 Dec 2026); kept as history, not the dev stack |
 
-Other built parts that are not on the main path: tracing with Langfuse (optional, off unless
-keys are set; [ADR-0009](docs/adr/0009-tracing-with-langfuse.md)); Neo4j as the free test engine
+Other built parts that are not on the main path: tracing with OpenTelemetry and its GenAI
+names (one trace per question and per forecast review, across both agents; built and tested offline, off on prod
+until its release is promoted; [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md)); Neo4j as the free test engine
 for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [ADR-0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md)); a local model through Ollama
 ([ADR-0004](docs/adr/0004-provider-agnostic-and-private-mode.md)).
@@ -389,7 +390,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0006 the chatbot](docs/adr/0006-governed-analytics-chatbot.md) ·
 [0007 map of business words](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md) ·
 [0008 where agents and models run](docs/adr/0008-agents-on-kubernetes-models-serverless.md) ·
-[0009 tracing](docs/adr/0009-tracing-with-langfuse.md) ·
+[0009 tracing with Langfuse (replaced by 0037)](docs/adr/0009-tracing-with-langfuse.md) ·
 [0010 forecast grain and data](docs/adr/0010-forecast-grain-and-data.md) ·
 [0011 forecast gate](docs/adr/0011-backtest-and-promotion-gate.md) ·
 [0012 forecasts over MCP](docs/adr/0012-batch-forecasts-read-over-mcp.md) ·
@@ -415,7 +416,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0032 the tuned question reader](docs/adr/0032-tuned-question-reader.md) ·
 [0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md) ·
 [0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
-[0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md)
+[0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
+[0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
