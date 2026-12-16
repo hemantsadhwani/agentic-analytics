@@ -1,6 +1,7 @@
 """The forecasting pipeline as a Lambda function (container image): S3 in, pipeline, S3 out.
 
     event {}                                        the monthly schedule: every model, all data
+    event {"check": "imports"}                      every deploy: load the pipeline, run nothing
     event {"as_of": "2013-11", "models": "baselines"}   a run by hand (both keys optional)
 
 Environment (set by Terraform, ``infra/modules/app/pipeline.tf``):
@@ -101,10 +102,35 @@ def upload_outputs(client: Any, out: Path, bucket: str, prefix: str, run_id: str
     return keys
 
 
+# Everything a monthly run loads, including the model libraries that models.py imports only
+# when a model runs.
+CHECK_IMPORTS = ("forecasting.pipeline", "forecasting.registry", "statsforecast",
+                 "statsforecast.models", "lightgbm", "mlforecast")
+
+
+def check_imports() -> dict[str, Any]:
+    """Event ``{"check": "imports"}``: load the whole pipeline and stop. No S3, no model run.
+
+    Every deploy sends it (deploy.yml, promote.yml). The schedule is the only other caller of
+    this image's own command, so an image that cannot start used to show only on the 1st of a
+    month: on 16 Dec 2026 the image's files were readable by root alone and nothing had run."""
+    import importlib
+    started = time.perf_counter()
+    for name in CHECK_IMPORTS:
+        importlib.import_module(name)
+    out = {"ok": True, "check": "imports", "modules": list(CHECK_IMPORTS),
+           "git_commit": os.environ.get("GIT_COMMIT", "unknown"),
+           "seconds": round(time.perf_counter() - started, 2)}
+    log({"status": "imports_ok", **out})
+    return out
+
+
 def handler(event: dict[str, Any] | None, context: Any = None, *, client: Any = None,
             run: Any = None) -> dict[str, Any]:
     """Lambda entry point. ``client`` and ``run`` are for tests (a stub S3, a fake pipeline)."""
     event = event or {}
+    if event.get("check") == "imports":
+        return check_imports()
     cfg = settings()
     if client is None:
         import boto3

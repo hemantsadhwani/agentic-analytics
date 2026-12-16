@@ -60,6 +60,18 @@ def test_the_source_zip_packs_the_agent_and_its_hash_moves_the_tag(tmp_path: Pat
     assert first["tag"] != second["tag"]   # a change in the agent is a new image, so a new deploy
 
 
+def test_every_file_in_the_source_zip_is_readable_by_the_function_s_user(tmp_path: Path) -> None:
+    """Lambda does not run as root. A file packed rw------- (Python's default for a ZipInfo)
+    ends up in the image as root's own, and the function cannot import it: dev, 16 Dec 2026."""
+    import zipfile
+    package_pipeline_source.build(tmp_path / "s.zip", "abc1234")
+    with zipfile.ZipFile(tmp_path / "s.zip") as z:
+        names = z.namelist()
+        assert "demand_agent/__init__.py" in names and "forecasting/lambda_handler.py" in names
+        for info in z.infolist():
+            assert (info.external_attr >> 16) & 0o777 == 0o644, info.filename
+
+
 @pytest.mark.parametrize("missing", ["demand_agent/lambda_front.py", "demand_agent/worker.py"])
 def test_the_source_zip_refuses_an_image_without_a_demand_handler(tmp_path: Path, missing: str,
                                                                     monkeypatch: pytest.MonkeyPatch) -> None:

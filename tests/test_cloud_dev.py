@@ -188,6 +188,21 @@ def test_pipeline_uploads_the_store_last(pipeline_env: Path) -> None:
     assert ("get", "forecast/mlflow.db") in s3.calls        # tracking history restored first
 
 
+def test_the_import_check_loads_the_pipeline_and_touches_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``{"check": "imports"}`` (sent by every deploy): no settings read, no S3 call, no run."""
+    for lib in ("statsforecast", "lightgbm", "mlforecast", "mlflow"):
+        pytest.importorskip(lib)
+    monkeypatch.delenv("ARTIFACTS_BUCKET", raising=False)       # a real run would stop here
+    monkeypatch.setenv("GIT_COMMIT", "abc1234")
+
+    def never(*_: object, **__: object) -> None:
+        raise AssertionError("the import check ran the pipeline or reached S3")
+
+    out = lambda_handler.handler({"check": "imports"}, client=never, run=never)
+    assert out["ok"] is True and out["git_commit"] == "abc1234"
+    assert {"forecasting.pipeline", "lightgbm", "statsforecast.models"} <= set(out["modules"])
+
+
 APP_ARN = "arn:aws:sagemaker:ap-south-1:123456789012:mlflow-app/app-ABC123"
 
 

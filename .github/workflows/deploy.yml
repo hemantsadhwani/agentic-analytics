@@ -383,6 +383,21 @@ jobs:
             ! grep -q FunctionError invoke.json # the first training run failed: read its log
           fi
 
+      # Every release: prove the pipeline image can load the whole pipeline, every model library
+      # included, without running it. The monthly schedule is the only other caller of the image's
+      # own command, so an image that cannot start used to show only on the 1st of a month
+      # (16 Dec 2026: its files were readable by root alone, and nothing had run since 5 Dec).
+      - name: Check that the pipeline image loads (no run)
+        run: |
+          set -o pipefail
+          FN=$(terraform -chdir=infra/envs/dev output -raw pipeline_function)
+          if [ -z "$FN" ]; then echo "No pipeline function in this stack."; exit 0; fi
+          aws lambda invoke --function-name "$FN" --cli-read-timeout 300 \
+            --cli-binary-format raw-in-base64-out --payload '{"check":"imports"}' check.json | tee check-invoke.json
+          cat check.json
+          ! grep -q FunctionError check-invoke.json
+          python -c "import json,sys; sys.exit(0 if json.load(open('check.json')).get('ok') is True else 1)"
+
       # The graph is loaded from the warehouse inside the zip (the data the chat answers from),
       # then checked node by node and edge by edge, then the graph tests run against it live:
       # golden Cypher = SQL, a write refused for a read-only caller, mutations caught.

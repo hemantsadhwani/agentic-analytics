@@ -31,6 +31,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "build" / "pipeline_source.zip"
 FOLDERS = ("forecasting", "agentic_reporting", "specs", "demand_agent")
+# Every file is packed as rw-r--r--. Left unset, Python packs it as rw------- when the zip is made
+# on Linux (CI). CodeBuild and Docker keep that mode, the image's files belong to root, and Lambda
+# runs the function as another user: every import fails with "Permission denied". Found on
+# 16 Dec 2026 by the demand agent's first call on dev. The pipeline function had not run on a
+# CI-built image until then (its schedule is monthly), so nothing had shown it.
+READABLE = 0o100644 << 16
 EXTRA = ("infra/buildspec.yml",)
 SKIP_PARTS = {"__pycache__", "out", ".pytest_cache"}
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)       # the earliest date a zip can hold
@@ -71,9 +77,11 @@ def build(out: Path, commit: str) -> dict[str, str]:
         for name in files:
             info = zipfile.ZipInfo(name, FIXED_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = READABLE
             z.writestr(info, (ROOT / name).read_bytes())
         info = zipfile.ZipInfo("source_manifest.json", FIXED_DATE)
         info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = READABLE
         z.writestr(info, json.dumps(manifest, indent=1, sort_keys=True))
     return {"commit": commit, "content": content,
             "tag": f"{commit if commit != 'unknown' else 'nogit'}-{content[:10]}"}
