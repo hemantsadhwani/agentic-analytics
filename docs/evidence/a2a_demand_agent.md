@@ -207,11 +207,37 @@ DynamoDB, real Bedrock.
 eight threads sign one review at the same instant on the real DynamoDB table. One winner, in
 four runs of four. The test deletes its rows.
 
+### A signed-in person asks, a second person signs (the dev page)
+
+One review, start to end, on the deployed page, service, front door and worker. Series `total`,
+June 2013. Task `60c199a6`, trace `e30e4233ec5247fa988bc0de882d94d9`.
+
+| Time (UTC, 16 Dec) | Log group | Line |
+|---|---|---|
+| 07:24:29 | `aref-dev-service` | `demand_review_opened`, state submitted |
+| 07:24:29 | `aref-dev-demand` | `demand_opened`, then `demand_dispatched` |
+| 07:24:32 | `aref-dev-demand-worker` | `demand_worker_started` |
+| 07:24:34 | `aref-dev-service` | `demand_review_state`, working |
+| 07:25:50 | `aref-dev-demand-worker` | `demand_worker_ready`: verdict watch, note by the model, 1 model call, $0.000098, 77.9 s |
+| 07:25:51 | `aref-dev-service` | `demand_review_state`, input_required |
+| 08:26:59 | `aref-dev-demand` | `demand_signed`, approve |
+| 08:27:00 | `aref-dev-service` | `demand_review_decided`, completed, approve |
+
+- **The asker was a person signed in with Google.** The front door wrote the review under its own role and started the worker three seconds later. Those were the two rights of that role not yet used for real.
+- **The verdict equals the laptop run.** Watch: forecast 11,505, actual 9,662, 19.1% over, 3.7 times the typical miss of 5.2%. From the ask to the verdict: 81 seconds.
+- **A user outside the group saw no buttons.** The page said "Only a demand planner can sign this review."
+- **A second person signed.** A test user in `demand-planner` approved on the page, with a comment. The page shows four steps done and "Approved by a demand planner on 16 Dec 2026 (you)". The stored task is `TASK_STATE_COMPLETED`, version 12, and the signer's id differs from the asker's.
+- **One query by trace id** returns 4 lines from the service, 3 from the front door and 2 from the worker. The stream function has none: a review does not use the stream.
+- **No error line** in the four log groups after the fixed image went live (06:45 UTC onwards). The page's console had none.
+
+What this run found: the asker was the only demand planner on dev. The agent refuses a sign-off
+from the asker, and a waiting review does not expire. So nobody could sign it. A second planner
+was added for the check and removed afterwards. It is a limit in the ADR, and the
+[runbook](../runbooks/demand_agent.md) says how to unblock it.
+
 ## Not proved yet
 
-- **A review asked by a signed-in person on dev.** It is the one path that needs a person's sign-in. Until it runs, two rights of the front door's role have not been used for real: its write of a new review and its hand-off to the worker. Terraform grants both, and the policy test covers the write.
-- **The two-person sign-off on the page on dev.** It ran on a laptop with the real page, service, agent and models.
-- **One log query across the four deployed log groups for one review.** The worker's lines carry the trace id on dev. The query is in the [runbook](../runbooks/demand_agent.md), section 4.
+- **The refusal of a planner who asked (`four_eyes`) on the deployed door.** The asker did not try to sign. Tests and the contract set cover it; the deployed door has refused only a signer outside the group.
 - **Prod.** Nothing in this release is on prod.
 - **A second product calling the agent.** The sales assistant is the only caller we operate. The SDK client and the kit stand in for "another team's agent".
 

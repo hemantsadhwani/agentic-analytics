@@ -94,6 +94,11 @@ also takes effect at the next sign-in (or when the current token expires, at mos
 The person who asked for a review can never sign it off, even with this group. That rule is in the
 agent's code, not in Cognito.
 
+So an environment with one planner has a trap: if that planner asks for a review, nobody can sign
+it, and a review that waits for a planner never expires. It happened on dev on 16 Dec 2026. To
+unblock it, add a second person to the group (they sign in again, then sign), and remove them
+afterwards if the role was only for that.
+
 ## 4. Logs
 
 Each function writes to its own log group (kept `log_retention_days`: 14 days in dev, 30 in prod):
@@ -217,8 +222,11 @@ Proved on dev, 16 Dec 2026 (`release-d2aaa1c`; details in
 - A `client_credentials` client works on this pool's Lite tier: a token for each scope.
 - The agent's own behaviour: the card, the 401, the scope rules, a review through the worker.
 
-Still open: a review asked by a signed-in person through the deployed door (its role's write
-of a new review and its hand-off to the worker have not run for real), and the same on prod.
+- A review asked by a signed-in person on the dev page: the door's role wrote it and started the
+  worker, the verdict came in 81 seconds, a second person signed it, and one trace id selects its
+  lines in three log groups (the evidence page has the table).
+
+Still open: the same on prod.
 
 ## 10. Checks to run by hand
 

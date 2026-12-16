@@ -131,7 +131,7 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - Eight signers at the same instant on the real DynamoDB table: one winner, four runs of four.
    - **A review takes 60 seconds on a warm worker and 137 seconds from a cold start**, against 24 on a laptop.
    - The first deploy failed its smoke test, and the cause was older than this release: the pipeline image's files were readable by root alone, so no function on it could load its code. The forecasting function had not run since 5 December, and prod's run on 1 January would have failed. Fixed, tested, and every deploy now makes that function load its code.
-   - Not yet run on dev: a review asked by a signed-in person through the deployed door, and the two-person sign-off on the page.
+   - One review ran start to end on the dev page: a person signed in with Google asked, the deployed door wrote it and started the worker, the verdict came 81 seconds later, and a second person in `demand-planner` approved it. One trace id selects its lines in the service's, the door's and the worker's log groups.
 
 ## Limits
 - The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
@@ -140,6 +140,7 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 - No streaming and no push notifications. The card says so.
 - A review is slow on Lambda: about a minute warm, over two from a cold start. Every model is re-tested on all 45 bottom series, because a level above the bottom is the sum of bottom forecasts. The page shows each step while it runs.
 - Cancel is open to any caller with the request scope. The sales assistant does not offer it.
+- A review asked by the only demand planner cannot be signed. The asker may never sign, and a waiting review does not expire. It happened on dev on 16 Dec 2026; a second planner signed. The page has no "withdraw". Keep two planners, or let someone outside the group ask.
 
 <details>
 <summary>Exact rules</summary>
