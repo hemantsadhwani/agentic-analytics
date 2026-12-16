@@ -44,8 +44,18 @@ standard_plan:
   - agent: documents
     ask: Which promotions or data notes were recorded in the two periods?
 
-# The cuts the sales analyst runs when its model fails (first three this scope allows).
+# The standard splits, in order. Round 1's minimum runs the first three this scope allows.
 standard_cuts: [channel, product_category, sales_territory_group, product_subcategory, promotion_type]
+
+# Round 1's minimum, added by code to every plan (planner, repaired or standard) and marked
+# "added by the playbook rule": one sales task of its own that runs the first three standard
+# cuts the scope allows (and a split the question names), preset, with no model call, so a
+# slow or failed model call never loses them. It is one of the round's tasks (tasks_per_round),
+# not one of the planner's per-agent tasks. The planner's sales tasks and the analyst's model
+# only add to it: other cuts, and drill-downs into the biggest movers of all round-1 cuts.
+round1_minimum:
+  agent: sales
+  ask: Where does the change sit across the standard splits?
 
 # The second round code adds when the follow-up model fails: drill into the biggest mover,
 # search documents for the top movers' names, list what belongs to the biggest mover.

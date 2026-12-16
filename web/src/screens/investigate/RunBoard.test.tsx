@@ -74,30 +74,33 @@ describe("the run board", () => {
     const { container } = draw({
       status: "running",
       startedAt: 0,
-      steps: [...GATE_PLAN, step("pick_cuts", "running", "r-1:t1", 10), step("call_tool", "running", "r-1:t2", 11)],
-      agents: [sub("t1", "sales", "running", 10), sub("t2", "forecast", "running", 11), sub("t3", "documents", "done", 10, 20)],
-      state: working(plan({ t1: "running", t2: "running", t3: "done" }), [findings.documents!]),
+      steps: [...GATE_PLAN, step("pick_cuts", "running", "r-1:t2", 10), step("call_tool", "running", "r-1:t3", 11)],
+      agents: [sub("t1", "sales", "done", 10, 12), sub("t2", "sales", "running", 10), sub("t3", "forecast", "running", 11), sub("t4", "documents", "done", 10, 20)],
+      state: working(plan({ t1: "done", t2: "running", t3: "running", t4: "done" }), [findings.channel!, findings.documents!]),
     });
     expect(column("sales")).toHaveAttribute("data-state", "active");
     expect(column("forecast")).toHaveAttribute("data-state", "active");
     expect(column("documents")).toHaveAttribute("data-state", "done");
     expect(container.querySelectorAll("[data-agent-column] .board-flow")).toHaveLength(2);
+    const t2 = container.querySelector("[data-task-card='t2']") as HTMLElement;
+    expect(within(t2).getByText("Working")).toBeInTheDocument();
+    expect(within(t2).getByText("Choosing how to split the change")).toBeInTheDocument();
+    // the standard splits, done first by code, marked as the playbook rule's
     const t1 = container.querySelector("[data-task-card='t1']") as HTMLElement;
-    expect(within(t1).getByText("Working")).toBeInTheDocument();
-    expect(within(t1).getByText("Choosing how to split the change")).toBeInTheDocument();
+    expect(t1).toHaveAttribute("data-state", "done");
+    expect(within(t1).getByText("Added by the playbook rule")).toBeInTheDocument();
     expect(node("Checker")).toHaveAttribute("data-state", "active");
-    expect(within(node("Checker")).getByText("1 finding checked against its rows")).toBeInTheDocument();
+    expect(within(node("Checker")).getByText("2 findings checked against their rows")).toBeInTheDocument();
     expect(screen.getByText("Agents at work.")).toBeInTheDocument(); // the polite live line, once per stage
   });
 
   it("round 2 appears with a task the playbook rule added", () => {
-    const p = plan({ t1: "done", t2: "done", t3: "done", t4: "running" });
-    p.tasks = p.tasks!.map((t) => (t.id === "t4" ? { ...t, note: "added by the playbook rule (a promotion ran at the same time: the mover split by promotion type)" } : t));
-    draw({ status: "running", startedAt: 0, steps: [...GATE_PLAN, step("follow_up")], agents: [sub("t4", "sales", "running", 30)], state: working(p, []) });
+    const p = plan({ t1: "done", t2: "done", t3: "done", t4: "done", t5: "running" });
+    draw({ status: "running", startedAt: 0, steps: [...GATE_PLAN, step("follow_up")], agents: [sub("t5", "sales", "running", 30)], state: working(p, []) });
     const r2 = screen.getByRole("region", { name: "Round 2 · after reading the findings" });
-    expect(within(r2).getByText("Split Reseller by product category")).toBeInTheDocument();
+    expect(within(r2).getByText("Where did the Reseller sales change sit by promotion type?")).toBeInTheDocument();
     expect(within(r2).getByText("Added by the playbook rule")).toBeInTheDocument();
-    expect(within(node("Planner")).getByText("3 tasks · planner · 1 follow-up")).toBeInTheDocument();
+    expect(within(node("Planner")).getByText("4 tasks · planner · 1 follow-up")).toBeInTheDocument();
   });
 
   it("finished: every node done, an unused agent is not needed, a done card shows its checked finding", () => {
@@ -106,7 +109,7 @@ describe("the run board", () => {
       startedAt: 0,
       endedAt: 8000,
       steps: [...GATE_PLAN, step("follow_up"), step("write_answer"), step("check")],
-      agents: [sub("t1", "sales", "done", 1000, 2200), sub("t2", "forecast", "done", 1000, 1100), sub("t3", "documents", "done", 1000, 2900), sub("t4", "sales", "done", 3000, 3800)],
+      agents: [sub("t1", "sales", "done", 1000, 1100), sub("t2", "sales", "done", 1000, 2600), sub("t3", "forecast", "done", 1000, 1100), sub("t4", "documents", "done", 1000, 3200), sub("t5", "sales", "done", 3400, 4400)],
       state: investigationAnswer,
     });
     for (const name of ["Gate", "Measure", "Planner", "Checker", "Writer", "Run record"]) expect(node(name)).toHaveAttribute("data-state", "done");
@@ -115,11 +118,12 @@ describe("the run board", () => {
     const t1 = container.querySelector("[data-task-card='t1']") as HTMLElement;
     expect(within(t1).getByRole("button")).toHaveTextContent("Total sales by channel");
     expect(within(t1).getByText("Checked by code")).toBeInTheDocument();
-    expect(within(t1).getByText("1.2 s")).toBeInTheDocument();
-    expect(within(node("Checker")).getByText("3 findings checked against their rows · 1 with nothing to check")).toBeInTheDocument();
+    expect(within(t1).getByText("0.1 s")).toBeInTheDocument(); // 91 ms: SQL only, no model
+    expect(within(t1).getByText("Added by the playbook rule")).toBeInTheDocument();
+    expect(within(node("Checker")).getByText("4 findings checked against their rows · 1 with nothing to check")).toBeInTheDocument();
     expect(within(node("Writer")).getByText("Summary written; its numbers passed the check")).toBeInTheDocument();
     expect(screen.queryByText(/Stopped at a limit/)).toBeNull();
-    expect(container.querySelectorAll("[data-bar]")).toHaveLength(4);
+    expect(container.querySelectorAll("[data-bar]")).toHaveLength(5);
   });
 
   it("partial at a cap: the meter that hit warns, and the board says what that means", () => {
@@ -157,9 +161,9 @@ describe("the run board", () => {
 
   it("health without caps: plain counts, no bars", () => {
     draw({ status: "done", startedAt: 0, endedAt: 8000, steps: GATE_PLAN, state: investigationAnswer }, null);
-    expect(within(meter("Model calls")).getByText("9")).toBeInTheDocument();
-    expect(within(meter("Cost")).getByText("$0.00636")).toBeInTheDocument();
-    expect(within(meter("Time")).getByText("7.4 s")).toBeInTheDocument();
+    expect(within(meter("Model calls")).getByText("12")).toBeInTheDocument();
+    expect(within(meter("Cost")).getByText("$0.00848")).toBeInTheDocument();
+    expect(within(meter("Time")).getByText("11.3 s")).toBeInTheDocument();
     expect(screen.queryByRole("meter")).toBeNull();
   });
 
@@ -178,11 +182,11 @@ describe("the run board", () => {
       startedAt: 0,
       endedAt: 9000,
       steps: GATE_PLAN,
-      agents: [sub("t1", "sales", "done", 1000, 2200), sub("t2", "forecast", "done", 1000, 1100), sub("t3", "documents", "done", 1000, 2900), sub("t4", "sales", "done", 3000, 3800)],
+      agents: [sub("t1", "sales", "done", 1000, 1100), sub("t2", "sales", "done", 1000, 2600), sub("t3", "forecast", "done", 1000, 1100), sub("t4", "documents", "done", 1000, 3200), sub("t5", "sales", "done", 3400, 4400)],
       state: investigationAnswer,
     });
-    // service: 1195 + 81 + 1866 + 806 ms = 3.9 s of work; this page saw 1.0 s to 3.8 s = 2.8 s
-    expect(screen.getByTestId("parallel")).toHaveTextContent("4 tasks: 3.9 s of agent work in 2.8 s on the clock.");
+    // service: 91 + 1536 + 109 + 2238 + 1016 ms = 5.0 s of work; this page saw 1.0 s to 4.4 s = 3.4 s
+    expect(screen.getByTestId("parallel")).toHaveTextContent("5 tasks: 5.0 s of agent work in 3.4 s on the clock.");
   });
 
   it("the checker counts only findings a check applies to, and says the rest plainly", () => {

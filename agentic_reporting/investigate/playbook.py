@@ -8,7 +8,8 @@ The playbook is procedural memory kept as data, in the format of the report skil
 
 * ``SKILL.md``: for people and the catalog (``kind: playbook``). Never read here.
 * ``agents.yaml``: the four agents (label, what each finds, when to use it, when not), the
-  standard plan, the standard cuts and the standard follow-up.
+  standard plan, the standard cuts, round 1's minimum (the standard splits, run by code in a
+  sales task of its own), the standard follow-up and round 2's minimum.
 * ``rules.yaml``: the caps, the per-agent task limits, the cause words, the data-gap threshold.
 * ``prompts/``: the planner, follow-up, cut-picking, drill-picking and writer prompts.
 
@@ -64,6 +65,10 @@ class Agents(_Strict):
     agents: list[AgentCard]
     standard_plan: list[StandardTask] = Field(min_length=1, max_length=6)
     standard_cuts: list[str] = Field(min_length=1)
+    # round 1's minimum: one sales task code adds to every plan (planner.round1_minimum): the
+    # first ``cuts_per_task`` standard cuts the scope allows, preset, no model call. The
+    # planner's tasks and the analyst's picks add to it.
+    round1_minimum: StandardTask | None = None
     standard_follow_up: list[StandardTask] = Field(default_factory=list, max_length=3)
     # round 2's minimum: code adds these when the follow-up model did not ask for them
     # (planner.follow_up; within the caps). "{mover}" in an ask is the mover's name.
@@ -80,6 +85,8 @@ class Agents(_Strict):
                                  f"{AGENT_LABEL[a.name]!r} (the page shows that label)")
         if not any(t.agent == "sales" for t in self.standard_plan):
             raise ValueError("the standard plan must hold a sales task")
+        if self.round1_minimum is not None and self.round1_minimum.agent != "sales":
+            raise ValueError("round1_minimum is a sales task (the standard splits)")
         if any(t.agent == "forecast" for t in self.standard_follow_up):
             raise ValueError("the standard follow-up may not ask the forecast again")
         if bad_min := [t.agent for t in self.round2_minimum if t.agent == "forecast"]:

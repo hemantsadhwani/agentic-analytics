@@ -36,7 +36,8 @@ class PlannedTask(_Model):
 
 
 class Plan(_Model):
-    """The planner's round 1: up to 6 tasks."""
+    """The planner's round 1: up to 6 tasks in the schema; the validator allows one fewer when
+    code adds round 1's minimum (one of the round's ``tasks_per_round``)."""
     reasoning: str = Field(description="one sentence: why these tasks (no numbers)")
     tasks: list[PlannedTask] = Field(min_length=1, max_length=6)
 

@@ -2,12 +2,16 @@
 
     result = execute(run, task)       # on a worker thread, inside progress.task(...)
 
-* **Sales analyst** (a model decision, code numbers). The model picks up to 3 cuts from the
-  typed list this scope allows (``dims.allowed``: an enum in the tool schema); code checks the
-  picks and runs each cut (``cuts.run_cut``: SQL compiled by code for each period, never written
-  by a model). Then the model may pick up to 2 drill-downs (a cut inside one top member); code
-  checks and runs them. One repair per pick with the problems quoted; then the standard cuts
-  (and no drill-down). Lines are written by code.
+* **Sales analyst** (a model decision, code numbers). Round 1's minimum (``planner.
+  round1_minimum``) is a sales task of its own with preset cuts: the standard splits, run by
+  code with no model call. In the other tasks the model picks up to 3 cuts from the typed list
+  this scope allows (``dims.allowed``: an enum in the tool schema), told which ones code
+  already measures (a repeat is skipped); code checks the picks and runs each cut
+  (``cuts.run_cut``: SQL compiled by code for each period, never written by a model). Then the
+  model may pick up to 2 drill-downs (a cut inside one top member of ANY round-1 cut, the
+  standard splits included: the task waits briefly for the minimum's task); code checks and
+  runs them. One repair per pick with the problems quoted; then nothing is added (the
+  standard splits stand) and no drill-down. Lines are written by code.
 * **Forecast check** (tool only, no model). See ``forecast``.
 * **Documents** (the governed documents route). Code finds the eligible promotions and data
   notes (dates and channel checked against the warehouse rows), ``DocIndex.retrieve`` ranks
@@ -53,6 +57,7 @@ from agentic_reporting.investigate.wire import WireFinding, WireSource, WireTabl
 from agentic_reporting.schema_graph import DEFAULT_METRICS
 
 PICK_TOKENS = 400
+MINIMUM_WAIT_S = 5.0         # how long the analyst's drill-down waits for round 1's minimum
 SHOWN = 5                    # members written as lines per cut (the table shows all)
 DOC_SOURCES = ("promotion", "data_note")
 DOC_K = 6
@@ -135,7 +140,9 @@ def cut_finding(run: Run, task: Task, cut: Cut) -> Found:
 
 
 def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]:
-    """The model picks cuts from ``options``; checked; one repair; else the standard cuts."""
+    """The model picks cuts from ``options`` (told which ones round 1's minimum measures);
+    checked; one repair; else nothing is added when the minimum ran (the standard splits
+    stand), or the standard cuts when it did not (a drill-down task, or no minimum)."""
     most = run.caps.cuts_per_task
     schema = cut_picks_model(options, most)
     system = run.pb.prompt("cuts", max_cuts=most)
@@ -145,6 +152,9 @@ def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]
         *([f"INSIDE: {by_name(task.within.dimension).label} = {task.within.member}"]
           if task.within else []),
         "CUTS (name: what it splits by):", *[f"- {c}: {by_name(c).label}" for c in options],
+        *(["ALREADY MEASURED (by code; do not pick): "
+           + ", ".join(c for c in run.minimum_cuts if c in options)]
+          if task.within is None and run.minimum_cuts else []),
         *(["PROBLEMS:", *[f"- {p}" for p in task.problems]] if task.problems else []),
         "", "Return the picks as JSON only."])
 
@@ -159,6 +169,8 @@ def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]
     task_rec = run.record.setdefault("tasks", {}).setdefault(task.id, {})
     task_rec.setdefault("picks", []).append({"kind": "cuts", "source": source, **rec})
     if picks is None:
+        if run.minimum_cuts and task.within is None:   # the standard splits ran already
+            return [], "standard"
         std = [c for c in run.pb.agents.standard_cuts if c in options][:most]
         return std or options[:most], "standard"
     return picks[:most], source
@@ -224,6 +236,26 @@ def cut_key(name: str, within: Within | None) -> tuple[str, str, str | None, str
 
 
 def sales(run: Run, task: Task) -> Result:
+    if task.id != run.minimum_task:
+        return _sales(run, task)
+    try:                                       # round 1's minimum: its findings, then the event
+        res = _sales(run, task)
+        run.minimum_found = list(res.found)
+        return res
+    finally:
+        run.minimum_done.set()
+
+
+def _round1_found(run: Run, task: Task, found: list[Found]) -> list[Found]:
+    """The round-1 cuts a drill-down may choose from: this task's own and the minimum's (the
+    standard splits), waiting at most ``MINIMUM_WAIT_S`` for the minimum's task to end."""
+    if not run.minimum_task or task.id == run.minimum_task or task.round != 1:
+        return found
+    run.minimum_done.wait(MINIMUM_WAIT_S)
+    return [*run.minimum_found, *found]
+
+
+def _sales(run: Run, task: Task) -> Result:
     a, b = run.periods.a, run.periods.b
     try:
         scope = _within_scope(run, task.within)
@@ -236,8 +268,9 @@ def sales(run: Run, task: Task) -> Result:
         options = [c for c in options if c not in failed] or options
     if not options:
         return Result(task.id, "failed", note="no cut can split this scope")
-    named = [c for c in [*(run.named_cuts if task.round == 1 else []), *task.require]
-             if c in options]
+    # a split the question names: round 1's minimum runs it (preset), else the analyst
+    named = [c for c in [*(run.named_cuts if task.round == 1 and not run.minimum_task else []),
+                         *task.require] if c in options]
     if task.cuts:                             # preset by a playbook rule: no model pick
         picks, source = [c for c in task.cuts if c in options], "preset"
         if not picks:
@@ -246,11 +279,13 @@ def sales(run: Run, task: Task) -> Result:
     else:
         picks, source = pick_cuts(run, task, options)
     if source == "standard":
-        run.board.step(task, "standard cuts (the model's picks failed)")
+        run.board.step(task, "standard cuts (the model's picks failed)" if picks else
+                       "no added splits (the model's picks failed; the standard splits stand)")
     found: list[Found] = []
     repeats = 0
+    cap = max(run.caps.cuts_per_task, len(task.cuts))     # a preset list runs whole
     for name in dict.fromkeys([*named, *picks]):     # a pick already measured: the next one
-        if len(found) >= run.caps.cuts_per_task:
+        if len(found) >= cap or task.id in run.board.closed:
             break
         if not run.claim(cut_key(name, task.within), task.id):
             repeats += 1
@@ -260,9 +295,11 @@ def sales(run: Run, task: Task) -> Result:
         with progress.stage("run_cut"), progress.reporting(None):    # SQL compiled by code
             cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=task.within)
         found.append(cut_finding(run, task, cut))
-    if task.within is None and run.caps.drills_per_task:
-        drills, _ = pick_drills(run, task, found)
+    if task.within is None and not task.cuts and run.caps.drills_per_task:
+        drills, _ = pick_drills(run, task, _round1_found(run, task, found))
         for w, name in drills:
+            if task.id in run.board.closed:   # its time is up: claim nothing more
+                break
             if not run.claim(cut_key(name, w), task.id):
                 repeats += 1
                 continue
@@ -274,6 +311,8 @@ def sales(run: Run, task: Task) -> Result:
         return Result(task.id, "skipped", note="Already measured in round 1."
                       if task.round > 1 else "Already measured by another task.",
                       record={"repeats": repeats})
+    if not found and run.minimum_task and task.round == 1 and task.id != run.minimum_task:
+        return Result(task.id, "skipped", note="Added nothing to the standard splits.")
     return Result(task.id, "done", found=found, record={"repeats": repeats, "cuts": [
         {"dimension": f.cut.dimension, "within": f.cut.within.model_dump() if f.cut.within
          else None, "status": f.cut.status, "members": len(f.cut.members),

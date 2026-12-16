@@ -66,6 +66,9 @@ def test_a_changed_cause_word_list_changes_the_checker(tmp_path: Path) -> None:
         p / "agents.yaml", lambda d: d["agents"][0].update(label="Analyst"))),
     ("a cut not in the catalogue", lambda p: edit_yaml(
         p / "agents.yaml", lambda d: d["standard_cuts"].append("weather"))),
+    ("round 1's minimum that is not a sales task", lambda p: edit_yaml(
+        p / "agents.yaml", lambda d: d.update(round1_minimum={
+            "agent": "forecast", "ask": "Was it expected?"}))),
     ("a standard plan without sales", lambda p: edit_yaml(
         p / "agents.yaml", lambda d: d.update(standard_plan=[
             {"agent": "documents", "ask": "What was recorded?"}]))),

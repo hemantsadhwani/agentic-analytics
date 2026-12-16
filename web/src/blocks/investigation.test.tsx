@@ -15,7 +15,7 @@ describe("investigation blocks", () => {
   it("the final answer: summary first, the data note above the plan and the findings, the work last", () => {
     const { container } = render(<BlockList blocks={investigationAnswer.blocks} />);
     const order = [...container.querySelectorAll(":scope > div > [data-block]")].map((n) => n.getAttribute("data-block"));
-    expect(order).toEqual(["summary", "data_notes", "plan", "finding", "finding", "finding", "finding", "working"]);
+    expect(order).toEqual(["summary", "data_notes", "plan", "finding", "finding", "finding", "finding", "finding", "working"]);
     expect(screen.getByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
     expect(screen.getByText("Every number in this answer was checked against the data.")).toBeInTheDocument();
     const note = screen.getByRole("note", { name: "Data note" });
@@ -24,21 +24,22 @@ describe("investigation blocks", () => {
   });
 
   it("the plan: one lane per task with its status in words, follow-ups marked, who made the plan, the totals", () => {
-    render(<BlockView block={plan({ t1: "done", t2: "running", t3: "running", t4: "queued" }, { model_calls: 9, cost_usd: 0.00636, ms: 7414 })} />);
+    render(<BlockView block={plan({ t1: "done", t2: "running", t3: "running", t4: "running", t5: "queued" }, { model_calls: 12, cost_usd: 0.00848, ms: 11350 })} />);
     const section = screen.getByRole("region", { name: "The plan" });
     expect(within(section).getByTestId("plan-by")).toHaveTextContent("Plan by the planner");
     const lanes = within(section).getAllByRole("listitem").filter((li) => li.hasAttribute("data-task"));
     expect(lanes.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Sales analyst: Done",
+      "Sales analyst: Running",
       "Forecast check: Running",
       "Documents: Running",
       "Sales analyst: Waiting",
     ]);
     expect(within(lanes[0]!).getByText("by channel")).toBeInTheDocument();
-    expect(within(lanes[0]!).getByText("1,195 ms")).toBeInTheDocument();
-    expect(within(lanes[3]!).getByText("Follow-up")).toBeInTheDocument();
+    expect(within(lanes[0]!).getByText("91 ms")).toBeInTheDocument();
+    expect(within(lanes[4]!).getByText("Follow-up")).toBeInTheDocument();
     expect(within(section).getByText("running at the same time")).toBeInTheDocument();
-    expect(within(section).getByText("9 model calls · $0.00636 · 7,414 ms")).toBeInTheDocument();
+    expect(within(section).getByText("12 model calls · $0.00848 · 11,350 ms")).toBeInTheDocument();
     expect(within(section).getByText("Agents at work")).toBeInTheDocument();
   });
 
@@ -70,7 +71,7 @@ describe("investigation blocks", () => {
     render(<BlockList blocks={partialAnswer.blocks} />);
     expect(screen.getByText("No finding: did not finish within 15 s.")).toBeInTheDocument();
     expect(screen.getByText("Limit reached")).toBeInTheDocument();
-    expect(screen.getByText(/Not finished, so not in the answer: Documents \(t3\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Not finished, so not in the answer: Documents \(t4\)/)).toBeInTheDocument();
     expect(screen.getByText("Code wrote this answer from the rows; the model's wording did not pass the check.")).toBeInTheDocument();
   });
 
@@ -113,13 +114,13 @@ describe("live steps: grouped under their agent", () => {
       { endpoint: "/api/agui", fallback: "/api/ask", input: makeRunInput(Q_DEC), fallbackBody: {}, adapt: (b) => ({ state: compatState(b) }), fetchImpl: f },
       (s) => seen.push(s),
     );
-    // the moment three agents ran at once
-    const mid = seen.find((s) => s.agents.filter((a) => a.status === "running").length === 3)!;
+    // the moment four agents ran at once
+    const mid = seen.find((s) => s.agents.filter((a) => a.status === "running").length === 4)!;
     render(<AnswerView run={mid} question={Q_DEC} />);
     expect(screen.getByText("Working: a plan, several agents at the same time, then the checker…")).toBeInTheDocument();
     expect(screen.getByText("At the same time:")).toBeInTheDocument();
     const groups = [...document.querySelectorAll("[data-agent]")].map((g) => g.textContent);
-    expect(groups).toEqual(["Sales analyst(running)", "Forecast check(running)", "Documents(running)"]);
+    expect(groups).toEqual(["Sales analyst(running)", "Sales analyst(running)", "Forecast check(running)", "Documents(running)"]);
     const steps = screen.getByRole("list", { name: "Steps" });
     expect(within(steps).getAllByText("(done)").length).toBe(3); // understand, measure, plan
   });
@@ -144,7 +145,7 @@ describe("an old cached page (before this release) still draws the answer", () =
     render(<OldBlockList blocks={state.blocks} />);
     expect(screen.getByText(/^Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013/)).toBeInTheDocument();
     // the new blocks are skipped quietly, one line each, never a crash
-    expect(screen.getAllByText(/needs a newer version of this page/)).toHaveLength(6);
+    expect(screen.getAllByText(/needs a newer version of this page/)).toHaveLength(7); // data notes, plan, 5 findings
     // the data notes still reach an old page through the working's assumptions
     await user.click(screen.getByRole("button", { name: /show the work/i }));
     expect(screen.getByText(/combined numbers stop at 2013-11-29/)).toBeInTheDocument();

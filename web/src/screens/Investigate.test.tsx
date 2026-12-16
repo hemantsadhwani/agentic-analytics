@@ -62,11 +62,11 @@ describe("Investigate", () => {
     await screen.findByRole("article", { name: "Why did total sales fall in December 2013?" });
     const board = screen.getByRole("region", { name: "The run board" });
     await waitFor(() => expect(board).toHaveAttribute("data-phase", "done"));
-    expect(board.querySelectorAll("[data-task-card]")).toHaveLength(4);
-    expect(within(board).getByText("3 tasks · planner · 1 follow-up")).toBeInTheDocument();
+    expect(board.querySelectorAll("[data-task-card]")).toHaveLength(5);
+    expect(within(board).getByText("4 tasks · planner · 1 follow-up")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "The plan" })).toBeNull(); // the board shows the plan
     expect(screen.getByRole("article", { name: "Total sales by channel" })).toBeInTheDocument();
-    expect(within(board).getByText("9 of 14")).toBeInTheDocument();
+    expect(within(board).getByText("12 of 14")).toBeInTheDocument();
     const sent = f.calls.find((c) => c.url === "/api/agui")!.body as { forwardedProps: unknown; messages: { content: string }[] };
     expect(sent.forwardedProps).toEqual({ progress: "1" });
     expect(sent.messages[0]!.content).toBe("Why did total sales fall in December 2013?");

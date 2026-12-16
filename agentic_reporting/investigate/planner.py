@@ -1,7 +1,14 @@
 """The planner: which agents to ask, and what (round 1); what to look at next (round 2).
 
-    tasks = plan(run)               # round 1: up to 6 tasks
+    tasks = plan(run)               # round 1: up to 6 tasks (the rule's own sales task first)
     more = follow_up(run, found)    # round 2: up to 4 tasks, after round 1 is checked
+
+**Round 1's minimum** (``agents.yaml`` ``round1_minimum``, every plan source): code adds a sales
+task of its own that runs the first ``cuts_per_task`` standard cuts the scope allows (and a
+split the question names), preset, with no model call, marked "added by the playbook rule".
+It is one of the round's ``tasks_per_round`` (the planner may plan one fewer), not one of the
+planner's ``per_agent`` tasks. Its cuts are claimed before anything runs, so the planner's
+sales tasks and the analyst's picks only add to them (a repeat is skipped).
 
 **The model** (``PLANNER_MODEL``, default DeepSeek V3.2; chosen by the R1.0 spike: 73% of plans
 fully right against Gemma's 17%) returns a typed ``Plan`` by forced tool use. It writes only an
@@ -216,8 +223,9 @@ def standard_ask(run: Run, agent: str, round_: int) -> str:
 # --- round 1 -------------------------------------------------------------------------------------
 
 def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str],
-              reworded: set[int] | None = None) -> tuple[list[Task], list[str]]:
-    """Code's part: per-agent limits, availability, the sales task, the relationships target."""
+              reworded: set[int] | None = None, reserved: int = 0) -> tuple[list[Task], list[str]]:
+    """Code's part: per-agent limits, availability, the sales task, the relationships target.
+    ``reserved``: the round's tasks code adds itself (round 1's minimum), counted in the cap."""
     notes: list[str] = []
     per = run.pb.rules.per_agent
     count: dict[str, int] = {}
@@ -242,19 +250,52 @@ def _to_tasks(run: Run, planned: list[PlannedTask], avail: dict[str, str],
         out.insert(0, Task(id=run.new_id(), agent="sales", ask=std.ask, round=1))
         notes.append("added a sales task: one always runs")
     live = [t for t in out if t.status != "skipped"]
-    cap = run.caps.tasks_per_round
+    cap = max(1, run.caps.tasks_per_round - reserved)
     for t in live[cap:]:
-        t.status, t.note = "skipped", f"more than {cap} tasks in a round"
+        t.status, t.note = "skipped", f"more than {run.caps.tasks_per_round} tasks in a round"
     return out, notes
 
 
-def standard_plan(run: Run, avail: dict[str, str]) -> tuple[list[Task], list[str]]:
+def standard_plan(run: Run, avail: dict[str, str], reserved: int = 0
+                  ) -> tuple[list[Task], list[str]]:
     planned = [PlannedTask(agent=s.agent, ask=s.ask) for s in run.pb.agents.standard_plan]
-    return _to_tasks(run, planned, avail)
+    return _to_tasks(run, planned, avail, reserved=reserved)
+
+
+MINIMUM_NOTE = "added by the playbook rule (the standard splits, run by code: no model call)"
+
+
+def round1_minimum(run: Run) -> Task | None:
+    """Round 1's minimum (``agents.yaml`` ``round1_minimum``): a sales task with the first
+    ``cuts_per_task`` standard cuts this scope allows, plus a split the question names, preset
+    (no model call). Its cuts are claimed for it now, before any task runs, so no other task
+    measures them again. None when the playbook has no minimum or the scope allows none."""
+    spec = run.pb.agents.round1_minimum
+    if spec is None:
+        return None
+    from agentic_reporting.investigate.agents import cut_key
+    from agentic_reporting.investigate.dims import allowed
+    options = allowed(run.scope, run.db)
+    std = [c for c in run.pb.agents.standard_cuts if c in options][:run.caps.cuts_per_task]
+    cuts = list(dict.fromkeys([*(c for c in run.named_cuts if c in options), *std]))
+    if not cuts:
+        return None
+    t = Task(id=run.new_id(), agent="sales", ask=spec.ask, round=1, cuts=cuts,
+             added_by=MINIMUM_NOTE)
+    run.minimum_task, run.minimum_cuts = t.id, cuts
+    for c in cuts:
+        run.claim(cut_key(c, None), t.id)
+    return t
 
 
 def plan(run: Run) -> tuple[list[Task], str, list[str]]:
-    """Round 1: ``(tasks, plan_source, notes)``."""
+    """Round 1: ``(tasks, plan_source, notes)``; round 1's minimum first, in every source."""
+    minimum = round1_minimum(run)
+    reserved = 1 if minimum is not None else 0
+    first = [minimum] if minimum is not None else []
+    lead = ([f"added the standard splits ({', '.join(minimum.cuts)}) by the playbook rule"]
+            if minimum is not None else [])
+    most = max(1, run.caps.tasks_per_round - reserved)
     avail = availability(run, 1)
     system = run.pb.prompt("planner", catalogue=run.pb.catalogue())
     user = "\n".join([f"QUESTION: {run.question}", "SCOPE (resolved by code):",
@@ -281,8 +322,8 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
             if key in seen:
                 problems.append(f"the task {t.agent}: {t.ask[:60]!r} is listed twice")
             seen.add(key)
-        if len(p.tasks) > run.caps.tasks_per_round:
-            problems.append(f"{len(p.tasks)} tasks: at most {run.caps.tasks_per_round}")
+        if len(p.tasks) > most:
+            problems.append(f"{len(p.tasks)} tasks: at most {most}")
         return p.tasks, problems
 
     with progress.stage("plan"):
@@ -290,15 +331,15 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
                                                    validate)
     run.record["planner"] = {**rec, "source": source, "problems": problems}
     if planned is None:
-        tasks, notes = standard_plan(run, avail)
+        tasks, notes = standard_plan(run, avail, reserved)
         reason = ("the model-call limit was reached" if rec.get("cap") else
                   "the planner's plan failed twice" if problems else "the planner failed")
-        return tasks, "standard", [f"standard plan: {reason}", *notes]
-    tasks, notes = _to_tasks(run, planned, avail, reworded)
+        return first + tasks, "standard", [f"standard plan: {reason}", *lead, *notes]
+    tasks, notes = _to_tasks(run, planned, avail, reworded, reserved)
     if reworded:
         notes.append(f"{len(reworded)} ask(s) reworded by the playbook rule (a cause word)")
     run.record["planner"]["reasoning"] = rec["attempts"][-1]["reply"].get("reasoning")
-    return tasks, "planner", notes
+    return first + tasks, "planner", [*lead, *notes]
 
 
 # --- round 2 -------------------------------------------------------------------------------------

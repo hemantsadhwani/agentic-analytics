@@ -36,12 +36,21 @@ It does **not** answer, and says so with options instead:
 1. **Scope, by code.** The metric, the filters and the two periods come from the product's own
    resolvers. The data's completeness is checked: a period that runs past one source's data
    is not like for like, and that note leads the answer.
-2. **Plan, by a model.** The planner reads the question, the scope and the catalogue of agents
-   (`agents.yaml`) and returns up to 6 tasks, each one agent and one ask. Code validates the
-   plan, repairs once, else runs the standard plan in `agents.yaml`.
-3. **Specialists, at the same time.** Sales analyst (the model picks cuts and drill-downs from
-   a typed list; code compiles and runs the SQL), forecast check (a tool call, no model),
-   documents (promotions and data notes, cited), relationships (the knowledge graph).
+2. **Plan, by a model, on top of a minimum by code.** **Round 1's minimum** (`round1_minimum`
+   in `agents.yaml`): in every plan (the planner's, a repaired one or the standard plan) code
+   adds a sales task of its own that runs the standard splits, the first three standard cuts
+   the scope allows (channel, product category, sales territory group for a total; the next
+   ones when a cut cannot split the scope), with no model call; the plan marks it "added by
+   the playbook rule". It is one of the round's 6 tasks, so the planner reads the question,
+   the scope and the catalogue of agents (`agents.yaml`) and returns up to 5 more, each one
+   agent and one ask. Code validates the plan, repairs once, else runs the standard plan in
+   `agents.yaml`.
+3. **Specialists, at the same time.** Sales analyst (the model adds cuts to the standard
+   splits, told which ones code measures already, and picks drill-downs into the biggest
+   movers of all round-1 cuts, from a typed list; code compiles and runs the SQL; nothing is
+   measured twice; a slow or failed model call never loses the standard splits), forecast
+   check (a tool call, no model), documents (promotions and data notes, cited), relationships
+   (the knowledge graph).
 4. **Check, by code.** Every finding against its own rows: parts add up to the total, shares
    recomputed, a forecast verdict recomputed. A failed pick gets one retry with the problem
    quoted.
@@ -76,7 +85,7 @@ It does **not** answer, and says so with options instead:
 | File | Read by | What it holds |
 |---|---|---|
 | `SKILL.md` | people, the catalog | this page |
-| `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts, the standard follow-up, the round-2 minimum |
+| `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts, the round-1 minimum, the standard follow-up, the round-2 minimum |
 | `rules.yaml` | code only | the caps, the per-agent task limits, the forbidden cause words, the data-gap threshold |
 | `prompts/planner.md` | the planner model | how to split the question |
 | `prompts/follow_up.md` | the planner model | when to add a second round |

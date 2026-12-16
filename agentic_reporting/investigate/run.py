@@ -70,6 +70,12 @@ class Run:
     record: dict[str, Any] = field(default_factory=dict)
     measured: dict[Any, str] = field(default_factory=dict)   # what ran -> the task that ran it
     _measured_lock: Any = field(default_factory=threading.Lock, repr=False)
+    # round 1's minimum (planner.round1_minimum): its task, its cuts, its findings, and an event
+    # set when it ends, so the analyst's drill-downs choose among ALL round-1 cuts
+    minimum_task: str | None = None
+    minimum_cuts: list[str] = field(default_factory=list)
+    minimum_found: list[Found] = field(default_factory=list)
+    minimum_done: Any = field(default_factory=threading.Event, repr=False)
 
     @property
     def caps(self) -> Any:

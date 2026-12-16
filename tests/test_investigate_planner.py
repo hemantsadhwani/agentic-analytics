@@ -1,7 +1,8 @@
 """The planner (investigate/planner.py): a valid plan, a repaired plan, the standard plan when
-the model fails twice, the code's fixes (a sales task always, forecast and relationships only
-when they can run, per-agent limits), and round 2 (model, code rule, the document search code
-adds)."""
+the model fails twice, the code's fixes (round 1's minimum first in every plan: the standard
+splits in a sales task of code's own; a model sales task always; forecast and relationships
+only when they can run; per-agent limits), and round 2 (model, code rule, the document search
+code adds)."""
 
 from __future__ import annotations
 
@@ -27,16 +28,21 @@ from agentic_reporting.investigate.wire import WireFinding
 
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
 STORE = "store.sqlite"      # any path: availability only checks that a store is configured
+MINIMUM = ("added the standard splits (channel, product_category, sales_territory_group) by the "
+           "playbook rule")
 
 
 def test_a_valid_plan_is_used_as_written() -> None:
     p = RoleFake(Plan=[plan(*STANDARD_TASKS)])
     run = make_run(JUNE, p, forecasts=STORE, docs=documents(None))
     tasks, source, notes = planner.plan(run)
-    assert source == "planner" and notes == []
+    assert source == "planner" and notes == [MINIMUM]       # round 1's minimum, nothing else
     assert [(t.id, t.agent, t.status) for t in tasks] == [
-        ("t1", "sales", "queued"), ("t2", "forecast", "queued"), ("t3", "documents", "queued")]
-    assert tasks[0].ask == "Which channels account for the change?"
+        ("t1", "sales", "queued"), ("t2", "sales", "queued"), ("t3", "forecast", "queued"),
+        ("t4", "documents", "queued")]
+    assert tasks[0].cuts == ["channel", "product_category", "sales_territory_group"]
+    assert tasks[0].added_by.startswith("added by the playbook rule")
+    assert tasks[1].ask == "Which channels account for the change?" and not tasks[1].added_by
     msg = p.calls("Plan")[0]["messages"][0]["content"]
     assert "period A (earlier): May 2013" in msg and "metric: Total units sold" in msg
 
@@ -46,7 +52,7 @@ def test_a_plan_with_a_number_is_repaired_once_with_the_problem_quoted() -> None
     p = RoleFake(Plan=[bad, plan(*STANDARD_TASKS)])
     run = make_run(JUNE, p, forecasts=STORE, docs=documents(None))
     tasks, source, _ = planner.plan(run)
-    assert source == "planner" and len(tasks) == 3
+    assert source == "planner" and len(tasks) == 4         # the minimum + the plan's three
     repair = p.calls("Plan")[1]["messages"][0]["content"]
     assert "REPAIR" in repair and "5,311" in repair
     assert run.record["planner"]["source"] == "repaired"
@@ -58,7 +64,8 @@ def test_two_failures_give_the_standard_plan() -> None:
     run = make_run(DEC, p, forecasts=STORE, docs=documents(None))
     tasks, source, notes = planner.plan(run)
     assert source == "standard" and notes[0].startswith("standard plan")
-    assert [t.agent for t in tasks] == ["sales", "forecast", "documents"]
+    assert [t.agent for t in tasks] == ["sales", "sales", "forecast", "documents"]
+    assert tasks[0].id == run.minimum_task and tasks[0].cuts       # the rule, in every source
 
 
 def test_a_model_error_gives_the_standard_plan() -> None:
@@ -73,7 +80,9 @@ def test_code_adds_a_sales_task_and_drops_what_cannot_run() -> None:
     run = make_run(Q1, p, forecasts=STORE, docs=documents(None))       # reseller: no forecast series
     tasks, source, notes = planner.plan(run)
     by = {t.agent: t for t in tasks}
-    assert tasks[0].agent == "sales" and "added a sales task" in notes[0]
+    # reseller sales: no channel cut, so the minimum takes the next standard cuts allowed
+    assert tasks[0].cuts == ["product_category", "sales_territory_group", "product_subcategory"]
+    assert tasks[1].agent == "sales" and "added a sales task" in notes[1]
     assert by["forecast"].status == "skipped" and "both channels" in by["forecast"].note
     assert by["relationships"].status == "skipped" and "no knowledge graph" in by[
         "relationships"].note
@@ -85,7 +94,8 @@ def test_per_agent_limits_and_the_task_cap() -> None:
                             ("sales", "By place?"), ("documents", "Recorded?"),
                             ("documents", "Anything else recorded?"))])
     tasks, _, notes = planner.plan(make_run(DEC, p, docs=documents(None)))
-    assert [t.agent for t in tasks] == ["sales", "sales", "documents"]
+    # the minimum is code's, not one of the planner's two sales tasks
+    assert [t.agent for t in tasks] == ["sales", "sales", "sales", "documents"]
     assert sum("at most" in n for n in notes) == 2
 
 
@@ -93,7 +103,9 @@ def test_the_task_cap_from_the_environment(monkeypatch) -> None:
     monkeypatch.setenv("INVESTIGATE_MAX_TASKS", "2")
     p = RoleFake(Plan=[plan(*STANDARD_TASKS)])
     tasks, _, _ = planner.plan(make_run(JUNE, p, forecasts=STORE, docs=documents(None)))
-    assert [t.status for t in tasks] == ["queued", "queued", "skipped"]
+    # two tasks a round: the minimum and one more (the plan's three were one too many: the
+    # repair had no script, so the standard plan ran, cut to fit)
+    assert [t.status for t in tasks] == ["queued", "queued", "skipped", "skipped"]
 
 
 # --- round 2 ---------------------------------------------------------------------------------

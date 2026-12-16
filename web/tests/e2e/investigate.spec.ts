@@ -34,14 +34,14 @@ test.describe("Investigate page (public, API mocked)", () => {
     await expect(page.getByLabel("Your question")).toHaveValue(Q);
 
     await expect(board).toHaveAttribute("data-phase", "done");
-    await expect(board.locator("[data-task-card]")).toHaveCount(4);
-    await expect(board.locator("[data-task-card='t4']")).toHaveAttribute("data-state", "done");
+    await expect(board.locator("[data-task-card]")).toHaveCount(5);
+    await expect(board.locator("[data-task-card='t5']")).toHaveAttribute("data-state", "done");
     await expect(board.getByRole("region", { name: "Round 2 · after reading the findings" })).toBeVisible();
     await expect(board.locator("[data-agent-column='relationships']")).toHaveAttribute("data-state", "unused");
-    await expect(board.getByText("3 tasks · planner · 1 follow-up")).toBeVisible();
-    await expect(board.getByText("9 of 14")).toBeVisible();
+    await expect(board.getByText("4 tasks · planner · 1 follow-up")).toBeVisible();
+    await expect(board.getByText("12 of 14")).toBeVisible();
     for (const n of ["Gate", "Measure", "Planner", "Checker", "Writer", "Run record"]) await expect(board.locator(`[data-node='${n}']`)).toHaveAttribute("data-state", "done");
-    await expect(board.locator("[data-bar]")).toHaveCount(4);
+    await expect(board.locator("[data-bar]")).toHaveCount(5);
 
     const answer = page.getByRole("article", { name: Q });
     await expect(answer.getByText("Answered", { exact: true })).toBeVisible();
@@ -72,10 +72,10 @@ test.describe("Investigate page (public, API mocked)", () => {
     await page.goto("/investigate?q=" + encodeURIComponent(Q));
     const board = page.getByRole("region", { name: "The run board" });
     await expect(board.getByRole("note")).toHaveText("Stopped at a limit. The answer names what did not finish.");
-    await expect(board.locator("[data-task-card='t3']")).toHaveAttribute("data-state", "failed");
-    await expect(board.getByText("3 tasks · standard plan")).toBeVisible();
+    await expect(board.locator("[data-task-card='t4']")).toHaveAttribute("data-state", "failed");
+    await expect(board.getByText("4 tasks · standard plan")).toBeVisible();
     const answer = page.getByRole("article", { name: Q });
-    await expect(answer.getByText(/Not finished, so not in the answer: Documents \(t3\)/)).toBeVisible();
+    await expect(answer.getByText(/Not finished, so not in the answer: Documents \(t4\)/)).toBeVisible();
     await expect(answer.getByText("Code wrote this answer from the rows; the model's wording did not pass the check.")).toBeVisible();
   });
 
@@ -91,7 +91,7 @@ test.describe("Investigate page (public, API mocked)", () => {
     await page.goto("/investigate?q=" + encodeURIComponent(Q));
     const board = page.getByRole("region", { name: "The run board" });
     await expect(board).toHaveAttribute("data-phase", "done");
-    await expect(board.locator("[data-meter='Model calls']")).toContainText("9");
+    await expect(board.locator("[data-meter='Model calls']")).toContainText("12");
     await expect(board.getByRole("meter")).toHaveCount(0);
   });
 
@@ -105,7 +105,7 @@ test.describe("Investigate page (public, API mocked)", () => {
       expect(await overflow()).toBeLessThanOrEqual(0);
       await page.getByRole("button", { name: new RegExp("^" + Q.replace(/\?/g, "\\?")) }).click();
       await expect(page.getByRole("region", { name: "The run board" })).toHaveAttribute("data-phase", "done");
-      await expect(page.locator("[data-bar]")).toHaveCount(4);
+      await expect(page.locator("[data-bar]")).toHaveCount(5);
       expect(await overflow()).toBeLessThanOrEqual(0);
     });
   }
@@ -132,7 +132,7 @@ test.describe("Investigate on the Ask page (API mocked)", () => {
     await page.goto("/?q=" + encodeURIComponent(Q));
     const answer = page.getByRole("article", { name: Q });
     await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
-    await expect(answer.locator("[data-task]")).toHaveCount(4);
+    await expect(answer.locator("[data-task]")).toHaveCount(5);
   });
 });
 

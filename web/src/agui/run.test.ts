@@ -234,23 +234,25 @@ describe("investigations (sub-agents, tagged steps, working snapshots)", () => {
     expect(final.status).toBe("done");
     expect(final.error).toBeNull();
     expect(final.state).toEqual(investigationAnswer);
-    // four agents, three of them running at once
+    // five agents (the standard splits first), four of them running at once
     expect(final.agents.map((a) => [a.id, a.name, a.label, a.status])).toEqual([
       ["r-1:t1", "sales", "Sales analyst", "done"],
-      ["r-1:t2", "forecast", "Forecast check", "done"],
-      ["r-1:t3", "documents", "Documents", "done"],
-      ["r-1:t4", "sales", "Sales analyst", "done"],
+      ["r-1:t2", "sales", "Sales analyst", "done"],
+      ["r-1:t3", "forecast", "Forecast check", "done"],
+      ["r-1:t4", "documents", "Documents", "done"],
+      ["r-1:t5", "sales", "Sales analyst", "done"],
     ]);
-    expect(seen.some((s) => s.agents.filter((a) => a.status === "running").length === 3)).toBe(true);
+    expect(seen.some((s) => s.agents.filter((a) => a.status === "running").length === 4)).toBe(true);
     // steps keep their agent; the run's own steps have none
     expect(final.steps.filter((s) => !s.agent).map((s) => s.name)).toEqual(["understand", "measure", "plan", "follow_up", "write_answer", "check"]);
-    expect(final.steps.filter((s) => s.agent === "r-1:t1").map((s) => s.name)).toEqual(["pick_cuts", "run_cut", "run_cut"]);
+    expect(final.steps.filter((s) => s.agent === "r-1:t1").map((s) => s.name)).toEqual(["run_cut", "run_cut", "run_cut"]);
+    expect(final.steps.filter((s) => s.agent === "r-1:t2").map((s) => s.name)).toEqual(["pick_cuts", "run_cut", "run_cut", "pick_drills", "run_cut"]);
     expect(final.steps.every((s) => s.status === "done")).toBe(true);
-    // a step closes by name AND agent: t2's call_tool finished while t1 and t3 still ran
-    const mid = seen.find((s) => s.agents.find((a) => a.id === "r-1:t2")?.status === "done")!;
+    // a step closes by name AND agent: t3's call_tool finished while t2 and t4 still ran
+    const mid = seen.find((s) => s.agents.find((a) => a.id === "r-1:t3")?.status === "done")!;
     expect(mid.steps.filter((s) => s.status === "running").map((s) => [s.agent, s.name])).toEqual([
-      ["r-1:t1", "pick_cuts"],
-      ["r-1:t3", "retrieve"],
+      ["r-1:t2", "pick_cuts"],
+      ["r-1:t4", "retrieve"],
     ]);
     // working snapshots came first, each replacing the last; the run stayed running through them
     const workingSeen = seen.filter((s) => s.state?.status === "working");
@@ -258,14 +260,14 @@ describe("investigations (sub-agents, tagged steps, working snapshots)", () => {
     expect(workingSeen.every((s) => s.status === "running")).toBe(true);
     expect(workingSeen.every((s) => s.state!.blocks.every((b) => b.type === "plan" || b.type === "finding"))).toBe(true);
     const counts = [...new Set(workingSeen.map((s) => s.state!.blocks.length))];
-    expect(counts).toEqual([1, 2, 3, 4, 5]); // the findings arrive one by one
+    expect(counts).toEqual([1, 2, 3, 4, 5, 6]); // the findings arrive one by one
   });
 
   it("a partial run: the failed agent is marked failed with its message; the answer is partial", async () => {
     const f = mockFetch({ "/api/agui": () => replay(partialEvents()) });
     const { final } = await collect(req(f, { input: makeRunInput(Q_DEC) }));
     expect(final.status).toBe("done");
-    expect(final.agents.find((a) => a.id === "r-1:t3")).toMatchObject({ status: "failed", message: "Documents did not finish." });
+    expect(final.agents.find((a) => a.id === "r-1:t4")).toMatchObject({ status: "failed", message: "Documents did not finish." });
     expect(final.state).toEqual(partialAnswer);
   });
 

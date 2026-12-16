@@ -68,11 +68,18 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
     assert a.text.index("Like for like") < a.text.index(head) < a.text.index(kept)
     w = WireInvestigation.model_validate(a.investigation)
     assert w.status == "done" and w.plan_source == "planner"
+    # round 1's minimum (the standard splits, code), then the planner's tasks; the scripted
+    # analyst picked channel and product category, both measured already: skipped as repeats
     assert [(t.agent, t.round, t.status) for t in w.tasks] == [
-        ("sales", 1, "done"), ("forecast", 1, "skipped"), ("documents", 1, "done"),
-        ("documents", 2, "done"), ("sales", 2, "done")]     # + the promotion-type split
+        ("sales", 1, "done"), ("sales", 1, "skipped"), ("forecast", 1, "skipped"),
+        ("documents", 1, "done"), ("documents", 2, "done"),
+        ("sales", 2, "done")]                                   # + the promotion-type split
+    assert w.tasks[0].steps == ["by channel", "by product category", "by sales territory group"]
+    assert w.tasks[0].note.startswith("added by the playbook rule (the standard splits")
+    assert w.tasks[1].note == "Already measured by another task."
     sales = [f for f in w.findings if f.agent == "sales"]
-    assert [f.checked for f in sales] == [True, True, True]      # channel, category, by promotion type
+    # channel, category, territory group (the minimum), by promotion type inside Reseller
+    assert [f.checked for f in sales] == [True, True, True, True]
     assert w.data_notes == [
         "December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing).",
         "November 2013 is missing its last day of reseller data (1 of 30 days); the comparison "
@@ -108,8 +115,9 @@ def test_q1_story_touring_bikes_and_the_touring_promotions(tmp_path) -> None:
 
 
 def test_the_fan_out_runs_tasks_at_the_same_time(monkeypatch) -> None:
-    """Three tasks wait for each other at a barrier: they pass only if all run at once."""
-    gate = threading.Barrier(3, timeout=10)
+    """Four tasks (round 1's minimum and the plan's three) wait for each other at a barrier:
+    they pass only if all run at once."""
+    gate = threading.Barrier(4, timeout=10)
     seen: dict[str, str] = {}
 
     def meet(run: Any, task: Any) -> Result:
@@ -121,8 +129,8 @@ def test_the_fan_out_runs_tasks_at_the_same_time(monkeypatch) -> None:
     p = dec_planner(Summary=[summary(GOOD_DEC)])
     a = ask(JUNE, investigator(p, docs=documents(None), forecasts="store.sqlite"))
     w = WireInvestigation.model_validate(a.investigation)
-    assert [t.status for t in w.tasks] == ["done", "done", "done"]
-    assert len(set(seen.values())) == 3
+    assert [t.status for t in w.tasks] == ["done", "done", "done", "done"]
+    assert len(set(seen.values())) == 4
 
 
 def test_one_failed_task_never_blocks_the_others(monkeypatch) -> None:
@@ -135,7 +143,10 @@ def test_one_failed_task_never_blocks_the_others(monkeypatch) -> None:
     w = WireInvestigation.model_validate(a.investigation)
     by = {t.agent: t for t in w.tasks if t.round == 1}
     assert by["forecast"].status == "failed" and "the store is gone" in by["forecast"].note
-    assert by["sales"].status == "done" and by["documents"].status == "done"
+    assert by["documents"].status == "done"
+    minimum, analyst = [t for t in w.tasks if t.round == 1 and t.agent == "sales"]
+    assert minimum.status == "done"                    # the standard splits, by code
+    assert (analyst.status, analyst.note) == ("skipped", "Already measured by another task.")
     assert w.status == "done"            # a failure is not a cap: the answer is complete
 
 
@@ -171,8 +182,11 @@ def test_the_call_cap_gives_a_partial_answer_written_by_code(monkeypatch) -> Non
     assert any("summary" in u for u in w.unfinished)
     assert a.text.startswith("Total units sold fell from 14,973 in May 2013 to 9,662 in June "
                              "2013 (-5,311, -35.5%).")
-    sales = next(t for t in w.tasks if t.agent == "sales")
-    assert sales.steps[0] == "standard cuts (the model's picks failed)"
+    minimum, analyst = [t for t in w.tasks if t.round == 1 and t.agent == "sales"]
+    # the cap stops the analyst's model; the standard splits ran anyway (code, no model call)
+    assert minimum.steps == ["by channel", "by product category", "by sales territory group"]
+    assert analyst.steps[0] == ("no added splits (the model's picks failed; the standard splits "
+                                "stand)")
 
 
 def test_a_summary_with_a_cause_word_is_repaired_then_replaced_by_code() -> None:
@@ -229,7 +243,8 @@ def test_progress_updates_follow_the_contract() -> None:
                        if k == "task_finished" and d["task_id"] == tid)
         assert first_start < last_end
     picks = [s for s in stages if s[1] == "pick_cuts"]
-    assert picks and all(t == "t1" for _, _, t in picks)         # tagged with their task
+    # tagged with their task: the analyst's (t2); round 1's minimum (t1) picks nothing
+    assert picks and all(t == "t2" for _, _, t in picks)
     assert ("started", "plan", None) in stages
 
 
@@ -328,9 +343,11 @@ def test_stages_are_honest_one_per_unit_of_work() -> None:
     assert not {n for n, _ in started} & {"write_sql", "run_sql", "run_sql_earlier"}
     assert [n for n, t in started if t is None] == [
         "understand", "measure", "plan", "follow_up", "write_answer", "check"]
-    assert [n for n, t in started if t == "t1"] == ["pick_cuts", "run_cut", "run_cut",
-                                                    "pick_drills"]
-    assert [n for n, t in started if t == "t3"] == ["write_answer", "check"]
+    # t1, round 1's minimum: three cuts, no model; t2, the analyst: its picks were measured
+    # already (skipped, no run_cut), then its drill-down pick; t4, documents
+    assert [n for n, t in started if t == "t1"] == ["run_cut", "run_cut", "run_cut"]
+    assert [n for n, t in started if t == "t2"] == ["pick_cuts", "pick_drills"]
+    assert [n for n, t in started if t == "t4"] == ["write_answer", "check"]
     assert sorted(n for e, n, _ in stages if e == "finished") == sorted(n for n, _ in started)
 
 
@@ -591,7 +608,7 @@ def test_a_cause_word_in_an_ask_is_repaired_once() -> None:
     repair = p.calls("Plan")[1]["messages"][0]["content"]
     assert "states a cause ('drove')" in repair
     w = WireInvestigation.model_validate(a.investigation)
-    assert w.plan_source == "planner" and w.tasks[0].ask == "Where does the fall sit?"
+    assert w.plan_source == "planner" and w.tasks[1].ask == "Where does the fall sit?"
 
 
 def test_a_cause_word_left_after_the_repair_takes_the_catalogue_ask_for_that_task_only() -> None:
@@ -601,7 +618,7 @@ def test_a_cause_word_left_after_the_repair_takes_the_catalogue_ask_for_that_tas
     a = ask(DEC, investigator(p, docs=documents(docs_p)))
     w = WireInvestigation.model_validate(a.investigation)
     assert w.plan_source == "planner"                          # not the whole standard plan
-    sales, docs = w.tasks[0], w.tasks[1]
+    sales, docs = w.tasks[1], w.tasks[2]                       # w.tasks[0]: the minimum
     assert sales.ask == "Which parts of the business account for the change?"
     assert sales.note.startswith("ask reworded by the playbook rule")
     assert docs.ask == "What promotions ran?" and "reworded" not in docs.note
