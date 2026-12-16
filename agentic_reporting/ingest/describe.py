@@ -65,7 +65,13 @@ from agentic_reporting.ingest.model import (
     Usage,
     sha256,
 )
-from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, enlarge, page_text, render_page
+from agentic_reporting.ingest.pdfpages import (
+    PAGE_RENDER_SCALE,
+    enlarge,
+    for_model,
+    page_text,
+    render_page,
+)
 from agentic_reporting.providers import pricing
 from agentic_reporting.providers.base import ProviderUnavailable, extract_json
 
@@ -151,11 +157,12 @@ class BedrockVision:
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> VisionReply:
         t0 = time.perf_counter()
+        data, fmt = for_model(image_png)          # the cache key stays the PNG's own hash
         try:
             resp = self.client.converse(
                 modelId=self.model, system=[{"text": system}],
                 messages=[{"role": "user", "content": [
-                    {"image": {"format": "png", "source": {"bytes": image_png}}},
+                    {"image": {"format": fmt, "source": {"bytes": data}}},
                     {"text": prompt}]}],
                 inferenceConfig={"maxTokens": max_tokens, "temperature": 0})
         except Exception as e:                    # botocore is optional at import time
@@ -611,12 +618,25 @@ def cached_read(vision: Vision, page_png: bytes, page: int, cache: Cache) -> tup
     return read, False
 
 
+def vendor(model: str) -> str:
+    """``apac.amazon.nova-lite-v1:0`` -> ``amazon``; ``google.gemma-3-12b-it`` -> ``google``."""
+    parts = model.split(".")
+    return parts[1] if len(parts) > 2 and parts[0] in REGION_PREFIXES else parts[0]
+
+
+REGION_PREFIXES = {"us", "eu", "apac", "jp", "au", "in", "ca", "global", "us-gov"}
+
+
 def _check_second(vision: Vision, second: Vision | None) -> None:
-    if second is not None and second.model == vision.model:
-        # Same model, same picture: the second read would come straight from the first read's
-        # cache entry and the page would confirm itself.
-        raise ValueError("the second reader must be another model; leave it out to read a "
-                         "larger rendering with the same model")
+    """A second reader must be independent of the first. Measured 16 Dec 2026
+    (``eval/results/vision_bench.json``, ``addendum_pairs``): two Gemma models confirmed a date
+    that both misread the same way; no pair from two vendors confirmed a wrong row. So the
+    second reader is another vendor's model, or (offline, and as a last resort) left out."""
+    if second is None:
+        return
+    if second.model == vision.model or vendor(second.model) == vendor(vision.model):
+        raise ValueError(f"the second reader ({second.model}) must come from another vendor than "
+                         f"the first ({vision.model}): one family repeats its own misreads")
 
 
 def _second_setup(vision: Vision, second: Vision | None, pdf: bytes,

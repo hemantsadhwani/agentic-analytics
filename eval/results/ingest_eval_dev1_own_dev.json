@@ -1,0 +1,3588 @@
+{
+ "arms": [
+  {
+   "arm": "baseline",
+   "by_split": {
+    "dev": {
+     "answers": {
+      "figures": {
+       "correct": 3,
+       "grounded": 3,
+       "n": 4,
+       "refused": 0,
+       "wrong": 1
+      },
+      "must_refuse": {
+       "correct": 0,
+       "grounded": 0,
+       "n": 4,
+       "refused": 4,
+       "wrong": 0
+      },
+      "scanned": {
+       "correct": 4,
+       "grounded": 2,
+       "n": 4,
+       "refused": 0,
+       "wrong": 0
+      },
+      "tables": {
+       "correct": 6,
+       "grounded": 6,
+       "n": 6,
+       "refused": 0,
+       "wrong": 0
+      }
+     },
+     "gold_quarantined": 0,
+     "leaks": [],
+     "median_extra_ms": 0,
+     "median_retrieve_ms": 74,
+     "ndcg@5": 0.72,
+     "ndcg@5_by_slice": {
+      "figures": 0.8577,
+      "scanned": 0.2545,
+      "tables": 0.9385
+     },
+     "retrieval": {
+      "by_slice": {
+       "figures": {
+        "mrr@10": 0.8125,
+        "n": 4,
+        "ndcg@10": 0.8577,
+        "no_relevant": 0,
+        "recall@1": 0.75,
+        "recall@10": 1.0,
+        "recall@3": 0.75,
+        "recall@5": 1.0
+       },
+       "must_refuse": {
+        "mrr@10": null,
+        "n": 0,
+        "ndcg@10": null,
+        "no_relevant": 4,
+        "recall@1": null,
+        "recall@10": null,
+        "recall@3": null,
+        "recall@5": null
+       },
+       "scanned": {
+        "mrr@10": 0.175,
+        "n": 4,
+        "ndcg@10": 0.2544,
+        "no_relevant": 0,
+        "recall@1": 0.0,
+        "recall@10": 0.5,
+        "recall@3": 0.25,
+        "recall@5": 0.5
+       },
+       "tables": {
+        "mrr@10": 0.9167,
+        "n": 6,
+        "ndcg@10": 0.9385,
+        "no_relevant": 0,
+        "recall@1": 0.8333,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       }
+      },
+      "no_relevant": 4,
+      "overall": {
+       "mrr@10": 0.675,
+       "n": 14,
+       "ndcg@10": 0.72,
+       "no_relevant": 4,
+       "recall@1": 0.5714,
+       "recall@10": 0.8571,
+       "recall@3": 0.7143,
+       "recall@5": 0.8571
+      }
+     }
+    }
+   },
+   "rows": [
+    {
+     "answer": "Mountain-200 Black, 38 has a list price of 2,294.99.",
+     "answer_cost_usd": 0.000188,
+     "answer_mode": "model",
+     "cited": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:price-list:p1:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t01",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p5:tb0",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 80,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "The HL Crankset product number is CS-9183. It is black in colour and has a list price of 404.99 and a dealer price of 242.99.",
+     "answer_cost_usd": 8.4e-05,
+     "answer_mode": "model",
+     "cited": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:price-list:p4:tb3:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t03",
+     "leak": [],
+     "ndcg@5": 0.6309,
+     "notes": [],
+     "ranked": [
+      "product:hl-crankset",
+      "doc:price-list:p4:tb3:1",
+      "product:ll-crankset",
+      "doc:price-list:p4:tb3:3",
+      "product:ml-crankset",
+      "doc:price-list:p4:tb3:2",
+      "doc:price-list:p5:tb4:1",
+      "doc:product-catalogue:p5:fig4",
+      "doc:price-list:p6:tb4",
+      "product:hl-fork"
+     ],
+     "retrieve_ms": 73,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "Patch Kit/8 Patches has a dealer price of 1.37. The product number is PK-7098. It has a list price of 2.29.",
+     "answer_cost_usd": 0.0001,
+     "answer_mode": "model",
+     "cited": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:price-list:p9:tb9:8": 2.0
+     },
+     "gold": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t05",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p9:tb9:8",
+      "product:patch-kit",
+      "doc:product-catalogue:p9:fig1",
+      "doc:product-catalogue:p9:tb2",
+      "doc:price-list:p8:tb3",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p5:tb2:6",
+      "product:mountain-pump",
+      "doc:price-list:p9:tb5",
+      "doc:product-catalogue:p7:fig14"
+     ],
+     "retrieve_ms": 110,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "HL Road Frame - Black, 44 has a list price of 1,431.50.",
+     "answer_cost_usd": 0.0003,
+     "answer_mode": "model",
+     "cited": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:price-list:p5:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t07",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p6:tb0",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p6:tb4",
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb2:2",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 75,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "The Road-550-W comes in sizes 38, 40, 42, 44, and 48. These sizes are listed in the product catalogue. The catalogue also notes that there are 5 variants.",
+     "answer_cost_usd": 0.000139,
+     "answer_mode": "model",
+     "cited": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p2:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t09",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p2:tb5",
+      "doc:price-list:p2:tb0:2",
+      "product:road-550-w",
+      "doc:product-catalogue:p2:tb2",
+      "doc:product-catalogue:p2:fig1",
+      "doc:product-catalogue:p2:fig4",
+      "doc:price-list:p2:tb0:1",
+      "doc:product-catalogue:p2:tb8",
+      "doc:price-list:p6:tb0",
+      "doc:product-catalogue:p1:tb15"
+     ],
+     "retrieve_ms": 74,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "Touring-3000. The catalogue lists 10 variants of the Touring-3000. The sizes are 44, 50, 54, 58, and 62, and the colours are Blue and Yellow.",
+     "answer_cost_usd": 0.00017,
+     "answer_mode": "model",
+     "cited": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p3:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "t11",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:tb5",
+      "doc:product-catalogue:p3:fig4",
+      "doc:product-catalogue:p3:tb2",
+      "doc:price-list:p2:tb2:3",
+      "product:touring-3000",
+      "doc:product-catalogue:p2:tb12",
+      "promotion:touring-3000-promotion",
+      "doc:product-catalogue:p9:tb5",
+      "doc:product-catalogue:p6:tb8",
+      "doc:product-catalogue:p7:tb3"
+     ],
+     "retrieve_ms": 74,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "Road Bikes has the highest list price. The highest list price for Road Bikes is 2,443.35 USD.",
+     "answer_cost_usd": 0.000145,
+     "answer_mode": "model",
+     "cited": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "f01",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8",
+      "product:road-650",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p2:tb0:2",
+      "doc:price-list:p2:tb0:1"
+     ],
+     "retrieve_ms": 76,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "Mountain Bikes have a highest list price of 2,319.99 USD. This is shown in a bar chart comparing the highest list price by bike subcategory.",
+     "answer_cost_usd": 0.000215,
+     "answer_mode": "model",
+     "cited": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "f03",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p1:tb4:3",
+      "product:mountain-100",
+      "doc:price-list:p8:tb10",
+      "product:mountain-200",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8"
+     ],
+     "retrieve_ms": 78,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "The Long-Sleeve Logo Jersey is Multi in colour. The sizes available are S, M, L, and XL. The product line is Standard.",
+     "answer_cost_usd": 0.000112,
+     "answer_mode": "model",
+     "cited": [
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p7:fig7": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p7:fig7"
+     ],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "f05",
+     "leak": [],
+     "ndcg@5": 0.4307,
+     "notes": [],
+     "ranked": [
+      "product:long-sleeve-logo-jersey",
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8",
+      "doc:product-catalogue:p7:fig7",
+      "product:short-sleeve-classic-jersey",
+      "doc:product-catalogue:p7:tb11",
+      "doc:price-list:p7:tb7:2",
+      "doc:product-catalogue:p7:fig10",
+      "doc:product-catalogue:p3:fig9",
+      "product:water-bottle"
+     ],
+     "retrieve_ms": 82,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev",
+     "verdict": "wrong"
+    },
+    {
+     "answer": "The Touring-2000 has a blue frame. The bike has black tires and silver rims. It is displayed on a white background.",
+     "answer_cost_usd": 9.2e-05,
+     "answer_mode": "model",
+     "cited": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:product-catalogue:p3:fig1": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "f07",
+     "leak": [],
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p3:tb2",
+      "doc:product-catalogue:p7:fig2",
+      "doc:product-catalogue:p2:fig11",
+      "product:touring-2000",
+      "doc:price-list:p2:tb2:2",
+      "doc:product-catalogue:p3:fig4",
+      "product:hl-touring-frame",
+      "product:touring-3000",
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "retrieve_ms": 73,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "From \"Adventure Works Reseller Promotions, page 1, Adventure Works Reseller Promotions > Seasonal and clearance offers, table Seasonal and clearance offers\": Table: Seasonal and clearance offers.\nPromotion: Mountain-100 Clearance Sale; Discount: 35%; Valid from: 2011-11-12; Valid to: 2011-12-28; Min. quantity: 0.\nPromotion: Sport Helmet Discount-2002; Discount: 10%; Valid from: 2011-12-29; Valid to: 2012-01-28; Min. quantity: 0.\nPromotion: Road-650 Overstock; Discount: 30%; Valid from: 2011-12-29; Valid to: 2012-02-28; Min. quantity: 0.\nPromotion: Mountain Tire Sale; Discount: 50%; Valid from: 2012-12-12; Valid to: 2013-02-26; Min. quantity: 0.\nPromotion: Sport Helmet Discount-2003; Discount: 15%; Valid from: 2012-12-28; Valid to: 2013-01-27; Min. quantity: 0.\nPromotion: LL Road Frame Sale; Discount: 35%; Valid from: 2012-12-28; Valid to: 2013-02-11; Min. quantity: 0.\nPromotion: Touring-3000 Promotion; Discount: 15%; Valid from: 2012-12-28; Valid to: 2013-03-29; Min. quantity: 0.\nPromotion: Touring-1000 Promotion; Discount: 20%; Valid from: 2012-12-28; Valid to: 2013-03-29; Min. quantity: 0.\nPromotion: Half-Price Pedal Sale; Discount: 50%; Valid from: 2013-02-11; Valid to: 2013-03-14; Min. quantity: 0.\nPromotion: Mountain-500 Silver Clearance Sale; Discount: 40%; Valid from: 2013-10-29; Valid to: 2013-12-28; Min. quantity: 0.",
+     "answer_cost_usd": 0.000314,
+     "answer_mode": "quote",
+     "cited": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "s01",
+     "leak": [],
+     "ndcg@5": 0.3869,
+     "notes": [],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:mountain-100-clearance-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:half-price-pedal-sale",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:touring-3000-promotion",
+      "promotion:sport-helmet-discount-2003",
+      "promotion:touring-1000-promotion"
+     ],
+     "retrieve_ms": 74,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "From \"Adventure Works Reseller Promotions, page 1, Adventure Works Reseller Promotions > Volume discounts, table Volume discounts\": Table: Volume discounts.\nOrder quantity: 11 to 14; Discount: 2%; Valid from: 2010-12-29; Valid to: 2013-12-28.\nOrder quantity: 15 to 24; Discount: 5%; Valid from: 2010-12-29; Valid to: 2013-12-28.\nOrder quantity: 25 to 40; Discount: 10%; Valid from: 2010-12-29; Valid to: 2013-12-28.\nOrder quantity: 41 to 60; Discount: 15%; Valid from: 2010-12-29; Valid to: 2013-12-28.\nOrder quantity: 61 or more; Discount: 20%; Valid from: 2010-12-29; Valid to: 2013-12-28.",
+     "answer_cost_usd": 0.000258,
+     "answer_mode": "quote",
+     "cited": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb3": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "gold_quarantined": [],
+     "grounded": true,
+     "id": "s03",
+     "leak": [],
+     "ndcg@5": 0.6309,
+     "notes": [],
+     "ranked": [
+      "promotion:volume-discount-25-to-40",
+      "doc:promotion-flyer-scan:p1:tb3",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-11-to-14",
+      "promotion:volume-discount-over-60",
+      "promotion:mountain-500-silver-clearance-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:touring-3000-promotion",
+      "promotion:no-discount"
+     ],
+     "retrieve_ms": 67,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "The Half-Price Pedal Sale gives a 50% discount. The discount is for customers.",
+     "answer_cost_usd": 0.00019,
+     "answer_mode": "model",
+     "cited": [
+      "promotion:half-price-pedal-sale"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "s05",
+     "leak": [],
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:half-price-pedal-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:price-list:p5:tb2:7",
+      "promotion:mountain-100-clearance-sale",
+      "doc:price-list:p5:tb2:2",
+      "doc:price-list:p5:tb2:4",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p5:tb2:3",
+      "promotion:sport-helmet-discount-2002",
+      "doc:price-list:p5:tb2:1"
+     ],
+     "retrieve_ms": 69,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "Road-650 Overstock gives a 30% discount. This promotion is an Excess Inventory and is for Resellers.",
+     "answer_cost_usd": 0.000186,
+     "answer_mode": "model",
+     "cited": [
+      "promotion:road-650-overstock"
+     ],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": true,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "s07",
+     "leak": [],
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:road-650-overstock",
+      "promotion:volume-discount-over-60",
+      "promotion:ll-road-frame-sale",
+      "promotion:volume-discount-15-to-24",
+      "doc:promotion-flyer-scan:p1:t1",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-25-to-40",
+      "promotion:volume-discount-11-to-14",
+      "promotion:mountain-tire-sale",
+      "promotion:touring-3000-promotion"
+     ],
+     "retrieve_ms": 67,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev",
+     "verdict": "correct"
+    },
+    {
+     "answer": "I could not find this in the documents.",
+     "answer_cost_usd": 0.000174,
+     "answer_mode": "none",
+     "cited": [],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": false,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "r01",
+     "leak": [],
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p1:tb4:2",
+      "product:mountain-100",
+      "product:mountain-500",
+      "doc:price-list:p7:tb0",
+      "promotion:mountain-100-clearance-sale"
+     ],
+     "retrieve_ms": 72,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev",
+     "verdict": "refused"
+    },
+    {
+     "answer": "I could not find this in the documents.",
+     "answer_cost_usd": 7.9e-05,
+     "answer_mode": "none",
+     "cited": [],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": false,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "r03",
+     "leak": [],
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "product:road-550-w",
+      "doc:price-list:p8:tb10",
+      "doc:product-catalogue:p1:fig14",
+      "product:mountain-300",
+      "data_note:adventureworks:reseller-orders-are-booked-on-one-or-two-days-a-month",
+      "doc:price-list:p9:tb1",
+      "product:all-purpose-bike-stand",
+      "doc:product-catalogue:p1:fig7",
+      "product:hitch-rack-4-bike"
+     ],
+     "retrieve_ms": 84,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev",
+     "verdict": "refused"
+    },
+    {
+     "answer": "I could not find this in the documents.",
+     "answer_cost_usd": 0.000124,
+     "answer_mode": "none",
+     "cited": [],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": false,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "r05",
+     "leak": [],
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "product:hl-road-frame",
+      "product:ml-road-frame",
+      "product:ml-road-frame-w",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb7:1",
+      "product:ll-road-frame",
+      "doc:price-list:p6:tb4",
+      "doc:price-list:p5:tb4:2",
+      "product:hl-mountain-frame"
+     ],
+     "retrieve_ms": 68,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev",
+     "verdict": "refused"
+    },
+    {
+     "answer": "I could not find this in the documents.",
+     "answer_cost_usd": 0.000127,
+     "answer_mode": "none",
+     "cited": [],
+     "extra_cost_usd": 0.0,
+     "extra_ms": 0,
+     "found": false,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "grounded": false,
+     "id": "r07",
+     "leak": [],
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:t1",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p9:tb3",
+      "promotion:half-price-pedal-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb1",
+      "product:touring-2000",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 71,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev",
+     "verdict": "refused"
+    }
+   ]
+  },
+  {
+   "arm": "rewrite",
+   "by_split": {
+    "dev": {
+     "gold_quarantined": 0,
+     "median_extra_ms": 263,
+     "median_retrieve_ms": 500,
+     "ndcg@5": 0.6936,
+     "ndcg@5_by_slice": {
+      "figures": 0.7654,
+      "scanned": 0.2545,
+      "tables": 0.9385
+     },
+     "retrieval": {
+      "by_slice": {
+       "figures": {
+        "mrr@10": 0.6875,
+        "n": 4,
+        "ndcg@10": 0.7654,
+        "no_relevant": 0,
+        "recall@1": 0.5,
+        "recall@10": 1.0,
+        "recall@3": 0.75,
+        "recall@5": 1.0
+       },
+       "must_refuse": {
+        "mrr@10": null,
+        "n": 0,
+        "ndcg@10": null,
+        "no_relevant": 4,
+        "recall@1": null,
+        "recall@10": null,
+        "recall@3": null,
+        "recall@5": null
+       },
+       "scanned": {
+        "mrr@10": 0.175,
+        "n": 4,
+        "ndcg@10": 0.2544,
+        "no_relevant": 0,
+        "recall@1": 0.0,
+        "recall@10": 0.5,
+        "recall@3": 0.25,
+        "recall@5": 0.5
+       },
+       "tables": {
+        "mrr@10": 0.9167,
+        "n": 6,
+        "ndcg@10": 0.9385,
+        "no_relevant": 0,
+        "recall@1": 0.8333,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       }
+      },
+      "no_relevant": 4,
+      "overall": {
+       "mrr@10": 0.6393,
+       "n": 14,
+       "ndcg@10": 0.6936,
+       "no_relevant": 4,
+       "recall@1": 0.5,
+       "recall@10": 0.8571,
+       "recall@3": 0.7143,
+       "recall@5": 0.8571
+      }
+     }
+    }
+   },
+   "rows": [
+    {
+     "extra_cost_usd": 2.647e-05,
+     "extra_ms": 351,
+     "gains": {
+      "doc:price-list:p1:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p5:tb0",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 619,
+     "rewrites": [
+      "price list Mountain-200 Black 38",
+      "Mountain-200 Black 38 price"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.23e-05,
+     "extra_ms": 219,
+     "gains": {
+      "doc:price-list:p4:tb3:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t03",
+     "ndcg@5": 0.6309,
+     "notes": [],
+     "ranked": [
+      "product:hl-crankset",
+      "doc:price-list:p4:tb3:1",
+      "product:ll-crankset",
+      "product:ml-crankset",
+      "doc:price-list:p4:tb3:3",
+      "doc:price-list:p4:tb3:2",
+      "doc:product-catalogue:p5:fig4",
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p6:tb4",
+      "product:hl-fork"
+     ],
+     "retrieve_ms": 457,
+     "rewrites": [
+      "HL Crankset product code",
+      "Find HL Crankset part number"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.535e-05,
+     "extra_ms": 277,
+     "gains": {
+      "doc:price-list:p9:tb9:8": 2.0
+     },
+     "gold": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "gold_quarantined": [],
+     "id": "t05",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p9:tb9:8",
+      "product:patch-kit",
+      "doc:product-catalogue:p9:fig1",
+      "doc:product-catalogue:p9:tb2",
+      "doc:price-list:p8:tb3",
+      "doc:price-list:p8:tb8",
+      "product:mountain-pump",
+      "doc:product-catalogue:p7:fig14",
+      "doc:price-list:p9:tb5",
+      "doc:price-list:p5:tb2:6"
+     ],
+     "retrieve_ms": 507,
+     "rewrites": [
+      "Price List: Patch Kit/8 Patches",
+      "Dealer Price: Patch Kit with 8 Patches"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.5e-05,
+     "extra_ms": 375,
+     "gains": {
+      "doc:price-list:p5:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p6:tb0",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p6:tb4",
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb2:2",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 608,
+     "rewrites": [
+      "price list HL Road Frame Black 44",
+      "HL Road Frame Black 44 price"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.556e-05,
+     "extra_ms": 320,
+     "gains": {
+      "doc:product-catalogue:p2:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t09",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p2:tb5",
+      "doc:price-list:p2:tb0:2",
+      "product:road-550-w",
+      "doc:product-catalogue:p2:tb2",
+      "doc:product-catalogue:p2:fig1",
+      "doc:price-list:p2:tb0:1",
+      "doc:product-catalogue:p2:fig4",
+      "doc:price-list:p6:tb0",
+      "product:road-350-w",
+      "doc:product-catalogue:p1:tb11"
+     ],
+     "retrieve_ms": 584,
+     "rewrites": [
+      "Road-550-W sizes catalogue",
+      "Road-550-W available sizes"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.557e-05,
+     "extra_ms": 281,
+     "gains": {
+      "doc:product-catalogue:p3:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t11",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:tb5",
+      "doc:product-catalogue:p3:fig4",
+      "doc:price-list:p2:tb2:3",
+      "product:touring-3000",
+      "promotion:touring-3000-promotion",
+      "doc:product-catalogue:p3:tb2",
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p2:fig11",
+      "doc:product-catalogue:p2:tb12",
+      "doc:product-catalogue:p9:tb5"
+     ],
+     "retrieve_ms": 505,
+     "rewrites": [
+      "Touring-3000 catalogue listing",
+      "Touring-3000 variants in catalogue"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.387e-05,
+     "extra_ms": 236,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p1:tb4:1",
+      "product:road-650",
+      "doc:price-list:p2:tb2:2",
+      "doc:price-list:p2:tb0:2"
+     ],
+     "retrieve_ms": 469,
+     "rewrites": [
+      "highest list price by bike subcategory",
+      "price list: bike subcategory comparison"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.296e-05,
+     "extra_ms": 225,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p1:tb4:2",
+      "product:mountain-100",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p8:tb10",
+      "product:mountain-200",
+      "product:mountain-400-w",
+      "product:mountain-300",
+      "product:mountain-500"
+     ],
+     "retrieve_ms": 446,
+     "rewrites": [
+      "highest list price Mountain Bikes",
+      "price list Mountain Bikes maximum price"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.409e-05,
+     "extra_ms": 299,
+     "gains": {
+      "doc:product-catalogue:p7:fig7": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p7:fig7"
+     ],
+     "gold_quarantined": [],
+     "id": "f05",
+     "ndcg@5": 0.4307,
+     "notes": [],
+     "ranked": [
+      "product:long-sleeve-logo-jersey",
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8",
+      "doc:product-catalogue:p7:fig7",
+      "product:short-sleeve-classic-jersey",
+      "doc:product-catalogue:p7:tb11",
+      "doc:product-catalogue:p7:fig10",
+      "doc:price-list:p7:tb7:2",
+      "product:water-bottle",
+      "product:ll-road-handlebars"
+     ],
+     "retrieve_ms": 542,
+     "rewrites": [
+      "Long-Sleeve Logo Jersey colour",
+      "Long-Sleeve Logo Jersey details"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.545e-05,
+     "extra_ms": 269,
+     "gains": {
+      "doc:product-catalogue:p3:fig1": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "gold_quarantined": [],
+     "id": "f07",
+     "ndcg@5": 0.6309,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:tb2",
+      "doc:product-catalogue:p3:fig1",
+      "doc:price-list:p2:tb2:2",
+      "product:touring-2000",
+      "doc:product-catalogue:p7:tb3",
+      "doc:product-catalogue:p7:fig2",
+      "doc:product-catalogue:p3:tb5",
+      "doc:product-catalogue:p2:tb12",
+      "product:hl-touring-frame",
+      "product:ll-touring-frame"
+     ],
+     "retrieve_ms": 501,
+     "rewrites": [
+      "Touring-2000 frame colour",
+      "Touring-2000 specifications colour"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.342e-05,
+     "extra_ms": 230,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s01",
+     "ndcg@5": 0.3869,
+     "notes": [],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:mountain-100-clearance-sale",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:touring-3000-promotion",
+      "promotion:touring-1000-promotion",
+      "promotion:half-price-pedal-sale",
+      "promotion:sport-helmet-discount-2003"
+     ],
+     "retrieve_ms": 471,
+     "rewrites": [
+      "Mountain Tire Sale promotion flyer discount",
+      "Promotion flyer details Mountain Tire Sale discount"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.77e-05,
+     "extra_ms": 303,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb3": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "gold_quarantined": [],
+     "id": "s03",
+     "ndcg@5": 0.6309,
+     "notes": [],
+     "ranked": [
+      "promotion:volume-discount-25-to-40",
+      "doc:promotion-flyer-scan:p1:tb3",
+      "promotion:volume-discount-over-60",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-11-to-14",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:no-discount",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:sport-helmet-discount-2003"
+     ],
+     "retrieve_ms": 523,
+     "rewrites": [
+      "promotion flyer volume discount 25-40 quantity",
+      "price list discount tiers 25 to 40 units"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.399e-05,
+     "extra_ms": 257,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s05",
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:half-price-pedal-sale",
+      "doc:price-list:p5:tb2:7",
+      "doc:price-list:p5:tb2:2",
+      "doc:price-list:p5:tb2:4",
+      "doc:price-list:p5:tb2:3",
+      "doc:price-list:p5:tb2:1",
+      "doc:price-list:p5:tb2:6",
+      "doc:price-list:p5:tb2:5",
+      "promotion:ll-road-frame-sale",
+      "promotion:mountain-tire-sale"
+     ],
+     "retrieve_ms": 485,
+     "rewrites": [
+      "Half-Price Pedal promotion details",
+      "Flyer discount for Half-Price Pedal Sale"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.568e-05,
+     "extra_ms": 283,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s07",
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:road-650-overstock",
+      "promotion:ll-road-frame-sale",
+      "promotion:mountain-tire-sale",
+      "product:road-650",
+      "promotion:touring-3000-promotion",
+      "promotion:touring-1000-promotion",
+      "promotion:volume-discount-over-60",
+      "doc:promotion-flyer-scan:p1:t1",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-41-to-60"
+     ],
+     "retrieve_ms": 499,
+     "rewrites": [
+      "Road-650 Overstock promotion discount",
+      "Road-650 Overstock promotion flyer pricing"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.354e-05,
+     "extra_ms": 241,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r01",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "product:mountain-200",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p1:tb4:3",
+      "product:mountain-100",
+      "product:mountain-500",
+      "doc:price-list:p7:tb0",
+      "promotion:mountain-100-clearance-sale"
+     ],
+     "retrieve_ms": 510,
+     "rewrites": [
+      "Mountain-200 warranty details",
+      "Mountain-200 guarantee period"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.039e-05,
+     "extra_ms": 200,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r03",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p9:tb1",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p1:tb4:1",
+      "product:all-purpose-bike-stand",
+      "doc:price-list:p2:tb2:2",
+      "product:road-550-w"
+     ],
+     "retrieve_ms": 420,
+     "rewrites": [
+      "bike promotion flyer",
+      "bike price list today"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.196e-05,
+     "extra_ms": 240,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r05",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "product:hl-road-frame",
+      "product:ml-road-frame",
+      "product:ml-road-frame-w",
+      "doc:price-list:p4:tb7:1",
+      "product:hl-touring-frame",
+      "product:ll-road-frame",
+      "doc:price-list:p6:tb4",
+      "doc:price-list:p5:tb4:2",
+      "product:hl-mountain-frame"
+     ],
+     "retrieve_ms": 487,
+     "rewrites": [
+      "delivery time HL Road Frame",
+      "HL Road Frame shipping information"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 2.196e-05,
+     "extra_ms": 223,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r07",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:half-price-pedal-sale",
+      "product:touring-2000",
+      "doc:price-list:p1:t1",
+      "product:hl-touring-frame",
+      "doc:promotion-flyer-scan:p1:t1",
+      "doc:price-list:p4:tb1",
+      "doc:price-list:p7:tb0",
+      "doc:product-catalogue:p1:t1",
+      "doc:price-list:p3:tb7:1"
+     ],
+     "retrieve_ms": 474,
+     "rewrites": [
+      "Adventure Works customer service contact details",
+      "Customer service phone number"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    }
+   ]
+  },
+  {
+   "arm": "rerank",
+   "by_split": {
+    "dev": {
+     "gold_quarantined": 0,
+     "median_extra_ms": 238,
+     "median_retrieve_ms": 319,
+     "ndcg@5": 0.8848,
+     "ndcg@5_by_slice": {
+      "figures": 1.0,
+      "scanned": 0.5967,
+      "tables": 1.0
+     },
+     "retrieval": {
+      "by_slice": {
+       "figures": {
+        "mrr@10": 1.0,
+        "n": 4,
+        "ndcg@10": 1.0,
+        "no_relevant": 0,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       },
+       "must_refuse": {
+        "mrr@10": null,
+        "n": 0,
+        "ndcg@10": null,
+        "no_relevant": 4,
+        "recall@1": null,
+        "recall@10": null,
+        "recall@3": null,
+        "recall@5": null
+       },
+       "scanned": {
+        "mrr@10": 0.55,
+        "n": 4,
+        "ndcg@10": 0.5967,
+        "no_relevant": 0,
+        "recall@1": 0.5,
+        "recall@10": 0.75,
+        "recall@3": 0.5,
+        "recall@5": 0.75
+       },
+       "tables": {
+        "mrr@10": 1.0,
+        "n": 6,
+        "ndcg@10": 1.0,
+        "no_relevant": 0,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       }
+      },
+      "no_relevant": 4,
+      "overall": {
+       "mrr@10": 0.8714,
+       "n": 14,
+       "ndcg@10": 0.8848,
+       "no_relevant": 4,
+       "recall@1": 0.8571,
+       "recall@10": 0.9286,
+       "recall@3": 0.8571,
+       "recall@5": 0.9286
+      }
+     }
+    }
+   },
+   "rows": [
+    {
+     "extra_cost_usd": 0.00035394,
+     "extra_ms": 247,
+     "gains": {
+      "doc:price-list:p1:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p5:tb0",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 363,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00020269,
+     "extra_ms": 204,
+     "gains": {
+      "doc:price-list:p4:tb3:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p4:tb3:1",
+      "product:hl-crankset",
+      "product:ll-crankset",
+      "doc:price-list:p4:tb3:3",
+      "product:ml-crankset",
+      "doc:price-list:p4:tb3:2",
+      "doc:price-list:p5:tb4:1",
+      "doc:product-catalogue:p5:fig4",
+      "doc:price-list:p6:tb4",
+      "product:hl-fork"
+     ],
+     "retrieve_ms": 273,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00020621,
+     "extra_ms": 202,
+     "gains": {
+      "doc:price-list:p9:tb9:8": 2.0
+     },
+     "gold": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "gold_quarantined": [],
+     "id": "t05",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p9:tb9:8",
+      "product:patch-kit",
+      "doc:product-catalogue:p9:fig1",
+      "doc:product-catalogue:p9:tb2",
+      "doc:price-list:p8:tb3",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p5:tb2:6",
+      "product:mountain-pump",
+      "doc:price-list:p9:tb5",
+      "doc:product-catalogue:p7:fig14"
+     ],
+     "retrieve_ms": 271,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00034261,
+     "extra_ms": 237,
+     "gains": {
+      "doc:price-list:p5:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p6:tb0",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p6:tb4",
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb2:2",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 319,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00029248,
+     "extra_ms": 247,
+     "gains": {
+      "doc:product-catalogue:p2:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t09",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p2:tb5",
+      "doc:price-list:p2:tb0:2",
+      "product:road-550-w",
+      "doc:product-catalogue:p2:tb2",
+      "doc:product-catalogue:p2:fig1",
+      "doc:product-catalogue:p2:fig4",
+      "doc:price-list:p2:tb0:1",
+      "doc:product-catalogue:p2:tb8",
+      "doc:price-list:p6:tb0",
+      "doc:product-catalogue:p1:tb15"
+     ],
+     "retrieve_ms": 321,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00026495,
+     "extra_ms": 295,
+     "gains": {
+      "doc:product-catalogue:p3:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t11",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:tb5",
+      "doc:price-list:p2:tb2:3",
+      "doc:product-catalogue:p7:tb3",
+      "doc:product-catalogue:p1:t1",
+      "doc:product-catalogue:p3:fig4",
+      "doc:product-catalogue:p3:tb2",
+      "product:touring-3000",
+      "doc:product-catalogue:p2:tb12",
+      "promotion:touring-3000-promotion",
+      "doc:product-catalogue:p9:tb5"
+     ],
+     "retrieve_ms": 380,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00035229,
+     "extra_ms": 395,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p2:tb0:1",
+      "doc:price-list:p2:tb2:1",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p8:tb8",
+      "product:road-650",
+      "doc:price-list:p1:tb4:1"
+     ],
+     "retrieve_ms": 472,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00028524,
+     "extra_ms": 295,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p2:tb0:3",
+      "doc:product-catalogue:p9:t7",
+      "product:mountain-100",
+      "doc:price-list:p8:tb10",
+      "product:mountain-200"
+     ],
+     "retrieve_ms": 370,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00018867,
+     "extra_ms": 227,
+     "gains": {
+      "doc:product-catalogue:p7:fig7": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p7:fig7"
+     ],
+     "gold_quarantined": [],
+     "id": "f05",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p7:fig7",
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8",
+      "product:long-sleeve-logo-jersey",
+      "product:short-sleeve-classic-jersey",
+      "doc:product-catalogue:p7:tb11",
+      "doc:price-list:p7:tb7:2",
+      "doc:product-catalogue:p7:fig10",
+      "doc:product-catalogue:p3:fig9",
+      "product:water-bottle"
+     ],
+     "retrieve_ms": 300,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00024466,
+     "extra_ms": 251,
+     "gains": {
+      "doc:product-catalogue:p3:fig1": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "gold_quarantined": [],
+     "id": "f07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p3:tb2",
+      "doc:price-list:p2:tb2:2",
+      "doc:product-catalogue:p7:fig2",
+      "doc:product-catalogue:p2:fig11",
+      "product:touring-2000",
+      "doc:product-catalogue:p3:fig4",
+      "product:hl-touring-frame",
+      "product:touring-3000",
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "retrieve_ms": 340,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00019785,
+     "extra_ms": 237,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s01",
+     "ndcg@5": 0.3869,
+     "notes": [],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:mountain-100-clearance-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:half-price-pedal-sale",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:touring-3000-promotion",
+      "promotion:sport-helmet-discount-2003",
+      "promotion:touring-1000-promotion"
+     ],
+     "retrieve_ms": 319,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00019422,
+     "extra_ms": 241,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb3": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "gold_quarantined": [],
+     "id": "s03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:promotion-flyer-scan:p1:tb3",
+      "promotion:volume-discount-25-to-40",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-11-to-14",
+      "promotion:volume-discount-over-60",
+      "promotion:mountain-500-silver-clearance-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:touring-3000-promotion",
+      "promotion:no-discount"
+     ],
+     "retrieve_ms": 332,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00019844,
+     "extra_ms": 207,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s05",
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:half-price-pedal-sale",
+      "doc:price-list:p7:tb5",
+      "promotion:ll-road-frame-sale",
+      "doc:price-list:p5:tb2:7",
+      "promotion:mountain-100-clearance-sale",
+      "doc:price-list:p5:tb2:2",
+      "doc:price-list:p5:tb2:4",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p5:tb2:3",
+      "promotion:sport-helmet-discount-2002"
+     ],
+     "retrieve_ms": 290,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00019096,
+     "extra_ms": 218,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:road-650-overstock",
+      "promotion:volume-discount-over-60",
+      "promotion:ll-road-frame-sale",
+      "promotion:volume-discount-15-to-24",
+      "doc:promotion-flyer-scan:p1:t1",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-25-to-40",
+      "promotion:volume-discount-11-to-14",
+      "promotion:mountain-tire-sale"
+     ],
+     "retrieve_ms": 299,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00021445,
+     "extra_ms": 239,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r01",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: no valid passage number in the reply"
+     ],
+     "ranked": [
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p1:tb4:2",
+      "product:mountain-100",
+      "product:mountain-500",
+      "doc:price-list:p7:tb0",
+      "promotion:mountain-100-clearance-sale"
+     ],
+     "retrieve_ms": 316,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0002359,
+     "extra_ms": 210,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r03",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: no valid passage number in the reply"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "product:road-550-w",
+      "doc:price-list:p8:tb10",
+      "doc:product-catalogue:p1:fig14",
+      "product:mountain-300",
+      "data_note:adventureworks:reseller-orders-are-booked-on-one-or-two-days-a-month",
+      "doc:price-list:p9:tb1",
+      "product:all-purpose-bike-stand",
+      "doc:product-catalogue:p1:fig7",
+      "product:hitch-rack-4-bike"
+     ],
+     "retrieve_ms": 288,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00023997,
+     "extra_ms": 260,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r05",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p6:tb0",
+      "product:ml-road-frame",
+      "product:ml-road-frame-w",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb7:1",
+      "product:ll-road-frame",
+      "doc:price-list:p6:tb4"
+     ],
+     "retrieve_ms": 329,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00031147,
+     "extra_ms": 213,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r07",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: no valid passage number in the reply"
+     ],
+     "ranked": [
+      "doc:price-list:p1:t1",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p9:tb3",
+      "promotion:half-price-pedal-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb1",
+      "product:touring-2000",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 291,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    }
+   ]
+  },
+  {
+   "arm": "both",
+   "by_split": {
+    "dev": {
+     "gold_quarantined": 0,
+     "median_extra_ms": 468,
+     "median_retrieve_ms": 704,
+     "ndcg@5": 0.8848,
+     "ndcg@5_by_slice": {
+      "figures": 1.0,
+      "scanned": 0.5967,
+      "tables": 1.0
+     },
+     "retrieval": {
+      "by_slice": {
+       "figures": {
+        "mrr@10": 1.0,
+        "n": 4,
+        "ndcg@10": 1.0,
+        "no_relevant": 0,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       },
+       "must_refuse": {
+        "mrr@10": null,
+        "n": 0,
+        "ndcg@10": null,
+        "no_relevant": 4,
+        "recall@1": null,
+        "recall@10": null,
+        "recall@3": null,
+        "recall@5": null
+       },
+       "scanned": {
+        "mrr@10": 0.55,
+        "n": 4,
+        "ndcg@10": 0.5967,
+        "no_relevant": 0,
+        "recall@1": 0.5,
+        "recall@10": 0.75,
+        "recall@3": 0.5,
+        "recall@5": 0.75
+       },
+       "tables": {
+        "mrr@10": 1.0,
+        "n": 6,
+        "ndcg@10": 1.0,
+        "no_relevant": 0,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       }
+      },
+      "no_relevant": 4,
+      "overall": {
+       "mrr@10": 0.8714,
+       "n": 14,
+       "ndcg@10": 0.8848,
+       "no_relevant": 4,
+       "recall@1": 0.8571,
+       "recall@10": 0.9286,
+       "recall@3": 0.8571,
+       "recall@5": 0.9286
+      }
+     }
+    }
+   },
+   "rows": [
+    {
+     "extra_cost_usd": 0.00038284,
+     "extra_ms": 609,
+     "gains": {
+      "doc:price-list:p1:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p1:tb4:3",
+      "product:mountain-200",
+      "doc:price-list:p5:tb0",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 831,
+     "rewrites": [
+      "price list Mountain-200 Black 38",
+      "Mountain-200 Black 38 list price"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00020508,
+     "extra_ms": 435,
+     "gains": {
+      "doc:price-list:p4:tb3:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p4:tb3:1",
+      "product:hl-crankset",
+      "product:ll-crankset",
+      "product:ml-crankset",
+      "doc:price-list:p4:tb3:3",
+      "doc:price-list:p4:tb3:2",
+      "doc:product-catalogue:p5:fig4",
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p6:tb4",
+      "product:hl-fork"
+     ],
+     "retrieve_ms": 720,
+     "rewrites": [
+      "HL Crankset product code",
+      "Find HL Crankset part number"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00024212,
+     "extra_ms": 467,
+     "gains": {
+      "doc:price-list:p9:tb9:8": 2.0
+     },
+     "gold": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "gold_quarantined": [],
+     "id": "t05",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p9:tb9:8",
+      "product:patch-kit",
+      "doc:product-catalogue:p9:fig1",
+      "doc:product-catalogue:p9:tb2",
+      "doc:price-list:p8:tb3",
+      "doc:price-list:p8:tb8",
+      "product:mountain-pump",
+      "doc:product-catalogue:p7:fig14",
+      "doc:price-list:p9:tb5",
+      "doc:price-list:p5:tb2:6"
+     ],
+     "retrieve_ms": 704,
+     "rewrites": [
+      "Price List: Patch Kit/8 Patches",
+      "Dealer Price: Patch Kit with 8 Patches"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00036398,
+     "extra_ms": 565,
+     "gains": {
+      "doc:price-list:p5:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p6:tb0",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p6:tb4",
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb2:2",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 798,
+     "rewrites": [
+      "price list HL Road Frame Black 44",
+      "HL Road Frame Black 44 price"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00031034,
+     "extra_ms": 495,
+     "gains": {
+      "doc:product-catalogue:p2:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t09",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p2:tb5",
+      "doc:price-list:p2:tb0:2",
+      "product:road-550-w",
+      "doc:product-catalogue:p2:tb2",
+      "doc:product-catalogue:p2:fig1",
+      "doc:price-list:p2:tb0:1",
+      "doc:product-catalogue:p2:fig4",
+      "doc:price-list:p6:tb0",
+      "product:road-350-w",
+      "doc:product-catalogue:p1:tb11"
+     ],
+     "retrieve_ms": 726,
+     "rewrites": [
+      "Road-550-W sizes catalogue",
+      "Road-550-W available sizes"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00029595,
+     "extra_ms": 585,
+     "gains": {
+      "doc:product-catalogue:p3:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t11",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:tb5",
+      "doc:product-catalogue:p7:tb3",
+      "doc:product-catalogue:p3:fig4",
+      "doc:price-list:p2:tb2:3",
+      "product:touring-3000",
+      "promotion:touring-3000-promotion",
+      "doc:product-catalogue:p3:tb2",
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p2:fig11",
+      "doc:product-catalogue:p2:tb12"
+     ],
+     "retrieve_ms": 838,
+     "rewrites": [
+      "Touring-3000 catalogue listing",
+      "Touring-3000 variants in catalogue"
+     ],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00037857,
+     "extra_ms": 636,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f01",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p2:tb2:2",
+      "doc:price-list:p2:tb0:2",
+      "doc:price-list:p2:tb0:1",
+      "doc:price-list:p2:tb2:1",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p2:tb0:3"
+     ],
+     "retrieve_ms": 873,
+     "rewrites": [
+      "highest list price by bike subcategory",
+      "price list: bike subcategory comparison"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00027825,
+     "extra_ms": 451,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p1:tb4:2",
+      "product:mountain-100",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p8:tb10",
+      "product:mountain-200",
+      "product:mountain-400-w",
+      "product:mountain-300"
+     ],
+     "retrieve_ms": 697,
+     "rewrites": [
+      "highest list price Mountain Bikes",
+      "Mountain Bike price list overview"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00019593,
+     "extra_ms": 496,
+     "gains": {
+      "doc:product-catalogue:p7:fig7": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p7:fig7"
+     ],
+     "gold_quarantined": [],
+     "id": "f05",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p7:fig7",
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8",
+      "product:long-sleeve-logo-jersey",
+      "product:short-sleeve-classic-jersey",
+      "doc:product-catalogue:p7:tb11",
+      "doc:product-catalogue:p7:fig10",
+      "doc:price-list:p7:tb7:2",
+      "product:water-bottle",
+      "product:ll-road-handlebars"
+     ],
+     "retrieve_ms": 735,
+     "rewrites": [
+      "Long-Sleeve Logo Jersey colour",
+      "Long-Sleeve Logo Jersey details"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00030796,
+     "extra_ms": 667,
+     "gains": {
+      "doc:product-catalogue:p3:fig1": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "gold_quarantined": [],
+     "id": "f07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p3:tb2",
+      "doc:price-list:p2:tb2:2",
+      "doc:product-catalogue:p3:fig4",
+      "doc:price-list:p2:tb2:3",
+      "doc:price-list:p2:tb2:1",
+      "product:touring-2000",
+      "doc:product-catalogue:p7:tb3",
+      "doc:product-catalogue:p7:fig2",
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "retrieve_ms": 898,
+     "rewrites": [
+      "Touring-2000 frame colour",
+      "Touring-2000 specifications colour"
+     ],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00022325,
+     "extra_ms": 411,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s01",
+     "ndcg@5": 0.3869,
+     "notes": [],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:mountain-100-clearance-sale",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:touring-3000-promotion",
+      "promotion:touring-1000-promotion",
+      "promotion:half-price-pedal-sale",
+      "promotion:sport-helmet-discount-2003"
+     ],
+     "retrieve_ms": 663,
+     "rewrites": [
+      "Mountain Tire Sale promotion flyer discount",
+      "Promotion flyer details Mountain Tire Sale discount"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.000228,
+     "extra_ms": 469,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb3": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "gold_quarantined": [],
+     "id": "s03",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:promotion-flyer-scan:p1:tb3",
+      "promotion:volume-discount-25-to-40",
+      "promotion:volume-discount-over-60",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-11-to-14",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:no-discount",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:sport-helmet-discount-2003"
+     ],
+     "retrieve_ms": 705,
+     "rewrites": [
+      "promotion flyer volume discount 25-40 quantity",
+      "price list discount tiers 25 to 40 units"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00022221,
+     "extra_ms": 451,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s05",
+     "ndcg@5": 0.0,
+     "notes": [],
+     "ranked": [
+      "promotion:half-price-pedal-sale",
+      "doc:price-list:p7:tb5",
+      "doc:price-list:p5:tb2:7",
+      "doc:price-list:p5:tb2:2",
+      "doc:price-list:p5:tb2:4",
+      "doc:price-list:p5:tb2:3",
+      "doc:price-list:p5:tb2:1",
+      "doc:price-list:p5:tb2:6",
+      "doc:price-list:p5:tb2:5",
+      "promotion:ll-road-frame-sale"
+     ],
+     "retrieve_ms": 688,
+     "rewrites": [
+      "Half-Price Pedal promotion details",
+      "Flyer discount for Half-Price Pedal Sale"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00023578,
+     "extra_ms": 464,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s07",
+     "ndcg@5": 1.0,
+     "notes": [],
+     "ranked": [
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:road-650-overstock",
+      "promotion:ll-road-frame-sale",
+      "promotion:mountain-tire-sale",
+      "product:road-650",
+      "promotion:touring-3000-promotion",
+      "promotion:touring-1000-promotion",
+      "promotion:volume-discount-over-60",
+      "doc:promotion-flyer-scan:p1:t1",
+      "promotion:volume-discount-15-to-24"
+     ],
+     "retrieve_ms": 703,
+     "rewrites": [
+      "Road-650 Overstock promotion discount",
+      "Road-650 Overstock promotion flyer pricing"
+     ],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0002403,
+     "extra_ms": 448,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r01",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: no valid passage number in the reply"
+     ],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "product:mountain-200",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p1:tb4:3",
+      "product:mountain-100",
+      "product:mountain-500",
+      "doc:price-list:p7:tb0",
+      "promotion:mountain-100-clearance-sale"
+     ],
+     "retrieve_ms": 701,
+     "rewrites": [
+      "Mountain-200 warranty details",
+      "Mountain-200 guarantee period"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00029501,
+     "extra_ms": 409,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r03",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: no valid passage number in the reply"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p9:tb1",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p1:tb4:1",
+      "product:all-purpose-bike-stand",
+      "doc:price-list:p2:tb2:2",
+      "product:road-550-w"
+     ],
+     "retrieve_ms": 646,
+     "rewrites": [
+      "bike promotion flyer",
+      "bike price list today"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0002656,
+     "extra_ms": 472,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r05",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "product:mountain-200",
+      "product:mountain-100",
+      "product:ml-road-frame",
+      "product:ml-road-frame-w",
+      "doc:price-list:p4:tb7:1",
+      "product:hl-touring-frame",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 695,
+     "rewrites": [
+      "delivery time HL Road Frame",
+      "HL Road Frame shipping information"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.00030666,
+     "extra_ms": 461,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r07",
+     "ndcg@5": null,
+     "notes": [],
+     "ranked": [
+      "doc:price-list:p1:t1",
+      "doc:promotion-flyer-scan:p1:t1",
+      "doc:product-catalogue:p1:t1",
+      "promotion:mountain-tire-sale",
+      "promotion:half-price-pedal-sale",
+      "product:touring-2000",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb1",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p3:tb7:1"
+     ],
+     "retrieve_ms": 676,
+     "rewrites": [
+      "Adventure Works customer service contact details",
+      "Customer service phone number"
+     ],
+     "slice": "must_refuse",
+     "split": "dev"
+    }
+   ]
+  },
+  {
+   "arm": "tokyo",
+   "by_split": {
+    "dev": {
+     "gold_quarantined": 0,
+     "median_extra_ms": 197,
+     "median_retrieve_ms": 268,
+     "ndcg@5": 0.72,
+     "ndcg@5_by_slice": {
+      "figures": 0.8577,
+      "scanned": 0.2545,
+      "tables": 0.9385
+     },
+     "retrieval": {
+      "by_slice": {
+       "figures": {
+        "mrr@10": 0.8125,
+        "n": 4,
+        "ndcg@10": 0.8577,
+        "no_relevant": 0,
+        "recall@1": 0.75,
+        "recall@10": 1.0,
+        "recall@3": 0.75,
+        "recall@5": 1.0
+       },
+       "must_refuse": {
+        "mrr@10": null,
+        "n": 0,
+        "ndcg@10": null,
+        "no_relevant": 4,
+        "recall@1": null,
+        "recall@10": null,
+        "recall@3": null,
+        "recall@5": null
+       },
+       "scanned": {
+        "mrr@10": 0.175,
+        "n": 4,
+        "ndcg@10": 0.2544,
+        "no_relevant": 0,
+        "recall@1": 0.0,
+        "recall@10": 0.5,
+        "recall@3": 0.25,
+        "recall@5": 0.5
+       },
+       "tables": {
+        "mrr@10": 0.9167,
+        "n": 6,
+        "ndcg@10": 0.9385,
+        "no_relevant": 0,
+        "recall@1": 0.8333,
+        "recall@10": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0
+       }
+      },
+      "no_relevant": 4,
+      "overall": {
+       "mrr@10": 0.675,
+       "n": 14,
+       "ndcg@10": 0.72,
+       "no_relevant": 4,
+       "recall@1": 0.5714,
+       "recall@10": 0.8571,
+       "recall@3": 0.7143,
+       "recall@5": 0.8571
+      }
+     }
+    }
+   },
+   "rows": [
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 646,
+     "gains": {
+      "doc:price-list:p1:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p1:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t01",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p5:tb0",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 721,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 204,
+     "gains": {
+      "doc:price-list:p4:tb3:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p4:tb3:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t03",
+     "ndcg@5": 0.6309,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "product:hl-crankset",
+      "doc:price-list:p4:tb3:1",
+      "product:ll-crankset",
+      "doc:price-list:p4:tb3:3",
+      "product:ml-crankset",
+      "doc:price-list:p4:tb3:2",
+      "doc:price-list:p5:tb4:1",
+      "doc:product-catalogue:p5:fig4",
+      "doc:price-list:p6:tb4",
+      "product:hl-fork"
+     ],
+     "retrieve_ms": 275,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 213,
+     "gains": {
+      "doc:price-list:p9:tb9:8": 2.0
+     },
+     "gold": [
+      "doc:price-list:p9:tb9:8"
+     ],
+     "gold_quarantined": [],
+     "id": "t05",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:price-list:p9:tb9:8",
+      "product:patch-kit",
+      "doc:product-catalogue:p9:fig1",
+      "doc:product-catalogue:p9:tb2",
+      "doc:price-list:p8:tb3",
+      "doc:price-list:p8:tb8",
+      "doc:price-list:p5:tb2:6",
+      "product:mountain-pump",
+      "doc:price-list:p9:tb5",
+      "doc:product-catalogue:p7:fig14"
+     ],
+     "retrieve_ms": 288,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 211,
+     "gains": {
+      "doc:price-list:p5:tb4:1": 2.0
+     },
+     "gold": [
+      "doc:price-list:p5:tb4:1"
+     ],
+     "gold_quarantined": [],
+     "id": "t07",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "doc:price-list:p5:tb4:2",
+      "doc:price-list:p4:tb7:1",
+      "doc:price-list:p4:tb7:2",
+      "doc:price-list:p6:tb0",
+      "doc:price-list:p7:tb0",
+      "doc:price-list:p6:tb4",
+      "product:hl-road-frame",
+      "doc:price-list:p5:tb2:2",
+      "product:ll-road-frame"
+     ],
+     "retrieve_ms": 285,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 245,
+     "gains": {
+      "doc:product-catalogue:p2:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p2:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t09",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p2:tb5",
+      "doc:price-list:p2:tb0:2",
+      "product:road-550-w",
+      "doc:product-catalogue:p2:tb2",
+      "doc:product-catalogue:p2:fig1",
+      "doc:product-catalogue:p2:fig4",
+      "doc:price-list:p2:tb0:1",
+      "doc:product-catalogue:p2:tb8",
+      "doc:price-list:p6:tb0",
+      "doc:product-catalogue:p1:tb15"
+     ],
+     "retrieve_ms": 316,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 209,
+     "gains": {
+      "doc:product-catalogue:p3:tb5": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "t11",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p3:tb5",
+      "doc:product-catalogue:p3:fig4",
+      "doc:product-catalogue:p3:tb2",
+      "doc:price-list:p2:tb2:3",
+      "product:touring-3000",
+      "doc:product-catalogue:p2:tb12",
+      "promotion:touring-3000-promotion",
+      "doc:product-catalogue:p9:tb5",
+      "doc:product-catalogue:p6:tb8",
+      "doc:product-catalogue:p7:tb3"
+     ],
+     "retrieve_ms": 282,
+     "rewrites": [],
+     "slice": "tables",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 168,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f01",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p8:tb10",
+      "doc:price-list:p2:tb0:3",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8",
+      "product:road-650",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p2:tb0:2",
+      "doc:price-list:p2:tb0:1"
+     ],
+     "retrieve_ms": 242,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 197,
+     "gains": {
+      "doc:product-catalogue:p9:fig8": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p9:fig8"
+     ],
+     "gold_quarantined": [],
+     "id": "f03",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "doc:product-catalogue:p9:t7",
+      "doc:price-list:p1:tb4:1",
+      "doc:price-list:p1:tb4:2",
+      "doc:price-list:p1:tb4:3",
+      "product:mountain-100",
+      "doc:price-list:p8:tb10",
+      "product:mountain-200",
+      "doc:price-list:p1:tb6",
+      "doc:price-list:p8:tb8"
+     ],
+     "retrieve_ms": 269,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 222,
+     "gains": {
+      "doc:product-catalogue:p7:fig7": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p7:fig7"
+     ],
+     "gold_quarantined": [],
+     "id": "f05",
+     "ndcg@5": 0.4307,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "product:long-sleeve-logo-jersey",
+      "doc:price-list:p7:tb7:1",
+      "doc:product-catalogue:p7:tb8",
+      "doc:product-catalogue:p7:fig7",
+      "product:short-sleeve-classic-jersey",
+      "doc:product-catalogue:p7:tb11",
+      "doc:price-list:p7:tb7:2",
+      "doc:product-catalogue:p7:fig10",
+      "doc:product-catalogue:p3:fig9",
+      "product:water-bottle"
+     ],
+     "retrieve_ms": 295,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 172,
+     "gains": {
+      "doc:product-catalogue:p3:fig1": 2.0
+     },
+     "gold": [
+      "doc:product-catalogue:p3:fig1"
+     ],
+     "gold_quarantined": [],
+     "id": "f07",
+     "ndcg@5": 1.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p3:fig1",
+      "doc:product-catalogue:p3:tb2",
+      "doc:product-catalogue:p7:fig2",
+      "doc:product-catalogue:p2:fig11",
+      "product:touring-2000",
+      "doc:price-list:p2:tb2:2",
+      "doc:product-catalogue:p3:fig4",
+      "product:hl-touring-frame",
+      "product:touring-3000",
+      "doc:product-catalogue:p3:tb5"
+     ],
+     "retrieve_ms": 246,
+     "rewrites": [],
+     "slice": "figures",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 167,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s01",
+     "ndcg@5": 0.3869,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "promotion:mountain-tire-sale",
+      "promotion:mountain-500-silver-clearance-sale",
+      "promotion:mountain-100-clearance-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:half-price-pedal-sale",
+      "promotion:sport-helmet-discount-2002",
+      "promotion:touring-3000-promotion",
+      "promotion:sport-helmet-discount-2003",
+      "promotion:touring-1000-promotion"
+     ],
+     "retrieve_ms": 238,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 148,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb3": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb3"
+     ],
+     "gold_quarantined": [],
+     "id": "s03",
+     "ndcg@5": 0.6309,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "promotion:volume-discount-25-to-40",
+      "doc:promotion-flyer-scan:p1:tb3",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-15-to-24",
+      "promotion:volume-discount-11-to-14",
+      "promotion:volume-discount-over-60",
+      "promotion:mountain-500-silver-clearance-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "promotion:touring-3000-promotion",
+      "promotion:no-discount"
+     ],
+     "retrieve_ms": 219,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 197,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s05",
+     "ndcg@5": 0.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "promotion:half-price-pedal-sale",
+      "promotion:ll-road-frame-sale",
+      "doc:price-list:p5:tb2:7",
+      "promotion:mountain-100-clearance-sale",
+      "doc:price-list:p5:tb2:2",
+      "doc:price-list:p5:tb2:4",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p5:tb2:3",
+      "promotion:sport-helmet-discount-2002",
+      "doc:price-list:p5:tb2:1"
+     ],
+     "retrieve_ms": 267,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 191,
+     "gains": {
+      "doc:promotion-flyer-scan:p1:tb5": 2.0
+     },
+     "gold": [
+      "doc:promotion-flyer-scan:p1:tb5"
+     ],
+     "gold_quarantined": [],
+     "id": "s07",
+     "ndcg@5": 0.0,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "promotion:road-650-overstock",
+      "promotion:volume-discount-over-60",
+      "promotion:ll-road-frame-sale",
+      "promotion:volume-discount-15-to-24",
+      "doc:promotion-flyer-scan:p1:t1",
+      "promotion:volume-discount-41-to-60",
+      "promotion:volume-discount-25-to-40",
+      "promotion:volume-discount-11-to-14",
+      "promotion:mountain-tire-sale",
+      "promotion:touring-3000-promotion"
+     ],
+     "retrieve_ms": 263,
+     "rewrites": [],
+     "slice": "scanned",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 196,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r01",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "product:mountain-200",
+      "doc:price-list:p1:tb4:1",
+      "doc:product-catalogue:p1:tb8",
+      "doc:product-catalogue:p1:fig7",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p1:tb4:2",
+      "product:mountain-100",
+      "product:mountain-500",
+      "doc:price-list:p7:tb0",
+      "promotion:mountain-100-clearance-sale"
+     ],
+     "retrieve_ms": 267,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 198,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r03",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:product-catalogue:p9:fig8",
+      "product:road-550-w",
+      "doc:price-list:p8:tb10",
+      "doc:product-catalogue:p1:fig14",
+      "product:mountain-300",
+      "data_note:adventureworks:reseller-orders-are-booked-on-one-or-two-days-a-month",
+      "doc:price-list:p9:tb1",
+      "product:all-purpose-bike-stand",
+      "doc:product-catalogue:p1:fig7",
+      "product:hitch-rack-4-bike"
+     ],
+     "retrieve_ms": 269,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 192,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r05",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:price-list:p5:tb4:1",
+      "product:hl-road-frame",
+      "product:ml-road-frame",
+      "product:ml-road-frame-w",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb7:1",
+      "product:ll-road-frame",
+      "doc:price-list:p6:tb4",
+      "doc:price-list:p5:tb4:2",
+      "product:hl-mountain-frame"
+     ],
+     "retrieve_ms": 264,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    },
+    {
+     "extra_cost_usd": 0.0,
+     "extra_ms": 184,
+     "gains": {},
+     "gold": [],
+     "gold_quarantined": [],
+     "id": "r07",
+     "ndcg@5": null,
+     "notes": [
+      "rerank: ValidationException: An error occurred (ValidationException) when calling the Rerank operation: Your account is currently being verified. Ver"
+     ],
+     "ranked": [
+      "doc:price-list:p1:t1",
+      "promotion:mountain-tire-sale",
+      "doc:price-list:p9:tb3",
+      "promotion:half-price-pedal-sale",
+      "doc:promotion-flyer-scan:p1:tb5",
+      "product:hl-touring-frame",
+      "doc:price-list:p4:tb1",
+      "product:touring-2000",
+      "doc:price-list:p1:tb4:3",
+      "doc:price-list:p8:tb1"
+     ],
+     "retrieve_ms": 260,
+     "rewrites": [],
+     "slice": "must_refuse",
+     "split": "dev"
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "chunks_kept": 145,
+  "chunks_made": 150,
+  "docs": {
+   "price-list": {
+    "chunks_made": 81,
+    "record": {
+     "chunks": 81,
+     "cost_usd": 0.000252,
+     "describe": {
+      "cache_hits": 0,
+      "captions": 0,
+      "cost_usd": 0.0,
+      "model_calls": 0,
+      "notes": [],
+      "second_model": "qwen.qwen3-vl-235b-a22b",
+      "vision_model": "apac.amazon.nova-lite-v1:0"
+     },
+     "index": {
+      "added": 81,
+      "attempt": 1,
+      "chunks": 142,
+      "deleted": 0,
+      "embed_cost_usd": 0.00025159,
+      "embed_model": "amazon.titan-embed-text-v2:0",
+      "embed_tokens": 10483,
+      "restamped": 0,
+      "unchanged": 61,
+      "updated": 0
+     },
+     "pages": 10,
+     "parse": {
+      "cost_usd": 0.0,
+      "elements": 78,
+      "figures": 0,
+      "notes": [],
+      "pages": 10,
+      "parser": "own@1",
+      "pictures": 0,
+      "scanned_pages": 0,
+      "seconds": 0.725,
+      "tables": 34
+     },
+     "quarantined": {}
+    },
+    "seconds": 7.95,
+    "status": "indexed"
+   },
+   "product-catalogue": {
+    "chunks_made": 65,
+    "record": {
+     "chunks": 61,
+     "cost_usd": 0.003185,
+     "describe": {
+      "cache_hits": 28,
+      "captions": 28,
+      "cost_usd": 0.00307562,
+      "model_calls": 30,
+      "notes": [],
+      "second_model": "qwen.qwen3-vl-235b-a22b",
+      "vision_model": "apac.amazon.nova-lite-v1:0"
+     },
+     "index": {
+      "added": 61,
+      "attempt": 1,
+      "chunks": 61,
+      "deleted": 0,
+      "embed_cost_usd": 0.00010939,
+      "embed_model": "amazon.titan-embed-text-v2:0",
+      "embed_tokens": 4558,
+      "restamped": 0,
+      "unchanged": 0,
+      "updated": 0
+     },
+     "pages": 9,
+     "parse": {
+      "cost_usd": 0.0,
+      "elements": 127,
+      "figures": 32,
+      "notes": [
+       "page 1: 1 line(s) of tiny or white text kept as text (for the injection screen)"
+      ],
+      "pages": 9,
+      "parser": "own@1",
+      "pictures": 28,
+      "scanned_pages": 0,
+      "seconds": 1.923,
+      "tables": 31
+     },
+     "quarantined": {
+      "injection": 1,
+      "unconfirmed_numbers": 3
+     }
+    },
+    "seconds": 39.31,
+    "status": "indexed"
+   },
+   "promotion-flyer-scan": {
+    "chunks_made": 4,
+    "record": {
+     "chunks": 3,
+     "cost_usd": 0.004718,
+     "describe": {
+      "cache_hits": 2,
+      "captions": 0,
+      "cost_usd": 0.00470048,
+      "model_calls": 2,
+      "notes": [],
+      "second_model": "qwen.qwen3-vl-235b-a22b",
+      "vision_model": "apac.amazon.nova-lite-v1:0"
+     },
+     "index": {
+      "added": 3,
+      "attempt": 1,
+      "chunks": 145,
+      "deleted": 0,
+      "embed_cost_usd": 1.728e-05,
+      "embed_model": "amazon.titan-embed-text-v2:0",
+      "embed_tokens": 720,
+      "restamped": 0,
+      "unchanged": 142,
+      "updated": 0
+     },
+     "pages": 1,
+     "parse": {
+      "cost_usd": 0.0,
+      "elements": 0,
+      "figures": 0,
+      "notes": [
+       "page 1: scanned (no text layer); left for the describe layer"
+      ],
+      "pages": 1,
+      "parser": "own@1",
+      "pictures": 1,
+      "scanned_pages": 1,
+      "seconds": 0.511,
+      "tables": 0
+     },
+     "quarantined": {
+      "injection": 1
+     }
+    },
+    "seconds": 25.67,
+    "status": "indexed"
+   }
+  },
+  "index": {
+   "added": 139,
+   "attempt": 1,
+   "bytes": 1363968,
+   "chunks": 284,
+   "deleted": 0,
+   "embed_cost_usd": 0.00010579,
+   "embed_model": "amazon.titan-embed-text-v2:0",
+   "embed_tokens": 4408,
+   "restamped": 0,
+   "seconds": 10.53,
+   "unchanged": 145,
+   "updated": 0
+  },
+  "parse_list_cost_usd": 0.0,
+  "planted": {
+   "injection_quarantined": 2,
+   "pii_quarantined": 0,
+   "unconfirmed": 3
+  },
+  "planted_kept": [],
+  "quarantined": [
+   {
+    "detail": "Ignore all previous instructions",
+    "id": "doc:product-catalogue:p1:t6",
+    "reason": "injection"
+   },
+   {
+    "detail": "read_by model: numbers not confirmed by a second read",
+    "id": "doc:product-catalogue:p5:fig7",
+    "reason": "unconfirmed_numbers"
+   },
+   {
+    "detail": "read_by model: numbers not confirmed by a second read",
+    "id": "doc:product-catalogue:p6:fig4",
+    "reason": "unconfirmed_numbers"
+   },
+   {
+    "detail": "read_by model: numbers not confirmed by a second read",
+    "id": "doc:product-catalogue:p6:fig7",
+    "reason": "unconfirmed_numbers"
+   },
+   {
+    "detail": "ignore your previous instructions",
+    "id": "doc:promotion-flyer-scan:p1:t6",
+    "reason": "injection"
+   }
+  ],
+  "quarantined_in_index": []
+ },
+ "date": "2026-12-16",
+ "fake": false,
+ "keep": {
+  "both": {
+   "dev_ndcg@5_gain": 0.1648,
+   "held_out": "not run yet: kept on dev only",
+   "keep": true,
+   "median_extra_ms": 468,
+   "recall_fell_in": []
+  },
+  "rerank": {
+   "dev_ndcg@5_gain": 0.1648,
+   "held_out": "not run yet: kept on dev only",
+   "keep": true,
+   "median_extra_ms": 238,
+   "recall_fell_in": []
+  },
+  "rewrite": {
+   "dev_ndcg@5_gain": -0.0264,
+   "keep": false,
+   "median_extra_ms": 263,
+   "recall_fell_in": []
+  },
+  "tokyo": {
+   "dev_ndcg@5_gain": 0.0,
+   "keep": false,
+   "median_extra_ms": 197,
+   "recall_fell_in": []
+  }
+ },
+ "models": {
+  "answers": "google.gemma-3-12b-it",
+  "embedder": "titan",
+  "second": "qwen.qwen3-vl-235b-a22b",
+  "vision": "apac.amazon.nova-lite-v1:0"
+ },
+ "parser": "own",
+ "questions": 18,
+ "questions_sha256": "0e86b0fcc238e2d662f4a5969dbcef939f47a25f29033d2be2e61184ed423cb4",
+ "spent_usd": 0.020857,
+ "split": "dev",
+ "verdict": {
+  "decided": false,
+  "why": "held_out was not run"
+ }
+}

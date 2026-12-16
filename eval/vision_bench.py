@@ -80,10 +80,10 @@ def bench_captions(model: str, cache: Any, truth: dict[str, Any],
     from agentic_reporting.ingest.parsers.own import OwnParser
     pdf = (DOCS / "product_catalogue.pdf").read_bytes()
     parsed = OwnParser().result("", pdf, "product-catalogue")
+    from eval.ingest_eval import pictures_by_heading
     cat = truth["product-catalogue"]
-    by_model = {m["model"]: m["photo_sha256"] for m in cat["models"]}
-    photos = {m["photo_sha256"] for m in cat["models"]}
-    chart = next(i for i in parsed.images if i not in photos)
+    by_model = pictures_by_heading(parsed)
+    chart = by_model["Price overview"]
     vision = describe.BedrockVision(model)
     rows: list[dict[str, Any]] = []
     usages: list[Any] = []

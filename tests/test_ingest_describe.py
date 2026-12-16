@@ -953,3 +953,41 @@ def test_cost_counts_only_calls_made_now(cache, scan):
     out2 = d.describe(pr, pdf, CostlyVision(), cache)
     assert (out2.calls, out2.cached) == (0, 3)
     assert out2.cost_usd == 0
+
+
+# --- found on the first real run (16 Dec 2026) -----------------------------------------------
+
+def test_second_reader_from_the_same_vendor_is_refused(cache):
+    first = d.FakeVision(model="google.gemma-3-12b-it")
+    for second in ("google.gemma-3-27b-it", "google.gemma-3-12b-it"):
+        with pytest.raises(ValueError, match="another vendor"):
+            d.describe(parsed(page(1, "digital")), digital_pdf(["a"]), first, cache,
+                       second=d.FakeVision(model=second))
+    d.describe(parsed(page(1, "digital")), digital_pdf(["a"]), first, cache,
+               second=d.FakeVision(model="qwen.qwen3-vl-235b-a22b"))
+
+
+def test_vendor_strips_the_region_prefix():
+    assert d.vendor("apac.amazon.nova-lite-v1:0") == "amazon"
+    assert d.vendor("amazon.nova-lite-v1:0") == "amazon"
+    assert d.vendor("google.gemma-3-12b-it") == "google"
+    assert d.vendor("qwen.qwen3-vl-235b-a22b") == "qwen"
+
+
+def test_a_large_scan_is_sent_as_jpeg_under_the_limit():
+    import io
+    import random
+
+    from PIL import Image
+
+    from agentic_reporting.ingest.pdfpages import for_model
+    rnd = random.Random(7)
+    img = Image.new("RGB", (2000, 2600))
+    img.putdata([(rnd.randrange(256),) * 3 for _ in range(2000 * 2600)])
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    assert buf.tell() > 1_000_000
+    data, fmt = for_model(buf.getvalue())
+    assert fmt == "jpeg" and len(data) <= 1_000_000
+    small = photo_png()
+    assert for_model(small) == (small, "png")

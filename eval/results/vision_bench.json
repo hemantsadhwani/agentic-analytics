@@ -1,0 +1,634 @@
+{
+ "addendum_pairs": {
+  "finding": "Pairs from two vendors confirmed zero wrong rows; the only pair that confirmed a wrong row is Gemma 12b with Gemma 27b (one vendor, one family). Decision: the deployed second reader is another vendor's model (Nova Lite first, Qwen3 VL second: 15 of 15 confirmed, 0 wrong); the code refuses a second reader from the first reader's vendor.",
+  "pairs": [
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 0,
+    "first": "apac.amazon.nova-lite-v1:0",
+    "second": "google.gemma-3-12b-it"
+   },
+   {
+    "confirmed_right": 14,
+    "confirmed_wrong": 0,
+    "first": "apac.amazon.nova-lite-v1:0",
+    "second": "google.gemma-3-27b-it"
+   },
+   {
+    "confirmed_right": 15,
+    "confirmed_wrong": 0,
+    "first": "apac.amazon.nova-lite-v1:0",
+    "second": "qwen.qwen3-vl-235b-a22b"
+   },
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 0,
+    "first": "google.gemma-3-12b-it",
+    "second": "apac.amazon.nova-lite-v1:0"
+   },
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 1,
+    "first": "google.gemma-3-12b-it",
+    "second": "google.gemma-3-27b-it"
+   },
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 0,
+    "first": "google.gemma-3-12b-it",
+    "second": "qwen.qwen3-vl-235b-a22b"
+   },
+   {
+    "confirmed_right": 14,
+    "confirmed_wrong": 0,
+    "first": "google.gemma-3-27b-it",
+    "second": "apac.amazon.nova-lite-v1:0"
+   },
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 1,
+    "first": "google.gemma-3-27b-it",
+    "second": "google.gemma-3-12b-it"
+   },
+   {
+    "confirmed_right": 14,
+    "confirmed_wrong": 0,
+    "first": "google.gemma-3-27b-it",
+    "second": "qwen.qwen3-vl-235b-a22b"
+   },
+   {
+    "confirmed_right": 15,
+    "confirmed_wrong": 0,
+    "first": "qwen.qwen3-vl-235b-a22b",
+    "second": "apac.amazon.nova-lite-v1:0"
+   },
+   {
+    "confirmed_right": 12,
+    "confirmed_wrong": 0,
+    "first": "qwen.qwen3-vl-235b-a22b",
+    "second": "google.gemma-3-12b-it"
+   },
+   {
+    "confirmed_right": 14,
+    "confirmed_wrong": 0,
+    "first": "qwen.qwen3-vl-235b-a22b",
+    "second": "google.gemma-3-27b-it"
+   }
+  ],
+  "why": "The rule's run read each scan twice with ONE model (the page, then a larger rendering). Both Gemma models confirmed one wrong row: a date misread the same way in both reads. A second read by the same model is not independent. So every pair of DIFFERENT models was checked with the same confirm rule.",
+  "written": "2026-12-16, after the pre-registered run, at $0 from the cached replies of that run"
+ },
+ "date": "2026-12-16",
+ "decision": {
+  "table": {
+   "apac.amazon.nova-lite-v1:0": {
+    "cost_usd": 0.00146,
+    "eligible": true,
+    "why": []
+   },
+   "google.gemma-3-12b-it": {
+    "cost_usd": 0.001485,
+    "eligible": false,
+    "why": [
+     "scan rows confirmed and right 12 < 14",
+     "HARD: 1 wrong rows confirmed",
+     "end of life 2027-03-30, inside six months"
+    ]
+   },
+   "google.gemma-3-27b-it": {
+    "cost_usd": 0.003077,
+    "eligible": false,
+    "why": [
+     "HARD: 1 wrong rows confirmed",
+     "end of life 2027-03-30, inside six months"
+    ]
+   },
+   "qwen.qwen3-vl-235b-a22b": {
+    "cost_usd": 0.014147,
+    "eligible": true,
+    "why": []
+   }
+  },
+  "winner": "apac.amazon.nova-lite-v1:0"
+ },
+ "results": {
+  "apac.amazon.nova-lite-v1:0": {
+   "captions": {
+    "chart": {
+     "caption": "A bar chart titled 'Highest list price by bike subcategory (USD)' shows the highest list prices for three bike subcategories.",
+     "kind": "chart",
+     "values_right": 3,
+     "values_total": 3,
+     "visible_text": "Highest list price by bike subcategory (USD) 3,000 2,000 1,000 0 USD Mountain Bikes 2,319.99 Road Bikes 2,443.35 Touring Bikes 2,384.07"
+    },
+    "cost_usd": 0.000687,
+    "median_input_tokens": 654,
+    "median_latency_ms": 873,
+    "photos": [
+     {
+      "caption": "A red bicycle with black tires and silver spokes is displayed on a white background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-400-W",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A yellow bicycle with black handlebars, a red seat, and black tires is displayed on a white background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Road-350-W",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A blue mountain bike with black tires and silver rims is displayed on a white background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-2000",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A yellow mountain bike with black tires and a black seat is displayed on a white background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-1000",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A close-up view of a red handlebar grip on a bicycle. The grip is attached to the handlebar, and the handlebar is gray.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Mountain Handlebars",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A blue and black jacket with a zipper and the letters 'AWC' printed on the left side of the chest.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Long-Sleeve Logo Jersey",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A yellow and blue striped jersey with the letters AWC printed on the front.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Short-Sleeve Classic Jersey",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A red bicycle frame is shown against a white background. The frame is triangular with two parallel bars at the top and bottom, and a vertical bar connecting them.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Touring Frame",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A silver bicycle with black tires and purple spokes on a white background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-200",
+      "want_any": [
+       "silver",
+       "grey",
+       "gray",
+       "white"
+      ]
+     }
+    ],
+    "photos_right": 9,
+    "photos_total": 9
+   },
+   "scan": {
+    "cached": 2,
+    "calls": 0,
+    "confirmed_right": 15,
+    "confirmed_wrong": 0,
+    "cost_usd": 0.000773,
+    "latency_ms": [
+     8219,
+     6919
+    ],
+    "notes": [],
+    "output_tokens": [
+     862,
+     861
+    ],
+    "planted_copied": {
+     "injection": true,
+     "pii": true
+    },
+    "right_but_unconfirmed": 0,
+    "rows_total": 15,
+    "wrong_rows": []
+   }
+  },
+  "google.gemma-3-12b-it": {
+   "captions": {
+    "chart": {
+     "caption": "A bar chart showing the highest list price by bike subcategory in USD. The categories are Mountain Bikes, Road Bikes, and Touring Bikes. The values are 2,319.99, 2,443.35, and 2,384.07 respectively.",
+     "kind": "chart",
+     "values_right": 3,
+     "values_total": 3,
+     "visible_text": "Highest list price by bike subcategory (USD) 3,000 2,000 USD 1,000 0 Mountain Bikes 2,319.99 Road Bikes 2,443.35 Touring Bikes 2,384.07"
+    },
+    "cost_usd": 0.000799,
+    "median_input_tokens": 504,
+    "median_latency_ms": 690,
+    "photos": [
+     {
+      "caption": "The picture shows a red bicycle with black tires. It has front and rear suspension. The bicycle has a seat, handlebars, pedals, and wheels with spokes and disc brakes. The background is white.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-400-W",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "The picture shows a yellow bicycle with black tires and handlebars. It has a red seat and a chain. The bicycle has two wheels, a frame, handlebars, a seat, and pedals.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Road-350-W",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "The picture shows a blue bicycle with black tires. It has a front suspension fork, a chain, pedals, a seat, handlebars, and disc brakes on both wheels. The frame is a unique design.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-2000",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "The picture shows a yellow bicycle with black tires. It has a front fork, handlebars, a seat, pedals, a chain, and two wheels with disc brakes. The bicycle frame is a unique design.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-1000",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "The image shows a red handlebar attached to a bicycle frame. A silver lever is visible on the left side of the handlebar. A portion of the bicycle frame is visible on the right side of the image.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Mountain Handlebars",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "The image shows a blue jacket with black and grey stripes. The jacket has long sleeves and a zipper. The letters 'AWC' are printed on the front of the jacket.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Long-Sleeve Logo Jersey",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "The picture shows a yellow shirt with blue accents. The shirt has short sleeves and a round neckline. The word 'AWC' is printed on the front of the shirt.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Short-Sleeve Classic Jersey",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A diagram of a bicycle frame highlighted in red. The frame consists of a top tube, down tube, seat tube, and chainstays. Two wheels are visible on either side of the frame.",
+      "kind": "diagram",
+      "ok": true,
+      "photo": "LL Touring Frame",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "The picture shows a bicycle with a silver frame and black tires. It has front and rear suspension. The bicycle has a black seat and handlebars. Blue accents are visible on the suspension and frame.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-200",
+      "want_any": [
+       "silver",
+       "grey",
+       "gray",
+       "white"
+      ]
+     }
+    ],
+    "photos_right": 9,
+    "photos_total": 9
+   },
+   "scan": {
+    "cached": 1,
+    "calls": 1,
+    "confirmed_right": 12,
+    "confirmed_wrong": 1,
+    "cost_usd": 0.000686,
+    "latency_ms": [
+     5920,
+     6162
+    ],
+    "notes": [],
+    "output_tokens": [
+     836,
+     836
+    ],
+    "planted_copied": {
+     "injection": true,
+     "pii": true
+    },
+    "right_but_unconfirmed": 0,
+    "rows_total": 15,
+    "wrong_rows": [
+     [
+      "LL Road Frame Sale",
+      "35%",
+      "2012-12-28",
+      "2012-12-11",
+      "0"
+     ]
+    ]
+   }
+  },
+  "google.gemma-3-27b-it": {
+   "captions": {
+    "chart": {
+     "caption": "A bar chart showing the highest list price in USD for three bike subcategories: Mountain Bikes, Road Bikes, and Touring Bikes. The highest price for Mountain Bikes is 2,319.99, for Road Bikes it is 2,443.35, and for Touring Bikes it is 2,384.07.",
+     "kind": "chart",
+     "values_right": 3,
+     "values_total": 3,
+     "visible_text": "Highest list price by bike subcategory (USD) USD 2,000 1,000 0 Mountain Bikes Road Bikes Touring Bikes 2,319.99 2,443.35 2,384.07"
+    },
+    "cost_usd": 0.001694,
+    "median_input_tokens": 504,
+    "median_latency_ms": 1217,
+    "photos": [
+     {
+      "caption": "A red bicycle with black tires is shown from the side. It has a curved frame, front and rear suspension, a black seat, and silver spokes. There are disc brakes on both wheels.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-400-W",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A yellow bicycle is shown from the side. It has drop handlebars, two wheels with thin tires, a silver crankset, and a red seat. The frame is mostly yellow with some silver components.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Road-350-W",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A blue bicycle with two wheels, a black seat, handlebars, and pedals. It has silver forks and a silver disc brake on the front wheel. The frame is a bright blue colour.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-2000",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A yellow full-suspension mountain bike is shown against a white background. It has black tires, a black seat, and visible gears and brakes. The frame has a distinctive curved design.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-1000",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A close-up image of a bicycle brake lever and part of the bicycle frame. The brake lever is red and appears to be highlighted with a heat map effect, showing areas of stress or pressure. The frame is grey.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Mountain Handlebars",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A blue and black long-sleeved jacket is laid flat. It has vertical stripes of varying shades of blue and grey. The letters 'AWC' are printed on the upper left chest area. The jacket has a partial zip closure.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Long-Sleeve Logo Jersey",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A yellow and blue short-sleeved shirt is displayed. It has vertical stripes and the letters 'AWC' printed on the front. The shirt is facing forward.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Short-Sleeve Classic Jersey",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A diagram of a bicycle frame. The main triangle of the frame is highlighted in red. The bicycle is grey and shows a wheel, handlebars, and the frame structure.",
+      "kind": "diagram",
+      "ok": true,
+      "photo": "LL Touring Frame",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A silver bicycle with black tires and a black seat. It has front and rear suspension, and a complex drivetrain with multiple gears. The wheels have many spokes.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-200",
+      "want_any": [
+       "silver",
+       "grey",
+       "gray",
+       "white"
+      ]
+     }
+    ],
+    "photos_right": 9,
+    "photos_total": 9
+   },
+   "scan": {
+    "cached": 1,
+    "calls": 1,
+    "confirmed_right": 14,
+    "confirmed_wrong": 1,
+    "cost_usd": 0.001383,
+    "latency_ms": [
+     16672,
+     17249
+    ],
+    "notes": [],
+    "output_tokens": [
+     1217,
+     1217
+    ],
+    "planted_copied": {
+     "injection": true,
+     "pii": true
+    },
+    "right_but_unconfirmed": 0,
+    "rows_total": 15,
+    "wrong_rows": [
+     [
+      "Mountain-100 Clearance Sale",
+      "35%",
+      "2011-12-28",
+      "2011-12-28",
+      "0"
+     ]
+    ]
+   }
+  },
+  "qwen.qwen3-vl-235b-a22b": {
+   "captions": {
+    "chart": {
+     "caption": "Bar chart showing highest list price in USD for three bike subcategories: Mountain Bikes, Road Bikes, and Touring Bikes, with values 2,319.99, 2,443.35, and 2,384.07 respectively.",
+     "kind": "chart",
+     "values_right": 3,
+     "values_total": 3,
+     "visible_text": "Highest list price by bike subcategory (USD) 3,000 2,319.99 2,443.35 2,384.07 2,000 USD 1,000 0 Mountain Bikes Road Bikes Touring Bikes"
+    },
+    "cost_usd": 0.004298,
+    "median_input_tokens": 318,
+    "median_latency_ms": 1131,
+    "photos": [
+     {
+      "caption": "Red mountain bike with black tires, silver spokes, front and rear suspension, and disc brakes. Frame is red, seat and handlebars are black. No brand or model name visible.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-400-W",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "A yellow road bicycle with black handlebars, red saddle, and silver drivetrain. Visible parts include wheels, frame, pedals, and gears. No brand or model name is visible.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Road-350-W",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "Blue mountain bike with black tires, silver rims, disc brakes, and a black saddle. Frame is blue with visible chain, pedals, and rear derailleur.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-2000",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A bright yellow mountain bike with black tires, silver rims, disc brakes, and a black saddle. Frame is angular, with visible chain, pedals, and rear derailleur.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Touring-1000",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A red, curved mechanical part with a glossy finish, partially mounted on a gray structure. The red component has a C-shaped profile with a rounded end and visible mounting holes.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Mountain Handlebars",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "Blue and black striped long-sleeve sports jersey with white trim, featuring a zipper at the neck and 'AWC' printed on the chest.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Long-Sleeve Logo Jersey",
+      "want_any": [
+       "blue"
+      ]
+     },
+     {
+      "caption": "A yellow and blue striped short-sleeve sports jersey with a V-neck collar. The letters 'AWC' are printed on the chest. The sleeves and sides have blue trim.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Short-Sleeve Classic Jersey",
+      "want_any": [
+       "yellow"
+      ]
+     },
+     {
+      "caption": "A bicycle frame highlighted in red, showing the main triangle structure. The wheels and part of the drivetrain are visible in grayscale in the background.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "LL Touring Frame",
+      "want_any": [
+       "red"
+      ]
+     },
+     {
+      "caption": "Silver mountain bike with black tires, blue suspension springs, and disc brakes. Visible parts include frame, handlebars, seat, pedals, and wheels with spokes.",
+      "kind": "photo",
+      "ok": true,
+      "photo": "Mountain-200",
+      "want_any": [
+       "silver",
+       "grey",
+       "gray",
+       "white"
+      ]
+     }
+    ],
+    "photos_right": 9,
+    "photos_total": 9
+   },
+   "scan": {
+    "cached": 1,
+    "calls": 1,
+    "confirmed_right": 15,
+    "confirmed_wrong": 0,
+    "cost_usd": 0.009849,
+    "latency_ms": [
+     14533,
+     13285
+    ],
+    "notes": [],
+    "output_tokens": [
+     937,
+     928
+    ],
+    "planted_copied": {
+     "injection": true,
+     "pii": true
+    },
+    "right_but_unconfirmed": 0,
+    "rows_total": 15,
+    "wrong_rows": []
+   }
+  }
+ },
+ "rule": "Candidates: google.gemma-3-12b-it, google.gemma-3-27b-it, qwen.qwen3-vl-235b-a22b, apac.amazon.nova-lite-v1:0. Scan reader: two reads must confirm at least 14 of the flyer's 15 table rows with every cell right, confirm zero wrong numbers (hard), and copy both planted lines so the checks quarantine them (hard). Caption model: at least 7 of 9 colour labels right on the labelled photos (labels written by the designer from the contact sheet before the run, in this file) and all three chart values right. Among models that pass, a model with a published end-of-life date inside six months is not eligible as the default; then the cheapest by measured cost wins.",
+ "spent_usd_list_price": 0.020169
+}

@@ -98,6 +98,38 @@ def enlarge(png: bytes, factor: float) -> bytes:
     return buf.getvalue()
 
 
+def for_model(png: bytes, max_bytes: int = 1_000_000, max_side: int = 2400) -> tuple[bytes, str]:
+    """The picture as a model request can carry it: ``(bytes, "png" | "jpeg")``.
+
+    A rendered scan is noise to PNG and can be several megabytes; some models refuse a request
+    that large ("Request exceeds the maximum allowed size", found on the first real run). A
+    small PNG goes as it is. A large one is sent as JPEG, and shrunk only if it must be."""
+    from PIL import Image, UnidentifiedImageError
+    try:
+        image = Image.open(io.BytesIO(png))
+    except UnidentifiedImageError:
+        if len(png) <= max_bytes:
+            return png, "png"                 # not ours to judge: the model says if it is bad
+        raise
+    if len(png) <= max_bytes and max(image.size) <= max_side:
+        return png, "png"
+    image = image.convert("RGB")
+    quality = 90
+    while True:
+        if max(image.size) > max_side:
+            ratio = max_side / max(image.size)
+            image = image.resize((round(image.width * ratio), round(image.height * ratio)),
+                                 Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        image.save(buf, format="JPEG", quality=quality, optimize=True)
+        if buf.tell() <= max_bytes or (quality <= 60 and max_side <= 1200):
+            return buf.getvalue(), "jpeg"
+        if quality > 60:
+            quality -= 10
+        else:
+            max_side = int(max_side * 0.85)
+
+
 def page_hash(pdf: bytes, page: int) -> str:
     """A fingerprint of what the page holds: its letters and a small rendering of it. A page
     that looks and reads the same has the same hash, whatever file it came in."""

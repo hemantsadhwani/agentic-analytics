@@ -56,7 +56,11 @@ ROOTS = {
     # official A2A SDK with its routes (a2a-sdk[fastapi]) and PyJWT to verify both tokens.
     "pipeline": ["pandas", "numpy", "statsforecast", "mlforecast", "lightgbm", "mlflow",
                  "sagemaker-mlflow", "networkx", "pydantic", "pyyaml",
-                 "a2a-sdk[fastapi]", "pyjwt[crypto]", "opentelemetry-sdk"],
+                 "a2a-sdk[fastapi]", "pyjwt[crypto]", "opentelemetry-sdk",
+                 # Document ingestion (ADR-0038) runs this image with its own command: pdfplumber
+                 # (pdfminer.six) reads a PDF's text and tables, pypdfium2 renders pages and
+                 # pictures. Pillow, cryptography and charset-normalizer were already pinned.
+                 "pdfplumber", "pypdfium2"],
     # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
     # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
     # ag-ui-protocol: the AG-UI events and encoder of /api/agui (ADR-0031); without it those

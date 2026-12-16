@@ -77,6 +77,8 @@ optuna==5.1.0
 packaging==26.4
 pandas==2.3.3
 patsy==1.0.3
+pdfminer-six==20260107
+pdfplumber==0.11.11
 pillow==13.0.0
 prettytable==3.19.0
 propcache==0.5.4
@@ -90,6 +92,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pyjwt==2.15.1
 pyparsing==3.3.3
+pypdfium2==5.15.2
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-multipart==0.0.34

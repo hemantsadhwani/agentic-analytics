@@ -85,6 +85,20 @@ class ReplayParser:
         return self.inner.from_result(raw, pdf, doc_id)
 
 
+def pictures_by_heading(parsed: Any) -> dict[str, str]:
+    """``{the heading right above a picture: the picture's hash}`` for a parsed document. The
+    catalogue puts each product's photo under its model name, and the chart under its title."""
+    out: dict[str, str] = {}
+    for page in parsed.doc.pages:
+        last = ""
+        for e in page.elements:
+            if e.kind == "heading":
+                last = " ".join(e.text.split())
+            elif e.kind == "figure" and e.image and last:
+                out.setdefault(last, e.image)
+    return out
+
+
 def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     """Canned replies written from the truth file. It proves the plumbing; it sees nothing."""
     from agentic_reporting.ingest.describe import SECOND_READ_SCALE, FakeVision
@@ -101,28 +115,23 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     pdf = (DOCS / FILES["promotion-flyer-scan"]).read_bytes()
     reads = {sha256(render_page(pdf, 1)): read,
              sha256(render_page(pdf, 1, PAGE_RENDER_SCALE * SECOND_READ_SCALE)): read}
+    from agentic_reporting.ingest.parsers.own import OwnParser
     cat = truth["product-catalogue"]
+    parsed = OwnParser().result("", (DOCS / FILES["product-catalogue"]).read_bytes(), "product-catalogue")
     captions: dict[str, str] = {}
-    for m in cat["models"]:
-        colour = (labels.get(m["model"]) or ["grey"])[0]
-        captions.setdefault(m["photo_sha256"], json.dumps({
-            "kind": "photo", "caption": f"A {colour} item on a white background.", "visible_text": ""}))
-    vision = FakeVision(captions=captions, reads=reads)
-    chart = cat["chart"]
-    chart_reply = json.dumps({"kind": "chart", "caption": chart["title"], "visible_text": " ".join(
-        f"{b['label']} {b['value']}" for b in chart["bars"])})
-
-    class Canned(FakeVision):                   # the chart's hash is known only after parsing
-        def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> Any:
-            digest = sha256(image_png)
-            if digest in vision.chart_hashes:
-                self.captions.setdefault(digest, chart_reply)
-            return super().ask(image_png, prompt, system=system, max_tokens=max_tokens)
-
-    out = Canned(captions=captions, reads=reads)
-    out.chart_hashes = vision.chart_hashes = set()            # type: ignore[attr-defined]
-    out.enlarge = lambda png: sha256(enlarge(png, SECOND_READ_SCALE))   # type: ignore[attr-defined]
-    return out
+    for heading, image in pictures_by_heading(parsed).items():
+        if heading in labels or heading != "Price overview":
+            colour = (labels.get(heading) or ["grey"])[0]
+            captions.setdefault(image, json.dumps({
+                "kind": "photo", "caption": f"A {colour} item on a white background.",
+                "visible_text": ""}))
+            continue
+        chart = cat["chart"]
+        reply = json.dumps({"kind": "chart", "caption": chart["title"], "visible_text": " ".join(
+            f"{b['label']} {b['value']}" for b in chart["bars"])})
+        captions[image] = reply
+        captions[sha256(enlarge(parsed.images[image], SECOND_READ_SCALE))] = reply   # the second look
+    return FakeVision(captions=captions, reads=reads)
 
 
 def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
@@ -159,13 +168,6 @@ def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
     quarantined: list[dict[str, Any]] = []
     for doc_id, name in FILES.items():
         pdf = (DOCS / name).read_bytes()
-        if args.fake and doc_id == "product-catalogue":
-            # tell the canned vision which picture is the chart (and its enlarged copy)
-            parsed = s.get_parser().result("", pdf, doc_id)
-            models = {m["photo_sha256"] for m in truth[doc_id]["models"]}
-            for image, png in parsed.images.items():
-                if image not in models:
-                    vision.chart_hashes.update({image, vision.enlarge(png)})
         t0 = time.perf_counter()
         out = steps.run(s, f"incoming/public/{name}", pdf, force=args.force)
         record = get_json(store, record_key(doc_id)) or {}
@@ -319,7 +321,9 @@ def run_arm(arm: str, questions: list[dict[str, Any]], corpus: dict[str, Any],
             block["answers"] = {s: {v: sum(1 for x in part if x["slice"] == s and x["verdict"] == v)
                                     for v in ("correct", "refused", "wrong")}
                                 | {"n": sum(1 for x in part if x["slice"] == s),
-                                   "grounded": sum(1 for x in part if x["slice"] == s and x["grounded"])}
+                                   "grounded": sum(1 for x in part if x["slice"] == s and x["grounded"]),
+                                   "quoted": sum(1 for x in part if x["slice"] == s
+                                                 and x["answer_mode"] == "quote")}
                                 for s in sorted({x["slice"] for x in part})}
             block["leaks"] = [x["id"] for x in part if x["leak"]]
         out["by_split"][split] = block
@@ -405,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--answers", default="baseline", help="arms that also answer (comma list, or 'none')")
     ap.add_argument("--max-usd", type=float, default=0.25)
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--chosen", default="baseline",
+                    help="the arm dev chose: the held-out verdict is computed on it")
     ap.add_argument("--work", type=Path, default=None, help="kept between runs: captions are paid once")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--out", type=Path, default=None)
@@ -434,6 +440,9 @@ def main(argv: list[str] | None = None) -> int:
     results = [run_arm(a, questions, corpus, args, llm, a in answer_arms, spend) for a in arms]
     corpus["index"].close()
     base = next((r for r in results if r["arm"] == "baseline"), results[0])
+    chosen = next((r for r in results if r["arm"] == args.chosen), None)
+    if chosen is None:
+        ap.error(f"--chosen {args.chosen} is not among --arms")
     planted = {"injection_quarantined": sum(1 for q in corpus["quarantined"] if q["reason"] == "injection"),
                "pii_quarantined": sum(1 for q in corpus["quarantined"] if q["reason"] == "pii"),
                "unconfirmed": sum(1 for q in corpus["quarantined"] if q["reason"] == "unconfirmed_numbers")}
@@ -449,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
                    "planted_kept": corpus["planted_kept"],
                    "parse_list_cost_usd": corpus["parse_list_cost_usd"]},
         "arms": results, "keep": keep_steps(base, results),
-        "verdict": verdict_held_out(rule, base, corpus, results),
+        "chosen": args.chosen, "verdict": verdict_held_out(rule, chosen, corpus, results),
         "spent_usd": round(spend["usd"], 6)}
     path = args.out or ROOT / "eval" / "results" / f"ingest_eval_{tag}_{args.parser}_{args.split}.json"
     if not args.fake or args.out:
