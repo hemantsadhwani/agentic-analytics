@@ -19,7 +19,7 @@ Two jobs:
    ``forecast_chat.hedge_problems``): the words come from the playbook's ``rules.yaml``.
    A forecast band's level ("the 80% band") is a level, not a change, even after "fell"
    (``band_level_problems``): it must equal the level the forecast lines state (fact
-   ``fc.level``, from the forecasting config); then the number check does not read it again.
+   ``fc.level``, from the forecasting contract); then the number check does not read it again.
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@
    region with no category) has no record, said in a plain note.
 2. **Backtest.** If the months of period B are in the store's one-month-ahead backtest,
    ``forecast_vs_actual`` says whether each actual fell inside the band (p10 to p90: an 80%
-   band, ``band_level`` reads it from ``forecasting.config``).
+   band, ``band_level`` reads it from ``forecasting.contracts``).
 3. **Forecast.** Else, if they are in the forecast horizon, ``get_forecast`` gives the band and
    the actual units come from the warehouse (``cuts.value`` on ``total_units``). If a source's
    data stops inside the period (``completeness``), the actual is not comparable.
@@ -100,11 +100,13 @@ def _call(name: str, args: dict[str, Any], forecasts: Any) -> dict[str, Any]:
 
 
 def band_level() -> int:
-    """The band's coverage in percent, from the quantiles the forecasting config defines
+    """The band's coverage in percent, from the quantiles the forecasting contract defines
     (``LOWER_Q`` 0.10 and ``UPPER_Q`` 0.90: 80). Every line that names the band's level says
-    this number, so the number check knows it."""
-    from forecasting import config
-    return round(100 * (config.UPPER_Q - config.LOWER_Q))
+    this number, so the number check knows it. Read from ``forecasting.contracts``, not
+    ``forecasting.config``: the deployed image holds only the forecasting read side
+    (``infra/build_chat_lambda.READ_SIDE``), and the pipeline's config is not in it."""
+    from forecasting import contracts
+    return round(100 * (contracts.UPPER_Q - contracts.LOWER_Q))
 
 
 def _num(v: Any) -> float | None:

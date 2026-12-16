@@ -5,7 +5,7 @@ Dev, 15 Dec 2026 (run ``inv-20261215T175653Z-7f7c544d``, June 2013): the model's
 rejected it ("number not in the lines: 80%"), because no line held the band's level as a
 fact. The code-written answer that replaced it gave the headline and the channel line only,
 so the forecast verdict was missing from the summary. Now the level comes from the
-forecasting config into the evidence and the lines, and the code-written answer carries one
+forecasting contract into the evidence and the lines, and the code-written answer carries one
 line per kind of evidence: the biggest movers, the forecast verdict, what was recorded.
 """
 
@@ -86,8 +86,8 @@ def june_record(store: str, *summaries: str):
 
 # --- Fix A: the band's level is a fact ------------------------------------------------------------
 
-def test_the_band_level_is_read_from_the_forecasting_config(monkeypatch) -> None:
-    from forecasting import config
+def test_the_band_level_is_read_from_the_forecasting_contract(monkeypatch) -> None:
+    from forecasting import contracts as config
     assert forecast_evidence.band_level() == 80
     monkeypatch.setattr(config, "LOWER_Q", 0.05)
     monkeypatch.setattr(config, "UPPER_Q", 0.95)
@@ -142,7 +142,7 @@ def test_the_band_level_is_a_level_not_a_fall() -> None:
 def test_the_level_follows_the_config_into_the_lines(monkeypatch, june_store: str) -> None:
     """A store built with other quantiles says another level: the line and the accepted
     number move with the config, never with a prompt."""
-    from forecasting import config
+    from forecasting import contracts as config
     monkeypatch.setattr(config, "LOWER_Q", 0.05)
     monkeypatch.setattr(config, "UPPER_Q", 0.95)
     a, rec = june_record(june_store, WRONG_LEVEL)

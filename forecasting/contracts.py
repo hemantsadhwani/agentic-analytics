@@ -27,6 +27,12 @@ MIN_HISTORY = 24                # months of history a series needs before a mode
 UNIT = "units"
 SEP = "|"                       # series id of the bottom level: "<category>|<territory>"
 
+# The band the tools return: p10 and p90 make an 80% interval. Part of the contract (the
+# column names p10 and p90 say it), so a reader of the store may name the level. The pipeline
+# reads the same two numbers through ``forecasting.config``.
+LOWER_Q = 0.10
+UPPER_Q = 0.90
+
 Level = Literal["total", "category", "category_territory"]
 LEVELS: tuple[str, ...] = ("total", "category", "category_territory")
 

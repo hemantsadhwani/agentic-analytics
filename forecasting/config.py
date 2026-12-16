@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from forecasting.contracts import HORIZON, MIN_HISTORY
+from forecasting.contracts import HORIZON, LOWER_Q, MIN_HISTORY, UPPER_Q
 
 # December 2010 holds only three days of orders (29-31 Dec). As a month it would look like a
 # collapse in demand that never happened, so the panel starts with the first full month.
@@ -27,9 +27,8 @@ FIRST_CUTOFF_AFTER = MIN_HISTORY
 # 5 + 4 on this data: enough errors to estimate a 10th/90th percentile, and an untouched test.
 CALIBRATION_ORIGINS = 5
 
-# Interval quantiles: p10 and p90 make an 80% interval.
-LOWER_Q = 0.10
-UPPER_Q = 0.90
+# Interval quantiles: p10 and p90 make an 80% interval. Defined in ``forecasting.contracts``
+# (LOWER_Q, UPPER_Q, imported above): the read side names the band's level from the same numbers.
 
 # Promotion gate: the challenger must beat the best baseline on ALL of these, on the same origins
 # (plus: its pinball loss must be no worse than the bar's; see gate.py).

@@ -401,3 +401,30 @@ def test_read_side_imports_only_read_side_modules() -> None:
                 used = {a.name for a in node.names} if node.module == "forecasting" else {
                     node.module.split(".")[1]}
                 assert used <= allowed, f"{name} imports forecasting.{used - allowed}"
+
+
+def test_the_product_imports_only_read_side_forecasting_modules() -> None:
+    """The deployed image and the chat zip hold only ``READ_SIDE`` of ``forecasting/``. A product
+    module that imports any other forecasting module works on a laptop (the whole folder is
+    there) and fails in the cloud with ImportError: dev, 16 Dec 2026, ``forecasting.config``
+    imported by the investigation's forecast check."""
+    path = ROOT / "infra" / "build_chat_lambda.py"
+    spec = importlib.util.spec_from_file_location("build_chat_lambda", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    allowed = {n.removesuffix(".py") for n in mod.READ_SIDE} - {"__init__"}
+    bad: list[str] = []
+    for file in sorted((ROOT / "agentic_reporting").rglob("*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            used: set[str] = set()
+            if isinstance(node, ast.ImportFrom) and node.module and (
+                    node.module == "forecasting" or node.module.startswith("forecasting.")):
+                used = ({a.name for a in node.names} if node.module == "forecasting"
+                        else {node.module.split(".")[1]})
+            elif isinstance(node, ast.Import):
+                used = {a.name.split(".")[1] for a in node.names
+                        if a.name.startswith("forecasting.")}
+            for u in sorted(used - allowed):
+                bad.append(f"{file.relative_to(ROOT).as_posix()}:{node.lineno} forecasting.{u}")
+    assert not bad, f"not in the deployed read side (infra/build_chat_lambda.READ_SIDE): {bad}"
