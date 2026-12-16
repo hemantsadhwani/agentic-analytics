@@ -140,7 +140,7 @@ two sides, found these. Each has a test.
 
 | Hole | Fix | Test |
 |---|---|---|
-| A sign-off was two writes; a function frozen between them left a review signed but not finished | One conditional write in the request handler; the executor never runs for a sign-off | `tests/test_demand_executor.py`, `tests/test_demand_store.py` (eight signers at once, one winner, on both tables) |
+| A sign-off was two writes; a function frozen between them left a review signed but not finished | One conditional write in the request handler; the executor never runs for a sign-off | `tests/test_demand_executor.py`, `tests/test_demand_store.py` (the refused second write on both tables; eight signers at once, one winner, on SQLite and on a real DynamoDB table) |
 | A worker stopped by its time limit left the review "working" and blocked the month | A review with no write for 15 minutes fails on the next read | `tests/test_demand_store.py`, `tests/test_demand_interop.py` |
 | A daily cap of 0 let one review in on DynamoDB | Refused before the write | `tests/test_demand_store.py` |
 | Two reviews opened in the same instant could collide on the day counter | A transaction conflict is tried again | `tests/test_demand_store.py` |
@@ -152,7 +152,7 @@ two sides, found these. Each has a test.
 ## Not proved here
 
 - **Real Cognito.** The machine sign-in (client credentials) on the user pool's Lite tier, and real key fetching by the verifier. Local runs sign tokens with a local key.
-- **Real DynamoDB.** Conditional writes and transactions ran against `moto`, an in-process stand-in.
+- **Real DynamoDB.** Conditional writes and transactions ran against `moto`, an in-process stand-in. `moto` is not atomic under threads: on the first CI run, two of eight signers won there. DynamoDB itself makes a conditional write atomic. So the eight-signer race runs on SQLite, and on a real table when `DEMAND_TEST_TABLE` names one.
 - **The deployed image on Python 3.12 and arm64.** CI runs the tests on 3.12; the image itself is proved by the smoke test on dev.
 - **Time per review on Lambda.** The 24 seconds are a laptop's.
 - **One log query across the deployed log groups.** The query is in the [runbook](../runbooks/demand_agent.md), section 4.

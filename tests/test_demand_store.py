@@ -4,7 +4,13 @@ Every test in the first part runs twice: on ``SqliteTable`` (local mode) and on 
 against moto's in-process DynamoDB (the cloud's table: pk/sk strings, ``ttl``, transactions).
 So the rules the design leans on are proved on the table the cloud uses, not only on the
 stand-in: all-or-nothing opening, forward-only states, a refused write when someone else
-wrote first, one winner when two sign at once, and a stalled review failed on the next read.
+wrote first, and a stalled review failed on the next read.
+
+One test needs a table that is atomic under real threads: eight signers at the same instant.
+moto is not (it checks a condition and writes in two steps with no lock; CI on Linux saw two
+winners), so that test runs on SQLite and, when ``DEMAND_TEST_TABLE`` names one, on a real
+DynamoDB table. The write's condition itself is proved on moto without threads, by
+``test_change_writes_only_if_nobody_wrote_since_its_read``.
 
 The second part is DynamoDB only: what a transaction clash is, and what the function's IAM
 policy must allow (no Scan, no DeleteItem).
@@ -12,7 +18,9 @@ policy must allow (no Scan, no DeleteItem).
 
 from __future__ import annotations
 
+import os
 import threading
+import uuid
 from typing import Any
 
 import pytest
@@ -208,11 +216,43 @@ def test_change_returns_what_it_stored_and_respects_a_declined_edit(store: Revie
     assert store.change("t1", lambda read: task("other")) is None                         # another id
 
 
-def test_two_signers_at_the_same_instant_get_exactly_one_winner(store: ReviewStore) -> None:
-    t = task()
-    store.create(t, claims())
-    store.move(moved(t, S.TASK_STATE_INPUT_REQUIRED))
-    gate, results = threading.Barrier(8), []
+REAL_TABLE = os.environ.get("DEMAND_TEST_TABLE", "")
+
+
+@pytest.fixture(params=["sqlite", "dynamodb-real"])
+def atomic(request) -> Any:
+    """A store whose table is atomic under threads, and the names this test may use in it.
+
+    The real table is a deployed one (``DEMAND_TEST_TABLE=aref-dev-demand-tasks`` with AWS
+    credentials). The test writes under its own random names, counts against its own "day",
+    so the real daily cap is untouched, and deletes its five items afterwards.
+    """
+    tag = f"test-{uuid.uuid4().hex[:12]}"
+    if request.param == "sqlite":
+        yield ReviewStore(SqliteTable(":memory:")), tag
+        return
+    if not REAL_TABLE:
+        pytest.skip("set DEMAND_TEST_TABLE to a real DynamoDB table to run this on DynamoDB")
+    table = DynamoTable(REAL_TABLE, boto3.client("dynamodb"))
+    store = ReviewStore(table)
+    try:
+        yield store, tag
+    finally:
+        row = table.read(tag)
+        keys = [table._claim_key("msg", message_key(tag)), table._claim_key("open", f"{tag}#2013-06"),
+                {"pk": {"S": f"day#{tag}"}, "sk": {"S": "count"}}, table._task_key(tag)]
+        if row is not None:
+            keys.append({"pk": {"S": "index"}, "sk": {"S": f"{row.created}#{tag}"}})
+        for key in keys:
+            table.client.delete_item(TableName=REAL_TABLE, Key=key)
+
+
+def test_eight_signers_at_the_same_instant_get_exactly_one_winner(atomic) -> None:
+    store, tag = atomic
+    t = task(tag)
+    store.create(t, Claims(message=message_key(tag), open=f"{tag}#2013-06", day=tag, cap=40))
+    assert store.move(moved(t, S.TASK_STATE_INPUT_REQUIRED))
+    gate, results, errors = threading.Barrier(8), [], []
 
     def sign(who: int) -> None:
         def edit(read: Task) -> Task | None:
@@ -222,7 +262,10 @@ def test_two_signers_at_the_same_instant_get_exactly_one_winner(store: ReviewSto
             out.metadata.update({"signedBy": f"planner-{who}"})
             return out
         gate.wait()
-        results.append(store.change("t1", edit))
+        try:
+            results.append(store.change(tag, edit))
+        except Exception as exc:  # noqa: BLE001  a clash that never cleared: an error, never a second winner
+            errors.append(exc)
 
     threads = [threading.Thread(target=sign, args=(i,)) for i in range(8)]
     for th in threads:
@@ -230,8 +273,9 @@ def test_two_signers_at_the_same_instant_get_exactly_one_winner(store: ReviewSto
     for th in threads:
         th.join()
     winners = [r for r in results if r is not None]
-    assert len(winners) == 1
-    assert store.load("t1") == winners[0]
+    assert len(winners) == 1, (len(winners), errors)
+    assert len(results) + len(errors) == 8
+    assert store.load(tag) == winners[0]
 
 
 # --- a review nobody is working on -----------------------------------------------------------------

@@ -13,6 +13,9 @@ COPY pyproject.toml README.md LICENSE ./
 COPY agentic_reporting ./agentic_reporting
 COPY forecasting ./forecasting
 COPY finetuning ./finetuning
+# pyproject.toml lists demand_agent as a package (ADR-0036), so the install needs the folder.
+# This image never runs it: its SDK (extra [a2a]) is not installed here.
+COPY demand_agent ./demand_agent
 RUN pip install ".[llm]"
 
 COPY specs ./specs
