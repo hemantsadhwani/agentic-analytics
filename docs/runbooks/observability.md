@@ -167,6 +167,31 @@ It checks the two pinned package lists the images are built from with `pip-audit
 console's packages with `npm audit`. It is not part of the deploy: a red scan means "read the
 advisory and bump the pin", never "the site is down".
 
+**What it does not cover.** The zip function `aref-<env>-chat` has no pinned list: its packages
+are resolved when it is built. It serves no traffic since the agent service took over `/api`.
+
+**Open finding, 16 Dec 2026 (the scan's first run).** `orjson` 3.13.0 in the service image has
+four advisories, published 8 to 10 Dec 2026: PYSEC-2026-4403 (a key mix-up in `loads`), 4405
+(use-after-free in `loads`), 4404 and 4406 (heap overflows in `dumps`). 3.13.0 was the newest
+release on PyPI that day, and the first of the four reaches back to 2.0.10, so no pin escapes
+them. The scan for that list stays red until a fixed release is pinned. That is the scan working.
+
+What we know about our exposure:
+
+- The library is there only because `langgraph-sdk` and `langsmith` require it.
+- Our own code never imports it (`tests/test_orjson_guard.py`).
+- Each flaw needs data to reach `orjson.loads` or `orjson.dumps`. The whole offline suite ran
+  with every call counted: 2,530 tests, 0 calls. The callers inside LangGraph are its remote
+  client and its Valkey and SQLite stores, which this product does not use.
+- `tests/orjson_guard.py` keeps counting on every test run. A change that starts calling the
+  library fails the run and names the caller.
+
+This is a statement about the paths the tests cover, with fake models. It is not a proof about
+every input on the deployed service.
+
+When a fixed release appears: run `python infra/linux_deps.py service --write`, check the new
+pin, and remove the guard (the file says how).
+
 ## 10. One small load test
 
 ```bash

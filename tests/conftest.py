@@ -8,13 +8,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import orjson_guard
 import pytest
 
-from samples import make_ops_db, make_sales_db
+orjson_guard.install()     # before any test module imports the product: see orjson_guard.py
+
+from samples import make_ops_db, make_sales_db  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SALES_SPEC = ROOT / "specs" / "sales_mbr.yaml"
 OPS_SPEC = ROOT / "specs" / "ops_weekly.yaml"
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """A run that called orjson fails, even when every test passed (orjson_guard.py)."""
+    if orjson_guard.CALLS:
+        print("\norjson was called during this run. Its open advisories now apply:\n"
+              + orjson_guard.report())
+        session.exitstatus = 1
 
 
 @pytest.fixture(scope="session")
