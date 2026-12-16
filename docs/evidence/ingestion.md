@@ -83,6 +83,18 @@ floor 0.80). All answer gates and all hard gates pass.
 
 ## 6. Things that went wrong on the way
 
+- A third test round (written as strict expected failures, then fixed) found 17 defects outside
+  the confirm rule: a failed index step could be published by a later build; one wrong digit
+  quarantined a whole scanned table; a deleted file could be re-indexed by a run already in flight;
+  the manifest could describe another run's index; second looks at pictures ran outside the cap;
+  the run's state grew with the corpus; S3 conditional writes skipped the key check; and smaller
+  ones. All 17 are fixed; their tests now pass (`tests/test_ingest_steps.py`,
+  `test_ingest_indexer.py`, `test_ingest_workspace.py`, `test_remote_index.py`).
+- The stricter chart rule (refuse two values swapped between labels) came after the real runs.
+  Re-run from the real run's cache with every model call refused ($0): the same 10 parts are
+  confirmed and every document keeps and quarantines exactly what it did, so the numbers in
+  section 4 stand.
+
 - The first vision run failed: a rendered scan (1.5 MB PNG) exceeded the request size of three
   models. Large pictures are now sent as JPEG under 1 MB (`pdfpages.for_model`).
 - The Tokyo managed reranker answered every call with "Your account is currently being verified".

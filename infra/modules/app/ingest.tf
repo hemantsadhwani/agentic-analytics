@@ -39,13 +39,17 @@ variable "ingest_enabled" {
   default     = false
 }
 
+# Measured 16 Dec 2026 (ADR-0038, eval/results/parser_bench.json): our own parser passed every
+# gate at no cost a page; Textract and Bedrock Data Automation did not. Their adapters stay in
+# the code, tested, but this module grants neither: choosing one later is its own change, with
+# its own lines in the deploy role and the boundary (infra/bootstrap), reviewed by the owner.
 variable "ingest_parser" {
-  description = "Who reads a PDF's layout: own (pdfplumber + pdfium in the function, no extra cost), textract (Amazon Textract, per page) or bda (Bedrock Data Automation, per page)."
+  description = "Who reads a PDF's layout: own (pdfplumber + pdfium in the function, no extra cost). The only choice this module grants."
   type        = string
   default     = "own"
   validation {
-    condition     = contains(["own", "textract", "bda"], var.ingest_parser)
-    error_message = "ingest_parser is one of own, textract, bda."
+    condition     = var.ingest_parser == "own"
+    error_message = "ingest_parser is own. Textract and Data Automation need their own security change first (ADR-0038)."
   }
 }
 
@@ -77,30 +81,6 @@ variable "ingest_second_model" {
       || (try(regex("^(?:(?:apac|us|eu|jp|au|ca|global|us-gov)[.])?([a-z0-9-]+)[.]", var.ingest_vision_model)[0], "a")
     != try(regex("^(?:(?:apac|us|eu|jp|au|ca|global|us-gov)[.])?([a-z0-9-]+)[.]", var.ingest_second_model)[0], "b")))
     error_message = "ingest_second_model must come from another vendor than ingest_vision_model (two readers from one vendor repeat each other's mistakes)."
-  }
-}
-
-variable "ingest_bda_project_arn" {
-  description = "Bedrock Data Automation project ARN. Required when ingest_parser = bda; otherwise empty."
-  type        = string
-  default     = ""
-  validation {
-    condition = (var.ingest_parser == "bda"
-      ? can(regex("^arn:aws:bedrock:[a-z0-9-]+:[0-9]{12}:data-automation-project/[A-Za-z0-9-]+$", var.ingest_bda_project_arn))
-    : var.ingest_bda_project_arn == "")
-    error_message = "With ingest_parser = bda, give a data-automation-project ARN; with any other parser, leave it empty."
-  }
-}
-
-variable "ingest_bda_profile_arn" {
-  description = "Bedrock Data Automation profile ARN (which regions may run the job). Required when ingest_parser = bda; otherwise empty."
-  type        = string
-  default     = ""
-  validation {
-    condition = (var.ingest_parser == "bda"
-      ? can(regex("^arn:aws:bedrock:[a-z0-9-]+:[0-9]{12}:data-automation-profile/[A-Za-z0-9.:-]+$", var.ingest_bda_profile_arn))
-    : var.ingest_bda_profile_arn == "")
-    error_message = "With ingest_parser = bda, give a data-automation-profile ARN; with any other parser, leave it empty."
   }
 }
 
@@ -393,7 +373,7 @@ resource "aws_iam_role_policy" "ingest" {
   role  = aws_iam_role.ingest[0].id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat([
+    Statement = [
       { Sid = "ReadUploads", Effect = "Allow", Action = ["s3:GetObject"],
       Resource = ["${aws_s3_bucket.ingest[0].arn}/${local.ingest_prefix}*"] },
       { Sid = "DocsWorkspace", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
@@ -408,19 +388,7 @@ resource "aws_iam_role_policy" "ingest" {
       Resource = local.ingest_model_arns },
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = ["${aws_cloudwatch_log_group.ingest[0].arn}:*"] },
-      ],
-      # Textract's async document actions have no resource type: "*" is the only form AWS takes.
-      var.ingest_parser == "textract" ? [
-        { Sid = "TextractAnalysis", Effect = "Allow",
-        Action = ["textract:StartDocumentAnalysis", "textract:GetDocumentAnalysis"], Resource = ["*"] },
-      ] : [],
-      var.ingest_parser == "bda" ? [
-        { Sid = "DataAutomationStart", Effect = "Allow", Action = ["bedrock:InvokeDataAutomationAsync"],
-        Resource = [var.ingest_bda_project_arn, var.ingest_bda_profile_arn] },
-        { Sid = "DataAutomationStatus", Effect = "Allow", Action = ["bedrock:GetDataAutomationStatus"],
-        Resource = ["arn:aws:bedrock:${local.region}:${local.account_id}:data-automation-invocation/*"] },
-      ] : [],
-    )
+    ]
   })
 }
 
@@ -437,17 +405,15 @@ resource "aws_lambda_function" "ingest" {
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the PDF, page pictures, the index
   environment {
     variables = {
-      INGEST_STORE           = local.ingest_store
-      ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id
-      DATA_KEY               = var.data_key # the same warehouse file the pipeline reads
-      INGEST_PARSER          = var.ingest_parser
-      INGEST_VISION_MODEL    = var.ingest_vision_model
-      INGEST_SECOND_MODEL    = var.ingest_second_model
-      INGEST_BDA_PROJECT_ARN = var.ingest_bda_project_arn
-      INGEST_BDA_PROFILE_ARN = var.ingest_bda_profile_arn
-      EMBEDDER               = "titan" # must equal the chat's embedder, or the index cannot be searched
-      PYTHONIOENCODING       = "utf-8"
-      ANTHROPIC_API_KEY      = "" # never the Anthropic API from here
+      INGEST_STORE        = local.ingest_store
+      ARTIFACTS_BUCKET    = aws_s3_bucket.artifacts.id
+      DATA_KEY            = var.data_key # the same warehouse file the pipeline reads
+      INGEST_PARSER       = var.ingest_parser
+      INGEST_VISION_MODEL = var.ingest_vision_model
+      INGEST_SECOND_MODEL = var.ingest_second_model
+      EMBEDDER            = "titan" # must equal the chat's embedder, or the index cannot be searched
+      PYTHONIOENCODING    = "utf-8"
+      ANTHROPIC_API_KEY   = "" # never the Anthropic API from here
     }
   }
   depends_on = [aws_cloudwatch_log_group.ingest, aws_iam_role_policy.ingest,

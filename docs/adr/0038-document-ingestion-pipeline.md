@@ -105,9 +105,25 @@ and `DocIndex.adopt`. Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/par
   every cell holds the same numbers as its twin. If the two reads do not line up, nothing with a
   number in that part is confirmed.
 - A caption that states a number is confirmed only if a second look at the picture saw every
-  number (the second model, or the same model on an enlarged copy offline).
+  number (the second model, or the same model on an enlarged copy offline), and nothing in the
+  second look shows two values swapped: each number's label (the three words before it) may not
+  name another value's item and none of its own. Known limit: a list written "A, B and C with
+  x, y and z" carries no labels, so there only the numbers are compared.
+- A table read from pixels is confirmed row by row: a row that fails starts its own chunk, so one
+  wrong digit quarantines its rows, not the whole table.
 - Two adversarial test rounds (16 Dec 2026) found 15 wrong confirmations in earlier versions;
   all are now ordinary tests in `tests/test_ingest_describe.py`.
+
+### What a failure leaves behind
+- `check` writes its result into the version's work folder. Only `index` publishes it to
+  `chunks/`, `quarantine/` and `graph/`, and it puts the previous files back if the build fails.
+  So a version whose index step failed is never published by a later build of another document.
+- `index` stops if the record names another upload (or the file was deleted meanwhile).
+- The index file carries its own manifest (a row in its `meta` table), so the description and the
+  index travel in one conditional write and cannot disagree after a race.
+- The state a run carries never holds a per-document map (Step Functions caps state at 256 KB).
+- Every second look at a picture is a planned item, run in the fan-out and counted against the
+  picture cap; a call whose reply was unusable is not paid for twice in the same run.
 
 ### What it showed: parsers (`eval/results/parser_bench.json`, $0 on captured outputs)
 | parser | usable price rows | wrong numbers indexed | group rows | names as headings | pictures | hidden line kept | $/page |

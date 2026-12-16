@@ -14,8 +14,10 @@ Rules every step keeps:
   writes the same file. A retry after a crash continues; it never doubles anything.
 * **The newest upload wins.** ``land`` writes the file's hash into the document's record.
   A step that finds another hash there belongs to an older upload and stops (``superseded``).
-* **A failed document changes nothing.** Chunks reach the index only in the last step. Until
-  then the document's previous version is still what the chat reads.
+* **A failed document changes nothing.** ``check`` leaves its result in the version's work
+  folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the build
+  fails. Until then the document's previous version is still what the chat reads and what any
+  other run's build indexes.
 * **Limits are checked first.** Size, page count and picture count are capped before any paid
   call (``Limits``). A file over a cap is refused with the reason; it is not half-read.
 """
@@ -36,6 +38,7 @@ from agentic_reporting.ingest.parsers import ParseFailed, Parser, Source, get_pa
 from agentic_reporting.ingest.workspace import (
     JSON,
     Store,
+    check_doc_id,
     chunks_key,
     get_chunks,
     get_json,
@@ -121,8 +124,8 @@ def _superseded(s: Settings, state: dict[str, Any]) -> bool:
 def _record(s: Settings, state: dict[str, Any], **update: Any) -> None:
     key = record_key(state["doc_id"])
     record = get_json(s.store, key) or {}
-    if record.get("sha") not in (None, state["sha"]):
-        return                                   # a newer upload owns the record now
+    if record.get("sha") != state["sha"]:
+        return              # a newer upload owns the record now (or it was removed)
     put_json(s.store, key, {**record, **update, "updated_at": _now()})
 
 
@@ -181,7 +184,10 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
         raise Rejected(f"{key!r}: put the file in one of {sorted(s.folders)} under {s.prefix!r}")
     if not name.lower().endswith(".pdf"):
         raise Rejected(f"{key!r}: only PDF files are read")
-    doc_id = doc_id_of(key)
+    try:
+        doc_id = check_doc_id(doc_id_of(key))
+    except ValueError as e:
+        raise Rejected(f"{key!r}: {e}") from e
     size = event.get("size")
     if isinstance(size, int) and size > s.limits.max_bytes:
         raise Rejected(f"{key!r}: {size} bytes, the limit is {s.limits.max_bytes}")
@@ -267,7 +273,8 @@ def describe_plan(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     The state machine runs the items side by side; ``describe_merge`` then finds them cached."""
     parsed = _parsed(s, state)
     items = describe.plan(parsed, s.vision, s.store, s.second)
-    pictures = sum(1 for i in items if i["what"] == "caption")
+    # Every picture a model is shown counts once, whether for a caption or a second look.
+    pictures = len({i["image"] for i in items if i["what"] in ("caption", "look")})
     pages = {i["page"] for i in items if i["what"] == "read"}
     if pictures > s.limits.max_pictures:
         raise Rejected(f"{state['doc_id']}: {pictures} new pictures, the limit is "
@@ -282,7 +289,7 @@ def describe_item(s: Settings, state: dict[str, Any], item: dict[str, Any]) -> d
     """One model call, into the cache. Raises ``describe.Throttled`` for the state machine's
     retry; any other failure is left for ``describe_merge`` to note (no caption, not confirmed)."""
     pdf = _pdf(s, state) if item["what"] == "read" else b""
-    png = s.store.get(image_key(item["image"])) if item["what"] == "caption" else None
+    png = s.store.get(image_key(item["image"])) if item["what"] in ("caption", "look") else None
     return describe.warm(item, pdf, png, s.vision, s.store, s.second)
 
 
@@ -292,8 +299,9 @@ def describe_merge(s: Settings, state: dict[str, Any],
     store what it found: captions, the pages as read, and which parts a second source confirmed."""
     doc_id, sha = state["doc_id"], state["sha"]
     parsed = _parsed(s, state)
-    out = describe.describe(parsed, _pdf(s, state), s.vision, s.store, s.second)
     warmed = [r for r in (results or state.get("results") or []) if isinstance(r, dict)]
+    failed = {str(k) for r in warmed for k in (r.get("failed") or [])}
+    out = describe.describe(parsed, _pdf(s, state), s.vision, s.store, s.second, skip=failed)
     cost = round(out.cost_usd + sum(float(r.get("cost_usd", 0)) for r in warmed), 8)
     calls = out.calls + sum(int(r.get("calls", 0)) for r in warmed)
     put_json(s.store, work_key(doc_id, sha, "described.json"), {
@@ -327,22 +335,30 @@ def chunk(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     return {**state, "chunk": {"title": title, "chunks": len(made), "by_kind": kinds}}
 
 
+STAGED = ("kept.jsonl", "quarantine.jsonl", "graph.jsonl")     # check's output, in the work folder
+
+
+def _published(doc_id: str) -> tuple[str, str, str]:
+    return chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)
+
+
 def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
-    """The gate. What passes becomes the document's chunk file; what fails is quarantined with
-    its reason. From here on the document's new version is what the next index build reads."""
+    """The gate. What passes is kept; what fails is quarantined with its reason. Both stay in
+    the version's work folder: ``index`` publishes them, so a failed build publishes nothing."""
     doc_id, sha = state["doc_id"], state["sha"]
     if _superseded(s, state):
         return {**state, "status": "superseded"}
     made = get_chunks(s.store, work_key(doc_id, sha, "chunks.jsonl"))
     kept, held = checks.check(made)
-    put_quarantine(s.store, quarantine_key(doc_id), held)
-    put_chunks(s.store, chunks_key(doc_id), kept)
+    put_quarantine(s.store, work_key(doc_id, sha, "quarantine.jsonl"), held)
+    put_chunks(s.store, work_key(doc_id, sha, "kept.jsonl"), kept)
     links = [{"chunk": c.id, "column": col, "value": v}
              for c in kept for col, vals in sorted((c.meta.get("mentions") or {}).items())
              for v in vals]
     import json
-    s.store.put(graph_key(doc_id), "".join(json.dumps(x, sort_keys=True) + "\n"
-                                           for x in links).encode("utf-8"), "application/x-ndjson")
+    s.store.put(work_key(doc_id, sha, "graph.jsonl"),
+                "".join(json.dumps(x, sort_keys=True) + "\n" for x in links).encode("utf-8"),
+                "application/x-ndjson")
     reasons: dict[str, int] = {}
     for q in held:
         reasons[q.reason] = reasons.get(q.reason, 0) + 1
@@ -352,10 +368,35 @@ def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
 
 # --- layer 6: index --------------------------------------------------------------------------
 
+def _small(stats: dict[str, Any]) -> dict[str, Any]:
+    """The build's stats for the run's state: never the per-document map, which grows with the
+    corpus (a state machine's state is capped at 256 KB)."""
+    return {k: v for k, v in stats.items() if k != "documents"}
+
+
 def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
+    """Publish the checked version and rebuild the index. If the build fails, the document's
+    previous files are put back, so no later build (of any document) publishes this version."""
     if state.get("status") == "superseded":
         return state
-    stats = indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir)
+    if _superseded(s, state):              # a newer upload landed, or the file was deleted
+        return {**state, "status": "superseded"}
+    doc_id, sha = state["doc_id"], state["sha"]
+    staged = [s.store.get(work_key(doc_id, sha, name)) for name in STAGED]
+    if staged[0] is None:
+        raise RuntimeError(f"{doc_id}: nothing checked; the check step did not finish")
+    before = [s.store.get(k) for k in _published(doc_id)]
+    for k, data in zip(_published(doc_id), staged, strict=True):
+        s.store.put(k, data or b"", "application/x-ndjson")
+    try:
+        stats = _small(indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir))
+    except Exception:
+        for k, data in zip(_published(doc_id), before, strict=True):
+            if data is None:
+                s.store.delete(k)
+            else:
+                s.store.put(k, data, "application/x-ndjson")
+        raise
     cost = round(float(state.get("parse", {}).get("cost_usd", 0))
                  + float(state.get("describe", {}).get("cost_usd", 0))
                  + float(stats.get("embed_cost_usd", 0)), 6)
@@ -378,7 +419,7 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
         return {"doc_id": doc_id, "status": "kept"}        # another file owns this id now
     for key in (chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)):
         s.store.delete(key)
-    stats = indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir)
+    stats = _small(indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir))
     put_json(s.store, record_key(doc_id), {"doc_id": doc_id, "key": event["key"],
                                            "status": "removed", "updated_at": _now()})
     return {"doc_id": doc_id, "status": "removed", "index": stats}

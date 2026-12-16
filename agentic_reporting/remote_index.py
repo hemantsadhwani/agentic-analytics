@@ -86,6 +86,8 @@ class IndexCache:
         except Exception as exc:  # noqa: BLE001  any failure: keep what we have, say why once
             code = _code(exc)
             if code in MISSING or code in CLOSED:
+                if self.path is not None:
+                    self.path.unlink(missing_ok=True)     # its rows were copied out; not kept
                 self.etag, self.path = None, None
                 self._say("no index" if code in MISSING else "not readable")
             else:

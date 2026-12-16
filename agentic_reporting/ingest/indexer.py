@@ -21,6 +21,10 @@ A failed check leaves the old index in place and fails the step.
 
 **Two runs at once.** The replace is conditional (``Store.put_if`` on the tag that was read).
 The run that loses reads the winner's file and adds its own chunks: at most ``TRIES`` rounds.
+
+**What is in it.** The file says so itself: a ``manifest`` row in its ``meta`` table (counts per
+document, embedding model, when built). It travels inside the one conditional write, so it can
+never describe another run's index (``read_manifest``).
 """
 
 from __future__ import annotations
@@ -34,15 +38,14 @@ from typing import Any
 from agentic_reporting.documents import Chunk, load_chunks
 from agentic_reporting.ingest.workspace import (
     INDEX_KEY,
-    MANIFEST_KEY,
     Store,
     get_chunks,
     get_quarantine,
-    put_json,
 )
 
 TRIES = 4
 SQLITE = "application/vnd.sqlite3"
+MANIFEST = "ingest_manifest"            # the key of the manifest row in the index's meta table
 
 
 class IndexRejected(RuntimeError):
@@ -54,18 +57,19 @@ class IndexBusy(RuntimeError):
 
 
 def wanted_chunks(store: Store, db: str | Path | None) -> tuple[list[Chunk], dict[str, int], set[str]]:
-    """Every chunk the index must hold, how many per document, and the ids it must never hold."""
+    """Every chunk the index must hold, how many per document, and the ids it must never hold.
+    The counts leave out banned ids: they say what the index holds, not what the files list."""
     chunks: list[Chunk] = []
     if db is not None:
         own, _ = load_chunks(db)
         chunks += own
+    banned = {q.id for key in store.keys("quarantine/") for q in get_quarantine(store, key)}
     per_doc: dict[str, int] = {}
     for key in store.keys("chunks/"):
         doc_id = key[len("chunks/"):-len(".jsonl")]
         mine = get_chunks(store, key)
-        per_doc[doc_id] = len(mine)
+        per_doc[doc_id] = sum(1 for c in mine if c.id not in banned)
         chunks += mine
-    banned = {q.id for key in store.keys("quarantine/") for q in get_quarantine(store, key)}
     return chunks, per_doc, banned
 
 
@@ -91,6 +95,8 @@ def rebuild(store: Store, *, db: str | Path | None, embedder: Any,
     from agentic_reporting.doc_index import DocIndex
     t0 = time.perf_counter()
     last: dict[str, Any] = {}
+    if workdir is not None:
+        Path(workdir).mkdir(parents=True, exist_ok=True)
     for attempt in range(1, tries + 1):
         wanted, per_doc, banned = wanted_chunks(store, db)
         wanted = [c for c in wanted if c.id not in banned]
@@ -104,15 +110,38 @@ def rebuild(store: Store, *, db: str | Path | None, embedder: Any,
             try:
                 stats = index.sync(wanted)
                 verify(index, wanted, banned)
+                manifest = {"chunks": len(wanted), "documents": per_doc,
+                            "embed_model": stats["embed_model"],
+                            "own_sources": len(wanted) - sum(per_doc.values()),
+                            "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                with index.conn:
+                    index.conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)",
+                                       (MANIFEST, json.dumps(manifest, sort_keys=True)))
             finally:
                 index.close()
             data = path.read_bytes()
         last = {**stats, "chunks": len(wanted), "documents": per_doc, "attempt": attempt,
                 "bytes": len(data), "seconds": round(time.perf_counter() - t0, 2)}
         if store.put_if(INDEX_KEY, data, SQLITE, tag=current[1] if current else None):
-            put_json(store, MANIFEST_KEY, {
-                "chunks": len(wanted), "documents": per_doc, "embed_model": stats["embed_model"],
-                "own_sources": len(wanted) - sum(per_doc.values()), "bytes": len(data),
-                "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
             return last
     raise IndexBusy(f"the index was replaced by other runs {tries} times; last: {json.dumps(last)}")
+
+
+def read_manifest(store: Store, workdir: str | Path | None = None) -> dict[str, Any] | None:
+    """What the published index holds, read from the index itself; None before the first build."""
+    import sqlite3
+    current = store.get(INDEX_KEY)
+    if current is None:
+        return None
+    if workdir is not None:
+        Path(workdir).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=workdir, prefix="manifest-",
+                                     ignore_cleanup_errors=True) as tmp:
+        path = Path(tmp) / "docs_index.sqlite"
+        path.write_bytes(current)
+        conn = sqlite3.connect(path)
+        try:
+            row = conn.execute("SELECT value FROM meta WHERE key = ?", (MANIFEST,)).fetchone()
+        finally:
+            conn.close()
+    return None if row is None else {**json.loads(row[0]), "bytes": len(current)}

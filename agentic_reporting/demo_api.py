@@ -183,6 +183,7 @@ class Demo:
         self._docs = value
         if getattr(self, "remote_docs", None) is not None:
             self.remote_docs.baked = value
+            self.remote_docs.adopted = None       # a new baked index holds none of the rows yet
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no

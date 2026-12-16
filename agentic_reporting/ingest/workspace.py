@@ -12,7 +12,7 @@ Everything a layer produces is a file under one prefix (ADR-0038):
     chunks/<doc>.jsonl              the document's chunks that passed the checks (what is indexed)
     quarantine/<doc>.jsonl          the ones that failed, each with its reason (never indexed)
     graph/<doc>.jsonl               chunk -> product links, for the knowledge-graph load
-    index/docs_index.sqlite         the index the chat reads; index/manifest.json says what is in it
+    index/docs_index.sqlite         the index the chat reads; its meta table says what is in it
 
 No database table: a step's result is a file named after the content's hash, so running a step
 twice writes the same file, and a retry continues where the last attempt stopped.
@@ -33,12 +33,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Protocol
 
-from agentic_reporting.blobs import LocalBlobs, S3Blobs
+from agentic_reporting.blobs import LocalBlobs, S3Blobs, check_key
 from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest.model import Quarantined, sha256
 
 INDEX_KEY = "index/docs_index.sqlite"
-MANIFEST_KEY = "index/manifest.json"
 JSON = "application/json"
 JSONL = "application/x-ndjson"
 
@@ -80,7 +79,7 @@ class S3Store(S3Blobs):
 
     def get_with_tag(self, key: str) -> tuple[bytes, str] | None:
         try:
-            out = self.client.get_object(Bucket=self.bucket, Key=self.prefix + key)
+            out = self.client.get_object(Bucket=self.bucket, Key=self.prefix + check_key(key))
         except self.client.exceptions.NoSuchKey:
             return None
         return out["Body"].read(), out["ETag"]
@@ -89,25 +88,31 @@ class S3Store(S3Blobs):
         from botocore.exceptions import ClientError
         cond = {"IfNoneMatch": "*"} if tag is None else {"IfMatch": tag}
         try:
-            self.client.put_object(Bucket=self.bucket, Key=self.prefix + key, Body=data,
+            self.client.put_object(Bucket=self.bucket, Key=self.prefix + check_key(key), Body=data,
                                    ContentType=content_type, **cond)
         except ClientError as e:
+            # If-Match on an object deleted since it was read: S3 says NoSuchKey (404). The
+            # writer lost all the same: it reads again and decides again.
             if e.response.get("Error", {}).get("Code") in (
-                    "PreconditionFailed", "ConditionalRequestConflict", "412", "409"):
+                    "PreconditionFailed", "ConditionalRequestConflict", "412", "409",
+                    "NoSuchKey", "404"):
                 return False
             raise
         return True
 
     def delete(self, key: str) -> None:
-        self.client.delete_object(Bucket=self.bucket, Key=self.prefix + key)
+        self.client.delete_object(Bucket=self.bucket, Key=self.prefix + check_key(key))
 
 
 def open_store(url: str) -> Store:
-    """``s3://bucket/prefix`` or a folder path."""
+    """``s3://bucket/prefix``, ``file:///folder`` or a folder path."""
     if url.startswith("s3://"):
         bucket, _, prefix = url[len("s3://"):].partition("/")
         return S3Store(bucket, prefix)
-    return LocalStore(Path(url[len("file://"):] if url.startswith("file://") else url))
+    path = url[len("file://"):] if url.startswith("file://") else url
+    if re.match(r"/[A-Za-z]:[/\\]", path):          # file:///C:/x on Windows -> C:/x
+        path = path[1:]
+    return LocalStore(Path(path))
 
 
 # --- keys -----------------------------------------------------------------------------------

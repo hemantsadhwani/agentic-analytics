@@ -322,44 +322,6 @@ run "ingest_on_dev" {
   }
 }
 
-run "ingest_textract_grants_textract_only" {
-  command = apply
-  variables {
-    name           = "aref-dev"
-    ingest_enabled = true
-    ingest_parser  = "textract"
-  }
-  assert {
-    condition = (toset(one([for s in jsondecode(aws_iam_role_policy.ingest[0].policy).Statement : s.Action if s.Sid == "TextractAnalysis"]))
-      == toset(["textract:StartDocumentAnalysis", "textract:GetDocumentAnalysis"])
-    && !strcontains(aws_iam_role_policy.ingest[0].policy, "DataAutomation"))
-    error_message = "parser textract: the two async analysis actions, no Data Automation"
-  }
-  assert {
-    condition     = aws_lambda_function.ingest[0].environment[0].variables["INGEST_PARSER"] == "textract"
-    error_message = "the function is told which parser"
-  }
-}
-
-run "ingest_bda_grants_data_automation_only" {
-  command = apply
-  variables {
-    name                   = "aref-dev"
-    ingest_enabled         = true
-    ingest_parser          = "bda"
-    ingest_bda_project_arn = "arn:aws:bedrock:ap-south-1:111122223333:data-automation-project/abc123"
-    ingest_bda_profile_arn = "arn:aws:bedrock:ap-south-1:111122223333:data-automation-profile/apac.data-automation-v1"
-  }
-  assert {
-    condition = (toset(one([for s in jsondecode(aws_iam_role_policy.ingest[0].policy).Statement : s.Resource if s.Sid == "DataAutomationStart"]))
-      == toset([var.ingest_bda_project_arn, var.ingest_bda_profile_arn])
-      && one([for s in jsondecode(aws_iam_role_policy.ingest[0].policy).Statement : s.Resource if s.Sid == "DataAutomationStatus"])
-      == ["arn:aws:bedrock:ap-south-1:111122223333:data-automation-invocation/*"]
-    && !strcontains(aws_iam_role_policy.ingest[0].policy, "textract:"))
-    error_message = "parser bda: start on the project and profile, status on this account's invocations, no Textract"
-  }
-}
-
 run "ingest_in_region_models_only_without_a_profile" {
   command = apply
   variables {
@@ -423,12 +385,13 @@ run "ingest_parser_must_be_known" {
   expect_failures = [var.ingest_parser]
 }
 
-run "ingest_bda_needs_its_arns" {
+# The measured choice is our own parser; a managed one needs its own security change first.
+run "ingest_managed_parsers_are_not_granted_here" {
   command = plan
   variables {
-    name           = "aref-dev"
-    ingest_enabled = true
-    ingest_parser  = "bda"
+    name          = "aref-dev"
+    ingest_parser = "textract"
   }
-  expect_failures = [var.ingest_bda_project_arn, var.ingest_bda_profile_arn]
+  expect_failures = [var.ingest_parser]
 }
+

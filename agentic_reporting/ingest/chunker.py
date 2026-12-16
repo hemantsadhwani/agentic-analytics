@@ -94,6 +94,7 @@ class _Table:
     reads: list[str] = field(default_factory=list)
     claims: list[Ref] = field(default_factory=list)
     heads: list[tuple[Ref, str, str]] = field(default_factory=list)   # the headings above it
+    ok: bool | None = None                    # were the open chunk's rows confirmed (or read by code)?
     first: tuple[Ref, Any] | None = None      # (ref, box) of the element the open chunk starts in
 
 
@@ -258,7 +259,13 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
             elif e.kind == "table":
                 flush_text()
                 header = [str(h).strip() for h in e.header]
+                ok = e.read_by == "code" or ref in confirmed
                 if e.continued and table is not None:
+                    # The describe layer splits a table whose rows were not all confirmed into
+                    # two parts, the second "continued". Rows with another verdict start a new
+                    # chunk, so one bad digit quarantines its own rows, not the whole table.
+                    if table.lines and table.ok is not None and table.ok != ok:
+                        flush_table()
                     if e.text.strip():
                         table.title = table.title or e.text.strip().rstrip(".")
                     if header and header != table.header:
@@ -269,6 +276,7 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                     table = _Table(title=e.text.strip().rstrip("."), header=header, section=section(),
                                    heads=above())
                 add_rows(e, ref)
+                table.ok = ok if table.lines else None
             elif e.kind == "figure":
                 flush_text()
                 flush_table()

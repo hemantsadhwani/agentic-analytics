@@ -25,7 +25,8 @@ applies these lines to `infra/bootstrap/` (never a workflow) and runs the bootst
 
 The exact JSON, line by line with what each line does and does not allow, is in the owner's
 review page. Textract, Data Automation and the Tokyo reranker need lines only if they are ever
-chosen; the measured choice uses none of them.
+chosen; the measured choice uses none of them. So `ingest.tf` accepts only `ingest_parser = "own"`
+and grants the function no Textract or Data Automation action (a Terraform test holds both).
 
 Then set `ingest_enabled = true` in `infra/envs/<env>` and release as usual (push to `main` for
 dev; "Promote to prod" for prod). After the deploy, call the function once:
@@ -53,12 +54,12 @@ What is under `docs/`:
 | Key | What it is |
 |---|---|
 | `records/<doc>.json` | One record per document: hash, status, counts, cost, the last error |
-| `work/<doc>/<sha12>/` | That version's steps: `source.pdf`, `parsed.json`, `described.json`, `chunks.jsonl` |
+| `work/<doc>/<sha12>/` | That version's steps: `source.pdf`, `parsed.json`, `described.json`, `chunks.jsonl`, and the checked result (`kept.jsonl`, `quarantine.jsonl`, `graph.jsonl`) until `index` publishes it |
 | `images/`, `captions/`, `reads/` | Pictures and what the vision models said, by picture hash (paid once) |
 | `chunks/<doc>.jsonl` | The chunks that passed the checks (what is indexed) |
 | `quarantine/<doc>.jsonl` | The chunks that failed, each with its reason |
 | `graph/<doc>.jsonl` | Chunk to product links for the graph load |
-| `index/docs_index.sqlite` | The documents' index; the chat copies its rows into its own index |
+| `index/docs_index.sqlite` | The documents' index; the chat copies its rows into its own index. Its `meta` table holds the manifest (`--status` prints it) |
 
 ## 3. Who may read a document
 

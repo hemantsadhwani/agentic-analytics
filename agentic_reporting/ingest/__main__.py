@@ -42,7 +42,8 @@ def main(argv: list[str] | None = None) -> int:
             r = get_json(store, key) or {}
             print(f"{r.get('doc_id', key):32} {r.get('status', '?'):9} chunks={r.get('chunks')} "
                   f"quarantined={r.get('quarantined')} cost=${r.get('cost_usd', 0)}")
-        print(json.dumps(get_json(store, "index/manifest.json"), indent=1))
+        from agentic_reporting.ingest.indexer import read_manifest
+        print(json.dumps(read_manifest(store), indent=1))
         return 0
     prefix, folders = steps.load_folders()
     vision = FakeVision() if args.vision == "fake" else BedrockVision(args.vision)
