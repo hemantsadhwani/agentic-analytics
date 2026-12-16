@@ -66,6 +66,16 @@ variable "demand_daily_cap" {
   }
 }
 
+variable "demand_worker_memory_mb" {
+  description = "Demand worker memory. Lambda gives CPU in step with memory: two CPUs up to 3,008 MB, six at 10,240. The worker re-tests its two slow model families in one process per CPU (demand_agent/retest.py), so this number is the review's speed. It bills per second used; nothing runs when idle."
+  type        = number
+  default     = 3008
+  validation {
+    condition     = var.demand_worker_memory_mb >= 2048 && var.demand_worker_memory_mb <= 10240 && floor(var.demand_worker_memory_mb) == var.demand_worker_memory_mb
+    error_message = "demand_worker_memory_mb is a whole number of MB from 2048 to 10240."
+  }
+}
+
 locals {
   demand_on       = local.pipeline_on && local.auth_on
   demand_resource = "${local.name}-demand" # the resource server identifier: the scopes' prefix
@@ -321,7 +331,7 @@ resource "aws_lambda_function" "demand_worker" {
   image_uri     = local.pipeline_image
   architectures = [var.pipeline_architecture]
   image_config { command = ["demand_agent.worker.handler"] }
-  memory_size = var.pipeline_memory_mb
+  memory_size = var.demand_worker_memory_mb # two CPUs: the re-test runs in two processes
   timeout     = 600
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy and the forecast store
   environment {

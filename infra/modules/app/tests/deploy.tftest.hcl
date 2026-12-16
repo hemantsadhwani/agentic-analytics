@@ -653,9 +653,9 @@ run "demand_agent_on_dev" {
   }
   assert {
     condition = (aws_lambda_function.demand[0].memory_size == 1024 && aws_lambda_function.demand[0].timeout == 30
-      && aws_lambda_function.demand_worker[0].memory_size == 2048 && aws_lambda_function.demand_worker[0].timeout == 600
+      && aws_lambda_function.demand_worker[0].memory_size == 3008 && aws_lambda_function.demand_worker[0].timeout == 600
     && aws_lambda_function.demand_worker[0].ephemeral_storage[0].size == 1024)
-    error_message = "front door 1024 MB / 30 s; worker the pipeline's memory, 600 s, 1 GB of /tmp"
+    error_message = "front door 1024 MB / 30 s; worker 3008 MB (two CPUs), 600 s, 1 GB of /tmp"
   }
   assert {
     condition     = aws_lambda_function_event_invoke_config.demand_worker[0].maximum_retry_attempts == 0

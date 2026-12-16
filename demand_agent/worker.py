@@ -13,7 +13,8 @@ The front door stores a SUBMITTED task and starts this function asynchronously. 
    of the store's own month. **Integrity check 1:** its hash must equal the store run's
    ``data_hash``; else FAILED ("the sales history changed since the forecast was made").
 3. Every model is re-tested with the same rolling-origin backtest as the pipeline, one model
-   at a time, with one status write each ("Re-testing model 3 of 8: auto_ets").
+   at a time, with one status write each ("Re-testing model 3 of 8: auto_ets"). The two slow
+   families run split across processes, with the same numbers (``retest.py``).
 4. **Integrity check 2:** the champion's re-tested one-month-ahead forecast for the month must
    match the store's p50 (within 1 unit or 0.5%). The agent proves it can reproduce its own
    forecast before it judges it; else FAILED.
@@ -50,6 +51,7 @@ from demand_agent.contracts import Basis, Refusal, ReviewVerdict
 from demand_agent.events import log, short_error
 from demand_agent.note import Written, write_note
 from demand_agent.parts import agent_message, metadata, verdict_artifact
+from demand_agent.retest import SPLIT, retest, worker_count
 from demand_agent.taskstore import DynamoTable, ReviewStore
 from forecasting import models as fmodels
 from forecasting.backtest import run_backtest
@@ -69,7 +71,8 @@ Retest = Callable[[pd.DataFrame, str, ModelFn], pd.DataFrame]
 
 
 def retest_one(panel: pd.DataFrame, name: str, fn: ModelFn) -> pd.DataFrame:
-    """One model through the pipeline's own backtest (every origin, every step)."""
+    """One model through the pipeline's own backtest (every origin, every step), in this
+    process. ``retest.retest`` gives the same frame sooner; this is what it is checked against."""
     return run_backtest(panel, {name: fn})
 
 
@@ -79,7 +82,7 @@ class WorkerDeps:
     forecast_store: Callable[[], Path | None]     # the local copy of the forecast store
     warehouse: Callable[[], Path | None]          # the local copy of the warehouse
     provider: Callable[[], Any]                   # the note's model, built when first needed
-    retest: Retest = retest_one
+    retest: Retest = retest
     models: Callable[[], dict[str, ModelFn]] = lambda: fmodels.select("all")
     clock: Callable[[], float] = time.monotonic
 
@@ -147,9 +150,11 @@ class Review:
 
         chosen = self.deps.models()
         frames = []
+        retest_started = self.deps.clock()
         for i, (name, fn) in enumerate(chosen.items(), 1):
             self.write(S.TASK_STATE_WORKING, text=f"Re-testing model {i} of {len(chosen)}: {name}")
             frames.append(self.deps.retest(panel, name, fn))
+        retest_seconds = round(self.deps.clock() - retest_started, 1)
         frame = level_frame(pd.concat(frames, ignore_index=True), level_of(own))
         rows = frame[frame["series_id"] == own]
 
@@ -180,7 +185,8 @@ class Review:
         task.artifacts.append(verdict_artifact(verdict))
         self.write(S.TASK_STATE_INPUT_REQUIRED, text=READY)
         self.log("ready", verdict=c.verdict, note_source=note.source, model_calls=note.calls,
-                 cost_usd=verdict.cost_usd, seconds=verdict.seconds, note_attempts=len(note.attempts))
+                 cost_usd=verdict.cost_usd, seconds=verdict.seconds,
+                 retest_seconds=retest_seconds, note_attempts=len(note.attempts))
         return "TASK_STATE_INPUT_REQUIRED"
 
     def refusals(self, conn: sqlite3.Connection, series: str, period: str) -> tuple[str, Any]:
@@ -293,8 +299,49 @@ def cloud_deps() -> WorkerDeps:
     return _DEPS
 
 
+def retest_check(deps: WorkerDeps, compare: bool = False) -> dict[str, Any]:
+    """Time the re-test on this function's own data: no task, no write, no model call.
+
+        {"check": "retest"}                      # seconds per model, as a review runs them
+        {"check": "retest", "compare": true}     # also each split model in ONE process, and
+                                                 # whether the two frames are equal
+
+    The measure behind every "a review takes N seconds" in the docs, and the proof on Lambda
+    itself that the split re-test gives the plain one's numbers. Only a caller with
+    ``lambda:InvokeFunction`` on the worker can send it (the front door never does)."""
+    started = deps.clock()
+    path, db = deps.forecast_store(), deps.warehouse()
+    if path is None or db is None:
+        return {"check": "retest", "ok": False, "why": "the store or the warehouse is missing"}
+    with closing(open_ro(path)) as conn:
+        meta = run_meta(conn)
+    panel, _ = load_panel(db, meta["as_of"])
+    out: dict[str, Any] = {"check": "retest", "cpus": os.cpu_count(), "workers": worker_count(),
+                           "data_hash_matches": data_hash(panel) == meta["data_hash"],
+                           "load_seconds": round(deps.clock() - started, 1),
+                           "seconds": {}, "rows": 0}
+    if compare:
+        out |= {"one_process_seconds": {}, "equal": {}}
+    for name, fn in deps.models().items():
+        t = deps.clock()
+        frame = deps.retest(panel, name, fn)
+        out["seconds"][name] = round(deps.clock() - t, 2)
+        out["rows"] += len(frame)
+        if compare and name in SPLIT:
+            t = deps.clock()
+            plain = retest_one(panel, name, fn)
+            out["one_process_seconds"][name] = round(deps.clock() - t, 2)
+            out["equal"][name] = bool(frame.equals(plain))
+    out["retest_seconds"] = round(sum(out["seconds"].values()), 1)
+    out["ok"] = out["data_hash_matches"] and all(out.get("equal", {}).values())
+    log("worker_retest_check", None, None, **{k: v for k, v in out.items() if k != "check"})
+    return out
+
+
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """Lambda entry point (asynchronous invoke from the front door)."""
+    if event.get("check") == "retest":
+        return retest_check(cloud_deps(), compare=bool(event.get("compare")))
     task_id = str(event.get("task_id") or "")
     if not task_id:
         log("worker_bad_event", None, None)
