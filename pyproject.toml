@@ -54,17 +54,26 @@ redis = ["redis>=5,<9"]
 # for Lambda (via the Lambda Web Adapter) and ECS Fargate. PyJWT[crypto] verifies Cognito access
 # tokens inside the service, so the image is safe with or without a gateway in front.
 # ag-ui-protocol: the AG-UI event types and SSE encoder for /api/agui (ADR-0031); pure Python.
+# httpx: the service's A2A client of the demand-planning agent (demand_review/client.py, ADR-0036).
 api = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "pyjwt[crypto]>=2.9,<3",
-       "ag-ui-protocol>=1.0,<2"]
-all = ["agentic-reporting[llm,dev,ontology,graphdb,observe,forecast,mcp,aws,postgres,redis,api]"]
+       "ag-ui-protocol>=1.0,<2", "httpx>=0.27,<1"]
+# The demand-planning agent's A2A front door (demand_agent/, ADR-0036): the official A2A SDK with
+# its FastAPI routes. Only that agent uses it; the sales assistant calls it with plain HTTP.
+a2a = ["a2a-sdk[fastapi]>=1.4,<2", "pyjwt[crypto]>=2.9,<3"]
+all = ["agentic-reporting[llm,dev,ontology,graphdb,observe,forecast,mcp,aws,postgres,redis,api,a2a]"]
 
 [project.scripts]
 agentic-reporting = "agentic_reporting.run:main"
 
 [tool.setuptools]
 packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporting.store",
+            "agentic_reporting.investigate", "agentic_reporting.demand_review",
             "forecasting", "finetuning", "finetuning.section_writer",
-            "finetuning.reader"]
+            "finetuning.reader", "demand_agent"]
+
+[tool.setuptools.package-data]
+# The demand agent's note prompt is read from the package at run time (demand_agent/note.py).
+demand_agent = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

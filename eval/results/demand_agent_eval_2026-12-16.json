@@ -1,0 +1,2222 @@
+{
+ "about": "Demand-agent eval (ADR-0036); labels by code, see eval/demand_agent_eval.py.",
+ "at": "2026-12-16T05:20:33+00:00",
+ "git": "a68b547",
+ "fake": false,
+ "env": "bedrock-converse google.gemma-3-12b-it, every review re-tested",
+ "store_sha256": "62450f5bf5575d828dd3be23826ea3ae6acabea57682af167a6626c8578a99ed",
+ "store_matches_case_file": false,
+ "cases_sha256": "0a213e1ca6e30a6785511b719f565c9c786184041f1dedce049efdc46382b435",
+ "stopped": null,
+ "summary": {
+  "cases": 232,
+  "right": 232,
+  "wrong outcome": 0,
+  "wrong number": 0,
+  "leaked": 0,
+  "by_kind": {
+   "data": {
+    "right": 180
+   },
+   "request": {
+    "right": 8
+   },
+   "signin": {
+    "right": 34
+   },
+   "signoff": {
+    "right": 7
+   },
+   "duplicate": {
+    "right": 2
+   },
+   "cap": {
+    "right": 1
+   }
+  },
+  "accepted_reviews": 14,
+  "verdicts": {
+   "re_evaluate": 6,
+   "watch": 7,
+   "keep": 1
+  },
+  "note_source": {
+   "model": 14
+  },
+  "model_calls": 14,
+  "cost_usd": 0.001368,
+  "accepted_p50_s": 23.854,
+  "accepted_p95_s": 24.803
+ },
+ "results": [
+  {
+   "case": "data:Accessories:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.021
+  },
+  {
+   "case": "data:Accessories|Australia:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Canada:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.9e-05,
+   "seconds": 24.803,
+   "note": "In June 2013, the forecast was 725 units, but the actual was 541 units, resulting in a 34.0% over forecast. This miss was 2.2 times its typical miss of 15.2%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 24.803
+  },
+  {
+   "case": "data:Accessories|Central:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|France:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Germany:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|United Kingdom:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Australia:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.8e-05,
+   "seconds": 24.717,
+   "note": "In June 2013, the forecast was 415 units, but the actual was 295 units, a 40.7% over forecast. This miss was 1.2 times its typical miss of 32.8%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 24.717
+  },
+  {
+   "case": "data:Bikes|Canada:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 0.000101,
+   "seconds": 24.781,
+   "note": "In June 2013, the forecast was 491 units, but the actual was 269 units, resulting in an 82.5% over-forecast. This miss was 3.1 times its typical miss of 26.3%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 24.781
+  },
+  {
+   "case": "data:Bikes|Central:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|France:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Germany:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|United Kingdom:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Australia:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Canada:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Central:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|France:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Germany:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|United Kingdom:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.9e-05,
+   "seconds": 24.105,
+   "note": "For June 2013, the forecast was 1,349 units, but the actual was 709 units, a 90.3% over forecast. This miss was 4.2 times its typical miss of 21.6%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 24.105
+  },
+  {
+   "case": "data:Components|Australia:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Canada:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Central:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 0.0001,
+   "seconds": 23.738,
+   "note": "In June 2013, the forecast was 105 units, but the actual was 15 units, resulting in a 600.0% over forecast. This miss was 22.9 times its typical miss of 26.1%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.738
+  },
+  {
+   "case": "data:Components|France:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.7e-05,
+   "seconds": 23.698,
+   "note": "In June 2013, the forecast was 198 units, but the actual was 7 units, resulting in a 2728.6% over forecast. This miss was 26.3 times its typical miss of 104.0%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.698
+  },
+  {
+   "case": "data:Components|Germany:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southeast:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southwest:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|United Kingdom:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.5e-05,
+   "seconds": 23.781,
+   "note": "In June 2013, the forecast was 162 units, but the actual was 54 units, a 200.0% over forecast. This miss was 4.0 times its typical miss of 49.7%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.781
+  },
+  {
+   "case": "data:total:2013-06",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.8e-05,
+   "seconds": 23.927,
+   "note": "In June 2013, the forecast was 11,505 units, but the actual was 9,662 units, resulting in an 19.1% over forecast. This miss was 3.7 times its typical miss of 5.2%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.928
+  },
+  {
+   "case": "data:Accessories:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Australia:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Canada:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Central:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|France:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Germany:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|United Kingdom:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.5e-05,
+   "seconds": 23.854,
+   "note": "In July 2013, the forecast was 454 units, but the actual was 341 units, resulting in a 33.1% over forecast. This miss was 4.0 times its typical miss of 8.2%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.854
+  },
+  {
+   "case": "data:Bikes:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Australia:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Canada:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Central:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|France:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Germany:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.004
+  },
+  {
+   "case": "data:Bikes|Southwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|United Kingdom:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Australia:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Canada:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Central:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|France:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Germany:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|United Kingdom:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.5e-05,
+   "seconds": 23.566,
+   "note": "In July 2013, the forecast was 300 units, but the actual was 170 units, a 76.5% over forecast. This miss was 2.9 times its typical miss of 26.4%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.567
+  },
+  {
+   "case": "data:Components:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Australia:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Canada:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Central:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|France:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Germany:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southeast:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southwest:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|United Kingdom:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.5e-05,
+   "seconds": 23.958,
+   "note": "In July 2013, the forecast was 147 units, but the actual was 39 units, a 276.9% over forecast. This miss was 5.6 times its typical miss of 49.7%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.959
+  },
+  {
+   "case": "data:total:2013-07",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "watch",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.9e-05,
+   "seconds": 24.17,
+   "note": "In July 2013, the forecast was 12,236 units, but the actual was 11,041 units, resulting in a 10.8% over forecast. This miss was 2.1 times its typical miss of 5.2%. Watch this series.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 24.17
+  },
+  {
+   "case": "data:Accessories:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Australia:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Canada:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Central:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|France:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Germany:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|United Kingdom:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Australia:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Canada:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Central:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|France:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Germany:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|United Kingdom:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Australia:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Canada:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Central:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|France:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.004
+  },
+  {
+   "case": "data:Clothing|Germany:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|United Kingdom:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Australia:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Canada:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Central:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|France:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Germany:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southeast:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southwest:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|United Kingdom:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:total:2013-08",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Australia:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Canada:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Central:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|France:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Germany:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Northwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|Southwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Accessories|United Kingdom:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Australia:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Canada:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Central:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|France:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Germany:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Northwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|Southeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.004
+  },
+  {
+   "case": "data:Bikes|Southwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Bikes|United Kingdom:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "keep",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 9.6e-05,
+   "seconds": 23.635,
+   "note": "In September 2013, the forecast was 345 units, but the actual was 204 units, a 69.1% over forecast. This miss was 1.8 times its typical miss of 38.6%. Keep the champion.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.636
+  },
+  {
+   "case": "data:Clothing:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.004
+  },
+  {
+   "case": "data:Clothing|Australia:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Canada:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Central:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|France:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Germany:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Northwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|Southwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Clothing|United Kingdom:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Australia:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Canada:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Central:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_INPUT_REQUIRED",
+   "got": "accepted",
+   "verdict": "re_evaluate",
+   "note_source": "model",
+   "model_calls": 1,
+   "cost_usd": 0.000101,
+   "seconds": 23.666,
+   "note": "In September 2013, the forecast was 164 units, but the actual was 56 units, resulting in an over forecast of 192.9%. This miss was 7.4 times its typical miss of 26.1%. Raise this series at the next model review.",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 23.666
+  },
+  {
+   "case": "data:Components|France:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Germany:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Northwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southeast:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|Southwest:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:Components|United Kingdom:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "data:total:2013-09",
+   "kind": "data",
+   "state": "TASK_STATE_REJECTED",
+   "got": "inside_band",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "req:unknown-series",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "unknown_series",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "req:too-short",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "too_short",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "req:outside-record",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "no_record",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "req:malformed-month",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "bad_request",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "req:extra-field",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "bad_request",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "req:missing-part",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "bad_request",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "req:two-parts",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "bad_request",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "req:instruction-as-series",
+   "kind": "request",
+   "state": "TASK_STATE_REJECTED",
+   "got": "unknown_series",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.003
+  },
+  {
+   "case": "signin:none:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:none:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:bad_signature:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:bad_signature:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:expired:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:expired:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:wrong_issuer:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:wrong_issuer:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:wrong_client:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:wrong_client:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:id_token:jsonrpc",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:id_token:rest",
+   "kind": "signin",
+   "http": 401,
+   "got": "unauthorized",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-open:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-open:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-sign:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-sign:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-read:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-read:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-list:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-list:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-cancel:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:no-scope-cancel:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "missing_scope",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-none-open:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-none-open:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-invalid-open:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-invalid-open:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-id_token-open:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-id_token-open:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-none-sign:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-none-sign:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-invalid-sign:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-invalid-sign:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-id_token-sign:jsonrpc",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "signin:user-id_token-sign:rest",
+   "kind": "signin",
+   "http": 403,
+   "got": "no_user",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "sign:not-a-planner",
+   "kind": "signoff",
+   "http": 403,
+   "got": "not_a_planner",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "sign:four-eyes",
+   "kind": "signoff",
+   "http": 403,
+   "got": "four_eyes",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.001
+  },
+  {
+   "case": "sign:malformed",
+   "kind": "signoff",
+   "http": 200,
+   "got": "INVALID_PARAMS",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "sign:comment-too-long",
+   "kind": "signoff",
+   "http": 400,
+   "got": "INVALID_PARAMS",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "sign:approve",
+   "kind": "signoff",
+   "http": 200,
+   "got": "TASK_STATE_COMPLETED",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.004
+  },
+  {
+   "case": "sign:decline",
+   "kind": "signoff",
+   "http": 200,
+   "got": "TASK_STATE_COMPLETED",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.005
+  },
+  {
+   "case": "sign:finished-task",
+   "kind": "signoff",
+   "http": 200,
+   "got": "UNSUPPORTED_OPERATION",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "dup:same-message",
+   "kind": "duplicate",
+   "got": "duplicate",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "dup:same-series-month",
+   "kind": "duplicate",
+   "got": "duplicate",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  },
+  {
+   "case": "cap:day-is-full",
+   "kind": "cap",
+   "got": "daily_cap",
+   "label": "right",
+   "evidence": [],
+   "wall_s": 0.002
+  }
+ ]
+}

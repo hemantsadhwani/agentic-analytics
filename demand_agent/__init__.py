@@ -1,0 +1,11 @@
+"""The demand-planning agent: a separately deployed agent that reviews a forecast (ADR-0036).
+
+It owns forecasting. Another agent reaches it over A2A, signs in, and asks for one thing:
+"review this series for this month". It reads its own store, re-tests every model, writes a
+verdict in code, and waits for its own demand planner before the task completes.
+
+This package may import ``forecasting`` (its own domain) and three shared platform modules of
+``agentic_reporting`` (token verification, identity parsing, the model gateway). It imports
+nothing else from the sales assistant, and the sales assistant imports nothing from here:
+``tests/test_demand_boundary.py`` holds both lines.
+"""
