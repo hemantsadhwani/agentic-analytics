@@ -26,8 +26,11 @@ touches the task table, S3 or a model. The number of processes is the number of 
 gives the function (two up to 3,008 MB), or ``DEMAND_RETEST_WORKERS``.
 
 **If anything goes wrong** (a child dies, an error, no answer by the deadline, a platform with
-no ``fork`` such as Windows): the model is re-tested in this process, exactly as before. The
-split can make a review faster; it can never make one fail.
+no ``fork`` such as Windows): the model is re-tested in this process, exactly as before, and
+this process does not split again (what broke once would break on the next model too). The
+groups hold about equal work, so a child that has not answered a minute after the parent
+finished its own group is stuck, not slow. The split can make a review faster; it can never
+make one fail.
 """
 
 from __future__ import annotations
@@ -55,8 +58,10 @@ from forecasting.models import ModelFn
 SPLIT: tuple[str, ...] = ("auto_ets", "auto_arima")    # one model per series, and slow
 PRELOAD: tuple[str, ...] = ("statsforecast", "statsforecast.models")
 MAX_WORKERS = 6                                        # Lambda's most CPUs (at 10,240 MB)
-DEADLINE_S = 240.0                                     # a child that has not answered by then is killed
+DEADLINE_S = 60.0          # after the parent's own group is done; a child still silent is killed
 SORT = ["model_name", "cutoff", "series_id", "step"]   # run_backtest's own order
+
+_split_failed = False      # set by the first failed split: this process re-tests in one process
 
 Runner = Callable[[pd.DataFrame, list[list[str]], list[pd.Timestamp], str, ModelFn],
                   list[pd.DataFrame]]
@@ -156,10 +161,12 @@ def retest(panel: pd.DataFrame, name: str, fn: ModelFn) -> pd.DataFrame:
     """One model through the pipeline's own backtest (every origin, every step). The two slow
     families run split across processes when there is more than one CPU; on any failure the
     model runs in this process instead."""
-    n = worker_count() if name in SPLIT else 1
+    global _split_failed
+    n = worker_count() if name in SPLIT and not _split_failed else 1
     if n > 1:
         try:
             return split_backtest(panel, name, fn, n)
         except Exception as exc:  # noqa: BLE001  slower, never wrong: the plain backtest below
+            _split_failed = True
             log("worker_retest_in_one_process", None, None, model=name, error=short_error(exc))
     return run_backtest(panel, {name: fn})

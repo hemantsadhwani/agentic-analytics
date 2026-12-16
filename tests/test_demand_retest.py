@@ -115,6 +115,22 @@ def test_a_failed_split_falls_back_to_one_process(panel, plain, monkeypatch, cap
     assert got.equals(plain["auto_ets"])
     assert "demand_worker_retest_in_one_process" in capsys.readouterr().out
 
+    def never(*a, **k):                                  # and this process does not try again
+        raise AssertionError("no second split after a failed one")
+
+    monkeypatch.setattr(rt, "split_backtest", never)
+    assert rt.retest(panel, "auto_ets", _quick_ets).equals(
+        run_backtest(panel, {"auto_ets": _quick_ets}))
+
+
+def _quick_ets(train: pd.DataFrame, horizon: int) -> pd.DataFrame:
+    return fmodels.MODELS["naive"](train, horizon)
+
+
+@pytest.fixture(autouse=True)
+def _split_allowed_again(monkeypatch) -> None:
+    monkeypatch.setattr(rt, "_split_failed", False)      # one test's failure is not the next one's
+
 
 def test_a_quick_model_never_starts_a_process(panel, monkeypatch) -> None:
     def never(*a, **k):
