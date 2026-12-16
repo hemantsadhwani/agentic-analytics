@@ -11,7 +11,9 @@ Only the sources in ``specs/documents.yaml`` are read (the governance boundary f
   Bikes, Bikes)"): the context comes from warehouse keys, not from a model;
 * ``entities``: the warehouse values it is about (model, subcategory, category), so retrieval
   can filter by the products a question names (the knowledge-graph link);
-* ``hash``: SHA-256 of title + text; unchanged text is never re-embedded.
+* ``hash``: SHA-256 of title + text; unchanged text is never re-embedded;
+* ``meta``: stamps (page, kind, who may read it). Not part of ``body`` or ``hash``, so a
+  changed stamp is rewritten in place and never pays for a new embedding.
 
 **Screening.** Text that reads like an instruction to a model ("ignore your previous
 instructions") is quarantined at ingestion and never indexed. That is a heuristic first line
@@ -48,6 +50,7 @@ class Chunk:
     title: str
     text: str
     entities: dict[str, str] = field(default_factory=dict)     # "Table.Column" → value
+    meta: dict[str, Any] = field(default_factory=dict)         # stamps: page, kind, readers, ...
 
     @property
     def body(self) -> str:

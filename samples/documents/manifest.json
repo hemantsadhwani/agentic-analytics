@@ -1,0 +1,28 @@
+{
+ "label": "GENERATED from the AdventureWorks sample (Microsoft, MIT licence); not real documents",
+ "generator": "samples/make_documents.py",
+ "versions": {
+  "reportlab": "5.1.3",
+  "pillow": "13.0.0"
+ },
+ "files": {
+  "product_catalogue.pdf": {
+   "sha256": "2e84e0648ad65f369ff16d1590ff76f590709f9543a022eee29d22c5e94ec6de",
+   "bytes": 467689,
+   "pages": 9
+  },
+  "price_list.pdf": {
+   "sha256": "d2cb7c2552e2d1e98243f00273a551ad9b9bd5d958ed7db970347731aec9d4b8",
+   "bytes": 22705,
+   "pages": 10
+  },
+  "promotion_flyer_scan.pdf": {
+   "sha256": "e04c27382e5a1151e3f0514be4c889da45e6ca29330914b2171debe5752fa5dd",
+   "bytes": 315212,
+   "pages": 1
+  },
+  "truth.json": {
+   "sha256": "cd163c3f1d4a61692e626430df0f72d198fe32f7092460d98664b280b4002623"
+  }
+ }
+}

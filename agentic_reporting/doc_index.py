@@ -9,7 +9,8 @@
 names and codes ("Mountain-200"); vector search (cosine over unit vectors) finds meaning
 ("lightest frame" ~ "best quality aluminum frame"). Each gives a ranked list of 20; reciprocal
 rank fusion scores every chunk ``sum(1 / (60 + rank))`` over the lists it appears in. No model,
-no score scaling, deterministic. There is no reranker: Bedrock serves none in ap-south-1.
+no score scaling, deterministic. The index has no reranker (Bedrock serves none in
+ap-south-1); ``retrieval.Retriever`` adds one on top, kept only where a measurement shows a gain.
 
 **Entities (the knowledge-graph link)**, found in the question by the value index:
 
@@ -31,9 +32,24 @@ enterprise version is Postgres with pgvector and an HNSW index (``docs/guide/13`
 **One embedding model per index.** The model id is stored; opening the index with another
 embedder rebuilds it, because vectors from different models cannot be compared.
 
+**Stamps and readers.** A chunk's ``meta`` (page, kind, who may read it) is stored as JSON
+beside it, outside the hash: a changed stamp is rewritten in place (``restamped``), never
+re-embedded. ``meta["readers"]`` limits who sees a chunk: a caller's ``readers`` (its groups)
+must share a member with it, or it must say ``"all"``. A chunk with no ``readers`` is open to
+everyone (every database chunk). A caller with no groups sees only open and ``"all"`` chunks:
+closed by default. The reader filter runs BEFORE ranking, on both lists, so a hidden chunk
+never takes a rank; and unlike the entity filter it is never dropped: if it leaves nothing,
+the answer is nothing. ``meta["mentions"]`` (column → values) lets the entity filter find a
+chunk that names a product without being about one (a price list, a flyer).
+
+**Extra queries.** ``extra_queries`` (rewrites of the question, say "24" for "two dozen") add
+their own keyword and vector lists to the same fusion. The question's own two lists are
+always in, so a rewrite can lift a chunk but never push the question's own hits out of the
+running alone. Ranks and cosine on a ``Hit`` still describe the question's own lists.
+
 **Any thread.** One connection, opened with ``check_same_thread=False``, and every use of it
 (and of the chunk cache) under one lock: an index built on one thread can be searched from
-several at once (an investigation fans out). The query is embedded outside the lock, and
+several at once (an investigation fans out). The queries are embedded outside the lock, and
 ``Retrieval.embed_cost_usd`` is the cost of that one call, not a diff of a shared total.
 """
 
@@ -60,10 +76,12 @@ DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chunks (
     id TEXT PRIMARY KEY, source TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
-    entities TEXT NOT NULL, hash TEXT NOT NULL, vector BLOB NOT NULL);
+    entities TEXT NOT NULL, hash TEXT NOT NULL, vector BLOB NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}');
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(id UNINDEXED, body,
     tokenize = 'porter unicode61');
 """
+EVERYONE = "all"                      # meta["readers"] value: open to every caller
 
 
 @dataclass
@@ -82,7 +100,38 @@ class Retrieval:
     max_cosine: float
     filtered_by: dict[str, list[str]] = field(default_factory=dict)
     filter_dropped: bool = False
-    embed_cost_usd: float = 0.0       # the query embedding of this call only
+    embed_cost_usd: float = 0.0       # every query embedding of this call, and only those
+    queries: list[str] = field(default_factory=list)    # the question first, then extra queries
+    # Set by ``retrieval.Retriever`` only; an index alone leaves the defaults.
+    rewrites: list[str] = field(default_factory=list)   # what the query rewriter added
+    reranked: bool = False
+    rerank_ok: bool | None = None     # None: no reranker ran; False: it failed open
+    extra_cost_usd: float = 0.0       # rewriter + reranker model cost
+    extra_latency_ms: int = 0         # rewriter + reranker wall time
+    step_notes: list[str] = field(default_factory=list)  # why a step failed open, if one did
+
+
+def _dumps(value: dict[str, Any]) -> str:
+    """Stable JSON, so a stored stamp compares equal to the same stamp written again."""
+    return json.dumps(value, sort_keys=True)
+
+
+def _same_json(stored: str | None, value: dict[str, Any]) -> bool:
+    """Stored JSON text and a stamp, compared in one stable form (an index written before
+    ``sort_keys`` keeps its key order on disk; that is not a change)."""
+    try:
+        return _dumps(json.loads(stored or "{}")) == _dumps(value)
+    except (TypeError, ValueError):
+        return False
+
+
+def can_read(chunk: Chunk, readers: set[str] | None) -> bool:
+    """Open chunk (no ``readers`` stamp), ``"all"``, or a shared group. No groups: open only."""
+    stamp = chunk.meta.get("readers") if chunk.meta else None
+    if stamp is None:
+        return True
+    allowed = {stamp} if isinstance(stamp, str) else set(stamp)
+    return EVERYONE in allowed or bool(readers and allowed & set(readers))
 
 
 def _blob(v: list[float]) -> bytes:
@@ -118,6 +167,9 @@ class DocIndex:
         self._lock = threading.RLock()
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.executescript(DDL)
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(chunks)")}
+        if "meta" not in cols:               # a file written before stamps: keep every row
+            self.conn.execute("ALTER TABLE chunks ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
         model = self._meta("embed_model")
         if model is not None and model != embedder.model_id:
             self.conn.executescript("DELETE FROM chunks; DELETE FROM chunks_fts; DELETE FROM meta;")
@@ -138,23 +190,33 @@ class DocIndex:
     # --- ingestion -----------------------------------------------------------------------
 
     def sync(self, chunks: list[Chunk]) -> dict[str, Any]:
-        """Make the index hold exactly ``chunks``. Unchanged text is never re-embedded."""
+        """Make the index hold exactly ``chunks``. Unchanged text is never re-embedded; a
+        changed stamp (``entities`` or ``meta``) on unchanged text is rewritten in place."""
         with self._lock:
             return self._sync(chunks)
 
     def _sync(self, chunks: list[Chunk]) -> dict[str, Any]:
-        have = dict(self.conn.execute("SELECT id, hash FROM chunks").fetchall())
+        have = {r[0]: (r[1], r[2], r[3]) for r in
+                self.conn.execute("SELECT id, hash, entities, meta FROM chunks").fetchall()}
         want = {c.id: c for c in chunks}
-        todo = [c for c in chunks if have.get(c.id) != c.hash]
+        todo = [c for c in chunks if c.id not in have or have[c.id][0] != c.hash]
+        restamp = [c for c in chunks if c.id in have and have[c.id][0] == c.hash
+                   and not (_same_json(have[c.id][1], c.entities)
+                            and _same_json(have[c.id][2], c.meta))]
         gone = [cid for cid in have if cid not in want]
         t0, c0 = self.embedder.tokens, self.embedder.cost_usd
         vecs = self.embedder.embed([c.body for c in todo], kind="document") if todo else []
         for c, v in zip(todo, vecs, strict=True):
             self.conn.execute("DELETE FROM chunks_fts WHERE id = ?", (c.id,))
-            self.conn.execute("INSERT OR REPLACE INTO chunks VALUES (?,?,?,?,?,?,?)",
-                              (c.id, c.source, c.title, c.text, json.dumps(c.entities),
-                               c.hash, _blob(v)))
+            self.conn.execute(
+                "INSERT OR REPLACE INTO chunks (id, source, title, text, entities, hash, vector, meta)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (c.id, c.source, c.title, c.text, _dumps(c.entities), c.hash, _blob(v),
+                 _dumps(c.meta)))
             self.conn.execute("INSERT INTO chunks_fts VALUES (?, ?)", (c.id, c.body))
+        for c in restamp:
+            self.conn.execute("UPDATE chunks SET entities = ?, meta = ? WHERE id = ?",
+                              (_dumps(c.entities), _dumps(c.meta), c.id))
         for cid in gone:
             self.conn.execute("DELETE FROM chunks WHERE id = ?", (cid,))
             self.conn.execute("DELETE FROM chunks_fts WHERE id = ?", (cid,))
@@ -162,7 +224,8 @@ class DocIndex:
         self._cache = None
         return {"added": sum(1 for c in todo if c.id not in have),
                 "updated": sum(1 for c in todo if c.id in have),
-                "deleted": len(gone), "unchanged": len(chunks) - len(todo),
+                "deleted": len(gone), "restamped": len(restamp),
+                "unchanged": len(chunks) - len(todo) - len(restamp),
                 "embed_tokens": self.embedder.tokens - t0,
                 "embed_cost_usd": round(self.embedder.cost_usd - c0, 8),
                 "embed_model": self.embedder.model_id}
@@ -172,20 +235,32 @@ class DocIndex:
     def all(self) -> list[tuple[Chunk, list[float]]]:
         with self._lock:
             if self._cache is None:
-                rows = self.conn.execute(
-                    "SELECT id, source, title, text, entities, vector FROM chunks ORDER BY id")
-                self._cache = [(Chunk(r[0], r[1], r[2], r[3], json.loads(r[4])), _vec(r[5]))
-                               for r in rows]
+                rows = self.conn.execute("SELECT id, source, title, text, entities, vector, meta"
+                                         " FROM chunks ORDER BY id")
+                self._cache = [(Chunk(r[0], r[1], r[2], r[3], json.loads(r[4]),
+                                      json.loads(r[6] or "{}")), _vec(r[5])) for r in rows]
             return self._cache
 
     def chunks(self) -> list[Chunk]:
         return [c for c, _ in self.all()]
 
     def _allowed(self, entities: dict[str, list[str]] | None) -> set[str] | None:
+        """Chunks about a wanted value (``entities``) or that name one (``meta["mentions"]``)."""
         if not entities:
             return None
-        return {c.id for c, _ in self.all()
-                if any(c.entities.get(col) in vals for col, vals in entities.items())}
+        out = set()
+        for c, _ in self.all():
+            mentions = c.meta.get("mentions") or {}
+            if any(c.entities.get(col) in vals or set(mentions.get(col) or []) & set(vals)
+                   for col, vals in entities.items()):
+                out.add(c.id)
+        return out
+
+    def _visible(self, readers: set[str] | None) -> set[str] | None:
+        """The chunks this caller may read; None when that is every chunk (no filter)."""
+        rows = self.all()
+        ids = {c.id for c, _ in rows if can_read(c, readers)}
+        return None if len(ids) == len(rows) else ids
 
     def keyword(self, question: str, allowed: set[str] | None = None,
                 n: int = CANDIDATES) -> list[str]:
@@ -207,22 +282,40 @@ class DocIndex:
 
     def retrieve(self, question: str, k: int = 5,
                  entities: dict[str, list[str]] | None = None,
-                 only: set[str] | None = None) -> Retrieval:
+                 only: set[str] | None = None,
+                 readers: set[str] | None = None,
+                 extra_queries: list[str] | None = None) -> Retrieval:
         """``only``: search these chunk ids and no others (an investigation searches the
-        promotions and data notes code found eligible). None: every chunk, as before."""
+        promotions and data notes code found eligible). None: every chunk, as before.
+        ``readers``: the caller's groups; chunks stamped for other groups are never searched.
+        ``extra_queries``: more lists for the fusion (see the module docstring)."""
+        queries = [question] + [q for q in dict.fromkeys(
+            (x or "").strip() for x in (extra_queries or []))
+            if q and q.lower() != question.strip().lower()]
+        visible = self._visible(readers)
+        scope: set[str] | None = None if only is None else set(only)
+        if visible is not None:
+            scope = visible if scope is None else scope & visible
+        if scope is not None and not scope:
+            return Retrieval([], 0, 0.0, queries=queries)
         allowed = self._allowed(entities)
-        if only is not None:
-            allowed = set(only) if allowed is None else allowed & set(only)
-            if not allowed:
-                return Retrieval([], 0, 0.0)
         dropped = False
-        if allowed is not None and not allowed:
-            allowed, dropped = None, True
-        qvec, cost = self._embed_query(question)
+        if allowed is None:
+            allowed = scope
+        else:
+            allowed = allowed if scope is None else allowed & scope
+            if not allowed:
+                if only is not None:          # ``only`` is strict, as before: nothing to search
+                    return Retrieval([], 0, 0.0, queries=queries)
+                allowed, dropped = scope, True
+        qvecs, cost = self._embed_queries(queries)
         kw = self.keyword(question, allowed)
-        vec = self.vector(qvec, allowed)
+        vec = self.vector(qvecs[0], allowed)
+        lists: list[list[str]] = [kw, [cid for cid, _ in vec]]
+        for q, qv in zip(queries[1:], qvecs[1:], strict=True):
+            lists += [self.keyword(q, allowed), [cid for cid, _ in self.vector(qv, allowed)]]
         cos = dict(vec)
-        fused = rrf(kw, [cid for cid, _ in vec])
+        fused = rrf(*lists)
         by_id = {c.id: c for c in self.chunks()}
         order = sorted(fused, key=lambda cid: (-fused[cid], cid))[:k]
         hits = [Hit(by_id[cid], round(fused[cid], 6),
@@ -231,16 +324,20 @@ class DocIndex:
                     round(cos.get(cid, 0.0), 4)) for cid in order]
         return Retrieval(hits, len(kw), round(max(cos.values(), default=0.0), 4),
                          filtered_by={} if dropped else dict(entities or {}),
-                         filter_dropped=dropped, embed_cost_usd=cost)
+                         filter_dropped=dropped, embed_cost_usd=cost, queries=queries)
 
     def _embed_query(self, question: str) -> tuple[list[float], float]:
-        """The query's vector and the cost of this one call. An embedder without
-        ``embed_with_cost`` is diffed under the lock, so overlapping calls cannot mix."""
+        vecs, cost = self._embed_queries([question])
+        return vecs[0], cost
+
+    def _embed_queries(self, queries: list[str]) -> tuple[list[list[float]], float]:
+        """The queries' vectors (one embedder call) and the cost of that call. An embedder
+        without ``embed_with_cost`` is diffed under the lock, so overlapping calls cannot mix."""
         with_cost = getattr(self.embedder, "embed_with_cost", None)
         if with_cost is not None:
-            vecs, cost = with_cost([question], kind="query")
-            return vecs[0], cost
+            vecs, cost = with_cost(list(queries), kind="query")
+            return vecs, cost
         with self._lock:
             c0 = self.embedder.cost_usd
-            vec = self.embedder.embed([question], kind="query")[0]
-            return vec, self.embedder.cost_usd - c0
+            vecs = self.embedder.embed(list(queries), kind="query")
+            return vecs, self.embedder.cost_usd - c0
