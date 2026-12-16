@@ -267,6 +267,8 @@ def check(chunks: list[Chunk]) -> tuple[list[Chunk], list[Quarantined]]:
             continue
         read_by = meta.get("read_by", "code")
         read = f"{c.text} {meta.get('section', '')}"
+        # ``confirmed`` is set by the chunker, piece by piece: true when every digit-holding
+        # piece that pixels gave was confirmed. Anything but a clear True is doubt.
         if read_by != "code" and re.search(r"\d", read) and meta.get("confirmed") is not True:
             out.append(Quarantined(
                 id=c.id, reason="unconfirmed_numbers", title=c.title, meta=meta,

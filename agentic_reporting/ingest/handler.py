@@ -1,0 +1,152 @@
+"""The ingestion function: one Lambda, one step per call. The state machine picks the step.
+
+    {"step": "land", "bucket": "...", "key": "incoming/public/price_list.pdf", "size": 22705}
+    {"step": "parse" | "describe_plan" | "chunk" | "check" | "index", "state": {...}}
+    {"step": "describe_item", "state": {...}, "item": {...}}
+    {"step": "describe_merge", "state": {...}, "results": [...]}
+    {"step": "remove", "key": "incoming/public/price_list.pdf"}
+    {"step": "fail", "state": {...}, "error": "Rejected", "cause": "..."}
+    {"check": "imports"}                         every deploy: load everything, run nothing
+
+Environment (set by Terraform, ``infra/modules/app/ingest.tf``):
+
+    INGEST_STORE           s3://<artifacts bucket>/docs       where every layer keeps its files
+    ARTIFACTS_BUCKET       the warehouse file lives there     (DATA_KEY, default data/adventureworks.sqlite)
+    INGEST_PARSER          own | textract | bda               default own
+    INGEST_VISION_MODEL    the caption and scan reader        a Bedrock model id with image input
+    INGEST_SECOND_MODEL    the second reader of a scan        empty: the same model, larger picture
+    INGEST_BDA_PROJECT_ARN / INGEST_BDA_PROFILE_ARN           only for INGEST_PARSER=bda
+    EMBEDDER               titan                              must equal the chat's embedder
+
+**Errors are names.** The state machine retries or stops by the exception's class name:
+``Throttled`` and ``IndexBusy`` are retried with a pause; ``Rejected`` and ``ParseFailed`` go
+straight to the ``fail`` step; anything else is retried twice, then fails. Every step is
+idempotent, so a retry is always safe.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+CHECK_IMPORTS = ("agentic_reporting.ingest.steps", "agentic_reporting.ingest.parsers.own",
+                 "agentic_reporting.ingest.parsers.textract", "agentic_reporting.ingest.parsers.bda",
+                 "agentic_reporting.ingest.describe", "agentic_reporting.ingest.indexer",
+                 "agentic_reporting.doc_index", "agentic_reporting.chat",
+                 "pdfplumber", "pypdfium2", "PIL.Image")
+STEPS = ("land", "parse", "describe_plan", "describe_item", "describe_merge", "chunk", "check",
+         "index", "remove", "fail")
+
+_SETTINGS: Any = None
+
+
+def log(rec: dict[str, Any]) -> None:
+    print(json.dumps({"event": "ingest", **rec}, default=str), flush=True)
+
+
+def check_imports() -> dict[str, Any]:
+    """Load every module a step needs and render nothing: proof that the image can run them."""
+    import importlib
+    for name in CHECK_IMPORTS:
+        importlib.import_module(name)
+    import pypdfium2
+    return {"ok": True, "check": "imports", "modules": list(CHECK_IMPORTS),
+            "pdfium": str(getattr(pypdfium2, "PDFIUM_INFO", ""))}
+
+
+def _warehouse(client: Any, work: Path) -> Path | None:
+    """The warehouse file in /tmp (value names for the chunk stamps). None: no bucket set."""
+    bucket = os.environ.get("ARTIFACTS_BUCKET")
+    if not bucket:
+        local = os.environ.get("INGEST_DB")
+        return Path(local) if local else None
+    key = os.environ.get("DATA_KEY", "data/adventureworks.sqlite")
+    path = work / Path(key).name
+    if not path.exists():
+        work.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
+        client.download_file(bucket, key, str(part))
+        os.replace(part, path)
+    return path
+
+
+def settings_from_env(client: Any = None) -> Any:
+    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.ingest import steps
+    from agentic_reporting.ingest.describe import BedrockVision
+    from agentic_reporting.ingest.parsers import Source
+    from agentic_reporting.ingest.workspace import default_url, open_store
+    if client is None:
+        import boto3
+        client = boto3.client("s3")
+    work = Path(os.environ.get("INGEST_WORK", "/tmp/ingest"))
+    store = open_store(default_url())
+    prefix, folders = steps.load_folders()
+    parser = os.environ.get("INGEST_PARSER", "own")
+    options: dict[str, Any] = {}
+    if parser == "bda":
+        bucket, base = getattr(store, "bucket", ""), getattr(store, "prefix", "")
+        options = {"project_arn": os.environ["INGEST_BDA_PROJECT_ARN"],
+                   "profile_arn": os.environ["INGEST_BDA_PROFILE_ARN"],
+                   "output": Source(bucket, base + "bda")}
+    second = os.environ.get("INGEST_SECOND_MODEL") or None
+
+    def fetch(bucket: str, key: str) -> bytes:
+        return client.get_object(Bucket=bucket, Key=key)["Body"].read()
+
+    return steps.Settings(
+        store=store, db=_warehouse(client, work),
+        embedder=get_embedder(os.environ.get("EMBEDDER") or "titan"),
+        vision=BedrockVision(os.environ["INGEST_VISION_MODEL"]),
+        second=BedrockVision(second) if second else None,
+        parser=parser, parser_options=options, folders=folders, prefix=prefix,
+        fetch=fetch, workdir=work)
+
+
+def handler(event: dict[str, Any] | None, context: Any = None, *, settings: Any = None) -> dict[str, Any]:
+    global _SETTINGS
+    event = event or {}
+    if event.get("check") == "imports":
+        return check_imports()
+    step = event.get("step")
+    if step not in STEPS:
+        raise ValueError(f"unknown step {step!r}; one of {', '.join(STEPS)}")
+    from agentic_reporting.ingest import steps
+    if settings is None:
+        if _SETTINGS is None:
+            _SETTINGS = settings_from_env()
+        settings = _SETTINGS
+    state = event.get("state") or {}
+    try:
+        if step == "land":
+            out = steps.land(settings, event)
+        elif step == "remove":
+            out = steps.remove(settings, event)
+        elif step == "describe_item":
+            out = steps.describe_item(settings, state, event["item"])
+        elif step == "describe_merge":
+            out = steps.describe_merge(settings, state, event.get("results"))
+        elif step == "fail":
+            out = steps.fail(settings, state, str(event.get("error", "")), _cause(event.get("cause")))
+        else:
+            out = getattr(steps, step)(settings, state)
+    except Exception as e:
+        log({"step": step, "doc_id": state.get("doc_id") or event.get("key"), "status": "error",
+             "error": type(e).__name__, "message": str(e)[:300]})
+        raise
+    log({"step": step, "doc_id": out.get("doc_id"), "status": out.get("status"),
+         **{k: out[k] for k in ("pending", "cost_usd") if k in out},
+         **({"items": len(out["items"])} if "items" in out else {})})
+    return out
+
+
+def _cause(cause: Any) -> str:
+    """Step Functions hands the failed step's error as a JSON string; keep its message."""
+    if isinstance(cause, str):
+        try:
+            return str(json.loads(cause).get("errorMessage", cause))
+        except (ValueError, AttributeError):
+            return cause
+    return "" if cause is None else json.dumps(cause)[:500]

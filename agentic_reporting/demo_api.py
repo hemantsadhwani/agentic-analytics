@@ -160,7 +160,10 @@ class Demo:
             doc_p: Any = FakeRagProvider()
         else:
             doc_p = self.sql_p
-        self.docs = documents_for(db, "retrieve", doc_p, embedder, work)
+        self._docs = documents_for(db, "retrieve", doc_p, embedder, work)
+        # Uploaded documents (ADR-0038): None here; ``cloud_api`` sets a ``RemoteDocs`` that
+        # keeps the index in step with the one the ingestion pipeline writes to S3.
+        self.remote_docs: Any = None
         self.graph, _ = knowledge(db)
         self.metrics = {d["name"] for _, d in self.graph.nodes(data=True) if d.get("kind") == "metric"}
         self.label = f"{getattr(self.sql_p, 'name', '?')}/{getattr(self.sql_p, 'model', '?')}"
@@ -168,6 +171,18 @@ class Demo:
         # SQL, answers and forecast picks). Off unless READER_MODEL_ID is set.
         from agentic_reporting.reader import reader_from_env
         self.reader = reader_from_env()
+
+    @property
+    def docs(self) -> Any:
+        """The documents route for this request: the image's own sources, plus the uploaded
+        documents' rows when an index of them exists (``remote_index``)."""
+        return self.remote_docs.current() if self.remote_docs is not None else self._docs
+
+    @docs.setter
+    def docs(self, value: Any) -> None:
+        self._docs = value
+        if getattr(self, "remote_docs", None) is not None:
+            self.remote_docs.baked = value
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no

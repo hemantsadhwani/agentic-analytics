@@ -230,6 +230,60 @@ class DocIndex:
                 "embed_cost_usd": round(self.embedder.cost_usd - c0, 8),
                 "embed_model": self.embedder.model_id}
 
+    def adopt(self, path: str | Path, source: str) -> dict[str, Any]:
+        """Make this index hold, for ``source``, exactly the rows the index file at ``path``
+        holds: rows and vectors are copied, nothing is embedded. Other sources are untouched.
+
+        The ingestion pipeline builds the documents' index in S3 (ADR-0038); the chat adopts
+        those rows into the index it built from its own image. Both must use one embedding
+        model, or a question's vector would be compared with vectors from another space."""
+        other = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)
+        try:
+            model = other.execute("SELECT value FROM meta WHERE key = 'embed_model'").fetchone()
+            if not model or model[0] != self.embedder.model_id:
+                raise ValueError(f"the index at {path} was built with {model[0] if model else None!r}, "
+                                 f"this one with {self.embedder.model_id!r}")
+            rows = other.execute(
+                "SELECT id, source, title, text, entities, hash, vector, meta FROM chunks"
+                " WHERE source = ? ORDER BY id", (source,)).fetchall()
+        finally:
+            other.close()
+        with self._lock:
+            have = dict(self.conn.execute("SELECT id, hash FROM chunks WHERE source = ?",
+                                          (source,)).fetchall())
+            want = {r[0] for r in rows}
+            clash = self.conn.execute(
+                f"SELECT id FROM chunks WHERE source != ? AND id IN ({','.join('?' * len(want))})",
+                (source, *sorted(want))).fetchall() if want else []
+            if clash:
+                raise ValueError(f"chunk ids already used by another source: {[r[0] for r in clash][:5]}")
+            for r in rows:
+                self.conn.execute("DELETE FROM chunks_fts WHERE id = ?", (r[0],))
+                self.conn.execute(
+                    "INSERT OR REPLACE INTO chunks (id, source, title, text, entities, hash, vector, meta)"
+                    " VALUES (?,?,?,?,?,?,?,?)", r)
+                self.conn.execute("INSERT INTO chunks_fts VALUES (?, ?)", (r[0], f"{r[2]}. {r[3]}"))
+            gone = [cid for cid in have if cid not in want]
+            for cid in gone:
+                self.conn.execute("DELETE FROM chunks WHERE id = ?", (cid,))
+                self.conn.execute("DELETE FROM chunks_fts WHERE id = ?", (cid,))
+            self.conn.commit()
+            self._cache = None
+        return {"source": source, "rows": len(rows), "deleted": len(gone),
+                "added": sum(1 for r in rows if r[0] not in have),
+                "changed": sum(1 for r in rows if r[0] in have and have[r[0]] != r[5])}
+
+    def drop_source(self, source: str) -> int:
+        """Remove every row of ``source``. Returns how many there were."""
+        with self._lock:
+            ids = [r[0] for r in self.conn.execute("SELECT id FROM chunks WHERE source = ?", (source,))]
+            for cid in ids:
+                self.conn.execute("DELETE FROM chunks WHERE id = ?", (cid,))
+                self.conn.execute("DELETE FROM chunks_fts WHERE id = ?", (cid,))
+            self.conn.commit()
+            self._cache = None
+        return len(ids)
+
     # --- reading -------------------------------------------------------------------------
 
     def all(self) -> list[tuple[Chunk, list[float]]]:

@@ -104,6 +104,7 @@ class ParseResult(BaseModel):
 class Usage(BaseModel):
     model: str = ""
     prompt_version: str = ""
+    calls: int = 1                             # model calls behind these numbers (a retry is 2)
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0

@@ -11,6 +11,10 @@
 # `requires` (either kind): tables (or Table.Column) the database must hold, else the source
 # is skipped.
 #
+# kind: ingested  files uploaded to the documents bucket and read by the ingestion pipeline
+#                 (ADR-0038: parse, describe, chunk and stamp, check, index). Exactly one such
+#                 source. Its chunks are not built here; this entry is the rule for them.
+#
 # A source whose tables or folder do not exist is skipped, so one file serves every sample.
 sources:
   - id: product
@@ -68,3 +72,15 @@ sources:
     # per "## " section. Each one is checked against the warehouse by tests/test_investigate_docs.py.
     requires: [FactInternetSales, FactResellerSales]
     folder: specs/data_notes
+
+
+  - id: doc
+    kind: ingested
+    label: uploaded document
+    # Uploaded PDF files: a catalogue with photos, a price list with tables, a scanned flyer.
+    # WHERE a file is put decides WHO may read it; nothing inside the file can change that.
+    # A folder not listed here is refused at the door. "all" = everybody who may use the chat.
+    prefix: incoming/
+    folders:
+      public: [all]
+      finance: [finance]

@@ -191,7 +191,9 @@ def test_figures_with_caption_visible_text_placeholder_and_none():
     m = chunks[0].meta
     assert (m["kind"], m["image"]) == ("figure", "s1")
     assert (m["model"], m["prompt_version"]) == ("vision-x", "caption@2")
-    assert (m["read_by"], m["confirmed"]) == ("model", False)
+    # A caption with no digit claims no number; the chart's caption holds one, so it is a claim.
+    assert (m["read_by"], m["confirmed"]) == ("model", True)
+    assert chunks[1].meta["confirmed"] is False
     assert chunks[0].title == "Price list, page 1, Bikes, picture"
     assert chunks[2].meta["read_by"] == "code" and chunks[2].meta["model"] == ""
 
@@ -276,3 +278,40 @@ def test_readers_default_and_explicit():
     d = doc(page(1, T("x")))
     assert chunk(d, title="P")[0].meta["readers"] == [EVERYONE]
     assert chunk(d, title="P", readers=["finance", "sales"])[0].meta["readers"] == ["finance", "sales"]
+
+
+# --- confirmed is counted piece by piece (16 Dec 2026) --------------------------------------
+
+def test_caption_without_a_number_under_a_code_read_heading_with_digits_is_confirmed():
+    # The heading "Mountain-200" came from the file's letters: its digits are facts.
+    d = doc(page(1, H("Mountain-200"), F("s1")))
+    c = chunk(d, {"s1": cap("s1")}, title="Catalogue")[0]
+    assert (c.meta["read_by"], c.meta["confirmed"], c.meta["section"]) == ("model", True, "Mountain-200")
+
+
+def test_heading_read_from_pixels_is_a_claim_of_every_chunk_under_it():
+    d = doc(page(1, H("Mountain-200", read_by="ocr"), T("A sturdy bike."), F("s1"),
+                 TB([["Frame", "Aluminium"]], ["Part", "Material"])))
+    chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue")
+    assert [c.meta["confirmed"] for c in chunks] == [False, False, False]
+    assert [c.meta["read_by"] for c in chunks] == ["ocr", "model", "ocr"]
+    chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue", confirmed={(1, 0)})
+    assert [c.meta["confirmed"] for c in chunks] == [True, True, True]
+
+
+def test_a_new_heading_at_the_same_level_drops_the_old_headings_claim():
+    d = doc(page(1, H("Sale 2014", read_by="model"), T("Old."), H("Notes", read_by="model"),
+                 T("New.", read_by="model")))
+    old, new = chunk(d, title="Flyer")
+    assert (old.meta["confirmed"], new.meta["confirmed"]) == (False, True)
+
+
+def test_only_rows_with_digits_from_pixels_need_confirming():
+    d = doc(page(1, TB([["Frame", "Aluminium"], ["Weight", "12 kg"]], ["Part", "Value"], read_by="ocr")))
+    (c,) = chunk(d, title="Spec")
+    assert c.meta["confirmed"] is False
+    (c,) = chunk(d, title="Spec", confirmed={(1, 0)})
+    assert c.meta["confirmed"] is True
+    d = doc(page(1, TB([["Frame", "Aluminium"]], ["Part", "Value"], read_by="ocr")))
+    (c,) = chunk(d, title="Spec")
+    assert c.meta["confirmed"] is True                 # no digit anywhere: nothing to confirm

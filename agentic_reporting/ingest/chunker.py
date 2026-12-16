@@ -19,6 +19,10 @@ its own context. That drives every rule here:
 * **Every chunk is stamped** (``meta``): document, pages, box, section, who may read it, which
   parser ran, who read the text (the weakest reader wins: model > ocr > code) and whether its
   numbers were confirmed. The index filters on those stamps; nothing is inferred later.
+* **Confirmed is counted piece by piece.** A chunk is made of pieces (its headings, its
+  paragraphs, its rows, a caption). A piece is a claim only when pixels gave it AND it holds a
+  digit; every such piece must be confirmed. So a caption with no number under the heading
+  "Mountain-200" is fine when code read that heading, and is not when a model read it.
 * **Ids are stable.** ``doc:<doc_id>:p<page>:<kind><element index>[:<part>]`` depends only on
   where the chunk starts, so a change on a later page never renames an earlier chunk, and a
   citation survives a rebuild.
@@ -73,6 +77,7 @@ class _Draft:
     refs: list[Ref]
     reads: list[tuple[Ref, str]]        # (element, who read it), one per contributing piece
     box: Any
+    claims: list[Ref] = field(default_factory=list)   # pieces read from pixels that hold a digit
     extra: dict[str, Any] = field(default_factory=dict)
     read_by: str | None = None          # set for figures, which are model claims by definition
 
@@ -87,6 +92,8 @@ class _Table:
     lines: list[str] = field(default_factory=list)
     refs: list[Ref] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
+    claims: list[Ref] = field(default_factory=list)
+    heads: list[tuple[Ref, str, str]] = field(default_factory=list)   # the headings above it
     first: tuple[Ref, Any] | None = None      # (ref, box) of the element the open chunk starts in
 
 
@@ -125,6 +132,12 @@ def _weakest(reads: Iterable[str]) -> str:
     return max(reads, key=lambda r: _WEAKNESS[r], default="code")
 
 
+def _claims(pieces: list[tuple[Ref, str, str]]) -> list[Ref]:
+    """The pieces that are claims: read from pixels (not ``code``) and holding a digit."""
+    return list(dict.fromkeys(ref for ref, read_by, text in pieces
+                              if read_by != "code" and re.search(r"\d", text)))
+
+
 def _title(doc_title: str, page: int, section: str, tail: str = "") -> str:
     return ", ".join(p for p in (doc_title.strip(), f"page {page}", section, tail) if p)
 
@@ -143,11 +156,15 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
     skip = furniture(doc)
     drafts: list[_Draft] = []
     path: list[str] = ["", "", ""]
+    heads: list[tuple[Ref, str, str] | None] = [None, None, None]   # (ref, read_by, text) per level
     text_units: list[tuple[str, Ref, ReadBy, Any]] = []     # text, ref, read_by, box
     table: _Table | None = None
 
     def section() -> str:
         return " > ".join(p for p in path if p)
+
+    def above() -> list[tuple[Ref, str, str]]:
+        return [h for h in heads if h is not None]
 
     def flush_text() -> None:
         if not text_units:
@@ -171,16 +188,19 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
         for g in groups:
             (page, idx), box = g[0][1], g[0][3]
             refs = list(dict.fromkeys(u[1] for u in g))
+            up = above()
             drafts.append(_Draft(base=f"p{page}:t{idx}", kind="text", section=sec,
                                  title=_title(title, page, sec), text="\n\n".join(u[0] for u in g),
-                                 refs=refs, reads=[(u[1], u[2]) for u in g], box=box))
+                                 refs=refs,
+                                 reads=[(u[1], u[2]) for u in g] + [(r, rb) for r, rb, _ in up],
+                                 box=box, claims=_claims([(u[1], u[2], u[0]) for u in g] + up)))
         text_units.clear()
 
     def flush_table() -> None:
         if table is None:
             return
         if not table.lines or table.first is None:
-            table.lines, table.refs, table.reads, table.first = [], [], [], None
+            table.lines, table.refs, table.reads, table.claims, table.first = [], [], [], [], None
             return
         (page, idx), box = table.first
         head = " ".join(p for p in (f"Table: {table.title}." if table.title else "",
@@ -190,9 +210,11 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                              title=_title(title, page, table.section,
                                           f"table {table.title}" if table.title else "table"),
                              text=text, refs=list(dict.fromkeys(table.refs)),
-                             reads=list(zip(table.refs, table.reads, strict=True)),
-                             box=box, extra={"rows": len(table.lines), "group": table.group}))
-        table.lines, table.refs, table.reads, table.first = [], [], [], None
+                             reads=list(zip(table.refs, table.reads, strict=True))
+                             + [(r, rb) for r, rb, _ in table.heads],
+                             box=box, extra={"rows": len(table.lines), "group": table.group},
+                             claims=list(dict.fromkeys(table.claims + _claims(table.heads)))))
+        table.lines, table.refs, table.reads, table.claims, table.first = [], [], [], [], None
 
     def add_rows(e: Element, ref: Ref) -> None:
         assert table is not None
@@ -208,9 +230,12 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                 flush_table()
             if table.first is None:
                 table.first = (ref, e.box)
-            table.lines.append(_row_sentence(table.header, row))
+            line = _row_sentence(table.header, row)
+            table.lines.append(line)
             table.refs.append(ref)
             table.reads.append(e.read_by)
+            # The title and the group travel with every row, so their digits are the row's too.
+            table.claims += _claims([(ref, e.read_by, f"{line} {table.title} {table.group or ''}")])
 
     for page in doc.pages:
         for idx, e in enumerate(page.elements):
@@ -222,8 +247,10 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                 flush_table()
                 level = min(max(e.level or 1, 1), 3)
                 path[level - 1] = e.text.strip()
+                heads[level - 1] = (ref, e.read_by, e.text)
                 for i in range(level, 3):
                     path[i] = ""
+                    heads[i] = None
             elif e.kind == "text":
                 flush_table()
                 if e.text.strip():
@@ -239,7 +266,8 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                         table.header = header
                 else:
                     flush_table()
-                    table = _Table(title=e.text.strip().rstrip("."), header=header, section=section())
+                    table = _Table(title=e.text.strip().rstrip("."), header=header, section=section(),
+                                   heads=above())
                 add_rows(e, ref)
             elif e.kind == "figure":
                 flush_text()
@@ -263,10 +291,12 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
                 if not text:
                     continue
                 sec = section()
+                up = above()
                 drafts.append(_Draft(base=f"p{page.number}:fig{idx}", kind="figure", section=sec,
                                      title=_title(title, page.number, sec, "picture"), text=text,
-                                     refs=[ref], reads=[(ref, read_by)], box=e.box, extra=extra,
-                                     read_by=read_by))
+                                     refs=[ref], reads=[(ref, read_by)] + [(r, rb) for r, rb, _ in up],
+                                     box=e.box, extra=extra, read_by=read_by,
+                                     claims=_claims([(ref, read_by, text)] + up)))
     flush_text()
     flush_table()
     return _finish(doc, drafts, readers=readers, mentions=mentions, confirmed=confirmed)
@@ -298,8 +328,9 @@ def _finish(doc: ParsedDoc, drafts: list[_Draft], *, readers: list[str],
             "doc": doc.doc_id, "doc_sha": doc.sha256, "page": pages[0], "pages": pages,
             "kind": d.kind, "section": d.section, "box": list(d.box) if d.box else None,
             "readers": list(readers), "parser": doc.parser, "read_by": read_by,
-            # Only what pixels gave needs a second read; letters from the file are facts.
-            "confirmed": read_by == "code" or all(ref in confirmed for ref, r in d.reads if r != "code"),
+            # Only a number that pixels gave needs a second source; letters from the file are
+            # facts, and words without a digit claim no number.
+            "confirmed": all(ref in confirmed for ref in d.claims),
             "mentions": named, **d.extra}
         out.append(Chunk(id=cid, source=SOURCE, title=d.title, text=d.text, entities=entities,
                          meta=meta))

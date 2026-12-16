@@ -88,6 +88,16 @@ def crop(png: bytes, box: Box, pad: float = 0.005) -> bytes:
     return buf.getvalue()
 
 
+def enlarge(png: bytes, factor: float) -> bytes:
+    """The same picture, ``factor`` times larger: another input for a second look by one model."""
+    from PIL import Image
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
+    buf = io.BytesIO()
+    image.resize(size, Image.Resampling.LANCZOS).save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
 def page_hash(pdf: bytes, page: int) -> str:
     """A fingerprint of what the page holds: its letters and a small rendering of it. A page
     that looks and reads the same has the same hash, whatever file it came in."""
