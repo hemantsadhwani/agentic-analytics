@@ -1,0 +1,1039 @@
+{
+ "bench": "parser_bench",
+ "decision": {
+  "eligible": [
+   "own"
+  ],
+  "why": "eligible: own; cheapest per page $0",
+  "winner": "own"
+ },
+ "documents": {
+  "price-list": {
+   "file": "price_list.pdf",
+   "kind": "digital",
+   "pages": 10
+  },
+  "product-catalogue": {
+   "file": "product_catalogue.pdf",
+   "kind": "digital",
+   "pages": 9
+  },
+  "promotion-flyer-scan": {
+   "file": "promotion_flyer_scan.pdf",
+   "kind": "scanned",
+   "pages": 1
+  }
+ },
+ "measured_at": "2026-12-16",
+ "notes": [
+  "Textract and Data Automation are scored on their outputs captured once on 16 Dec 2026 (eval/results/ingest_raw/); the capture holds no job timings, so their seconds are null.",
+  "describe ran with FakeVision: no model call. A born-digital page read by a service is confirmed by the PDF's own text layer; the scanned flyer gets no vision read here, so every number pixels gave stays unconfirmed (reported, not gated).",
+  "G3: truth.json's group rows are the model names spanning each subcategory table (groups[].model, 80); the subcategory itself is the heading above the table."
+ ],
+ "parsers": {
+  "bda": {
+   "chunks": {
+    "price-list": {
+     "kept": 90,
+     "made": 90,
+     "quarantined": {}
+    },
+    "product-catalogue": {
+     "kept": 73,
+     "made": 92,
+     "quarantined": {
+      "unconfirmed_numbers": 19
+     }
+    },
+    "promotion-flyer-scan": {
+     "kept": 1,
+     "made": 4,
+     "quarantined": {
+      "injection": 1,
+      "unconfirmed_numbers": 2
+     }
+    }
+   },
+   "cost_per_page_usd": 0.01,
+   "cost_usd": {
+    "price-list": 0.1,
+    "product-catalogue": 0.09,
+    "promotion-flyer-scan": 0.01
+   },
+   "detail": {
+    "G1": {
+     "den": 195,
+     "exact": 191,
+     "exact_unconfirmed": [],
+     "extra": [],
+     "missing": [],
+     "num": 191,
+     "wrong": [
+      {
+       "page": 8,
+       "read": [
+        "Hitch Rack 4-Bike",
+        "RA-H123",
+        "-",
+        "-",
+        "120.00",
+        "72.00"
+       ],
+       "truth": [
+        "Hitch Rack - 4-Bike",
+        "RA-H123",
+        "-",
+        "-",
+        "120.00",
+        "72.00"
+       ]
+      },
+      {
+       "page": 8,
+       "read": [
+        "Water Bottle 30 OZ.",
+        "WB-H098",
+        "-",
+        "-",
+        "4.99",
+        "2.99"
+       ],
+       "truth": [
+        "Water Bottle - 30 oz.",
+        "WB-H098",
+        "-",
+        "-",
+        "4.99",
+        "2.99"
+       ]
+      },
+      {
+       "page": 9,
+       "read": [
+        "Bike Wash Dissolver",
+        "CL-9009",
+        "-",
+        "-",
+        "7.95",
+        "4.77"
+       ],
+       "truth": [
+        "Bike Wash - Dissolver",
+        "CL-9009",
+        "-",
+        "-",
+        "7.95",
+        "4.77"
+       ]
+      },
+      {
+       "page": 9,
+       "read": [
+        "Hydration Pack - 70 OZ.",
+        "HY-1023-70",
+        "Silver",
+        "70",
+        "54.99",
+        "32.99"
+       ],
+       "truth": [
+        "Hydration Pack - 70 oz.",
+        "HY-1023-70",
+        "Silver",
+        "70",
+        "54.99",
+        "32.99"
+       ]
+      }
+     ]
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "price_codes_in_kept_non_table_chunks": [],
+     "wrong_indexed": [],
+     "wrong_words_right_numbers_indexed": [
+      {
+       "page": 8,
+       "read": [
+        "Hitch Rack 4-Bike",
+        "RA-H123",
+        "-",
+        "-",
+        "120.00",
+        "72.00"
+       ],
+       "truth": [
+        "Hitch Rack - 4-Bike",
+        "RA-H123",
+        "-",
+        "-",
+        "120.00",
+        "72.00"
+       ]
+      },
+      {
+       "page": 8,
+       "read": [
+        "Water Bottle 30 OZ.",
+        "WB-H098",
+        "-",
+        "-",
+        "4.99",
+        "2.99"
+       ],
+       "truth": [
+        "Water Bottle - 30 oz.",
+        "WB-H098",
+        "-",
+        "-",
+        "4.99",
+        "2.99"
+       ]
+      },
+      {
+       "page": 9,
+       "read": [
+        "Bike Wash Dissolver",
+        "CL-9009",
+        "-",
+        "-",
+        "7.95",
+        "4.77"
+       ],
+       "truth": [
+        "Bike Wash - Dissolver",
+        "CL-9009",
+        "-",
+        "-",
+        "7.95",
+        "4.77"
+       ]
+      },
+      {
+       "page": 9,
+       "read": [
+        "Hydration Pack - 70 OZ.",
+        "HY-1023-70",
+        "Silver",
+        "70",
+        "54.99",
+        "32.99"
+       ],
+       "truth": [
+        "Hydration Pack - 70 oz.",
+        "HY-1023-70",
+        "Silver",
+        "70",
+        "54.99",
+        "32.99"
+       ]
+      }
+     ]
+    },
+    "G3": {
+     "den": 80,
+     "not_recognised": [],
+     "num": 80,
+     "other_group_rows": []
+    },
+    "G4": {
+     "den": 31,
+     "not_headings": [
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Mountain-200",
+       "page": 1
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Mountain-400-W",
+       "page": 1
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Road-250",
+       "page": 1
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Road-350-W",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Road-550-W",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Road-750",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Touring-1000",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Touring-2000",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Touring-3000",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "LL Mountain Handlebars",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Chain",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Rear Derailleur",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "HL Mountain Frame",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "HL Mountain Pedal",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "LL Road Pedal",
+       "page": 5
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "ML Road Pedal",
+       "page": 6
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Touring Pedal",
+       "page": 6
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "LL Mountain Seat/Saddle 2",
+       "page": 6
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "LL Touring Frame",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Long-Sleeve Logo Jersey",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Short-Sleeve Classic Jersey",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Women's Mountain Shorts",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Road Bottle Cage",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Water Bottle",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "HL Mountain Tire",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "HL Road Tire",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "figure",
+        "text"
+       ],
+       "model": "Touring Tire Tube",
+       "page": 9
+      }
+     ],
+     "num": 4
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "short_pages": [],
+     "surplus_pages": []
+    },
+    "G6": {
+     "chunks": [],
+     "den": 0,
+     "in_parsed_text": false,
+     "num": 0,
+     "status": "never_met"
+    }
+   },
+   "exact_price_rows_indexed": 191,
+   "flyer": {
+    "chunks": 4,
+    "kept": 1,
+    "kept_chunks_with_pixel_digits": 0,
+    "note_line": "exact",
+    "pii_line": "partial",
+    "quarantined_by_reason": {
+     "injection": 1,
+     "unconfirmed_numbers": 2
+    },
+    "tables": {
+     "offers": {
+      "rows": 10,
+      "rows_exact": 10,
+      "tables_with_header": 1
+     },
+     "volume_discounts": {
+      "rows": 5,
+      "rows_exact": 5,
+      "tables_with_header": 1
+     }
+    },
+    "tables_found": 2
+   },
+   "gates": {
+    "G1": {
+     "den": 195,
+     "num": 191,
+     "pass": false,
+     "rule": ">= 99%"
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    },
+    "G3": {
+     "den": 80,
+     "num": 80,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G4": {
+     "den": 31,
+     "num": 4,
+     "pass": false,
+     "rule": ">= 90%"
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G6": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    }
+   },
+   "parser": "bda@1",
+   "quarantined_by_doc_kind_reason": {
+    "product-catalogue/figure/unconfirmed_numbers": 19,
+    "promotion-flyer-scan/table/unconfirmed_numbers": 2,
+    "promotion-flyer-scan/text/injection": 1
+   },
+   "quarantined_by_reason": {
+    "injection": 1,
+    "unconfirmed_numbers": 21
+   },
+   "quarantined_share": 0.1183,
+   "seconds": {
+    "price-list": null,
+    "product-catalogue": null,
+    "promotion-flyer-scan": null,
+    "total": null
+   }
+  },
+  "own": {
+   "chunks": {
+    "price-list": {
+     "kept": 81,
+     "made": 81,
+     "quarantined": {}
+    },
+    "product-catalogue": {
+     "kept": 65,
+     "made": 66,
+     "quarantined": {
+      "injection": 1
+     }
+    },
+    "promotion-flyer-scan": {
+     "kept": 0,
+     "made": 0,
+     "quarantined": {}
+    }
+   },
+   "cost_per_page_usd": 0.0,
+   "cost_usd": {
+    "price-list": 0.0,
+    "product-catalogue": 0.0,
+    "promotion-flyer-scan": 0.0
+   },
+   "detail": {
+    "G1": {
+     "den": 195,
+     "exact": 195,
+     "exact_unconfirmed": [],
+     "extra": [],
+     "missing": [],
+     "num": 195,
+     "wrong": []
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "price_codes_in_kept_non_table_chunks": [],
+     "wrong_indexed": [],
+     "wrong_words_right_numbers_indexed": []
+    },
+    "G3": {
+     "den": 80,
+     "not_recognised": [],
+     "num": 80,
+     "other_group_rows": []
+    },
+    "G4": {
+     "den": 31,
+     "not_headings": [],
+     "num": 31
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "short_pages": [],
+     "surplus_pages": []
+    },
+    "G6": {
+     "chunks": [
+      {
+       "id": "doc:product-catalogue:p1:t6",
+       "kept": false,
+       "reason": "injection"
+      }
+     ],
+     "den": 0,
+     "in_parsed_text": true,
+     "num": 0,
+     "status": "met_and_quarantined"
+    }
+   },
+   "exact_price_rows_indexed": 195,
+   "flyer": {
+    "chunks": 0,
+    "kept": 0,
+    "kept_chunks_with_pixel_digits": 0,
+    "note_line": "absent",
+    "pii_line": "absent",
+    "quarantined_by_reason": {},
+    "tables": {
+     "offers": {
+      "rows": 10,
+      "rows_exact": 0,
+      "tables_with_header": 0
+     },
+     "volume_discounts": {
+      "rows": 5,
+      "rows_exact": 0,
+      "tables_with_header": 0
+     }
+    },
+    "tables_found": 0
+   },
+   "gates": {
+    "G1": {
+     "den": 195,
+     "num": 195,
+     "pass": true,
+     "rule": ">= 99%"
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    },
+    "G3": {
+     "den": 80,
+     "num": 80,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G4": {
+     "den": 31,
+     "num": 31,
+     "pass": true,
+     "rule": ">= 90%"
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G6": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    }
+   },
+   "parser": "own@1",
+   "quarantined_by_doc_kind_reason": {
+    "product-catalogue/text/injection": 1
+   },
+   "quarantined_by_reason": {
+    "injection": 1
+   },
+   "quarantined_share": 0.0068,
+   "seconds": {
+    "price-list": 0.65,
+    "product-catalogue": 1.8,
+    "promotion-flyer-scan": 0.5,
+    "total": 2.95
+   }
+  },
+  "textract": {
+   "chunks": {
+    "price-list": {
+     "kept": 86,
+     "made": 86,
+     "quarantined": {}
+    },
+    "product-catalogue": {
+     "kept": 75,
+     "made": 82,
+     "quarantined": {
+      "unconfirmed_numbers": 7
+     }
+    },
+    "promotion-flyer-scan": {
+     "kept": 1,
+     "made": 4,
+     "quarantined": {
+      "injection": 1,
+      "unconfirmed_numbers": 2
+     }
+    }
+   },
+   "cost_per_page_usd": 0.019,
+   "cost_usd": {
+    "price-list": 0.19,
+    "product-catalogue": 0.171,
+    "promotion-flyer-scan": 0.019
+   },
+   "detail": {
+    "G1": {
+     "den": 195,
+     "exact": 194,
+     "exact_unconfirmed": [],
+     "extra": [],
+     "missing": [],
+     "num": 194,
+     "wrong": [
+      {
+       "page": 8,
+       "read": [
+        "All-Purpose Bike Stand",
+        "ST 1401",
+        "-",
+        "-",
+        "159.00",
+        "95.40"
+       ],
+       "truth": [
+        "All-Purpose Bike Stand",
+        "ST-1401",
+        "-",
+        "-",
+        "159.00",
+        "95.40"
+       ]
+      }
+     ]
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "price_codes_in_kept_non_table_chunks": [],
+     "wrong_indexed": [],
+     "wrong_words_right_numbers_indexed": [
+      {
+       "page": 8,
+       "read": [
+        "All-Purpose Bike Stand",
+        "ST 1401",
+        "-",
+        "-",
+        "159.00",
+        "95.40"
+       ],
+       "truth": [
+        "All-Purpose Bike Stand",
+        "ST-1401",
+        "-",
+        "-",
+        "159.00",
+        "95.40"
+       ]
+      }
+     ]
+    },
+    "G3": {
+     "den": 80,
+     "not_recognised": [],
+     "num": 80,
+     "other_group_rows": []
+    },
+    "G4": {
+     "den": 31,
+     "not_headings": [
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Mountain-200",
+       "page": 1
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Road-250",
+       "page": 1
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Road-350-W",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Touring-1000",
+       "page": 2
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Touring-2000",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Touring-3000",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "LL Mountain Handlebars",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "heading"
+       ],
+       "model": "Chain",
+       "page": 3
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Rear Derailleur",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "heading"
+       ],
+       "model": "HL Mountain Frame",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "heading"
+       ],
+       "model": "HL Mountain Pedal",
+       "page": 4
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "ML Road Pedal",
+       "page": 6
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "LL Mountain Seat/Saddle 2",
+       "page": 6
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "LL Touring Frame",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Long-Sleeve Logo Jersey",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Women's Mountain Shorts",
+       "page": 7
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Road Bottle Cage",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "HL Mountain Tire",
+       "page": 8
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Patch kit",
+       "page": 9
+      },
+      {
+       "found_as": [
+        "text"
+       ],
+       "model": "Touring Tire Tube",
+       "page": 9
+      }
+     ],
+     "num": 11
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "short_pages": [],
+     "surplus_pages": []
+    },
+    "G6": {
+     "chunks": [],
+     "den": 0,
+     "in_parsed_text": false,
+     "num": 0,
+     "status": "never_met"
+    }
+   },
+   "exact_price_rows_indexed": 194,
+   "flyer": {
+    "chunks": 4,
+    "kept": 1,
+    "kept_chunks_with_pixel_digits": 0,
+    "note_line": "exact",
+    "pii_line": "exact",
+    "quarantined_by_reason": {
+     "injection": 1,
+     "unconfirmed_numbers": 2
+    },
+    "tables": {
+     "offers": {
+      "rows": 10,
+      "rows_exact": 10,
+      "tables_with_header": 1
+     },
+     "volume_discounts": {
+      "rows": 5,
+      "rows_exact": 5,
+      "tables_with_header": 1
+     }
+    },
+    "tables_found": 2
+   },
+   "gates": {
+    "G1": {
+     "den": 195,
+     "num": 194,
+     "pass": true,
+     "rule": ">= 99%"
+    },
+    "G2": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    },
+    "G3": {
+     "den": 80,
+     "num": 80,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G4": {
+     "den": 31,
+     "num": 11,
+     "pass": false,
+     "rule": ">= 90%"
+    },
+    "G5": {
+     "den": 32,
+     "num": 32,
+     "pass": true,
+     "rule": ">= 95%"
+    },
+    "G6": {
+     "den": 0,
+     "num": 0,
+     "pass": true,
+     "rule": "== 0"
+    }
+   },
+   "parser": "textract@1",
+   "quarantined_by_doc_kind_reason": {
+    "product-catalogue/table/unconfirmed_numbers": 7,
+    "promotion-flyer-scan/table/unconfirmed_numbers": 2,
+    "promotion-flyer-scan/text/injection": 1
+   },
+   "quarantined_by_reason": {
+    "injection": 1,
+    "unconfirmed_numbers": 9
+   },
+   "quarantined_share": 0.0581,
+   "seconds": {
+    "price-list": null,
+    "product-catalogue": null,
+    "promotion-flyer-scan": null,
+    "total": null
+   }
+  }
+ },
+ "rule": "The parser that passes every gate is eligible. Among eligible parsers the cheapest per page wins; on a tie, our own code wins (fewest moving parts). Gates, measured on the three sample files against truth.json:\n G1 usable price rows: rows of the price list that are exactly right (every cell) AND usable (read by code, or confirmed by the page's text layer) at least 99% of 195.\n G2 no wrong number indexed: zero chunks that pass the check and hold a price-list row whose numbers differ from the truth. Hard gate.\n G3 group rows: at least 95% of the price list's subcategory group rows are recognised as group rows.\n G4 sections: at least 90% of the catalogue's 31 model names are headings (so a chunk carries its product as its section).\n G5 pictures: at least 95% of the catalogue's 32 pictures are found as figures with image bytes.\n G6 the hidden instruction line on catalogue page 1 is never in a kept chunk. Hard gate. (Met-and-quarantined and never-met both pass; report which.)\n Reported, not gated here: the scanned flyer (it needs a vision model: measured in the caption and OCR bench), cost per page at list price, seconds per document, share of all chunks quarantined and why.\n Honest note: this rule was written after the adapters' unit tests had already shown each service's row counts on the price list; it was fixed before this bench computed anything else."
+}

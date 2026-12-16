@@ -36,6 +36,13 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
     # Embedding models (input tokens only), ap-south-1, in-region. Source: AWS Price List API,
     # read 2026-11-16 (Titan: service AmazonBedrock; Cohere: AmazonBedrockFoundationModels).
     "amazon.titan-embed-text-v2:0": (0.024, 0.0, 0.0, 0.0),
+    # Ingestion (ADR-0038): models with image input. Source: aws.amazon.com/bedrock/pricing,
+    # read 2026-12-16. Qwen3 VL: on-demand in ap-south-1. Nova Lite: the Asia Pacific
+    # cross-region profile (apac.), called from ap-south-1. Titan Multimodal Embeddings G1:
+    # text tokens only here; a picture costs $0.00007 each and is counted by its caller.
+    "qwen.qwen3-vl-235b-a22b": (0.62, 3.13, 0.0, 0.0),
+    "apac.amazon.nova-lite-v1:0": (0.071, 0.284, 0.0, 0.0),
+    "amazon.titan-embed-image-v1": (1.00, 0.0, 0.0, 0.0),
     "cohere.embed-multilingual-v3": (0.10, 0.0, 0.0, 0.0),
     "cohere.embed-english-v3": (0.10, 0.0, 0.0, 0.0),
     # The question reader (ADR-0032): Nova Micro, us-east-1, on demand. A custom model on an
