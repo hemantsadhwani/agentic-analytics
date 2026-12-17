@@ -110,3 +110,9 @@ variable "ingest_enabled" {
   type        = bool
   default     = true
 }
+
+variable "guardrail_enabled" {
+  description = "Bedrock Guardrails on the chat, after the code guards (ADR-0034). False deletes the guardrail; the code guards carry on."
+  type        = bool
+  default     = true
+}

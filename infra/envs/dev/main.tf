@@ -76,6 +76,8 @@ module "app" {
   demand_enabled = var.demand_enabled
   # ADR-0038: document ingestion (uploads bucket, Step Functions, EventBridge); false = nothing in ingest.tf exists
   ingest_enabled = var.ingest_enabled
+  # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
+  guardrail_enabled = var.guardrail_enabled
 
   permissions_boundary = "aref-workload-boundary"
   ecr_pull_extra_names = ["aref-prod"]
