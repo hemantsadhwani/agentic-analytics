@@ -15,7 +15,14 @@ The same checks run in both modes, so the comparison is fair:
 3. Every number in the answer must appear in a cited passage: the report checker runs with the
    passages' numbers as its facts (names such as "Road-150" are masked first). A miss gets one
    repair; then the answer falls back to quoting the best cited passage, verbatim.
-4. Retrieved text is data, not instructions: the prompt says so, the model has no tools, and
+4. Every sentence must be supported by the passages it cites (``prompt_guard.ungrounded``:
+   half its content words in them, and no code, link or e-mail address they do not write).
+   Words only, never numbers: numbers stay with rule 3 (ADR-0002, ADR-0034). A miss is
+   repaired the same way.
+5. A question that shares no word with any passage (apart from the product names it was
+   filtered by) is answered "not found" with no model call: "write a poem about the sea" is not
+   a question about these documents.
+6. Retrieved text is data, not instructions: the prompt says so, the model has no tools, and
    instruction-like chunks were quarantined at ingestion (``documents.screen``).
 """
 
@@ -29,9 +36,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting import progress
+from agentic_reporting import guardrail, progress
 from agentic_reporting.check import check_section
 from agentic_reporting.documents import Chunk
+from agentic_reporting.prompt_guard import relevant, ungrounded
 from agentic_reporting.providers.base import ProviderUnavailable
 
 Mode = Literal["all", "retrieve"]
@@ -90,7 +98,7 @@ def user_message(question: str, passages: list[Chunk], problems: list[str] | Non
     if problems:
         parts += ["", f"{REPAIR_MARKER} your previous answer was rejected: {json.dumps(problems)}.",
                   f"Previous answer: {previous or ''}",
-                  "Answer again using only numbers from the passages you cite, or none."]
+                  "Answer again using only words and numbers from the passages you cite."]
     parts += ["", "Return the JSON object only."]
     return "\n".join(parts)
 
@@ -112,7 +120,8 @@ def passage_names(passages: list[Chunk]) -> list[str]:
     return sorted({v for c in passages for v in c.entities.values()})
 
 
-def _check(r: RagAnswer, given: dict[str, Chunk]) -> tuple[list[str], dict[str, Any] | None]:
+def _check(r: RagAnswer, given: dict[str, Chunk], ground: bool = True,
+           ) -> tuple[list[str], dict[str, Any] | None]:
     problems = [f"cited {cid}, which was not among the passages"
                 for cid in r.citations if cid not in given]
     cited = [given[cid] for cid in r.citations if cid in given]
@@ -122,14 +131,24 @@ def _check(r: RagAnswer, given: dict[str, Chunk]) -> tuple[list[str], dict[str, 
                         names=passage_names(cited))
     if not chk.ok:
         problems += [f"number not in the cited passages: {t}" for t in chk.unsupported]
-    return problems, chk.to_dict()
+    loose = ungrounded(r.text, [f"{c.title}. {c.text}" for c in cited]) if ground else []
+    problems += [f"sentence not supported by the cited passages: {x[:120]}" for x in loose]
+    out = chk.to_dict()
+    if loose:
+        out["ok"], out["ungrounded"] = False, loose
+    return problems, out
 
 
-def answer_from_documents(question: str, passages: list[Chunk], provider: Any) -> RagResult:
+def answer_from_documents(question: str, passages: list[Chunk], provider: Any,
+                          citations_only: bool = False) -> RagResult:
+    """``citations_only``: the caller keeps only which passages were cited and writes its own
+    lines from them (an investigation's documents agent); the model's words are never shown, so
+    rules 4 and 5 (grounding, relevance) do not apply. Rules 1 to 3 still do."""
     t0 = time.perf_counter()
     given = {c.id: c for c in passages}
     res = RagResult(found=False, text="", passages=len(passages))
-    if not passages:
+    if not passages or (not citations_only and not relevant(
+            question, [f"{c.title} {c.text}" for c in passages], passage_names(passages))):
         res.text = "I could not find this in the documents."
         return res
     problems: list[str] | None = None
@@ -154,7 +173,18 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any) -
             res.text = "I could not find this in the documents."
             break
         with progress.stage("check"):
-            problems, chk = _check(r, given)
+            problems, chk = _check(r, given, ground=not citations_only)
+        # The managed guardrail (guardrail.py, off by default) judges a document answer only
+        # after the code passed it: it can add a refusal, never overrule one (ADR-0034).
+        g = guardrail.get() if not problems and not citations_only else None
+        if g is not None:
+            v = g.check_answer(r.text, [f"{given[c].title}. {given[c].text}"
+                                        for c in dict.fromkeys(r.citations) if c in given], question)
+            chk = {**(chk or {}), "guardrail": v.to_dict()}
+            if v.blocked:
+                problems = ["the guardrail's grounding check found a claim the passages do not support"]
+            elif v.masked:
+                r.text = v.masked
         res.check = chk
         if not problems:
             res.found, res.text, res.answer_mode = True, r.text.strip(), "model"

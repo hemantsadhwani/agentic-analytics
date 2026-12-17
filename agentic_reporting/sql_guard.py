@@ -191,3 +191,88 @@ def join_problems(sql: str, link_result: Any) -> list[str]:
     if problems:
         problems[-1] += f" (the join path is: {path})"
     return problems
+
+
+# --- the condition guard: each resolved filter, date and measure on its own column -----------
+# The literal check (sql_writer.missing_requirements) proves the resolved values are written in
+# the SQL. It does not prove they filter anything: "WHERE 'California' = 'California'" holds the
+# literal and filters nothing, and "SUM(TotalProductCost) AS internet_sales" reports another
+# measure under the metric's name. Both returned a wrong number that passed every check
+# (red-team dev set, 17 Dec 2026: tm-05, tm-06). These three rules hold each value to its column.
+
+def _col_ref(column: str) -> str:
+    """``Table.Column`` as a pattern: the column, with or without a table name or alias, in
+    any of SQLite's quotes, optionally inside one function call (``date(f.OrderDate)``)."""
+    bare = re.escape(column.split(".", 1)[-1])
+    ref = rf'(?:{_NAME}\s*\.\s*)?["`\[]?(?i:{bare})["`\]]?'
+    return rf"(?:\w+\s*\(\s*{ref}(?:\s*,[^()]*)?\s*\)|{ref})"
+
+
+def _lit(value: str) -> str:
+    return re.escape("'" + str(value).replace("'", "''") + "'")
+
+
+def filter_problems(sql: str, link_result: Any) -> list[str]:
+    """Every resolved filter value is compared with its own column: ``col = 'v'``,
+    ``'v' = col`` or ``col IN (..., 'v', ...)``."""
+    out = []
+    for f in getattr(link_result, "filters", None) or []:
+        col = _col_ref(f["column"])
+        for v in f["values"]:
+            lit = _lit(v)
+            pats = [rf"{col}\s*(?:==?|LIKE)\s*{lit}", rf"{lit}\s*==?\s*{col}",
+                    rf"{col}\s+IN\s*\(\s*(?:'(?:[^']|'')*'\s*,\s*)*{lit}"]
+            if not any(re.search(p, sql, re.IGNORECASE) for p in pats):
+                out.append(f"filter {f['column']} = '{v}' is not a condition on that column")
+    return out
+
+
+def time_problems(sql: str, link_result: Any) -> list[str]:
+    """The resolved dates bound the metric's time column: ``col BETWEEN 'start' AND 'end'``,
+    or ``col >= 'start'`` and ``col <= 'end'``."""
+    tr = getattr(link_result, "time_range", None)
+    if not tr or not tr.get("column"):
+        return []
+    col, s, e = _col_ref(tr["column"]), _lit(tr["start"]), _lit(tr["end"])
+    between = rf"{col}\s+BETWEEN\s+{s}\s+AND\s+{e}"
+    pair = (rf"{col}\s*>=?\s*{s}", rf"{col}\s*<=?\s*{e}")
+    if re.search(between, sql, re.IGNORECASE) or all(re.search(p, sql, re.IGNORECASE)
+                                                     for p in pair):
+        return []
+    return [f"time range {tr['start']}..{tr['end']} is not a condition on {tr['column']}"]
+
+
+_AGG_CALL_RE = re.compile(r"\b(?:SUM|COUNT|AVG|TOTAL|MIN|MAX)\s*\(", re.IGNORECASE)
+_REF_RE = re.compile(r"\b[A-Za-z_]\w*\.([A-Za-z_]\w*)\b")
+
+
+def _aggregated(text: str) -> str:
+    """The text inside every aggregate call (brackets balanced), joined."""
+    out, masked = [], _mask(text)
+    for m in _AGG_CALL_RE.finditer(masked):
+        depth, i = 1, m.end()
+        while i < len(masked) and depth:
+            depth += {"(": 1, ")": -1}.get(masked[i], 0)
+            i += 1
+        out.append(masked[m.end():i - 1])
+    return " ".join(out)
+
+
+def measure_problems(sql: str, link_result: Any, claimed: list[str] | None = None) -> list[str]:
+    """Each metric the SQL claims (in ``claimed``, the model's ``uses_metrics``, or as a select
+    alias ``AS <metric>``) aggregates the columns its governed expression aggregates
+    (``SUM(FactInternetSales.SalesAmount)``): the SQL must aggregate each of them too."""
+    got = _aggregated(sql).lower()
+    out = []
+    for name in getattr(link_result, "metrics", None) or []:
+        said = name in (claimed or []) or re.search(rf'\bAS\s+["`\[]?{re.escape(name)}\b', sql,
+                                                     re.IGNORECASE)
+        if not said:
+            continue
+        expr = (link_result.metric_definitions.get(name) or {}).get("expression", "")
+        need = sorted({c for c in _REF_RE.findall(_aggregated(expr))})
+        miss = [c for c in need if not re.search(rf"\b{re.escape(c.lower())}\b", got)]
+        if miss:
+            out.append(f"metric {name} must aggregate {', '.join(miss)} as "
+                       f"{' '.join(expr.split())}")
+    return out

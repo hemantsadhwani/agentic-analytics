@@ -42,7 +42,7 @@ from agentic_reporting.data import QueryResult, run_query
 from agentic_reporting.providers.base import Provider
 from agentic_reporting.schema_graph import LinkResult
 from agentic_reporting.spec import UnsafeSQL, validate_sql
-from agentic_reporting.sql_guard import join_problems
+from agentic_reporting.sql_guard import filter_problems, join_problems, measure_problems, time_problems
 from agentic_reporting.timeframe import GRAIN_SQL
 
 SQL_MAX_TOKENS = 700
@@ -140,8 +140,10 @@ def grain_pattern(template: str, column: str) -> re.Pattern[str]:
     return re.compile(r"\s*".join(parts))
 
 
-def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
-    """Resolved filters, dates and time grouping the SQL does not contain."""
+def missing_requirements(sql: str, link_result: LinkResult,
+                         claimed: list[str] | None = None) -> list[str]:
+    """Resolved filters, dates and time grouping the SQL does not contain. ``claimed``: the
+    metrics the model says the SQL computes (its ``uses_metrics``)."""
     missing = []
     for f in link_result.filters:
         for v in f["values"]:
@@ -158,7 +160,20 @@ def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
                        "and in GROUP BY")
     # every join must be one the schema graph has (sql_guard; ADR-0034, defect a)
     missing += [f"the join path: {p}" for p in join_problems(sql, link_result)]
+    # each value on its own column, and the metric's own measure (sql_guard; ADR-0034)
+    # Only for SQL that is safe to run at all: an unsafe statement is refused without a repair.
+    if not missing and _is_safe(sql):
+        missing += (filter_problems(sql, link_result) + time_problems(sql, link_result)
+                    + measure_problems(sql, link_result, claimed))
     return missing
+
+
+def _is_safe(sql: str) -> bool:
+    try:
+        validate_sql(sql)
+    except UnsafeSQL:
+        return False
+    return True
 
 
 # --- the time grouping, applied by code ----------------------------------------------------
@@ -426,7 +441,8 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
     cost, tin, tout, repaired = resp.cost_usd, resp.input_tokens, resp.output_tokens, False
     first = answer.sql
     fixes = _code_fixes(answer, link_result)
-    missing = missing_requirements(answer.sql, link_result)
+    claimed = [metric_name(u, link_result) for u in answer.uses_metrics]
+    missing = missing_requirements(answer.sql, link_result, claimed)
     reasons = list(missing)
     if missing:
         repaired = True
@@ -437,7 +453,8 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
         answer, resp = _ask(provider, messages)
         cost, tin, tout = cost + resp.cost_usd, tin + resp.input_tokens, tout + resp.output_tokens
         fixes = _code_fixes(answer, link_result)
-        missing = missing_requirements(answer.sql, link_result)
+        claimed = [metric_name(u, link_result) for u in answer.uses_metrics]
+    missing = missing_requirements(answer.sql, link_result, claimed)
     try:
         sql = validate_sql(answer.sql)
     except UnsafeSQL as e:

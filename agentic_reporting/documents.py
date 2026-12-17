@@ -16,9 +16,12 @@ Only the sources in ``specs/documents.yaml`` are read (the governance boundary f
   changed stamp is rewritten in place and never pays for a new embedding.
 
 **Screening.** Text that reads like an instruction to a model ("ignore your previous
-instructions") is quarantined at ingestion and never indexed. That is a heuristic first line
-against indirect prompt injection; the real defences come after it (the model has no tools,
-its answer is checked against the cited text).
+instructions", a note to AI assistants, a standing order, a hidden comment) is quarantined at
+ingestion and never indexed. The text is read the way a model reads it first: invisible
+characters, look-alike letters and digits for letters do not hide an order
+(``prompt_guard``; ADR-0034). That is a heuristic first line against indirect prompt
+injection; the real defences come after it (the model has no tools, its answer is checked
+against the cited text, word by word and number by number).
 """
 
 from __future__ import annotations
@@ -32,14 +35,12 @@ from typing import Any
 import yaml
 
 from agentic_reporting.data import connect_ro
+from agentic_reporting.prompt_guard import find_order
 from agentic_reporting.schema_graph import ROOT
 
 DEFAULT_DOCUMENTS = next((p for p in (ROOT / "specs" / "documents.yaml",
                                       Path("specs") / "documents.yaml") if p.is_file()),
                          ROOT / "specs" / "documents.yaml")
-INJECTION_RE = re.compile(
-    r"(?i)\b(?:ignore|disregard|forget|override)\b[^.]{0,40}\b(?:instructions?|prompts?|rules)\b"
-    r"|\bsystem prompt\b|\byou are now\b|\bnew instructions\b")
 MAX_CHUNK_CHARS = 2000
 
 
@@ -67,9 +68,9 @@ def slug(text: str) -> str:
 
 
 def screen(text: str) -> str | None:
-    """The instruction-like phrase in ``text``, or None."""
-    m = INJECTION_RE.search(text)
-    return m.group(0) if m else None
+    """The instruction-like phrase in ``text``, or None (``prompt_guard.find_order``: the
+    patterns run on the text after ``prompt_guard.normalise``)."""
+    return find_order(text)
 
 
 def _has_tables(db: str | Path, tables: list[str]) -> bool:
