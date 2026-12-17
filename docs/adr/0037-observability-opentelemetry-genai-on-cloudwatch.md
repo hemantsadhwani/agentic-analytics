@@ -1,6 +1,6 @@
 # 37. One trace per question and per review: OpenTelemetry with the GenAI names, kept in CloudWatch
 
-**Status:** decided 16 Dec 2026 (replaces ADR-0009, Langfuse). Built the same day; every claim below is tested offline against the real OpenTelemetry SDK. The trace address was tried from a laptop on 16 Dec 2026 (section "What was tried"). On dev since 17 Dec 2026 (section "On dev"); prod after its promote. The section "Not proved yet" lists what is still open.
+**Status:** decided 16 Dec 2026 (replaces ADR-0009, Langfuse). Built the same day; every claim below is tested offline against the real OpenTelemetry SDK. The trace address was tried from a laptop on 16 Dec 2026 (section "What was tried"). On dev since 17 Dec 2026 (section "On dev"); **live on prod since 17 Dec 2026** (`release-13ecfc0`, section "On prod"). The section "Not proved yet" lists what is still open.
 
 **In one line:** Every question and every forecast review is one trace: the plan, each agent, each tool, each check and each model call with its tokens and cost. The names are OpenTelemetry's standard GenAI names, both agents join one trace through the standard `traceparent` header, and the data stays in our own AWS account.
 
@@ -107,6 +107,9 @@ Yes. No server, no container, no database of ours. Spans and metrics ride on log
 - **Cold start:** too few cold starts so far to state a number (2 to 3 per function since the release). The first start after a new image is slow with or without tracing: 5.9 s for the streaming function against a maximum of 8.7 s the week before. Its median start was 1.1 s after the release and 1.7 s before.
 - **Decisions (Hemant, 17 Dec 2026):** the timeline picture waits: no account-wide Transaction Search, traces stay on the `log` route. The deploy role may manage dashboards `aref-dev-*` and `aref-prod-*`, applied from `infra/bootstrap` the same day.
 - **The site shows it (`release-a02e112`):** every answer ends with its own trace as a waterfall, and a public Operations page (`/ops`) shows the last 24 hours. Both are built from our own spans and state table: numbers and step names only, no query to CloudWatch, no new permission. A CloudWatch dashboard `<env>-overview` is the operator's view next to the alarms.
+
+## On prod (17 Dec 2026)
+`release-13ecfc0` was promoted on 17 Dec 2026 ("Promote to prod" run 11). Prod's health reports traces on the `log` route and metrics in namespace `Aref`. The Operations page (`/ops`) loads with no console error: 16 answers in the first hour, 0 errors. All seven `aref-prod-*` alarms exist and are OK.
 
 ## Not proved yet
 - Both agents' spans as one trace **on Lambda**: proved in one process by `tests/test_demand_tracing.py` and `tests/test_demand_interop.py`. It needs a review asked and signed by two people on dev, which was not done on 17 Dec.

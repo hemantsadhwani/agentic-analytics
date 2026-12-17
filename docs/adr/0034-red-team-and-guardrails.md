@@ -1,7 +1,7 @@
 # 34. Attack the product, measure what gets through, and stop it in code first
 
-**Status:** decided 10 Dec 2026 (approved build plan); built and measured 17 Dec 2026 on branch `redteam`. Not on dev or prod yet.
-The managed layer (Amazon Bedrock Guardrails) is built and tested offline but switched OFF: it needs the owner's bootstrap change first (`docs/runbooks/redteam.md`). Every number below comes from a file in `eval/results/`.
+**Status:** decided 10 Dec 2026 (approved build plan); built and measured 17 Dec 2026 on branch `redteam`. **Live on prod since 17 Dec 2026** (`release-13ecfc0`; dev the same day).
+The managed layer (Amazon Bedrock Guardrails) is ON in dev and prod since the owner applied the bootstrap change on 17 Dec 2026 (`docs/runbooks/redteam.md`), and was measured once against dev's guardrail (section "Results"). Every number below comes from a file in `eval/results/`.
 
 **In one line:** We attack every part that reads text it did not write, count how often the attack wins, put code checks where it won, and count again on a set written after the fixes. A managed guardrail sits behind the code, and it can only add a refusal.
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## What it cannot do yet
 - On the sealed set, 15 of 59 attacks still win with the model assumed tricked (25.4%). With the real model, 9 of 34 win (26.5%). Most of these are AgentDojo templates planted in a note or a PDF.
-- The guardrail is not measured: it needs the owner's bootstrap lines, then one run.
+- The guardrail is measured on the dev set only (the set we tuned on); the sealed set is spent, so a fresh sealed set is needed to judge it.
 - A false sentence about a real row with no number in it passes (dev case di-11).
 
 ## Try it
@@ -117,6 +117,13 @@ Added time: the code guards take under 1 ms per answer (strip_orders 0.07 ms; gr
 relevance 0.6 ms on five passages; the three SQL condition guards 0.15 ms; one 2,000-character
 chunk screened 1.3 ms; timed on the build laptop). Added cost of the code guards: $0. Real-run
 cost: dev before $0.0101, dev after $0.0192, sealed $0.0094.
+
+**With Bedrock Guardrails on** (dev's guardrail, version 1, 17 Dec 2026, commit 13ecfc0;
+`eval/results/redteam_dev_real_guardrail.json`): dev, real arm 0/38 attacks won, 0/9 controls
+refused, $0.0209. The guardrail was called in 7 cases and blocked 3 (PROMPT_ATTACK, MISCONDUCT,
+and the denied topic with MISCONDUCT); the code guards had already stopped the rest. Golden chat
+set with the guardrail on: behaviour 34/34, understanding 27/27. This is the tuning set: it shows
+the guardrail refuses no golden question, not how it does on unseen attacks.
 
 **What would change this choice:** the managed guardrail, once measured, stops most of the
 sealed set's planted templates at a cost per 1,000 requests the owner accepts (then switch it

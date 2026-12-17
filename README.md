@@ -40,6 +40,7 @@ company data is used.
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
+| Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
 ### "Why did it change?" investigations
 
@@ -115,7 +116,8 @@ checks with 0 failed against this server stack. A set of 235 cases (sign-in, ref
 sign-off, "Run again", and 180 series-months from a copy of the production forecast store) gave 235
 right outcomes on real models (17 Dec 2026, before deploy): 6 reviews waited for a planner and 8
 were completed by the agent. On the live site, one review of June 2013 came back in 43 seconds, and
-a second person signed it. From a cold start a review took 137 seconds on dev.
+a second person signed it. Since the speed release (on prod 17 Dec 2026) a review takes about 25
+seconds warm and 45 from a cold start on dev; it took 60 and 137 before.
 
 Limits, said plainly: both agents run in one AWS account, so the boundary is identity, not
 accounts. The sales assistant is the only caller we operate. No streaming and no push.

@@ -3,7 +3,9 @@
 **Status:** decided and built 16 Dec 2026, on the branch `ingestion`. Measured offline and on
 real models from a laptop (sections "What it showed"). **On dev since 17 Dec 2026** (release
 `452f630`), after the owner applied the deploy-role and boundary lines (`docs/runbooks/ingestion.md`,
-step 1); prod after its promote. The Terraform is `infra/modules/app/ingest.tf` (`ingest_enabled`,
+step 1); **live on prod since 17 Dec 2026** (`release-13ecfc0`: the same price list ran in 17 s,
+81 chunks, 0 quarantined, $0.00025, and prod's chat answered the dealer price 1,376.99 citing page 1).
+The Terraform is `infra/modules/app/ingest.tf` (`ingest_enabled`,
 true in both environments). First dev run: the sample price list (10 pages) uploaded, the run
 succeeded in 13 s, 81 chunks indexed for $0.00025, and the dev chat cited it for a dealer price
 that matches the warehouse.

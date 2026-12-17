@@ -97,8 +97,8 @@ agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (e
                        namespace AR_METRICS_NAMESPACE, dimension Environment = AR_ENV). Terraform:
                        infra/modules/app/observability.tf (var trace_export, default "log"; var metrics_namespace).
                        tests: test_tracing.py, test_investigate_tracing.py, test_demand_tracing.py, test_metrics.py
-                       (real SDK, in-memory exporter). ON DEV since 17 Dec 2026 (release-da44903, log route); prod
-                       after its promote. trace_export.Collector keeps this process's recent spans; trace_view.py
+                       (real SDK, in-memory exporter). LIVE ON PROD since 17 Dec 2026 (release-13ecfc0; dev since
+                       release-da44903; log route). trace_export.Collector keeps this process's recent spans; trace_view.py
                        turns one trace into the answer's last block (`trace`, an allow-list: names, times, tokens,
                        cost, error TYPE; never text, user ids or error messages); ops.py writes a row + its trace
                        per answer to the state table (kinds ops / ops_trace, 7 days) for the public page /ops
@@ -162,13 +162,13 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        series-month; a new request for a month whose review WAITS replaces it in ONE transaction
                        (taskstore takeover: old -> CANCELED, claim passes, new stored, or nothing); a RUNNING review is
                        never replaced (duplicate). The page's "Run again" sends `again: true` on the sales assistant's
-                       own route (not in the A2A contract; contracts.py is still version 1). ON DEV since 17 Dec 2026
-                       (923f5c2); prod after its promote.
+                       own route (not in the A2A contract; contracts.py is still version 1). LIVE ON PROD since 17 Dec
+                       2026 (release-13ecfc0; dev since 923f5c2).
                        retest.py = the re-test of auto_ets and auto_arima in one process per CPU (fork + pipes; same
                        numbers, proved by tests and by the worker's own `{"check": "retest", "compare": true}`; a failed
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
-                       137); prod has that release only after its promote (docs/evidence/a2a_demand_agent.md, section 10)
+                       137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
                        specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN
@@ -180,8 +180,8 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        those rows into its own index (agentic_reporting/remote_index.py, DocIndex.adopt; ETag check every
                        5 min). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
                        Terraform infra/modules/app/ingest.tf (ingest_enabled; true in envs/dev and envs/prod since the
-                       owner applied the bootstrap lines on 17 Dec 2026). ON DEV since 17 Dec 2026 (452f630; first run:
-                       price list, 13 s, 81 chunks, chat cited it); prod after its promote. The chat does NOT use the
+                       owner applied the bootstrap lines on 17 Dec 2026). LIVE ON PROD since 17 Dec 2026 (release-13ecfc0;
+                       prod's first run: price list, 17 s, 81 chunks, chat cited it; dev since 452f630). The chat does NOT use the
                        LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
@@ -203,7 +203,7 @@ agentic_reporting/prompt_guard.py   code guards against prompt attacks (ADR-0034
                        safe_error on error text. sql_guard.py also holds each filter, date and measure to its
                        column. guardrail.py = Bedrock Guardrails by ApplyGuardrail, OFF unless AR_GUARDRAIL_ID
                        (Terraform guardrail.tf; the module default is false, envs/dev and envs/prod set it true since
-                       the owner applied the bootstrap lines on 17 Dec 2026: ON DEV since 13ecfc0, prod after its promote)
+                       the owner applied the bootstrap lines on 17 Dec 2026: LIVE ON PROD since 17 Dec 2026, release-13ecfc0)
 
 ## Commands
 

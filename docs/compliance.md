@@ -6,8 +6,8 @@ Digital Personal Data Protection (DPDP) Act 2023. Only controls with a file or a
 listed. A row with no control says "not built". It is an engineering map, not a legal opinion
 or a certification.
 
-Built 17 Dec 2026 with the red-team work (ADR-0034). Not on dev or prod until that branch is
-released; the controls from earlier ADRs are live as their ADRs say.
+Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2026
+(`release-13ecfc0`); the controls from earlier ADRs are live as their ADRs say.
 
 ## Roles and who can do what
 

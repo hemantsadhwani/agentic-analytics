@@ -71,7 +71,9 @@ which the deployed chat does not call yet (it is in `eval/ingest_eval.py` only).
 
 ## 5. What this does not prove
 
-- **One run in AWS so far.** On dev (17 Dec 2026, release `452f630`): the sample price list
+- **Two runs in AWS so far.** On prod (17 Dec 2026, `release-13ecfc0`) the same price list ran in
+  17 s (81 chunks, 0 quarantined, $0.00025) and prod's chat answered 1,376.99 citing page 1.
+  On dev (17 Dec 2026, release `452f630`): the sample price list
   uploaded, the run succeeded in 13 s, 81 chunks indexed ($0.00025), and the dev chat cited
   "Adventure Works Price List, page 1" for a dealer price that matches the warehouse. The
   numbers above come from laptop runs on the same code, not from AWS.

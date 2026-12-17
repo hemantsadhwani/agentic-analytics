@@ -5,8 +5,9 @@ proofs was written in the ADR before any run. This page says what each one showe
 it again, and what is not proved yet.
 
 Sections 1 to 7 ran on a laptop, before the first deploy. Section 8 is the deployed agent on
-dev. Section 9 is prod. Section 10 is the speed release, on dev. The last section lists what is
-still not proved.
+dev. Section 9 is prod. Section 10 is the speed release (prod since 17 Dec 2026). Section 11 is the
+two endings, local; section 12 is the two endings on dev and prod. The last section lists what
+is still not proved.
 
 ## What ran
 
@@ -349,12 +350,19 @@ What changed is in ADR-0036, section "What changed on 17 Dec 2026". This section
 - **Both agents locally, the real page, the real note model.** June 2013 total: watch, completed by the agent in 38 s; "Run again" opened a new one (32 s) and the old one stayed completed. Components, June 2013: raise at the next model review, waiting in 34 s; "Run again" replaced it (27 s), the old one ended canceled with the replacement text. The asker saw "Only a demand planner can sign this review"; the planner saw Approve and Decline, signed, and the page showed the signature. No console error, no error line in either agent's log. The eight standing guardrail probes gave the answers they must.
 - **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `demand_review/links.py` (`keep_pointer`) before the push; `tests/test_demand_review_routes.py` keeps it fixed.
 
+## 12. Two endings on dev and prod (17 Dec 2026)
+
+- **Dev** ran the release from `923f5c2` (deploy 38) and passed the same clicks before the promote.
+- **Prod** got it with `release-13ecfc0` ("Promote to prod" run 11), together with the speed release. On the live page, signed in as the planner:
+  - June 2013, "Run again": a watch verdict, completed by the agent itself in 29 seconds, no sign-off.
+  - "Why did Components units fall in June 2013?": a re-evaluate verdict, waiting for a planner after 24 seconds.
+  - "Run again" on that waiting review replaced it in one write: the old review CANCELED, the page said "Replaced by ...".
+  - No error line in `aref-prod-demand`, `aref-prod-demand-worker` or `aref-prod-service`; no console errors.
+
 ## Not proved yet
 
-- **The two endings on dev and prod.** Section 11 is local. Dev and prod run the one-ending release until this one is deployed.
-
 - **The refusal of a planner who asked (`four_eyes`) on the deployed door.** The asker did not try to sign. Tests and the contract set cover it; the deployed door has refused only a signer outside the group.
-- **The speed release on prod.** `release-873ad38` is on dev. Prod runs `release-d2aaa1c` until its promote, so section 10's numbers are dev's.
+- **The speed release's numbers on prod.** It is on prod since 17 Dec 2026 (`release-13ecfc0`); section 10's timings are dev's, and prod's reviews were timed only in section 12.
 - **A worker with more than two CPUs.** Lambda gives two at 3,008 MB and more above it. Whether this account allows a larger setting was not tried.
 - **A second product calling the agent.** The sales assistant is the only caller we operate. The SDK client and the kit stand in for "another team's agent".
 
