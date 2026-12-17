@@ -145,7 +145,9 @@ def test_the_reader_is_not_asked_when_the_matcher_understands() -> None:
 def test_a_metric_tie_asks_the_reader_and_keeps_the_matcher_on_failure() -> None:
     from agentic_reporting.chat import knowledge
     from agentic_reporting.schema_graph import link
-    q = "Profit by sales territory country in 2013"
+    # Two metric words, neither inside a column's name: a real tie. ("Profit by sales
+    # territory country" was the old example; code reads that one itself since ADR-0034.)
+    q = "Profit on sales by country in 2013"
     g, _ = knowledge(DB)
     assert link(q, g).metric_ties == ["total_gross_margin"]
     read = ReadRequest(status="answer", metric="total_gross_margin", time="2013",
