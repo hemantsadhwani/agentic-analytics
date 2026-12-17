@@ -1,5 +1,5 @@
 {
- "about": "Demand-agent eval cases (ADR-0036). Data cases: every step-1 record of the store, expectation by this builder's SQL. Hand-written cases: request refusals, sign-in, sign-off, duplicates, the daily cap.",
+ "about": "Demand-agent eval cases (ADR-0036). Data cases: every step-1 record of the store, expectation by this builder's SQL. Hand-written cases: request refusals, sign-in, sign-off, duplicates, running a review again, the daily cap.",
  "builder": "eval/datasets/golden/make_demand_review_cases.py",
  "store": {
   "as_of": "2013-11",
@@ -2858,7 +2858,7 @@
    "id": "sign:not-a-planner",
    "kind": "signoff",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "signer": "other_user",
@@ -2896,7 +2896,7 @@
    "id": "sign:malformed",
    "kind": "signoff",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "signer": "planner",
@@ -2914,7 +2914,7 @@
    "id": "sign:comment-too-long",
    "kind": "signoff",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "signer": "planner",
@@ -2933,7 +2933,7 @@
    "id": "sign:approve",
    "kind": "signoff",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "signer": "planner",
@@ -2972,7 +2972,7 @@
    "id": "sign:finished-task",
    "kind": "signoff",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "signer": "planner",
@@ -2997,20 +2997,61 @@
    "expect": "duplicate"
   },
   {
-   "id": "dup:same-series-month",
+   "id": "dup:running-review",
    "kind": "duplicate",
    "review": {
     "series_id": "Components|Central",
     "period": "2013-09"
    },
    "same_message": false,
+   "running": true,
    "expect": "duplicate"
+  },
+  {
+   "id": "again:after-completed",
+   "kind": "again",
+   "review": {
+    "series_id": "total",
+    "period": "2013-07"
+   },
+   "first": "TASK_STATE_COMPLETED",
+   "expect": {
+    "state": "TASK_STATE_COMPLETED",
+    "first": "TASK_STATE_COMPLETED"
+   }
+  },
+  {
+   "id": "again:replaces-waiting",
+   "kind": "again",
+   "review": {
+    "series_id": "Bikes|Australia",
+    "period": "2013-06"
+   },
+   "first": "TASK_STATE_INPUT_REQUIRED",
+   "expect": {
+    "state": "TASK_STATE_INPUT_REQUIRED",
+    "first": "TASK_STATE_CANCELED"
+   }
+  },
+  {
+   "id": "again:full-day-keeps-waiting",
+   "kind": "again",
+   "review": {
+    "series_id": "Components|Central",
+    "period": "2013-06"
+   },
+   "first": "TASK_STATE_INPUT_REQUIRED",
+   "cap": 1,
+   "expect": {
+    "refusal": "daily_cap",
+    "first": "TASK_STATE_INPUT_REQUIRED"
+   }
   },
   {
    "id": "cap:day-is-full",
    "kind": "cap",
    "review": {
-    "series_id": "total",
+    "series_id": "Accessories|Canada",
     "period": "2013-06"
    },
    "cap": 0,

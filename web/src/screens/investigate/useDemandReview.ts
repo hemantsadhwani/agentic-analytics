@@ -121,6 +121,8 @@ export function useDemandReview(seriesId: string, period: string, signedIn: bool
     ...s,
     refresh: () => ctl.current?.refresh(),
     ask: () => ctl.current?.act(() => askReview(seriesId, period)) ?? Promise.resolve(),
+    /** "Run again": a new review of the same series and month; the new one is read like any other. */
+    again: () => ctl.current?.act(() => askReview(seriesId, period, true)) ?? Promise.resolve(),
     decide: (decision: "approve" | "decline", comment: string) => {
       const id = ctl.current?.latestId();
       return id && ctl.current ? ctl.current.act(() => decideReview(id, decision, comment)) : Promise.resolve();

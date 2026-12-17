@@ -94,15 +94,19 @@ assistant reaches it over the [A2A protocol](https://a2a-protocol.org/latest/spe
 2. **Two tokens.** The sales assistant sends its own token (OAuth2 client credentials, one narrow
    scope per call) and the signed-in person's token. The agent verifies both, on every call.
 3. **A task, not a reply.** The agent accepts the task and answers at once. A worker re-tests
-   every model on that series. The page shows each state: submitted, working, waiting for a
-   demand planner, signed off.
+   every model on that series. The page shows each state: submitted, working, then how it
+   ended.
 4. **Code decides.** The verdict (keep, watch, or raise at the next model review) comes from
    rules fixed before any run. A model writes a three-sentence note, and code checks its numbers.
-5. **Its own person signs.** A demand planner approves or declines. The person who asked can
-   never sign. A sign-off is one conditional write.
+5. **A person signs only what asks people to act.** "Keep" and "watch" ask for nothing: the
+   agent completes those reviews itself. "Raise at the next model review" waits for a demand
+   planner, who approves or declines. The person who asked can never sign. A sign-off is one
+   conditional write.
+6. **A month can be reviewed again.** "Run again" opens a new review. One that still waits for
+   a planner is replaced in the same write, so the planner never has two to sign.
 
 The tool calls stay on MCP, where the caller runs a tool and stays in charge. The review goes
-over A2A, where a peer owns the task, may refuse it, and waits for its own person.
+over A2A, where a peer owns the task, may refuse it, and may wait for its own person.
 
 Measured ([evidence](docs/evidence/a2a_demand_agent.md)): the official A2A test kit passed 133
 checks with 0 failed against this server stack. A set of 232 cases (sign-in, refusals, duplicates,
@@ -114,8 +118,9 @@ Limits, said plainly: both agents run in one AWS account, so the boundary is ide
 accounts. The sales assistant is the only caller we operate. No streaming and no push.
 
 **Try it:** open **Investigate**, run "Why did total units fall in June 2013?", and read the
-"Demand-planning agent" panel. Asking for a review needs a sign-in; signing one needs the
-`demand-planner` group, set by an admin. The agent's card is public at
+"Demand-planning agent" panel. Asking for a review needs a sign-in. That month's verdict is
+"watch", so the agent completes it itself, in under a minute. Signing a review that waits needs
+the `demand-planner` group, set by an admin. The agent's card is public at
 `/.well-known/agent-card.json` on its own address (linked from the panel).
 
 ## Try it

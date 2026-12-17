@@ -153,7 +153,13 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        (devkeys.py signs local tokens; refuses to run in Lambda); `python -m demand_agent.conformance`
                        = the same stack for the official a2a-tck. Only this package uses a2a-sdk (extra [a2a])
                        LIVE ON PROD since 16 Dec 2026 (release-d2aaa1c; dev the same day). On prod the planner is the
-                       owner's Google sign-in: a test user asks, the planner signs (if the only planner asks, nobody can sign).
+                       owner's Google sign-in.
+                       Two endings (17 Dec 2026, rules.SIGN_OFF): a "keep" or "watch" verdict is COMPLETED by the worker
+                       itself, no sign-off; only "re_evaluate" waits for a planner (never the asker). Every ending frees the
+                       series-month; a new request for a month whose review WAITS replaces it in ONE transaction
+                       (taskstore takeover: old -> CANCELED, claim passes, new stored, or nothing); a RUNNING review is
+                       never replaced (duplicate). The page's "Run again" sends `again: true` on the sales assistant's
+                       own route (not in the A2A contract; contracts.py is still version 1).
                        retest.py = the re-test of auto_ets and auto_arima in one process per CPU (fork + pipes; same
                        numbers, proved by tests and by the worker's own `{"check": "retest", "compare": true}`; a failed
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
@@ -181,6 +187,7 @@ agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = pla
                        /api/me/reviews[/{id}], POST /api/me/reviews/{id}/decision. Page: the panel under the Forecast
                        check on /investigate (web/src/screens/investigate/DemandReview.tsx). Switch: DEMAND_ENABLED
                        (Terraform var demand_enabled; env only). Group `demand-planner` signs; never the requester.
+                       Reviews.open(again=True) = "Run again": a running review is returned as it is, else the agent is asked anew.
                        Runbook docs/runbooks/demand_agent.md
 ```
 

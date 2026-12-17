@@ -11,15 +11,22 @@ import { AuthContext, type Auth } from "@/auth/AuthProvider";
 import { FindingBlock } from "@/blocks/components/FindingBlock";
 import { findings } from "@/fixtures/investigation";
 import {
+  AGAIN_TASK_ID,
+  AGENT_DONE_TEXT,
+  AGENT_WAITS_TEXT,
   CARD_URL,
   NOTE,
   Q_JUNE,
-  completedReview,
+  REPLACED_TEXT,
+  agentCompletedReview,
+  againReview,
   envelope,
   juneEvents,
   juneForecast,
   refusedReview,
+  replacedReview,
   review,
+  signedReview,
   submittedReview,
   verdict,
   waitingReview,
@@ -63,6 +70,9 @@ function mount(a: Auth | null, period = "2013-06") {
 
 const panel = () => screen.getByRole("region", { name: "Demand-planning agent" });
 const step = (name: string) => document.querySelector<HTMLElement>(`[data-step="${name}"]`)!;
+/** The strip's steps as [name, state] pairs, in order. */
+const strip = () =>
+  [...screen.getByTestId("review-strip").querySelectorAll<HTMLElement>("[data-step]")].map((li) => [li.dataset.step, li.dataset.state]);
 
 let f: ReturnType<typeof server>;
 const serve = (routes: Record<string, Handler>) => {
@@ -117,10 +127,11 @@ describe("the demand review panel", () => {
     await userEvent.click(within(p).getByRole("button", { name: "Ask for a review" }));
     await screen.findByTestId("review-strip");
     const post = f.calls.find((c) => c.method === "POST")!;
-    expect(post).toMatchObject({ path: "/api/me/reviews", body: { series_id: "total", period: "2013-06" }, auth: "Bearer tok-asha" });
-    expect(step("Submitted")).toHaveAttribute("data-state", "now");
-    expect(step("Working")).toHaveAttribute("data-state", "next");
+    expect(post).toMatchObject({ path: "/api/me/reviews", auth: "Bearer tok-asha" });
+    expect(post.body).toEqual({ series_id: "total", period: "2013-06" }); // a first ask sends no `again`
+    expect(strip()).toEqual([["Submitted", "now"], ["Working", "next"], ["Verdict", "next"]]);
     expect(within(step("Working")).getByText("Not yet")).toBeInTheDocument();
+    expect(screen.queryByTestId("review-again")).toBeNull(); // nothing to run again while it runs
     expect(within(p).getByRole("link", { name: /agent card/ })).toHaveAttribute("href", CARD_URL);
     expect(within(p).getByRole("link", { name: /agent card/ })).toHaveAttribute("target", "_blank");
     expect(within(p).getByRole("link", { name: /agent card/ })).toHaveAttribute("rel", "noopener noreferrer");
@@ -133,24 +144,29 @@ describe("the demand review panel", () => {
     serve({ "GET /api/reviews": () => json(envelope(workingReview)) });
     mount(null);
     await screen.findByTestId("review-strip");
-    expect(step("Submitted")).toHaveAttribute("data-state", "done");
-    expect(step("Working")).toHaveAttribute("data-state", "now");
+    expect(strip()).toEqual([["Submitted", "done"], ["Working", "now"], ["Verdict", "next"]]);
     expect(within(step("Working")).getByText("Re-testing model 3 of 8: auto_ets")).toBeInTheDocument();
     expect(within(step("Working")).getByText("The agent says:")).toHaveClass("sr-only");
     expect(panel().querySelector("[aria-live='polite']")).not.toBeNull();
     expect(screen.queryByTestId("review-verdict")).toBeNull();
   });
 
-  it("waiting, the viewer may sign: the verdict, the comment box, Approve posts the decision", async () => {
-    const done = review({ ...completedReview, sign_off: { ...completedReview.sign_off!, by_you: true } });
+  it("waiting, the viewer may sign: the verdict, the agent's sentence, the comment box, Approve posts the decision", async () => {
+    const done = review({ ...signedReview, sign_off: { ...signedReview.sign_off!, by_you: true } });
     serve({
       "GET /api/me/reviews": () => json(envelope(waitingReview)),
       "POST /api/me/reviews/6da3054e-bb0b-44b0-9998-217d124b604d/decision": () => json(envelope(done)),
     });
     mount(SIGNED_IN());
     await screen.findByTestId("review-verdict");
-    expect(step("Waiting for a demand planner")).toHaveAttribute("data-state", "now");
+    expect(screen.getByText("Raise at the next model review")).toBeInTheDocument();
+    expect(strip()).toEqual([["Submitted", "done"], ["Working", "done"], ["Waiting for a demand planner", "now"]]);
     expect(within(step("Waiting for a demand planner")).getByText("Waiting")).toBeInTheDocument();
+    const says = screen.getByTestId("review-agent-says");
+    expect(says).toHaveTextContent(AGENT_WAITS_TEXT);
+    expect(within(says).getByText("The agent says:")).toHaveClass("sr-only");
+    expect(screen.getByText(/Review of June 2013: waiting for a demand planner\./)).toHaveClass("sr-only");
+    expect(screen.queryByTestId("review-closing")).toBeNull();
     const box = screen.getByLabelText("Your comment (optional)");
     expect(box).toHaveAttribute("maxLength", "300");
     await userEvent.type(box, "Agreed: watch July.");
@@ -158,7 +174,7 @@ describe("the demand review panel", () => {
     await screen.findByText(/Approved by a demand planner on 17 Dec 2026/);
     expect(screen.getByText(/Approved by a demand planner on 17 Dec 2026/)).toHaveTextContent("(you)");
     expect(f.calls.at(-1)).toMatchObject({ method: "POST", body: { decision: "approve", comment: "Agreed: watch July." } });
-    expect(step("Signed off")).toHaveAttribute("data-state", "done");
+    expect(strip()).toEqual([["Submitted", "done"], ["Working", "done"], ["Signed off", "done"]]);
   });
 
   it("Decline sends decline; the agent's 403 is one calm line", async () => {
@@ -182,12 +198,13 @@ describe("the demand review panel", () => {
     serve({ "GET /api/reviews": () => json(envelope(review({ ...waitingReview, can_sign: false, sign_block: block }))) });
     mount(null);
     expect(await screen.findByTestId("review-signoff")).toHaveTextContent(line);
+    expect(screen.getByTestId("review-agent-says")).toHaveTextContent(AGENT_WAITS_TEXT);
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByLabelText("Your comment (optional)")).toBeNull();
   });
 
-  it("completed: badge, code-written reasons, the models with the champion first, the note labelled, the sign-off", async () => {
-    serve({ "GET /api/reviews": () => json(envelope(completedReview)) });
+  it("completed by the agent: badge, code-written reasons, the models with the champion first, the note labelled, the closing line", async () => {
+    serve({ "GET /api/reviews": () => json(envelope(agentCompletedReview)) });
     mount(null);
     const v = await screen.findByTestId("review-verdict");
     expect(within(v).getByText("Watch this series")).toBeInTheDocument();
@@ -203,16 +220,39 @@ describe("the demand review panel", () => {
     expect(within(note).getByText("The agent's note")).toBeInTheDocument();
     expect(within(note).getByText(NOTE)).toBeInTheDocument();
     expect(within(note).getByText("Written by the agent's model; its numbers are checked by the agent's code.")).toBeInTheDocument();
+    const closing = screen.getByTestId("review-closing");
+    expect(within(closing).getByText("Completed by the agent. No sign-off was asked for.")).toBeInTheDocument();
+    expect(within(closing).getByTestId("review-agent-says")).toHaveTextContent(AGENT_DONE_TEXT);
+    expect(within(closing).getByText("The agent says:")).toHaveClass("sr-only");
+    expect(screen.queryByTestId("review-signoff")).toBeNull();
+    expect(strip()).toEqual([["Submitted", "done"], ["Working", "done"], ["Completed by the agent", "done"]]);
+    expect(screen.getByText(/Review of June 2013: completed by the agent\./)).toHaveClass("sr-only");
+  });
+
+  it("completed by the agent with no sentence: the closing line alone", async () => {
+    serve({ "GET /api/reviews": () => json(envelope(review({ ...agentCompletedReview, status_text: "" }))) });
+    mount(null);
+    expect(await screen.findByTestId("review-closing")).toHaveTextContent("Completed by the agent. No sign-off was asked for.");
+    expect(screen.queryByTestId("review-agent-says")).toBeNull();
+  });
+
+  it("signed off: the planner's decision, unchanged", async () => {
+    serve({ "GET /api/reviews": () => json(envelope(signedReview)) });
+    mount(null);
+    const v = await screen.findByTestId("review-verdict");
+    expect(within(v).getByText("Raise at the next model review")).toBeInTheDocument();
     const so = screen.getByTestId("review-signoff");
     expect(so).toHaveTextContent("Approved by a demand planner on 17 Dec 2026");
     expect(so).not.toHaveTextContent("(you)");
-    expect(so).toHaveTextContent("Agreed: watch July.");
-    for (const s of ["Submitted", "Working", "Waiting for a demand planner", "Signed off"]) expect(step(s)).toHaveAttribute("data-state", "done");
+    expect(so).toHaveTextContent("Agreed: raise it at the January review.");
+    expect(screen.queryByTestId("review-closing")).toBeNull();
+    expect(strip()).toEqual([["Submitted", "done"], ["Working", "done"], ["Signed off", "done"]]);
+    expect(screen.getByText(/Review of June 2013: signed off\./)).toHaveClass("sr-only");
   });
 
   it("a code-written note and a decline say so", async () => {
     const declined = review({
-      ...completedReview,
+      ...signedReview,
       verdict: { ...verdict, verdict: "re_evaluate", note_source: "code" },
       sign_off: { decision: "decline", comment: "", at: "2026-12-18T08:00:00Z", by_you: false },
     });
@@ -234,6 +274,15 @@ describe("the demand review panel", () => {
     expect(screen.queryByTestId("review-strip")).toBeNull();
   });
 
+  it("canceled because a newer run replaced it: the agent's sentence, labelled as its words", async () => {
+    serve({ "GET /api/reviews": () => json(envelope(replacedReview)) });
+    mount(null);
+    const ended = await screen.findByTestId("review-ended");
+    expect(ended).toHaveTextContent(REPLACED_TEXT);
+    expect(ended).not.toHaveTextContent("The agent could not finish this review.");
+    expect(within(ended).getByText("The agent says:")).toHaveClass("sr-only");
+  });
+
   it("a part the agent sent that failed its contract is said, not shown", async () => {
     serve({ "GET /api/reviews": () => json(envelope(review({ state: "input_required", not_understood: true }))) });
     mount(null);
@@ -243,12 +292,64 @@ describe("the demand review panel", () => {
 
   it("the agent's words are text, never markup", async () => {
     const evil = '<img src=x onerror="alert(1)"><b>bold</b>';
-    serve({ "GET /api/reviews": () => json(envelope(review({ ...completedReview, status_text: evil, verdict: { ...verdict, note: evil } }))) });
+    serve({ "GET /api/reviews": () => json(envelope(review({ ...agentCompletedReview, status_text: evil, verdict: { ...verdict, note: evil } }))) });
     mount(null);
     const note = await screen.findByTestId("review-note");
     expect(within(note).getByText(evil)).toBeInTheDocument();
     expect(note.querySelector("img")).toBeNull();
     expect(note.querySelector("b")).toBeNull();
+    const closing = screen.getByTestId("review-closing");
+    expect(within(closing).getByTestId("review-agent-says")).toHaveTextContent(evil);
+    expect(closing.querySelector("img")).toBeNull();
+    expect(closing.querySelector("b")).toBeNull();
+  });
+
+  it.each([
+    ["completed by the agent", agentCompletedReview, "The agent re-tests its models again; the earlier review stays in its records."],
+    ["signed off", signedReview, "The agent re-tests its models again; the earlier review stays in its records."],
+    ["waiting", waitingReview, "A new run replaces this waiting review."],
+    ["failed", review({ state: "failed" }), "The agent re-tests its models again; the earlier review stays in its records."],
+    ["canceled", replacedReview, "The agent re-tests its models again; the earlier review stays in its records."],
+  ] as const)("Run again is offered when signed in: %s", async (_s, r, line) => {
+    serve({ "GET /api/me/reviews": () => json(envelope(r)) });
+    mount(SIGNED_IN());
+    const again = await screen.findByTestId("review-again");
+    expect(again).toHaveAccessibleName("Run again");
+    expect(again).toBeEnabled();
+    expect(again.parentElement).toHaveTextContent(line);
+  });
+
+  it.each([
+    ["rejected", refusedReview],
+    ["submitted", submittedReview],
+    ["working", workingReview],
+    ["unknown", review({ state: "unknown" })],
+  ] as const)("Run again is not offered for a %s review", async (_s, r) => {
+    serve({ "GET /api/me/reviews": () => json(envelope(r)) });
+    mount(SIGNED_IN());
+    await screen.findByRole("region", { name: "Demand-planning agent" });
+    expect(screen.queryByTestId("review-again")).toBeNull();
+  });
+
+  it("Run again is not offered when signed out", async () => {
+    serve({ "GET /api/reviews": () => json(envelope(agentCompletedReview)) });
+    mount(auth());
+    await screen.findByTestId("review-closing");
+    expect(screen.queryByTestId("review-again")).toBeNull();
+  });
+
+  it("Run again is disabled while a call is out", async () => {
+    let release: (r: Response) => void = () => {};
+    serve({
+      "GET /api/me/reviews": () => json(envelope(agentCompletedReview)),
+      "POST /api/me/reviews": () => new Promise<Response>((ok) => (release = ok)),
+    });
+    mount(SIGNED_IN());
+    await userEvent.click(await screen.findByTestId("review-again"));
+    expect(screen.getByTestId("review-again")).toBeDisabled();
+    await act(async () => release(json(envelope(againReview), 202)));
+    await waitFor(() => expect(step("Submitted")).toHaveAttribute("data-state", "now"));
+    expect(screen.queryByTestId("review-again")).toBeNull();
   });
 
   it("a failed lookup is one calm line", async () => {
@@ -274,7 +375,7 @@ describe("polling", () => {
   const reads = () => f.calls.filter((c) => c.method === "GET").length;
 
   it("every 2 s while it works, every 10 s while it waits, never once finished", async () => {
-    const seq: ReviewView[] = [submittedReview, workingReview, workingReview, waitingReview, waitingReview, completedReview];
+    const seq: ReviewView[] = [submittedReview, workingReview, workingReview, waitingReview, waitingReview, signedReview];
     let i = 0;
     serve({ "GET /api/reviews": () => json(envelope(seq[Math.min(i++, seq.length - 1)]!)) });
     mount(null);
@@ -297,6 +398,39 @@ describe("polling", () => {
     expect(screen.getByTestId("demand-review")).toHaveAttribute("data-state", "completed");
     await tick(60_000);
     expect(reads()).toBe(6);
+  });
+
+  it("completed by the agent: never read again; Run again posts again: true, shows the new review and polls it", async () => {
+    const seq: ReviewView[] = [againReview, review({ ...againReview, state: "working", status_text: "Re-testing model 1 of 8: auto_arima" })];
+    let i = 0;
+    serve({
+      "GET /api/me/reviews": () => json(envelope(i === 0 ? agentCompletedReview : seq[Math.min(i++, seq.length - 1)]!)),
+      "POST /api/me/reviews": () => {
+        i = 1;
+        return json(envelope(againReview), 202);
+      },
+    });
+    mount(SIGNED_IN());
+    await tick(0);
+    expect(reads()).toBe(1);
+    await tick(60_000);
+    expect(reads()).toBe(1); // finished: no polling
+    expect(screen.getByTestId("demand-review")).toHaveAttribute("data-state", "completed");
+    await act(async () => screen.getByTestId("review-again").click());
+    await tick(0);
+    const post = f.calls.find((c) => c.method === "POST")!;
+    expect(post).toMatchObject({ path: "/api/me/reviews", auth: "Bearer tok-asha" });
+    expect(post.body).toEqual({ series_id: "total", period: "2013-06", again: true });
+    expect(screen.getByTestId("demand-review")).toHaveAttribute("data-state", "submitted");
+    expect(strip()).toEqual([["Submitted", "now"], ["Working", "next"], ["Verdict", "next"]]);
+    expect(screen.queryByTestId("review-closing")).toBeNull();
+    expect(screen.queryByTestId("review-again")).toBeNull();
+    expect(screen.getByTestId("review-footer")).toHaveTextContent(`task ${AGAIN_TASK_ID.slice(0, 8)}`);
+    await tick(POLL_BUSY_MS);
+    expect(reads()).toBe(2); // the new review is read on the busy rhythm
+    expect(screen.getByTestId("demand-review")).toHaveAttribute("data-state", "working");
+    await tick(POLL_BUSY_MS);
+    expect(reads()).toBe(3);
   });
 
   it("stops while the tab is hidden and reads at once when it is shown again", async () => {
@@ -370,7 +504,7 @@ describe("where the panel appears", () => {
     serve({
       "GET /api/health": () => json({ ok: true, enabled: true, today: { calls: 1, call_cap: 300 }, investigate: { enabled: true } }),
       "POST /api/agui": () => replay(juneEvents()),
-      "GET /api/reviews": () => json(envelope(completedReview)),
+      "GET /api/reviews": () => json(envelope(agentCompletedReview)),
     });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

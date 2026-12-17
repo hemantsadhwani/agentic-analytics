@@ -125,6 +125,8 @@ class SignOff(_Part):
 
 class ReviewVerdict(_Part):
     """The artifact. Present from INPUT_REQUIRED on; ``sign_off`` is filled at COMPLETED."""
+    # Since 17 Dec 2026 the agent completes a "keep" or "watch" review itself: such a task is
+    # COMPLETED with ``sign_off`` empty. No field changed, so the version did not.
     kind: Literal["forecast_review"] = "forecast_review"
     version: Literal[1] = CONTRACT_VERSION
     review_id: str                     # the A2A task id

@@ -19,8 +19,11 @@ The front door stores a SUBMITTED task and starts this function asynchronously. 
    match the store's p50 (within 1 unit or 0.5%). The agent proves it can reproduce its own
    forecast before it judges it; else FAILED.
 5. The verdict by code (``verdict.py``), the note by a model, checked (``note.py``).
-6. The verdict as ONE artifact (``forecast-review``) and INPUT_REQUIRED: "The review is ready.
-   A demand planner must approve or decline it."
+6. The verdict as ONE artifact (``forecast-review``), and the ending by a fixed rule
+   (``rules.SIGN_OFF``), in the same write. A verdict that asks for a model review ("raise
+   this series at the next model review") ends INPUT_REQUIRED: a demand planner must approve
+   or decline it. "Keep" and "watch" ask for nothing, so the agent ends those COMPLETED
+   itself, with no sign-off (the artifact's ``sign_off`` stays empty).
 
 Every write is conditional (``ReviewStore.move``): a task canceled or finished meanwhile is
 never overwritten, and a state never moves backwards; the worker then stops. An unexpected
@@ -64,7 +67,9 @@ from forecasting.store import open_ro, run_meta
 
 S = TaskState
 BAND_LEVEL = round(100 * (UPPER_Q - LOWER_Q))           # p10 to p90: an 80% band
-READY = "The review is ready. A demand planner must approve or decline it."
+READY = ("The review is ready. It asks for a model review, so a demand planner must approve or "
+         "decline it.")
+DONE = "The review is complete. It asks for no model review, so no sign-off is needed."
 FAILED_TWICE = "The review failed twice and was stopped. Nothing was changed; ask again later."
 DEFAULT_MODEL = "google.gemma-3-12b-it"
 AGENT_NAME = "demand-planner"          # this agent, as the trace names it
@@ -192,11 +197,14 @@ class Review:
             requested_by=str(md.get("requestedBy", "")))
         del task.artifacts[:]
         task.artifacts.append(verdict_artifact(verdict))
-        self.write(S.TASK_STATE_INPUT_REQUIRED, text=READY)
-        self.log("ready", verdict=c.verdict, note_source=note.source, model_calls=note.calls,
+        waits = c.verdict in rules.SIGN_OFF
+        end = S.TASK_STATE_INPUT_REQUIRED if waits else S.TASK_STATE_COMPLETED
+        self.write(end, text=READY if waits else DONE)
+        self.log("ready", verdict=c.verdict, sign_off="planner" if waits else "none",
+                 note_source=note.source, model_calls=note.calls,
                  cost_usd=verdict.cost_usd, seconds=verdict.seconds,
                  retest_seconds=retest_seconds, note_attempts=len(note.attempts))
-        return "TASK_STATE_INPUT_REQUIRED"
+        return S.Name(end)
 
     def refusals(self, conn: sqlite3.Connection, series: str, period: str) -> tuple[str, Any]:
         """The data-dependent refusals, decided from the store alone. Returns the store's own

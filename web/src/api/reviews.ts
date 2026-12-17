@@ -53,9 +53,15 @@ export function lookupReview(seriesId: string, period: string, signedIn: boolean
   });
 }
 
-export function askReview(seriesId: string, period: string): Promise<Outcome> {
+type OpenBody = components["schemas"]["ReviewOpenRequest"];
+
+/** Ask for a review. `again`: ask the agent for a new one even when this month already has one
+ *  (the service returns a running one as it is; a waiting one is replaced). The field has a
+ *  server default (false), so the generated type marks it required; it is sent only when asked. */
+export function askReview(seriesId: string, period: string, again = false): Promise<Outcome> {
   return guarded(async () => {
-    const r = await api.POST("/api/me/reviews", { body: { series_id: seriesId, period } });
+    const body = (again ? { series_id: seriesId, period, again: true } : { series_id: seriesId, period }) as OpenBody;
+    const r = await api.POST("/api/me/reviews", { body });
     return outcome(r.data, r.error, r.response.ok);
   });
 }

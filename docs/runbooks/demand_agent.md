@@ -94,10 +94,15 @@ also takes effect at the next sign-in (or when the current token expires, at mos
 The person who asked for a review can never sign it off, even with this group. That rule is in the
 agent's code, not in Cognito.
 
-So an environment with one planner has a trap: if that planner asks for a review, nobody can sign
-it, and a review that waits for a planner never expires. It happened on dev on 16 Dec 2026. To
-unblock it, add a second person to the group (they sign in again, then sign), and remove them
-afterwards if the role was only for that.
+Only a review whose verdict is "raise at the next model review" waits for a planner. The agent
+completes a "keep" or "watch" review itself (since 17 Dec 2026), and nobody signs it.
+
+An environment with one planner still has one limit: if that planner asks for a review that then
+waits, nobody can sign it. It happened on dev on 16 Dec 2026. It blocks nothing now: the verdict is
+on the page, and "Run again" replaces the waiting review with a new one (the old one becomes
+`canceled`, "Replaced by a newer review of the same series and month."). To get a signature, let a
+person outside the group ask, or add a second person to the group (they sign in again, then
+sign), and remove them afterwards if the role was only for that.
 
 ## 4. Logs
 
@@ -142,7 +147,8 @@ cap it refuses the new review; it calls no model and starts no worker. The cap a
 item layout belong to the agent's code (`demand_agent/`).
 
 A review that is refused (a duplicate, a malformed request) takes no place under the cap. A
-review whose hand-off to the worker failed keeps its place.
+review whose hand-off to the worker failed keeps its place. A review that is run again takes a
+new place: the cap is what bounds "Run again".
 
 ### A review that stops moving
 

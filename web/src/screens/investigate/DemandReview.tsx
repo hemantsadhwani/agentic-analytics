@@ -1,10 +1,14 @@
 // The demand-planning agent's panel, under the Forecast check's finding (ADR-0036). Another
 // team's agent, deployed separately: the sales assistant asks it over A2A to review a forecast
-// that missed its band, and this panel shows that agent's task as it moves. Every value comes
-// from the service's ReviewView (built by code); the agent's own words (its status line and its
-// note) are shown labelled as its words, as plain text (React escapes them).
+// that missed its band, and this panel shows that agent's task as it moves. The agent ends a
+// review in one of two ways, by its own rule: a verdict that proposes no model change (keep,
+// watch) it completes itself, with no sign-off; a verdict that proposes one (re_evaluate) waits
+// for a demand planner, who approves or declines it. A signed-in person may run a review again;
+// a waiting review it replaces is canceled by the agent, with the agent's sentence saying so.
+// Every value comes from the service's ReviewView (built by code); the agent's own words (its
+// status line and its note) are shown labelled as its words, as plain text (React escapes them).
 import { useContext, useId, useState } from "react";
-import { Ban, Check, CircleDashed, CircleX, ExternalLink, Loader2, type LucideIcon } from "lucide-react";
+import { Ban, Check, CircleDashed, CircleX, ExternalLink, Loader2, RotateCw, type LucideIcon } from "lucide-react";
 import type { ReviewView, VerdictView } from "@/api/reviews";
 import { AuthContext } from "@/auth/AuthProvider";
 import type { Finding } from "@/blocks/model";
@@ -48,11 +52,18 @@ const SIGN_BLOCK: Record<string, string> = {
   four_eyes: "You asked for this review. Another person must sign it.",
 };
 
-// --- the four-step strip -------------------------------------------------------------------------
+// --- the three-step strip ------------------------------------------------------------------------
 
 type StepState = "done" | "now" | "next";
-const STEPS = ["Submitted", "Working", "Waiting for a demand planner", "Signed off"] as const;
-const AT: Partial<Record<ReviewView["state"], number>> = { submitted: 0, working: 1, input_required: 2, completed: 4 };
+const AT: Partial<Record<ReviewView["state"], number>> = { submitted: 0, working: 1, input_required: 2, completed: 3 };
+
+/** The third step is named by what is known: how the review ended, or that it waits. */
+function lastStep(review: ReviewView): string {
+  if (review.state === "completed") return review.sign_off ? "Signed off" : "Completed by the agent";
+  if (review.state === "input_required") return "Waiting for a demand planner";
+  return "Verdict";
+}
+
 const STEP_WORD: Record<StepState, string> = { done: "Done", now: "Now", next: "Not yet" };
 const STEP_TONE: Record<StepState, Tone> = { done: "good", now: "busy", next: "neutral" };
 const STEP_ICON: Record<StepState, LucideIcon> = { done: Check, now: Loader2, next: CircleDashed };
@@ -65,14 +76,15 @@ const LINE_CLS: Record<StepState, string> = { done: "bg-good", now: "bg-primary"
 
 function Strip({ review }: { review: ReviewView }) {
   const at = AT[review.state] ?? 0;
+  const steps = ["Submitted", "Working", lastStep(review)];
   return (
-    <ol aria-label="The agent's task, step by step" className="grid gap-3 sm:grid-cols-4 sm:gap-6" data-testid="review-strip">
-      {STEPS.map((name, i) => {
+    <ol aria-label="The agent's task, step by step" className="grid gap-3 sm:grid-cols-3 sm:gap-6" data-testid="review-strip">
+      {steps.map((name, i) => {
         const st: StepState = i < at ? "done" : i === at ? "now" : "next";
         const Icon = STEP_ICON[st];
         const waitingNow = st === "now" && i === 2;
         return (
-          <li key={name} className="relative" data-step={name} data-state={st}>
+          <li key={i} className="relative" data-step={name} data-state={st}>
             {i > 0 ? (
               <>
                 <span aria-hidden className={cn("absolute top-1/2 -left-6 hidden h-0.5 w-6 sm:block", LINE_CLS[st])} />
@@ -167,11 +179,32 @@ function Verdict({ v, period }: { v: VerdictView; period: string }) {
   );
 }
 
-// --- sign-off ------------------------------------------------------------------------------------
+// --- how the review ends: by the agent, or by a demand planner ----------------------------------
+
+/** The agent's own closing sentence (its status line), labelled as its words. */
+function AgentSays({ text }: { text: string }) {
+  return text ? (
+    <p className="text-sm text-ink2" data-testid="review-agent-says">
+      <span className="sr-only">The agent says: </span>
+      {text}
+    </p>
+  ) : null;
+}
 
 function SignOff({ review, onDecide, busy }: { review: ReviewView; onDecide: (d: "approve" | "decline", comment: string) => void; busy: boolean }) {
   const [comment, setComment] = useState("");
   const id = useId();
+  if (review.state === "completed" && !review.sign_off) {
+    return (
+      <div className="space-y-1 text-sm" data-testid="review-closing">
+        <p className="flex items-center gap-1.5 font-medium">
+          <Check aria-hidden className="size-4 text-good" />
+          Completed by the agent. No sign-off was asked for.
+        </p>
+        <AgentSays text={review.status_text} />
+      </div>
+    );
+  }
   if (review.state === "completed" && review.sign_off) {
     const so = review.sign_off;
     return (
@@ -188,42 +221,58 @@ function SignOff({ review, onDecide, busy }: { review: ReviewView; onDecide: (d:
   if (review.state !== "input_required") return null;
   if (!review.can_sign) {
     const why = SIGN_BLOCK[review.sign_block];
-    return why ? <p className="text-sm text-muted-foreground" data-testid="review-signoff">{why}</p> : null;
+    return (
+      <>
+        <AgentSays text={review.status_text} />
+        {why ? <p className="text-sm text-muted-foreground" data-testid="review-signoff">{why}</p> : null}
+      </>
+    );
   }
   return (
-    <form
-      className="space-y-2"
-      data-testid="review-signoff"
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <label htmlFor={id} className="block text-sm font-medium">
-        Your comment (optional)
-      </label>
-      <textarea
-        id={id}
-        maxLength={300}
-        rows={2}
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        className="w-full rounded-md border bg-background p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy} onClick={() => onDecide("approve", comment)}>
-          <Check aria-hidden />
-          Approve
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onDecide("decline", comment)}>
-          <Ban aria-hidden />
-          Decline
-        </Button>
-      </div>
-    </form>
+    <>
+      <AgentSays text={review.status_text} />
+      <form
+        className="space-y-2"
+        data-testid="review-signoff"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <label htmlFor={id} className="block text-sm font-medium">
+          Your comment (optional)
+        </label>
+        <textarea
+          id={id}
+          maxLength={300}
+          rows={2}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          className="w-full rounded-md border bg-background p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={busy} onClick={() => onDecide("approve", comment)}>
+            <Check aria-hidden />
+            Approve
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onDecide("decline", comment)}>
+            <Ban aria-hidden />
+            Decline
+          </Button>
+        </div>
+      </form>
+    </>
   );
 }
 
 // --- the panel ---------------------------------------------------------------------------------
 
 const FINISHED_BAD = new Set(["rejected", "failed", "canceled"]);
+// "Run again" is offered for these; a refusal (rejected) would only be refused again.
+const CAN_RUN_AGAIN = new Set(["completed", "input_required", "failed", "canceled"]);
+
+function summary(review: ReviewView): string {
+  if (review.state === "input_required") return "waiting for a demand planner";
+  if (review.state === "completed") return review.sign_off ? "signed off" : "completed by the agent";
+  return review.state;
+}
 
 /** One review panel: one series, one month. Draws nothing until the service says the feature
  *  is available (and nothing at all when it is not). */
@@ -280,12 +329,21 @@ export function DemandReview({ seriesId, period }: { seriesId: string; period: s
         ) : FINISHED_BAD.has(review.state) ? (
           <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-wash-warn p-3 text-sm" data-testid="review-ended">
             <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-            <span>{review.refusal?.message || "The agent could not finish this review."}</span>
+            {review.refusal?.message ? (
+              <span>{review.refusal.message}</span>
+            ) : review.status_text ? (
+              <span className="text-ink2">
+                <span className="sr-only">The agent says: </span>
+                {review.status_text}
+              </span>
+            ) : (
+              <span>The agent could not finish this review.</span>
+            )}
           </p>
         ) : (
           <>
             <p className="sr-only">
-              Review of {month}: {review.state === "input_required" ? "waiting for a demand planner" : review.state === "completed" ? "signed off" : review.state}.
+              Review of {month}: {summary(review)}.
             </p>
             <Strip review={review} />
           </>
@@ -297,7 +355,18 @@ export function DemandReview({ seriesId, period }: { seriesId: string; period: s
           </p>
         ) : null}
         {review?.verdict ? <Verdict v={review.verdict} period={period} /> : null}
-        {review ? <SignOff review={review} busy={r.busy} onDecide={(d, c) => void r.decide(d, c)} /> : null}
+        {review ? <SignOff key={review.id} review={review} busy={r.busy} onDecide={(d, c) => void r.decide(d, c)} /> : null}
+        {signedIn && review && CAN_RUN_AGAIN.has(review.state) ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button type="button" size="sm" variant="outline" disabled={r.busy} onClick={() => void r.again()} data-testid="review-again">
+              <RotateCw aria-hidden />
+              Run again
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              {review.state === "input_required" ? "A new run replaces this waiting review." : "The agent re-tests its models again; the earlier review stays in its records."}
+            </p>
+          </div>
+        ) : null}
         {r.error ? (
           <p role="status" className="text-sm text-muted-foreground" data-testid="review-error">
             {r.error}

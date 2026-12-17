@@ -59,8 +59,9 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
     card = AgentCard(
         name="Demand planning agent",
         description=("Reviews the demand forecast of one series for one month. It reads its "
-                     "own forecast store, re-tests every model on its own data, writes a verdict "
-                     "by code, and waits for a demand planner to approve or decline it. It never "
+                     "own forecast store, re-tests every model on its own data and writes a "
+                     "verdict by code. A verdict that asks for a model review waits for a demand "
+                     "planner to approve or decline it; any other is complete at once. It never "
                      "changes a production forecast."),
         version=str(CONTRACT_VERSION),
         provider=AgentProvider(organization="Demand planning (supply chain)", url=REPO),
@@ -77,9 +78,12 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
             id=SKILL_ID, name="Review a forecast",
             description=("Review the forecast of this series for this month: send one data part "
                          "(kind forecast_review_request) with a series, a month and your trace "
-                         "id, never a figure. The task ends at input-required with the verdict "
-                         "as the artifact forecast-review; a demand planner (not the requester) "
-                         "then sends a planner_decision on the same task."),
+                         "id, never a figure. The verdict is the artifact forecast-review. A "
+                         "verdict that asks for a model review ends the task at input-required: "
+                         "a demand planner (not the requester) then sends a planner_decision on "
+                         "the same task. Any other verdict ends it completed, with no sign-off. "
+                         "A month can be reviewed again: a new request is refused while a review "
+                         "of that month runs, and replaces one that still waits."),
             tags=["forecast", "demand planning", "review", "human approval"],
             examples=[EXAMPLE], input_modes=[JSON], output_modes=[JSON])],
     )

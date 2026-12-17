@@ -231,11 +231,17 @@ class Reviews:
                               limits={"opened": self.per_user_day}, expires_at=expires) is not None
 
     def open(self, viewer: Viewer, user_token: str, series_id: str, period: str,
-             investigation_id: str | None = None) -> ReviewView:
+             investigation_id: str | None = None, again: bool = False) -> ReviewView:
         """Ask the agent to review one series and month. An open or finished review of the same
         series and month that we already know is returned as it is (refusals aside: a refused
-        or failed one may be asked again). ``user_token`` goes into one request header and
-        nowhere else."""
+        or failed one may be asked again).
+
+        ``again``: the person pressed "Run again". Then only a review that is still running
+        (after a fresh read from the agent) is returned as it is; for one that waits or is
+        completed the agent is asked anew. What a new request does to the older review is the
+        agent's rule, not ours (it replaces one that still waits).
+
+        ``user_token`` goes into one request header and nowhere else."""
         import uuid
 
         from agentic_reporting.demand_review.contract import ReviewRequest
@@ -245,7 +251,9 @@ class Reviews:
             raise NotAvailable("the demand agent is not available")
         known = self.links.find(series_id, period)
         if known is not None and known.get("state") not in ("rejected", "failed", "canceled"):
-            return self._show(self._refresh(known), viewer)
+            known = self._refresh(known)
+            if not again or known.get("state") not in ("input_required", "completed"):
+                return self._show(known, viewer)
         if not self._count(viewer.user_id):
             raise DailyLimit(self.per_user_day)
         from agentic_reporting import tracing
@@ -269,6 +277,11 @@ class Reviews:
         rec = self.links.save(task_id=task["id"], series_id=series_id, period=period,
                               trace_id=trace, investigation_id=investigation_id, view=view,
                               who=who, point=True)
+        if (known is not None and known.get("state") == "input_required"
+                and known.get("task_id") != task["id"]):
+            # The agent replaced the review that waited (it canceled it). Read it once more,
+            # so our record of it says so too: the list of recent reviews reads records only.
+            self._refresh({**known, "checked_at": 0}, follow=False)
         return self._show(rec, viewer)
 
     def decide(self, viewer: Viewer, user_token: str, task_id: str, decision: str,

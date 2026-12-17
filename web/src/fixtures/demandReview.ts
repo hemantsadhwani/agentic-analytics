@@ -92,17 +92,47 @@ export function review(over: Partial<ReviewView> = {}): ReviewView {
   return { ...base, ...over };
 }
 
+/** The same month where another model beats the champion by more than the promotion gate's
+ *  margin (5%): auto_ets's WAPE 9.2 against auto_arima's 9.8, a 6.1% gain. This verdict proposes
+ *  a model change, so the agent waits for a demand planner. */
+export const RE_EVALUATE_NOTE = "June 2013 sold 9,662 units against a forecast of 11,505. auto_ets has a 6.1% lower WAPE than the champion auto_arima. Raise this series at the next model review.";
+export const reEvaluateVerdict: VerdictView = {
+  ...verdict,
+  best_other: "auto_ets",
+  gain_pct: 6.1,
+  models: verdict.models.map((m) => (m.model_name === "auto_ets" ? { ...m, wape_pct: 9.2 } : m)),
+  verdict: "re_evaluate",
+  reasons: [
+    "The champion auto_arima missed 2013-06 by 19.1%, 2.6 times its typical miss of 7.4%.",
+    "auto_ets beats auto_arima on this series: its WAPE is 6.1% lower.",
+    "1 of 7 other models missed this month by less than half as much: auto_ets.",
+  ],
+  note: RE_EVALUATE_NOTE,
+};
+
+/** The agent's own closing sentences (its status line), one per ending, and a replaced review's. */
+export const AGENT_DONE_TEXT = "The review is complete. The verdict proposes no model change, so no sign-off is needed.";
+export const AGENT_WAITS_TEXT = "The review is ready. This verdict proposes a model change, so a demand planner must approve or decline it.";
+export const REPLACED_TEXT = "Replaced by a newer review of the same series and month.";
+
 export const submittedReview = review({ requested_by_you: true });
 export const workingReview = review({ state: "working", status_text: "Re-testing model 3 of 8: auto_ets" });
-/** Waiting for a demand planner; the viewer may sign (a planner who did not ask). */
-export const waitingReview = review({ state: "input_required", status_text: "Waiting for a demand planner.", verdict, can_sign: true });
-/** Approved by a demand planner on 17 Dec 2026. */
-export const completedReview = review({
+/** A watch verdict: the agent completed the review itself, no sign-off asked for. */
+export const agentCompletedReview = review({ state: "completed", status_text: AGENT_DONE_TEXT, verdict, requested_by_you: true });
+/** A re_evaluate verdict, waiting for a demand planner; the viewer may sign (a planner who did not ask). */
+export const waitingReview = review({ state: "input_required", status_text: AGENT_WAITS_TEXT, verdict: reEvaluateVerdict, can_sign: true });
+/** The re_evaluate verdict, approved by a demand planner on 17 Dec 2026. */
+export const signedReview = review({
   state: "completed",
   status_text: "Signed off by a demand planner.",
-  verdict: { ...verdict, sign_off: { decision: "approve", comment: "Agreed: watch July.", at: "2026-12-17T10:02:00Z" } },
-  sign_off: { decision: "approve", comment: "Agreed: watch July.", at: "2026-12-17T10:02:00Z", by_you: false },
+  verdict: { ...reEvaluateVerdict, sign_off: { decision: "approve", comment: "Agreed: raise it at the January review.", at: "2026-12-17T10:02:00Z" } },
+  sign_off: { decision: "approve", comment: "Agreed: raise it at the January review.", at: "2026-12-17T10:02:00Z", by_you: false },
 });
+/** A waiting review that "Run again" replaced: the agent canceled it, with no refusal. */
+export const replacedReview = review({ state: "canceled", status_text: REPLACED_TEXT });
+/** A new review after "Run again": a new task, back at the first step. */
+export const AGAIN_TASK_ID = "a41c7e02-5f3b-4d8e-9c21-0b6f2d9e7a15";
+export const againReview = review({ id: AGAIN_TASK_ID, agent: { ...base.agent, task_id: AGAIN_TASK_ID }, requested_by_you: true });
 export const refusedReview = review({
   state: "rejected",
   refusal: { code: "inside_band", message: "The agent's own record says June 2013 fell inside the band." },

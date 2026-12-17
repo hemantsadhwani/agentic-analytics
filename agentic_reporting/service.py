@@ -18,7 +18,7 @@
     POST /api/reports/{thread}/decision   {"decision", "note"?, "edits"?}
     GET  /api/reviews[?series_id&period]  forecast reviews by the demand-planning agent (ADR-0036)
     GET  /api/reviews/{id}                one review the sales assistant knows
-    POST /api/me/reviews                  {"series_id", "period", "investigation_id"?} -> 202
+    POST /api/me/reviews                  {"series_id", "period", "investigation_id"?, "again"?} -> 202
     GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags
     POST /api/me/reviews/{id}/decision    {"decision": "approve"|"decline", "comment"?}
     GET  /docs, /openapi.json             the contract, generated from the models below
@@ -163,6 +163,10 @@ class ReviewOpenRequest(BaseModel):
     period: str = Field(pattern=PERIOD, examples=["2013-06"])
     investigation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.:-]{1,64}$",
                                          description="The investigation that found the miss.")
+    again: bool = Field(default=False, description=(
+        "Run the review again. False: a review of this month that is running, waiting or "
+        "completed is returned as it is. True: only a running one is; the agent is asked for a "
+        "new review, which replaces one that still waits for a demand planner."))
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -806,7 +810,8 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
                       "At most 10 a day per person through this service.")
     def review_open(req: ReviewOpenRequest, p: Person = signed_in_person) -> Response:
         def go() -> tuple[int, dict[str, Any]]:
-            view = ready().open(p.viewer, p.token, req.series_id, req.period, req.investigation_id)
+            view = ready().open(p.viewer, p.token, req.series_id, req.period, req.investigation_id,
+                                again=req.again)
             return 202, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
         try:
             return review_call(go)

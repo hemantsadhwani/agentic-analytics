@@ -868,6 +868,12 @@ export interface components {
          */
         ReviewOpenRequest: {
             /**
+             * Again
+             * @description Run the review again. False: a review of this month that is running, waiting or completed is returned as it is. True: only a running one is; the agent is asked for a new review, which replaces one that still waits for a demand planner.
+             * @default false
+             */
+            again: boolean;
+            /**
              * Investigation Id
              * @description The investigation that found the miss.
              */

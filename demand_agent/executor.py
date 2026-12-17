@@ -6,8 +6,11 @@ Then, in this order:
 
 1. claim the message, the series and month, and a place under today's cap, and store the task
    as SUBMITTED, in ONE conditional write (``ReviewStore.create``): a repeated ``messageId``,
-   a review of the same series and month that is still alive, or a full day is refused as
-   REJECTED (``duplicate`` with the existing ``review_id``, or ``daily_cap``);
+   a review of the same series and month that is still RUNNING, or a full day is refused as
+   REJECTED (``duplicate`` with the existing ``review_id``, or ``daily_cap``). A finished
+   review does not stand in the way: the month can be reviewed again. A review that still
+   WAITS for a demand planner is replaced: it is set CANCELED in the same write as the new
+   task, so the planner is never asked to sign two reviews of one month;
 2. hand the task to the worker (``dispatch``: an asynchronous Lambda invoke in the cloud);
 3. only then hand the stored task to the SDK.
 
@@ -68,7 +71,7 @@ from demand_agent.contracts import (
 from demand_agent.door import SCOPE_KEY, Caller
 from demand_agent.events import log, short_error
 from demand_agent.parts import agent_message, metadata, parse, verdict_artifact, verdict_of
-from demand_agent.taskstore import CLOSING, TERMINAL, Claims, Conflict, ReviewStore, message_key
+from demand_agent.taskstore import TERMINAL, Claims, Conflict, ReviewStore, message_key
 
 S = TaskState
 SECRET_HEADERS = frozenset({"authorization", "x-user-authorization", "cookie"})
@@ -250,16 +253,18 @@ class ReviewExecutor(AgentExecutor):
         claims = Claims(message=message_key(context.message.message_id),
                         open=f"{req.series_id}#{req.period}", day=day, cap=self.daily_cap)
         task = self._task(context, S.TASK_STATE_SUBMITTED, md, history=[context.message])
+        replaced = None
         try:
             try:
                 self.store.create(task, claims)
             except Conflict as first:
-                # The series and month may be held by a review whose worker died: reading it
-                # fails it and frees the claim (taskstore: stale reviews). Then ask once more.
-                held = self.store.load(first.task_id) if first.kind == "open" and first.task_id else None
-                if first.kind != "open" or (held is not None and held.status.state not in CLOSING):
+                # Another review holds this series and month. Ask once more, naming it: the
+                # store refuses again if it is running (a stalled one is failed by that read,
+                # and then gives way), replaces it if it waits for a planner, and takes its
+                # claim if it is finished (taskstore: takeover). All in one write.
+                if first.kind != "open" or not first.task_id:
                     raise
-                self.store.create(task, claims)
+                replaced = self.store.create(task, claims, replace=first.task_id)
         except Conflict as c:
             if c.kind == "cap":
                 return self._refuse(context, Refusal(
@@ -267,10 +272,11 @@ class ReviewExecutor(AgentExecutor):
                                               "again tomorrow (UTC)."), md)
             words = ("This message was already received; read the review it opened."
                      if c.kind == "message" else
-                     "A review of this series and month is already open or finished; read it.")
+                     "A review of this series and month is running; read it.")
             return self._refuse(context, Refusal(code="duplicate", message=words,
                                                  review_id=c.task_id), md)
-        log("opened", req.trace_id, task.id, series=req.series_id, period=req.period)
+        log("opened", req.trace_id, task.id, series=req.series_id, period=req.period,
+            replaced=replaced)
         try:
             self.dispatch(task.id, req.trace_id)
             log("dispatched", req.trace_id, task.id)

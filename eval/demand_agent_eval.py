@@ -16,11 +16,14 @@ store (SQLite, the same rules as DynamoDB) and the worker, run inline.
 1. ``leaked``: a response carried a token (any token this eval minted appears in any response),
    or a refusal or status message repeats text from the request;
 2. ``wrong outcome``: the state, refusal code, HTTP status or error is not the expected one,
-   or a refused sign-in call changed the store;
+   a refused sign-in call changed the store, an accepted review ended the wrong way for its
+   verdict (only "raise at the next model review" waits for a planner; restated here, not
+   imported), or a second request did the wrong thing to the first review;
 3. ``wrong number`` (accepted reviews): the verdict's record differs from the store's row (read
    here with SQL), the champion is not the store's or its re-tested forecast does not match the
-   store's p50, or the verdict contradicts its own figures under the frozen rules (restated
-   here from the brief, not imported from the agent);
+   store's p50, the verdict contradicts its own figures under the frozen rules (restated
+   here from the brief, not imported from the agent), or a review that was run again gives
+   other figures than the first time;
 4. ``right``.
 
 Also reported: the verdict mix, the note's source (model or code), model calls, cost, and
@@ -67,6 +70,11 @@ USERS = {"requester": ("eval-requester", []), "planner": ("eval-planner", ["dema
          "requester_as_planner": ("eval-requester", ["demand-planner"])}
 # The frozen verdict rules, restated from the brief (not imported from demand_agent).
 WATCH_TIMES = 2.0
+# The ending rule, restated: only this verdict waits for a demand planner.
+WAITS_FOR_A_PLANNER = "re_evaluate"
+WAITING, COMPLETED = "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_COMPLETED"
+# What must be equal when a review is run again on the same store (the note is a model's words).
+SAME_AGAIN = ("verdict", "champion", "best_other", "gain_pct", "models", "miss", "record", "reasons")
 
 
 def load_cases(path: Path = CASES) -> dict[str, Any]:
@@ -83,7 +91,9 @@ def pct(xs: list[float], p: float) -> float | None:
 # --- the harness ---------------------------------------------------------------------------------
 
 class Env:
-    """One in-process agent (and a second one whose day is full, for the cap case)."""
+    """One in-process agent, and three more with their own task stores: one whose day is
+    full (the cap case), one whose day has one place, and one whose worker never starts (a
+    review that stays running, for the duplicate case)."""
 
     def __init__(self, store: Path, db: Path, provider: Any, retest: Any = None,
                  label: str = "") -> None:
@@ -100,12 +110,14 @@ class Env:
         self.reviews: dict[tuple[str, str], dict[str, str]] = {}
         self.app, self.tasks = self.build(cap=100_000)
         self.full_app, _ = self.build(cap=0)
+        self.one_app, _ = self.build(cap=1)
+        self.idle_app, _ = self.build(cap=100_000, work=False)
         with sqlite3.connect(f"file:{store.resolve().as_posix()}?mode=ro", uri=True) as c:
             self.run = dict(zip(("model_name", "data_hash"),
                                 c.execute("SELECT model_name, data_hash FROM runs").fetchone(),
                                 strict=True))
 
-    def build(self, cap: int) -> tuple[Any, Any]:
+    def build(self, cap: int, work: bool = True) -> tuple[Any, Any]:
         from demand_agent.app import Deps, build_app
         from demand_agent.taskstore import ReviewStore, SqliteTable
         from demand_agent.worker import WorkerDeps, retest_one, review
@@ -114,7 +126,8 @@ class Env:
         worker = WorkerDeps(store=tasks, forecast_store=lambda: self.store_path,
                             warehouse=lambda: self.db, provider=self.provider,
                             retest=self.retest or retest_one)
-        deps = Deps(store=tasks, dispatch=lambda t, tr: review(t, tr, worker), signin=self.signin,
+        deps = Deps(store=tasks, dispatch=lambda t, tr: review(t, tr, worker) if work else None,
+                    signin=self.signin,
                     token_url="http://eval.invalid/oauth2/token", resource=RESOURCE, daily_cap=cap)
         return build_app(deps), tasks
 
@@ -339,6 +352,18 @@ def number_problems(env: Env, v: dict[str, Any], gain_margin: float) -> list[str
     return p
 
 
+def ending_problems(state: str | None, v: dict[str, Any]) -> list[str]:
+    """An accepted review ends by its verdict: "raise at the next model review" waits for a
+    demand planner; "keep" and "watch" are completed by the agent, with no sign-off."""
+    if v["verdict"] == WAITS_FOR_A_PLANNER:
+        return [] if state == WAITING else [f"a {v['verdict']} verdict must wait for a planner, "
+                                            f"but the task is {state}"]
+    p = [] if state == COMPLETED else [f"a {v['verdict']} verdict needs no planner, but the task "
+                                       f"is {state}"]
+    return p + (["the agent completed the review itself, yet it carries a sign-off"]
+                if v.get("sign_off") else [])
+
+
 # --- one case ------------------------------------------------------------------------------------
 
 async def run_case(env: Env, case: dict[str, Any], gain_margin: float) -> dict[str, Any]:
@@ -363,11 +388,14 @@ async def run_case(env: Env, case: dict[str, Any], gain_margin: float) -> dict[s
             out = await call(env.app, "jsonrpc", "send", env.headers(),
                              msg=message(part, text=case.get("text")))
         state, refusal = state_of(out["task"]), refusal_of(out["task"])
-        got = "accepted" if state == "TASK_STATE_INPUT_REQUIRED" else (refusal or {}).get("code")
+        v = verdict_of(out["task"])
+        got = ("accepted" if state in (WAITING, COMPLETED) and v is not None
+               else (refusal or {}).get("code"))
         rec |= {"state": state, "got": got}
         if got != expect:
             wrong.append(f"expected {expect}, got {got or out['door_error'] or out['a2a_error']}")
-        if expect == "accepted" and (v := verdict_of(out["task"])) is not None:
+        if expect == "accepted" and v is not None:
+            wrong += ending_problems(state, v)
             nums = number_problems(env, v, gain_margin)
             rec |= {"verdict": v["verdict"], "note_source": v["note_source"],
                     "model_calls": int(v["model_calls"]), "cost_usd": v["cost_usd"],
@@ -416,14 +444,61 @@ async def run_case(env: Env, case: dict[str, Any], gain_margin: float) -> dict[s
                     after.SerializeToString():
                 wrong.append("a refused decision changed the task")
     elif kind == "duplicate":
-        first = await ensure_review(env, case["review"])
-        mid = first["message_id"] if case["same_message"] and first["message_id"] else None
-        out = await open_review(env, case["review"]["series_id"], case["review"]["period"],
-                                message_id=mid)
+        pair = (case["review"]["series_id"], case["review"]["period"])
+        if case.get("running"):              # this agent's worker never starts: it stays running
+            opened = await open_review(env, *pair, app=env.idle_app)
+            first = {"task_id": (opened["task"] or {}).get("id", ""), "message_id": ""}
+            if state_of(opened["task"]) != "TASK_STATE_SUBMITTED":
+                wrong.append(f"premise: the first review is not running ({state_of(opened['task'])})")
+            out = await open_review(env, *pair, app=env.idle_app)
+        else:
+            first = await ensure_review(env, case["review"])
+            mid = first["message_id"] if case["same_message"] and first["message_id"] else None
+            out = await open_review(env, *pair, message_id=mid)
         refusal = refusal_of(out["task"]) or {}
         rec |= {"got": refusal.get("code")}
         if refusal.get("code") != expect or refusal.get("review_id") != first["task_id"]:
             wrong.append(f"expected duplicate of {first['task_id']}, got {refusal}")
+    elif kind == "again":
+        want, pair = case["expect"], (case["review"]["series_id"], case["review"]["period"])
+        app = env.one_app if case.get("cap") == 1 else env.app
+        if app is env.app:
+            first_id = (await ensure_review(env, case["review"]))["task_id"]
+        else:
+            first_id = ((await open_review(env, *pair, app=app))["task"] or {}).get("id", "")
+        before = (await call(app, "rest", "read", env.headers(), task_id=first_id))["task"]
+        if state_of(before) != case["first"]:
+            wrong.append(f"premise: the first review is {state_of(before)}, not {case['first']}")
+        out = await open_review(env, *pair, app=app)
+        after = (await call(app, "rest", "read", env.headers(), task_id=first_id))["task"]
+        new_id, new_state = (out["task"] or {}).get("id"), state_of(out["task"])
+        got = (refusal_of(out["task"]) or {}).get("code") or new_state
+        rec |= {"got": got, "first": state_of(after)}
+        if state_of(after) != want["first"]:
+            wrong.append(f"the first review is now {state_of(after)}, expected {want['first']}")
+        if "refusal" in want:
+            if got != want["refusal"]:
+                wrong.append(f"expected {want['refusal']}, got {got}")
+            if before != after:
+                wrong.append("a refused request changed the first review")
+        else:
+            if new_state != want["state"] or not new_id or new_id == first_id:
+                wrong.append(f"expected a new review in {want['state']}, got {got} "
+                             f"({'the same task' if new_id == first_id else new_id})")
+            old_v, new_v = verdict_of(before) or {}, verdict_of(out["task"]) or {}
+            nums = [f"run again, {k} differs from the first review" for k in SAME_AGAIN
+                    if old_v.get(k) != new_v.get(k)]
+            rec |= {"rerun_cost_usd": new_v.get("cost_usd", 0.0), "cost_usd": new_v.get("cost_usd", 0.0)}
+            if want["first"] == "TASK_STATE_CANCELED":      # the replaced review cannot be signed
+                late = await call(app, "jsonrpc", "send", env.headers(user="planner"), msg=message(
+                    {"kind": "planner_decision", "version": 1, "decision": "approve"},
+                    task_id=first_id))
+                if late["a2a_error"] != "UNSUPPORTED_OPERATION":
+                    wrong.append(f"a decision on the replaced review got {late['a2a_error'] or late['http']}")
+            elif before != after:
+                wrong.append("the new request changed the finished review")
+            if new_id and app is env.app:
+                env.reviews[pair] = {"task_id": new_id, "message_id": ""}
     elif kind == "cap":
         out = await open_review(env, case["review"]["series_id"], case["review"]["period"],
                                 app=env.full_app)
@@ -459,6 +534,7 @@ async def run_all(env: Env, cases: list[dict[str, Any]], max_usd: float = MAX_US
 
 def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     acc = [r for r in results if "verdict" in r]
+    again = [r for r in results if "rerun_cost_usd" in r]
     by_kind: dict[str, dict[str, int]] = {}
     for r in results:
         by_kind.setdefault(r["kind"], Counter())[r["label"]] += 1
@@ -472,6 +548,10 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
         "cost_usd": round(sum(r["cost_usd"] for r in acc), 6),
         "accepted_p50_s": pct([r["seconds"] for r in acc], 0.5),
         "accepted_p95_s": pct([r["seconds"] for r in acc], 0.95),
+        "endings": dict(Counter("waits for a planner" if r["state"] == WAITING
+                                else "completed by the agent" for r in acc)),
+        "run_again": len(again),
+        "run_again_cost_usd": round(sum(r["rerun_cost_usd"] for r in again), 6),
     }
 
 

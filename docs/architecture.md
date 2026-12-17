@@ -203,7 +203,9 @@ sales assistant (aref-<env>-service)                 demand-planning agent
 | Worker (`worker.py`) | Two integrity checks, every model re-tested with the pipeline's backtest | none |
 | Verdict (`verdict.py`, `rules.py`) | Keep, watch, or re-evaluate, from rules fixed before any run | none |
 | Note (`note.py`) | Three sentences; code checks every number, else the code's own lines | the chat model |
+| Ending (`rules.py`, `worker.py`) | "Keep" and "watch": the agent completes the review itself. "Raise at the next model review": it waits for a planner | none |
 | Sign-off | One conditional write in the request handler; group `demand-planner`; never the asker | none |
+| Run again (`taskstore.py`) | A finished review frees its month. A waiting one is replaced by the new one in one transaction. A running one is never replaced | none |
 
 **Why the task is stored and dispatched.** A Lambda function freezes when it has answered. Work
 left running in it would die. So the front door writes the task and hands it to a second

@@ -12,6 +12,13 @@ months that picked it (the same reason ``forecasting/config.py`` gives).
   the series is unusual: "watch this series".
 * ``CLOSER_SHARE``: a model "missed by less than half as much" when its miss is under this
   share of the champion's.
+
+One rule here is not a threshold and was added later (17 Dec 2026), so it is named apart:
+
+* ``SIGN_OFF``: the verdicts that wait for a demand planner. Only "raise this series at the
+  next model review" asks people to do something, so only that one needs a person's
+  signature. "Keep" and "watch" ask for nothing: the agent completes those reviews itself.
+  It changes no number and no verdict: the same 14 reviews give the same 14 verdicts.
 """
 
 from __future__ import annotations
@@ -21,6 +28,8 @@ from forecasting.config import GATE_MIN_WAPE_GAIN, MIN_SCALE
 GAIN_PCT = 100 * GATE_MIN_WAPE_GAIN      # 5.0
 WATCH_TIMES = 2.0
 CLOSER_SHARE = 0.5
+
+SIGN_OFF = frozenset({"re_evaluate"})
 
 # A month with no sales has no percent miss. Percents are taken against at least one unit,
 # the backtest's own floor for a series' scale (``config.MIN_SCALE``).

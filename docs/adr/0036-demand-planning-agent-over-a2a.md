@@ -2,7 +2,9 @@
 
 **Status:** decided and built 16 Dec 2026. Measured locally on real models and on a copy of the production forecast store, then deployed to dev the same day (`release-d2aaa1c`; section "What it showed"). **Live on prod since 16 Dec 2026** (`release-d2aaa1c`, promoted after the dev check; item 9 below).
 
-**In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs the result.
+**Amended 17 Dec 2026** (section "What changed on 17 Dec 2026"): the agent completes a review itself when its verdict asks for nothing, a planner signs only a verdict that asks for a model review, and a month can be reviewed again.
+
+**In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs a result that asks people to act.
 
 ## The problem
 The four specialists of ADR-0035 share one owner, one deployment and one trust boundary. That is the right shape for them, and it means the product shows no agent-to-agent boundary at all.
@@ -21,8 +23,9 @@ flowchart LR
     F -->|async| W[Worker: re-test 8 models, verdict by code]
     W --> Q
     S -->|4 GetTask| F
-    P[Demand planner: a second person] -->|5 decision, through the sales assistant| F
-    F -->|COMPLETED| Q
+    W -->|keep, watch: COMPLETED by the agent| Q
+    P[Demand planner: a second person] -->|5 decision, only on a verdict that asks for a model review| F
+    F -->|COMPLETED, signed| Q
 ```
 
 - **A second agent with one skill.** `review-forecast`: "review the forecast of this series for this month". It lives in its own package (`demand_agent/`), with its own two functions, role, task table, log groups and web address.
@@ -33,12 +36,14 @@ flowchart LR
 - **It proves it can reproduce its forecast before it judges it.** The sales history must hash to the value stored with the forecast run. The champion model's re-run must match the stored forecast. A failed check ends the task as failed.
 - **Code decides the verdict.** The worker re-tests all eight models on every backtest origin. Three outcomes, by fixed rules: keep the champion, watch the series, or raise it at the next model review. The margin is the promotion gate's own (ADR-0011). A model writes only a note of at most three sentences, and code checks it.
 - **Store, then hand off.** A Lambda freezes after it answers, so nothing may run "in the background". The front door stores the task, starts the worker, and only then answers. The worker writes each state to the table. The caller reads the task again to see it move.
-- **The agent's own person signs.** The task waits at `INPUT_REQUIRED` for a demand planner. The planner cannot be the person who asked. The demand agent enforces both rules itself, from tokens it verified itself.
+- **A person signs what asks people to act, and nothing else.** A fixed rule in the agent picks the ending. "Raise this series at the next model review" asks the planning team to do something, so the task waits at `INPUT_REQUIRED` for a demand planner. "Keep" and "watch" ask for nothing, so the agent completes those itself, with no sign-off. The caller cannot choose the ending.
+- **The agent's own person signs.** The planner cannot be the person who asked. The demand agent enforces both rules itself, from tokens it verified itself.
 - **A sign-off is one write.** Signed and completed together, or nothing. The write goes through only if nobody changed the review since it was read. Two planners who sign in the same instant get one winner; the other is told the review is finished.
 - **Two writers, no lost update.** The front door and the worker write the same task from two functions. States only move forward. A write that lost a race is refused, and the SDK is told with its own signal, so it reloads the task instead of writing an older copy.
 - **No review stays "working" for ever.** The worker has a hard time limit. If it is stopped, no code runs to say so. So every read checks: a review with no write for 15 minutes is failed there and then, and its month can be asked again. Nothing is scheduled; nothing runs when idle.
 - **Two tokens on every call that acts for a person.** One says which agent is calling and what it may do (OAuth2 client credentials, one narrow scope per call). One says for whom (the signed-in person's own access token). The demand agent checks both against the identity provider's keys.
-- **Idempotent and bounded.** A repeated message, or a second request for the same series and month, is refused with a pointer to the review that exists. A daily cap bounds the cost.
+- **Idempotent and bounded.** A repeated message, or a second request while a review of that series and month is running, is refused with a pointer to the review that exists. A daily cap bounds the cost.
+- **A month can be reviewed again.** A finished review does not block a new one. A review that still waits for a planner is replaced by a newer one: the old one is canceled and the new one stored in one write, or nothing changes. The planner never has two reviews of one month to sign.
 - **A kill switch.** `DEMAND_ENABLED` off: the page shows no panel and the sales assistant calls nothing. The switch changes an environment value only.
 - **The agent never changes a production forecast.** It gives a signed opinion. The monthly pipeline and its gate still decide what is promoted.
 
@@ -48,15 +53,16 @@ flowchart LR
 |---|---|
 | The request passed the door and was stored | `TASK_STATE_SUBMITTED` |
 | The re-test runs ("model 3 of 8") | `TASK_STATE_WORKING` |
-| The verdict is ready and waits for a demand planner | `TASK_STATE_INPUT_REQUIRED` |
-| A planner approved or declined | `TASK_STATE_COMPLETED` |
+| The verdict asks for a model review and waits for a demand planner | `TASK_STATE_INPUT_REQUIRED` |
+| The verdict asks for nothing: the agent completed the review itself, with no sign-off | `TASK_STATE_COMPLETED` |
+| A planner approved or declined a waiting review | `TASK_STATE_COMPLETED`, with the sign-off |
 | The agent refused: unknown series, too little history, no record, inside the band, duplicate, daily cap | `TASK_STATE_REJECTED` |
 | An integrity check failed, the worker failed twice, or it stopped without a word | `TASK_STATE_FAILED` |
-| The caller canceled before a verdict | `TASK_STATE_CANCELED` |
+| The caller canceled before a verdict, or a newer review replaced one that waited | `TASK_STATE_CANCELED` |
 
 ### MCP here, A2A there
 The forecast check inside an investigation still reads the store through MCP tools. There the caller runs a tool and stays in charge: it gets rows back at once.
-The review goes over A2A. There a peer owns the task. It may refuse. It takes half a minute. It waits for its own person. Those four things are what a task protocol is for, and a tool call has none of them.
+The review goes over A2A. There a peer owns the task. It may refuse. It takes half a minute. It may wait for its own person. Those four things are what a task protocol is for, and a tool call has none of them.
 
 ## What the spike showed (16 Dec 2026, before any design was fixed)
 Run with `a2a-sdk` 1.4.1 on a throwaway server; none of it is in this repo.
@@ -110,7 +116,7 @@ One more seam was found by joining the two sides in one test (`tests/test_demand
 - **The demand agent trusts the sales assistant's user pool.** One identity provider serves both sides here. Two companies would federate.
 - **The verdict is narrow.** It says whether another model did better on this series, and how unusual the miss was. It does not say why demand moved. Nothing in the forecasting data could.
 - **Thirty seconds, most of it one model family.** The re-test repeats work the monthly run already did, because the store keeps scores per level, not per series. Storing per-series scores would make the review instant. We kept the store's contract unchanged for this release. Since `release-873ad38` the two slow families are re-tested in one process per CPU, with the same numbers (step 10).
-- **Half a release is a human.** A review nobody signs stays at `INPUT_REQUIRED` until its record expires. That is the design: the agent's team decides when.
+- **Some reviews wait for a human.** A review that asks for a model review and that nobody signs stays at `INPUT_REQUIRED` until its record expires or a newer review replaces it. That is the design: the agent's team decides when.
 
 ## What it showed
 Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev; item 9 is prod. Details, commands and files: [the evidence page](../evidence/a2a_demand_agent.md).
@@ -145,6 +151,33 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - **What part is the split.** On the same warm worker the whole re-test took 22 seconds split and 30 in one process (`auto_arima` 18 against 25). The rest of the gain came with the larger worker. Lambda's speed also varies from run to run: prod's one review on the old settings took 43 seconds.
    - **If a process fails or hangs.** The parent waits 60 seconds, kills what is left, and re-tests that model in one process. After one failure the worker stops splitting. A log line says so (`demand_worker_retest_in_one_process`); it has not appeared.
 
+## What changed on 17 Dec 2026
+
+**The problem.** Every review waited for a second person. To show one review end to end, somebody had to ask with one account and sign with another. That is two sign-ins to show one protocol, and the signature hid what the page was there to show: a peer agent that takes a task, works and answers. A finished review also held its series and month for 90 days, so each month could be shown live once.
+
+**What we chose.**
+
+- **The ending follows the verdict** (`demand_agent/rules.py`, `SIGN_OFF`). Only "raise this series at the next model review" waits for a planner. The agent completes "keep" and "watch" itself. On the 14 reviewable series-months that is 6 that wait and 8 that complete.
+- **No number and no verdict changed.** The rule reads the verdict; it does not help make it.
+- **No field changed, so the contract is still version 1.** A completed review with an empty `sign_off` was always a valid task. What is new is that the agent produces one. The card's skill text says so.
+- **Every ending frees the month.** A new request after a finished review opens a new review. The old one stays in the table as history.
+- **A waiting review is replaced, in one transaction** (`taskstore.py`, takeover). The old task becomes `CANCELED` ("Replaced by a newer review of the same series and month."), the claim passes to the new task, and the new task is stored. If the day is full, the message is a repeat, or a planner signs in the same instant, nothing is written and the waiting review is what it was.
+- **A running review is never replaced.** The second request is refused with a pointer, as before. Two clicks never start two re-tests.
+- **The page asks on purpose.** The sales assistant returns a review it knows unless the person pressed "Run again" (`again` on its own route, not in the A2A contract). To the agent, every request is a request.
+
+**Why not another way.**
+
+| Other way | Why we did not pick it |
+|---|---|
+| Sign automatically, as if a planner had approved | A signature nobody gave is a false record. The agent says what happened: it completed the review, and nobody signed. |
+| Let the person who asked also sign | That removes the second pair of eyes from the one verdict that needs it. |
+| No sign-off at all | A verdict that asks the planning team for a model review is a request to another team's people. Their yes or no belongs on the record. |
+| Keep every review waiting | A person's signature on "nothing to do" teaches people to sign without reading. |
+| Let the caller say which ending it wants | Then the sales side would decide when supply chain's people are asked. The rule belongs to the agent that owns the forecast. |
+| A "run again" field in the A2A request | It would be a new contract version for something the agent can decide from its own table: is a review of this month running, waiting or finished? |
+| Cancel the waiting review, then open the new one (two writes) | A full day or a crash between the two would destroy a waiting review and give nothing back. One transaction has no such gap. |
+| Leave the waiting review and add a second one | The planner would see two reviews of one month with the same verdict, and could sign the stale one. |
+
 ## Limits
 - The skill covers months that have a one-month-ahead backtest record: four months in today's store. A month outside that record is refused.
 - The sales assistant is the only client we operate. The proof that others can call the agent is the SDK client and the test kit, not a second product.
@@ -152,7 +185,8 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 - No streaming and no push notifications. The card says so.
 - A review takes about 25 seconds on a warm worker and 45 from a cold start (dev, `release-873ad38`; prod runs the older release until its promote, where one review took 43). Every model is re-tested on all 40 bottom series, because a level above the bottom is the sum of bottom forecasts. The page shows each step while it runs. At 3,008 MB Lambda gives the worker two CPUs. A larger setting gives more; whether this account allows one was not tried.
 - Cancel is open to any caller with the request scope. The sales assistant does not offer it.
-- A review asked by the only demand planner cannot be signed. The asker may never sign, and a waiting review does not expire. It happened on dev on 16 Dec 2026; a second planner signed. The page has no "withdraw". Keep two planners, or let someone outside the group ask.
+- A waiting review asked by the only demand planner cannot be signed. The asker may never sign. It happened on dev on 16 Dec 2026; a second planner signed. Since 17 Dec 2026 it blocks nothing: the verdict is on the page, and "Run again" replaces the waiting review. To see a signature, keep two planners, or let someone outside the group ask.
+- A review run again on the same forecast store gives the same verdict and figures. The store changes once a month. "Run again" proves the review can be repeated; it is not a second opinion.
 
 <details>
 <summary>Exact rules</summary>
