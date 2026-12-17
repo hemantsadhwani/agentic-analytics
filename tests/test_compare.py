@@ -309,3 +309,23 @@ def test_swap_ignores_a_year_inside_a_name_or_a_bigger_number():
            "AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'")
     out = swap_dates(sql, ("2013-10-01", "2013-11-29"), ("2012-10-01", "2012-11-29"))
     assert "'2012-10-01' AND '2012-11-29'" in out and "'Discount-2013'" in out
+
+
+def test_a_label_only_the_earlier_period_has_is_kept_when_asked() -> None:
+    """ADR-0034, defect d: Wheels sold last year and not this year. Left out, the rows no
+    longer add up to last year's total and the fall is hidden."""
+    args = (["subcategory", "total_sales"], [["Road Bikes", 30.0], ["Helmets", 5.0]],
+            ["subcategory", "total_sales"], [["Wheels", 9.0], ["Road Bikes", 20.0]],
+            "total_sales", "year_earlier", "usd")
+    cols, rows = combine(*args, earlier_only=True)
+    assert cols == ["subcategory", "total_sales", "total_sales_earlier", "change", "change_pct"]
+    assert rows == [["Road Bikes", 30.0, 20.0, 10.0, 50.0], ["Helmets", 5.0, None, None, None],
+                    ["Wheels", None, 9.0, None, None]]
+    assert sum(r[2] or 0 for r in rows) == 29.0              # the earlier total is whole again
+    assert combine(*args)[1] == rows[:2]                     # off by default: a top-N question
+
+
+def test_a_total_has_no_labels_to_keep() -> None:
+    cols, rows = combine(["total_sales"], [[150.0]], ["total_sales"], [[100.0]],
+                         "total_sales", "year_earlier", "usd", earlier_only=True)
+    assert rows == [[150.0, 100.0, 50.0, 50.0]]

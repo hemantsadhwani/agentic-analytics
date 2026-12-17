@@ -12,7 +12,10 @@ the join path, and the governed metric definitions. It must answer with ``SQLAns
 1. the SQL passes ``spec.validate_sql``: one ``SELECT``/``WITH``, no ``;``, no comments,
    no write or DDL keyword (the same guard as a report spec);
 2. every name in ``uses_metrics`` is a metric the link returned;
-3. the SQL applies what was resolved in code before the model was called: every value filter
+3. every join in the SQL is a join on the link's join path (``sql_guard.join_problems``): a
+   wrong pair of key columns between two linked tables reads allowed tables, keeps every
+   filter and still returns wrong numbers;
+4. the SQL applies what was resolved in code before the model was called: every value filter
    (``'Mountain-200 Black, 38'``) and both dates of the time range appear in it as literals.
    A miss gets one repair round-trip that names what is missing, then it is refused. This
    catches the silent failure where the model drops a filter and answers a bigger question.
@@ -39,6 +42,7 @@ from agentic_reporting.data import QueryResult, run_query
 from agentic_reporting.providers.base import Provider
 from agentic_reporting.schema_graph import LinkResult
 from agentic_reporting.spec import UnsafeSQL, validate_sql
+from agentic_reporting.sql_guard import filter_problems, join_problems, measure_problems, time_problems
 from agentic_reporting.timeframe import GRAIN_SQL
 
 SQL_MAX_TOKENS = 700
@@ -136,8 +140,10 @@ def grain_pattern(template: str, column: str) -> re.Pattern[str]:
     return re.compile(r"\s*".join(parts))
 
 
-def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
-    """Resolved filters, dates and time grouping the SQL does not contain."""
+def missing_requirements(sql: str, link_result: LinkResult,
+                         claimed: list[str] | None = None) -> list[str]:
+    """Resolved filters, dates and time grouping the SQL does not contain. ``claimed``: the
+    metrics the model says the SQL computes (its ``uses_metrics``)."""
     missing = []
     for f in link_result.filters:
         for v in f["values"]:
@@ -152,7 +158,22 @@ def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
     if tg and not grain_grouped(sql, tg):
         missing.append(f"group by {tg['unit']}: {tg['expression']} AS {tg['alias']} in SELECT "
                        "and in GROUP BY")
+    # every join must be one the schema graph has (sql_guard; ADR-0034, defect a)
+    missing += [f"the join path: {p}" for p in join_problems(sql, link_result)]
+    # each value on its own column, and the metric's own measure (sql_guard; ADR-0034)
+    # Only for SQL that is safe to run at all: an unsafe statement is refused without a repair.
+    if not missing and _is_safe(sql):
+        missing += (filter_problems(sql, link_result) + time_problems(sql, link_result)
+                    + measure_problems(sql, link_result, claimed))
     return missing
+
+
+def _is_safe(sql: str) -> bool:
+    try:
+        validate_sql(sql)
+    except UnsafeSQL:
+        return False
+    return True
 
 
 # --- the time grouping, applied by code ----------------------------------------------------
@@ -420,7 +441,8 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
     cost, tin, tout, repaired = resp.cost_usd, resp.input_tokens, resp.output_tokens, False
     first = answer.sql
     fixes = _code_fixes(answer, link_result)
-    missing = missing_requirements(answer.sql, link_result)
+    claimed = [metric_name(u, link_result) for u in answer.uses_metrics]
+    missing = missing_requirements(answer.sql, link_result, claimed)
     reasons = list(missing)
     if missing:
         repaired = True
@@ -431,7 +453,8 @@ def write_sql(question: str, link_result: LinkResult, provider: Provider,
         answer, resp = _ask(provider, messages)
         cost, tin, tout = cost + resp.cost_usd, tin + resp.input_tokens, tout + resp.output_tokens
         fixes = _code_fixes(answer, link_result)
-        missing = missing_requirements(answer.sql, link_result)
+        claimed = [metric_name(u, link_result) for u in answer.uses_metrics]
+    missing = missing_requirements(answer.sql, link_result, claimed)
     try:
         sql = validate_sql(answer.sql)
     except UnsafeSQL as e:

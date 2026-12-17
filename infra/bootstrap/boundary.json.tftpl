@@ -51,6 +51,13 @@
       ]
     },
     {
+      "Sid": "ApplyAppGuardrails",
+      "Effect": "Allow",
+      "Action": "bedrock:ApplyGuardrail",
+      "Resource": "arn:aws:bedrock:${region}:${account_id}:guardrail/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
       "Sid": "StartAppRuns",
       "Effect": "Allow",
       "Action": "states:StartExecution",

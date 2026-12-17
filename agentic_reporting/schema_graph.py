@@ -437,6 +437,33 @@ def contiguous(phrase: list[str], words: list[str]) -> bool:
     return bool(phrase) and any(words[i:i + n] == phrase for i in range(len(words) - n + 1))
 
 
+def _words_outside_schema_names(q: list[str], g: nx.DiGraph, metric_nodes: list[str]) -> list[str]:
+    """The question's word stems that are not inside a table or column name written out in
+    the question ("sales territory region", "order quantity"): those words name a column, so
+    they are a weak reason to pick a metric. A name whose words are exactly a metric's own
+    phrase ("reseller sales" is a table and a metric) claims nothing: the metric keeps it.
+    Only names of two or more words count; one word alone ("sales") stays a metric word."""
+    metric_phrases = {frozenset(tokens(p)) for n in metric_nodes
+                      for p in [g.nodes[n]["name"].replace("_", " "), *g.nodes[n]["synonyms"]]}
+    names: list[list[str]] = []
+    for _, d in g.nodes(data=True):
+        if d["kind"] == "table":
+            names.append([t for t in tokens(d["name"]) if t not in TABLE_PREFIXES])
+        elif d["kind"] == "column" and not is_key(d["name"]):
+            names.append([t for t in tokens(d["name"]) if t not in GENERIC])
+    for dim in g.graph.get("dimensions", []):
+        names += [tokens(p) for p in [dim["label"], *dim["synonyms"]]]
+    claimed: set[int] = set()
+    for name in names:
+        n = len(name)
+        if n < 2 or frozenset(name) in metric_phrases:
+            continue
+        for i in range(len(q) - n + 1):
+            if q[i:i + n] == name:
+                claimed.update(range(i, i + n))
+    return [w for i, w in enumerate(q) if i not in claimed]
+
+
 def _metric_closure(g: nx.DiGraph, name: str) -> list[str]:
     """``name`` then every metric it derives from (depth first, no repeats)."""
     out: list[str] = []
@@ -467,21 +494,28 @@ def link(question: str, g: nx.DiGraph, *, metric: str | None = None,
     explained: set[str] = set(qset & TIME_WORDS) | (set(explained_words or ()) & qset)
 
     # 1. Metrics: a name or synonym matches if all its word stems are in the question.
-    best: tuple[int, int, str, str] | None = None     # (score, -yaml order, name, phrase)
-    scores: dict[str, int] = {}                        # metric -> its best phrase score
+    #    A match is "own" when it needs no word that sits inside a column or table name in
+    #    the question ("sales" in "by sales territory region" belongs to the column). An own
+    #    match beats one that borrows such a word, whatever their lengths: "total units by
+    #    sales territory region" is total units, not "total ... sales" (ADR-0034, defect b).
+    best: tuple[bool, int, int, str, str] | None = None   # (own, score, -yaml order, name, phrase)
+    scores: dict[str, tuple[bool, int]] = {}           # metric -> its best (own, score)
     metric_nodes = [n for n, d in g.nodes(data=True) if d["kind"] == "metric"]
+    free = _words_outside_schema_names(q, g, metric_nodes)
     for order, node in enumerate(metric_nodes):
         d = g.nodes[node]
         for phrase in [d["name"].replace("_", " "), *d["synonyms"]]:
             pt = set(tokens(phrase))
             if in_order(tokens(phrase), q):
                 explained |= pt
-                scores[d["name"]] = max(scores.get(d["name"], 0), len(pt))
-                cand = (len(pt), -order, d["name"], phrase)
-                if best is None or cand[:2] > best[:2]:
+                own = in_order(tokens(phrase), free)
+                scores[d["name"]] = max(scores.get(d["name"], (False, 0)), (own, len(pt)))
+                cand = (own, len(pt), -order, d["name"], phrase)
+                if best is None or cand[:3] > best[:3]:
                     best = cand
     if best is not None and metric is None:
-        res.metric_ties = [m for m, sc in scores.items() if sc == best[0] and m != best[2]]
+        res.metric_ties = [m for m, sc in scores.items() if sc == best[:2] and m != best[3]]
+    best = best[1:] if best is not None else None      # (score, -yaml order, name, phrase)
     if metric is not None:
         if f"metric:{metric}" not in g:
             raise ValueError(f"unknown metric {metric!r} for this database")

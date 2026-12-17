@@ -48,6 +48,7 @@ data "aws_iam_policy_document" "chat" {
     data.aws_iam_policy_document.chat_graph.json,       # graph.tf: empty without a graph
     data.aws_iam_policy_document.chat_reader.json,      # reader.tf: empty with the reader off
     data.aws_iam_policy_document.chat_investigate.json, # investigate.tf: empty when the model is already granted
+    data.aws_iam_policy_document.chat_guardrail.json,   # guardrail.tf: empty with the guardrail off
   ]
   statement {
     sid     = "BedrockTwoModelsInRegion"
@@ -105,7 +106,7 @@ locals {
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
     }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
-  local.chat_demand_env, local.observability_env)
+  local.chat_demand_env, local.observability_env, local.chat_guardrail_env)
   # observability.tf always sets AR_ENV, and AR_TRACE_EXPORT / AR_METRICS_NAMESPACE unless off;
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always

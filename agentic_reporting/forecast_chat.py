@@ -51,6 +51,7 @@ from agentic_reporting.check import check_section, row_labels
 from agentic_reporting.data import QueryResult, is_number, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
+from agentic_reporting.prompt_guard import safe_error
 from agentic_reporting.providers.base import ProviderUnavailable, ToolChoice, pick_tool
 from agentic_reporting.schema_graph import link, stem, tokens
 from agentic_reporting.skill_checks import has_word
@@ -521,7 +522,7 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
         with progress.stage("list_tools"):
             tools, meta = list_tools(fc), store_meta(fc)
     except (ImportError, RuntimeError, OSError) as e:
-        return ChatAnswer("unavailable", question, f"Forecasts are not available here: {e}",
+        return ChatAnswer("unavailable", question, f"Forecasts are not available here: {safe_error(e)}",
                           route="forecast")
     slots, time_note = time_slots(got.rest, meta["trained_through"])
     resolved = {**got.resolved, **slots}
@@ -535,7 +536,7 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
         choice, problems, repaired, spent, dropped = pick_checked(question, resolved, offered,
                                                                   fc.picker, keep)
     except (ValueError, ProviderUnavailable) as e:
-        return ChatAnswer("unavailable", question, f"The tool picker is not available: {e}",
+        return ChatAnswer("unavailable", question, f"The tool picker is not available: {safe_error(e)}",
                           route="forecast")
     ans = ChatAnswer("refused", question, "", route="forecast", understood=lines,
                      model=f"{choice.provider}/{choice.model}", input_tokens=int(spent[0]),
@@ -565,7 +566,7 @@ def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[
         with progress.stage("call_tool", tool=str(choice.tool)):
             table = call(fc, str(choice.tool), choice.arguments)
     except (RuntimeError, ValueError) as e:
-        ans.status, ans.text = "unavailable", f"The forecast tool failed: {e}"
+        ans.status, ans.text = "unavailable", f"The forecast tool failed: {safe_error(e)}"
         return ans
     ans.forecast_meta = table["meta"]
     ans.assumptions = assumptions(table["meta"], notes, resolved)

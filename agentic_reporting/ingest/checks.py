@@ -30,6 +30,7 @@ from typing import Any
 
 from agentic_reporting.documents import Chunk, screen
 from agentic_reporting.ingest.model import Quarantined
+from agentic_reporting.prompt_guard import normalise
 
 # --- numbers ---------------------------------------------------------------------------------
 
@@ -234,7 +235,7 @@ def find_injection(text: str) -> str | None:
     """The phrase that reads like an order to a model (at most 80 characters), or None."""
     hit = screen(text)
     if hit is None:
-        m = _INJECTION.search(text)
+        m = _INJECTION.search(normalise(text))
         hit = m.group(0) if m else None
     return hit[:80] if hit else None
 

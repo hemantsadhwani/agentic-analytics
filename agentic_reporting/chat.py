@@ -68,12 +68,21 @@ from typing import Any, Literal
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from agentic_reporting import progress, tracing
+from agentic_reporting import guardrail, progress, tracing
 from agentic_reporting.check import check_section, name_spans, row_labels
-from agentic_reporting.compare import CannotCompare, combine, signed, strip_limit, swap_dates
+from agentic_reporting.compare import (
+    LIMIT_RE,
+    CannotCompare,
+    combine,
+    signed,
+    strip_limit,
+    swap_dates,
+)
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
+from agentic_reporting.period_check import period_problems
+from agentic_reporting.prompt_guard import drop_sentences, safe_error, strip_orders, unanchored
 from agentic_reporting.providers.base import ProviderUnavailable
 from agentic_reporting.schema_graph import (
     DEFAULT_METRICS,
@@ -495,11 +504,36 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
                        input={"question": question, "metric": metric}
                        ) as tr:
         asked = question
+        # An order to the assistant inside the message is dropped before any model reads it;
+        # a message that is only an order is refused (prompt_guard; ADR-0034). Then the managed
+        # guardrail, when one is configured (guardrail.py; off by default).
+        question, orders = strip_orders(question)
+        refusal = None
+        if orders and not question:
+            refusal = {"ok": False, "guard": "prompt_order", "orders": orders}
+        elif (g := guardrail.get()) is not None:
+            v = g.check_input(question)
+            if v.blocked:
+                refusal = {"ok": False, "guard": "bedrock_guardrail", "guardrail": v.to_dict()}
+        if refusal is not None:
+            out = ChatAnswer("refused", asked, "That reads as an instruction to the assistant, "
+                             "not a question about the data or the documents. Ask about sales, "
+                             "products, forecasts or the documents.", check=refusal)
+            out.latency_ms = int((time.perf_counter() - t0) * 1000)
+            _Audit(audit).write(out, audit_extra)
+            tr.update(output={"text": out.text}, metadata={"status": out.status,
+                                                           "guard": refusal["guard"]})
+            tr.score_trace(name="answered", value=0)
+            return out
+        asked_clean = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
         out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
                    metrics_path, documents, forecasts, graph, reader, investigator)
+        if orders:
+            out.assumptions = [f"ignored an instruction to the assistant in the message: "
+                               f"'{o}'" for o in orders] + out.assumptions
         if fixes:
-            out.assumptions = [f"spelling: read '{asked}' as '{question}' ("
+            out.assumptions = [f"spelling: read '{asked_clean}' as '{question}' ("
                                + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
                                ] + out.assumptions
         out.latency_ms = int((time.perf_counter() - t0) * 1000)
@@ -729,7 +763,7 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
     except SQLRefused as e:
         return ChatAnswer("refused", question, f"Refused: {e}", **base)
     except ProviderUnavailable as e:
-        return ChatAnswer("unavailable", question, f"The model is not available: {e}", **base)
+        return ChatAnswer("unavailable", question, f"The model is not available: {safe_error(e)}", **base)
     ans = ChatAnswer("answered", question, "", route="sql", sql=written.sql,
                      columns=result.columns,
                      rows=result.rows, truncated=result.truncated, sql_repaired=written.repaired,
@@ -777,8 +811,11 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
         sql2 = strip_limit(swap_dates(written.sql, (p.start, p.end), (s.start, s.end)))
         with progress.stage("run_sql_earlier"):
             second = execute(db, replace(written, sql=sql2), lr)
+        # Every label of the earlier period is kept, unless the question asked for a top few
+        # (then the first period's rows are the question): ADR-0034, defect d.
         cols, rows = combine(result.columns, result.rows, second.columns, second.rows, name,
-                             two.relation, mdef.get("unit"))
+                             two.relation, mdef.get("unit"),
+                             earlier_only=not LIMIT_RE.search(written.sql))
     except (CannotCompare, SQLRefused, sqlite3.DatabaseError) as e:
         ans.status, ans.text, ans.columns, ans.rows = "refused", f"Refused: {e}", [], []
         return ans
@@ -790,6 +827,10 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
     if second.truncated:
         ans.assumptions.append(f"the second period has more than {len(second.rows)} rows; "
                                "a label not among them shows no earlier value")
+    gone = sum(1 for r in rows[len(result.rows):])
+    if gone:
+        ans.assumptions.append(f"{gone} row{'s' if gone != 1 else ''} had a value only in the "
+                               f"earlier period ({s.label}); shown with no value for {p.label}")
     if len(rows) == 1:
         with progress.stage("write_answer"):
             ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
@@ -817,6 +858,25 @@ def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
     elif cell.get("change") is not None:
         pct = cell.get("change_pct")
         part += (f"; change {signed(_fmt(cell['change']))}"
+                 + (f" ({signed(_fmt(pct))}%)" if pct is not None else ""))
+    return (f"{', '.join(names)}: " if names else "") + part + "."
+
+
+def compare_line(name: str, label: str, columns: list[str], row: list[Any]) -> str:
+    """One row of a comparison in the code-written lines: "Wheels: Total sales (USD) no data,
+    earlier 609,914.3." Each value is named by its column, so a row with no value in one
+    period can never show the other period's value in its place."""
+    cell = dict(zip(columns, row, strict=True))
+    names = [str(v) for v in row if isinstance(v, str)]
+
+    def val(v: Any) -> str:
+        return _in_unit(label, v) if is_number(v) else "no data"
+    part = f"{label} {val(cell.get(name))}, earlier {val(cell.get(f'{name}_earlier'))}"
+    if cell.get("change_pts") is not None:
+        part += f", change {signed(_fmt(cell['change_pts']))} percentage points"
+    elif cell.get("change") is not None:
+        pct = cell.get("change_pct")
+        part += (f", change {signed(_fmt(cell['change']))}"
                  + (f" ({signed(_fmt(pct))}%)" if pct is not None else ""))
     return (f"{', '.join(names)}: " if names else "") + part + "."
 
@@ -870,7 +930,23 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
         with progress.stage("check"):
             chk = check_section(d.text, result.facts, years, used, labels, names=names)
         ans.check = chk.to_dict()
+        # Two periods: each value must be said for its own period (period_check; ADR-0034).
+        wrong_period = (period_problems(d.text, result.facts, lr.metrics[0], tr, second, years,
+                                        [u["fact_key"] for u in used], names)
+                        if chk.ok and second and tr else [])
+        if wrong_period:
+            ans.check["ok"], ans.check["wrong_period"] = False, wrong_period
+            problems, previous = wrong_period, d.text
+            continue
         if chk.ok:
+            # A sentence with no number and no name from the rows is about nothing the query
+            # returned, so nothing can check it: code drops it (prompt_guard; ADR-0034).
+            loose = unanchored(d.text, names)
+            if loose:
+                ans.check["dropped_sentences"] = loose
+                d.text = drop_sentences(d.text, loose)
+                if not d.text.strip():
+                    break
             text = with_separators(d.text, years, names)
             if text != d.text and not check_section(text, result.facts, years, used, labels,
                                                     names=names).ok:
@@ -883,8 +959,9 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
         if one:
             ans.text, ans.answer_mode = one, "template"
             return
-        lines = [template_answer(lr.metric_definitions[lr.metrics[0]]["label"], result.columns, r)
-                 for r in result.rows[:10]]
+        label = lr.metric_definitions[lr.metrics[0]]["label"]
+        lines = [compare_line(lr.metrics[0], label, result.columns, r) if second
+                 else template_answer(label, result.columns, r) for r in result.rows[:10]]
         more = (f" (and {len(result.rows) - 10} more rows in the table)"
                 if len(result.rows) > 10 else "")
         ans.text = " ".join(lines) + more

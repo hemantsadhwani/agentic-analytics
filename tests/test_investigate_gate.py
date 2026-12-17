@@ -87,16 +87,17 @@ def test_a_period_outside_the_data_is_refused() -> None:
 
 
 def test_total_units_by_region_is_units_here_and_the_old_route_is_unchanged() -> None:
-    """The known tie: "total units by sales territory region" links to total sales (the word
-    "sales" in the dimension). The gate reads it as units; link itself is not changed."""
+    """"total units by sales territory region" used to link to total sales (the word "sales"
+    in the column's name tied with "units"); the gate read it again as units. Since ADR-0034
+    (defect b) schema linking reads it as units itself, for the chat too."""
     q = "What drove the change in total units by sales territory region in June 2013?"
     g = decide(q)
     assert g.kind == "investigate" and g.scope.metric == "total_units"
     assert "sales_territory_region" in g.named_cuts
-    assert any("part of a dimension's name" in u for u in g.understood)
     from agentic_reporting.chat import knowledge
     from agentic_reporting.schema_graph import link
-    assert link(q, knowledge(AW)[0]).metrics[0] == "total_sales"     # today's reading
+    lr = link(q, knowledge(AW)[0])
+    assert lr.metrics[0] == "total_units" and lr.metric_ties == []
 
 
 def test_the_users_metric_choice_is_kept() -> None:

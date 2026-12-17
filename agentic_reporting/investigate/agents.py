@@ -515,7 +515,8 @@ def documents(run: Run, task: Task) -> Result:
         passages = cands[:DOC_K]
     note = ""
     try:
-        res = answer_from_documents(q, passages, run.docs.provider)
+        # only the citations are kept: the lines below are written by code (ADR-0035)
+        res = answer_from_documents(q, passages, run.docs.provider, citations_only=True)
         cited = [c["id"] for c in res.citations] if res.found else []
         rec.update(answer_mode=res.answer_mode, model=res.model, problems=res.problems,
                    cited=cited)

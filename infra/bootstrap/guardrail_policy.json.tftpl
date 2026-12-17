@@ -1,0 +1,38 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AppGuardrailsList",
+      "Effect": "Allow",
+      "Action": "bedrock:ListGuardrails",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppGuardrailsCreateOnlyTagged",
+      "Effect": "Allow",
+      "Action": "bedrock:CreateGuardrail",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "AppGuardrailsTagOnlyWithTheProductTag",
+      "Effect": "Allow",
+      "Action": "bedrock:TagResource",
+      "Resource": "arn:aws:bedrock:${region}:${account_id}:guardrail/*",
+      "Condition": {"StringEquals": {"aws:RequestTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "AppGuardrailsManageOnlyTagged",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:GetGuardrail",
+        "bedrock:UpdateGuardrail",
+        "bedrock:DeleteGuardrail",
+        "bedrock:CreateGuardrailVersion",
+        "bedrock:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:bedrock:${region}:${account_id}:guardrail/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    }
+  ]
+}

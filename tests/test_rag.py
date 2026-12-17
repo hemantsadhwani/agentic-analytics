@@ -177,7 +177,8 @@ def test_a_second_bad_answer_falls_back_to_quoting_the_passage() -> None:
 
 def test_a_citation_that_was_not_given_is_rejected() -> None:
     bad = RagAnswer(found=True, text="Road-150 wins races.", citations=["product:invented"])
-    r = answer_from_documents("Who wins?", CHUNKS, ScriptedRag(bad, bad))
+    # a question that shares a word with a passage, or no model is called (rag rule 5)
+    r = answer_from_documents("Who wins races?", CHUNKS, ScriptedRag(bad, bad))
     assert not r.found and r.citations == []
     assert any("not among the passages" in x for x in r.problems)
 
