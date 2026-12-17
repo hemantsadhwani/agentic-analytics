@@ -323,6 +323,9 @@ UNSCOPED_WRITES = {
     "cloudfront:CreateResponseHeadersPolicy",
     "cloudfront:UpdateResponseHeadersPolicy",
     "cloudfront:DeleteResponseHeadersPolicy",
+    # ADR-0038: Terraform checks a state machine's definition before it creates one. AWS
+    # evaluates this action on stateMachine:* (no name yet); it reads JSON and changes nothing.
+    "states:ValidateStateMachineDefinition",
 }
 
 

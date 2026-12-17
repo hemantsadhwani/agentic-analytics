@@ -208,12 +208,18 @@
       "Action": [
         "states:CreateStateMachine", "states:UpdateStateMachine", "states:DeleteStateMachine",
         "states:DescribeStateMachine", "states:TagResource", "states:UntagResource",
-        "states:ListTagsForResource"
+        "states:ListTagsForResource", "states:ListStateMachineVersions", "states:ListStateMachineAliases"
       ],
       "Resource": [
         "arn:aws:states:${region}:${account_id}:stateMachine:aref-dev-*",
         "arn:aws:states:${region}:${account_id}:stateMachine:aref-prod-*"
       ]
+    },
+    {
+      "Sid": "ValidateRunDefinitions",
+      "Effect": "Allow",
+      "Action": "states:ValidateStateMachineDefinition",
+      "Resource": "arn:aws:states:${region}:${account_id}:stateMachine:*"
     },
     {
       "Sid": "AppEventRules",
