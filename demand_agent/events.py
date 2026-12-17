@@ -10,15 +10,16 @@ request header, never a stack trace (the error's type and a short message only).
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import Any
 
+import agentic_reporting.jsonlines as jsonlines
+
 
 def log(event: str, trace_id: str | None, task_id: str | None, **fields: Any) -> None:
-    print(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"),
-                      "event": f"demand_{event}", "trace_id": trace_id, "task_id": task_id,
-                      **fields}, default=str), flush=True)
+    jsonlines.emit({"at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "event": f"demand_{event}", "trace_id": trace_id, "task_id": task_id,
+                    **fields})
 
 
 def short_error(exc: BaseException) -> str:

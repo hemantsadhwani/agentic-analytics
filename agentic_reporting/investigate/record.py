@@ -19,6 +19,8 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from agentic_reporting import jsonlines
+
 KIND = "investigation"
 TTL_DAYS = 90
 MAX_BYTES = 350_000            # under DynamoDB's 400 KB item limit
@@ -26,8 +28,8 @@ MAX_BYTES = 350_000            # under DynamoDB's 400 KB item limit
 
 def log(trace: str, event: str, **fields: Any) -> None:
     """One JSON line, tagged with the investigation id."""
-    print(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"), "trace": trace,
-                      "event": f"investigate_{event}", **fields}, default=str), flush=True)
+    jsonlines.emit({"at": datetime.now(UTC).isoformat(timespec="seconds"), "trace": trace,
+                    "event": f"investigate_{event}", **fields})
 
 
 def new_id(now: float | None = None) -> str:

@@ -37,13 +37,13 @@ The return value (shown by ``aws lambda invoke``) is the gate's decision and the
 
 from __future__ import annotations
 
-import json
 import os
 import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting import jsonlines
 from forecasting.remote_store import MISSING, error_code
 
 # Upload order matters: the store is LAST (see the module docstring).
@@ -55,7 +55,7 @@ CHUNK = 1 << 20
 
 
 def log(rec: dict[str, Any]) -> None:
-    print(json.dumps({"event": "pipeline", **rec}, default=str), flush=True)
+    jsonlines.emit({"event": "pipeline", **rec})
 
 
 def settings() -> dict[str, str]:

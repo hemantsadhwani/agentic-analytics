@@ -200,7 +200,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
 * The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`
-  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing` (`tests/test_demand_boundary.py`). They
+  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` (`tests/test_demand_boundary.py`). They
   agree through `contracts.py` alone; a change there is a new contract version.
 * The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
   `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.

@@ -34,6 +34,8 @@ from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import StatusCode
 
+from agentic_reporting import jsonlines
+
 MAX_HELD = 2000                   # spans kept between two flushes; the oldest are dropped first
 BATCH = 500                       # spans per request
 TIMEOUT = 3.0                     # seconds for one request
@@ -72,9 +74,9 @@ class LineExporter(SpanExporter):
         self.stream = stream
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
-        out = self.stream or sys.stdout
+        out = self.stream or sys.stdout     # looked up per call: tests swap stdout
         for s in spans:
-            print(json.dumps(line(s), default=str), file=out, flush=True)
+            jsonlines.emit(line(s), out)
         return SpanExportResult.SUCCESS
 
     def shutdown(self) -> None:

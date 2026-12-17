@@ -25,12 +25,13 @@ A fault here is swallowed: a metric line is never worth an answer.
 
 from __future__ import annotations
 
-import json
 import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
+
+from agentic_reporting import jsonlines
 
 METRICS = (("Answers", "Count"), ("AnswerErrors", "Count"), ("AnswerSeconds", "Seconds"),
            ("AnswerCostUsd", "None"))
@@ -78,6 +79,6 @@ def answering(**fields: Any) -> Iterator[dict[str, Any]]:
         try:
             rec = line(seconds=time.perf_counter() - t0, error=error, **seen)
             if rec is not None:
-                print(json.dumps(rec, default=str), flush=True)
+                jsonlines.emit(rec)
         except Exception:  # noqa: BLE001, S110 - a metric line is never worth an answer
             pass

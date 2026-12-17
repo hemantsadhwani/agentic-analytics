@@ -41,6 +41,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting import jsonlines
+
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "docs" / "examples" / "aw_monthly_2013-11.html"   # published as /report.html
 MAX_QUESTION = 300
@@ -291,8 +293,7 @@ def public(a: Any) -> dict[str, Any]:
 
 
 def log(rec: dict[str, Any]) -> None:
-    print(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"), **rec},
-                     default=str), flush=True)
+    jsonlines.emit({"at": datetime.now(UTC).isoformat(timespec="seconds"), **rec})
 
 
 # --- Lambda -------------------------------------------------------------------------------
