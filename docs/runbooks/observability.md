@@ -16,9 +16,14 @@ export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 | Alarms | Six per environment, all to the SNS topic `aref-<env>-alarms` | about $0.10 a month per metric an alarm reads |
 | Table recovery | Point-in-time recovery on the four DynamoDB tables | billed by table size: cents |
 | Dependency scan | `.github/workflows/scan.yml` | nothing |
+| Trace under each answer | The answer's last block (`trace`), built from the request's own spans (`trace_view.py`) | nothing |
+| Operations page | `/ops` on the site; `GET /api/ops` and `GET /api/ops/trace/{key}` read two small items per answer in `aref-<env>-state` (kinds `ops` and `ops_trace`, kept 7 days; `ops.py`) | DynamoDB writes: cents |
+| Dashboard | `aref-<env>-overview` in CloudWatch (`infra/modules/app/dashboard.tf`): the operator's view next to the alarms | free for the first three in the account |
 
 Nothing here is a server, a container or a database of ours. No function has a new permission:
-spans and metrics are log lines, and every function could already write its own log.
+spans and metrics are log lines, every function could already write its own log, and the
+Operations page reads the state table the service already uses. The page shows numbers and step
+names only: never a question, an answer, a user id or an error's message.
 
 The functions that make spans and metrics: `aref-<env>-service`, `-agui`, `-chat`, `-report`,
 `-demand` and `-demand-worker`. The pipeline and MCP functions make none.
