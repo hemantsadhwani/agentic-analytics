@@ -94,7 +94,15 @@ agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (e
                        namespace AR_METRICS_NAMESPACE, dimension Environment = AR_ENV). Terraform:
                        infra/modules/app/observability.tf (var trace_export, default "log"; var metrics_namespace).
                        tests: test_tracing.py, test_investigate_tracing.py, test_demand_tracing.py, test_metrics.py
-                       (real SDK, in-memory exporter)
+                       (real SDK, in-memory exporter). ON DEV since 17 Dec 2026 (release-da44903, log route); prod
+                       after its promote. trace_export.Collector keeps this process's recent spans; trace_view.py
+                       turns one trace into the answer's last block (`trace`, an allow-list: names, times, tokens,
+                       cost, error TYPE; never text, user ids or error messages); ops.py writes a row + its trace
+                       per answer to the state table (kinds ops / ops_trace, 7 days) for the public page /ops
+                       (GET /api/ops, /api/ops/trace/{key}; summary cached 60 s; no CloudWatch query, no new
+                       permission). jsonlines.py = the ONE writer of JSON log lines (one write under one lock:
+                       print() let parallel agents glue two lines into one event). dashboard.tf = CloudWatch
+                       dashboard <env>-overview (deploy role may manage aref-dev-*/aref-prod-* dashboards)
 ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
                        or metrics.yaml, run `make ontology`; `make ontology-check` and CI job `ontology` fail on drift
@@ -214,7 +222,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
 * The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`
-  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing` (`tests/test_demand_boundary.py`). They
+  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` (`tests/test_demand_boundary.py`). They
   agree through `contracts.py` alone; a change there is a new contract version.
 * The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
   `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.

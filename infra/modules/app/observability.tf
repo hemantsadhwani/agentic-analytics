@@ -156,3 +156,13 @@ resource "aws_cloudwatch_metric_alarm" "budget_near_cap" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alarms.arn]
 }
+
+# The public Operations page (/ops on the site; agentic_reporting/ops.py): two read-only routes on
+# the agent service. Every /api route is declared on API Gateway (no catch-all); the stage's
+# throttling covers them, and the service caches the summary for 60 s.
+resource "aws_apigatewayv2_route" "ops" {
+  for_each  = local.service_on ? toset(["GET /api/ops", "GET /api/ops/trace/{key}"]) : toset([])
+  api_id    = aws_apigatewayv2_api.api.id
+  route_key = each.value
+  target    = "integrations/${aws_apigatewayv2_integration.chat.id}"
+}

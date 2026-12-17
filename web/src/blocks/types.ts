@@ -163,6 +163,26 @@ export type Status2 = "ok" | "nothing" | "failed" | "unchecked";
 export type TaskId = string;
 export type Title6 = string;
 export type Type15 = "finding";
+export type CostUsd2 = number;
+export type ModelCalls1 = number;
+export type CostUsd3 = number | null;
+export type Depth = number;
+export type Detail1 = string | null;
+export type Error = string | null;
+export type Kind1 = "agent" | "tool" | "model" | "guardrail" | "step";
+export type Model1 = string | null;
+export type Ms2 = number;
+export type Name1 = string;
+export type StartMs = number;
+export type TokensIn = number | null;
+export type TokensOut = number | null;
+export type Spans = TraceSpan[];
+export type TokensIn1 = number;
+export type TokensOut1 = number;
+export type TotalMs = number;
+export type TraceId = string;
+export type Truncated1 = number;
+export type Type16 = "trace";
 export type Blocks = (
   | Summary
   | Kpis
@@ -180,6 +200,7 @@ export type Blocks = (
   | DataNotes
   | Plan
   | Finding
+  | Trace
 )[];
 export type Question2 = string;
 export type Status3 = string;
@@ -543,4 +564,42 @@ export interface Finding {
 export interface ReviewTarget {
   periods: Periods;
   series_id: SeriesId;
+}
+/**
+ * The answer's own trace as a tree, built by code from the spans of this request (no
+ * query to AWS). Drawn under the answer; a page that does not know it skips it.
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "Trace".
+ */
+export interface Trace {
+  cost_usd?: CostUsd2;
+  model_calls?: ModelCalls1;
+  spans?: Spans;
+  tokens_in?: TokensIn1;
+  tokens_out?: TokensOut1;
+  total_ms: TotalMs;
+  trace_id: TraceId;
+  truncated?: Truncated1;
+  type: Type16;
+}
+/**
+ * One step of the answer's trace (ADR-0037), numbers and names only: never a question's
+ * text, an answer, a user id or an error's message (its type only).
+ *
+ * This interface was referenced by `AnswerState`'s JSON-Schema
+ * via the `definition` "TraceSpan".
+ */
+export interface TraceSpan {
+  cost_usd?: CostUsd3;
+  depth: Depth;
+  detail?: Detail1;
+  error?: Error;
+  kind: Kind1;
+  model?: Model1;
+  ms: Ms2;
+  name: Name1;
+  start_ms: StartMs;
+  tokens_in?: TokensIn;
+  tokens_out?: TokensOut;
 }

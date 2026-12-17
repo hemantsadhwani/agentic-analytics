@@ -16,7 +16,7 @@ its provenance (the run that made it). The cost per answer is printed from the r
 
 ``--site`` (ADR-0031, the React console; needs ``web/csp.json`` from the same commit):
   * the page: ``/`` serves the app (its root element and a hashed script), a screen path
-    (``/chat``, ``/investigate``, ``/reports/<id>``) and ``/?q=`` serve the same index.html (the
+    (``/chat``, ``/investigate``, ``/ops``, ``/reports/<id>``) and ``/?q=`` serve the same index.html (the
     path function),
     ``/privacy.html``, ``/config.json`` and ``/report-frame.html`` still answer, a hashed asset is
     cached for a year;
@@ -170,7 +170,7 @@ def page_problems(base: str, csp: dict) -> list[str]:
     if 'id="root"' not in text or not re.search(r'<script[^>]+src="/assets/[^"]+\.js"', text):
         out.append("/: not the React app (no root element or no /assets/ script)")
     out += csp_problems(h.get("content-security-policy"), csp["app"], "/")
-    for path in ["/chat", "/investigate", "/reports/smoke-none",
+    for path in ["/chat", "/investigate", "/ops", "/reports/smoke-none",
                  "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
         c, hh, b = fetch(base + path)
         if c != 200 or b != root:
@@ -197,6 +197,13 @@ def page_problems(base: str, csp: dict) -> list[str]:
     c, hh, _ = fetch(base + "/api/health")
     if "script-src" in hh.get("content-security-policy", ""):
         out.append("/api/health: carries the page's CSP; the API's headers must stay as they were")
+    c, hh, b = fetch(base + "/api/ops")          # the public Operations page's data (ops.py)
+    try:
+        ok = c == 200 and "available" in json.loads(b)
+    except ValueError:
+        ok = False
+    if not ok:
+        out.append(f"/api/ops: HTTP {c}, not the Operations summary")
     return out
 
 

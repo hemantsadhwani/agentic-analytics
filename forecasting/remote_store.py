@@ -29,12 +29,13 @@ The GET's ETag belongs to the bytes we actually saved.
 
 from __future__ import annotations
 
-import json
 import os
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from agentic_reporting import jsonlines
 
 MISSING = {"404", "NoSuchKey", "NotFound"}
 CHUNK = 1 << 20
@@ -46,7 +47,7 @@ def error_code(exc: Exception) -> str:
 
 
 def log(rec: dict[str, Any]) -> None:
-    print(json.dumps({"event": "forecast_store", **rec}, default=str), flush=True)
+    jsonlines.emit({"event": "forecast_store", **rec})
 
 
 class StoreCache:

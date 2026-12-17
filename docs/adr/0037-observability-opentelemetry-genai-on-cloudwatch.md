@@ -1,6 +1,6 @@
 # 37. One trace per question and per review: OpenTelemetry with the GenAI names, kept in CloudWatch
 
-**Status:** decided 16 Dec 2026 (replaces ADR-0009, Langfuse). Built the same day; every claim below is tested offline against the real OpenTelemetry SDK. The trace address was tried from a laptop on 16 Dec 2026 (section "What was tried"). Not deployed yet: the section "Not proved yet" lists what the first dev release must show.
+**Status:** decided 16 Dec 2026 (replaces ADR-0009, Langfuse). Built the same day; every claim below is tested offline against the real OpenTelemetry SDK. The trace address was tried from a laptop on 16 Dec 2026 (section "What was tried"). On dev since 17 Dec 2026 (section "On dev"); prod after its promote. The section "Not proved yet" lists what is still open.
 
 **In one line:** Every question and every forecast review is one trace: the plan, each agent, each tool, each check and each model call with its tokens and cost. The names are OpenTelemetry's standard GenAI names, both agents join one trace through the standard `traceparent` header, and the data stays in our own AWS account.
 
@@ -92,12 +92,26 @@ Yes. No server, no container, no database of ours. Spans and metrics ride on log
 - With two headers naming a log group of ours, the spans were stored there. CloudWatch marked them itself as agent, model call and tool: it understands the GenAI names.
 - Those stored spans did not appear as an X-Ray trace. The timeline picture needs Transaction Search, which is one setting for the whole account in the region.
 
+## On dev (17 Dec 2026)
+`release-da44903` went to dev on 17 Dec 2026, on the `log` route. Its first deploy run failed in the live graph tests: one Neptune query of 136 came back "Access Denied" while the other 135 passed with the same role, and the deploy policy puts no condition on graph queries. The re-run of the same commit was green.
+
+- **The first trace on AWS:** "Sales by month, 2013" gave 10 spans from the streaming function, 2 model calls and $0.000276. It showed the same repair as the laptop: the first SQL failed on a wrong column and the second passed.
+- **An investigation:** "Why did total units fall in June 2013?" gave 97 spans with every agent visible (planner, sales, forecast over MCP, documents, relationships, writer). Its 6 model calls cost $0.006175, the same as the run's own record.
+- **Metrics:** one answer gave `Answers` 1, `AnswerSeconds` 5.111 and `AnswerCostUsd` 0.000276. Each answer's line names its trace id, so a slow or costly answer leads straight to its trace.
+- **Alarms and recovery:** all six alarms exist and are OK. Point-in-time recovery is on for the four tables.
+- **What the dev check found:** for "Why did reseller sales jump in Q1 2013?" the trace held 11 model calls, while the run recorded 12.
+  - The cause: `print` writes the text and the newline as two writes. When two agent threads ended a step at the same moment, CloudWatch got one event holding two JSON lines, and the reader dropped both. Three events in that one run held two lines each.
+  - It was older than tracing: prod's streaming log had 18 such events since 16 Dec, all of them investigation log lines.
+  - The fix: one writer for every JSON log line, one write under one lock (`agentic_reporting/jsonlines.py`, `release-faacaa9`).
+  - On dev afterwards the same question gave 177 log events, none merged, and 12 of 12 model calls in the trace ($0.009687 against the run's $0.009688).
+- **Cold start:** too few cold starts so far to state a number (2 to 3 per function since the release). The first start after a new image is slow with or without tracing: 5.9 s for the streaming function against a maximum of 8.7 s the week before. Its median start was 1.1 s after the release and 1.7 s before.
+- **Decisions (Hemant, 17 Dec 2026):** the timeline picture waits: no account-wide Transaction Search, traces stay on the `log` route. The deploy role may manage dashboards `aref-dev-*` and `aref-prod-*`, applied from `infra/bootstrap` the same day.
+- **The site shows it (`release-a02e112`):** every answer ends with its own trace as a waterfall, and a public Operations page (`/ops`) shows the last 24 hours. Both are built from our own spans and state table: numbers and step names only, no query to CloudWatch, no new permission. A CloudWatch dashboard `<env>-overview` is the operator's view next to the alarms.
+
 ## Not proved yet
-- Nothing here has run on dev or prod. The first dev release runs the `log` route.
-- Both agents' spans arriving as one trace **on Lambda** (in one process it is tested).
-- How much the SDK adds to a cold start. It is loaded only when tracing is on.
-- The `otlp` route from a function: the functions' roles may not call the trace address today. That permission, a dashboard and the two service-level objectives need a change to the deploy role's policy, which only the owner makes.
-- The service-level targets. They will be set from a week of measured numbers, not chosen.
+- Both agents' spans as one trace **on Lambda**: proved in one process by `tests/test_demand_tracing.py` and `tests/test_demand_interop.py`. It needs a review asked and signed by two people on dev, which was not done on 17 Dec.
+- The `otlp` route from a function: the functions' roles may not call the trace address. It is useful only with Transaction Search, which was not switched on.
+- The service-level targets. They will be set from a week of measured numbers, not chosen. Terraform's AWS provider has no Application Signals SLO resource, so the two promises become burn-rate alarms on our own metrics.
 
 ## What would change it
 - A team doing daily prompt work would add Langfuse or LangSmith as a second destination for the same spans.

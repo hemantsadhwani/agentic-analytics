@@ -18,6 +18,7 @@ import { SourcesBlock } from "./components/SourcesBlock";
 import { SummaryBlock } from "./components/SummaryBlock";
 import { TableBlock } from "./components/TableBlock";
 import { TileBlock } from "./components/TileBlock";
+import { TraceBlock } from "./components/TraceBlock";
 import { UnderstoodBox } from "./components/UnderstoodBox";
 import { UnknownBlock } from "./components/UnknownBlock";
 import { WorkingBlock } from "./components/WorkingBlock";
@@ -126,6 +127,8 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
       return <PlanBlock block={block} />;
     case "finding":
       return <FindingBlock block={block} />;
+    case "trace":
+      return <TraceBlock block={block} />;
     default:
       return <UnknownBlock type={String((block as { type?: unknown }).type ?? "unknown")} />;
   }

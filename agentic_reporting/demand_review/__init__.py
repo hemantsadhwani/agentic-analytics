@@ -34,7 +34,6 @@ the token cache and the card check each hold a lock, and httpx's ``Client`` is t
 
 from __future__ import annotations
 
-import json
 import math
 import os
 import threading
@@ -44,6 +43,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from agentic_reporting import jsonlines
 from agentic_reporting.demand_review.errors import (
     AgentNotFound,
     AgentRefused,
@@ -98,8 +98,8 @@ def log(event: str, **fields: Any) -> None:
     its own lines, so one log query on ``trace_id`` joins both agents. Callers pass ids, states
     and codes only: never a token, a user id, the
     agent's note or its status text."""
-    print(json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"),
-                      "event": f"demand_review_{event}", **fields}, default=str), flush=True)
+    jsonlines.emit({"at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "event": f"demand_review_{event}", **fields})
 
 
 class Reviews:

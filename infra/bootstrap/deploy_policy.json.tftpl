@@ -187,6 +187,21 @@
       "Resource": "*"
     },
     {
+      "Sid": "AppDashboards",
+      "Effect": "Allow",
+      "Action": ["cloudwatch:PutDashboard", "cloudwatch:GetDashboard", "cloudwatch:DeleteDashboards"],
+      "Resource": [
+        "arn:aws:cloudwatch::${account_id}:dashboard/aref-dev-*",
+        "arn:aws:cloudwatch::${account_id}:dashboard/aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "ReadDashboardList",
+      "Effect": "Allow",
+      "Action": "cloudwatch:ListDashboards",
+      "Resource": "*"
+    },
+    {
       "Sid": "TaggedHttpApisOnly",
       "Effect": "Allow",
       "Action": ["apigateway:GET", "apigateway:POST", "apigateway:PUT", "apigateway:PATCH", "apigateway:DELETE"],

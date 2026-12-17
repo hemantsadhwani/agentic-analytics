@@ -34,6 +34,8 @@ from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import StatusCode
 
+from agentic_reporting import jsonlines
+
 MAX_HELD = 2000                   # spans kept between two flushes; the oldest are dropped first
 BATCH = 500                       # spans per request
 TIMEOUT = 3.0                     # seconds for one request
@@ -72,9 +74,9 @@ class LineExporter(SpanExporter):
         self.stream = stream
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
-        out = self.stream or sys.stdout
+        out = self.stream or sys.stdout     # looked up per call: tests swap stdout
         for s in spans:
-            print(json.dumps(line(s), default=str), file=out, flush=True)
+            jsonlines.emit(line(s), out)
         return SpanExportResult.SUCCESS
 
     def shutdown(self) -> None:
@@ -234,6 +236,46 @@ class Held(SpanProcessor):
             self.force_flush(int(TIMEOUT * 1000))
         except Exception:   # noqa: BLE001, S110 - shutting down: nothing left to tell
             pass
+
+
+class Collector(SpanProcessor):
+    """Keeps the finished spans of the last few traces of THIS process, as ``line`` dicts, so the
+    answer can carry its own trace (``trace_view.py``) without a query to AWS. Bounded: at most
+    ``MAX_TRACES`` traces (the oldest goes first) and ``MAX_SPANS`` spans each. Thread-safe:
+    an investigation's agents end spans on several threads at once."""
+
+    MAX_TRACES = 32
+    MAX_SPANS = 600
+
+    def __init__(self) -> None:
+        from collections import OrderedDict
+        self._traces: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def on_start(self, span: Any, parent_context: Any = None) -> None:
+        return None
+
+    def on_end(self, span: ReadableSpan) -> None:
+        rec = line(span)
+        with self._lock:
+            spans = self._traces.get(rec["trace_id"])
+            if spans is None:
+                spans = self._traces[rec["trace_id"]] = []
+                while len(self._traces) > self.MAX_TRACES:
+                    self._traces.popitem(last=False)
+            if len(spans) < self.MAX_SPANS:
+                spans.append(rec)
+
+    def take(self, trace_id: str) -> list[dict[str, Any]]:
+        """The spans of one trace, removed from memory (empty when unknown)."""
+        with self._lock:
+            return self._traces.pop(trace_id, [])
+
+    def shutdown(self) -> None:
+        return None
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
 
 
 def processor_for(mode: str) -> SpanProcessor:

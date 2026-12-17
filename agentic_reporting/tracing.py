@@ -80,6 +80,7 @@ _lock = threading.Lock()
 _provider: Any = None             # an opentelemetry.sdk TracerProvider, or None (off)
 _processor: Any = None            # its one span processor (flush() calls it directly)
 _tracer: Any = None
+_collector: Any = None            # trace_export.Collector: recent traces' spans, for the page
 _resolved = False
 _warned = False
 _ROOT: ContextVar[Any] = ContextVar("agentic_reporting_trace_root", default=None)
@@ -130,7 +131,7 @@ def service_name() -> str:
 
 def _install(processor: Any) -> None:
     """Build our own tracer provider around ``processor`` (never the global one)."""
-    global _provider, _processor, _tracer
+    global _provider, _processor, _tracer, _collector
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     attrs = {"service.name": service_name()}
@@ -140,6 +141,9 @@ def _install(processor: Any) -> None:
         attrs["service.version"] = release
     _provider = TracerProvider(resource=Resource.create(attrs))
     _provider.add_span_processor(processor)
+    from agentic_reporting.trace_export import Collector
+    _collector = Collector()            # the answer's own trace, for the page (trace_view.py)
+    _provider.add_span_processor(_collector)
     _processor = processor
     _tracer = _provider.get_tracer("agentic_reporting")
 
@@ -186,14 +190,26 @@ def set_tracer(tracer: Any) -> None:
 
 def reset() -> None:
     """Forget the resolved tracer, so the next call reads the environment again."""
-    global _resolved, _provider, _processor, _tracer, _warned
+    global _resolved, _provider, _processor, _tracer, _warned, _collector
     with _lock:
-        _provider = _processor = _tracer = None
+        _provider = _processor = _tracer = _collector = None
         _resolved = _warned = False
 
 
 def enabled() -> bool:
     return get_tracer() is not None
+
+
+def take(trace_id: str | None) -> list[dict[str, Any]]:
+    """The finished spans of one trace of this process, as span lines, removed from memory.
+    Empty when tracing is off or the trace is unknown. Never raises."""
+    if not trace_id or _collector is None:
+        return []
+    try:
+        return _collector.take(trace_id)
+    except Exception as e:   # noqa: BLE001 - tracing must never break the traced code
+        _warn(e)
+        return []
 
 
 def flush(seconds: float = FLUSH_SECONDS) -> None:
@@ -493,7 +509,27 @@ class TracedProvider:
         return self.inner.model
 
     def __getattr__(self, item: str) -> Any:   # anything else the caller reads
+        if item == "pick_tool":                  # a model call too: traced like complete()
+            native = self.inner.pick_tool        # AttributeError when it has none
+            return lambda **kw: self._pick_tool(native, **kw)
         return getattr(self.inner, item)
+
+    def _pick_tool(self, native: Any, **kw: Any) -> Any:
+        """The provider's own tool calling (``providers.base.pick_tool``, native path): one
+        model call, so one span with its model, tokens and cost, like ``complete``."""
+        with observation(
+                "llm.ToolPick", as_type="generation", model=self.model, provider=self.name,
+                input={"system": kw.get("system"), "messages": kw.get("messages")},
+                model_parameters={"max_tokens": kw.get("max_tokens")},
+                metadata={"schema": "ToolPick"}) as gen:
+            got = native(**kw)
+            if gen is not NULL:
+                gen.update(output={"tool": got.tool, "arguments": got.arguments},
+                           model=got.model, provider=got.provider,
+                           usage_details={"input": got.input_tokens, "output": got.output_tokens},
+                           cost_details={"total": float(got.cost_usd)},
+                           metadata={"structured_mode": got.path})
+            return got
 
     def complete(self, **kw: Any) -> Any:
         schema = kw.get("schema")

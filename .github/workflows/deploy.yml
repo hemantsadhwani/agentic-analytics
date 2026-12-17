@@ -401,13 +401,36 @@ jobs:
       # The graph is loaded from the warehouse inside the zip (the data the chat answers from),
       # then checked node by node and edge by edge, then the graph tests run against it live:
       # golden Cypher = SQL, a write refused for a read-only caller, mutations caught.
-      - name: Load the knowledge graph into Neptune and prove it (parity, live graph tests)
+      # The load and its parity check run on every deploy (about a minute). The live graph tests
+      # (about 8 minutes) run only when a graph input changed since the commit before this push,
+      # or on a manual run: with the same inputs the parity check already proves the same graph,
+      # and CI's graphdb job tests the same code against Neo4j on every change.
+      - name: Did a graph input change? (the live graph tests run only then)
+        id: graphin
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          RUN=true
+          if [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+             && git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null; then
+            if ! git diff --name-only "$BEFORE" HEAD | grep -qE '^(agentic_reporting/(graphdb|graph_chat|text_to_cypher|ontology|schema_graph|doc_index|documents|embeddings)\.py|specs/|samples/|ontology/|tests/test_graph(db|_chat)\.py|infra/neptune_graph\.py|pyproject\.toml)'; then
+              RUN=false
+            fi
+          fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "Live graph tests: $RUN (graph inputs changed since the previous push, or a manual run)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Load the knowledge graph into Neptune and prove it (parity; live graph tests when its inputs changed)
         env:
           NEPTUNE_GRAPH_ID: ${{ steps.kg.outputs.id }}
+          LIVE_TESTS: ${{ steps.graphin.outputs.run }}
         run: |
           unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
           python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
-          pytest -q tests/test_graphdb.py tests/test_graph_chat.py
+          if [ "$LIVE_TESTS" = "true" ]; then
+            pytest -q tests/test_graphdb.py tests/test_graph_chat.py
+          fi
 
       # With a service image, the smoke test also proves FastAPI answered (ADR-0029), and the
       # streaming function exists, so --site also proves the page, its headers, every old address
