@@ -12,7 +12,10 @@ the join path, and the governed metric definitions. It must answer with ``SQLAns
 1. the SQL passes ``spec.validate_sql``: one ``SELECT``/``WITH``, no ``;``, no comments,
    no write or DDL keyword (the same guard as a report spec);
 2. every name in ``uses_metrics`` is a metric the link returned;
-3. the SQL applies what was resolved in code before the model was called: every value filter
+3. every join in the SQL is a join on the link's join path (``sql_guard.join_problems``): a
+   wrong pair of key columns between two linked tables reads allowed tables, keeps every
+   filter and still returns wrong numbers;
+4. the SQL applies what was resolved in code before the model was called: every value filter
    (``'Mountain-200 Black, 38'``) and both dates of the time range appear in it as literals.
    A miss gets one repair round-trip that names what is missing, then it is refused. This
    catches the silent failure where the model drops a filter and answers a bigger question.
@@ -39,6 +42,7 @@ from agentic_reporting.data import QueryResult, run_query
 from agentic_reporting.providers.base import Provider
 from agentic_reporting.schema_graph import LinkResult
 from agentic_reporting.spec import UnsafeSQL, validate_sql
+from agentic_reporting.sql_guard import join_problems
 from agentic_reporting.timeframe import GRAIN_SQL
 
 SQL_MAX_TOKENS = 700
@@ -152,6 +156,8 @@ def missing_requirements(sql: str, link_result: LinkResult) -> list[str]:
     if tg and not grain_grouped(sql, tg):
         missing.append(f"group by {tg['unit']}: {tg['expression']} AS {tg['alias']} in SELECT "
                        "and in GROUP BY")
+    # every join must be one the schema graph has (sql_guard; ADR-0034, defect a)
+    missing += [f"the join path: {p}" for p in join_problems(sql, link_result)]
     return missing
 
 
