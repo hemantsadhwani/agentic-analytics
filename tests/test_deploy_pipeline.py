@@ -380,7 +380,13 @@ def test_policy_allows_only_this_product(policy: dict[str, Any]) -> None:
             graph_queries = (res == f"arn:aws:neptune-graph:ap-south-1:{ACCOUNT}:graph/*"
                              and st["Sid"] in ("AppGraphQueries", "AppGraphsQueryNoTagKey")
                              and "Condition" not in st and set(actions) <= GRAPH_QUERY_ACTIONS)
-            ok = (named or tag_guarded(st) or graph_queries or all(is_read(a) for a in actions)
+            # Models in the other Asia Pacific regions (ADR-0038): invoke only, and only when the
+            # call came through one of this account's apac. inference profiles in this region.
+            apac_route = (st["Sid"] == "ModelsAcrossAsiaPacific"
+                          and all(a.startswith("bedrock:Invoke") for a in actions)
+                          and st.get("Condition", {}).get("StringLike", {}).get("bedrock:InferenceProfileArn")
+                          == f"arn:aws:bedrock:ap-south-1:{ACCOUNT}:inference-profile/apac.*")
+            ok = (named or tag_guarded(st) or graph_queries or apac_route or all(is_read(a) for a in actions)
                   or set(actions) <= NO_RESOURCE_WRITES | UNSCOPED_WRITES
                   or (st["Sid"] in ("Models", "MlflowApps") and "Condition" not in st and all(
                       a.startswith(("bedrock:Invoke", "sagemaker:CallMlflowAppApi")) for a in actions)))

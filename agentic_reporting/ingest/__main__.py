@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 
+from agentic_reporting import jsonlines
 from agentic_reporting.embeddings import get_embedder
 from agentic_reporting.ingest import steps
 from agentic_reporting.ingest.describe import BedrockVision, FakeVision
@@ -55,8 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     for path in args.files:
         out = steps.run(s, f"{prefix}{args.folder}/{path.name}", path.read_bytes(), force=args.force)
         bad += out["status"] not in ("indexed", "unchanged")
-        print(json.dumps({k: out.get(k) for k in ("doc_id", "status", "cause", "parse", "describe",
-                                                  "chunk", "check", "cost_usd")}, default=str))
+        jsonlines.emit({k: out.get(k) for k in ("doc_id", "status", "cause", "parse", "describe",
+                                                "chunk", "check", "cost_usd")})
     return 1 if bad else 0
 
 

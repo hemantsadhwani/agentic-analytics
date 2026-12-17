@@ -51,6 +51,32 @@
       ]
     },
     {
+      "Sid": "StartAppRuns",
+      "Effect": "Allow",
+      "Action": "states:StartExecution",
+      "Resource": [
+        "arn:aws:states:${region}:${account_id}:stateMachine:aref-dev-*",
+        "arn:aws:states:${region}:${account_id}:stateMachine:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "ModelsAcrossAsiaPacific",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:ap-northeast-1::foundation-model/*",
+        "arn:aws:bedrock:ap-northeast-2::foundation-model/*",
+        "arn:aws:bedrock:ap-northeast-3::foundation-model/*",
+        "arn:aws:bedrock:ap-southeast-1::foundation-model/*",
+        "arn:aws:bedrock:ap-southeast-2::foundation-model/*"
+      ],
+      "Condition": {
+        "StringLike": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:${region}:${account_id}:inference-profile/apac.*"
+        }
+      }
+    },
+    {
       "Sid": "InvokeAppFunctions",
       "Effect": "Allow",
       "Action": ["lambda:InvokeFunction", "lambda:InvokeFunctionUrl"],

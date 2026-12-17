@@ -25,12 +25,13 @@ its own index (``DocIndex.adopt``). Nothing is embedded at question time beyond 
 
 from __future__ import annotations
 
-import json
 import os
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from agentic_reporting import jsonlines
 
 # Our own copies of two names from ``agentic_reporting.ingest`` (a test proves they are equal):
 # the chat must not import the pipeline's package, which needs libraries the chat's zip lacks.
@@ -69,8 +70,8 @@ class IndexCache:
 
     def _say(self, state: str) -> None:
         if state != self.state:
-            print(json.dumps({"event": "document_index", "status": state,
-                              "source": f"s3://{self.bucket}/{self.key}"}), flush=True)
+            jsonlines.emit({"event": "document_index", "status": state,
+                            "source": f"s3://{self.bucket}/{self.key}"})
         self.state = state
 
     def current(self) -> tuple[Path, str] | None:
@@ -148,8 +149,7 @@ class RemoteDocs:
         except Exception as exc:  # noqa: BLE001  a bad index file must not take the chat down
             self.error = f"{type(exc).__name__}: {exc}"[:200]
             self.adopted = etag               # do not try this same file again on every question
-            print(json.dumps({"event": "document_index", "status": "adopt failed",
-                              "error": self.error}), flush=True)
+            jsonlines.emit({"event": "document_index", "status": "adopt failed", "error": self.error})
         return docs
 
     def status(self) -> dict[str, Any]:

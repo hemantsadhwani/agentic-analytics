@@ -31,6 +31,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting import jsonlines
+
 CHECK_IMPORTS = ("agentic_reporting.ingest.steps", "agentic_reporting.ingest.parsers.own",
                  "agentic_reporting.ingest.parsers.textract", "agentic_reporting.ingest.parsers.bda",
                  "agentic_reporting.ingest.describe", "agentic_reporting.ingest.indexer",
@@ -43,7 +45,7 @@ _SETTINGS: Any = None
 
 
 def log(rec: dict[str, Any]) -> None:
-    print(json.dumps({"event": "ingest", **rec}, default=str), flush=True)
+    jsonlines.emit({"event": "ingest", **rec})
 
 
 def check_imports() -> dict[str, Any]:

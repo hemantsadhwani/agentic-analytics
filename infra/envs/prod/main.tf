@@ -67,6 +67,8 @@ module "app" {
   investigate_enabled = var.investigate_enabled
   # ADR-0036: the demand-planning agent over A2A; false = the kill switch (env only, no resource)
   demand_enabled = var.demand_enabled
+  # ADR-0038: document ingestion (uploads bucket, Step Functions, EventBridge); false = nothing in ingest.tf exists
+  ingest_enabled = var.ingest_enabled
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

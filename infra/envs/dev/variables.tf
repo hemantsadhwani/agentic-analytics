@@ -44,3 +44,9 @@ variable "demand_enabled" {
   type        = bool
   default     = true
 }
+
+variable "ingest_enabled" {
+  description = "Document ingestion (ADR-0038) in this environment. false: no uploads bucket, function, state machine or rules; the chat keeps its built-in documents."
+  type        = bool
+  default     = true
+}

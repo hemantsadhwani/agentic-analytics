@@ -107,7 +107,8 @@
       ],
       "Condition": {
         "StringEquals": {
-          "iam:PassedToService": ["lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com"]
+          "iam:PassedToService": ["lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com",
+                                  "states.amazonaws.com", "events.amazonaws.com"]
         }
       }
     },
@@ -200,6 +201,32 @@
       "Effect": "Allow",
       "Action": "cloudwatch:ListDashboards",
       "Resource": "*"
+    },
+    {
+      "Sid": "AppRuns",
+      "Effect": "Allow",
+      "Action": [
+        "states:CreateStateMachine", "states:UpdateStateMachine", "states:DeleteStateMachine",
+        "states:DescribeStateMachine", "states:TagResource", "states:UntagResource",
+        "states:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:states:${region}:${account_id}:stateMachine:aref-dev-*",
+        "arn:aws:states:${region}:${account_id}:stateMachine:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppEventRules",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule", "events:DescribeRule", "events:DeleteRule",
+        "events:PutTargets", "events:RemoveTargets", "events:ListTargetsByRule",
+        "events:TagResource", "events:UntagResource", "events:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:events:${region}:${account_id}:rule/aref-dev-*",
+        "arn:aws:events:${region}:${account_id}:rule/aref-prod-*"
+      ]
     },
     {
       "Sid": "TaggedHttpApisOnly",
