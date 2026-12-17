@@ -331,7 +331,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Monthly review: wrong rankings the number checker cannot catch | 6 when the model ranked; 0 on the final spec, where SQL labels the ranks | `eval/results/aw_monthly_review_2026-11-16.json` |
 | Graph questions on Amazon Neptune, Gemma 3 12B with a DeepSeek V3.2 fallback (7 Dec 2026) | 24 of 24 right (16/16 dev, 8/8 held out); every write refused; $0.0124 for all 24 | `eval/results/cypher_bench_neptune_gemma-3-12b_2026-12-07.json` |
 | Forecast gate on 35 months of sales | ARIMA promoted: error 25.6% against 31.5% for the simple rule | [ADR-0011](docs/adr/0011-backtest-and-promotion-gate.md) |
-| Tests (17 Dec 2026) | 3,085 passed, 81 skipped. The skipped ones need a graph database (Neptune or Neo4j), a Postgres or Redis server, or a real DynamoDB table. The graph tests: 138 passed on Neptune and on Neo4j | `pytest -q` |
+| Tests (17 Dec 2026) | 3,200 passed, 81 skipped. The skipped ones need a graph database (Neptune or Neo4j), a Postgres or Redis server, or a real DynamoDB table. The graph tests: 138 passed on Neptune and on Neo4j | `pytest -q` |
 
 </details>
 
