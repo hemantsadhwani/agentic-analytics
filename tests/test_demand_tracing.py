@@ -26,7 +26,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
     InMemorySpanExporter,
 )
 from opentelemetry.trace import SpanKind  # noqa: E402
-from test_demand_interop import ASHA, DB, RAVI, World, ask, decide, read  # noqa: E402
+from test_demand_interop import ASHA, DB, RAVI, SIGNED, World, ask, decide, read  # noqa: E402
 
 from agentic_reporting import tracing  # noqa: E402
 from demand_agent import lambda_front, worker  # noqa: E402
@@ -73,7 +73,7 @@ def hexid(span: Any) -> str:
 
 def test_one_review_is_one_trace_across_three_functions(spans, capsys) -> None:
     w = Traced()
-    opened = ask(w, w.person(ASHA, "demand-planner"))
+    opened = ask(w, w.person(ASHA, "demand-planner"), *SIGNED)   # a review that waits to be signed
     rid, trace = opened["id"], opened["trace_id"]
     (event,) = w.events
     assert event["task_id"] == rid and event["trace_id"] == trace
@@ -109,7 +109,7 @@ def test_one_review_is_one_trace_across_three_functions(spans, capsys) -> None:
     backtests = [s for s in mine if s.name == "execute_tool backtest"]
     assert len(backtests) == 8 and len({s.attributes["aref.model"] for s in backtests}) == 8
     (verdict,) = [s for s in mine if s.name == "verdict"]
-    assert verdict.attributes["aref.by"] == "code" and verdict.attributes["aref.verdict"] == "watch"
+    assert verdict.attributes["aref.by"] == "code" and verdict.attributes["aref.verdict"] == "re_evaluate"
     assert by_id[verdict.parent.span_id] is work
 
     # the trace id of the spans is the trace id of both agents' log lines
@@ -133,9 +133,9 @@ def test_one_review_is_one_trace_across_three_functions(spans, capsys) -> None:
 def test_a_read_makes_no_span_and_carries_no_trace_header(spans) -> None:
     w = Traced()
     opened = ask(w, w.person(ASHA, "demand-planner"))
-    w.run_worker()
+    assert w.run_worker() == ["TASK_STATE_COMPLETED"]
     before = len(spans())
-    assert read(w, opened["id"])["state"] == "input_required"
+    assert read(w, opened["id"])["state"] == "completed"
     assert len(spans()) == before
 
 
@@ -155,4 +155,4 @@ def test_with_tracing_off_the_review_keeps_a_random_trace_id_and_the_old_event()
     (event,) = w.events
     assert event == {"task_id": opened["id"], "trace_id": opened["trace_id"]}
     assert len(opened["trace_id"]) == 32
-    assert w.run_worker() == ["TASK_STATE_INPUT_REQUIRED"]
+    assert w.run_worker() == ["TASK_STATE_COMPLETED"]

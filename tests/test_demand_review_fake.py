@@ -6,7 +6,10 @@ The wire shapes are copied from a spike of the official SDK server (a2a-sdk 1.4.
 ``data`` parts, ``artifacts`` with ``parts``, camelCase ``metadata``, numbers inside data parts
 as floats (protobuf ``Struct``), a message to a finished task answered 400
 ``FAILED_PRECONDITION``. The door rules are the agent's (ADR-0036): 401 without a client token,
-403 ``{"error": "missing_scope" | "no_user" | "not_a_planner" | "four_eyes"}``.
+403 ``{"error": "missing_scope" | "no_user" | "not_a_planner" | "four_eyes"}``. A new request for
+a series and month follows the agent's rules since 17 Dec 2026: refused as ``duplicate`` while a
+review of it runs, a review that waits for a planner is replaced (CANCELED), a finished one
+stands aside.
 
 Plug it into the client as an ``httpx.MockTransport``. It also plays Cognito's token endpoint.
 Other test modules import ``FakeAgent``, ``agent_for``, ``user_token`` and ``VERDICT`` from here;
@@ -34,6 +37,8 @@ REST = f"{AGENT}/a2a/rest"
 TOKEN_URL = "https://auth.example/oauth2/token"
 CLIENT_ID, SECRET, RESOURCE = "caller-app", "s3cr3t-value", "aref-dev-demand"
 PLANNER = "demand-planner"
+DONE = "The review is complete. It asks for no model review, so no sign-off is needed."
+REPLACED = "Replaced by a newer review of the same series and month."
 STATE = {"submitted": "TASK_STATE_SUBMITTED", "working": "TASK_STATE_WORKING",
          "input_required": "TASK_STATE_INPUT_REQUIRED", "completed": "TASK_STATE_COMPLETED",
          "rejected": "TASK_STATE_REJECTED", "failed": "TASK_STATE_FAILED",
@@ -176,6 +181,10 @@ class FakeAgent:
                                                                      period=meta["period"]))
         if state in ("rejected", "failed"):
             return self._task(tid, state, text=kw.get("text", "Refused."), data=kw.get("data"))
+        if state == "completed" and not kw:
+            return self._task(tid, "completed", text=DONE,
+                              artifact=VERDICT(tid, meta["requestedBy"], series_id=meta["seriesId"],
+                                               period=meta["period"]))
         return self._task(tid, state, **kw)
 
     def refusal(self, code: str, review_id: str | None = None) -> dict[str, Any]:
@@ -272,19 +281,25 @@ class FakeAgent:
         tid = str(uuid.uuid4())
         meta = {"traceId": req.trace_id, "seriesId": req.series_id, "period": req.period,
                 "requestedBy": claims["sub"]}
-        for other in self.tasks.values():
+        waits = []
+        for other in list(self.tasks.values()):
             m = other["metadata"]
-            if ((m["seriesId"], m["period"]) == (req.series_id, req.period)
-                    and other["status"]["state"] not in (STATE["rejected"], STATE["failed"])):
+            if (m["seriesId"], m["period"]) != (req.series_id, req.period):
+                continue
+            if other["status"]["state"] in (STATE["submitted"], STATE["working"]):
                 t = self._task(tid, "rejected", meta=meta,
                                data=self.refusal("duplicate", review_id=other["id"]))
                 return httpx.Response(200, json={"task": t})
+            if other["status"]["state"] == STATE["input_required"]:
+                waits.append(other["id"])
         if req.series_id in self.refuse_now:
             t = self._task(tid, "rejected", meta=meta, data=self.refusal(self.refuse_now[req.series_id]))
         else:
             t = self._task(tid, "submitted", meta=meta)
             t["history"] = [{"messageId": msg["messageId"], "role": "ROLE_USER", "taskId": tid,
                              "parts": [{"data": floats(data), "mediaType": "application/json"}]}]
+            for old in waits:                                     # replaced in the same write
+                self._task(old, "canceled", text=REPLACED)["metadata"]["replacedBy"] = tid
         return httpx.Response(200, json={"task": t})
 
     def _get(self, request: httpx.Request, tid: str) -> httpx.Response:
@@ -359,3 +374,41 @@ def test_a_message_to_a_finished_task_is_a_400_failed_precondition() -> None:
     with pytest.raises(AgentRefused) as e:
         agent.decide(t["id"], PlannerDecision(decision="approve"), user_token("ravi", [PLANNER]))
     assert (e.value.status, e.value.code) == (400, "finished")
+
+
+def test_a_new_request_follows_the_agents_rules_for_the_older_review() -> None:
+    """Running: a duplicate pointing to it. Waiting: replaced (CANCELED). Finished: stands aside."""
+    fake = FakeAgent()
+    agent = agent_for(fake)
+    from agentic_reporting.demand_review.contract import ReviewRequest
+
+    def ask() -> dict[str, Any]:
+        return agent.send(ReviewRequest(series_id="total", period="2013-06", trace_id="t" * 12),
+                          user_token("asha"))
+
+    first = ask()
+    refused = ask()
+    assert refused["status"]["state"] == "TASK_STATE_REJECTED"
+    assert from_wire(refused["status"]["message"]["parts"][0]["data"])["review_id"] == first["id"]
+    fake.advance(first["id"], "input_required")
+    second = ask()
+    assert second["status"]["state"] == "TASK_STATE_SUBMITTED"
+    old = fake.tasks[first["id"]]
+    assert old["status"]["state"] == "TASK_STATE_CANCELED"
+    assert old["status"]["message"]["parts"] == [{"text": REPLACED}]
+    assert old["metadata"]["replacedBy"] == second["id"]
+    fake.advance(second["id"], "completed")
+    done = fake.tasks[second["id"]]
+    assert done["status"]["message"]["parts"] == [{"text": DONE}]
+    assert from_wire(done["artifacts"][0]["parts"][0]["data"])["sign_off"] is None
+    third = ask()
+    assert third["status"]["state"] == "TASK_STATE_SUBMITTED"
+    assert fake.tasks[second["id"]]["status"]["state"] == "TASK_STATE_COMPLETED"
+
+
+def test_the_fake_says_what_the_agent_says() -> None:
+    pytest.importorskip("a2a")
+    pytest.importorskip("pandas")
+    from demand_agent.taskstore import REPLACED as AGENT_REPLACED
+    from demand_agent.worker import DONE as AGENT_DONE
+    assert (DONE, REPLACED) == (AGENT_DONE, AGENT_REPLACED)

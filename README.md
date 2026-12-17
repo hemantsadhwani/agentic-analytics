@@ -109,9 +109,10 @@ The tool calls stay on MCP, where the caller runs a tool and stays in charge. Th
 over A2A, where a peer owns the task, may refuse it, and may wait for its own person.
 
 Measured ([evidence](docs/evidence/a2a_demand_agent.md)): the official A2A test kit passed 133
-checks with 0 failed against this server stack. A set of 232 cases (sign-in, refusals, duplicates,
-sign-off, and 180 series-months from a copy of the production forecast store) gave 232 right
-outcomes on real models. On the live site, one review of June 2013 came back in 43 seconds, and
+checks with 0 failed against this server stack. A set of 235 cases (sign-in, refusals, duplicates,
+sign-off, "Run again", and 180 series-months from a copy of the production forecast store) gave 235
+right outcomes on real models (17 Dec 2026, before deploy): 6 reviews waited for a planner and 8
+were completed by the agent. On the live site, one review of June 2013 came back in 43 seconds, and
 a second person signed it. From a cold start a review took 137 seconds on dev.
 
 Limits, said plainly: both agents run in one AWS account, so the boundary is identity, not

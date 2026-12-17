@@ -5,7 +5,9 @@ both A2A bindings: JSON-RPC at ``/`` and HTTP+JSON at ``/message:send`` and ``/t
 
 * opening a review: stored and handed to the worker BEFORE the answer, in that order;
 * what the door refuses without any data work: a malformed request, a repeated message, a
-  series and month already under review, a full day;
+  series and month whose review is still running, a full day;
+* a month reviewed again: after a finished review a new one opens; a review that waits for a
+  planner is replaced (CANCELED in the same write as the new task);
 * a planner's sign-off: one conditional write, and every refusal leaves the review as it was;
 * cancel, read and list;
 * nothing the SDK logs as an error on any of these paths.
@@ -38,7 +40,8 @@ from demand_agent.devkeys import DevKeys  # noqa: E402
 from demand_agent.door import Signin  # noqa: E402
 from demand_agent.executor import HANDOFF_FAILED  # noqa: E402
 from demand_agent.parts import agent_message, verdict_artifact  # noqa: E402
-from demand_agent.taskstore import STALE_SECONDS, ReviewStore, SqliteTable  # noqa: E402
+from demand_agent.taskstore import REPLACED, STALE_SECONDS, ReviewStore, SqliteTable  # noqa: E402
+from demand_agent.worker import DONE, READY  # noqa: E402
 
 S = TaskState
 AGENT_CLIENT, WEB_CLIENT, RESOURCE = "sales-assistant", "web", "aref-test-demand"
@@ -109,7 +112,23 @@ class World:
         t.artifacts.append(verdict_artifact(ReviewVerdict.model_validate(
             VERDICT(task_id, md["requestedBy"], series_id=md["seriesId"], period=md["period"]))))
         t.status.CopyFrom(TaskStatus(state=S.TASK_STATE_INPUT_REQUIRED))
-        t.status.message.CopyFrom(agent_message(t.id, t.context_id, text="The review is ready."))
+        t.status.message.CopyFrom(agent_message(t.id, t.context_id, text=READY))
+        assert self.store.move(t)
+
+    def verdict_done(self, task_id: str) -> None:
+        """What the worker leaves behind for a "keep" or "watch": the verdict, COMPLETED."""
+        t = self.store.load(task_id)
+        md = json.loads(self.store.table.read(task_id).body)["metadata"]
+        t.artifacts.append(verdict_artifact(ReviewVerdict.model_validate(
+            VERDICT(task_id, md["requestedBy"], series_id=md["seriesId"], period=md["period"]))))
+        t.status.CopyFrom(TaskStatus(state=S.TASK_STATE_COMPLETED))
+        t.status.message.CopyFrom(agent_message(t.id, t.context_id, text=DONE))
+        assert self.store.move(t)
+
+    def working(self, task_id: str) -> None:
+        t = self.store.load(task_id)
+        t.status.CopyFrom(TaskStatus(state=S.TASK_STATE_WORKING))
+        t.status.message.CopyFrom(agent_message(t.id, t.context_id, text="Re-testing model 1 of 8"))
         assert self.store.move(t)
 
     def stored(self, task_id: str) -> dict[str, Any]:
@@ -241,6 +260,76 @@ def test_one_live_review_per_series_and_month_whoever_asks(w: World, binding: st
     assert (refused["code"], refused["reviewId"]) == ("duplicate", first["id"])
     assert len(w.handed) == 1 and second["id"] != first["id"]
     assert w.open(binding, period="2013-07")["status"]["state"] == "TASK_STATE_SUBMITTED"
+
+
+RUNNING_WORDS = "A review of this series and month is running; read it."
+
+
+@BINDINGS
+@pytest.mark.parametrize("running", ["TASK_STATE_SUBMITTED", "TASK_STATE_WORKING"])
+def test_a_second_request_while_the_first_runs_is_a_duplicate_naming_it(
+        w: World, binding: str, running: str) -> None:
+    first = w.open(binding)
+    if running == "TASK_STATE_WORKING":
+        w.working(first["id"])
+    before = w.stored(first["id"])
+    refused = refusal_of(w.open(binding, who=RAVI))
+    assert refused == {"kind": "forecast_review_refusal", "version": 1, "code": "duplicate",
+                       "reviewId": first["id"], "message": RUNNING_WORDS}
+    assert w.stored(first["id"]) == before and [h[0] for h in w.handed] == [first["id"]]
+
+
+@BINDINGS
+def test_after_the_first_review_completed_a_second_request_opens_a_new_review(
+        w: World, binding: str, capsys) -> None:
+    first = w.open(binding)
+    w.verdict_done(first["id"])
+    done = w.stored(first["id"])
+    capsys.readouterr()
+    second = w.open(binding, who=RAVI)
+    assert second["status"]["state"] == "TASK_STATE_SUBMITTED" and second["id"] != first["id"]
+    assert [h[0] for h in w.handed] == [first["id"], second["id"]]   # the worker, for the new one
+    assert w.stored(first["id"]) == done                             # the finished one: untouched
+    (opened,) = opened_lines(capsys.readouterr().out)
+    assert (opened["task_id"], opened["replaced"]) == (second["id"], None)
+
+
+@BINDINGS
+def test_while_the_first_waits_a_second_request_replaces_it(w: World, binding: str, capsys) -> None:
+    first = w.open(binding)
+    w.verdict_ready(first["id"])
+    waited = w.stored(first["id"])
+    capsys.readouterr()
+    second = w.open(binding, who=RAVI)
+    assert second["status"]["state"] == "TASK_STATE_SUBMITTED" and second["id"] != first["id"]
+    old = w.stored(first["id"])
+    assert old["status"]["state"] == "TASK_STATE_CANCELED"
+    assert old["status"]["message"]["parts"] == [{"text": REPLACED}]
+    assert old["metadata"]["replacedBy"] == second["id"]
+    assert old["artifacts"] == waited["artifacts"] and len(old["artifacts"]) == 1  # verdict kept
+    assert w.stored(second["id"])["status"]["state"] == "TASK_STATE_SUBMITTED"
+    assert [h[0] for h in w.handed] == [first["id"], second["id"]]   # dispatched once, for the new
+    assert w.store.holder("open", "total#2013-06") == second["id"]
+    (opened,) = opened_lines(capsys.readouterr().out)
+    assert (opened["task_id"], opened["replaced"]) == (second["id"], first["id"])
+
+
+@BINDINGS
+def test_a_planners_decision_on_a_replaced_review_is_refused_as_finished(w: World,
+                                                                          binding: str) -> None:
+    first = w.open(binding)
+    w.verdict_ready(first["id"])
+    w.open(binding, who=RAVI)                                        # replaces the first
+    canceled = w.stored(first["id"])
+    kind, words = refused(binding, *w.send(binding, decision(first["id"]),
+                                           w.headers("sign", MEENA, "demand-planner")))
+    assert kind in ((400, "FAILED_PRECONDITION"), -32004) and "finished" in words
+    assert w.stored(first["id"]) == canceled
+
+
+def opened_lines(out: str) -> list[dict[str, Any]]:
+    lines = [json.loads(x) for x in out.splitlines() if x.startswith("{")]
+    return [x for x in lines if x.get("event") == "demand_opened"]
 
 
 def test_a_full_day_is_refused_and_a_refusal_takes_no_place() -> None:

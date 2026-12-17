@@ -23,12 +23,12 @@ pytest.importorskip("a2a")
 from a2a.types import Task, TaskState, TaskStatus  # noqa: E402
 from google.protobuf.json_format import MessageToDict  # noqa: E402
 
-from demand_agent import worker  # noqa: E402
+from demand_agent import rules, worker  # noqa: E402
 from demand_agent.contracts import Refusal, from_wire  # noqa: E402
 from demand_agent.note import NoteFake  # noqa: E402
 from demand_agent.parts import ARTIFACT, verdict_of  # noqa: E402
 from demand_agent.taskstore import ReviewStore, SqliteTable  # noqa: E402
-from demand_agent.worker import FAILED_TWICE, READY, WorkerDeps, review  # noqa: E402
+from demand_agent.worker import DONE, FAILED_TWICE, READY, WorkerDeps, review  # noqa: E402
 from forecasting import models as fmodels  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,7 +65,10 @@ def pairs(built) -> dict[str, tuple[str, str]]:
                           "period = '2012-01' AND step = 1") is None
     return {"accepted": tuple(outside), "inside_band": tuple(inside),
             "too_short": (short[0], "2013-06"), "no_record": ("total", "2012-01"),
-            "unknown_series": ("Gadgets|Atlantis", "2013-06")}
+            "unknown_series": ("Gadgets|Atlantis", "2013-06"),
+            # one pair per verdict on the sample store (the first is "accepted": total 2013-06)
+            "watch": ("total", "2013-06"), "re_evaluate": ("Components", "2013-06"),
+            "keep": ("Bikes|United Kingdom", "2013-09")}
 
 
 class Recording(ReviewStore):
@@ -148,15 +151,17 @@ def accepted(built, pairs):
     return state, store, task_id, d
 
 
-def test_an_outside_band_month_waits_for_a_planner(accepted) -> None:
+def test_an_outside_band_watch_month_is_completed_by_the_agent_itself(accepted, pairs) -> None:
+    """total, June 2013 is a "watch": it asks nobody to do anything, so no sign-off."""
     state, store, task_id, _ = accepted
-    assert state == "TASK_STATE_INPUT_REQUIRED"
+    assert pairs["accepted"] == pairs["watch"]
+    assert state == "TASK_STATE_COMPLETED"
     task = store.load(task_id)
-    assert task.status.state == S.TASK_STATE_INPUT_REQUIRED and status_text(task) == READY
+    assert task.status.state == S.TASK_STATE_COMPLETED and status_text(task) == DONE
     assert [a.artifact_id for a in task.artifacts] == [ARTIFACT]
     v = verdict_of(task)                              # validates against the contract
     assert v is not None and v.review_id == task_id and v.requested_by == "alice"
-    assert v.sign_off is None and v.verdict in ("keep", "watch", "re_evaluate")
+    assert v.verdict == "watch" and v.sign_off is None
     assert v.note_source == "model" and v.model_calls == 1 and v.cost_usd == 0.0
 
 
@@ -166,10 +171,60 @@ def test_the_progress_is_written_model_by_model_in_order(accepted) -> None:
     texts = [w[1] for w in store.writes]
     assert texts == (["Reading the sales history"]
                      + [f"Re-testing model {i} of {len(names)}: {n}" for i, n in enumerate(names, 1)]
-                     + [READY])
+                     + [DONE])
     assert [w[0] for w in store.writes] == (["TASK_STATE_WORKING"] * (len(names) + 1)
-                                            + ["TASK_STATE_INPUT_REQUIRED"])
+                                            + ["TASK_STATE_COMPLETED"])
     assert all(w[2] for w in store.writes) and d.retest.n == len(names)
+
+
+# --- the two endings, by a fixed rule (rules.SIGN_OFF) ------------------------------------------
+
+def _ready_lines(out: str) -> list[dict]:
+    return [line for line in _lines(out) if line["event"] == "demand_worker_ready"]
+
+
+ENDINGS = {  # verdict: (state, status text, sign_off in the log)
+    "re_evaluate": ("TASK_STATE_INPUT_REQUIRED", READY, "planner"),
+    "watch": ("TASK_STATE_COMPLETED", DONE, "none"),
+    "keep": ("TASK_STATE_COMPLETED", DONE, "none"),
+}
+
+
+def test_only_a_model_review_verdict_waits_for_a_planner() -> None:
+    assert rules.SIGN_OFF == frozenset({"re_evaluate"})
+
+
+@pytest.mark.parametrize("verdict", list(ENDINGS))
+def test_each_verdict_ends_as_the_sign_off_rule_says(built, pairs, capsys, verdict) -> None:
+    store = Recording()
+    task_id = new_task(store, *pairs[verdict])
+    state, text, sign_off = ENDINGS[verdict]
+    assert review(task_id, TRACE, deps(built, store)) == state
+    task = store.load(task_id)
+    assert S.Name(task.status.state) == state and status_text(task) == text
+    v = verdict_of(task)
+    assert v.verdict == verdict and (v.series_id, v.period) == pairs[verdict]
+    assert v.sign_off is None                         # the worker never signs
+    assert [a.artifact_id for a in task.artifacts] == [ARTIFACT]
+    assert store.writes[-1] == (state, text, True)    # verdict and ending: one write
+    (ready,) = _ready_lines(capsys.readouterr().out)
+    assert (ready["verdict"], ready["sign_off"], ready["task_id"]) == (verdict, sign_off, task_id)
+
+
+@pytest.mark.parametrize(("sign_off", "state", "text"), [
+    (frozenset({"watch"}), "TASK_STATE_INPUT_REQUIRED", READY),
+    (frozenset(), "TASK_STATE_COMPLETED", DONE),
+])
+def test_the_ending_follows_the_rule_not_the_verdict_word(built, pairs, monkeypatch, sign_off,
+                                                          state, text) -> None:
+    """The same "watch" review ends as ``rules.SIGN_OFF`` says, whatever that set holds."""
+    monkeypatch.setattr(rules, "SIGN_OFF", sign_off)
+    store = Recording()
+    task_id = new_task(store, *pairs["watch"])
+    assert review(task_id, TRACE, deps(built, store)) == state
+    task = store.load(task_id)
+    assert S.Name(task.status.state) == state and status_text(task) == text
+    assert verdict_of(task).verdict == "watch" and verdict_of(task).sign_off is None
 
 
 def test_the_verdict_stands_on_the_store_run_and_the_stores_own_record(accepted, built,
@@ -243,8 +298,9 @@ def test_one_unexpected_error_then_success_is_a_review(built, pairs) -> None:
     store = Recording()
     task_id = new_task(store, *pairs["accepted"])
     d = deps(built, store, retest=Retest(built, fail={1}))
-    assert review(task_id, TRACE, d) == "TASK_STATE_INPUT_REQUIRED"
-    assert verdict_of(store.load(task_id)) is not None
+    assert review(task_id, TRACE, d) == "TASK_STATE_COMPLETED"
+    task = store.load(task_id)
+    assert status_text(task) == DONE and verdict_of(task) is not None
 
 
 def test_a_task_canceled_mid_run_is_never_overwritten(built, pairs) -> None:
@@ -307,7 +363,7 @@ def test_no_note_model_means_the_codes_note(built, pairs) -> None:
     store = Recording()
     task_id = new_task(store, *pairs["accepted"])
     assert review(task_id, TRACE, deps(built, store, provider=broken)) == \
-        "TASK_STATE_INPUT_REQUIRED"
+        "TASK_STATE_COMPLETED"
     v = verdict_of(store.load(task_id))
     assert v.note_source == "code" and v.note == " ".join(v.reasons) and v.model_calls == 0
 

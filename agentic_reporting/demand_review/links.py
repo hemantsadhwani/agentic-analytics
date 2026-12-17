@@ -75,9 +75,11 @@ class Links:
 
     def save(self, *, task_id: str, series_id: str, period: str, trace_id: str,
              investigation_id: str | None, view: ReviewView, who: Who,
-             old: dict[str, Any] | None = None, point: bool = False) -> dict[str, Any]:
+             old: dict[str, Any] | None = None, point: bool = False,
+             keep_pointer: bool = False) -> dict[str, Any]:
         """Write (or rewrite) one record. A new record (or ``point``) also becomes the one the
-        series-month item points to."""
+        series-month item points to, unless ``keep_pointer``: a refused "Run again" must not
+        hide the review that still waits or is completed (the agent left it as it was)."""
         now = self.clock()
         rec = {"task_id": task_id, "series_id": series_id, "period": period, "trace_id": trace_id,
                "investigation_id": investigation_id, "state": view.state,
@@ -86,7 +88,7 @@ class Links:
                "created_at": (old or {}).get("created_at") or _iso(now), "updated_at": _iso(now),
                "checked_at": now}
         self.store.put(ORG, KIND, task_id, rec, expires_at=self._expires())
-        if old is None or point:
+        if (old is None or point) and not keep_pointer:
             self.store.put(ORG, AT_KIND, at_key(series_id, period), {"task_id": task_id},
                            expires_at=self._expires())
         return rec

@@ -1,8 +1,9 @@
 """The review routes of the agent service (ADR-0036), through FastAPI, against the fake agent.
 
 Every route; the feature-off path (``available: false`` and zero calls of any kind); a card
-that fails its pin; ask, follow a duplicate, a refusal that arrives late; the per-user daily
-cap; the agent's 403 passed through with its code; 409 on a finished review; health (no
+that fails its pin; ask, follow a duplicate, a refusal that arrives late; "Run again"
+(``again``) on a running, a completed and a waiting review; the per-user daily cap, a run
+again included; the agent's 403 passed through with its code; 409 on a finished review; health (no
 network); the user token passed exactly as verified, only where required, and never stored or
 printed; no provider built and the chat core never touched on these routes.
 """
@@ -252,6 +253,114 @@ def test_a_review_we_already_know_is_returned_not_asked_again(world) -> None:
     b = open_(c, who=MEENA_T).json()["review"]
     assert b["id"] == a and b["requested_by_you"] is False
     assert sum(1 for x in fake.agent_calls() if x["method"] == "POST") == posts
+
+
+def posts(fake: FakeAgent) -> int:
+    return sum(1 for x in fake.agent_calls() if x["method"] == "POST")
+
+
+def opened_today(store: MemoryStore, clock: Clock, sub: str = ASHA) -> int:
+    from datetime import UTC, datetime
+
+    from agentic_reporting.demand_review import COUNT_KIND
+    day = datetime.fromtimestamp(clock(), UTC).strftime("%Y-%m-%d")
+    got = store.get(f"u:{sub}", COUNT_KIND, day)
+    return int(got["opened"]) if got else 0
+
+
+def test_again_is_accepted_and_defaults_to_false(world) -> None:
+    c, fake, *_ = world
+    assert service.ReviewOpenRequest(series_id="total", period="2013-06").again is False
+    a = open_(c).json()["review"]["id"]
+    for again in (False, None):                               # omitted or false: the known review
+        kw = {} if again is None else {"again": again}
+        assert open_(c, **kw).json()["review"]["id"] == a
+    assert posts(fake) == 1
+    assert open_(c, again="maybe").status_code == 400
+    assert open_(c, again=True).status_code == 202             # accepted: a running review
+
+
+def test_run_again_on_a_running_review_does_not_call_the_agent(world) -> None:
+    c, fake, store, clock, _ = world
+    rid = open_(c).json()["review"]["id"]
+    clock.t += 2.5                                             # past the 2 s window: a fresh read
+    r = open_(c, again=True)
+    assert r.status_code == 202 and r.json()["review"]["id"] == rid
+    assert r.json()["review"]["state"] == "working"
+    assert posts(fake) == 1 and opened_today(store, clock) == 1
+
+
+def test_run_again_on_a_completed_review_asks_the_agent_and_counts(world) -> None:
+    c, fake, store, clock, _ = world
+    rid = open_(c).json()["review"]["id"]
+    fake.advance(rid, "completed")                             # a "watch": completed by the agent
+    clock.t += 2.5
+    done = c.get(f"/api/reviews/{rid}").json()["review"]
+    assert done["state"] == "completed" and done["sign_off"] is None
+    assert (done["can_sign"], done["sign_block"]) == (False, "")
+    assert open_(c).json()["review"]["id"] == rid and posts(fake) == 1   # without again: as it is
+    assert opened_today(store, clock) == 1
+    r = open_(c, again=True)
+    assert r.status_code == 202
+    new = r.json()["review"]
+    assert new["id"] != rid and new["state"] == "submitted" and new["requested_by_you"] is True
+    assert posts(fake) == 2 and opened_today(store, clock) == 2
+    q = {"series_id": "total", "period": "2013-06"}
+    assert c.get("/api/reviews", params=q).json()["review"]["id"] == new["id"]
+    assert c.get(f"/api/reviews/{rid}").json()["review"]["state"] == "completed"
+
+
+def test_run_again_on_a_waiting_review_replaces_it_and_our_record_says_canceled(world) -> None:
+    c, fake, store, clock, reviews = world
+    rid = open_(c).json()["review"]["id"]
+    to_waiting(c, clock, rid)
+    clock.t += 2.5
+    new = open_(c, again=True).json()["review"]
+    assert new["id"] != rid and posts(fake) == 2
+    assert fake.tasks[rid]["status"]["state"] == "TASK_STATE_CANCELED"
+    assert reviews.links.get(rid)["state"] == "canceled"       # the record, no further read
+    listed = {x["id"]: x["state"] for x in c.get("/api/reviews").json()["reviews"]}
+    assert listed == {rid: "canceled", new["id"]: "submitted"}
+    r = c.post(f"/api/me/reviews/{rid}/decision", headers=as_(RAVI_T), json={"decision": "approve"})
+    assert r.status_code == 409 and r.json()["error"] == "finished"
+
+
+def test_a_run_again_the_agent_refuses_leaves_the_waiting_review_in_place(world) -> None:
+    """The agent's full day refuses the new review and leaves the waiting one as it was (its
+    store does it in one write: tests/test_demand_store.py). Our side must agree: the page
+    still shows the review that waits, and a plain ask (no ``again``) returns it without
+    calling the agent, so it cannot replace it."""
+    c, fake, _, clock, _ = world
+    rid = open_(c).json()["review"]["id"]
+    to_waiting(c, clock, rid)
+    fake.refuse_now["total"] = "daily_cap"                     # the agent's day is full
+    clock.t += 2.5
+    refused = open_(c, again=True).json()["review"]
+    assert refused["state"] == "rejected" and refused["refusal"]["code"] == "daily_cap"
+    assert fake.tasks[rid]["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
+    clock.t += 2.5
+    q = {"series_id": "total", "period": "2013-06"}
+    shown = c.get("/api/reviews", params=q).json()["review"]
+    assert (shown["id"], shown["state"]) == (rid, "input_required")
+    del fake.refuse_now["total"]                               # the next day
+    before = posts(fake)
+    again = open_(c).json()["review"]
+    assert again["id"] == rid and posts(fake) == before
+    assert fake.tasks[rid]["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
+
+
+def test_the_daily_limit_applies_to_a_run_again(world) -> None:
+    c, fake, store, clock, _ = world
+    rid = open_(c).json()["review"]["id"]
+    fake.advance(rid, "completed")
+    for m in range(1, 10):                                     # ten today, with the first
+        assert open_(c, period=f"2012-{m:02d}").status_code == 202
+    clock.t += 2.5
+    r = open_(c, again=True)
+    assert r.status_code == 429 and r.json()["error"] == "limit"
+    assert posts(fake) == 10 and opened_today(store, clock) == 10
+    q = {"series_id": "total", "period": "2013-06"}
+    assert c.get("/api/reviews", params=q).json()["review"]["id"] == rid   # nothing replaced
 
 
 def test_a_duplicate_refusal_is_followed_to_the_existing_review(world) -> None:

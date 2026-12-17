@@ -274,10 +274,14 @@ class Reviews:
             rec = self._adopt(other, series_id, period, trace, investigation_id)
             if rec is not None:
                 return self._show(rec, viewer)
+        # A refusal of a "Run again" (a full day, say) leaves the older review as it was: the
+        # month keeps pointing to it, so the page and a later plain ask still find it.
+        alive = known is not None and known.get("state") in ("input_required", "completed")
+        kept = alive and view.state == "rejected"
         rec = self.links.save(task_id=task["id"], series_id=series_id, period=period,
                               trace_id=trace, investigation_id=investigation_id, view=view,
-                              who=who, point=True)
-        if (known is not None and known.get("state") == "input_required"
+                              who=who, point=True, keep_pointer=kept)
+        if (not kept and known is not None and known.get("state") == "input_required"
                 and known.get("task_id") != task["id"]):
             # The agent replaced the review that waited (it canceled it). Read it once more,
             # so our record of it says so too: the list of recent reviews reads records only.

@@ -46,15 +46,17 @@ from demand_agent.door import Signin  # noqa: E402
 from demand_agent.note import NoteFake  # noqa: E402
 from demand_agent.sample import sample  # noqa: E402
 from demand_agent.taskstore import STALE_SECONDS, STALLED, ReviewStore, SqliteTable  # noqa: E402
-from demand_agent.worker import WorkerDeps, review  # noqa: E402
+from demand_agent.worker import DONE, READY, WorkerDeps, review  # noqa: E402
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
 
 AGENT_CLIENT, WEB_CLIENT, RESOURCE = "sales-assistant", "web", "aref-test-demand"
 ASHA, RAVI, MEENA = "asha-sub", "ravi-sub", "meena-sub"
-# total, June 2013: outside the band on the sample store, and a "watch" by the frozen rules.
+# total, June 2013: outside the band on the sample store, and a "watch" by the frozen rules:
+# the agent completes it itself. Components, June 2013: a "re_evaluate", which waits for a planner.
 OUTSIDE = ("total", "2013-06")
+SIGNED = ("Components", "2013-06")
 
 
 class Minted:
@@ -128,9 +130,11 @@ def w() -> World:
 
 
 def ask(w: World, who: dict[str, str], series: str = OUTSIDE[0], period: str = OUTSIDE[1],
-        site: TestClient | None = None) -> dict[str, Any]:
-    r = (site or w.site).post("/api/me/reviews", headers=who,
-                              json={"series_id": series, "period": period})
+        site: TestClient | None = None, again: bool | None = None) -> dict[str, Any]:
+    body: dict[str, Any] = {"series_id": series, "period": period}
+    if again is not None:
+        body["again"] = again
+    r = (site or w.site).post("/api/me/reviews", headers=who, json=body)
     assert r.status_code == 202, r.text
     return r.json()["review"]
 
@@ -154,22 +158,24 @@ def test_a_review_from_the_question_to_the_signature(w: World, capsys) -> None:
                          w.person(MEENA, "approver"))
 
     # Before anyone asks: the feature is there (the card passed its pin), no review yet.
-    first = w.site.get("/api/reviews", params={"series_id": OUTSIDE[0], "period": OUTSIDE[1]}).json()
+    first = w.site.get("/api/reviews", params={"series_id": SIGNED[0], "period": SIGNED[1]}).json()
     assert first == {"available": True, "review": None}
 
     # Asha asks. The answer comes at once: stored, handed to the worker, nothing computed yet.
-    opened = ask(w, asha)
+    opened = ask(w, asha, *SIGNED)
     rid = opened["id"]
     assert opened["state"] == "submitted" and opened["requested_by_you"] is True
     assert opened["agent"]["protocol"] == "A2A 1.0" and opened["agent"]["binding"] == "HTTP+JSON"
     assert w.queue == [(rid, opened["trace_id"])]             # one hand-off, the caller's trace id
 
-    # The worker runs: its own data, every number by code, then it waits for a planner.
+    # The worker runs: its own data, every number by code. The verdict asks for a model review,
+    # so the review waits for a planner.
     assert w.run_worker() == ["TASK_STATE_INPUT_REQUIRED"]
     waiting = read(w, rid)
     assert waiting["state"] == "input_required" and waiting["not_understood"] is False
+    assert waiting["status_text"] == READY
     v = waiting["verdict"]
-    assert (v["series_id"], v["period"], v["verdict"]) == (*OUTSIDE, "watch")
+    assert (v["series_id"], v["period"], v["verdict"]) == (*SIGNED, "re_evaluate")
     assert v["record"]["inside_band"] is False and v["sign_off"] is None
     assert len(v["models"]) == 8 and v["note_source"] == "model"
     assert waiting["can_sign"] is False                        # nobody is signed in on this read
@@ -222,6 +228,79 @@ def test_a_review_from_the_question_to_the_signature(w: World, capsys) -> None:
 
     # The sales assistant asked for the narrowest scope each call needs.
     assert set(w.minted.asked) == {"review.request", "review.read", "review.sign"}
+
+
+def test_a_review_from_the_question_to_a_verdict_the_agent_completed_itself(w: World) -> None:
+    asha, ravi = w.person(ASHA, "demand-planner"), w.person(RAVI, "demand-planner")
+    opened = ask(w, asha)
+    rid = opened["id"]
+    # "watch" asks nobody to do anything: the worker ends the review COMPLETED, unsigned.
+    assert w.run_worker() == ["TASK_STATE_COMPLETED"]
+    for who in (None, asha, ravi):
+        page = read(w, rid, who)
+        assert page["state"] == "completed" and page["status_text"] == DONE
+        assert page["sign_off"] is None and page["verdict"]["sign_off"] is None
+        assert page["verdict"]["verdict"] == "watch"
+        assert (page["can_sign"], page["sign_block"]) == (False, "")
+    late = decide(w, rid, ravi)                                # nothing to sign: it is finished
+    assert late.status_code == 409 and late.json()["error"] == "finished", late.text
+    task = json.loads(w.tasks.table.read(rid).body)
+    assert task["status"]["state"] == "TASK_STATE_COMPLETED"
+    assert task["artifacts"][0]["parts"][0]["data"].get("signOff") is None   # empty, as stored
+    assert [m["role"] for m in task["history"]] == ["ROLE_USER"]  # no decision was written
+
+
+def _agent_tasks(w: World) -> list[str]:
+    """Every task the demand agent stored, newest first."""
+    return [e.task_id for e in w.tasks.table.index(w.clock())]
+
+
+def _pointed(w: World, series: str, period: str) -> str:
+    w.later()
+    return w.site.get("/api/reviews", params={"series_id": series, "period": period}).json()[
+        "review"]["id"]
+
+
+def test_run_again_after_a_completed_review_opens_a_new_one(w: World) -> None:
+    asha = w.person(ASHA)
+    first = ask(w, asha)
+    assert w.run_worker() == ["TASK_STATE_COMPLETED"]
+    # Without "again" the known review comes back, and the agent is not asked a second time.
+    assert ask(w, asha)["id"] == first["id"] and ask(w, asha, again=False)["id"] == first["id"]
+    assert _agent_tasks(w) == [first["id"]] and w.queue == []
+    w.later()
+    second = ask(w, asha, again=True)
+    assert second["id"] != first["id"] and second["state"] == "submitted"
+    assert _agent_tasks(w) == [second["id"], first["id"]]
+    assert _pointed(w, *OUTSIDE) == second["id"]               # the series-month: the new review
+    assert read(w, first["id"])["state"] == "completed"          # the old one stands as it was
+    assert w.run_worker() == ["TASK_STATE_COMPLETED"]
+    assert read(w, second["id"])["state"] == "completed"
+
+
+def test_run_again_replaces_a_review_that_waits_for_a_planner(w: World) -> None:
+    asha, ravi = w.person(ASHA), w.person(RAVI, "demand-planner")
+    first = ask(w, asha, *SIGNED)
+    assert w.run_worker() == ["TASK_STATE_INPUT_REQUIRED"]
+    assert ask(w, asha, *SIGNED)["id"] == first["id"]            # without "again": the same one
+    assert _agent_tasks(w) == [first["id"]] and w.queue == []
+    w.later()
+    second = ask(w, asha, *SIGNED, again=True)
+    assert second["id"] != first["id"] and second["state"] == "submitted"
+    assert _agent_tasks(w) == [second["id"], first["id"]]
+    # Our record of the old review says canceled at once (the list reads records only).
+    assert w.reviews.links.get(first["id"])["state"] == "canceled"
+    listed = {x["id"]: x["state"] for x in w.site.get("/api/reviews").json()["reviews"]}
+    assert listed == {first["id"]: "canceled", second["id"]: "submitted"}
+    assert _pointed(w, *SIGNED) == second["id"]
+    old = json.loads(w.tasks.table.read(first["id"]).body)
+    assert old["status"]["state"] == "TASK_STATE_CANCELED"
+    assert old["metadata"]["replacedBy"] == second["id"]
+    # The planner can no longer sign the old one; the new one waits for him after its run.
+    assert decide(w, first["id"], ravi).status_code == 409
+    assert w.run_worker() == ["TASK_STATE_INPUT_REQUIRED"]
+    signed = decide(w, second["id"], ravi)
+    assert signed.status_code == 200 and signed.json()["review"]["state"] == "completed"
 
 
 # --- refusals decided by the agent's own data arrive later, as REJECTED --------------------------

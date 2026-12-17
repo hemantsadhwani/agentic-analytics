@@ -60,6 +60,18 @@ def test_one_skill_review_forecast(served) -> None:
     assert "forecast_review_request" in skills[0]["examples"][0]
 
 
+def test_the_card_tells_both_endings_and_that_a_month_can_be_reviewed_again(served) -> None:
+    card = served[0]
+    skill = card["skills"][0]["description"]
+    assert "input-required" in skill and "planner_decision" in skill        # the one that waits
+    assert "ends it completed, with no sign-off" in skill                    # every other verdict
+    assert "A month can be reviewed again" in skill
+    assert "refused while a review of that month runs" in skill
+    assert "replaces one that still waits" in skill
+    assert "waits for a demand planner" in card["description"]
+    assert "any other is complete at once" in card["description"]
+
+
 def test_two_security_schemes(served) -> None:
     schemes = served[0]["securitySchemes"]
     assert set(schemes) == {AGENT_SCHEME, USER_SCHEME}

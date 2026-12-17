@@ -75,7 +75,7 @@ door and the worker, and that no token appears in any log line or in the stored 
 
 ## 4. The contract set
 
-`python -m eval.demand_agent_eval`. 232 cases, each through the real app over HTTP. The
+`python -m eval.demand_agent_eval`. 232 cases on 16 Dec 2026, 235 since 17 Dec (section 11), each through the real app over HTTP. The
 expected outcome of every data case comes from SQL on the store, not from the agent's code.
 Labels are set by code: right, wrong outcome, wrong number, leaked.
 
@@ -97,7 +97,7 @@ agent refuses it as too short, and says so.
 
 - Real run: `eval/results/demand_agent_eval_2026-12-16.json` (production store copy, real note model, every accepted review re-tested in full).
 - The committed case file was built from a store that the pipeline writes locally from the same data. For the real run the eval derived the 180 data cases again from the production store, with the same SQL. The results file records this (`store_matches_case_file: false`). Both stores give the same split: 14, 142, 24.
-- The same set runs offline in CI on both Python versions (`--fake`: an offline note writer and one backtest reused), also 232 of 232.
+- The same set runs offline in CI on both Python versions (`--fake`: an offline note writer and one backtest reused), also 232 of 232 (235 of 235 since 17 Dec).
 
 ## 5. Real reviews
 
@@ -325,7 +325,33 @@ makes it faster and changes nothing the agent claims.
 - **The fallback did not run.** No `demand_worker_retest_in_one_process` line and no error line in the worker's log.
 - **The cold start was forced.** A timing call kept the warm worker busy, so the review landed on a new one (start-up 3.7 seconds).
 
+## 11. Two endings and "Run again" (17 Dec 2026, local, real note model)
+
+What changed is in ADR-0036, section "What changed on 17 Dec 2026". This section is what was measured before the push.
+
+- **The contract set on the real note model: 235 right, 0 wrong outcome, 0 wrong number, 0 leaked** (`eval/results/demand_agent_eval_2026-12-17.json`, commit `5cc990b`, the same copy of the production store as section 4).
+
+| Kind | Cases | Right |
+|---|---|---|
+| Every series-month in the store | 180 | 180 |
+| Door rules | 34 | 34 |
+| Malformed requests | 8 | 8 |
+| Sign-off rules | 7 | 7 |
+| A second request while the first runs | 2 | 2 |
+| Run again (after a completed review, over a waiting one, on a full day) | 3 | 3 |
+| Daily cap | 1 | 1 |
+| **All** | **235** | **235** |
+
+- **The endings.** Of the 14 accepted reviews, 6 waited for a planner (all "raise at the next model review") and 8 were completed by the agent (7 watch, 1 keep). The verdicts are the same 14 as on 16 Dec.
+- **Run again.** After a completed review a new one opened; over a waiting review the new one replaced it in one write and the old one ended `CANCELED`; on a full day nothing was written and the waiting review stayed as it was. The two new reviews' notes cost $0.0002.
+- **Speed and cost.** Median 24.6 s per accepted review on a laptop (95th percentile 26.2 s), 14 model calls, $0.0014 in all.
+- **Race on the real table.** Two takeovers of one waiting review at the same instant, on `aref-dev-demand-tasks`: exactly one winner (`tests/test_demand_store.py`, `DEMAND_TEST_TABLE`). The test's items were deleted.
+- **Both agents locally, the real page, the real note model.** June 2013 total: watch, completed by the agent in 38 s; "Run again" opened a new one (32 s) and the old one stayed completed. Components, June 2013: raise at the next model review, waiting in 34 s; "Run again" replaced it (27 s), the old one ended canceled with the replacement text. The asker saw "Only a demand planner can sign this review"; the planner saw Approve and Decline, signed, and the page showed the signature. No console error, no error line in either agent's log. The eight standing guardrail probes gave the answers they must.
+- **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `demand_review/links.py` (`keep_pointer`) before the push; `tests/test_demand_review_routes.py` keeps it fixed.
+
 ## Not proved yet
+
+- **The two endings on dev and prod.** Section 11 is local. Dev and prod run the one-ending release until this one is deployed.
 
 - **The refusal of a planner who asked (`four_eyes`) on the deployed door.** The asker did not try to sign. Tests and the contract set cover it; the deployed door has refused only a signer outside the group.
 - **The speed release on prod.** `release-873ad38` is on dev. Prod runs `release-d2aaa1c` until its promote, so section 10's numbers are dev's.

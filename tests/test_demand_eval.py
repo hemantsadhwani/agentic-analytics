@@ -48,7 +48,8 @@ def test_the_case_file_is_consistent(golden) -> None:
         if c["expect"] != "too_short":
             assert (c["expect"] == "inside_band") == (r["p10"] <= r["actual"] <= r["p90"])
     accepted = {(c["series_id"], c["period"]) for c in data if c["expect"] == "accepted"}
-    for pair in (mk.APPROVE, mk.DECLINE, mk.FOUR_EYES, mk.DUPLICATES):
+    for pair in (mk.APPROVE, mk.DECLINE, mk.FOUR_EYES, mk.DUPLICATES, mk.AGAIN_DONE,
+                 mk.AGAIN_WAITING, mk.AGAIN_FULL_DAY):
         assert (pair["series_id"], pair["period"]) in accepted
 
 
@@ -147,7 +148,8 @@ SLICE = ["req:unknown-series", "req:too-short", "req:outside-record", "req:malfo
          "signin:expired:rest", "signin:no-scope-sign:jsonrpc", "signin:no-scope-cancel:rest",
          "signin:user-invalid-open:rest", "signin:user-id_token-sign:jsonrpc",
          "sign:not-a-planner", "sign:four-eyes", "sign:malformed", "sign:approve",
-         "sign:finished-task", "dup:same-message", "dup:same-series-month", "cap:day-is-full"]
+         "sign:finished-task", "dup:same-message", "dup:running-review", "again:after-completed",
+         "again:replaces-waiting", "again:full-day-keeps-waiting", "cap:day-is-full"]
 
 
 @pytest.fixture(scope="module")

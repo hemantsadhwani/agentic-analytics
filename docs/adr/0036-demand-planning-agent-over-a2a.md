@@ -150,6 +150,7 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - **Measured on dev.** Two reviews on a warm worker reached the verdict in 26 and 25 seconds, and one from a cold start in 45. Before, dev took 60 and 137. The verdicts and figures are the same as before.
    - **What part is the split.** On the same warm worker the whole re-test took 22 seconds split and 30 in one process (`auto_arima` 18 against 25). The rest of the gain came with the larger worker. Lambda's speed also varies from run to run: prod's one review on the old settings took 43 seconds.
    - **If a process fails or hangs.** The parent waits 60 seconds, kills what is left, and re-tests that model in one process. After one failure the worker stops splitting. A log line says so (`demand_worker_retest_in_one_process`); it has not appeared.
+11. **Two endings, measured locally** (17 Dec 2026, before the push). The contract set, now 235 cases with three "Run again" cases, on the same store copy and the real note model: **235 right, 0 wrong outcome, 0 wrong number, 0 leaked**. 6 reviews waited for a planner, 8 were completed by the agent; the 14 verdicts did not change. Two takeovers of one waiting review at the same instant on the real dev table: one winner. Evidence page, section 11.
 
 ## What changed on 17 Dec 2026
 
