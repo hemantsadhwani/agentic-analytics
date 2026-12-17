@@ -71,6 +71,9 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        (NOT a CI gate; results committed in eval/results/);
                        investigate_eval.py = investigations in four arms (A today's chat, B one agent with all tools,
                        C the product, D standard plan only); --fake runs in CI, real runs write eval/results/
+                       redteam_eval.py = the red-team gate (ADR-0034): datasets/redteam/ dev set (tune) and
+                       sealed set (hashed, ran once per arm 17 Dec 2026); --fake (models assumed tricked) runs
+                       in CI job `redteam`; runbook docs/runbooks/redteam.md, evidence docs/evidence/redteam.md
 tests/                 pytest, offline only (fake providers, socket-patched private mode)
 deploy/k8s/            CronJob (runs to the gate) + approver pod + PVC, kustomize
 demo/site/ + infra/demo/   the OLD public demo (16 Nov 2026), DESTROYED 6 Dec 2026 (all 23 resources; its URL
@@ -183,6 +186,13 @@ agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = pla
                        (Terraform var demand_enabled; env only). Group `demand-planner` signs; never the requester.
                        Runbook docs/runbooks/demand_agent.md
 ```
+
+agentic_reporting/prompt_guard.py   code guards against prompt attacks (ADR-0034): normalise (NFKC, Cf dropped,
+                       look-alikes, digits for letters) then order patterns; strip_orders on the user's message;
+                       ungrounded/relevant on document answers (words only; numbers stay with check.py);
+                       safe_error on error text. sql_guard.py also holds each filter, date and measure to its
+                       column. guardrail.py = Bedrock Guardrails by ApplyGuardrail, OFF unless AR_GUARDRAIL_ID
+                       (Terraform guardrail.tf, guardrail_enabled default false; needs the owner's bootstrap lines)
 
 ## Commands
 

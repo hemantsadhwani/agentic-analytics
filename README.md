@@ -292,7 +292,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 36 pages, each with a diagram first (numbered 0001 to 0033, then 0035 to 0037; number 0034 is kept for a later decision) |
+| [docs/adr](docs/adr/) | One page per decision, 38 pages, each with a diagram first (numbered 0001 to 0038) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
