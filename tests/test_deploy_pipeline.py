@@ -348,7 +348,8 @@ def tag_guarded(st: dict[str, Any]) -> bool:
     return "agentic-ref" in (eq.get("aws:ResourceTag/project"), eq.get("aws:RequestTag/project"))
 
 
-@pytest.fixture(params=["deploy_policy.json.tftpl", "boundary.json.tftpl"])
+@pytest.fixture(params=["deploy_policy.json.tftpl", "boundary.json.tftpl",
+                        "guardrail_policy.json.tftpl"])
 def policy(request: pytest.FixtureRequest) -> dict[str, Any]:
     return render(request.param)
 
@@ -432,6 +433,23 @@ def test_boundary_covers_what_the_live_roles_use() -> None:
     used -= {"lambda:FunctionUrlAuthType", "s3:prefix"}  # condition keys, not actions
     missing = sorted(a for a in used if not covered(a))
     assert not missing, f"the boundary misses {missing}"
+
+
+def test_guardrail_rights_are_tag_guarded_and_cannot_untag() -> None:
+    """The deploy role's guardrail policy (ADR-0034): every write needs the product's tag on the
+    request or on the guardrail, nothing removes a tag, and the boundary applies only tagged
+    guardrails."""
+    p = render("guardrail_policy.json.tftpl")
+    actions = {a for st in p["Statement"] for a in as_list(st["Action"])}
+    assert not {a for a in actions if "Untag" in a or a.endswith("*")}
+    for st in p["Statement"]:
+        if not all(is_read(a) for a in as_list(st["Action"])):
+            assert tag_guarded(st), f"{st['Sid']} is not tag-guarded"
+    b = {st["Sid"]: st for st in render("boundary.json.tftpl")["Statement"]}
+    assert b["ApplyAppGuardrails"]["Action"] == "bedrock:ApplyGuardrail"
+    assert tag_guarded(b["ApplyAppGuardrails"])
+    oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
+    assert 'policy_arn = aws_iam_policy.deploy_guardrails.arn' in oidc
 
 
 def test_trust_is_exact_and_for_main_and_prod_only() -> None:

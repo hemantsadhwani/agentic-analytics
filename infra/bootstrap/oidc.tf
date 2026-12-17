@@ -80,3 +80,20 @@ resource "aws_iam_role_policy" "deploy" {
     embed_model   = var.embed_model
   })
 }
+
+# Bedrock Guardrails (ADR-0034): create and manage only guardrails tagged project=agentic-ref.
+# A managed policy of its own: the inline policy above is close to IAM's 10,240-character limit.
+# The ARN carries a generated id, never a name, so the tag is the guard; no UntagResource.
+resource "aws_iam_policy" "deploy_guardrails" {
+  name        = "aref-deploy-guardrails"
+  description = "aref-deploy: Bedrock guardrails tagged project=agentic-ref only (ADR-0034)."
+  policy = templatefile("${path.module}/guardrail_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_guardrails" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_guardrails.arn
+}
