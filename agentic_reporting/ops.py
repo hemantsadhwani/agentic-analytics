@@ -128,4 +128,4 @@ def trace(store: Any, key: str) -> dict[str, Any] | None:
         return None
     if not isinstance(b, dict) or not isinstance(tr, dict):
         return None
-    return {**_row(key, b), "trace": tr}
+    return {**_row(key, b), "trace": {**tr, "type": "trace"}}    # a Trace block, as on the answer

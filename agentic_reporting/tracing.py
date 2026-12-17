@@ -509,7 +509,27 @@ class TracedProvider:
         return self.inner.model
 
     def __getattr__(self, item: str) -> Any:   # anything else the caller reads
+        if item == "pick_tool":                  # a model call too: traced like complete()
+            native = self.inner.pick_tool        # AttributeError when it has none
+            return lambda **kw: self._pick_tool(native, **kw)
         return getattr(self.inner, item)
+
+    def _pick_tool(self, native: Any, **kw: Any) -> Any:
+        """The provider's own tool calling (``providers.base.pick_tool``, native path): one
+        model call, so one span with its model, tokens and cost, like ``complete``."""
+        with observation(
+                "llm.ToolPick", as_type="generation", model=self.model, provider=self.name,
+                input={"system": kw.get("system"), "messages": kw.get("messages")},
+                model_parameters={"max_tokens": kw.get("max_tokens")},
+                metadata={"schema": "ToolPick"}) as gen:
+            got = native(**kw)
+            if gen is not NULL:
+                gen.update(output={"tool": got.tool, "arguments": got.arguments},
+                           model=got.model, provider=got.provider,
+                           usage_details={"input": got.input_tokens, "output": got.output_tokens},
+                           cost_details={"total": float(got.cost_usd)},
+                           metadata={"structured_mode": got.path})
+            return got
 
     def complete(self, **kw: Any) -> Any:
         schema = kw.get("schema")

@@ -140,6 +140,7 @@ def test_rows_summary_and_one_trace_from_the_store():
     assert s["recent"][0]["route"] == "investigate" and "trace" not in s["recent"][0]
     one = ops.trace(store, keys[2])
     assert one["seconds"] == 9.0 and one["trace"]["model_calls"] == 1
+    assert one["trace"]["type"] == "trace"          # the page reads it as a Trace block (found on dev)
     assert ops.trace(store, "../etc/passwd") is None and ops.trace(store, keys[2] + "x") is None
     assert SECRET not in json.dumps(s) and SECRET not in json.dumps(one)
 
@@ -221,3 +222,37 @@ def test_the_service_serves_both_routes_and_publishes_them():
         assert c.get("/api/ops/trace/nope").status_code == 404
         paths = c.get("/openapi.json").json()["paths"]
         assert "/api/ops" in paths and "/api/ops/trace/{key}" in paths
+
+
+def test_a_native_tool_pick_is_a_model_call_in_the_trace():
+    """Found on dev: the forecast route picks its tool with the provider's own tool calling,
+    which went past the traced wrapper, so its trace showed 0 model calls for a paid answer."""
+    pytest.importorskip("opentelemetry.sdk")
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from agentic_reporting.providers.base import ToolChoice, pick_tool
+
+    class Native:
+        name, model = "bedrock-converse", "google.gemma-3-12b-it"
+
+        def pick_tool(self, **kw):
+            return ToolChoice(tool="get_forecast", arguments={"series": "total"}, path="native",
+                              provider=self.name, model=self.model, input_tokens=700,
+                              output_tokens=30, cost_usd=0.0000546)
+
+    class NoNative:
+        name, model = "x", "y"
+
+    exporter = InMemorySpanExporter()
+    tracing.set_exporter(exporter)
+    try:
+        with tracing.trace("sales-assistant"):
+            choice = pick_tool(tracing.wrap(Native()), system="s", messages=[], tools=[], max_tokens=50)
+        assert getattr(tracing.wrap(NoNative()), "pick_tool", None) is None    # falls back as before
+    finally:
+        tracing.reset()
+    assert choice.tool == "get_forecast"
+    model_spans = [s for s in exporter.get_finished_spans()
+                   if s.attributes.get("gen_ai.operation.name") == "chat"]
+    (s,) = model_spans
+    assert s.attributes["gen_ai.usage.input_tokens"] == 700 and s.attributes["aref.cost_usd"] == 0.0000546
