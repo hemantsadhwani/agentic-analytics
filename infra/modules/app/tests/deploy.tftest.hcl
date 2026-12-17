@@ -1009,6 +1009,10 @@ run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
     error_message = "the answer widgets read the Aref namespace with the environment's own dimension (AR_ENV)"
   }
   assert {
+    condition     = toset([for r in aws_apigatewayv2_route.ops : r.route_key]) == toset(["GET /api/ops", "GET /api/ops/trace/{key}"])
+    error_message = "the public Operations page's two read-only routes reach the service"
+  }
+  assert {
     condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 6
     error_message = "the alarms widget shows all six alarms"
   }

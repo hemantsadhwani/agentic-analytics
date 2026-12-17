@@ -189,10 +189,15 @@ class Web:
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000)})
+        answer = public(t.answer)
+        if m.get("trace"):
+            answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
+        from agentic_reporting import ops
+        ops.record(self.store, m, seconds=m["seconds"])   # owner "org": numbers only, no user id
         return 200, {"thread": t.thread, "turn": t.turn, "message": msg,
                      "standalone": t.standalone,
                      "read_as": t.standalone if t.standalone != msg else None,
-                     "rewrites": t.rewrites, "answer": public(t.answer)}
+                     "rewrites": t.rewrites, "answer": answer}
 
     def investigator(self, user: User, body: dict[str, Any], app: Any) -> Any:
         """An investigator for this turn, or None (today's chat). Only with

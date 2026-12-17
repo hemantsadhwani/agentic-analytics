@@ -1300,6 +1300,211 @@
       "title": "Tile",
       "type": "object"
     },
+    "Trace": {
+      "additionalProperties": false,
+      "description": "The answer's own trace as a tree, built by code from the spans of this request (no\nquery to AWS). Drawn under the answer; a page that does not know it skips it.",
+      "properties": {
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "default": 0,
+          "title": "Cost Usd"
+        },
+        "model_calls": {
+          "default": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "spans": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TraceSpan"
+          },
+          "title": "Spans",
+          "type": "array"
+        },
+        "tokens_in": {
+          "default": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "default": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        },
+        "total_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Total Ms"
+        },
+        "trace_id": {
+          "title": "Trace Id",
+          "type": "string"
+        },
+        "truncated": {
+          "default": 0,
+          "title": "Truncated",
+          "type": "integer"
+        },
+        "type": {
+          "const": "trace",
+          "default": "trace",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trace_id",
+        "total_ms"
+      ],
+      "title": "Trace",
+      "type": "object"
+    },
+    "TraceSpan": {
+      "additionalProperties": false,
+      "description": "One step of the answer's trace (ADR-0037), numbers and names only: never a question's\ntext, an answer, a user id or an error's message (its type only).",
+      "properties": {
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "depth": {
+          "minimum": 0,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "kind": {
+          "enum": [
+            "agent",
+            "tool",
+            "model",
+            "guardrail",
+            "step"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Ms"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "start_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Start Ms"
+        },
+        "tokens_in": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens In"
+        },
+        "tokens_out": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens Out"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "depth",
+        "start_ms",
+        "ms"
+      ],
+      "title": "TraceSpan",
+      "type": "object"
+    },
     "UnderstoodLine": {
       "additionalProperties": false,
       "properties": {
@@ -1483,6 +1688,7 @@
             "summary": "#/$defs/Summary",
             "table": "#/$defs/Table",
             "tile": "#/$defs/Tile",
+            "trace": "#/$defs/Trace",
             "working": "#/$defs/Working"
           },
           "propertyName": "type"
@@ -1535,6 +1741,9 @@
           },
           {
             "$ref": "#/$defs/Finding"
+          },
+          {
+            "$ref": "#/$defs/Trace"
           }
         ]
       },

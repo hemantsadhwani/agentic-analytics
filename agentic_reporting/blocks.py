@@ -307,9 +307,39 @@ class DataNotes(_Block):
     basis: str = "Written by code from the data's own dates"
 
 
+class TraceSpan(_Block):
+    """One step of the answer's trace (ADR-0037), numbers and names only: never a question's
+    text, an answer, a user id or an error's message (its type only)."""
+    name: str                       # "invoke_agent sales", "execute_tool governed_sql", "chat deepseek.v3.2"
+    kind: Literal["agent", "tool", "model", "guardrail", "step"]
+    depth: int = Field(ge=0)        # 0 = the answer itself
+    start_ms: Number                # from the answer's start
+    ms: Number
+    error: str | None = None        # the error's type, e.g. "OperationalError"
+    model: str | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost_usd: Number | None = None
+    detail: str | None = None       # e.g. "task t2 · done"
+
+
+class Trace(_Block):
+    """The answer's own trace as a tree, built by code from the spans of this request (no
+    query to AWS). Drawn under the answer; a page that does not know it skips it."""
+    type: Literal["trace"] = "trace"
+    trace_id: str
+    total_ms: Number
+    cost_usd: Number = 0
+    model_calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    spans: list[TraceSpan] = []     # depth-first, in start order
+    truncated: int = 0              # spans left out past the cap
+
+
 Block = Annotated[
     Summary | Kpis | Tile | Bars | Line | Band | Share | Names | Table | Sources | Working
-    | Question | Notice | DataNotes | Plan | Finding,
+    | Question | Notice | DataNotes | Plan | Finding | Trace,
     Field(discriminator="type"),
 ]
 
@@ -841,8 +871,27 @@ def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> An
       were cited, and ``Working`` last;
     * an investigation (the body carries ``investigation``): ``Summary``, ``DataNotes``,
       ``Plan``, one ``Finding`` per finding, a ``Notice`` (limit) naming what did not finish,
-      and ``Working`` last (see ``_investigation_answer``).
+      and ``Working`` (see ``_investigation_answer``);
+    * every answer whose body carries ``trace`` ends with a ``Trace`` (ADR-0037).
     """
+    state = _answer_blocks(body, thread)
+    if (tr := _trace(body.get("trace"))) is not None:
+        state.blocks.append(tr)
+    return state
+
+
+def _trace(dump: Any) -> Trace | None:
+    """The body's ``trace`` as a block, or None (absent or malformed: never fails the answer)."""
+    if not isinstance(dump, dict):
+        return None
+    from pydantic import ValidationError
+    try:
+        return Trace.model_validate({**dump, "type": "trace"})
+    except ValidationError:
+        return None
+
+
+def _answer_blocks(body: dict[str, Any], thread: str | None) -> AnswerState:
     status = str(body.get("status") or "error")
     text = str(body.get("text") or "")
     blocks: list[Any] = []

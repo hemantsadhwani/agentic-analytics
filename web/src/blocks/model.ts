@@ -26,6 +26,8 @@ export type {
   PlanTask,
   Finding,
   DataNotes,
+  Trace,
+  TraceSpan,
 } from "./types";
 
 export type AnswerState = GenAnswerState;

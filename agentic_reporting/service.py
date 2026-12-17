@@ -5,6 +5,8 @@
 
     GET  /healthz                         liveness: the process is up (builds nothing)
     GET  /api/health                      the chat core's health: model, today's budget
+    GET  /api/ops                         the Operations view: last 24 hours of answers (ops.py)
+    GET  /api/ops/trace/{key}             one answer's trace, names and numbers only
     POST /api/ask                         {"question", "metric"?}  -> the checked answer
     POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)
     POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks
@@ -507,6 +509,20 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
         if isinstance(body, dict):              # no network call: card_ok is None until first use
             from agentic_reporting import demand_review
             body["demand"] = demand_review.health(get_reviews())
+        return reply(code, body)
+
+    # -- the public Operations view (ops.py): numbers and step names, never text or users --
+
+    @api.get("/api/ops", tags=["ops"],
+             summary="The last 24 hours of answers: counts, time, model cost, slowest and newest.")
+    async def ops() -> Response:
+        code, body = await on_core(lambda: get_app().ops())
+        return reply(code, body)
+
+    @api.get("/api/ops/trace/{key}", tags=["ops"],
+             summary="One answer's trace as a tree: names, times, tokens and cost only.")
+    async def ops_trace(key: str) -> Response:
+        code, body = await on_core(lambda: get_app().ops_trace(key))
         return reply(code, body)
 
     # -- the public chat --

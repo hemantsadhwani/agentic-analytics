@@ -238,6 +238,46 @@ class Held(SpanProcessor):
             pass
 
 
+class Collector(SpanProcessor):
+    """Keeps the finished spans of the last few traces of THIS process, as ``line`` dicts, so the
+    answer can carry its own trace (``trace_view.py``) without a query to AWS. Bounded: at most
+    ``MAX_TRACES`` traces (the oldest goes first) and ``MAX_SPANS`` spans each. Thread-safe:
+    an investigation's agents end spans on several threads at once."""
+
+    MAX_TRACES = 32
+    MAX_SPANS = 600
+
+    def __init__(self) -> None:
+        from collections import OrderedDict
+        self._traces: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def on_start(self, span: Any, parent_context: Any = None) -> None:
+        return None
+
+    def on_end(self, span: ReadableSpan) -> None:
+        rec = line(span)
+        with self._lock:
+            spans = self._traces.get(rec["trace_id"])
+            if spans is None:
+                spans = self._traces[rec["trace_id"]] = []
+                while len(self._traces) > self.MAX_TRACES:
+                    self._traces.popitem(last=False)
+            if len(spans) < self.MAX_SPANS:
+                spans.append(rec)
+
+    def take(self, trace_id: str) -> list[dict[str, Any]]:
+        """The spans of one trace, removed from memory (empty when unknown)."""
+        with self._lock:
+            return self._traces.pop(trace_id, [])
+
+    def shutdown(self) -> None:
+        return None
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
+
+
 def processor_for(mode: str) -> SpanProcessor:
     """The span processor of one export route (``tracing.MODES``)."""
     if mode == "log":

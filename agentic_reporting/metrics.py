@@ -64,7 +64,8 @@ def line(*, seconds: float, error: bool, route: str | None = None, status: str |
 def answering(**fields: Any) -> Iterator[dict[str, Any]]:
     """Time the block as one answer and write its line when it ends. The block fills the
     yielded dict (``route``, ``status``, ``cost_usd``). An exception counts as an error and is
-    re-raised unchanged."""
+    re-raised unchanged. Afterwards the dict also holds ``trace`` (the answer's trace view, or
+    None when tracing is off), ``seconds`` and ``error``."""
     from agentic_reporting import tracing
     tracing.last_trace_id(clear=True)       # this thread answered someone else before
     seen: dict[str, Any] = dict(fields)
@@ -76,9 +77,20 @@ def answering(**fields: Any) -> Iterator[dict[str, Any]]:
         error = True
         raise
     finally:
+        seconds = time.perf_counter() - t0
+        tid = None
         try:
-            rec = line(seconds=time.perf_counter() - t0, error=error, **seen)
+            rec = line(seconds=seconds, error=error, **seen)
             if rec is not None:
                 jsonlines.emit(rec)
+            tid = tracing.trace_id() or tracing.last_trace_id()
         except Exception:  # noqa: BLE001, S110 - a metric line is never worth an answer
             pass
+        # For the caller, after the line is written (never in it): the answer's own trace as the
+        # page draws it (trace_view.py), its time and whether it failed (ops.py records them).
+        try:
+            from agentic_reporting import trace_view
+            seen["trace"] = trace_view.view(tracing.take(tid))
+        except Exception:  # noqa: BLE001 - nor is a trace view
+            seen["trace"] = None
+        seen["seconds"], seen["error"] = round(seconds, 3), error

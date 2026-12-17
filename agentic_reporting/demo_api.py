@@ -223,6 +223,17 @@ class Demo:
                 self._inv_store = open_store()
         return getattr(self, "_inv_store", None)
 
+    def ops(self) -> tuple[int, dict[str, Any]]:
+        """The public Operations view: the last 24 hours of answers (ops.py)."""
+        from agentic_reporting import ops
+        return 200, ops.summary(self.investigation_store())
+
+    def ops_trace(self, key: str) -> tuple[int, dict[str, Any]]:
+        """One answer's trace for the Operations view, or 404."""
+        from agentic_reporting import ops
+        found = ops.trace(self.investigation_store(), key)
+        return (200, found) if found is not None else (404, {"error": "not_found"})
+
     def health(self) -> tuple[int, dict[str, Any]]:
         try:
             b = self.budget.status()
@@ -270,6 +281,10 @@ class Demo:
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
             log({"event": "budget_spend_failed", "error": type(e).__name__})
         out = public(a)
+        if m.get("trace"):
+            out["trace"] = m["trace"]           # the answer's own trace, drawn under it
+        from agentic_reporting import ops
+        ops.record(self.investigation_store(), m, seconds=m["seconds"])
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,
