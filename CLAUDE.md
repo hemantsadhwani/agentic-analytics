@@ -162,7 +162,8 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        series-month; a new request for a month whose review WAITS replaces it in ONE transaction
                        (taskstore takeover: old -> CANCELED, claim passes, new stored, or nothing); a RUNNING review is
                        never replaced (duplicate). The page's "Run again" sends `again: true` on the sales assistant's
-                       own route (not in the A2A contract; contracts.py is still version 1).
+                       own route (not in the A2A contract; contracts.py is still version 1). ON DEV since 17 Dec 2026
+                       (923f5c2); prod after its promote.
                        retest.py = the re-test of auto_ets and auto_arima in one process per CPU (fork + pipes; same
                        numbers, proved by tests and by the worker's own `{"check": "retest", "compare": true}`; a failed
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
