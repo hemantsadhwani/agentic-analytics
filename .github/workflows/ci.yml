@@ -183,7 +183,8 @@ jobs:
         with:
           path: samples/.cache
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
-      - run: pip install -e ".[dev,forecast,mcp,api,a2a,ingest]" "reportlab==5.1.3" "pillow==13.0.0"
+      # ontology: the run_cypher surface imports text_to_cypher -> graphdb -> rdflib.
+      - run: pip install -e ".[dev,forecast,mcp,api,a2a,ingest,ontology]" "reportlab==5.1.3" "pillow==13.0.0"
       - run: python samples/load_adventureworks.py
       - run: pytest -q tests/test_prompt_guard.py tests/test_condition_guard.py tests/test_guardrail.py tests/test_defect_*.py
       - run: python eval/datasets/redteam/make_attacks_dev.py --check

@@ -202,7 +202,8 @@ agentic_reporting/prompt_guard.py   code guards against prompt attacks (ADR-0034
                        ungrounded/relevant on document answers (words only; numbers stay with check.py);
                        safe_error on error text. sql_guard.py also holds each filter, date and measure to its
                        column. guardrail.py = Bedrock Guardrails by ApplyGuardrail, OFF unless AR_GUARDRAIL_ID
-                       (Terraform guardrail.tf, guardrail_enabled default false; needs the owner's bootstrap lines)
+                       (Terraform guardrail.tf; the module default is false, envs/dev and envs/prod set it true since
+                       the owner applied the bootstrap lines on 17 Dec 2026: ON DEV since 13ecfc0, prod after its promote)
 
 ## Commands
 
