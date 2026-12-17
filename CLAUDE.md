@@ -175,8 +175,10 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        (indexer.py: one SQLite file in S3, docs/index/, replaced by a conditional write). The chat copies
                        those rows into its own index (agentic_reporting/remote_index.py, DocIndex.adopt; ETag check every
                        5 min). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
-                       Terraform infra/modules/app/ingest.tf, OFF by default (ingest_enabled): the deploy role and the
-                       boundary need new lines first (docs/runbooks/ingestion.md). NOT deployed. Evals: eval/parser_bench.py,
+                       Terraform infra/modules/app/ingest.tf (ingest_enabled; true in envs/dev and envs/prod since the
+                       owner applied the bootstrap lines on 17 Dec 2026). ON DEV since 17 Dec 2026 (452f630; first run:
+                       price list, 13 s, 81 chunks, chat cited it); prod after its promote. The chat does NOT use the
+                       LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned

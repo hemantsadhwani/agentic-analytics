@@ -64,14 +64,17 @@ result files). 36 questions: tables, figures, scanned, must-refuse; half dev, ha
 | baseline | held-out | 1.00 / 1.00 / 0.50 | 0.746 | 0 |
 | + LLM reranker | held-out | 1.00 / 1.00 / 0.75 | 0.832 | +230 ms |
 
-Held-out answers on the chosen arm: 18 of 18 answerable questions right, 4 of 4 must-refuse
-refused, 0 wrong, no leak. **Verdict by the sealed rule: FAIL on one gate** (scanned recall@5 0.75,
-floor 0.80). All answer gates and all hard gates pass.
+Held-out answers on the chosen arm: 14 of 14 answerable questions right (tables 6, figures 4,
+scanned 4), 4 of 4 must-refuse refused, 0 wrong, no leak. The chosen arm uses the LLM reranker,
+which the deployed chat does not call yet (it is in `eval/ingest_eval.py` only).
+**Verdict by the sealed rule: FAIL on one gate** (scanned recall@5 0.75, floor 0.80). All answer gates and all hard gates pass.
 
 ## 5. What this does not prove
 
-- **Not deployed.** The state machine, the rules and the function have never run in AWS. The
-  security lines the deploy needs are prepared for the owner, not applied.
+- **One run in AWS so far.** On dev (17 Dec 2026, release `452f630`): the sample price list
+  uploaded, the run succeeded in 13 s, 81 chunks indexed ($0.00025), and the dev chat cited
+  "Adventure Works Price List, page 1" for a dealer price that matches the warehouse. The
+  numbers above come from laptop runs on the same code, not from AWS.
 - **Three small, clean, generated files.** Real documents are messier: skewed scans, multi-column
   layouts, tables without rules. The parser choice holds for these files only.
 - **The scanned slice is weak.** The flyer repeats facts the warehouse already holds, so a right

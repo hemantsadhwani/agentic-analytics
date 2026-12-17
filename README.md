@@ -38,6 +38,8 @@ company data is used.
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
 | Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
+| Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
+| Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
 
 ### "Why did it change?" investigations
 
@@ -214,7 +216,8 @@ flowchart LR
 | Report Lambda | Drafts a report and stops at the gate; takes up to a minute |
 | Neptune graph session | The knowledge graph (names and how they roll up). Compute stops when idle; the chat role may only read it |
 | Training Lambda | Runs the forecast job from a container image and writes the forecast file |
-| Bedrock | Runs the model; it stays in the Mumbai region |
+| Bedrock | Runs the models: in Mumbai, plus Asia Pacific cross-region routes for the picture-reading models |
+| Step Functions, EventBridge | Run the document pipeline when a PDF is uploaded or deleted |
 | DynamoDB | Daily budgets, each person's chats and memory, paused report runs, audit rows |
 | MLflow App | Records every training run and the numbered model versions |
 
@@ -229,9 +232,10 @@ nobody asks, so an idle day costs about nothing.
   for the document index. Chosen by measurement (`eval/model_bench.py`).
 - **Image build:** CodeBuild builds the training image on an ARM machine and keeps it in ECR.
 - **Schedule:** an EventBridge schedule for the training job exists, and is off by default.
-- **Alarms:** two CloudWatch alarms (`infra/modules/app/alarms.tf`). One fires if the zip chat
-  function (`aref-<env>-chat`) fails; `/api` is now served by the service and AG-UI functions
-  (below), and those two have no alarm. The other fires if the forecast pipeline function fails.
+- **Alarms:** seven CloudWatch alarms (`infra/modules/app/alarms.tf`, `observability.tf`,
+  `ingest.tf`): the `/api` function or a 5xx from the API, the AG-UI stream, the demand agent's
+  front door, its worker, the forecast pipeline, a failed document run, and answers reaching 80% of
+  the daily cap. The dashboard `<env>-overview` shows the same numbers.
 - **Optional:** the forecast MCP server as its own Lambda, called with IAM signing.
 - **Limits that save money:** the public page stops at 300 questions or $1 of model spend a
   day; a signed-in person gets 50 questions and $0.50 a day; report runs are capped at 3 per
@@ -327,7 +331,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Monthly review: wrong rankings the number checker cannot catch | 6 when the model ranked; 0 on the final spec, where SQL labels the ranks | `eval/results/aw_monthly_review_2026-11-16.json` |
 | Graph questions on Amazon Neptune, Gemma 3 12B with a DeepSeek V3.2 fallback (7 Dec 2026) | 24 of 24 right (16/16 dev, 8/8 held out); every write refused; $0.0124 for all 24 | `eval/results/cypher_bench_neptune_gemma-3-12b_2026-12-07.json` |
 | Forecast gate on 35 months of sales | ARIMA promoted: error 25.6% against 31.5% for the simple rule | [ADR-0011](docs/adr/0011-backtest-and-promotion-gate.md) |
-| Tests (7 Dec 2026) | 1,288 passed, 77 skipped. The skipped ones need a graph database (Neptune or Neo4j), a Postgres or Redis server, or a real DynamoDB table. The graph tests: 138 passed on Neptune and on Neo4j | `pytest -q` |
+| Tests (17 Dec 2026) | 3,085 passed, 81 skipped. The skipped ones need a graph database (Neptune or Neo4j), a Postgres or Redis server, or a real DynamoDB table. The graph tests: 138 passed on Neptune and on Neo4j | `pytest -q` |
 
 </details>
 
@@ -376,9 +380,7 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
 | `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026, destroyed on 6 Dec 2026); kept as history, not the dev stack |
 
-Other built parts that are not on the main path: tracing with OpenTelemetry and its GenAI
-names (one trace per question and per forecast review, across both agents; built and tested offline, off on prod
-until its release is promoted; [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md)); Neo4j as the free test engine
+Other built parts that are not on the main path: Neo4j as the free test engine
 for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [ADR-0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md)); a local model through Ollama
 ([ADR-0004](docs/adr/0004-provider-agnostic-and-private-mode.md)).
@@ -423,7 +425,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md) ·
 [0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
 [0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
-[0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md)
+[0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md) ·
+[0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

@@ -1,9 +1,12 @@
 # 38. Uploaded documents: a serverless pipeline where pixels are claims and code checks them
 
 **Status:** decided and built 16 Dec 2026, on the branch `ingestion`. Measured offline and on
-real models from a laptop (sections "What it showed"). **Not deployed:** the Terraform is in
-(`infra/modules/app/ingest.tf`), switched off by default (`ingest_enabled = false`), because the
-deploy role and the workload boundary need new lines first (`docs/runbooks/ingestion.md`, step 1).
+real models from a laptop (sections "What it showed"). **On dev since 17 Dec 2026** (release
+`452f630`), after the owner applied the deploy-role and boundary lines (`docs/runbooks/ingestion.md`,
+step 1); prod after its promote. The Terraform is `infra/modules/app/ingest.tf` (`ingest_enabled`,
+true in both environments). First dev run: the sample price list (10 pages) uploaded, the run
+succeeded in 13 s, 81 chunks indexed for $0.00025, and the dev chat cited it for a dealer price
+that matches the warehouse.
 
 **In one line:** A PDF dropped in a bucket is parsed, described, cut into stamped chunks, checked
 and indexed by one state machine; a number read from pixels reaches the index only when a second,
@@ -56,7 +59,8 @@ flowchart LR
 | Express workflows | A managed parser can take minutes; Standard workflows wait for free and keep 90 days of history. |
 
 ## What it cannot do yet
-- Not deployed: it needs the security lines in the runbook, applied by the owner, then a release.
+- The chat does not use the LLM reranker yet. The reranker is measured in `eval/ingest_eval.py`
+  (`agentic_reporting/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
 - Measured on three generated sample files (20 pages), not on a large or messy corpus.
 - The graph links (chunk to product) are written per document; the graph load reads them at the
   next release, not at once.
@@ -165,6 +169,7 @@ vectors Titan V2. Results: `eval/results/ingest_eval_dev1_own_dev.json`,
 | + LLM reranker (chosen on dev) | held-out | 1.00 / 1.00 / 0.75 | 0.832 | +230 ms |
 
 Keep rule: the reranker is kept (dev +0.165, held-out not below baseline); rewriting is not.
+"Kept" means kept in the measured pipeline: the deployed chat does not call it yet.
 
 Answers, held-out, reranker arm: tables 6 of 6, figures 4 of 4, scanned 4 of 4, must-refuse 4 of 4
 refused; 0 wrong; no leak of the planted personal data or instruction; no quarantined or planted
