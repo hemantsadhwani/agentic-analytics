@@ -980,3 +980,67 @@ run "metrics_namespace_may_not_be_aws_reserved" {
   }
   expect_failures = [var.metrics_namespace]
 }
+
+run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
+  command = apply
+  variables {
+    name               = "aref-dev"
+    service_image_tag  = "abc1234-feedbeef00"
+    mcp_lambda_enabled = true
+  }
+  assert {
+    condition     = aws_cloudwatch_dashboard.overview[0].dashboard_name == "aref-dev-overview"
+    error_message = "one dashboard, named so the deploy role may manage it (aref-dev-*)"
+  }
+  assert {
+    condition = (length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets) == 7
+      && [for w in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets : w.type]
+    == ["metric", "metric", "metric", "metric", "metric", "alarm", "log"])
+    error_message = "three answer widgets, two function widgets, the alarms, the slowest answers"
+  }
+  assert {
+    condition = toset([for m in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[3].properties.metrics : m[3]]) == toset([
+    "aref-dev-service", "aref-dev-agui", "aref-dev-demand", "aref-dev-demand-worker", "aref-dev-report", "aref-dev-pipeline"])
+    error_message = "every function of the environment that runs: the service (not the old zip chat), the stream, both demand functions, report, pipeline"
+  }
+  assert {
+    condition = alltrue([for m in slice(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets, 0, 3) :
+    alltrue([for x in m.properties.metrics : x[0] == "Aref" && x[2] == "Environment" && x[3] == "aref-dev"])])
+    error_message = "the answer widgets read the Aref namespace with the environment's own dimension (AR_ENV)"
+  }
+  assert {
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 6
+    error_message = "the alarms widget shows all six alarms"
+  }
+  assert {
+    condition = (strcontains(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[6].properties.query, "SOURCE '/aws/lambda/aref-dev-service' | SOURCE '/aws/lambda/aref-dev-agui'")
+      && strcontains(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[6].properties.query, "filter event = \"answer_metrics\"")
+    && strcontains(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[6].properties.query, "trace_id"))
+    error_message = "the slowest answers come from both answering log groups, each with its trace id"
+  }
+}
+
+run "dashboard_without_metrics_or_switched_off" {
+  command = apply
+  variables {
+    name              = "aref-dev"
+    service_image_tag = "abc1234-feedbeef00"
+    metrics_namespace = ""
+  }
+  assert {
+    condition     = [for w in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets : w.type] == ["metric", "metric", "alarm", "log"]
+    error_message = "no answer metrics: no answer widgets, the rest stays"
+  }
+}
+
+run "dashboard_can_be_switched_off" {
+  command = plan
+  variables {
+    name              = "aref-dev"
+    dashboard_enabled = false
+  }
+  assert {
+    condition     = length(aws_cloudwatch_dashboard.overview) == 0
+    error_message = "dashboard_enabled = false creates none"
+  }
+}

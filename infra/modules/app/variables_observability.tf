@@ -21,3 +21,9 @@ variable "metrics_namespace" {
     error_message = "metrics_namespace is \"\" or a CloudWatch namespace (letters, digits, . _ / # : -) that does not start with AWS/ (reserved)."
   }
 }
+
+variable "dashboard_enabled" {
+  description = "Create the environment's CloudWatch dashboard \"<name>-overview\" (reads existing metrics and logs only)."
+  type        = bool
+  default     = true
+}
