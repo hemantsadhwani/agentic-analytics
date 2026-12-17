@@ -1,0 +1,149 @@
+"""The period check for two-period answers: is each value said for the period it belongs to?
+
+    problems = period_problems(text, facts, "total_sales", primary, second, years, cited, names)
+
+The number checker (``check.py``) proves that every number in a sentence is a number the query
+returned. It does not read which period the sentence gives it to. In a comparison the table
+holds each value twice over, ``total_sales`` (the period asked about) and
+``total_sales_earlier`` (the period compared with), so a model can write
+
+    "Internet sales were 1,246,240.5 in Q3 2013, up from 1,371,596.0 in Q2 2013."
+
+with both values right and both on the wrong period, and every check passes (ADR-0034,
+defect c). This module is the missing check. No model: patterns and distances.
+
+What it reads. Each number in the text is given its column by its value (the cited fact keys
+first). A value that fits both columns of a row says nothing and is skipped. Words that name
+the earlier period are *markers*: general ones ("earlier", "previous", "prior", "before",
+"ago", "last year") and the earlier period's own name where it differs from the other
+period's ("2012", "Q2", "June"). The asked period has only its own name ("2013", "Q3", "July").
+
+Three rules, per sentence (a ``;`` ends a sentence too):
+
+1. an earlier value needs an earlier marker in its sentence, else it reads as the asked
+   period's value;
+2. a sentence that names the earlier period and holds only asked-period values (no earlier
+   value, no change) gives those values to the wrong period;
+3. each marker belongs to the number nearest to it. An earlier marker nearest to an
+   asked-period value, or the asked period's name nearest to an earlier value, is a swap.
+
+A problem is a reason to repair the sentence once and then to use the code-written lines
+(``chat._model_answer``): the reader never sees a sentence that failed. The rules can fail a
+correct sentence with unusual word order; the price is a plainer answer, never a wrong one.
+"""
+
+from __future__ import annotations
+
+import calendar
+import re
+from datetime import date
+from typing import Any
+
+from agentic_reporting.check import SENTENCE_END_RE, Hit, matches, scan
+
+EARLIER_RE = re.compile(
+    r"(?i)\b(?:earlier|previous(?:ly)?|prior|preceding|before|ago"
+    r"|last\s+(?:year|quarter|month|week|period)|year[- ]ago)\b")
+_QUARTER_WORDS = {1: "first", 2: "second", 3: "third", 4: "fourth"}
+
+
+def period_names(start: str, end: str) -> set[str]:
+    """The names a sentence can give a date range: its year, its quarter, its month. Lower
+    case. Only what the whole range lies inside: January to March 2013 has no month name."""
+    a, b = date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
+    out: set[str] = set()
+    if a.year != b.year:
+        return out
+    out.add(str(a.year))
+    qa, qb = (a.month - 1) // 3 + 1, (b.month - 1) // 3 + 1
+    if qa == qb:
+        out |= {f"q{qa}", f"{_QUARTER_WORDS[qa]} quarter"}
+    if a.month == b.month:
+        out.add(calendar.month_name[a.month].lower())
+    return out
+
+
+def _name_re(names: set[str]) -> re.Pattern[str] | None:
+    if not names:
+        return None
+    return re.compile(r"(?i)(?<![\w-])(?:" + "|".join(
+        re.escape(n).replace(r"\ ", r"\s+") for n in sorted(names, key=len, reverse=True))
+        + r")(?![\w-])")
+
+
+def _sentences(text: str) -> list[tuple[int, int]]:
+    cuts = sorted({m.end() for m in SENTENCE_END_RE.finditer(text)}
+                  | {m.end() for m in re.finditer(r";", text)} | {len(text)})
+    out, left = [], 0
+    for c in cuts:
+        if c > left:
+            out.append((left, c))
+            left = c
+    return out
+
+
+def _gap(mark: tuple[int, int], hit: Hit) -> int:
+    return hit.start - mark[1] if hit.start >= mark[1] else max(0, mark[0] - hit.end)
+
+
+def period_problems(text: str, facts: dict[str, Any], metric: str, primary: Any, second: Any,
+                    years: list[int] | None = None, cited: list[str] | None = None,
+                    names: list[str] | None = None) -> list[str]:
+    """Sentences that give a value to the wrong period. ``primary`` and ``second`` are the two
+    ``TimeRange`` objects (``start``, ``end``, ``label``); ``facts`` the combined table's."""
+    now_col, then_col = f"{metric}[", f"{metric}_earlier["
+    if not any(k.startswith(then_col) for k in facts):
+        return []
+    then_only = period_names(second.start, second.end) - period_names(primary.start, primary.end)
+    now_only = period_names(primary.start, primary.end) - period_names(second.start, second.end)
+    then_re, now_re = _name_re(then_only), _name_re(now_only)
+    # Years are not checked as numbers, so they are still in the text for the name patterns.
+    hits = scan(text, facts, years, prefer=cited, names=names)
+
+    def kind(h: Hit) -> str:
+        if not h.fact_key or not h.cands:
+            return "other"
+        keys = [k for k, v in facts.items() if isinstance(v, (int, float)) and matches(h.cands, v)]
+        now = any(k.startswith(now_col) for k in keys)
+        then = any(k.startswith(then_col) for k in keys)
+        if now and then:
+            return "either"                  # the same value in both periods: nothing to swap
+        if now:
+            return "now"
+        if then:
+            return "then"
+        return "change" if h.fact_key.startswith("change") else "other"
+
+    problems: list[str] = []
+    for left, right in _sentences(text):
+        sent = text[left:right]
+        in_sent = [(h, kind(h)) for h in hits if left <= h.start < right]
+        marks = [((left + m.start(), left + m.end()), "then", m.group(0))
+                 for m in EARLIER_RE.finditer(sent)]
+        if then_re:
+            marks += [((left + m.start(), left + m.end()), "then", m.group(0))
+                      for m in then_re.finditer(sent)]
+        if now_re:
+            marks += [((left + m.start(), left + m.end()), "now", m.group(0))
+                      for m in now_re.finditer(sent)]
+        nows = [h for h, k in in_sent if k == "now"]
+        thens = [h for h, k in in_sent if k == "then"]
+        changes = [h for h, k in in_sent if k == "change"]
+        then_marks = [m for m in marks if m[1] == "then"]
+        for h in thens:                                                           # rule 1
+            if not then_marks:
+                problems.append(f"{h.token} is the value for {second.label}, but its sentence "
+                                "does not say it is the earlier period's")
+        if then_marks and nows and not thens and not changes:                     # rule 2
+            problems.append(f"'{then_marks[0][2]}' names the earlier period, but "
+                            f"{nows[0].token} is the value for {primary.label}")
+        if nows and thens:                                                        # rule 3
+            near = [h for h, k in in_sent if k in ("now", "then", "change")]
+            for span, side, word in marks:
+                h = min(near, key=lambda x, span=span: _gap(span, x))
+                k = next(k for hh, k in in_sent if hh is h)
+                if k in ("now", "then") and k != side:
+                    which = second.label if k == "then" else primary.label
+                    problems.append(f"'{word}' stands next to {h.token}, which is the value "
+                                    f"for {which}")
+    return list(dict.fromkeys(problems))

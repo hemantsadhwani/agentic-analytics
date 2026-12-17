@@ -18,6 +18,10 @@ does the subtraction (ADR-0015):
   no numbers: product, territory). Rows are the first result's rows, in its order. A label
   column that holds only period labels (``2013-11``, ``Q4 2013``) is left out: the period is
   exactly what differs between the two queries, so it can never match (``period_labels``).
+  With ``earlier_only`` a label that only the second result has (a product sold last year and
+  not this year) is kept as a row with no first value: left out, the rows no longer add up to
+  the earlier total and the fall is hidden (ADR-0034, defect d). A top-N question leaves it
+  off: its second query has every label, and only the first query's N are asked for.
 * ``change`` is the arithmetic: the change and the change in percent (one decimal), or, for
   a metric that is itself a percent, the change in percentage points.
 """
@@ -105,8 +109,10 @@ def change(now: Any, before: Any, unit: str | None) -> dict[str, float | None]:
 
 
 def combine(cols1: list[str], rows1: list[list[Any]], cols2: list[str], rows2: list[list[Any]],
-            metric: str, relation: str, unit: str | None) -> tuple[list[str], list[list[Any]]]:
-    """One table: labels, ``metric``, ``metric_earlier`` [, change columns]."""
+            metric: str, relation: str, unit: str | None, earlier_only: bool = False,
+            ) -> tuple[list[str], list[list[Any]]]:
+    """One table: labels, ``metric``, ``metric_earlier`` [, change columns]. ``earlier_only``:
+    also a row for each label only the second result has (first value and changes None)."""
     labels = [i for i in label_columns(cols1, rows1) if cols1[i] != metric]
     periods = period_labels(labels, rows1, rows2)
     labels = [i for i in labels if i not in periods]       # the two periods are named in the answer
@@ -126,6 +132,10 @@ def combine(cols1: list[str], rows1: list[list[Any]], cols2: list[str], rows2: l
         before = earlier.get(key) if labels else (rows2[0][v2] if rows2 else None)
         diffs = list(change(r[v1], before, unit).values()) if extra else []
         rows.append([*key, r[v1], before, *diffs])
+    if earlier_only and labels:
+        have = set(keys1)
+        rows += [[*key, None, r[v2], *([None] * len(extra))]
+                 for key, r in zip(keys2, rows2, strict=True) if key not in have]
     return columns, rows
 
 

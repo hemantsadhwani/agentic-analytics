@@ -70,10 +70,18 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from agentic_reporting import progress, tracing
 from agentic_reporting.check import check_section, name_spans, row_labels
-from agentic_reporting.compare import CannotCompare, combine, signed, strip_limit, swap_dates
+from agentic_reporting.compare import (
+    LIMIT_RE,
+    CannotCompare,
+    combine,
+    signed,
+    strip_limit,
+    swap_dates,
+)
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
+from agentic_reporting.period_check import period_problems
 from agentic_reporting.providers.base import ProviderUnavailable
 from agentic_reporting.schema_graph import (
     DEFAULT_METRICS,
@@ -777,8 +785,11 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
         sql2 = strip_limit(swap_dates(written.sql, (p.start, p.end), (s.start, s.end)))
         with progress.stage("run_sql_earlier"):
             second = execute(db, replace(written, sql=sql2), lr)
+        # Every label of the earlier period is kept, unless the question asked for a top few
+        # (then the first period's rows are the question): ADR-0034, defect d.
         cols, rows = combine(result.columns, result.rows, second.columns, second.rows, name,
-                             two.relation, mdef.get("unit"))
+                             two.relation, mdef.get("unit"),
+                             earlier_only=not LIMIT_RE.search(written.sql))
     except (CannotCompare, SQLRefused, sqlite3.DatabaseError) as e:
         ans.status, ans.text, ans.columns, ans.rows = "refused", f"Refused: {e}", [], []
         return ans
@@ -790,6 +801,10 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
     if second.truncated:
         ans.assumptions.append(f"the second period has more than {len(second.rows)} rows; "
                                "a label not among them shows no earlier value")
+    gone = sum(1 for r in rows[len(result.rows):])
+    if gone:
+        ans.assumptions.append(f"{gone} row{'s' if gone != 1 else ''} had a value only in the "
+                               f"earlier period ({s.label}); shown with no value for {p.label}")
     if len(rows) == 1:
         with progress.stage("write_answer"):
             ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
@@ -817,6 +832,25 @@ def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
     elif cell.get("change") is not None:
         pct = cell.get("change_pct")
         part += (f"; change {signed(_fmt(cell['change']))}"
+                 + (f" ({signed(_fmt(pct))}%)" if pct is not None else ""))
+    return (f"{', '.join(names)}: " if names else "") + part + "."
+
+
+def compare_line(name: str, label: str, columns: list[str], row: list[Any]) -> str:
+    """One row of a comparison in the code-written lines: "Wheels: Total sales (USD) no data,
+    earlier 609,914.3." Each value is named by its column, so a row with no value in one
+    period can never show the other period's value in its place."""
+    cell = dict(zip(columns, row, strict=True))
+    names = [str(v) for v in row if isinstance(v, str)]
+
+    def val(v: Any) -> str:
+        return _in_unit(label, v) if is_number(v) else "no data"
+    part = f"{label} {val(cell.get(name))}, earlier {val(cell.get(f'{name}_earlier'))}"
+    if cell.get("change_pts") is not None:
+        part += f", change {signed(_fmt(cell['change_pts']))} percentage points"
+    elif cell.get("change") is not None:
+        pct = cell.get("change_pct")
+        part += (f", change {signed(_fmt(cell['change']))}"
                  + (f" ({signed(_fmt(pct))}%)" if pct is not None else ""))
     return (f"{', '.join(names)}: " if names else "") + part + "."
 
@@ -870,6 +904,14 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
         with progress.stage("check"):
             chk = check_section(d.text, result.facts, years, used, labels, names=names)
         ans.check = chk.to_dict()
+        # Two periods: each value must be said for its own period (period_check; ADR-0034).
+        wrong_period = (period_problems(d.text, result.facts, lr.metrics[0], tr, second, years,
+                                        [u["fact_key"] for u in used], names)
+                        if chk.ok and second and tr else [])
+        if wrong_period:
+            ans.check["ok"], ans.check["wrong_period"] = False, wrong_period
+            problems, previous = wrong_period, d.text
+            continue
         if chk.ok:
             text = with_separators(d.text, years, names)
             if text != d.text and not check_section(text, result.facts, years, used, labels,
@@ -883,8 +925,9 @@ def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider:
         if one:
             ans.text, ans.answer_mode = one, "template"
             return
-        lines = [template_answer(lr.metric_definitions[lr.metrics[0]]["label"], result.columns, r)
-                 for r in result.rows[:10]]
+        label = lr.metric_definitions[lr.metrics[0]]["label"]
+        lines = [compare_line(lr.metrics[0], label, result.columns, r) if second
+                 else template_answer(label, result.columns, r) for r in result.rows[:10]]
         more = (f" (and {len(result.rows) - 10} more rows in the table)"
                 if len(result.rows) > 10 else "")
         ans.text = " ".join(lines) + more
