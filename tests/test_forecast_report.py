@@ -21,7 +21,7 @@ pytest.importorskip("mcp")          # the forecast client talks MCP, in-process
 
 from agentic_reporting.check import check_section  # noqa: E402
 from agentic_reporting.forecast_source import fetch_section  # noqa: E402
-from agentic_reporting.graph import build_graph, config, initial_state  # noqa: E402
+from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
 from agentic_reporting.providers.fake import (  # noqa: E402
     FABRICATED,
     FabricatingProvider,
@@ -47,9 +47,10 @@ def run_report(tmp_path: Path, db: Path, provider, store: Path | str | None,
                spec: Path = OUTLOOK_SPEC) -> dict:
     """Run the graph end to end with no gate; return the final state."""
     graph = build_graph(provider=provider)
-    graph.invoke(initial_state(str(spec), db_path=str(db), out_dir=str(tmp_path / "out"),
-                               provider=provider.name, no_gate=True, thread="f",
-                               forecast_store=str(store) if store else None), config("f"))
+    request = ReportRequest(str(spec), db_path=str(db), out_dir=str(tmp_path / "out"),
+                            provider=provider.name, no_gate=True, thread="f",
+                            forecast_store=str(store) if store else None)
+    graph.invoke(initial_state(request), config("f"))
     return graph.get_state(config("f")).values
 
 

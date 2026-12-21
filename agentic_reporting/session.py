@@ -224,35 +224,51 @@ def forget_everything(store: StateStore, owner: str, keep_thread: str) -> str:
             "daily limits are not reset.")
 
 
-def command(user: User, message: str, deps: Deps, last: dict[str, Any] | None, thread: str,
-            at: str) -> tuple[chat.ChatAnswer, dict[str, Any]] | None:
+@dataclass(frozen=True)
+class TurnContext:
+    """Where a message arrives: its thread, the thread's previous turn (None for the first) and
+    the time, as an ISO string."""
+
+    thread: str
+    last: dict[str, Any] | None
+    at: str
+
+
+def _memory_answer(status: chat.Status, message: str, text: str,
+                   options: list[dict[str, Any]] | None = None) -> chat.ChatAnswer:
+    """The answer to a memory or preference command: route ``memory``, no pipeline."""
+    return chat.ChatAnswer(status, message, text, options=options or [], route="memory")
+
+
+def command(user: User, message: str, deps: Deps,
+            context: TurnContext) -> tuple[chat.ChatAnswer, dict[str, Any]] | None:
     """A memory or preference command, answered without the pipeline; else None."""
     owner = owner_of(user)
     g, idx = chat.knowledge(deps.db)
-
-    def done(status: str, text: str, **kw: Any) -> chat.ChatAnswer:
-        return chat.ChatAnswer(status, message, text, route="memory", **kw)  # type: ignore[arg-type]
-
+    last, at = context.last, context.at
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
-        return done("answered", forget_everything(deps.store, owner, thread)), {}
+        text = forget_everything(deps.store, owner, context.thread)
+        return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
         kind, what, value = pc
         if kind == "clear":
-            return done("answered", preferences.clear_default(deps.store, owner, what, at)), {}
-        ok, text = preferences.set_default(deps.store, owner, what, value, idx, at)
-        return done("answered" if ok else "refused", text), {}
+            text = preferences.clear_default(deps.store, owner, what, at)
+            return _memory_answer("answered", message, text), {}
+        ok, text = preferences.set_default(deps.store, owner, preferences.DefaultChoice(what, value), idx, at)
+        return _memory_answer("answered" if ok else "refused", message, text), {}
     c = memory.parse_command(message)
     if c is None:
         return None
     if c.kind == "list":
-        return done("answered", remembered(deps.store, owner)), {}
+        return _memory_answer("answered", message, remembered(deps.store, owner)), {}
     if c.kind == "forget_all":
-        return done("clarify", FORGET_ALL_ASK, options=[
-            {"label": "yes, forget everything", "rephrase": "yes"}]), {"pending": "forget_all"}
+        options = [{"label": "yes, forget everything", "rephrase": "yes"}]
+        return _memory_answer("clarify", message, FORGET_ALL_ASK, options), {"pending": "forget_all"}
     if c.kind == "forget":
-        return done("answered", memory.forget_term(deps.store, owner, c.phrase)), {}
-    ok, text = memory.save_term(deps.store, owner, c.phrase, c.target, g, idx, at)
-    return done("answered" if ok else "refused", text), {}
+        text = memory.forget_term(deps.store, owner, c.phrase)
+        return _memory_answer("answered", message, text), {}
+    ok, text = memory.save_term(deps.store, owner, c, (g, idx), at)
+    return _memory_answer("answered" if ok else "refused", message, text), {}
 
 
 # --- step 4 and 5: rewrite and ask -------------------------------------------------------
@@ -342,7 +358,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
     last = deps.store.get(owner, "turn", turn_key(thread, n - 1)) if n > 1 else None
     extra_body: dict[str, Any] = {}
     # 3. memory and preference commands
-    if (cmd := command(user, message, deps, last, thread, at)) is not None:
+    if (cmd := command(user, message, deps, TurnContext(thread, last, at))) is not None:
         ans, extra_body = cmd
         t = Turn(ans, thread, n, message)
         audit.write(ans, _audit_extra(user, thread, n, message))
@@ -378,12 +394,22 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
 
 # --- command line ------------------------------------------------------------------------
 
-def cli_turn(args: Any, user_id: str, sql_p: Any, ans_p: Any, docs: Any, forecasts: Any) -> int:
+@dataclass(frozen=True)
+class Routes:
+    """The models and routes a command-line turn asks through."""
+
+    sql_provider: Any
+    answer_provider: Any
+    documents: Any = None
+    forecasts: Any = None
+
+
+def cli_turn(args: Any, user_id: str, routes: Routes) -> int:
     """``python -m agentic_reporting.chat --user asha ...``: one turn, printed."""
     from agentic_reporting.embeddings import get_embedder
     user = local_user(user_id, args.role)
-    deps = Deps(args.db, sql_p, ans_p, open_store(args.state), open_limiter(), documents=docs,
-                forecasts=forecasts, embedder=get_embedder(args.embedder),
+    deps = Deps(args.db, routes.sql_provider, routes.answer_provider, open_store(args.state), open_limiter(),
+                documents=routes.documents, forecasts=routes.forecasts, embedder=get_embedder(args.embedder),
                 audit=Path(args.audit) if args.audit else None)
     t = ask_as(user, args.question, deps, thread=None if args.new_thread else args.thread)
     if args.json:
@@ -394,6 +420,47 @@ def cli_turn(args: Any, user_id: str, sql_p: Any, ans_p: Any, docs: Any, forecas
         if t.answer.options:
             print(f"   (in this thread, reply with an option's number: --thread {t.thread} \"1\")")
     return chat.EXIT[t.status]
+
+
+def _print_threads(store: StateStore, owner: str) -> int:
+    """``threads``: one line per thread of the user's, newest first."""
+    for tid, b in threads(store, owner):
+        print(f"{tid}  {b['updated_at']}  {b['turns']:>2} turns  {b['title']}")
+    return 0
+
+
+def _print_thread(store: StateStore, owner: str, thread: str) -> int:
+    """``show``: every turn of one thread; 1 when the user has no such thread."""
+    body = get_thread(store, owner, thread)
+    if body is None:
+        print(NO_THREAD)
+        return 1
+    for n in range(1, int(body["turns"]) + 1):
+        tb = store.get(owner, "turn", turn_key(thread, n)) or {}
+        print(f"[{n}] you: {tb.get('message')}")
+        if tb.get("standalone") != tb.get("message"):
+            print(f"    read as: {tb.get('standalone')}")
+        print(f"    [{tb.get('status')}] {tb.get('text')}")
+    return 0
+
+
+def _print_prefs(store: StateStore, owner: str) -> int:
+    """``prefs``: the user's default scope, if any."""
+    sc = preferences.scope(store, owner)
+    print("\n".join(f"default scope: {v['label']} = {v['value']}" for v in sc.values())
+          or "no preferences")
+    return 0
+
+
+def _forget(store: StateStore, owner: str, ident: str) -> int:
+    """``forget``: a saved term (``term:<id>``), the default scope, or a thread."""
+    if ident.startswith("term:"):
+        print(memory.forget_term(store, owner, ident[5:]))
+    elif ident == preferences.DEFAULT_SCOPE:
+        print(preferences.clear_default(store, owner, "", _iso(time.time())))
+    else:
+        print("Deleted." if delete_thread(store, owner, ident) else NO_THREAD)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -407,37 +474,15 @@ def main(argv: list[str] | None = None) -> int:
     user = local_user(args.user)
     owner, store = owner_of(user), open_store(args.state)
     if args.what == "threads":
-        for tid, b in threads(store, owner):
-            print(f"{tid}  {b['updated_at']}  {b['turns']:>2} turns  {b['title']}")
-        return 0
+        return _print_threads(store, owner)
     if args.what == "show":
-        body = get_thread(store, owner, args.id or "")
-        if body is None:
-            print(NO_THREAD)
-            return 1
-        for n in range(1, int(body["turns"]) + 1):
-            tb = store.get(owner, "turn", turn_key(args.id, n)) or {}
-            print(f"[{n}] you: {tb.get('message')}")
-            if tb.get("standalone") != tb.get("message"):
-                print(f"    read as: {tb.get('standalone')}")
-            print(f"    [{tb.get('status')}] {tb.get('text')}")
-        return 0
+        return _print_thread(store, owner, args.id or "")
     if args.what == "memory":
         print(remembered(store, owner))
         return 0
     if args.what == "prefs":
-        sc = preferences.scope(store, owner)
-        print("\n".join(f"default scope: {v['label']} = {v['value']}" for v in sc.values())
-              or "no preferences")
-        return 0
-    ident = args.id or ""
-    if ident.startswith("term:"):
-        print(memory.forget_term(store, owner, ident[5:]))
-    elif ident == preferences.DEFAULT_SCOPE:
-        print(preferences.clear_default(store, owner, "", _iso(time.time())))
-    else:
-        print("Deleted." if delete_thread(store, owner, ident) else NO_THREAD)
-    return 0
+        return _print_prefs(store, owner)
+    return _forget(store, owner, args.id or "")
 
 
 if __name__ == "__main__":

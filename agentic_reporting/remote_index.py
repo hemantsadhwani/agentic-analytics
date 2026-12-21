@@ -28,6 +28,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -46,14 +47,25 @@ def _code(exc: Exception) -> str:
     return str((getattr(exc, "response", None) or {}).get("Error", {}).get("Code", ""))
 
 
+@dataclass(frozen=True)
+class CheckSchedule:
+    """How often the cache asks S3 for the object's ETag, and the clock that measures it."""
+
+    every_seconds: float = 300.0
+    clock: Callable[[], float] = time.monotonic
+
+
+EVERY_FIVE_MINUTES = CheckSchedule()
+
+
 class IndexCache:
     """One S3 object, copied to a local folder under its ETag's name. ``current()`` returns
     ``(path, etag)``, or None when there is no object to read."""
 
     def __init__(self, bucket: str, key: str, folder: Path, client: Any = None,
-                 check_seconds: float = 300.0, clock: Callable[[], float] = time.monotonic) -> None:
+                 schedule: CheckSchedule = EVERY_FIVE_MINUTES) -> None:
         self.bucket, self.key, self.folder = bucket, key, Path(folder)
-        self.check_seconds, self.clock = check_seconds, clock
+        self.check_seconds, self.clock = schedule.every_seconds, schedule.clock
         self._client = client
         self.etag: str | None = None
         self.path: Path | None = None
@@ -166,4 +178,4 @@ def from_env(baked: Any) -> RemoteDocs | None:
     prefix = os.environ.get("DOCS_PREFIX", DEFAULT_PREFIX)
     return RemoteDocs(baked, IndexCache(
         bucket, prefix + INDEX_KEY, Path(os.environ.get("DOCS_INDEX_LOCAL", "/tmp/docs_index")),
-        check_seconds=float(os.environ.get("DOCS_INDEX_CHECK_SECONDS", "300"))))
+        schedule=CheckSchedule(float(os.environ.get("DOCS_INDEX_CHECK_SECONDS", "300")))))

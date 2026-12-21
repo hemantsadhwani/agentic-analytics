@@ -17,16 +17,18 @@ reached the graph would stick to the thread for good, and no later answer could 
 ``decided_by`` is ``user.user_id``. It never comes from an environment variable.
 
 **Edits (ADR-0027).** An approver may change a section's text before it is published:
-``edits={"headline": {"text": "...", "reason": "too_long"}}``. Every edit needs a reason code
-from ``REASON_CODES``. Edits are checked here, before the graph is touched, like the role:
-only with ``approve``, only for a section that has a draft, and the edited text must pass the
-number checker (a person's number is checked like a model's). The gate re-checks it too.
-The edits are what the fine-tuning data is built from (``reviews.py``).
+``GateAnswer("approve", edits={"headline": {"text": "...", "reason": "too_long"}})``.
+Every edit needs a reason code from ``REASON_CODES``. Edits are checked here, before the
+graph is touched, like the role: only with ``approve``, only for a section that has a draft,
+and the edited text must pass the number checker (a person's number is checked like a
+model's). The gate re-checks it too. The edits are what the fine-tuning data is built from
+(``reviews.py``).
 """
 
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from langgraph.types import Command
@@ -110,10 +112,18 @@ def is_paused(snap: Any) -> bool:
     return tuple(snap.next) == ("gate",) and any(t.interrupts for t in snap.tasks)
 
 
-def decide(graph: Any, thread: str, user: User, decision: Literal["approve", "reject"],
-           note: str = "", *, four_eyes: bool | None = None,
-           edits: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Check, then resume ``thread`` with this user's decision. Returns the final state.
+@dataclass(frozen=True)
+class GateAnswer:
+    """A reviewer's answer at the gate: the decision, an optional note and optional section edits."""
+
+    decision: Literal["approve", "reject"]
+    note: str = ""
+    edits: dict[str, Any] | None = None
+
+
+def decide(graph: Any, thread: str, user: User, answer: GateAnswer, *,
+           four_eyes: bool | None = None) -> dict[str, Any]:
+    """Check, then resume ``thread`` with this user's answer. Returns the final state.
 
     Raises ``NotPaused``, ``NotAllowed`` or ``ValueError`` (a bad edit) without resuming
     anything.
@@ -125,13 +135,13 @@ def decide(graph: Any, thread: str, user: User, decision: Literal["approve", "re
         raise NotPaused(f"no thread {thread!r}")
     if not is_paused(snap):
         raise NotPaused(f"thread {thread!r} is not paused at the gate")
-    check_decision(user, decision, snap.values.get("started_by"), four_eyes)
-    clean = check_edits(edits, decision, snap.values)
-    answer = {"decision": decision, "by": user.user_id, "roles": sorted(user.roles),
-              "note": (note or "").strip()[:NOTE_CHARS]}
+    check_decision(user, answer.decision, snap.values.get("started_by"), four_eyes)
+    clean = check_edits(answer.edits, answer.decision, snap.values)
+    resume = {"decision": answer.decision, "by": user.user_id, "roles": sorted(user.roles),
+              "note": (answer.note or "").strip()[:NOTE_CHARS]}
     if clean:
-        answer["edits"] = clean
+        resume["edits"] = clean
     # durability="sync": each step is saved before the next starts, as in the CLI.
-    for _ in graph.stream(Command(resume=answer), cfg, stream_mode="updates", durability="sync"):
+    for _ in graph.stream(Command(resume=resume), cfg, stream_mode="updates", durability="sync"):
         pass
     return graph.get_state(cfg).values

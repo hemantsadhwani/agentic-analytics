@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from agentic_reporting import audit
 from agentic_reporting.draft import SYSTEM_PROMPT
-from agentic_reporting.graph import build_graph, config, initial_state
+from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
 from agentic_reporting.providers.fake import FABRICATED, FabricatingProvider, FactsFakeProvider
 from agentic_reporting.run import main
 from agentic_reporting.skill_checks import SkillChecks, has_word, skill_problems
@@ -213,8 +213,9 @@ class SaysGuaranteed(FactsFakeProvider):
 
 def run_skill(tmp_path: Path, db: Path, provider, skill: Path, no_gate: bool = True) -> dict:
     graph = build_graph(provider=provider)
-    graph.invoke(initial_state(db_path=str(db), out_dir=str(tmp_path / "out"), provider=provider.name,
-                               no_gate=no_gate, thread="s", skill=str(skill)), config("s"))
+    request = ReportRequest(db_path=str(db), out_dir=str(tmp_path / "out"), provider=provider.name,
+                            no_gate=no_gate, thread="s", skill=str(skill))
+    graph.invoke(initial_state(request), config("s"))
     return graph.get_state(config("s")).values
 
 
@@ -249,8 +250,9 @@ def test_a_skill_rule_still_broken_is_shown_at_the_gate(tmp_path: Path, sales_db
     assert "skill checks failed [by_region]: skill rule: remove the word 'guaranteed'" in out
 
     graph = build_graph(provider=AlwaysGuaranteed())          # what a web gate would read
-    graph.invoke(initial_state(db_path=str(sales_db), out_dir=str(tmp_path / "o2"), thread="g2",
-                               skill=str(skill)), config("g2"))
+    request = ReportRequest(db_path=str(sales_db), out_dir=str(tmp_path / "o2"), thread="g2",
+                            skill=str(skill))
+    graph.invoke(initial_state(request), config("g2"))
     [task] = graph.get_state(config("g2")).tasks
     shown = task.interrupts[0].value
     assert shown["skill_problems"] == {"by_region": ["skill rule: remove the word 'guaranteed'"]}
@@ -259,8 +261,9 @@ def test_a_skill_rule_still_broken_is_shown_at_the_gate(tmp_path: Path, sales_db
 
 def test_a_plain_spec_has_no_skill_checks(tmp_path: Path, sales_db: Path) -> None:
     graph = build_graph(provider=FactsFakeProvider())
-    graph.invoke(initial_state(str(SALES_SPEC), db_path=str(sales_db), out_dir=str(tmp_path),
-                               no_gate=True, thread="p"), config("p"))
+    request = ReportRequest(str(SALES_SPEC), db_path=str(sales_db), out_dir=str(tmp_path),
+                            no_gate=True, thread="p")
+    graph.invoke(initial_state(request), config("p"))
     state = graph.get_state(config("p")).values
     assert state["skill"] is None and state["skill_checks"] is None
     assert all("skill_problems" not in c for c in state["checks"].values())

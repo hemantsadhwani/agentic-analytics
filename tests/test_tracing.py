@@ -350,7 +350,7 @@ def _otlp(sent: list[Any], status: int = 200) -> trace_export.CloudWatchOtlp:
         return status
     return trace_export.CloudWatchOtlp(
         "https://xray.ap-south-1.amazonaws.com/v1/traces", "ap-south-1",
-        log_group="/aws/lambda/aref-test-spans", log_stream="aref-test-service",
+        logs=trace_export.LogTarget("/aws/lambda/aref-test-spans", "aref-test-service"),
         credentials=_Creds(), send=send)
 
 

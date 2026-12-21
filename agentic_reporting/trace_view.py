@@ -43,12 +43,9 @@ def _int(v: Any) -> int | None:
     return int(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
 
-def view(spans: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The ``trace`` block (``blocks.Trace``, without its type) for the spans of ONE trace, or
-    None when there are none. Depth-first, children in start order; the first root is the
-    answer itself, and times count from its start."""
-    if not spans:
-        return None
+def _children(spans: list[dict[str, Any]]) -> dict[Any, list[dict[str, Any]]]:
+    """Each span's children in start order, by parent span id; None holds the roots (a span
+    whose parent is not among these spans is a root)."""
     by_id = {s.get("span_id"): s for s in spans}
     kids: dict[Any, list[dict[str, Any]]] = {}
     for s in spans:
@@ -56,44 +53,61 @@ def view(spans: list[dict[str, Any]]) -> dict[str, Any] | None:
         kids.setdefault(parent if parent in by_id else None, []).append(s)
     for group in kids.values():
         group.sort(key=lambda s: s.get("start_ns") or 0)
+    return kids
+
+
+def _walk(span: dict[str, Any], depth: int, kids: dict[Any, list[dict[str, Any]]],
+          order: list[tuple[dict[str, Any], int]]) -> None:
+    """Append the span and, depth first, its children to ``order`` with their depths."""
+    order.append((span, depth))
+    for child in kids.get(span.get("span_id"), []):
+        _walk(child, depth + 1, kids, order)
+
+
+def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
+    """One span as the page's row: the allow-listed fields only, model fields for a model call."""
+    a = span.get("attributes") or {}
+    kind = _kind(a)
+    row: dict[str, Any] = {"name": str(span.get("name") or "")[:80], "kind": kind,
+                           "depth": depth,
+                           "start_ms": round(((span.get("start_ns") or t0) - t0) / 1e6, 1),
+                           "ms": round(float(span.get("ms") or 0), 1)}
+    if (err := _error(span)) is not None:
+        row["error"] = err
+    if kind == "model":
+        model = a.get("gen_ai.request.model") or a.get("gen_ai.response.model")
+        row["model"] = str(model)[:80] if model else None
+        row["tokens_in"] = _int(a.get("gen_ai.usage.input_tokens"))
+        row["tokens_out"] = _int(a.get("gen_ai.usage.output_tokens"))
+        c = a.get("aref.cost_usd")
+        row["cost_usd"] = round(float(c), 7) if isinstance(c, int | float) else None
+    if (detail := _detail(a)) is not None:
+        row["detail"] = detail
+    return row
+
+
+def view(spans: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The ``trace`` block (``blocks.Trace``, without its type) for the spans of ONE trace, or
+    None when there are none. Depth-first, children in start order; the first root is the
+    answer itself, and times count from its start."""
+    if not spans:
+        return None
+    kids = _children(spans)
     roots = kids.get(None, [])
     t0 = min((s.get("start_ns") or 0) for s in spans)
     end = max((s.get("start_ns") or 0) + float(s.get("ms") or 0) * 1e6 for s in spans)
     order: list[tuple[dict[str, Any], int]] = []
-
-    def walk(span: dict[str, Any], depth: int) -> None:
-        order.append((span, depth))
-        for child in kids.get(span.get("span_id"), []):
-            walk(child, depth + 1)
-
     for root in roots:
-        walk(root, 0)
-    out: list[dict[str, Any]] = []
+        _walk(root, 0, kids, order)
+    out = [_row(span, depth, t0) for span, depth in order]
     calls = tokens_in = tokens_out = 0
     cost = 0.0
-    for span, depth in order:
-        a = span.get("attributes") or {}
-        kind = _kind(a)
-        row: dict[str, Any] = {"name": str(span.get("name") or "")[:80], "kind": kind,
-                               "depth": depth,
-                               "start_ms": round(((span.get("start_ns") or t0) - t0) / 1e6, 1),
-                               "ms": round(float(span.get("ms") or 0), 1)}
-        if (err := _error(span)) is not None:
-            row["error"] = err
-        if kind == "model":
+    for row in out:
+        if row["kind"] == "model":
             calls += 1
-            model = a.get("gen_ai.request.model") or a.get("gen_ai.response.model")
-            row["model"] = str(model)[:80] if model else None
-            row["tokens_in"] = _int(a.get("gen_ai.usage.input_tokens"))
-            row["tokens_out"] = _int(a.get("gen_ai.usage.output_tokens"))
-            c = a.get("aref.cost_usd")
-            row["cost_usd"] = round(float(c), 7) if isinstance(c, int | float) else None
             tokens_in += row["tokens_in"] or 0
             tokens_out += row["tokens_out"] or 0
             cost += row["cost_usd"] or 0.0
-        if (detail := _detail(a)) is not None:
-            row["detail"] = detail
-        out.append(row)
     root = roots[0] if roots else spans[0]
     return {"trace_id": str(root.get("trace_id") or ""),
             "total_ms": round(max(float(root.get("ms") or 0), (end - t0) / 1e6), 1),

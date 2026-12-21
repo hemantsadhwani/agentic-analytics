@@ -42,14 +42,14 @@ def namespace() -> str | None:
 
 
 def line(*, seconds: float, error: bool, route: str | None = None, status: str | None = None,
-         cost_usd: float = 0.0, now_ms: int | None = None, **fields: Any) -> dict[str, Any] | None:
+         cost_usd: float = 0.0, **fields: Any) -> dict[str, Any] | None:
     """The log line for one answer, or None when metrics are off."""
     ns = namespace()
     if ns is None:
         return None
     from agentic_reporting import tracing
     return {
-        "_aws": {"Timestamp": now_ms if now_ms is not None else int(time.time() * 1000),
+        "_aws": {"Timestamp": int(time.time() * 1000),
                  "CloudWatchMetrics": [{
                      "Namespace": ns, "Dimensions": [["Environment"]],
                      "Metrics": [{"Name": n, "Unit": u} for n, u in METRICS]}]},

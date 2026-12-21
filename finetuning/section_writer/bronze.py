@@ -48,14 +48,15 @@ def bronze_rows(state: dict[str, Any], month: str) -> list[dict[str, Any]]:
 def run_one(provider: Any, skill: str, month: str, work: Path, db: Path, max_usd: float | None,
             forecast_store: str | None) -> dict[str, Any]:
     """One report on the as-of copy ``db``, to the end, with no gate. Returns the final state."""
-    from agentic_reporting.graph import build_graph, initial_state
+    from agentic_reporting.graph import ReportRequest, build_graph, initial_state
     from agentic_reporting.graph import config as run_config
     thread = f"bronze-{skill}-{month}"
     graph = build_graph(provider=provider)
-    graph.invoke(initial_state(skill=str(ROOT / "skills" / skill), db_path=str(db),
-                               out_dir=str(work / "blobs"), provider=provider.name, no_gate=True,
-                               thread=thread, max_usd=max_usd,
-                               forecast_store=forecast_store or str(work / "no-forecast-store.sqlite")),
+    request = ReportRequest(skill=str(ROOT / "skills" / skill), db_path=str(db),
+                            out_dir=str(work / "blobs"), provider=provider.name, no_gate=True,
+                            thread=thread, max_usd=max_usd,
+                            forecast_store=forecast_store or str(work / "no-forecast-store.sqlite"))
+    graph.invoke(initial_state(request),
                  run_config(thread))
     return graph.get_state(run_config(thread)).values
 

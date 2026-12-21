@@ -10,7 +10,7 @@ from session_helpers import make_db
 
 from agentic_reporting import preferences
 from agentic_reporting.chat import knowledge
-from agentic_reporting.preferences import apply_default, parse_command, scope, set_default
+from agentic_reporting.preferences import DefaultChoice, apply_default, parse_command, scope, set_default
 from agentic_reporting.store.memory import MemoryStore
 
 A = "u:asha"
@@ -38,7 +38,7 @@ def test_commands(message: str, want: tuple | None) -> None:
 def test_set_apply_and_clear(kb: Any) -> None:
     g, idx = kb
     s = MemoryStore()
-    ok, text = set_default(s, A, "territory", "canada", idx, AT)
+    ok, text = set_default(s, A, DefaultChoice("territory", "canada"), idx, AT)
     assert ok and "Canada" in text
     sc = scope(s, A)
     assert sc == {REGION: {"value": "Canada", "label": "sales territory region"}}
@@ -50,7 +50,7 @@ def test_set_apply_and_clear(kb: Any) -> None:
     q = "What were internet sales in France in 2013?"
     assert apply_default(q, sc, g, idx) == (q, [], [])
     # one value per column: a new one replaces the old
-    set_default(s, A, "", "France", idx, AT)
+    set_default(s, A, DefaultChoice("", "France"), idx, AT)
     assert scope(s, A)[REGION]["value"] == "France"
     assert preferences.clear_default(s, A, "", AT).startswith("Cleared")
     assert s.get(A, "pref", "default_scope") is None
@@ -64,7 +64,7 @@ def test_set_apply_and_clear(kb: Any) -> None:
 ])
 def test_refused(kb: Any, what: str, value: str, why: str) -> None:
     s = MemoryStore()
-    ok, text = set_default(s, A, what, value, kb[1], AT)
+    ok, text = set_default(s, A, DefaultChoice(what, value), kb[1], AT)
     assert not ok and why in text and scope(s, A) == {}
 
 

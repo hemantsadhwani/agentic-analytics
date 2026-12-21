@@ -23,6 +23,7 @@ from __future__ import annotations
 import html
 import json
 import math
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.data import is_number
@@ -163,77 +164,159 @@ def band_path(band: list[tuple[float, float] | None], x_at: Any, y_at: Any) -> s
     return f'<path class="band" d="M{"L".join(top + bottom)}Z"/>'
 
 
-def _bar_path(x0: float, y0: float, w: float, h: float, r: float = 4.0, horizontal: bool = True) -> str:
-    """A bar square at the baseline with a rounded data end."""
-    if horizontal:
-        r = min(r, w, h / 2)
-        return (f"M{x0:.1f},{y0:.1f}h{max(w - r, 0):.1f}a{r},{r} 0 0 1 {r},{r}"
-                f"v{h - 2 * r:.1f}a{r},{r} 0 0 1 -{r},{r}h-{max(w - r, 0):.1f}z")
-    r = min(r, h, w / 2)        # vertical: y0 is the top of the bar, baseline at y0 + h
+def _hbar_path(x0: float, y0: float, w: float, h: float, r: float = 4.0) -> str:
+    """A horizontal bar square at the baseline (left) with a rounded data end (right)."""
+    r = min(r, w, h / 2)
+    return (f"M{x0:.1f},{y0:.1f}h{max(w - r, 0):.1f}a{r},{r} 0 0 1 {r},{r}"
+            f"v{h - 2 * r:.1f}a{r},{r} 0 0 1 -{r},{r}h-{max(w - r, 0):.1f}z")
+
+
+def _vbar_path(x0: float, y0: float, w: float, h: float, r: float = 4.0) -> str:
+    """A vertical bar: y0 is the top of the bar, the baseline at y0 + h; the top end is rounded."""
+    r = min(r, h, w / 2)
     return (f"M{x0:.1f},{y0 + h:.1f}v-{max(h - r, 0):.1f}a{r},{r} 0 0 1 {r},-{r}"
             f"h{w - 2 * r:.1f}a{r},{r} 0 0 1 {r},{r}v{max(h - r, 0):.1f}z")
 
 
-def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
-    xi, ys = cols.index(ch["x"]), [cols.index(y) for y in ch["y"]]
-    fmt = ch.get("format", "count")
+@dataclass(frozen=True)
+class LinePlot:
+    """The plot area of a line chart, in SVG units, and where a point or a value sits on it."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+    points: int
+    top_tick: float
+
+    def x_at(self, i: int) -> float:
+        """The X of point ``i``; a single point sits in the middle."""
+        return self.left + (self.width * i / (self.points - 1) if self.points > 1 else self.width / 2)
+
+    def y_at(self, v: float) -> float:
+        """The Y of value ``v``: 0 at the bottom of the plot, the top tick at its top."""
+        return self.top + self.height - self.height * v / self.top_tick
+
+
+@dataclass(frozen=True)
+class LineSeries:
+    """What a line chart draws: the X column, each series' name, colour class and values, the band."""
+
+    x_index: int
+    names: list[str]
+    classes: list[str]
+    values: list[list[Any]]
+    band: list[tuple[float, float] | None]
+
+
+def _line_series(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> LineSeries:
+    """The series of a line chart read from the rows: numbers kept, anything else None."""
+    x_index, ys = cols.index(ch["x"]), [cols.index(y) for y in ch["y"]]
     names = [ch.get("labels", {}).get(y, y) for y in ch["y"]]
     classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
                for i in range(len(ys))]
-    vals = [[r[j] if is_number(r[j]) else None for r in rows] for j in ys]
+    values = [[r[j] if is_number(r[j]) else None for r in rows] for j in ys]
     band = band_values(cols, rows, ch)                 # [] unless the chart type is band
-    hi = max([*(v for s in vals for v in s if v is not None), *(b[1] for b in band if b)], default=0.0)
-    ticks = nice_ticks(hi)
-    left, right, top, bottom = 52, 76, 14, 30        # margins of the plot area, in SVG units
-    height = 240
-    pw, ph = W - left - right, height - top - bottom
-    n = len(rows)
+    return LineSeries(x_index, names, classes, values, band)
 
-    def x_at(i: int) -> float:
-        return left + (pw * i / (n - 1) if n > 1 else pw / 2)
 
-    def y_at(v: float) -> float:
-        return top + ph - ph * v / ticks[-1]
-
-    out = [f'<svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
+def _line_grid(plot: LinePlot, ticks: list[float], fmt: str) -> list[str]:
+    """The horizontal grid lines with their tick labels, then the zero axis."""
+    out = []
     for t in ticks:
-        out.append(f'<line class="grid" x1="{left}" x2="{left + pw}" y1="{y_at(t):.1f}" y2="{y_at(t):.1f}"/>')
-        out.append(f'<text class="tick" x="{left - 8}" y="{y_at(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
-    out.append(f'<line class="axis" x1="{left}" x2="{left + pw}" y1="{y_at(0):.1f}" y2="{y_at(0):.1f}"/>')
+        out.append(f'<line class="grid" x1="{plot.left}" x2="{plot.left + plot.width}" y1="{plot.y_at(t):.1f}" y2="{plot.y_at(t):.1f}"/>')
+        out.append(f'<text class="tick" x="{plot.left - 8}" y="{plot.y_at(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
+    out.append(f'<line class="axis" x1="{plot.left}" x2="{plot.left + plot.width}" y1="{plot.y_at(0):.1f}" y2="{plot.y_at(0):.1f}"/>')
+    return out
+
+
+def _x_tick_label(value: Any, i: int, n: int) -> str:
+    """A month as "Jan", with the year on the first, the last and every January; else the value."""
+    ym = _month(value)
+    if not ym:
+        return str(value)
+    with_year = i == 0 or ym[1] == 1 or i == n - 1
+    return MONTHS[ym[1] - 1] + (f" {str(ym[0])[2:]}" if with_year else "")
+
+
+def _line_x_labels(plot: LinePlot, rows: list[list[Any]], xi: int, chart_height: int) -> list[str]:
+    """The X tick labels: every point up to 7 points, else every other one and always the last."""
+    n = plot.points
     step = 1 if n <= 7 else 2
+    out = []
     for i, r in enumerate(rows):
         if i % step and i != n - 1:
             continue
-        ym = _month(r[xi])
-        lab = (MONTHS[ym[1] - 1] + (f" {str(ym[0])[2:]}" if i == 0 or ym[1] == 1 or i == n - 1 else "")
-               ) if ym else str(r[xi])
-        out.append(f'<text class="tick" x="{x_at(i):.1f}" y="{height - 10}" text-anchor="middle">{esc(lab)}</text>')
-    out.append(band_path(band, x_at, y_at))
-    for s, c in zip(vals, classes, strict=True):
-        pts = [(x_at(i), y_at(v)) for i, v in enumerate(s) if v is not None]
+        lab = _x_tick_label(r[xi], i, n)
+        out.append(f'<text class="tick" x="{plot.x_at(i):.1f}" y="{chart_height - 10}" text-anchor="middle">{esc(lab)}</text>')
+    return out
+
+
+def _line_paths(plot: LinePlot, series: LineSeries) -> list[str]:
+    """One path per series through its numeric points."""
+    out = []
+    for s, c in zip(series.values, series.classes, strict=True):
+        pts = [(plot.x_at(i), plot.y_at(v)) for i, v in enumerate(s) if v is not None]
         if pts:
             d = "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
             out.append(f'<path class="line {c}" d="{d}"/>')
-    # end markers and end labels (value at the end; skipped when two labels would collide)
-    ends = [(s[-1], c, nm) for s, c, nm in zip(vals, classes, names, strict=True) if s and s[-1] is not None]
-    ys_end = sorted(y_at(v) for v, _, _ in ends)
+    return out
+
+
+def _line_ends(plot: LinePlot, series: LineSeries, fmt: str) -> list[str]:
+    """End markers and end labels (value at the end; skipped when two labels would collide)."""
+    last_x = plot.x_at(plot.points - 1)
+    ends = [(s[-1], c, nm) for s, c, nm in zip(series.values, series.classes, series.names, strict=True)
+            if s and s[-1] is not None]
+    ys_end = sorted(plot.y_at(v) for v, _, _ in ends)
     collide = any(b - a < 26 for a, b in zip(ys_end, ys_end[1:], strict=False))
+    out = []
     for v, c, nm in ends:
-        out.append(f'<circle class="dot {c}" cx="{x_at(n - 1):.1f}" cy="{y_at(v):.1f}" r="4"/>')
+        out.append(f'<circle class="dot {c}" cx="{last_x:.1f}" cy="{plot.y_at(v):.1f}" r="4"/>')
         if not collide:
-            out.append(f'<text class="endlab" x="{x_at(n - 1) + 10:.1f}" y="{y_at(v) - 2:.1f}">{esc(compact(v, fmt))}</text>'
-                       f'<text class="endname" x="{x_at(n - 1) + 10:.1f}" y="{y_at(v) + 12:.1f}">{esc(nm)}</text>')
-    out.append(f'<line class="crosshair" x1="0" x2="0" y1="{top}" y2="{top + ph}" visibility="hidden"/>')
-    for i, r in enumerate(rows):       # hit columns: the crosshair finds the X
-        x0 = x_at(i) - (pw / (n - 1) / 2 if n > 1 else pw / 2)
-        tip_rows = [(full(s[i], fmt), nm, c) for s, nm, c in zip(vals, names, classes, strict=True)]
+            out.append(f'<text class="endlab" x="{last_x + 10:.1f}" y="{plot.y_at(v) - 2:.1f}">{esc(compact(v, fmt))}</text>'
+                       f'<text class="endname" x="{last_x + 10:.1f}" y="{plot.y_at(v) + 12:.1f}">{esc(nm)}</text>')
+    return out
+
+
+def _line_hits(plot: LinePlot, rows: list[list[Any]], ch: dict[str, Any], series: LineSeries) -> list[str]:
+    """One hit column per point (the crosshair finds the X), each with its tooltip."""
+    n = plot.points
+    fmt = ch.get("format", "count")
+    out = []
+    for i, r in enumerate(rows):
+        x0 = plot.x_at(i) - (plot.width / (n - 1) / 2 if n > 1 else plot.width / 2)
+        tip_rows = [(full(s[i], fmt), nm, c)
+                    for s, nm, c in zip(series.values, series.names, series.classes, strict=True)]
+        band = series.band
         if band and band[i]:
             tip_rows.append((f"{full(band[i][0], fmt)} to {full(band[i][1], fmt)}", ch.get("band_label") or "range", "band"))
-        tip = _tip(month_label(r[xi], long=True), tip_rows)
-        out.append(f'<rect class="hit" tabindex="0" x="{max(x0, left - 4):.1f}" y="{top}" width="{pw / max(n - 1, 1):.1f}" '
-                   f'height="{ph}" data-x="{x_at(i):.1f}" data-tip="{tip}"/>')
+        tip = _tip(month_label(r[series.x_index], long=True), tip_rows)
+        out.append(f'<rect class="hit" tabindex="0" x="{max(x0, plot.left - 4):.1f}" y="{plot.top}" width="{plot.width / max(n - 1, 1):.1f}" '
+                   f'height="{plot.height}" data-x="{plot.x_at(i):.1f}" data-tip="{tip}"/>')
+    return out
+
+
+def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
+    """A line per measure over the X column, with an optional shaded band behind the lines."""
+    series = _line_series(cols, rows, ch)
+    fmt = ch.get("format", "count")
+    band = series.band
+    hi = max([*(v for s in series.values for v in s if v is not None), *(b[1] for b in band if b)], default=0.0)
+    ticks = nice_ticks(hi)
+    left, right, top, bottom = 52, 76, 14, 30        # margins of the plot area, in SVG units
+    height = 240
+    plot = LinePlot(left, top, W - left - right, height - top - bottom, len(rows), ticks[-1])
+    out = [f'<svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label="{esc(", ".join(series.names))} by {esc(ch["x"])}">']
+    out += _line_grid(plot, ticks, fmt)
+    out += _line_x_labels(plot, rows, series.x_index, height)
+    out.append(band_path(band, plot.x_at, plot.y_at))
+    out += _line_paths(plot, series)
+    out += _line_ends(plot, series, fmt)
+    out.append(f'<line class="crosshair" x1="0" x2="0" y1="{top}" y2="{top + plot.height}" visibility="hidden"/>')
+    out += _line_hits(plot, rows, ch, series)
     out.append("</svg>")
-    return _legend(names, classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)
+    return _legend(series.names, series.classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)
 
 
 def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
@@ -269,7 +352,7 @@ def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
             yb = y0 + s * (bar + 2)
             w = x_at(v) - left
             if w > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(left, yb, w, bar)}"/>')
+                out.append(f'<path class="bar {classes[s]}" d="{_hbar_path(left, yb, w, bar)}"/>')
             if s == 0:                              # value at the tip, accent series only
                 out.append(f'<text class="val" x="{left + w + 6:.1f}" y="{yb + bar / 2 + 4:.1f}">{esc(compact(v, fmt))}</text>')
         tip = _tip(name, [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
@@ -306,7 +389,7 @@ def bar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str
             v = r[j] if is_number(r[j]) else 0.0
             h = y_at(0) - y_at(v)
             if h > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(gx + s * (bar + 2), y_at(v), bar, h, horizontal=False)}"/>')
+                out.append(f'<path class="bar {classes[s]}" d="{_vbar_path(gx + s * (bar + 2), y_at(v), bar, h)}"/>')
         out.append(f'<text class="tick" x="{left + slot * (i + .5):.1f}" y="{height - 10}" text-anchor="middle">{esc(month_label(r[xi]) if _month(r[xi]) else r[xi])}</text>')
         tip = _tip(str(r[xi]), [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
         out.append(f'<rect class="hit" tabindex="0" x="{left + slot * i:.1f}" y="{top}" width="{slot:.1f}" height="{ph}" data-tip="{tip}"/>')

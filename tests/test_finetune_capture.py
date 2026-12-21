@@ -9,9 +9,9 @@ import pytest
 from langgraph.types import Command
 
 from agentic_reporting import audit, reviews
-from agentic_reporting.approval import REASON_CODES, check_edits, decide, is_paused
+from agentic_reporting.approval import REASON_CODES, GateAnswer, check_edits, decide, is_paused
 from agentic_reporting.blobs import LocalBlobs
-from agentic_reporting.graph import build_graph, config, initial_state
+from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
 from agentic_reporting.identity import User
 from agentic_reporting.providers.fake import FactsFakeProvider
 from agentic_reporting.run import main as cli
@@ -30,13 +30,14 @@ D3_FIELDS = ("skill", "skill_version", "section_id", "instruction", "query", "dr
 def paused(tmp_path, db, **kw):
     store, blobs = MemoryStore(), LocalBlobs(tmp_path / "blobs")
     graph = build_graph(provider=FactsFakeProvider(), store=store, blobs=blobs)
-    graph.invoke(initial_state(str(SALES_SPEC), db_path=str(db), thread="t", **kw), config("t"))
+    request = ReportRequest(str(SALES_SPEC), db_path=str(db), thread="t", **kw)
+    graph.invoke(initial_state(request), config("t"))
     return graph, store, blobs
 
 
 def test_an_unchanged_approval_records_every_section(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
-    state = decide(graph, "t", ASHA, "approve")
+    state = decide(graph, "t", ASHA, GateAnswer("approve"))
     [rec] = reviews.all_reviews(store)
     rows = reviews.flatten(rec)
     assert [r["section_id"] for r in rows] == [s["id"] for s in state["spec"]["sections"]]
@@ -52,7 +53,8 @@ def test_an_unchanged_approval_records_every_section(tmp_path, sales_db):
 def test_an_edit_is_published_rechecked_and_recorded(tmp_path, sales_db):
     graph, store, blobs = paused(tmp_path, sales_db)
     draft = graph.get_state(config("t")).values["drafts"]["summary"]["text"]
-    state = decide(graph, "t", ASHA, "approve", edits={"summary": {"text": SHORT, "reason": "too_long"}})
+    edits = {"summary": {"text": SHORT, "reason": "too_long"}}
+    state = decide(graph, "t", ASHA, GateAnswer("approve", edits=edits))
     assert SHORT in blobs.get("reports/sales_mbr/t.md").decode("utf-8")
     assert state["checks"]["summary"]["ok"] and state["unverified"] == []
     [row] = [r for r in reviews.flatten(reviews.all_reviews(store)[0]) if r["section_id"] == "summary"]
@@ -71,10 +73,10 @@ def test_an_edit_is_published_rechecked_and_recorded(tmp_path, sales_db):
 def test_a_bad_edit_is_refused_and_the_run_stays_paused(tmp_path, sales_db, edits, decision, match):
     graph, store, blobs = paused(tmp_path, sales_db)
     with pytest.raises(ValueError, match=match):
-        decide(graph, "t", ASHA, decision, edits=edits)
+        decide(graph, "t", ASHA, GateAnswer(decision, edits=edits))
     assert is_paused(graph.get_state(config("t")))
     assert reviews.all_reviews(store) == [] and blobs.keys("reports/") == []
-    assert decide(graph, "t", ASHA, "approve")["approval"] == "approved"     # still decidable
+    assert decide(graph, "t", ASHA, GateAnswer("approve"))["approval"] == "approved"     # still decidable
 
 
 def test_an_edit_equal_to_the_draft_is_an_unchanged_approval(tmp_path, sales_db):
@@ -86,7 +88,7 @@ def test_an_edit_equal_to_the_draft_is_an_unchanged_approval(tmp_path, sales_db)
 
 def test_a_rejection_is_recorded_with_nothing_published(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
-    decide(graph, "t", ASHA, "reject", note="wrong month")
+    decide(graph, "t", ASHA, GateAnswer("reject", note="wrong month"))
     [rec] = reviews.all_reviews(store)
     assert rec["decision"] == "rejected" and rec["note"] == "wrong month"
     assert all(s["published_text"] is None and not s["edited"] for s in rec["sections"])
@@ -99,7 +101,7 @@ def test_no_gate_runs_are_not_reviews(tmp_path, sales_db):
 
 def test_a_replay_writes_no_second_review(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
-    state = decide(graph, "t", ASHA, "approve")
+    state = decide(graph, "t", ASHA, GateAnswer("approve"))
     assert reviews.record(store, reviews.review_record(state, state["published_path"])) is False
     assert len(reviews.all_reviews(store)) == 1
 
@@ -125,7 +127,7 @@ def test_the_gate_rechecks_an_edit_that_skipped_decide(tmp_path, sales_db):
 
 def test_export_writes_one_line_per_section(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
-    decide(graph, "t", ASHA, "approve")
+    decide(graph, "t", ASHA, GateAnswer("approve"))
     n = reviews.export(store, tmp_path / "reviews.jsonl")
     lines = (tmp_path / "reviews.jsonl").read_text(encoding="utf-8").splitlines()
     assert n == len(lines) == 4 and json.loads(lines[0])["thread"] == "t"

@@ -16,7 +16,7 @@ from agentic_reporting.chat import Documents
 from agentic_reporting.doc_index import DocIndex
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.remote_index import IndexCache, RemoteDocs
+from agentic_reporting.remote_index import CheckSchedule, IndexCache, RemoteDocs
 
 # --- fakes -------------------------------------------------------------------------------------
 
@@ -133,7 +133,7 @@ def test_names_equal_the_pipelines():
 
 def cache(tmp_path: Path, s3: FakeS3, clock: Clock, check: float = 300.0) -> IndexCache:
     return IndexCache("bkt", "docs/index/docs_index.sqlite", tmp_path / "local", client=s3,
-                      check_seconds=check, clock=clock)
+                      schedule=CheckSchedule(check, clock))
 
 
 def test_no_object_is_none(tmp_path):

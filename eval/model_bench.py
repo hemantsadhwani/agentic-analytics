@@ -61,13 +61,14 @@ class Metered:
 
 
 def run_report(golden: dict[str, Any], db: Path, out: Path, provider: Any) -> dict[str, Any]:
-    from agentic_reporting.graph import build_graph, config, initial_state
+    from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
 
     graph = build_graph(provider=provider)
     thread = f"bench-{golden['spec']}-{provider.model}"
-    graph.invoke(initial_state(str(Path(__file__).resolve().parents[1] / golden["spec"]),
-                               db_path=str(db), out_dir=str(out), provider=provider.name,
-                               no_gate=True, thread=thread), config(thread))
+    request = ReportRequest(str(Path(__file__).resolve().parents[1] / golden["spec"]),
+                            db_path=str(db), out_dir=str(out), provider=provider.name,
+                            no_gate=True, thread=thread)
+    graph.invoke(initial_state(request), config(thread))
     return graph.get_state(config(thread)).values
 
 

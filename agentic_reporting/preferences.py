@@ -17,6 +17,7 @@ There is deliberately no "ignore my default just this once": clear it, ask, set 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.followup import add_before_end, parse
@@ -52,8 +53,18 @@ def _fits(what: str, label: str, alternatives: list[str]) -> bool:
     return not want or bool(want & set(tokens(" ".join([label, *alternatives]))))
 
 
-def set_default(store: Any, owner: str, what: str, value: str, idx: Any, at: str
-                ) -> tuple[bool, str]:
+@dataclass(frozen=True)
+class DefaultChoice:
+    """What "set my default <what> to <value>" asks for; ``what`` may be "" (any column)."""
+
+    what: str
+    value: str
+
+
+def set_default(store: Any, owner: str, choice: DefaultChoice, idx: Any, at: str) -> tuple[bool, str]:
+    """Save ``choice.value`` as the user's default for its column, if it is exactly one known
+    value of a column ``choice.what`` fits. Returns (saved, the sentence to show the user)."""
+    what, value = choice.what, choice.value
     ms = idx.match(value)
     if not (len(ms) == 1 and ms[0].start == 0 and ms[0].end == len(norm(value))):
         close = "; ".join(f"{s['value']} ({s['label']})" for s in idx.suggest(value, n=3))

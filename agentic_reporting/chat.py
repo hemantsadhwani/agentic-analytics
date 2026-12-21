@@ -1367,8 +1367,8 @@ def main(argv: list[str] | None = None) -> int:
     docs = documents_for(args.db, args.docs, doc_p, args.embedder)
     if user_id:
         from agentic_reporting import session
-        return session.cli_turn(args, user_id, sql_p, ans_p, docs,
-                                forecasts_for(args.forecast_store, args.provider, sql_p))
+        routes = session.Routes(sql_p, ans_p, docs, forecasts_for(args.forecast_store, args.provider, sql_p))
+        return session.cli_turn(args, user_id, routes)
     options = AskOptions(metric=args.metric, audit=Path(args.audit) if args.audit else None,
                          documents=docs,
                          forecasts=forecasts_for(args.forecast_store, args.provider, sql_p))

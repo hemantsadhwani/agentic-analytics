@@ -26,6 +26,7 @@ import calendar
 import json
 import re
 import sys
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -671,11 +672,33 @@ def share_block(title: str, labels: list[str], values: list[Any],
                  pct=[_pct(v, total) or 0 for _, v in pairs], total=total, measure=measure)
 
 
-def _split(columns: list[str], rows: list[list[Any]], t: int, lab: int, i: int,
-           measure: str | None, summable: bool, as_of: str | None = None) -> list[Any]:
+@dataclass(frozen=True)
+class ChartContext:
+    """What every chart of one answer shares: the governed measure, whether every row came back,
+    and the data's last date (``data_as_of``)."""
+
+    measure: str | None
+    whole: bool
+    as_of: str | None
+
+
+@dataclass(frozen=True)
+class SplitColumns:
+    """The three columns a split chart reads: time, label (the item) and the measure's values."""
+
+    time: int
+    label: int
+    value: int
+
+
+def _split(columns: list[str], rows: list[list[Any]], picked: SplitColumns,
+           context: ChartContext) -> list[Any]:
     """One measure by a time column AND one label column (e.g. sales by category by year):
     a line per item when there are 3+ periods, else grouped bars per period; then the
     headline figures and each item's share over the whole span."""
+    t, lab, i = picked.time, picked.label, picked.value
+    measure, as_of = context.measure, context.as_of
+    summable = context.whole and additive(columns[i], measure)
     times = sorted({_text(r[t]) for r in rows})
     items_total: dict[str, float] = {}
     cell: dict[tuple[str, str], Any] = {}
@@ -717,6 +740,92 @@ def _split(columns: list[str], rows: list[list[Any]], t: int, lab: int, i: int,
     return out
 
 
+def _plain_measures(columns: list[str], nums: list[int]) -> list[int]:
+    """The number columns that are not percentages; all of them when every one is."""
+    return [i for i in nums if not _PCT.search(columns[i])] or nums
+
+
+def _tile(body: dict[str, Any], columns: list[str], row: list[Any], kinds: dict[str, list[int]],
+          measure: str | None) -> Tile:
+    """One number in one row: a tile named by the row's labels and times."""
+    i = kinds["num"][0]
+    names = [_text(row[j]) for j in sorted(kinds["label"] + kinds["time"])]
+    note = _range_label(body.get("time_range"))
+    return Tile(label=", ".join(names) or measure or human(columns[i]), value=row[i],
+                measure=measure or human(columns[i]), note=note)
+
+
+def _time_lines(columns: list[str], rows: list[list[Any]], t: int, plain: list[int],
+                context: ChartContext) -> list[Any]:
+    """Measures over one time column: a line per measure, with headline figures for a single one."""
+    if any(r[t] is None for r in rows):
+        return []
+    measure = context.measure
+    single = len(plain) == 1
+    head: list[Any] = []
+    if single:
+        ks = kpis_for_series([_text(r[t]) for r in rows], _col(rows, plain[0]), measure,
+                             context.whole and additive(columns[plain[0]], measure), context.as_of)
+        if ks:
+            head.append(ks)
+    xs = [_text(r[t]) for r in rows]
+    part = partial_periods(xs, context.as_of)
+    if single:
+        title = f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
+    else:
+        title = f"By {human(columns[t])}"
+    return head + [Line(title=title,
+                        x_label=human(columns[t]), x=xs, measure=measure, partial_periods=part,
+                        data_to=context.as_of if part else None,
+                        series=[Series(name=(measure or human(columns[i])) if single
+                                       else human(columns[i]),
+                                       values=[_num_or_none(v) for v in _col(rows, i)])
+                                for i in plain])]
+
+
+def _label_bars(columns: list[str], rows: list[list[Any]], lab: int, i: int,
+                context: ChartContext) -> list[Any]:
+    """One measure by one label column: bars largest first, with headline figures and shares."""
+    measure = context.measure
+    if all(_is_num(r[i]) for r in rows):     # largest first; the table keeps the query's order
+        rows = sorted(rows, key=lambda r: -r[i])
+    shown = rows[:MAX_BARS]
+    name = measure or human(columns[i])
+    cat = human(columns[lab])
+    out: list[Any] = []
+    all_labels, all_values = [_text(r[lab]) for r in rows], _col(rows, i)
+    summable = context.whole and additive(columns[i], measure) and \
+        all(_is_num(v) for v in all_values)
+    if summable:
+        out.append(kpis_for_items(cat, all_labels, all_values, measure))
+    out.append(Bars(title=f"{name} by {cat}", category=cat,
+                    labels=[_text(r[lab]) for r in shown],
+                    series=[Series(name=name, values=[_num_or_none(r[i]) for r in shown])],
+                    measure=measure, more=max(0, len(rows) - MAX_BARS)))
+    if summable:
+        sh = share_block(f"Share of {name} by {cat}", all_labels, all_values, measure)
+        if sh:
+            out.append(sh)
+    return out
+
+
+def _rows_chart(body: dict[str, Any], columns: list[str], rows: list[list[Any]],
+                kinds: dict[str, list[int]], measure: str | None) -> list[Any]:
+    """Two or more rows with a number: split, time-series or bar chart, by the columns' kinds."""
+    nums, times, labels = kinds["num"], kinds["time"], kinds["label"]
+    context = ChartContext(measure, not body.get("rows_truncated"), body.get("data_as_of"))
+    varying = _varying(rows, labels)
+    plain = _plain_measures(columns, nums)
+    one_label_by_time = len(times) == 1 and len(varying) == 1 and len(plain) == 1
+    if one_label_by_time and not any(row[times[0]] is None for row in rows):
+        return _split(columns, rows, SplitColumns(times[0], varying[0], plain[0]), context)
+    if len(times) == 1 and not varying:
+        return _time_lines(columns, rows, times[0], plain, context)
+    if not times and len(nums) == 1 and len(labels) == 1:
+        return _label_bars(columns, rows, labels[0], nums[0], context)
+    return []
+
+
 def _chart(body: dict[str, Any]) -> list[Any]:
     """The figure blocks for the rows, by the shape of the result (ADR-0031): at most one
     chart (or tile), with ``Kpis`` before it and a ``Share`` after it where the measure is
@@ -734,69 +843,11 @@ def _chart(body: dict[str, Any]) -> list[Any]:
     if body.get("route") == "graph":
         return _names(columns, rows, bool(body.get("rows_truncated")))
     kinds = _classify(columns, rows)
-    nums, times = kinds["num"], kinds["time"]
-    labels = kinds["label"]
-    if len(rows) == 1 and len(nums) == 1:
-        row, i = rows[0], nums[0]
-        names = [_text(row[j]) for j in sorted(labels + times)]
-        note = _range_label(body.get("time_range"))
-        return [Tile(label=", ".join(names) or measure or human(columns[i]), value=row[i],
-                     measure=measure or human(columns[i]), note=note)]
-    if len(rows) < 2 or not nums:
+    if len(rows) == 1 and len(kinds["num"]) == 1:
+        return [_tile(body, columns, rows[0], kinds, measure)]
+    if len(rows) < 2 or not kinds["num"]:
         return []
-    whole = not body.get("rows_truncated")
-    if len(times) == 1 and len(_varying(rows, labels)) == 1 and \
-            len([i for i in nums if not _PCT.search(columns[i])] or nums) == 1:
-        i = ([i for i in nums if not _PCT.search(columns[i])] or nums)[0]
-        if not any(rows[k][times[0]] is None for k in range(len(rows))):
-            return _split(columns, rows, times[0], _varying(rows, labels)[0], i, measure,
-                          whole and additive(columns[i], measure), body.get("data_as_of"))
-    if len(times) == 1 and not _varying(rows, labels):
-        t = times[0]
-        if any(r[t] is None for r in rows):
-            return []
-        plain = [i for i in nums if not _PCT.search(columns[i])] or nums
-        single = len(plain) == 1
-        head: list[Any] = []
-        if single:
-            ks = kpis_for_series([_text(r[t]) for r in rows], _col(rows, plain[0]), measure,
-                                 whole and additive(columns[plain[0]], measure),
-                                 body.get("data_as_of"))
-            if ks:
-                head.append(ks)
-        xs = [_text(r[t]) for r in rows]
-        part = partial_periods(xs, body.get("data_as_of"))
-        return head + [Line(title=f"{measure or human(columns[plain[0]])} by {human(columns[t])}"
-                     if single else f"By {human(columns[t])}",
-                     x_label=human(columns[t]), x=xs, measure=measure, partial_periods=part,
-                     data_to=body.get("data_as_of") if part else None,
-                     series=[Series(name=(measure or human(columns[i])) if single
-                                    else human(columns[i]),
-                                    values=[_num_or_none(v) for v in _col(rows, i)])
-                             for i in plain])]
-    if not times and len(nums) == 1 and len(labels) == 1:
-        lab, i = labels[0], nums[0]
-        if all(_is_num(r[i]) for r in rows):     # largest first; the table keeps the query's order
-            rows = sorted(rows, key=lambda r: -r[i])
-        shown = rows[:MAX_BARS]
-        name = measure or human(columns[i])
-        cat = human(columns[lab])
-        out: list[Any] = []
-        all_labels, all_values = [_text(r[lab]) for r in rows], _col(rows, i)
-        summable = whole and additive(columns[i], measure) and \
-            all(_is_num(v) for v in all_values)
-        if summable:
-            out.append(kpis_for_items(cat, all_labels, all_values, measure))
-        out.append(Bars(title=f"{name} by {cat}", category=cat,
-                        labels=[_text(r[lab]) for r in shown],
-                        series=[Series(name=name, values=[_num_or_none(r[i]) for r in shown])],
-                        measure=measure, more=max(0, len(rows) - MAX_BARS)))
-        if summable:
-            sh = share_block(f"Share of {name} by {cat}", all_labels, all_values, measure)
-            if sh:
-                out.append(sh)
-        return out
-    return []
+    return _rows_chart(body, columns, rows, kinds, measure)
 
 
 def _queries(body: dict[str, Any]) -> list[str]:

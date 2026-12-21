@@ -91,6 +91,25 @@ def _is_unsupported(err: Exception) -> bool:
     return getattr(err, "status_code", None) == 400   # anthropic.APIStatusError 400
 
 
+@dataclass(frozen=True)
+class _Request:
+    """One ``complete`` call as every rung sends it: the client, the arguments all rungs share,
+    the system prompt and whether to cache it, and the usage summed over every API call."""
+
+    client: Any
+    base: dict[str, Any]
+    system: str
+    cache_system: bool
+    usage: _Usage
+
+    def system_param(self, extra: str = "") -> Any:
+        """The system prompt (plus ``extra``) as the API takes it: a cached block, or text."""
+        text = self.system + extra
+        if self.cache_system:
+            return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
+        return text
+
+
 class ClaudeMessagesProvider:
     """The Messages-API ladder. Subclasses only choose the client and the default model."""
 
@@ -121,70 +140,75 @@ class ClaudeMessagesProvider:
         schema: type[BaseModel] | None = None,
         cache_system: bool = True,
     ) -> LLMResponse:
-        client = self.client
-        usage = _Usage()
-
-        def sys_param(text: str) -> Any:
-            if cache_system:
-                return [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
-            return text
-
+        """One reply; with ``schema``, parsed by the first rung of the ladder that works."""
         base = {"model": self.model, "max_tokens": max_tokens, "messages": messages}
-
+        request = _Request(self.client, base, system, cache_system, _Usage())
         if schema is None:
-            resp = client.messages.create(**base, system=sys_param(system))
-            usage.add(getattr(resp, "usage", None))
-            return self._response(_text_of(resp), None, usage, "none")
+            resp = request.client.messages.create(**base, system=request.system_param())
+            request.usage.add(getattr(resp, "usage", None))
+            return self._response(_text_of(resp), None, request.usage, "none")
+        for rung in (self._native, self._json_schema):
+            answer = rung(request, schema)
+            if answer is not None:
+                return answer
+        return self._prompt(request, schema)
 
-        # 1. native: messages.parse(output_format=Schema)
+    def _native(self, request: _Request, schema: type[BaseModel]) -> LLMResponse | None:
+        """Rung 1: messages.parse(output_format=Schema); None when the next rung should run."""
         try:
-            resp = client.messages.parse(**base, system=sys_param(system), output_format=schema)
-            usage.add(getattr(resp, "usage", None))
+            resp = request.client.messages.parse(**request.base, system=request.system_param(),
+                                                 output_format=schema)
+            request.usage.add(getattr(resp, "usage", None))
             parsed = getattr(resp, "parsed_output", None)
             if isinstance(parsed, schema):
-                return self._response(_text_of(resp), parsed, usage, "native")
+                return self._response(_text_of(resp), parsed, request.usage, "native")
         except ValidationError:
             pass
         except Exception as e:
             if not _is_unsupported(e):
                 raise
+        return None
 
-        # 2. json_schema: messages.create(output_config=...)
+    def _json_schema(self, request: _Request, schema: type[BaseModel]) -> LLMResponse | None:
+        """Rung 2: messages.create(output_config=...); None when the next rung should run."""
         try:
-            resp = client.messages.create(
-                **base,
-                system=sys_param(system),
+            resp = request.client.messages.create(
+                **request.base,
+                system=request.system_param(),
                 output_config={"format": {"type": "json_schema",
                                           "schema": _strict_schema(schema)}},
             )
-            usage.add(getattr(resp, "usage", None))
+            request.usage.add(getattr(resp, "usage", None))
             text = _text_of(resp)
             try:
-                return self._response(text, validate_text(schema, text), usage, "json_schema")
+                return self._response(text, validate_text(schema, text), request.usage, "json_schema")
             except ValidationError:
                 pass
         except Exception as e:
             if not _is_unsupported(e):
                 raise
+        return None
 
-        # 3. prompt: schema in the system prompt, validate, one repair round-trip
-        prompt_system = sys_param(system + schema_instruction(schema))
-        resp = client.messages.create(**base, system=prompt_system)
-        usage.add(getattr(resp, "usage", None))
+    def _prompt(self, request: _Request, schema: type[BaseModel]) -> LLMResponse:
+        """Rung 3: the schema in the system prompt, validated, with one repair round-trip.
+        Raises ``ValidationError`` if the repair also fails: the caller's call."""
+        prompt_system = request.system_param(schema_instruction(schema))
+        resp = request.client.messages.create(**request.base, system=prompt_system)
+        request.usage.add(getattr(resp, "usage", None))
         text = _text_of(resp)
         try:
-            return self._response(text, validate_text(schema, text), usage, "prompt")
+            return self._response(text, validate_text(schema, text), request.usage, "prompt")
         except ValidationError as err:
             repair = [
-                *messages,
+                *request.base["messages"],
                 {"role": "assistant", "content": text or "(empty)"},
                 {"role": "user", "content": REPAIR_TEMPLATE.format(error=short_error(err))},
             ]
-            resp = client.messages.create(**{**base, "messages": repair}, system=prompt_system)
-            usage.add(getattr(resp, "usage", None))
+            resp = request.client.messages.create(**{**request.base, "messages": repair},
+                                                  system=prompt_system)
+            request.usage.add(getattr(resp, "usage", None))
             text = _text_of(resp)
-            # Raises ValidationError if the repair also fails — the caller's call.
-            return self._response(text, validate_text(schema, text), usage, "prompt")
+            return self._response(text, validate_text(schema, text), request.usage, "prompt")
 
     def _response(
         self, text: str, parsed: Any, usage: _Usage, mode: StructuredMode

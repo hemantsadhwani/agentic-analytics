@@ -54,12 +54,21 @@ from agentic_reporting.documents import DEFAULT_DOCUMENTS, load_chunks
 from agentic_reporting.schema_graph import (
     DEFAULT_METRICS,
     ROOT,
+    Metric,
     build_schema_graph,
     load_ambiguous,
     load_metrics,
     split_camel,
 )
-from agentic_reporting.values import DEFAULT_ENTITIES, MAX_PAIRS, _matchable, _q, build_value_index, norm
+from agentic_reporting.values import (
+    DEFAULT_ENTITIES,
+    MAX_PAIRS,
+    ValueIndex,
+    _matchable,
+    _q,
+    build_value_index,
+    norm,
+)
 
 BASE = "https://github.com/hemantsadhwani/agentic-analytics/"
 AR = Namespace(BASE + "ontology#")
@@ -137,63 +146,95 @@ def _digest(data: Any) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
-def load_spec(path: str | Path = DEFAULT_ENTITIES) -> OntologySpec:
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+def _declared_classes(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The classes listed under ``classes:`` in the entity spec, by name."""
     classes: dict[str, dict[str, Any]] = {}
-    for c in data.get("classes", []):
-        classes[c["name"]] = {"label": c["label"], "comment": c.get("comment", ""),
-                              "subclass_of": c.get("subclass_of"), "scheme": c.get("scheme"),
-                              "columns": []}
+    for declared in data.get("classes", []):
+        classes[declared["name"]] = {"label": declared["label"], "comment": declared.get("comment", ""),
+                                     "subclass_of": declared.get("subclass_of"),
+                                     "scheme": declared.get("scheme"), "columns": []}
+    return classes
+
+
+def _add_entity_classes(classes: dict[str, dict[str, Any]], entities: list[dict[str, Any]]) -> dict[str, str]:
+    """Add each entity column to its class (declaring the class if new); return column → class."""
     column_class: dict[str, str] = {}
-    entities = data.get("entities", [])
-    for e in entities:
-        cls, parent = e.get("class"), e.get("subclass_of")
+    for entity in entities:
+        cls = entity.get("class")
+        parent = entity.get("subclass_of")
         if not cls:
-            raise ValueError(f"entity {e['column']} has no class")
-        if cls in classes:
-            if parent and classes[cls]["subclass_of"] != parent:
-                raise ValueError(f"class {cls} declared under {classes[cls]['subclass_of']} and {parent}")
-        else:
-            classes[cls] = {"label": e["label"], "comment": "", "subclass_of": parent,
+            raise ValueError(f"entity {entity['column']} has no class")
+        if cls not in classes:
+            classes[cls] = {"label": entity["label"], "comment": "", "subclass_of": parent,
                             "scheme": None, "columns": []}
-        classes[cls]["columns"].append(e["column"])
-        column_class[e["column"]] = cls
-    roots = [n for n, c in classes.items() if c["subclass_of"] is None]
+        elif parent and classes[cls]["subclass_of"] != parent:
+            raise ValueError(f"class {cls} declared under {classes[cls]['subclass_of']} and {parent}")
+        classes[cls]["columns"].append(entity["column"])
+        column_class[entity["column"]] = cls
+    return column_class
+
+
+def _check_class_tree(classes: dict[str, dict[str, Any]]) -> None:
+    """Raise unless the classes form one tree under the root class: known parents, no cycle."""
+    roots = [name for name, declared in classes.items() if declared["subclass_of"] is None]
     if roots != [ROOT_CLASS]:
         raise ValueError(f"exactly one root class {ROOT_CLASS!r} expected, got {roots}")
-    for name, c in classes.items():
+    for name, declared in classes.items():
         seen = {name}
-        p = c["subclass_of"]
-        while p is not None:
-            if p not in classes:
-                raise ValueError(f"class {name}: unknown parent class {p!r}")
-            if p in seen:
-                raise ValueError(f"class hierarchy has a cycle at {p}")
-            seen.add(p)
-            p = classes[p]["subclass_of"]
-    spec = OntologySpec(classes, column_class, digest=_digest(data))
-    for e in entities:
-        if not e.get("broader") and "broader_required" in e:
-            raise ValueError(f"{e['column']}: broader_required without broader")
-        rels = []
-        if e.get("broader"):
-            rels.append((f"in{column_class.get(e['broader'], '?')}", e["broader"], True,
-                         bool(e.get("broader_required", True)), True))
-        for r in e.get("relations", []):
-            rels.append((r["property"], r["to"], bool(r.get("functional", False)), False, False))
-        for prop, to, functional, required, hier in rels:
-            if to not in column_class:
-                raise ValueError(f"{e['column']}: {to} is not an entity column")
-            spec.relations.append(Relation(prop, e["column"], to, functional, required, hier))
-    for cls in column_class.values():
-        if not any(classes[c]["scheme"] for c in spec.ancestors(cls)):
+        parent = declared["subclass_of"]
+        while parent is not None:
+            if parent not in classes:
+                raise ValueError(f"class {name}: unknown parent class {parent!r}")
+            if parent in seen:
+                raise ValueError(f"class hierarchy has a cycle at {parent}")
+            seen.add(parent)
+            parent = classes[parent]["subclass_of"]
+
+
+def _entity_relations(entity: dict[str, Any], column_class: dict[str, str]) -> list[Relation]:
+    """The broader link and the relations one entity declares, each to a known entity column."""
+    column = entity["column"]
+    if not entity.get("broader") and "broader_required" in entity:
+        raise ValueError(f"{column}: broader_required without broader")
+    relations = []
+    if entity.get("broader"):
+        broader = entity["broader"]
+        relations.append(Relation(f"in{column_class.get(broader, '?')}", column, broader, True,
+                                  bool(entity.get("broader_required", True)), True))
+    for declared in entity.get("relations", []):
+        relations.append(Relation(declared["property"], column, declared["to"],
+                                  bool(declared.get("functional", False)), False, False))
+    for relation in relations:
+        if relation.to not in column_class:
+            raise ValueError(f"{column}: {relation.to} is not an entity column")
+    return relations
+
+
+def _check_schemes_and_properties(spec: OntologySpec) -> None:
+    """Raise unless every class has a concept scheme and every property one range and one kind."""
+    for cls in spec.column_class.values():
+        if not any(spec.classes[ancestor]["scheme"] for ancestor in spec.ancestors(cls)):
             raise ValueError(f"class {cls}: no concept scheme on it or any parent class")
-    for prop, p in spec.properties().items():
-        ranges = {spec.column_class[r.to] for r in spec.relations if r.prop == prop}
+    for prop, summary in spec.properties().items():
+        same_prop = [relation for relation in spec.relations if relation.prop == prop]
+        ranges = {spec.column_class[relation.to] for relation in same_prop}
         if len(ranges) > 1:
             raise ValueError(f"property {prop} points to several classes: {sorted(ranges)}")
-        if p["hierarchical"] != all(r.hierarchical for r in spec.relations if r.prop == prop):
+        if summary["hierarchical"] != all(relation.hierarchical for relation in same_prop):
             raise ValueError(f"property {prop} is both a hierarchy and a relation")
+
+
+def load_spec(path: str | Path = DEFAULT_ENTITIES) -> OntologySpec:
+    """The entity spec as classes, column → class and relations; raises on an inconsistent spec."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    classes = _declared_classes(data)
+    entities = data.get("entities", [])
+    column_class = _add_entity_classes(classes, entities)
+    _check_class_tree(classes)
+    spec = OntologySpec(classes, column_class, digest=_digest(data))
+    for entity in entities:
+        spec.relations.extend(_entity_relations(entity, column_class))
+    _check_schemes_and_properties(spec)
     return spec
 
 
@@ -232,66 +273,121 @@ def _en(text: str) -> Literal:
 
 # --- TBox (OWL) --------------------------------------------------------------------------
 
-def build_tbox(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
-    spec = load_spec(entities_path)
-    g = _graph()
+@dataclass(frozen=True)
+class PropertyDeclaration:
+    """One OWL property of the TBox: its local name, kind, label and optional domain and range."""
+
+    name: str
+    kind: URIRef
+    label: str
+    domain: URIRef | None = None
+    range: URIRef | None = None
+
+
+def _add_class(g: Graph, name: str, label: str, comment: str, parent: URIRef) -> None:
+    """Declare one OWL class with its label, optional comment and parent class."""
+    g.add((AR[name], RDF.type, OWL.Class))
+    g.add((AR[name], RDFS.label, _en(label)))
+    if comment:
+        g.add((AR[name], RDFS.comment, _en(comment)))
+    g.add((AR[name], RDFS.subClassOf, parent))
+
+
+def _add_property(g: Graph, declaration: PropertyDeclaration) -> None:
+    """Declare one OWL property with its label and, when given, its domain and range."""
+    node = AR[declaration.name]
+    g.add((node, RDF.type, declaration.kind))
+    g.add((node, RDFS.label, _en(declaration.label)))
+    if declaration.domain is not None:
+        g.add((node, RDFS.domain, declaration.domain))
+    if declaration.range is not None:
+        g.add((node, RDFS.range, declaration.range))
+
+
+def _add_ontology_header(g: Graph, digest: str) -> None:
+    """The ontology node: label, comment and the entity spec's digest as its version."""
     g.add((ONTOLOGY_IRI, RDF.type, OWL.Ontology))
     g.add((ONTOLOGY_IRI, RDFS.label, _en("Agentic analytics ontology")))
     g.add((ONTOLOGY_IRI, RDFS.comment, _en(
         "Generated from specs/entities.yaml by agentic_reporting.ontology. Do not edit by hand.")))
-    g.add((ONTOLOGY_IRI, OWL.versionInfo, Literal(f"entities spec {spec.digest}")))
+    g.add((ONTOLOGY_IRI, OWL.versionInfo, Literal(f"entities spec {digest}")))
 
-    def cls(name: str, label: str, comment: str, parent: URIRef) -> None:
-        g.add((AR[name], RDF.type, OWL.Class))
-        g.add((AR[name], RDFS.label, _en(label)))
-        if comment:
-            g.add((AR[name], RDFS.comment, _en(comment)))
-        g.add((AR[name], RDFS.subClassOf, parent))
 
-    for name, c in spec.classes.items():
-        cls(name, c["label"], c["comment"] or ("Values of " + ", ".join(c["columns"]) + "."),
-            AR[c["subclass_of"]] if c["subclass_of"] else SKOS.Concept)
-        for col in c["columns"]:
-            g.add((AR[name], AR.sourceColumn, Literal(col)))
-        if c["scheme"]:
+def _add_spec_classes(g: Graph, spec: OntologySpec) -> None:
+    """One OWL class per entity-spec class, with its source columns and concept scheme."""
+    for name, declared in spec.classes.items():
+        comment = declared["comment"] or ("Values of " + ", ".join(declared["columns"]) + ".")
+        parent = AR[declared["subclass_of"]] if declared["subclass_of"] else SKOS.Concept
+        _add_class(g, name, declared["label"], comment, parent)
+        for column in declared["columns"]:
+            g.add((AR[name], AR.sourceColumn, Literal(column)))
+        if declared["scheme"]:
             g.add((AR[name], AR.conceptScheme, scheme_iri(name)))
-    cls("Metric", "governed metric", "One agreed definition of a business number (specs/metrics.yaml).",
-        SKOS.Concept)
-    cls("MetricGroup", "ambiguous metric word",
-        "A word that names several governed metrics; the assistant asks which one is meant.", SKOS.Concept)
+
+
+def _add_fixed_classes(g: Graph) -> None:
+    """The classes that do not come from the entity spec: metric, metric group, chunk."""
+    _add_class(g, "Metric", "governed metric",
+               "One agreed definition of a business number (specs/metrics.yaml).", SKOS.Concept)
+    _add_class(g, "MetricGroup", "ambiguous metric word",
+               "A word that names several governed metrics; the assistant asks which one is meant.",
+               SKOS.Concept)
     g.add((AR.Chunk, RDF.type, OWL.Class))
     g.add((AR.Chunk, RDFS.label, _en("document chunk")))
     g.add((AR.Chunk, RDFS.comment, _en("A retrievable passage (specs/documents.yaml).")))
 
-    def prop(name: str, kind: URIRef, label: str, domain: URIRef | None, rng: URIRef | None) -> None:
-        g.add((AR[name], RDF.type, kind))
-        g.add((AR[name], RDFS.label, _en(label)))
-        if domain is not None:
-            g.add((AR[name], RDFS.domain, domain))
-        if rng is not None:
-            g.add((AR[name], RDFS.range, rng))
 
-    for name, p in sorted(spec.properties().items()):
-        rng = p["range"]
-        prop(name, OWL.ObjectProperty,
-             f"in {spec.classes[rng]['label']}" if p["hierarchical"] else split_camel(name).lower(),
-             AR[spec.common_ancestor(p["domain"])], AR[rng])
-        if p["hierarchical"]:
+def _add_relation_properties(g: Graph, spec: OntologySpec) -> None:
+    """One object property per declared hierarchy level and relation."""
+    for name, summary in sorted(spec.properties().items()):
+        range_class = summary["range"]
+        if summary["hierarchical"]:
+            label = f"in {spec.classes[range_class]['label']}"
+        else:
+            label = split_camel(name).lower()
+        _add_property(g, PropertyDeclaration(name, OWL.ObjectProperty, label,
+                                             AR[spec.common_ancestor(summary["domain"])], AR[range_class]))
+        if summary["hierarchical"]:
             g.add((AR[name], RDFS.subPropertyOf, SKOS.broader))
-        if p["functional"]:
+        if summary["functional"]:
             g.add((AR[name], RDF.type, OWL.FunctionalProperty))
-    prop("mentions", OWL.ObjectProperty, "mentions", AR.Chunk, AR[ROOT_CLASS])
-    prop("derivesFrom", OWL.ObjectProperty, "derives from", AR.Metric, AR.Metric)
-    prop("column", OWL.DatatypeProperty, "warehouse column", AR[ROOT_CLASS], XSD.string)
-    for f, (p, kind) in METRIC_FIELDS.items():
+
+
+def _fixed_properties() -> list[PropertyDeclaration]:
+    """The properties that do not come from the entity spec: chunks, metrics, annotations."""
+    declarations = [
+        PropertyDeclaration("mentions", OWL.ObjectProperty, "mentions", AR.Chunk, AR[ROOT_CLASS]),
+        PropertyDeclaration("derivesFrom", OWL.ObjectProperty, "derives from", AR.Metric, AR.Metric),
+        PropertyDeclaration("column", OWL.DatatypeProperty, "warehouse column", AR[ROOT_CLASS], XSD.string),
+    ]
+    for field_name, (predicate, kind) in METRIC_FIELDS.items():
         if kind == "string":
-            prop(str(p).split("#")[1], OWL.DatatypeProperty, f.replace("_", " "), AR.Metric, XSD.string)
-    prop("derivesFromColumn", OWL.DatatypeProperty, "derives from column", AR.Metric, XSD.string)
-    prop("clarifyingQuestion", OWL.DatatypeProperty, "clarifying question", AR.MetricGroup, XSD.string)
-    prop("source", OWL.DatatypeProperty, "document source", AR.Chunk, XSD.string)
-    prop("contentHash", OWL.DatatypeProperty, "content hash (SHA-256)", AR.Chunk, XSD.string)
-    prop("sourceColumn", OWL.AnnotationProperty, "source column", None, None)
-    prop("conceptScheme", OWL.AnnotationProperty, "concept scheme", None, None)
+            declarations.append(PropertyDeclaration(str(predicate).split("#")[1], OWL.DatatypeProperty,
+                                                    field_name.replace("_", " "), AR.Metric, XSD.string))
+    declarations += [
+        PropertyDeclaration("derivesFromColumn", OWL.DatatypeProperty, "derives from column",
+                            AR.Metric, XSD.string),
+        PropertyDeclaration("clarifyingQuestion", OWL.DatatypeProperty, "clarifying question",
+                            AR.MetricGroup, XSD.string),
+        PropertyDeclaration("source", OWL.DatatypeProperty, "document source", AR.Chunk, XSD.string),
+        PropertyDeclaration("contentHash", OWL.DatatypeProperty, "content hash (SHA-256)",
+                            AR.Chunk, XSD.string),
+        PropertyDeclaration("sourceColumn", OWL.AnnotationProperty, "source column"),
+        PropertyDeclaration("conceptScheme", OWL.AnnotationProperty, "concept scheme"),
+    ]
+    return declarations
+
+
+def build_tbox(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
+    """The OWL TBox: classes, their subclass tree and every object and datatype property."""
+    spec = load_spec(entities_path)
+    g = _graph()
+    _add_ontology_header(g, spec.digest)
+    _add_spec_classes(g, spec)
+    _add_fixed_classes(g)
+    _add_relation_properties(g, spec)
+    for declaration in _fixed_properties():
+        _add_property(g, declaration)
     return g
 
 
@@ -299,152 +395,220 @@ def build_tbox(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
 
 def build_vocabulary(entities_path: str | Path = DEFAULT_ENTITIES,
                      metrics_path: str | Path = DEFAULT_METRICS) -> Graph:
+    """The SKOS vocabulary: concept schemes, governed metrics and the ambiguous metric words."""
     spec = load_spec(entities_path)
     g = _graph()
-    for name, c in spec.classes.items():
-        if c["scheme"]:
+    for name, declared in spec.classes.items():
+        if declared["scheme"]:
             g.add((scheme_iri(name), RDF.type, SKOS.ConceptScheme))
-            g.add((scheme_iri(name), SKOS.prefLabel, _en(c["scheme"])))
-    ms = scheme_iri("Metric")
-    g.add((ms, RDF.type, SKOS.ConceptScheme))
-    g.add((ms, SKOS.prefLabel, _en("Governed metrics")))
+            g.add((scheme_iri(name), SKOS.prefLabel, _en(declared["scheme"])))
+    metric_scheme = scheme_iri("Metric")
+    g.add((metric_scheme, RDF.type, SKOS.ConceptScheme))
+    g.add((metric_scheme, SKOS.prefLabel, _en("Governed metrics")))
     metrics_data = yaml.safe_load(Path(metrics_path).read_text(encoding="utf-8")) or {}
-    g.add((ms, OWL.versionInfo, Literal(f"metrics spec {_digest(metrics_data)}")))
-    grouped: set[str] = set()
-    for a in load_ambiguous(metrics_path):
-        grp = group_iri(a.phrases[0])
-        g.add((grp, RDF.type, AR.MetricGroup))
-        g.add((grp, SKOS.prefLabel, _en(a.phrases[0])))
-        for phrase in a.phrases[1:]:
-            g.add((grp, SKOS.altLabel, _en(phrase)))
-        g.add((grp, AR.clarifyingQuestion, Literal(a.ask)))
-        g.add((grp, SKOS.inScheme, ms))
-        g.add((grp, SKOS.topConceptOf, ms))
-        for o in a.options:
-            g.add((grp, SKOS.narrower, metric_iri(o)))
-            g.add((metric_iri(o), SKOS.broader, grp))
-            grouped.add(o)
-    for m in load_metrics(metrics_path):
-        node = metric_iri(m.name)
+    g.add((metric_scheme, OWL.versionInfo, Literal(f"metrics spec {_digest(metrics_data)}")))
+    grouped = _add_metric_groups(g, metrics_path, metric_scheme)
+    for metric in load_metrics(metrics_path):
+        node = metric_iri(metric.name)
         g.add((node, RDF.type, AR.Metric))
-        g.add((node, SKOS.inScheme, ms))
-        if m.name not in grouped:
-            g.add((node, SKOS.topConceptOf, ms))
-        for f, (p, kind) in METRIC_FIELDS.items():
-            raw = getattr(m, f)
-            for v in (raw if isinstance(raw, list) else [raw]):
-                if v is None:
-                    continue
-                if kind == "derives":
-                    if v.startswith("metric:"):
-                        g.add((node, AR.derivesFrom, metric_iri(v[len("metric:"):])))
-                    else:
-                        g.add((node, AR.derivesFromColumn, Literal(v)))
-                else:
-                    g.add((node, p, _en(v) if kind == "lang" else Literal(v)))
+        g.add((node, SKOS.inScheme, metric_scheme))
+        if metric.name not in grouped:
+            g.add((node, SKOS.topConceptOf, metric_scheme))
+        _add_metric_fields(g, node, metric)
     return g
+
+
+def _add_metric_groups(g: Graph, metrics_path: str | Path, metric_scheme: URIRef) -> set[str]:
+    """One concept per ambiguous metric word, narrower to its metrics; return the grouped metric names."""
+    grouped: set[str] = set()
+    for ambiguous in load_ambiguous(metrics_path):
+        group = group_iri(ambiguous.phrases[0])
+        g.add((group, RDF.type, AR.MetricGroup))
+        g.add((group, SKOS.prefLabel, _en(ambiguous.phrases[0])))
+        for phrase in ambiguous.phrases[1:]:
+            g.add((group, SKOS.altLabel, _en(phrase)))
+        g.add((group, AR.clarifyingQuestion, Literal(ambiguous.ask)))
+        g.add((group, SKOS.inScheme, metric_scheme))
+        g.add((group, SKOS.topConceptOf, metric_scheme))
+        for option in ambiguous.options:
+            g.add((group, SKOS.narrower, metric_iri(option)))
+            g.add((metric_iri(option), SKOS.broader, group))
+            grouped.add(option)
+    return grouped
+
+
+def _add_metric_fields(g: Graph, node: URIRef, metric: Metric) -> None:
+    """Every set field of one metric as a triple, mapped by METRIC_FIELDS."""
+    for field_name, (predicate, kind) in METRIC_FIELDS.items():
+        raw = getattr(metric, field_name)
+        for value in (raw if isinstance(raw, list) else [raw]):
+            if value is None:
+                continue
+            if kind == "derives":
+                g.add(_derives_triple(node, value))
+            elif kind == "lang":
+                g.add((node, predicate, _en(value)))
+            else:
+                g.add((node, predicate, Literal(value)))
+
+
+def _derives_triple(node: URIRef, source: str) -> tuple[URIRef, URIRef, Any]:
+    """``metric:x`` becomes ar:derivesFrom the metric; anything else is a source column."""
+    if source.startswith("metric:"):
+        return (node, AR.derivesFrom, metric_iri(source[len("metric:"):]))
+    return (node, AR.derivesFromColumn, Literal(source))
 
 
 # --- SHACL shapes ------------------------------------------------------------------------
 
-def build_shapes(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
-    spec = load_spec(entities_path)
-    g = _graph()
+@dataclass(frozen=True)
+class PropertyRule:
+    """One SHACL property shape: the path it constrains and its optional counts, class, datatype, pattern."""
 
-    def node_shape(name: str, target: URIRef, message: str) -> URIRef:
-        s = ARS[name]
-        g.add((s, RDF.type, SH.NodeShape))
-        g.add((s, SH.targetClass, target))
-        g.add((s, RDFS.comment, _en(message)))
-        return s
+    name: str
+    path: URIRef
+    message: str
+    min_count: int | None = None
+    max_count: int | None = None
+    cls: URIRef | None = None
+    datatype: URIRef | None = None
+    pattern: str | None = None
 
-    def prop_shape(owner: URIRef, name: str, path: URIRef, message: str, *, min_count: int | None = None,
-                   max_count: int | None = None, cls: URIRef | None = None,
-                   datatype: URIRef | None = None, pattern: str | None = None) -> None:
-        s = ARS[name]
-        g.add((owner, SH.property, s))
-        g.add((s, RDF.type, SH.PropertyShape))
-        g.add((s, SH.path, path))
-        g.add((s, SH.message, _en(message)))
-        for p, v in ((SH.minCount, min_count), (SH.maxCount, max_count)):
-            if v is not None:
-                g.add((s, p, Literal(v)))
-        for p, v in ((SH["class"], cls), (SH.datatype, datatype)):
-            if v is not None:
-                g.add((s, p, v))
-        if pattern is not None:
-            g.add((s, SH.pattern, Literal(pattern)))
 
-    def sparql(owner: URIRef, name: str, message: str, select: str) -> None:
-        s = ARS[name]
-        g.add((owner, SH.sparql, s))
-        g.add((s, RDF.type, SH.SPARQLConstraint))
-        g.add((s, SH.message, _en(message)))
-        g.add((s, SH.select, Literal(select)))
+def _add_node_shape(g: Graph, name: str, target: URIRef, message: str) -> URIRef:
+    """Declare one node shape on a target class; return its IRI."""
+    shape = ARS[name]
+    g.add((shape, RDF.type, SH.NodeShape))
+    g.add((shape, SH.targetClass, target))
+    g.add((shape, RDFS.comment, _en(message)))
+    return shape
 
-    be = node_shape(ROOT_CLASS, AR[ROOT_CLASS], "Every business entity (every value in the graph).")
-    prop_shape(be, "BusinessEntity-prefLabel", SKOS.prefLabel, "Exactly one English label.",
-               min_count=1, max_count=1, datatype=RDF.langString)
-    prop_shape(be, "BusinessEntity-column", AR.column, "Exactly one warehouse column.",
-               min_count=1, max_count=1, datatype=XSD.string)
-    prop_shape(be, "BusinessEntity-inScheme", SKOS.inScheme, "In a concept scheme.",
-               min_count=1, cls=SKOS.ConceptScheme)
-    sparql(be, "UniqueLabelPerClass", "Two values of one class share a label.", f"""
+
+def _add_property_shape(g: Graph, owner: URIRef, rule: PropertyRule) -> None:
+    """Attach one property shape to a node shape, with only the constraints the rule sets."""
+    shape = ARS[rule.name]
+    g.add((owner, SH.property, shape))
+    g.add((shape, RDF.type, SH.PropertyShape))
+    g.add((shape, SH.path, rule.path))
+    g.add((shape, SH.message, _en(rule.message)))
+    for predicate, count in ((SH.minCount, rule.min_count), (SH.maxCount, rule.max_count)):
+        if count is not None:
+            g.add((shape, predicate, Literal(count)))
+    for predicate, target in ((SH["class"], rule.cls), (SH.datatype, rule.datatype)):
+        if target is not None:
+            g.add((shape, predicate, target))
+    if rule.pattern is not None:
+        g.add((shape, SH.pattern, Literal(rule.pattern)))
+
+
+def _add_sparql_constraint(g: Graph, owner: URIRef, name: str, message: str, select: str) -> None:
+    """Attach one SPARQL constraint (a SELECT that returns the violations) to a node shape."""
+    constraint = ARS[name]
+    g.add((owner, SH.sparql, constraint))
+    g.add((constraint, RDF.type, SH.SPARQLConstraint))
+    g.add((constraint, SH.message, _en(message)))
+    g.add((constraint, SH.select, Literal(select)))
+
+
+def _add_entity_shape(g: Graph) -> None:
+    """The rules every business entity meets: one label, one column, a scheme, unique labels, no cycle."""
+    entity = _add_node_shape(g, ROOT_CLASS, AR[ROOT_CLASS],
+                             "Every business entity (every value in the graph).")
+    for rule in (
+        PropertyRule("BusinessEntity-prefLabel", SKOS.prefLabel, "Exactly one English label.",
+                     min_count=1, max_count=1, datatype=RDF.langString),
+        PropertyRule("BusinessEntity-column", AR.column, "Exactly one warehouse column.",
+                     min_count=1, max_count=1, datatype=XSD.string),
+        PropertyRule("BusinessEntity-inScheme", SKOS.inScheme, "In a concept scheme.",
+                     min_count=1, cls=SKOS.ConceptScheme),
+    ):
+        _add_property_shape(g, entity, rule)
+    _add_sparql_constraint(g, entity, "UniqueLabelPerClass", "Two values of one class share a label.", f"""
 SELECT $this ?value WHERE {{
   $this <{SKOS.prefLabel}> ?value ; a ?cls .
   ?cls <{RDFS.subClassOf}>+ <{AR[ROOT_CLASS]}> .
   ?other <{SKOS.prefLabel}> ?value ; a ?cls .
   FILTER (?other != $this)
 }}""")
-    sparql(be, "BroaderAcyclic", "The hierarchy has a cycle through this value.",
-           f"SELECT $this WHERE {{ $this <{SKOS.broader}>+ $this }}")
+    _add_sparql_constraint(g, entity, "BroaderAcyclic", "The hierarchy has a cycle through this value.",
+                           f"SELECT $this WHERE {{ $this <{SKOS.broader}>+ $this }}")
 
+
+def _relation_rule(spec: OntologySpec, class_name: str, relation: Relation) -> PropertyRule:
+    """The property shape of one declared hierarchy level or relation."""
+    target_class = spec.column_class[relation.to]
+    label = spec.classes[target_class]["label"]
+    if relation.hierarchical:
+        message = f"Exactly one {label}." if relation.required else f"At most one {label}."
+    else:
+        message = f"{relation.prop}: a {label}" + (", at most one." if relation.functional else ".")
+    return PropertyRule(f"{class_name}-{relation.prop}", AR[relation.prop], message,
+                        min_count=1 if relation.required else None,
+                        max_count=1 if (relation.functional or relation.hierarchical) else None,
+                        cls=AR[target_class])
+
+
+def _add_relation_shapes(g: Graph, spec: OntologySpec) -> None:
+    """One node shape per class that declares relations, one property shape per relation."""
     by_class: dict[str, list[Relation]] = {}
-    for r in spec.relations:
-        by_class.setdefault(spec.column_class[r.child], []).append(r)
-    for cname, rels in by_class.items():
-        ns = node_shape(cname, AR[cname], f"Every {spec.classes[cname]['label']}.")
-        for r in rels:
-            to = spec.column_class[r.to]
-            label = spec.classes[to]["label"]
-            if r.hierarchical:
-                msg = (f"Exactly one {label}." if r.required else f"At most one {label}.")
-            else:
-                msg = f"{r.prop}: a {label}" + (", at most one." if r.functional else ".")
-            prop_shape(ns, f"{cname}-{r.prop}", AR[r.prop], msg,
-                       min_count=1 if r.required else None,
-                       max_count=1 if (r.functional or r.hierarchical) else None, cls=AR[to])
+    for relation in spec.relations:
+        by_class.setdefault(spec.column_class[relation.child], []).append(relation)
+    for class_name, relations in by_class.items():
+        shape = _add_node_shape(g, class_name, AR[class_name], f"Every {spec.classes[class_name]['label']}.")
+        for relation in relations:
+            _add_property_shape(g, shape, _relation_rule(spec, class_name, relation))
 
-    ms = node_shape("Metric", AR.Metric, "Every governed metric.")
-    for name, path, dt in (("prefLabel", SKOS.prefLabel, RDF.langString),
-                           ("definition", SKOS.definition, RDF.langString),
-                           ("metricName", AR.metricName, XSD.string),
-                           ("expression", AR.expression, XSD.string),
-                           ("owner", AR.owner, XSD.string),
-                           ("table", AR.table, XSD.string)):
-        prop_shape(ms, f"Metric-{name}", path, f"Exactly one {name}.", min_count=1, max_count=1, datatype=dt)
-    prop_shape(ms, "Metric-inScheme", SKOS.inScheme, "In a concept scheme.", min_count=1,
-               cls=SKOS.ConceptScheme)
-    prop_shape(ms, "Metric-derivesFrom", AR.derivesFrom, "Derives only from governed metrics.",
-               cls=AR.Metric)
-    sparql(ms, "PrefAltDisjoint", "A synonym equals the preferred label (SKOS S13).", f"""
+
+def _add_metric_shape(g: Graph) -> None:
+    """The rules every governed metric meets."""
+    metric = _add_node_shape(g, "Metric", AR.Metric, "Every governed metric.")
+    for name, path, datatype in (("prefLabel", SKOS.prefLabel, RDF.langString),
+                                 ("definition", SKOS.definition, RDF.langString),
+                                 ("metricName", AR.metricName, XSD.string),
+                                 ("expression", AR.expression, XSD.string),
+                                 ("owner", AR.owner, XSD.string),
+                                 ("table", AR.table, XSD.string)):
+        _add_property_shape(g, metric, PropertyRule(f"Metric-{name}", path, f"Exactly one {name}.",
+                                                    min_count=1, max_count=1, datatype=datatype))
+    _add_property_shape(g, metric, PropertyRule("Metric-inScheme", SKOS.inScheme, "In a concept scheme.",
+                                                min_count=1, cls=SKOS.ConceptScheme))
+    _add_property_shape(g, metric, PropertyRule("Metric-derivesFrom", AR.derivesFrom,
+                                                "Derives only from governed metrics.", cls=AR.Metric))
+    _add_sparql_constraint(g, metric, "PrefAltDisjoint",
+                           "A synonym equals the preferred label (SKOS S13).", f"""
 SELECT $this ?value WHERE {{ $this <{SKOS.prefLabel}> ?value ; <{SKOS.altLabel}> ?value }}""")
 
-    gs = node_shape("MetricGroup", AR.MetricGroup, "Every ambiguous metric word.")
-    prop_shape(gs, "MetricGroup-prefLabel", SKOS.prefLabel, "Exactly one label.", min_count=1,
-               max_count=1, datatype=RDF.langString)
-    prop_shape(gs, "MetricGroup-narrower", SKOS.narrower, "Names at least two governed metrics.",
-               min_count=2, cls=AR.Metric)
 
-    cs = node_shape("Chunk", AR.Chunk, "Every document chunk.")
-    prop_shape(cs, "Chunk-label", RDFS.label, "Exactly one title.", min_count=1, max_count=1,
-               datatype=XSD.string)
-    prop_shape(cs, "Chunk-source", AR.source, "Exactly one source.", min_count=1, max_count=1,
-               datatype=XSD.string)
-    prop_shape(cs, "Chunk-contentHash", AR.contentHash, "Exactly one SHA-256 content hash.",
-               min_count=1, max_count=1, datatype=XSD.string, pattern=HASH_PATTERN)
-    prop_shape(cs, "Chunk-mentions", AR.mentions, "Every entity tag resolves to a value in the graph.",
-               cls=AR[ROOT_CLASS])
+def _add_group_and_chunk_shapes(g: Graph) -> None:
+    """The rules every ambiguous metric word and every document chunk meets."""
+    group = _add_node_shape(g, "MetricGroup", AR.MetricGroup, "Every ambiguous metric word.")
+    _add_property_shape(g, group, PropertyRule("MetricGroup-prefLabel", SKOS.prefLabel, "Exactly one label.",
+                                               min_count=1, max_count=1, datatype=RDF.langString))
+    _add_property_shape(g, group, PropertyRule("MetricGroup-narrower", SKOS.narrower,
+                                               "Names at least two governed metrics.",
+                                               min_count=2, cls=AR.Metric))
+    chunk = _add_node_shape(g, "Chunk", AR.Chunk, "Every document chunk.")
+    for rule in (
+        PropertyRule("Chunk-label", RDFS.label, "Exactly one title.", min_count=1, max_count=1,
+                     datatype=XSD.string),
+        PropertyRule("Chunk-source", AR.source, "Exactly one source.", min_count=1, max_count=1,
+                     datatype=XSD.string),
+        PropertyRule("Chunk-contentHash", AR.contentHash, "Exactly one SHA-256 content hash.",
+                     min_count=1, max_count=1, datatype=XSD.string, pattern=HASH_PATTERN),
+        PropertyRule("Chunk-mentions", AR.mentions, "Every entity tag resolves to a value in the graph.",
+                     cls=AR[ROOT_CLASS]),
+    ):
+        _add_property_shape(g, chunk, rule)
+
+
+def build_shapes(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
+    """The SHACL shapes: what a valid graph looks like, from the entity spec plus fixed rules."""
+    spec = load_spec(entities_path)
+    g = _graph()
+    _add_entity_shape(g)
+    _add_relation_shapes(g, spec)
+    _add_metric_shape(g)
+    _add_group_and_chunk_shapes(g)
     return g
 
 
@@ -464,55 +628,78 @@ def _pairs(conn: Any, idx: Any, child: str, parent: str) -> list[tuple[str, str]
     return [(str(a), str(b)) for a, b in rows]
 
 
+def _add_values(g: Graph, spec: OntologySpec, index: ValueIndex) -> None:
+    """Every value the value index reads, as a concept of its class with its labels and column."""
+    no_parent = {spec.column_class[column] for column in spec.column_class} - {
+        spec.column_class[relation.child] for relation in spec.relations if relation.hierarchical}
+    for column, values in index.values.items():
+        class_name = spec.column_class[column]
+        scheme = scheme_iri(spec.scheme_of(class_name))
+        for value in values:
+            node = entity_iri(class_name, value)
+            g.add((node, RDF.type, AR[class_name]))
+            g.add((node, SKOS.prefLabel, _en(value)))
+            g.add((node, AR.column, Literal(column)))
+            g.add((node, SKOS.inScheme, scheme))
+            if class_name in no_parent:
+                g.add((node, SKOS.topConceptOf, scheme))
+            key = norm(value)
+            if _matchable(key):
+                g.add((node, SKOS.hiddenLabel, _en(" ".join(key))))
+
+
+def _add_links(g: Graph, spec: OntologySpec, index: ValueIndex, db: str | Path) -> None:
+    """The declared hierarchy and relations between values, read from the warehouse."""
+    conn = connect_ro(db)
+    try:
+        for relation in spec.relations:
+            if relation.child not in index.values or relation.to not in index.values:
+                continue
+            child_class = spec.column_class[relation.child]
+            parent_class = spec.column_class[relation.to]
+            for child_value, parent_value in _pairs(conn, index, relation.child, relation.to):
+                child_node = entity_iri(child_class, child_value)
+                parent_node = entity_iri(parent_class, parent_value)
+                g.add((child_node, AR[relation.prop], parent_node))
+                if relation.hierarchical:
+                    g.add((child_node, SKOS.broader, parent_node))
+                    g.add((parent_node, SKOS.narrower, child_node))
+    finally:
+        conn.close()
+
+
+def _mention_iri(spec: OntologySpec, column: str, value: str) -> URIRef:
+    """The node a chunk's entity tag points to; a tag on an unknown column gets an ``unknown/`` IRI."""
+    class_name = spec.column_class.get(column)
+    if class_name:
+        return entity_iri(class_name, value)
+    return URIRef(f"{ID}unknown/{quote(column, safe='')}/{quote(value, safe='')}")
+
+
+def _add_chunks(g: Graph, spec: OntologySpec, db: str | Path, documents_path: str | Path) -> None:
+    """Every document chunk with its title, source, hash and the entities it mentions."""
+    chunks, _ = load_chunks(db, documents_path)
+    for chunk in chunks:
+        node = chunk_iri(chunk.id)
+        g.add((node, RDF.type, AR.Chunk))
+        g.add((node, RDFS.label, Literal(chunk.title)))
+        g.add((node, AR.source, Literal(chunk.source)))
+        g.add((node, AR.contentHash, Literal(chunk.hash)))
+        for column, value in chunk.entities.items():
+            g.add((node, AR.mentions, _mention_iri(spec, column, value)))
+
+
 def build_instances(db: str | Path, entities_path: str | Path = DEFAULT_ENTITIES,
                     documents_path: str | Path = DEFAULT_DOCUMENTS,
                     metrics_path: str | Path = DEFAULT_METRICS) -> Graph:
     """The ABox of one database: values, their hierarchy and relations, document chunks."""
     spec = load_spec(entities_path)
-    sg = build_schema_graph(db, metrics_path)
-    idx = build_value_index(db, sg, entities_path)
+    schema = build_schema_graph(db, metrics_path)
+    index = build_value_index(db, schema, entities_path)
     g = _graph()
-    no_parent = {spec.column_class[c] for c in spec.column_class} - {
-        spec.column_class[r.child] for r in spec.relations if r.hierarchical}
-    for col, vals in idx.values.items():
-        cname = spec.column_class[col]
-        scheme = scheme_iri(spec.scheme_of(cname))
-        for v in vals:
-            node = entity_iri(cname, v)
-            g.add((node, RDF.type, AR[cname]))
-            g.add((node, SKOS.prefLabel, _en(v)))
-            g.add((node, AR.column, Literal(col)))
-            g.add((node, SKOS.inScheme, scheme))
-            if cname in no_parent:
-                g.add((node, SKOS.topConceptOf, scheme))
-            key = norm(v)
-            if _matchable(key):
-                g.add((node, SKOS.hiddenLabel, _en(" ".join(key))))
-    conn = connect_ro(db)
-    try:
-        for r in spec.relations:
-            if r.child not in idx.values or r.to not in idx.values:
-                continue
-            ca, cb = spec.column_class[r.child], spec.column_class[r.to]
-            for a, b in _pairs(conn, idx, r.child, r.to):
-                na, nb = entity_iri(ca, a), entity_iri(cb, b)
-                g.add((na, AR[r.prop], nb))
-                if r.hierarchical:
-                    g.add((na, SKOS.broader, nb))
-                    g.add((nb, SKOS.narrower, na))
-    finally:
-        conn.close()
-    chunks, _ = load_chunks(db, documents_path)
-    for c in chunks:
-        node = chunk_iri(c.id)
-        g.add((node, RDF.type, AR.Chunk))
-        g.add((node, RDFS.label, Literal(c.title)))
-        g.add((node, AR.source, Literal(c.source)))
-        g.add((node, AR.contentHash, Literal(c.hash)))
-        for col, v in c.entities.items():
-            cname = spec.column_class.get(col)
-            g.add((node, AR.mentions, entity_iri(cname, v) if cname else URIRef(
-                f"{ID}unknown/{quote(col, safe='')}/{quote(v, safe='')}")))
+    _add_values(g, spec, index)
+    _add_links(g, spec, index, db)
+    _add_chunks(g, spec, db, documents_path)
     return g
 
 

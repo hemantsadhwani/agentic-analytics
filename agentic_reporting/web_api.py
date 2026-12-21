@@ -330,7 +330,7 @@ class Web:
 
     def decision(self, user: User, thread: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """``approval.decide`` with the user from the token. Every check is in there."""
-        from agentic_reporting.approval import NotAllowed, NotPaused, decide
+        from agentic_reporting.approval import GateAnswer, NotAllowed, NotPaused, decide
         from agentic_reporting.graph import report_key
         what, note, edits = body.get("decision"), body.get("note", ""), body.get("edits")
         if what not in ("approve", "reject") or not isinstance(note, str):
@@ -341,7 +341,7 @@ class Web:
         if row is None:
             return 404, {"error": "not_found", "message": "No such report run."}
         try:
-            state = decide(self.graph(), thread, user, what, note, edits=edits)
+            state = decide(self.graph(), thread, user, GateAnswer(what, note, edits=edits))
         except NotAllowed as e:
             log({"event": "report_refused", "thread": thread, "user": user.user_id})
             return 403, {"error": "forbidden", "message": f"{e}. Nothing was published or recorded."}
@@ -384,7 +384,14 @@ def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
     has a checkpoint (AWS retried after a timeout), it continues from the last saved step.
     """
     from agentic_reporting.approval import is_paused
-    from agentic_reporting.graph import build_graph, config, initial_state, preview_key, write_preview
+    from agentic_reporting.graph import (
+        ReportRequest,
+        build_graph,
+        config,
+        initial_state,
+        preview_key,
+        write_preview,
+    )
     row = web.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
     if row is None or row.get("status") not in OPEN:
         log({"event": "report_skipped", "thread": thread, "status": (row or {}).get("status")})
@@ -404,13 +411,13 @@ def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
     try:
         snap = graph.get_state(cfg)
         if not is_paused(snap):            # a retry may find the run already at the gate
-            payload = None if snap.values else initial_state(
+            payload = None if snap.values else initial_state(ReportRequest(
                 skill=str(web.skills_root / row["skill"]), db_path=str(db),
                 provider=getattr(provider, "name", None) or name, thread=thread,
                 started_by=row["started_by"], blob_store=web.blob_url, state_store=web.store_url,
                 forecast_store=forecast_store,
                 max_llm_calls=int(os.environ.get("REPORT_MAX_LLM_CALLS", "20")),
-                max_usd=float(os.environ.get("REPORT_MAX_USD", "0.05")))
+                max_usd=float(os.environ.get("REPORT_MAX_USD", "0.05"))))
             for _ in graph.stream(payload, cfg, stream_mode="updates", durability="sync"):
                 pass
             snap = graph.get_state(cfg)

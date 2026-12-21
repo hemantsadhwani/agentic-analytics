@@ -12,6 +12,7 @@ The system prompt is byte-stable (cacheable); everything section-specific is in 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -84,10 +85,18 @@ def user_message(section: dict[str, Any], query: dict[str, Any],
     return "\n".join(parts)
 
 
-def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any],
-                  budget: dict[str, Any], unsupported: list[str] | None = None,
-                  previous: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
-    """Draft one section. Returns ``(draft_dict, None)`` or ``(None, reason)``.
+@dataclass(frozen=True)
+class Repair:
+    """What a redraft is told: the numbers the checker rejected and the draft it rejected them in."""
+
+    unsupported: list[str] | None = None
+    previous: str | None = None
+
+
+def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any], budget: dict[str, Any],
+                  repair: Repair | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    """Draft one section (a redraft when ``repair`` names rejected numbers).
+    Returns ``(draft_dict, None)`` or ``(None, reason)``.
 
     Budget exhausted -> no call, ``(None, "budget ...")``. A reply that fails schema
     validation even after the provider's repair round-trip, or a provider that is not
@@ -97,6 +106,7 @@ def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any],
     """
     from agentic_reporting.providers.base import ProviderUnavailable
 
+    repair = repair or Repair()
     why = denied(budget)
     if why:
         return None, f"budget exhausted ({why})"
@@ -104,7 +114,7 @@ def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any],
         resp = provider.complete(
             system=SYSTEM_PROMPT,
             messages=[{"role": "user",
-                       "content": user_message(section, query, unsupported, previous)}],
+                       "content": user_message(section, query, repair.unsupported, repair.previous)}],
             max_tokens=draft_max_tokens(section, query),
             schema=SectionDraft,
             cache_system=True,

@@ -28,6 +28,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -133,17 +134,24 @@ def otlp_json(spans: Sequence[ReadableSpan]) -> dict[str, Any]:
         for res, scopes in by_resource.values()]}
 
 
+@dataclass(frozen=True)
+class LogTarget:
+    """The CloudWatch log group (and stream) the spans are filed under; no group = the default."""
+
+    group: str | None = None
+    stream: str | None = None
+
+
 class CloudWatchOtlp(SpanExporter):
     """Sends spans to CloudWatch's OTLP address, signed with this process's AWS credentials."""
 
-    def __init__(self, endpoint: str, region: str, *, log_group: str | None = None,
-                 log_stream: str | None = None, timeout: float = TIMEOUT,
+    def __init__(self, endpoint: str, region: str, *, logs: LogTarget | None = None,
                  credentials: Any = None, send: Any = None) -> None:
-        self.endpoint, self.region, self.timeout = endpoint, region, timeout
+        self.endpoint, self.region, self.timeout = endpoint, region, TIMEOUT
         self.headers = {"Content-Type": "application/json"}
-        if log_group:
-            self.headers["x-aws-log-group"] = log_group
-            self.headers["x-aws-log-stream"] = log_stream or "default"
+        if logs is not None and logs.group:
+            self.headers["x-aws-log-group"] = logs.group
+            self.headers["x-aws-log-stream"] = logs.stream or "default"
         self._credentials, self._send = credentials, send or self._post
 
     @classmethod
@@ -151,11 +159,11 @@ class CloudWatchOtlp(SpanExporter):
         region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
         if not region:
             raise RuntimeError("AR_TRACE_EXPORT=otlp needs AWS_REGION")
+        logs = LogTarget(os.environ.get("AR_TRACE_LOG_GROUP") or None,
+                         os.environ.get("AR_TRACE_LOG_STREAM")
+                         or os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or None)
         return cls(os.environ.get("AR_TRACE_ENDPOINT")
-                   or f"https://xray.{region}.amazonaws.com/v1/traces", region,
-                   log_group=os.environ.get("AR_TRACE_LOG_GROUP") or None,
-                   log_stream=os.environ.get("AR_TRACE_LOG_STREAM")
-                   or os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or None)
+                   or f"https://xray.{region}.amazonaws.com/v1/traces", region, logs=logs)
 
     def signed(self, body: bytes) -> dict[str, str]:
         """The request's headers with a SigV4 signature for the service ``xray``."""

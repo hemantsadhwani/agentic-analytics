@@ -32,7 +32,7 @@ from typing import Any
 from agentic_reporting.followup import FILLER
 from agentic_reporting.forecast_chat import is_forecast_question
 from agentic_reporting.schema_graph import GENERIC, STOP, TABLE_PREFIXES, TIME_WORDS, link, tokens
-from agentic_reporting.values import norm
+from agentic_reporting.values import ValueIndex, norm
 
 TERM = "term"                # store kind of a saved term; key = the phrase, lower case
 MAX_TERMS = 100
@@ -159,9 +159,12 @@ def ambiguous_options(phrase: str, g: Any) -> list[str] | None:
 
 # --- commands ----------------------------------------------------------------------------
 
-def save_term(store: Any, owner: str, phrase: str, target: str, g: Any, idx: Any,
+def save_term(store: Any, owner: str, term: Command, knowledge: tuple[Any, ValueIndex],
               at: str) -> tuple[bool, str]:
-    """Check and save one term. Returns (saved, the sentence to show the user)."""
+    """Check and save one term (a remember command's phrase and target) against the schema
+    graph and value index in ``knowledge``. Returns (saved, the sentence to show the user)."""
+    phrase, target = term.phrase, term.target
+    g, idx = knowledge
     key = phrase_key(phrase)
     n = len(key.split())
     if not 1 <= n <= MAX_PHRASE_WORDS:

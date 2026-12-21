@@ -44,6 +44,7 @@ from agentic_reporting import audit, tracing
 from agentic_reporting.approval import (
     APPROVER,
     REASON_CODES,
+    GateAnswer,
     NotAllowed,
     NotPaused,
     decide,
@@ -53,6 +54,7 @@ from agentic_reporting.approval import (
 from agentic_reporting.budget import footer as budget_footer
 from agentic_reporting.checkpoint import DEFAULT_CHECKPOINT_DB, checkpointer_for, sqlite_path
 from agentic_reporting.graph import (
+    ReportRequest,
     build_graph,
     check_thread,
     citation_problems_by_section,
@@ -369,6 +371,31 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _check_new_run(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exit with a usage error unless the arguments describe a new run (a spec or a known skill)."""
+    if args.decision or args.edit or args.drafts_out:
+        ap.error("--decision, --edit and --drafts-out only make sense with --resume --thread <id>")
+    if not (args.spec or args.skill):
+        ap.error("--spec or --skill is required for a new run")
+    if args.skill:
+        from agentic_reporting.skills import SkillError, skill_dir
+        try:
+            skill_dir(args.skill)
+        except SkillError as e:
+            ap.error(f"{e} (python -m agentic_reporting.skills list)")
+
+
+def _new_thread_id(ap: argparse.ArgumentParser, args: argparse.Namespace) -> str:
+    """``--thread``, else ``<spec or skill name>-<UTC time>``; a usage error if it is not a safe id."""
+    stem = Path(args.skill).name if args.skill else Path(args.spec).stem
+    thread = args.thread or f"{stem}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    try:
+        check_thread(thread)
+    except ValueError as e:
+        ap.error(str(e))
+    return thread
+
+
 def main(argv: list[str] | None = None, provider: Any = None) -> int:
     """CLI entry point. ``provider`` injects a provider object (tests only)."""
     ap = build_parser()
@@ -384,27 +411,13 @@ def main(argv: list[str] | None = None, provider: Any = None) -> int:
         if not args.thread:
             ap.error("--resume needs --thread <id> (see --list)")
         return _resume(graph, args, db)
-    if args.decision or args.edit or args.drafts_out:
-        ap.error("--decision, --edit and --drafts-out only make sense with --resume --thread <id>")
-    if not (args.spec or args.skill):
-        ap.error("--spec or --skill is required for a new run")
-    if args.skill:
-        from agentic_reporting.skills import SkillError, skill_dir
-        try:
-            skill_dir(args.skill)
-        except SkillError as e:
-            ap.error(f"{e} (python -m agentic_reporting.skills list)")
+    _check_new_run(ap, args)
 
     user = _user(args)
     if user is None:
         return 2
     name = getattr(provider, "name", "injected") if provider is not None else resolve_name(args.provider)
-    stem = Path(args.skill).name if args.skill else Path(args.spec).stem
-    thread = args.thread or f"{stem}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
-    try:
-        check_thread(thread)
-    except ValueError as e:
-        ap.error(str(e))
+    thread = _new_thread_id(ap, args)
     cfg = config(thread)
     if graph.get_state(cfg).values:
         print(f"thread {thread!r} already exists in {db}; pass a new --thread or --resume it",
@@ -415,11 +428,11 @@ def main(argv: list[str] | None = None, provider: Any = None) -> int:
           + (" (no gate: auto-publish)" if args.no_gate else ""))
     out_dir, blob_url = _blob_location(db, args.out)
     try:
-        _stream(graph, initial_state(
+        _stream(graph, initial_state(ReportRequest(
             args.spec or "", db_path=args.db, out_dir=out_dir, blob_store=blob_url,
             provider=name, no_gate=args.no_gate, max_usd=args.max_usd,
             max_llm_calls=args.max_llm_calls, thread=thread, state_store=_state_store_url(db),
-            forecast_store=args.forecast_store, skill=args.skill, started_by=user.user_id), cfg)
+            forecast_store=args.forecast_store, skill=args.skill, started_by=user.user_id)), cfg)
     except Exception as e:   # noqa: BLE001 - report the crash and how to resume, exit 1
         return _crashed(thread, db, e)
     return _outcome(graph, cfg, thread, db)
@@ -471,7 +484,7 @@ def _decide(graph, args, db: str) -> int:
     try:
         edits = _read_edits(args.edit)
         _traced(graph, cfg, "decision",
-                lambda: decide(graph, thread, user, args.decision, args.note, edits=edits))
+                lambda: decide(graph, thread, user, GateAnswer(args.decision, args.note, edits=edits)))
     except (NotAllowed, NotPaused, ValueError) as e:
         print(f"REFUSED thread={thread}: {e}. Nothing was published or recorded.", file=sys.stderr)
         return REFUSED

@@ -47,6 +47,7 @@ run's root span records whether the report paused, published or was rejected.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypedDict
@@ -59,7 +60,7 @@ from agentic_reporting.approval import APPROVER, SCHEDULER
 from agentic_reporting.blobs import DEFAULT_ROOT, BlobStore, LocalBlobs, check_key, open_blobs
 from agentic_reporting.check import RowText, check_section, row_labels
 from agentic_reporting.data import run_query
-from agentic_reporting.draft import draft_section
+from agentic_reporting.draft import Repair, draft_section
 from agentic_reporting.forecast_source import fetch_section
 from agentic_reporting.identity import valid_user_id
 from agentic_reporting.render import render
@@ -111,14 +112,11 @@ class ReportState(TypedDict, total=False):
     published_path: str | None
 
 
-def initial_state(spec_path: str = "", db_path: str | None = None, out_dir: str = DEFAULT_OUT,
-                  provider: str = "fake", no_gate: bool = False,
-                  max_usd: float | None = None, max_llm_calls: int | None = None,
-                  repairs: int = REPAIRS, thread: str = "", state_store: str | None = None,
-                  forecast_store: str | None = None, skill: str | None = None,
-                  blob_store: str | None = None, started_by: str = SCHEDULER) -> ReportState:
-    """Give ``spec_path`` (a YAML spec) or ``skill`` (a skill name or folder, ADR-0017).
+@dataclass(frozen=True)
+class ReportRequest:
+    """One report run as asked for: what to report on, where the outputs go, its limits.
 
+    Give ``spec_path`` (a YAML spec) or ``skill`` (a skill name or folder, ADR-0017).
     ``forecast_store`` None means: let the forecast client choose (``FORECAST_STORE``,
     else its default path). ``state_store`` None means: write no audit row (tests, evals).
     ``blob_store`` None means: a local folder at ``out_dir``. ``started_by`` is the user id
@@ -126,23 +124,44 @@ def initial_state(spec_path: str = "", db_path: str | None = None, out_dir: str 
     ``thread`` names the run and its files, so it must be a safe file name; empty gets
     ``<name>-<UTC time>``.
     """
-    if skill:
+
+    spec_path: str = ""
+    db_path: str | None = None
+    out_dir: str = DEFAULT_OUT
+    provider: str = "fake"
+    no_gate: bool = False
+    max_usd: float | None = None
+    max_llm_calls: int | None = None
+    repairs: int = REPAIRS
+    thread: str = ""
+    state_store: str | None = None
+    forecast_store: str | None = None
+    skill: str | None = None
+    blob_store: str | None = None
+    started_by: str = SCHEDULER
+
+
+def initial_state(request: ReportRequest) -> ReportState:
+    """The graph's first state for one run; raises on a missing spec, a bad user id or thread."""
+    spec_path = request.spec_path
+    if request.skill:
         from agentic_reporting.skills import skill_dir
-        spec_path = str(skill_dir(skill))
+        spec_path = str(skill_dir(request.skill))
     elif not spec_path:
         raise ValueError("give a spec path or a skill")
+    started_by = request.started_by
     if not valid_user_id(started_by):
         raise ValueError(f"started_by must be a user id, got {started_by!r}")
-    thread = check_thread(thread or f"{Path(spec_path).stem}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}")
+    thread = check_thread(request.thread or f"{Path(spec_path).stem}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}")
     return ReportState(
         thread=thread, spec_path=str(spec_path), spec_name=Path(spec_path).stem,
-        skill=Path(spec_path).name if skill else None, skill_checks=None,
-        db_path=db_path or "", forecast_store=forecast_store, out_dir=out_dir,
-        blob_store=blob_store, state_store=state_store, started_by=started_by,
-        provider=provider,
-        model_label=None, no_gate=no_gate, repairs_left=repairs, repaired=[], queries={},
+        skill=Path(spec_path).name if request.skill else None, skill_checks=None,
+        db_path=request.db_path or "", forecast_store=request.forecast_store, out_dir=request.out_dir,
+        blob_store=request.blob_store, state_store=request.state_store, started_by=started_by,
+        provider=request.provider,
+        model_label=None, no_gate=request.no_gate, repairs_left=request.repairs, repaired=[], queries={},
         forecast_meta={}, fetch_failures={}, cursor=0, drafts={}, draft_failures={}, checks={},
-        budget={"max_usd": max_usd, "max_llm_calls": max_llm_calls,
+        budget={"max_usd": request.max_usd, "max_llm_calls": request.max_llm_calls,
                 "spent_usd": 0.0, "llm_calls": 0},
         stop_reason=None, approval=None, decided_by=None, decided_at=None, decision_note="",
         unverified=[], numbers_checked=0, published_path=None,
@@ -224,8 +243,8 @@ def _draft_many(state: ReportState, provider: Any, ids: list[str],
             failures[sid] = f"forecast unavailable ({unavailable[sid]})"
             continue
         prev = drafts.get(sid, {}).get("text")
-        d, why = draft_section(provider, by_id[sid], state["queries"][sid], budget,
-                               (unsupported or {}).get(sid), prev)
+        repair = Repair((unsupported or {}).get(sid), prev)
+        d, why = draft_section(provider, by_id[sid], state["queries"][sid], budget, repair)
         if d is not None:
             drafts[sid] = d
             failures.pop(sid, None)

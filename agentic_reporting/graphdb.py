@@ -243,58 +243,91 @@ def _joined(items: Any) -> str | None:
     return LIST_SEP.join(vals) or None
 
 
+def _chunk_props(g: Graph, subject: Any, iri: str) -> dict[str, Any]:
+    """A document chunk's properties: its id, title, source and content hash."""
+    return {"iri": iri, "id": unquote(iri.rsplit("/", 1)[-1]), "name": _str(g.value(subject, RDFS.label)),
+            "source": _str(g.value(subject, onto.AR.source)),
+            "contentHash": _str(g.value(subject, onto.AR.contentHash))}
+
+
+def _metric_props(g: Graph, subject: Any, common: dict[str, Any]) -> dict[str, Any]:
+    """A governed metric's properties: its name, label, synonyms and governed fields."""
+    return {**common, "name": _str(g.value(subject, onto.AR.metricName)),
+            "label": _str(g.value(subject, SKOS.prefLabel)),
+            "synonyms": _joined(g.objects(subject, SKOS.altLabel)),
+            "definition": _str(g.value(subject, SKOS.definition)),
+            "expression": _str(g.value(subject, onto.AR.expression)),
+            "owner": _str(g.value(subject, onto.AR.owner)), "table": _str(g.value(subject, onto.AR.table)),
+            "grain": _str(g.value(subject, onto.AR.grain)),
+            "timeColumn": _str(g.value(subject, onto.AR.timeColumn)),
+            "derivesFromColumn": _joined(g.objects(subject, onto.AR.derivesFromColumn))}
+
+
+def _group_props(g: Graph, subject: Any, common: dict[str, Any]) -> dict[str, Any]:
+    """An ambiguous metric word's properties: its name, synonyms and clarifying question."""
+    return {**common, "name": _str(g.value(subject, SKOS.prefLabel)),
+            "synonyms": _joined(g.objects(subject, SKOS.altLabel)),
+            "clarifyingQuestion": _str(g.value(subject, onto.AR.clarifyingQuestion))}
+
+
+def _value_props(g: Graph, subject: Any, common: dict[str, Any]) -> dict[str, Any]:
+    """A business value's properties: its name, column and the value index's match key."""
+    return {**common, "name": _str(g.value(subject, SKOS.prefLabel)),
+            "column": _str(g.value(subject, onto.AR.column)),
+            "matchKey": _str(g.value(subject, SKOS.hiddenLabel))}
+
+
+def _node_props(g: Graph, subject: Any, class_name: str, scheme_name: dict[Any, str]) -> dict[str, Any]:
+    """The set properties of one typed node, by its class."""
+    iri = str(subject)
+    if class_name == "Chunk":
+        props = _chunk_props(g, subject, iri)
+    else:
+        common = {"iri": iri, "scheme": scheme_name.get(g.value(subject, SKOS.inScheme)),
+                  "topConcept": g.value(subject, SKOS.topConceptOf) is not None}
+        builder = {"Metric": _metric_props, "MetricGroup": _group_props}.get(class_name, _value_props)
+        props = builder(g, subject, common)
+    return {key: value for key, value in props.items() if value is not None}
+
+
+def _typed_nodes(g: Graph, labels: dict[str, list[str]]) -> dict[str, Node]:
+    """Every IRI typed with a TBox class, as a node; an IRI with two classes is refused."""
+    scheme_name = {s: str(g.value(s, SKOS.prefLabel)) for s in g.subjects(RDF.type, SKOS.ConceptScheme)}
+    nodes: dict[str, Node] = {}
+    for subject, cls in g.subject_objects(RDF.type):
+        class_name = local(cls)
+        if not str(cls).startswith(str(onto.AR)) or class_name not in labels:
+            continue
+        if str(subject) in nodes:
+            raise ValueError(f"{subject} has two classes")
+        props = _node_props(g, subject, class_name, scheme_name)
+        nodes[str(subject)] = Node(tuple(labels[class_name]), props)
+    return nodes
+
+
+def _relationships(g: Graph, tbox: Graph, nodes: dict[str, Node]) -> set[tuple[str, str, str]]:
+    """Every object-property triple between typed nodes, plus NARROWER links no hierarchy implies."""
+    object_props = set(tbox.subjects(RDF.type, OWL.ObjectProperty))
+    hierarchy = {p for p in object_props if (p, RDFS.subPropertyOf, SKOS.broader) in tbox}
+    rels: set[tuple[str, str, str]] = set()
+    for prop in object_props:
+        for start, end in g.subject_objects(prop):
+            for endpoint in (start, end):
+                if str(endpoint) not in nodes:
+                    raise ValueError(f"{local(prop)} links to {endpoint}, which is not a typed node")
+            rels.add((rel_type(local(prop)), str(start), str(end)))
+    implied = {(str(end), str(start)) for prop in hierarchy for start, end in g.subject_objects(prop)}
+    for start, end in g.subject_objects(SKOS.narrower):
+        if (str(start), str(end)) not in implied:
+            rels.add(("NARROWER", str(start), str(end)))
+    return rels
+
+
 def lpg_from_rdf(g: Graph, tbox: Graph | None = None) -> LPG:
     """Convert an instance + vocabulary RDF graph into nodes and relationships (see module doc)."""
     tbox = tbox if tbox is not None else onto.build_tbox()
-    labels = class_labels(tbox)
-    scheme_name = {s: str(g.value(s, SKOS.prefLabel)) for s in g.subjects(RDF.type, SKOS.ConceptScheme)}
-    nodes: dict[str, Node] = {}
-    for s, cls in g.subject_objects(RDF.type):
-        name = local(cls)
-        if not str(cls).startswith(str(onto.AR)) or name not in labels:
-            continue
-        if str(s) in nodes:
-            raise ValueError(f"{s} has two classes")
-        iri = str(s)
-        common = {"iri": iri, "scheme": scheme_name.get(g.value(s, SKOS.inScheme)),
-                  "topConcept": g.value(s, SKOS.topConceptOf) is not None}
-        if name == "Chunk":
-            props = {"iri": iri, "id": unquote(iri.rsplit("/", 1)[-1]), "name": _str(g.value(s, RDFS.label)),
-                     "source": _str(g.value(s, onto.AR.source)),
-                     "contentHash": _str(g.value(s, onto.AR.contentHash))}
-        elif name == "Metric":
-            props = {**common, "name": _str(g.value(s, onto.AR.metricName)),
-                     "label": _str(g.value(s, SKOS.prefLabel)),
-                     "synonyms": _joined(g.objects(s, SKOS.altLabel)),
-                     "definition": _str(g.value(s, SKOS.definition)),
-                     "expression": _str(g.value(s, onto.AR.expression)),
-                     "owner": _str(g.value(s, onto.AR.owner)), "table": _str(g.value(s, onto.AR.table)),
-                     "grain": _str(g.value(s, onto.AR.grain)),
-                     "timeColumn": _str(g.value(s, onto.AR.timeColumn)),
-                     "derivesFromColumn": _joined(g.objects(s, onto.AR.derivesFromColumn))}
-        elif name == "MetricGroup":
-            props = {**common, "name": _str(g.value(s, SKOS.prefLabel)),
-                     "synonyms": _joined(g.objects(s, SKOS.altLabel)),
-                     "clarifyingQuestion": _str(g.value(s, onto.AR.clarifyingQuestion))}
-        else:
-            props = {**common, "name": _str(g.value(s, SKOS.prefLabel)),
-                     "column": _str(g.value(s, onto.AR.column)),
-                     "matchKey": _str(g.value(s, SKOS.hiddenLabel))}
-        nodes[iri] = Node(tuple(labels[name]), {k: v for k, v in props.items() if v is not None})
-    object_props = {p for p in tbox.subjects(RDF.type, OWL.ObjectProperty)}
-    hier = {p for p in object_props if (p, RDFS.subPropertyOf, SKOS.broader) in tbox}
-    rels: set[tuple[str, str, str]] = set()
-    for p in object_props:
-        for a, b in g.subject_objects(p):
-            for x in (a, b):
-                if str(x) not in nodes:
-                    raise ValueError(f"{local(p)} links to {x}, which is not a typed node")
-            rels.add((rel_type(local(p)), str(a), str(b)))
-    implied = {(str(b), str(a)) for p in hier for a, b in g.subject_objects(p)}
-    for a, b in g.subject_objects(SKOS.narrower):
-        if (str(a), str(b)) not in implied:
-            rels.add(("NARROWER", str(a), str(b)))
-    return LPG(nodes, rels)
+    nodes = _typed_nodes(g, class_labels(tbox))
+    return LPG(nodes, _relationships(g, tbox, nodes))
 
 
 def build_lpg(db: str | Path, **paths: Any) -> LPG:
@@ -542,10 +575,8 @@ def _batches(rows: list[Any]) -> Any:
         yield rows[i:i + BATCH]
 
 
-def load(backend: Any, lpg: LPG, ns: str = DEFAULT_NS, database: str | None = None) -> dict[str, int]:
-    """Write the plan into the namespace; idempotent (see module doc). Returns what changed."""
-    b, ns = as_backend(backend, database), ident(ns)
-    b.ensure_schema(ns)
+def _remove_stale_labels(b: GraphBackend, lpg: LPG, ns: str) -> None:
+    """Remove from each stored node the labels the plan no longer gives it."""
     current = {r["iri"]: set(r["labels"]) - {ns} for r in b.read(
         f"MATCH (n:{ns}) RETURN n.iri AS iri, labels(n) AS labels")}
     stale: dict[str, list[str]] = defaultdict(list)
@@ -555,6 +586,10 @@ def load(backend: Any, lpg: LPG, ns: str = DEFAULT_NS, database: str | None = No
     for lab, iris in stale.items():
         for batch in _batches([_ref(ns, i) for i in iris]):
             b.write(f"UNWIND $refs AS i MATCH {b.node(ns, 'n', 'i')} REMOVE n:{lab}", refs=batch)
+
+
+def _merge_nodes(b: GraphBackend, lpg: LPG, ns: str) -> int:
+    """MERGE every planned node with its properties and labels; return how many others were deleted."""
     groups: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
     for iri, n in sorted(lpg.nodes.items()):
         groups[tuple(ident(lab) for lab in n.labels)].append({**_ref(ns, iri), "props": n.props})
@@ -563,8 +598,12 @@ def load(backend: Any, lpg: LPG, ns: str = DEFAULT_NS, database: str | None = No
             b.write(f"UNWIND $rows AS r {b.merge_node(ns)} SET n = r.props SET n:{':'.join(labels)}",
                     rows=batch)
     plan_iris = sorted(lpg.nodes)
-    deleted_nodes = b.write(f"MATCH (n:{ns}) WHERE NOT n.iri IN $iris DETACH DELETE n RETURN count(*) AS n",
-                            iris=plan_iris)[0]["n"]
+    return b.write(f"MATCH (n:{ns}) WHERE NOT n.iri IN $iris DETACH DELETE n RETURN count(*) AS n",
+                   iris=plan_iris)[0]["n"]
+
+
+def _merge_relationships(b: GraphBackend, lpg: LPG, ns: str) -> int:
+    """MERGE every planned relationship; return how many relationships not in the plan were deleted."""
     by_type: dict[str, list[dict[str, Any]]] = {}
     for t, a, z in sorted(lpg.rels):
         by_type.setdefault(ident(t), []).append({"a": _ref(ns, a), "b": _ref(ns, z)})
@@ -572,10 +611,19 @@ def load(backend: Any, lpg: LPG, ns: str = DEFAULT_NS, database: str | None = No
         for batch in _batches(pairs):
             b.write(f"UNWIND $pairs AS p MATCH {b.node(ns, 'a', 'p.a')} MATCH {b.node(ns, 'b', 'p.b')} "
                     f"MERGE (a)-[:{t}]->(b)", pairs=batch)
-    deleted_rels = b.write(f"""MATCH (a:{ns})-[r]->(b:{ns})
+    return b.write(f"""MATCH (a:{ns})-[r]->(b:{ns})
         WHERE NOT type(r) IN $types OR NOT (type(r) + ' ' + a.iri + ' ' + b.iri) IN $keys
         DELETE r RETURN count(*) AS n""", types=sorted(by_type),
-                           keys=sorted(f"{t} {a} {z}" for t, a, z in lpg.rels))[0]["n"]
+                   keys=sorted(f"{t} {a} {z}" for t, a, z in lpg.rels))[0]["n"]
+
+
+def load(backend: Any, lpg: LPG, ns: str = DEFAULT_NS, database: str | None = None) -> dict[str, int]:
+    """Write the plan into the namespace; idempotent (see module doc). Returns what changed."""
+    b, ns = as_backend(backend, database), ident(ns)
+    b.ensure_schema(ns)
+    _remove_stale_labels(b, lpg, ns)
+    deleted_nodes = _merge_nodes(b, lpg, ns)
+    deleted_rels = _merge_relationships(b, lpg, ns)
     return {"nodes": len(lpg.nodes), "relationships": len(lpg.rels), "deleted_nodes": deleted_nodes,
             "deleted_relationships": deleted_rels}
 
@@ -620,6 +668,14 @@ def drop(backend: Any, ns: str, database: str | None = None) -> None:
 
 
 # --- Cypher queries: the twins of the SPARQL helpers in ontology.py --------------------------
+
+@dataclass(frozen=True)
+class Attribute:
+    """A value a node must link to through one relation: ``hasBusinessType`` → ``Warehouse``."""
+
+    prop: str
+    value: str
+
 
 class CypherKG:
     """Read-only Cypher over one namespace. Each method mirrors a SPARQL helper in ontology.py."""
@@ -695,14 +751,14 @@ class CypherKG:
         return {r["c"] for r in self.rows(q, name=ancestor)}
 
     def related_under_with(self, cls: str, prop: str, ancestor_cls: str, ancestor: str,
-                           attr_prop: str, attr: str) -> set[str]:
+                           attribute: Attribute) -> set[str]:
         """Multi-hop with two constraints: resellers under a territory group with a business type."""
         q = (f"MATCH (x:{self._label(cls)})-[:{self._type(prop)}]->(:{self.ns})"
              f"-[:{self.schema.hierarchy_pattern()}*0..{self.schema.max_depth}]->"
              f"(a:{self._label(ancestor_cls)} {{name: $name}}) "
-             f"MATCH (x)-[:{self._type(attr_prop)}]->(t:{self.ns} {{name: $attr}}) "
+             f"MATCH (x)-[:{self._type(attribute.prop)}]->(t:{self.ns} {{name: $attr}}) "
              f"RETURN DISTINCT x.name AS v")
-        return {r["v"] for r in self.rows(q, name=ancestor, attr=attr)}
+        return {r["v"] for r in self.rows(q, name=ancestor, attr=attribute.value)}
 
     def counts(self) -> tuple[Counter, Counter]:
         """Nodes per label and relationships per type, counted by Cypher."""

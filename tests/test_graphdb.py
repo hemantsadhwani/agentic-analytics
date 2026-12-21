@@ -467,7 +467,7 @@ def test_resellers_under_a_group_with_a_business_type(kg, db) -> None:
                 JOIN DimSalesTerritory t ON g.SalesTerritoryKey = t.SalesTerritoryKey
                 WHERE t.SalesTerritoryGroup = ? AND r.BusinessType = ?""", grp, bt)
             got = kg.related_under_with("Reseller", "locatedIn", "SalesTerritoryGroup", grp,
-                                        "hasBusinessType", bt)
+                                        graphdb.Attribute("hasBusinessType", bt))
             assert expected <= got, (grp, bt)
             wrong |= got - expected
     assert wrong <= DUPLICATE_RESELLER_NAMES

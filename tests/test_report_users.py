@@ -16,6 +16,7 @@ from langgraph.types import Command  # noqa: E402
 from agentic_reporting import audit  # noqa: E402
 from agentic_reporting.approval import (  # noqa: E402
     SCHEDULER,
+    GateAnswer,
     NotAllowed,
     NotPaused,
     check_decision,
@@ -25,6 +26,7 @@ from agentic_reporting.approval import (  # noqa: E402
 from agentic_reporting.blobs import LocalBlobs, S3Blobs  # noqa: E402
 from agentic_reporting.checkpoint import checkpointer_for, table_definition  # noqa: E402
 from agentic_reporting.graph import (  # noqa: E402
+    ReportRequest,
     build_graph,
     config,
     initial_state,
@@ -62,8 +64,9 @@ def _paused_run(tmp_path, db, *, store=None, blobs=None, started_by=SCHEDULER, t
     blobs = blobs if blobs is not None else LocalBlobs(tmp_path / "blobs")
     graph = build_graph(checkpointer, provider=provider or FactsFakeProvider(), store=store,
                         blobs=blobs)
-    graph.invoke(initial_state(str(SALES_SPEC), db_path=str(db), thread=thread,
-                               started_by=started_by, **kw), config(thread))
+    request = ReportRequest(str(SALES_SPEC), db_path=str(db), thread=thread,
+                            started_by=started_by, **kw)
+    graph.invoke(initial_state(request), config(thread))
     return graph, store, blobs
 
 
@@ -72,10 +75,10 @@ def test_a_user_without_the_role_is_refused_and_nothing_happens(tmp_path, sales_
     graph, store, blobs = _paused_run(tmp_path, sales_db)
     for decision in ("approve", "reject"):
         with pytest.raises(NotAllowed, match="'approver' role"):
-            decide(graph, "t", EVE, decision)
+            decide(graph, "t", EVE, GateAnswer(decision))
     assert blobs.keys("reports/") == [] and audit.recent(store) == []
     assert is_paused(graph.get_state(config("t")))          # the refusal did not touch the run
-    state = decide(graph, "t", ALICE, "approve")             # an approver still can
+    state = decide(graph, "t", ALICE, GateAnswer("approve"))             # an approver still can
     assert state["approval"] == "approved" and blobs.keys("reports/")
 
 
@@ -88,25 +91,25 @@ def test_not_allowed_is_a_permission_error_and_bad_input_is_not():
 def test_decide_needs_a_paused_thread(tmp_path, sales_db):
     graph, _, _ = _paused_run(tmp_path, sales_db, no_gate=True)
     with pytest.raises(NotPaused, match="not paused"):
-        decide(graph, "t", ALICE, "approve")
+        decide(graph, "t", ALICE, GateAnswer("approve"))
     with pytest.raises(NotPaused, match="no thread"):
-        decide(graph, "nope", ALICE, "approve")
+        decide(graph, "nope", ALICE, GateAnswer("approve"))
 
 
 # ------------------------------------------------------------------ four eyes
 def test_four_eyes_off_by_default_the_starter_may_approve(tmp_path, sales_db):
     graph, store, _ = _paused_run(tmp_path, sales_db, started_by="alice")
-    assert decide(graph, "t", ALICE, "approve")["approval"] == "approved"
+    assert decide(graph, "t", ALICE, GateAnswer("approve"))["approval"] == "approved"
 
 
 def test_four_eyes_on_the_starter_may_reject_but_not_approve(tmp_path, sales_db):
     graph, store, _ = _paused_run(tmp_path, sales_db, started_by="alice")
     with pytest.raises(NotAllowed, match="four-eyes"):
-        decide(graph, "t", ALICE, "approve", four_eyes=True)
+        decide(graph, "t", ALICE, GateAnswer("approve"), four_eyes=True)
     assert audit.recent(store) == []
     graph2, store2, _ = _paused_run(tmp_path / "2", sales_db, started_by="alice")
-    assert decide(graph2, "t", ALICE, "reject", four_eyes=True)["approval"] == "rejected"
-    assert decide(graph, "t", BOB, "approve", four_eyes=True)["approval"] == "approved"
+    assert decide(graph2, "t", ALICE, GateAnswer("reject"), four_eyes=True)["approval"] == "rejected"
+    assert decide(graph, "t", BOB, GateAnswer("approve"), four_eyes=True)["approval"] == "approved"
     [row] = audit.recent(store)
     assert (row["started_by"], row["decided_by"]) == ("alice", "bob")
 
@@ -115,8 +118,8 @@ def test_four_eyes_from_the_environment(tmp_path, sales_db, monkeypatch):
     graph, _, _ = _paused_run(tmp_path, sales_db, started_by="alice")
     monkeypatch.setenv("REPORT_FOUR_EYES", "1")
     with pytest.raises(NotAllowed, match="four-eyes"):
-        decide(graph, "t", ALICE, "approve")
-    assert decide(graph, "t", ALICE, "approve", four_eyes=False)["approval"] == "approved"
+        decide(graph, "t", ALICE, GateAnswer("approve"))
+    assert decide(graph, "t", ALICE, GateAnswer("approve"), four_eyes=False)["approval"] == "approved"
 
 
 # ------------------------------------------------------------------ who, recorded
@@ -124,7 +127,7 @@ def test_decided_by_comes_from_the_user_never_the_environment(tmp_path, sales_db
     monkeypatch.setenv("REPORT_APPROVER", "mallory")
     monkeypatch.setenv("REPORT_USER", "mallory")
     graph, store, _ = _paused_run(tmp_path, sales_db)
-    state = decide(graph, "t", ALICE, "approve", note="  checked the totals ")
+    state = decide(graph, "t", ALICE, GateAnswer("approve", note="  checked the totals "))
     [row] = audit.recent(store)
     assert state["decided_by"] == row["decided_by"] == "alice"
     assert row["note"] == "checked the totals"
@@ -134,10 +137,10 @@ def test_started_by_is_in_the_gate_payload_and_the_audit_row(tmp_path, sales_db)
     graph, store, _ = _paused_run(tmp_path, sales_db, started_by="ravi")
     payload = graph.get_state(config("t")).tasks[0].interrupts[0].value
     assert payload["started_by"] == "ravi"
-    decide(graph, "t", ALICE, "reject")
+    decide(graph, "t", ALICE, GateAnswer("reject"))
     assert audit.find(store, "t")["started_by"] == "ravi"
     with pytest.raises(ValueError, match="started_by"):
-        initial_state(str(SALES_SPEC), started_by="system:scheduler")
+        initial_state(ReportRequest(str(SALES_SPEC), started_by="system:scheduler"))
 
 
 def test_a_resume_that_skips_decide_can_never_publish(tmp_path, sales_db):
@@ -199,7 +202,7 @@ def test_a_replay_heals_a_missing_time_index_item():
 
 def test_a_replayed_publish_writes_no_second_row(tmp_path, sales_db):
     graph, store, blobs = _paused_run(tmp_path, sales_db)
-    state = decide(graph, "t", ALICE, "approve")
+    state = decide(graph, "t", ALICE, GateAnswer("approve"))
     publish_node(state, store, blobs)                         # LangGraph replays after a crash
     assert len(audit.recent(store)) == 1
     assert len(store.query("org", "audit_time")) == 1         # the time index too
@@ -212,7 +215,7 @@ def test_a_full_run_on_dynamodb_state(tmp_path, sales_db, aws):
     from agentic_reporting.store.dynamodb import table_definition as state_table
     boto3.client("dynamodb").create_table(**state_table("state"))
     graph, store, _ = _paused_run(tmp_path, sales_db, store=DynamoStore("state"))
-    decide(graph, "t", ALICE, "approve")
+    decide(graph, "t", ALICE, GateAnswer("approve"))
     assert [r["decided_by"] for r in audit.recent(DynamoStore("state"))] == ["alice"]
 
 
@@ -220,7 +223,7 @@ def test_a_full_run_on_dynamodb_state(tmp_path, sales_db, aws):
 def test_publish_to_a_local_folder(tmp_path, sales_db):
     graph, _, blobs = _paused_run(tmp_path, sales_db)
     write_preview(graph.get_state(config("t")).values, blobs)
-    state = decide(graph, "t", ALICE, "approve")
+    state = decide(graph, "t", ALICE, GateAnswer("approve"))
     assert blobs.keys() == ["previews/t.html", "reports/sales_mbr/t.html", "reports/sales_mbr/t.md"]
     assert state["published_path"] == str((tmp_path / "blobs" / "reports" / "sales_mbr" / "t.md").resolve())
 
@@ -230,11 +233,12 @@ def test_publish_to_s3(tmp_path, sales_db, aws):
     boto3.client("s3").create_bucket(Bucket="reports-bucket")
     store = MemoryStore()
     graph = build_graph(provider=FactsFakeProvider(), store=store)   # blobs opened from the URL
-    graph.invoke(initial_state(str(SALES_SPEC), db_path=str(sales_db), thread="t",
-                               blob_store="s3://reports-bucket/dev"), config("t"))
+    request = ReportRequest(str(SALES_SPEC), db_path=str(sales_db), thread="t",
+                            blob_store="s3://reports-bucket/dev")
+    graph.invoke(initial_state(request), config("t"))
     preview = write_preview(graph.get_state(config("t")).values)
     assert preview == "s3://reports-bucket/dev/previews/t.html"
-    state = decide(graph, "t", ALICE, "approve")
+    state = decide(graph, "t", ALICE, GateAnswer("approve"))
     assert state["published_path"] == "s3://reports-bucket/dev/reports/sales_mbr/t.md"
     assert audit.find(store, "t")["published_path"] == state["published_path"]
     s3 = S3Blobs("reports-bucket", "dev")
@@ -246,7 +250,7 @@ def test_publish_to_s3(tmp_path, sales_db, aws):
 def test_a_bad_thread_id_is_refused_before_anything_runs():
     for bad in ("a/b", "has space", "..", "x" * 129):
         with pytest.raises(ValueError, match="bad thread id"):
-            initial_state(str(SALES_SPEC), thread=bad)
+            initial_state(ReportRequest(str(SALES_SPEC), thread=bad))
 
 
 # ------------------------------------------------------------------ the DynamoDB checkpointer
@@ -269,7 +273,7 @@ def test_dynamodb_checkpoint_survives_the_pause_between_two_processes(tmp_path, 
     later = build_graph(checkpointer_for(checkpoint_table), provider=FactsFakeProvider(),
                         store=store, blobs=blobs)
     assert is_paused(later.get_state(config("t")))
-    state = decide(later, "t", ALICE, "approve")
+    state = decide(later, "t", ALICE, GateAnswer("approve"))
     assert state["approval"] == "approved" and blobs.exists("reports/sales_mbr/t.md")
     assert audit.find(store, "t")["started_by"] == "ravi"
 
@@ -285,10 +289,9 @@ class CrashOnSecondCall(FactsFakeProvider):
 def test_dynamodb_checkpoint_resumes_after_a_crash(tmp_path, sales_db, checkpoint_table):
     provider = CrashOnSecondCall()
     first = build_graph(checkpointer_for(checkpoint_table), provider=provider)
+    request = ReportRequest(str(SALES_SPEC), db_path=str(sales_db), thread="c", out_dir=str(tmp_path / "out"))
     with pytest.raises(RuntimeError, match="simulated crash"):
-        for _ in first.stream(initial_state(str(SALES_SPEC), db_path=str(sales_db), thread="c",
-                                            out_dir=str(tmp_path / "out")),
-                              config("c"), durability="sync"):
+        for _ in first.stream(initial_state(request), config("c"), durability="sync"):
             pass
     assert len(provider.calls) == 1                          # section 1 drafted and saved
 

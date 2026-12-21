@@ -45,7 +45,7 @@ def test_commands_are_parsed_by_regex(message: str, want: Command | None) -> Non
 
 def test_a_new_word_for_one_value_is_saved_and_applied(kb: Any) -> None:
     s = MemoryStore()
-    ok, text = save_term(s, A, "MB38", BIKE, *kb, AT)
+    ok, text = save_term(s, A, Command("remember", "MB38", BIKE), kb, AT)
     assert ok and "MB38" in text
     assert s.get(A, "term", "mb38")["target"] == BIKE
     out, notes, used = apply_terms(s, A, "Internet sales of mb38 in 2013?", kb[0])
@@ -58,7 +58,7 @@ def test_a_new_word_for_one_value_is_saved_and_applied(kb: Any) -> None:
 
 def test_a_target_is_normalised_to_the_known_value(kb: Any) -> None:
     s = MemoryStore()
-    assert save_term(s, A, "MB38", "mountain-200 black 38", *kb, AT)[0]
+    assert save_term(s, A, Command("remember", "MB38", "mountain-200 black 38"), kb, AT)[0]
     assert s.get(A, "term", "mb38")["target"] == BIKE
 
 
@@ -76,21 +76,21 @@ def test_a_target_is_normalised_to_the_known_value(kb: Any) -> None:
 ])
 def test_refused_terms(kb: Any, phrase: str, target: str, why: str) -> None:
     s = MemoryStore()
-    ok, text = save_term(s, A, phrase, target, *kb, AT)
+    ok, text = save_term(s, A, Command("remember", phrase, target), kb, AT)
     assert not ok and why in text
     assert s.query(A, "term") == []
 
 
 def test_a_shared_word_is_refused_with_the_reason(kb: Any) -> None:
-    ok, text = save_term(MemoryStore(), A, "sales", "internet sales", *kb, AT)
+    ok, text = save_term(MemoryStore(), A, Command("remember", "sales", "internet sales"), kb, AT)
     assert "two users' numbers disagree" in text
 
 
 def test_settling_an_ambiguous_word(kb: Any) -> None:
     s = MemoryStore()
-    ok, _ = save_term(s, A, "margin", "internet sales", *kb, AT)
+    ok, _ = save_term(s, A, Command("remember", "margin", "internet sales"), kb, AT)
     assert not ok                                    # not one of margin's two meanings
-    ok, _ = save_term(s, A, "margin", "gross margin percent", *kb, AT)
+    ok, _ = save_term(s, A, Command("remember", "margin", "gross margin percent"), kb, AT)
     assert ok
     out, notes, _ = apply_terms(s, A, "What was the margin in Canada in 2013?", kb[0])
     assert out == "What was the gross margin percent in Canada in 2013?" and notes
@@ -101,8 +101,8 @@ def test_settling_an_ambiguous_word(kb: Any) -> None:
 
 def test_longest_phrase_first(kb: Any) -> None:
     s = MemoryStore()
-    assert save_term(s, A, "MB", "Road-150 Red, 44", *kb, AT)[0]
-    assert save_term(s, A, "MB zq", BIKE, *kb, AT)[0]
+    assert save_term(s, A, Command("remember", "MB", "Road-150 Red, 44"), kb, AT)[0]
+    assert save_term(s, A, Command("remember", "MB zq", BIKE), kb, AT)[0]
     assert apply_terms(s, A, "Internet sales of MB zq in 2013", kb[0])[0] == \
         f"Internet sales of {BIKE} in 2013"
 
@@ -111,13 +111,13 @@ def test_the_term_cap(kb: Any) -> None:
     s = MemoryStore()
     for i in range(memory.MAX_TERMS):
         s.put(A, "term", f"zz{i}", {"phrase": f"zz{i}", "target": BIKE})
-    ok, text = save_term(s, A, "MB38", BIKE, *kb, AT)
+    ok, text = save_term(s, A, Command("remember", "MB38", BIKE), kb, AT)
     assert not ok and "100" in text
 
 
 def test_forget_is_a_real_delete(kb: Any) -> None:
     s = MemoryStore()
-    save_term(s, A, "MB38", BIKE, *kb, AT)
+    save_term(s, A, Command("remember", "MB38", BIKE), kb, AT)
     assert memory.forget_term(s, A, "mb38") == "Forgotten: 'mb38'."
     assert s.get(A, "term", "mb38") is None
     assert "no saved term" in memory.forget_term(s, A, "mb38")
@@ -125,6 +125,6 @@ def test_forget_is_a_real_delete(kb: Any) -> None:
 
 def test_terms_are_per_owner(kb: Any) -> None:
     s = MemoryStore()
-    save_term(s, A, "MB38", BIKE, *kb, AT)
+    save_term(s, A, Command("remember", "MB38", BIKE), kb, AT)
     q = "Internet sales of MB38 in 2013?"
     assert apply_terms(s, "u:ravi", q, kb[0]) == (q, [], [])

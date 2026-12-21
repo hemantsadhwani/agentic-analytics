@@ -7,8 +7,8 @@ import pytest
 pytest.importorskip("langgraph")
 
 from agentic_reporting import audit  # noqa: E402
-from agentic_reporting.approval import decide  # noqa: E402
-from agentic_reporting.graph import build_graph, config, initial_state  # noqa: E402
+from agentic_reporting.approval import GateAnswer, decide  # noqa: E402
+from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
 from agentic_reporting.identity import User  # noqa: E402
 from agentic_reporting.providers.fake import (  # noqa: E402
     FABRICATED,
@@ -27,9 +27,10 @@ def _start(tmp_path, db, provider, spec=SALES_SPEC, thread="t", **kw):
     """Run to the gate (or to the end with no_gate). Returns the graph and the audit's store."""
     graph = build_graph(provider=provider)
     url = f"sqlite:///{tmp_path / 'state.sqlite'}"
-    graph.invoke(initial_state(str(spec), db_path=str(db), out_dir=str(tmp_path / "out"),
-                               provider=provider.name, thread=thread, state_store=url,
-                               **kw), config(thread))
+    request = ReportRequest(str(spec), db_path=str(db), out_dir=str(tmp_path / "out"),
+                            provider=provider.name, thread=thread, state_store=url,
+                            **kw)
+    graph.invoke(initial_state(request), config(thread))
     return graph, open_store(url)
 
 
@@ -51,7 +52,7 @@ def test_pauses_at_gate_and_writes_nothing(tmp_path, sales_db):
 
 def test_approve_publishes_file_and_one_audit_row(tmp_path, sales_db):
     graph, store = _start(tmp_path, sales_db, FactsFakeProvider())
-    state = decide(graph, "t", approver("alice"), "approve")
+    state = decide(graph, "t", approver("alice"), GateAnswer("approve"))
     path = _report(tmp_path, state)
     assert state["published_path"] == str(path.resolve()) and path.is_file()
     assert _report(tmp_path, state, ".html").is_file()
@@ -70,7 +71,7 @@ def test_approve_publishes_file_and_one_audit_row(tmp_path, sales_db):
 
 def test_reject_writes_no_file_and_one_audit_row(tmp_path, ops_db):
     graph, store = _start(tmp_path, ops_db, FactsFakeProvider(), spec=OPS_SPEC)
-    state = decide(graph, "t", approver("bob"), "reject")
+    state = decide(graph, "t", approver("bob"), GateAnswer("reject"))
     assert state["approval"] == "rejected" and state.get("published_path") is None
     assert not (tmp_path / "out").exists()
     rows = audit.recent(store)

@@ -118,16 +118,17 @@ def parse_report(md: str) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
 
 def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any,
              forecast_store: Path | None = None) -> dict[str, Any]:
-    from agentic_reporting.graph import build_graph, config, initial_state
+    from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
 
     graph = build_graph(provider=provider)
     thread = f"eval-{golden['name']}-{type(provider).__name__}"
     spec = "" if golden.get("skill") else str(ROOT / golden["spec"])
-    graph.invoke(initial_state(spec, db_path=str(db), out_dir=str(out),
-                               provider=provider.name, no_gate=True, thread=thread,
-                               state_store=f"sqlite:///{out / 'audit.sqlite'}",
-                               forecast_store=str(forecast_store) if forecast_store else None,
-                               skill=golden.get("skill")),
+    request = ReportRequest(spec, db_path=str(db), out_dir=str(out),
+                            provider=provider.name, no_gate=True, thread=thread,
+                            state_store=f"sqlite:///{out / 'audit.sqlite'}",
+                            forecast_store=str(forecast_store) if forecast_store else None,
+                            skill=golden.get("skill"))
+    graph.invoke(initial_state(request),
                  config(thread))
     return graph.get_state(config(thread)).values
 

@@ -248,31 +248,38 @@ def provider_name(name: str | None) -> str | None:
     return "aws.bedrock" if name.startswith("bedrock") else name
 
 
-def _attributes(kw: dict[str, Any]) -> dict[str, Any]:
-    """The keyword arguments of ``observation`` / ``update`` as span attributes."""
+def _content(kw: dict[str, Any]) -> dict[str, Any]:
+    """The input and output text, only when the content switch is on."""
     out: dict[str, Any] = {}
     if capture_content():
         if kw.get("input") is not None:
             out[INPUT] = _value(kw["input"])
         if kw.get("output") is not None:
             out[OUTPUT] = _value(kw["output"])
-    for k, v in (kw.get("metadata") or {}).items():
-        if v is not None:
-            out[f"aref.{k}"] = _value(v)
-    for k, v in (kw.get("usage_details") or {}).items():
-        if k in _USAGE and v is not None:
-            out[_USAGE[k]] = int(v)
+    return out
+
+
+def _model_numbers(kw: dict[str, Any]) -> dict[str, Any]:
+    """A model call's numbers: token counts, cost, and the max tokens it asked for."""
+    out = {_USAGE[k]: int(v) for k, v in (kw.get("usage_details") or {}).items()
+           if k in _USAGE and v is not None}
     cost = (kw.get("cost_details") or {}).get("total")
     if cost is not None:
         out[COST] = float(cost)
     max_tokens = (kw.get("model_parameters") or {}).get("max_tokens")
     if max_tokens is not None:
         out[MAX_TOKENS] = int(max_tokens)
+    return out
+
+
+def _attributes(kw: dict[str, Any]) -> dict[str, Any]:
+    """The keyword arguments of ``observation`` / ``update`` as span attributes."""
+    out = _content(kw)
+    out.update({f"aref.{k}": _value(v) for k, v in (kw.get("metadata") or {}).items() if v is not None})
+    out.update(_model_numbers(kw))
     if kw.get("provider"):
         out[PROVIDER_NAME] = provider_name(kw["provider"])
-    for k, v in (kw.get("attributes") or {}).items():
-        if v is not None:
-            out[k] = _value(v)
+    out.update({k: _value(v) for k, v in (kw.get("attributes") or {}).items() if v is not None})
     return out
 
 
