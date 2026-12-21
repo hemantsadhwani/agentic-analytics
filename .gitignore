@@ -60,3 +60,6 @@ finetuning/data/reader/nova/
 # model weights and adapters never go in git (finetuning/models/README.md)
 finetuning/models/**/weights/
 finetuning/models/**/*.safetensors
+
+# make lint: the code map script downloaded from golden-rules at a pinned commit (ADR-0039)
+/.cache/

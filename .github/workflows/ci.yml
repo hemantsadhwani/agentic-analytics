@@ -354,9 +354,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      # Pinned so a new ruff release cannot break an unchanged tree.
-      - run: pip install 'ruff==0.16.9'
+      # The house standard (ADR-0039). Pinned so a new ruff release cannot break an unchanged tree.
+      - run: pip install 'ruff==0.17.6'
       - run: ruff check .
+      # The code map: functions and modules over the limits may shrink, never grow
+      # (docs/codemap.baseline.json), and the committed docs/CODEMAP.md must be current.
+      # The script comes from the public golden-rules repo at a pinned commit, the same as `make lint`.
+      - run: |
+          curl -fsSL -o "$RUNNER_TEMP/code_map.py" \
+            "https://raw.githubusercontent.com/hemantsadhwani/golden-rules/42173186c03f24925b254faded75f51594a1f677/plugins/golden-rules/skills/dev-cycle/scripts/code_map.py"
+          python "$RUNNER_TEMP/code_map.py" . --check
+          git diff --exit-code -- docs/CODEMAP.md || { echo "docs/CODEMAP.md is stale: run make lint and commit it"; exit 1; }
 
   # Offline: no state, no credentials. The deploys themselves are deploy.yml (ADR-0026).
   infra:

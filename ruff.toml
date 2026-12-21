@@ -1,0 +1,63 @@
+# The house rules: golden-rules, skill python-style, file ruff-rules.toml
+# (https://github.com/hemantsadhwani/golden-rules), plus this repo's own settings at the end.
+# This file replaces the old [tool.ruff] block in pyproject.toml (ADR-0039).
+
+line-length = 110
+target-version = "py312"
+
+[lint]
+select = [
+    "E", "F",      # errors and unused names
+    "I",           # import order
+    "UP",          # modern syntax
+    "B",           # likely bugs
+    "SIM",         # simpler ways to write the same thing
+    "N",           # naming
+    "C90",         # too many branches in one function
+    "PLR0912",     # too many branches
+    "PLR0913",     # too many parameters
+    "PLR0915",     # too many statements
+    "BLE",         # `except Exception` with no reason
+    "T20",         # print() outside command-line entry points
+]
+# Exception names keep their plain form (NotSignedIn), so the "must end in Error" rule is off.
+ignore = ["N818"]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-args = 5
+max-branches = 12
+max-statements = 50
+
+[lint.per-file-ignores]
+# House: tests may be long and may print; command-line entry points may print.
+"tests/**" = ["PLR0915", "PLR0913", "T20", "C901"]
+"**/test_*.py" = ["PLR0915", "PLR0913", "T20", "C901"]
+"**/__main__.py" = ["T20"]
+"**/cli.py" = ["T20"]
+# This repo: the HTML renderer holds its CSS, page template and SVG markup as long strings.
+"agentic_reporting/render_html.py" = ["E501"]
+# This repo: command-line scripts, which the house rule allows to print.
+"eval/**" = ["T20"]
+"infra/**" = ["T20"]
+"samples/**" = ["T20"]
+"finetuning/**" = ["T20"]
+# Package modules with a command-line main() (`python -m agentic_reporting.<name>`):
+# every print in them sits in main() or a helper only main() calls.
+"agentic_reporting/run.py" = ["T20"]
+"agentic_reporting/session.py" = ["T20"]
+"agentic_reporting/ask.py" = ["T20"]
+"agentic_reporting/skills.py" = ["T20"]
+"agentic_reporting/ontology.py" = ["T20"]
+"agentic_reporting/graphdb.py" = ["T20"]
+"agentic_reporting/reviews.py" = ["T20"]
+"agentic_reporting/schema_graph.py" = ["T20"]
+"agentic_reporting/blocks.py" = ["T20"]
+"agentic_reporting/chat.py" = ["T20"]
+"agentic_reporting/demo_api.py" = ["T20"]
+"forecasting/pipeline.py" = ["T20"]
+
+[lint.isort]
+known-first-party = ["agentic_reporting", "forecasting", "finetuning", "samples", "eval", "conftest"]

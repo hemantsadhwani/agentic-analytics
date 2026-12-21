@@ -27,8 +27,18 @@ samples:
 test: samples
 	$(PY) -m pytest -q
 
-lint:
+# The house standard (ADR-0039): ruff with ruff.toml, then the code map. CI runs the same two checks.
+# The map script comes from the public golden-rules repo at a pinned commit; CI downloads the same file.
+CODE_MAP_COMMIT ?= 42173186c03f24925b254faded75f51594a1f677
+CODE_MAP ?= .cache/code_map-$(CODE_MAP_COMMIT).py
+
+$(CODE_MAP):
+	$(PY) -c "import pathlib, urllib.request; p = pathlib.Path('$(CODE_MAP)'); p.parent.mkdir(exist_ok=True); \
+	p.write_bytes(urllib.request.urlopen('https://raw.githubusercontent.com/hemantsadhwani/golden-rules/$(CODE_MAP_COMMIT)/plugins/golden-rules/skills/dev-cycle/scripts/code_map.py').read())"
+
+lint: $(CODE_MAP)
 	$(PY) -m ruff check .
+	$(PY) $(CODE_MAP) . --check
 
 # The report goldens include every skills/*/golden.json; the monthly review skill runs on AdventureWorks.
 eval: $(AW)

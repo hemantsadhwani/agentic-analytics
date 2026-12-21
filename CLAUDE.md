@@ -25,7 +25,8 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
                        screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked))
 agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
-                       error shape, OpenAPI at /docs); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
+                       error shape, OpenAPI at /docs); create_app only joins the routers in agentic_reporting/routes/
+                       (ops, chat, me, reviews: top-level route functions; shared parts on app.state.edge); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
                        tokens.py verifies Cognito access tokens IN the service (RS256, JWKS); chat core on one thread
                        per process (SQLite handles); /api/ask/stream = SSE progress, never tokens. One image
                        (infra/service/Dockerfile, Lambda Web Adapter) for Lambda or ECS Fargate. infra/service_evidence/ =
@@ -250,4 +251,7 @@ unless a real call is intended. No key set = the offline `fake` provider.
 * A file packed for an image is `rw-r--r--` (`READABLE` in both `infra/package_*_source.py`): Lambda does not run
   as root. A new function on an image is not tested until a deploy step has called it: the pipeline function
   answers `{"check": "imports"}` for that.
-* Ruff clean (`ruff check .`), tests offline. Commit messages end with the co-author line.
+* The house standard (ADR-0039; golden-rules skills, especially python-style): `make lint` passes, which is
+  `ruff check .` with `ruff.toml` (no new `noqa` or per-file ignore without its reason) plus the code map check
+  (functions and modules over the limits may shrink, never grow; commit the regenerated `docs/CODEMAP.md`).
+  Tests offline. Commit messages end with the co-author line.
