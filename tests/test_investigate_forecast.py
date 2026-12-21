@@ -16,7 +16,7 @@ pytest.importorskip("mcp")
 
 from agentic_reporting.investigate import completeness, cuts, dims  # noqa: E402
 from agentic_reporting.investigate import forecast_evidence as fe  # noqa: E402
-from agentic_reporting.investigate.plan import Completeness, Period, ScopeFilter  # noqa: E402
+from agentic_reporting.investigate.plan import Completeness, Period, Periods, ScopeFilter  # noqa: E402
 from forecasting.fixture_store import build_store  # noqa: E402
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
@@ -44,7 +44,8 @@ def flt(column: str, label: str, value: str) -> ScopeFilter:
 
 def test_inside_the_band_from_the_backtest(store: str) -> None:
     s = dims.scope(AW, "total_units")
-    ev = fe.expected(s, OCT, NOV, AW, store, completeness.check(s, OCT, NOV, AW))
+    ev = fe.expected(s, Periods(a=OCT, b=NOV), AW, store,
+                     fe.EvidenceOptions(completeness.check(s, OCT, NOV, AW)))
     assert ev.status == "inside" and ev.series == "total" and ev.tool == "forecast_vs_actual"
     assert ev.arguments == {"level": "total", "from_period": "2013-11", "to_period": "2013-11"}
     assert [(r.period, r.p50, r.actual) for r in ev.rows] == [("2013-11", 1540, 1547)]
@@ -53,7 +54,7 @@ def test_inside_the_band_from_the_backtest(store: str) -> None:
 
 def test_outside_the_band_from_the_backtest(store: str) -> None:
     s = dims.scope(AW, "total_units", [flt(CATEGORY, "product category", "Bikes")])
-    ev = fe.expected(s, SEP, OCT, AW, store)
+    ev = fe.expected(s, Periods(a=SEP, b=OCT), AW, store)
     assert ev.status == "outside" and ev.series == "Bikes"
     assert ev.arguments["category"] == "Bikes" and ev.arguments["level"] == "category"
     assert [(r.period, r.actual) for r in ev.rows] == [("2013-10", 586)]
@@ -62,7 +63,7 @@ def test_outside_the_band_from_the_backtest(store: str) -> None:
 
 def test_a_sales_question_gets_unit_evidence_and_says_so(store: str) -> None:
     s = dims.scope(AW, "total_sales")
-    ev = fe.expected(s, OCT, NOV, AW, store)
+    ev = fe.expected(s, Periods(a=OCT, b=NOV), AW, store)
     assert ev.status == "inside"
     assert ev.note.startswith("Forecasts are in units, not Total sales (USD)")
 
@@ -71,15 +72,15 @@ def test_not_comparable_when_a_source_stops_inside_the_period(store: str) -> Non
     s = dims.scope(AW, "total_sales")
     comp = completeness.check(s, NOV, DEC, AW)
     from agentic_reporting.investigate.graph import gaps
-    ev = fe.expected(s, NOV, DEC, AW, store, comp,
-                     gaps=gaps(s, type("PP", (), {"a": NOV, "b": DEC})(), AW))
+    ev = fe.expected(s, Periods(a=NOV, b=DEC), AW, store, fe.EvidenceOptions(
+        comp, gaps=gaps(s, type("PP", (), {"a": NOV, "b": DEC})(), AW)))
     assert ev.status == "not_comparable" and ev.tool == "get_forecast"
     assert [(r.period, r.p10, r.p50, r.p90) for r in ev.rows] == [("2013-12", 1340, 1510, 1690)]
     assert ev.note == ("Forecasts are in units, not Total sales (USD), and the actual cannot be "
                        "compared with the forecast: reseller data stops on 29 November 2013, "
                        "inside the compared periods.")
     # without the gaps: still one plain sentence, never the raw completeness notes
-    bare = fe.expected(s, NOV, DEC, AW, store, comp)
+    bare = fe.expected(s, Periods(a=NOV, b=DEC), AW, store, fe.EvidenceOptions(comp))
     assert bare.note.endswith("a source's data stops, inside the compared periods.")
     assert "runs past" not in bare.note
 
@@ -88,7 +89,8 @@ def test_horizon_band_against_warehouse_units_when_complete(store: str) -> None:
     """The forecast-horizon branch with completeness said to be fine: the actual is the
     warehouse's units for the month, read by a governed compiled query."""
     s = dims.scope(AW, "total_units", [flt(CATEGORY, "product category", "Accessories")])
-    ev = fe.expected(s, NOV, DEC, AW, store, Completeness())
+    ev = fe.expected(s, Periods(a=NOV, b=DEC), AW, store,
+                     fe.EvidenceOptions(Completeness()))
     actual = cuts.value(s, DEC, AW)
     assert ev.tool == "get_forecast" and ev.rows[0].actual == actual
     assert ev.status == ("inside" if 820 <= actual <= 1070 else "outside")
@@ -104,12 +106,13 @@ def test_horizon_band_against_warehouse_units_when_complete(store: str) -> None:
 ])
 def test_no_record(store: str, metric: str, filters: list, words: str) -> None:
     s = dims.scope(AW, metric, filters)
-    ev = fe.expected(s, MAY, JUN, AW, store, Completeness())
+    ev = fe.expected(s, Periods(a=MAY, b=JUN), AW, store,
+                     fe.EvidenceOptions(Completeness()))
     assert ev.status == "no_record" and words in ev.note
 
 
 def test_no_store_is_no_record() -> None:
-    ev = fe.expected(dims.scope(AW, "total_units"), OCT, NOV, AW, None)
+    ev = fe.expected(dims.scope(AW, "total_units"), Periods(a=OCT, b=NOV), AW, None)
     assert ev.status == "no_record" and "no forecast store" in ev.note
 
 

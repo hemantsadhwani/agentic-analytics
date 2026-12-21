@@ -45,7 +45,7 @@ from agentic_reporting.investigate import cuts as cutmod
 from agentic_reporting.investigate.dims import allowed, by_name
 from agentic_reporting.investigate.lines import Lines, nice, plain_label, stops, table_value
 from agentic_reporting.investigate.plan import Cut, Within
-from agentic_reporting.investigate.planner import RELATIONS, ask_model, scope_lines
+from agentic_reporting.investigate.planner import RELATIONS, ModelAsk, ask_model, scope_lines
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import (
     Found,
@@ -166,7 +166,8 @@ def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]
             [] if picks else ["pick at least one cut"])
 
     with progress.stage("pick_cuts"):
-        picks, source, _, rec = ask_model(run, system, user, schema, PICK_TOKENS, validate)
+        picks, source, _, rec = ask_model(run, ModelAsk(system, user, schema, PICK_TOKENS),
+                                          validate)
     task_rec = run.record.setdefault("tasks", {}).setdefault(task.id, {})
     task_rec.setdefault("picks", []).append({"kind": "cuts", "source": source, **rec})
     if picks is None:
@@ -224,7 +225,8 @@ def pick_drills(run: Run, task: Task, found: list[Found]) -> tuple[list[tuple[Wi
         return out[:most], problems
 
     with progress.stage("pick_drills"):
-        drills, source, _, rec = ask_model(run, system, user, schema, PICK_TOKENS, validate)
+        drills, source, _, rec = ask_model(run, ModelAsk(system, user, schema, PICK_TOKENS),
+                                           validate)
     run.record.setdefault("tasks", {}).setdefault(task.id, {}).setdefault("picks", []).append(
         {"kind": "drills", "source": source, **rec})
     return (drills or []), (source if drills is not None else "none (model failed)")
@@ -257,57 +259,97 @@ def _round1_found(run: Run, task: Task, found: list[Found]) -> list[Found]:
 
 
 def _sales(run: Run, task: Task) -> Result:
-    a, b = run.periods.a, run.periods.b
     try:
         scope = _within_scope(run, task.within)
     except Exception as e:  # noqa: BLE001
         return Result(task.id, "failed", note=f"cannot split inside {task.within}: {e}")
+    options = _offered_cuts(run, task, scope)
+    if not options:
+        return Result(task.id, "failed", note="no cut can split this scope")
+    picks, source = _choose_cuts(run, task, options)
+    if task.cuts and not picks:
+        return Result(task.id, "failed", note=f"the preset cuts {task.cuts} cannot split "
+                                              "this scope")
+    if source == "standard":
+        run.board.step(task, "standard cuts (the model's picks failed)" if picks else
+                       "no added splits (the model's picks failed; the standard splits stand)")
+    found: list[Found] = []
+    repeats = _run_cuts(run, task, [*_named_cuts(run, task, options), *picks], found)
+    if task.within is None and not task.cuts and run.caps.drills_per_task:
+        repeats += _run_drills(run, task, found)
+    return _sales_result(run, task, found, repeats)
+
+
+def _offered_cuts(run: Run, task: Task, scope: Any) -> list[str]:
+    """The cuts that can split the task's scope; on a retry, without the ones that failed."""
     options = allowed(scope, run.db)
     if task.problems:                         # a retry: the failed cuts are not offered again
         failed = {f.cut.dimension for f in run.board.found.get(task.id, []) if f.cut
                   and f.wire.status in ("failed", "unchecked")}
         options = [c for c in options if c not in failed] or options
-    if not options:
-        return Result(task.id, "failed", note="no cut can split this scope")
-    # a split the question names: round 1's minimum runs it (preset), else the analyst
-    named = [c for c in [*(run.named_cuts if task.round == 1 and not run.minimum_task else []),
-                         *task.require] if c in options]
-    if task.cuts:                             # preset by a playbook rule: no model pick
-        picks, source = [c for c in task.cuts if c in options], "preset"
-        if not picks:
-            return Result(task.id, "failed", note=f"the preset cuts {task.cuts} cannot split "
-                                                  "this scope")
-    else:
-        picks, source = pick_cuts(run, task, options)
-    if source == "standard":
-        run.board.step(task, "standard cuts (the model's picks failed)" if picks else
-                       "no added splits (the model's picks failed; the standard splits stand)")
-    found: list[Found] = []
+    return options
+
+
+def _named_cuts(run: Run, task: Task, options: list[str]) -> list[str]:
+    """The splits the question names: round 1's minimum runs them (preset), else the analyst."""
+    named = run.named_cuts if task.round == 1 and not run.minimum_task else []
+    return [c for c in [*named, *task.require] if c in options]
+
+
+def _choose_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]:
+    """``(cuts, source)``: a playbook rule's preset cuts (no model pick), else the analyst's."""
+    if task.cuts:
+        return [c for c in task.cuts if c in options], "preset"
+    return pick_cuts(run, task, options)
+
+
+def _measure(run: Run, task: Task, name: str, within: Within | None) -> Found | None:
+    """Claim the cut for this task and run it (SQL by code); None when another task of the run
+    already measured it."""
+    if not run.claim(cut_key(name, within), task.id):
+        return None
+    run.board.step(task, f"by {by_name(name).label}"
+                   + (f", inside {within.member}" if within else ""))
+    with progress.stage("run_cut"), progress.reporting(None):    # SQL compiled by code
+        cut = cutmod.run_cut(run.scope, name, run.periods, run.db,
+                             cutmod.CutOptions(within=within))
+    return cut_finding(run, task, cut)
+
+
+def _run_cuts(run: Run, task: Task, names: list[str], found: list[Found]) -> int:
+    """Run ``names`` in order into ``found``, up to the cap and while the task is open (a name
+    already measured: the next one). Returns how many were already measured."""
     repeats = 0
     cap = max(run.caps.cuts_per_task, len(task.cuts))     # a preset list runs whole
-    for name in dict.fromkeys([*named, *picks]):     # a pick already measured: the next one
+    for name in dict.fromkeys(names):
         if len(found) >= cap or task.id in run.board.closed:
             break
-        if not run.claim(cut_key(name, task.within), task.id):
+        f = _measure(run, task, name, task.within)
+        if f is None:
             repeats += 1
             continue
-        run.board.step(task, f"by {by_name(name).label}"
-                       + (f", inside {task.within.member}" if task.within else ""))
-        with progress.stage("run_cut"), progress.reporting(None):    # SQL compiled by code
-            cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=task.within)
-        found.append(cut_finding(run, task, cut))
-    if task.within is None and not task.cuts and run.caps.drills_per_task:
-        drills, _ = pick_drills(run, task, _round1_found(run, task, found))
-        for w, name in drills:
-            if task.id in run.board.closed:   # its time is up: claim nothing more
-                break
-            if not run.claim(cut_key(name, w), task.id):
-                repeats += 1
-                continue
-            run.board.step(task, f"by {by_name(name).label}, inside {w.member}")
-            with progress.stage("run_cut"), progress.reporting(None):
-                cut = cutmod.run_cut(run.scope, name, a, b, run.db, within=w)
-            found.append(cut_finding(run, task, cut))
+        found.append(f)
+    return repeats
+
+
+def _run_drills(run: Run, task: Task, found: list[Found]) -> int:
+    """The drill-downs the analyst picks from round 1's cuts, run into ``found`` while the task
+    is open. Returns how many were already measured."""
+    repeats = 0
+    drills, _ = pick_drills(run, task, _round1_found(run, task, found))
+    for w, name in drills:
+        if task.id in run.board.closed:   # its time is up: claim nothing more
+            break
+        f = _measure(run, task, name, w)
+        if f is None:
+            repeats += 1
+            continue
+        found.append(f)
+    return repeats
+
+
+def _sales_result(run: Run, task: Task, found: list[Found], repeats: int) -> Result:
+    """The task's result: done with its cuts, or skipped when it added nothing new."""
     if not found and repeats:
         return Result(task.id, "skipped", note="Already measured in round 1."
                       if task.round > 1 else "Already measured by another task.",
@@ -327,10 +369,10 @@ def forecast(run: Run, task: Task) -> Result:
     series from the scope, the months of period B), validates it against the tool's contract,
     reads it through the forecast MCP client, and says inside or outside the band, or "not
     comparable" with the reason."""
-    from agentic_reporting.investigate.forecast_evidence import expected
+    from agentic_reporting.investigate.forecast_evidence import EvidenceOptions, expected
     with progress.stage("call_tool"), progress.reporting(None):   # the actuals: SQL by code
-        ev = expected(run.scope, run.periods.a, run.periods.b, run.db, run.forecasts,
-                      run.completeness, gaps=run.gaps)
+        ev = expected(run.scope, run.periods, run.db, run.forecasts,
+                      EvidenceOptions(run.completeness, gaps=run.gaps))
     run.board.step(task, f"{ev.tool or 'no tool call'}"
                    + (f" for the {ev.series} series" if ev.series else ""))
     ln = Lines(run.scope.model_copy(update={"unit": "units", "aggregation": "sum"}))

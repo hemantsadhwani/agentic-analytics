@@ -1,6 +1,7 @@
 """What the demand forecast expected for period B, through the forecast MCP tools. No model.
 
-    ev = expected(scope, may_2013, june_2013, db, store, completeness)
+    ev = expected(scope, Periods(a=may_2013, b=june_2013), db, store,
+                  EvidenceOptions(completeness))
     ev.status          # "inside" | "outside" | "not_comparable" | "no_record"
 
 1. **Series.** The scope maps to one forecast series: the total, one product category, or one
@@ -22,6 +23,7 @@ question the evidence is about units, and the note says so.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,7 @@ from agentic_reporting.investigate.plan import (
     ForecastEvidence,
     ForecastRow,
     Period,
+    Periods,
     Scope,
 )
 from agentic_reporting.schema_graph import DEFAULT_METRICS
@@ -128,13 +131,23 @@ def not_comparable_note(s: Scope, gaps: list[Any] | None) -> str:
     return f"{head} cannot be compared with the forecast: {who}, inside the compared periods."
 
 
-def expected(s: Scope, period_a: Period, period_b: Period, db: str | Path, forecasts: Any,
-             completeness: Completeness | None = None,
-             metrics_path: str | Path = DEFAULT_METRICS, *,
-             gaps: list[Any] | None = None) -> ForecastEvidence:
-    """The forecast evidence for period B. ``forecasts``: the store path, a
-    ``forecast_chat.Forecasts`` (its store and transport), or None (no store set up).
-    ``gaps``: the run's data gaps, for the plain "not comparable" note."""
+@dataclass(frozen=True)
+class EvidenceOptions:
+    """What else the forecast check reads: whether a source's data stops inside the periods
+    (``completeness``), the run's data gaps (for the plain "not comparable" note), and the
+    metrics file."""
+    completeness: Completeness | None = None
+    gaps: list[Any] | None = None
+    metrics_path: str | Path = DEFAULT_METRICS
+
+
+def expected(s: Scope, periods: Periods, db: str | Path, forecasts: Any,
+             options: EvidenceOptions | None = None) -> ForecastEvidence:
+    """The forecast evidence for period B (``periods.b``). ``forecasts``: the store path, a
+    ``forecast_chat.Forecasts`` (its store and transport), or None (no store set up)."""
+    options = options or EvidenceOptions()
+    period_b = periods.b
+    completeness, gaps, metrics_path = options.completeness, options.gaps, options.metrics_path
     from agentic_reporting.chat import knowledge
     g, _ = knowledge(db, metrics_path)
     units_note = ("" if s.metric == UNIT_METRIC else

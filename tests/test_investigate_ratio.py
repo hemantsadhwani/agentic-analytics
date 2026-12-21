@@ -13,7 +13,7 @@ import pytest
 from investigate_helpers import AW, DEC, RoleFake, make_run
 
 from agentic_reporting.investigate import agents, checker, writer
-from agentic_reporting.investigate.cuts import run_cut
+from agentic_reporting.investigate.cuts import CutOptions, run_cut
 from agentic_reporting.investigate.plan import Within
 from agentic_reporting.investigate.tasks import Task
 
@@ -29,8 +29,8 @@ def _found(run, *cuts: tuple[str, Within | None]):
     run.board.add([t])
     out = []
     for name, within in cuts:
-        f = agents.cut_finding(run, t, run_cut(run.scope, name, run.periods.a, run.periods.b,
-                                               run.db, within=within))
+        f = agents.cut_finding(run, t, run_cut(run.scope, name, run.periods, run.db,
+                                               CutOptions(within=within)))
         checker.check_finding(f, run)
         out.append(f)
     return out

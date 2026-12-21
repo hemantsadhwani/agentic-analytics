@@ -1,6 +1,6 @@
 """The numbers of an investigation: one metric, two periods, split by one cut. No model.
 
-    cut = run_cut(scope, "channel", nov_2013, dec_2013, db)
+    cut = run_cut(scope, "channel", Periods(a=nov_2013, b=dec_2013), db)
     cut.total_a, cut.total_b, cut.change          # 5,197,154.9 → 1,874,360.3: -3,322,794.6
     cut.members[0]                                # Reseller: -3,416,234.9, share 1.028
 
@@ -28,6 +28,7 @@ no shares, and no sum check.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,7 @@ from agentic_reporting.investigate.plan import (
     Cut,
     Member,
     Period,
+    Periods,
     Scope,
     ScopeFilter,
     Within,
@@ -67,23 +69,22 @@ def merge(filters: list[ScopeFilter]) -> list[ScopeFilter]:
     return list(out.values())
 
 
-def query(s: Scope, column: str | None, filters: list[ScopeFilter], period: Period,
-          db: str | Path, metrics_path: str | Path = DEFAULT_METRICS
-          ) -> tuple[str, list[list[Any]], bool]:
+def query(s: Scope, column: str | None, period: Period, db: str | Path,
+          metrics_path: str | Path = DEFAULT_METRICS) -> tuple[str, list[list[Any]], bool]:
     """One governed query, compiled by code: (sql, rows, truncated). Grouped by ``column``
-    when given; always restricted to ``period`` and ``filters``. Raises ``SQLRefused``."""
+    when given; always restricted to ``period`` and the scope's filters. Raises ``SQLRefused``."""
     from agentic_reporting.chat import knowledge
     from agentic_reporting.reader import to_link
     from agentic_reporting.sql_compile import compile_and_execute
     g, idx = knowledge(db, metrics_path)
     req = ReadRequest(status="answer", metric=s.metric, group_by=[column] if column else [],
                       filters=[Filter(column=f.column, phrase=f.values[0] if f.values else "")
-                               for f in filters])
+                               for f in s.filters])
     lr, _ = to_link("", req, g, idx)      # tables and joins: link's own rules
     if lr.unreachable or not lr.tables:
         raise SQLRefused(f"no join path to {', '.join(lr.unreachable) or 'any table'}")
     lr.filters = [f.model_dump(include={"column", "label", "values", "phrases",
-                                        "alternatives"}) for f in filters]
+                                        "alternatives"}) for f in s.filters]
     col = lr.metric_definitions[s.metric]["time_column"]
     lr.time_range = {"start": period.start, "end": period.end, "phrase": period.label,
                      "rule": "investigation period", "column": col}
@@ -97,8 +98,8 @@ def query(s: Scope, column: str | None, filters: list[ScopeFilter], period: Peri
 def value(s: Scope, period: Period, db: str | Path, filters: list[ScopeFilter] | None = None,
           metrics_path: str | Path = DEFAULT_METRICS) -> float | None:
     """The metric's one total for ``period`` under the scope (and ``filters``)."""
-    _, rows, _ = query(s, None, merge([*s.filters, *(filters or [])]), period, db,
-                       metrics_path)
+    scoped = s.model_copy(update={"filters": merge([*s.filters, *(filters or [])])})
+    _, rows, _ = query(scoped, None, period, db, metrics_path)
     v = rows[0][0] if rows else None
     return v if is_number(v) else None
 
@@ -165,75 +166,143 @@ def _fold(members: list[Member], top: int, total_change: float | None
                                  else None)
 
 
-def run_cut(s: Scope, dimension: str | None, period_a: Period, period_b: Period,
-            db: str | Path, *, within: Within | None = None, top: int = TOP,
-            filters: list[ScopeFilter] | None = None,
-            metrics_path: str | Path = DEFAULT_METRICS) -> Cut:
-    """``s`` in two periods, split by the cut ``dimension`` (None: the total only).
+@dataclass(frozen=True)
+class CutOptions:
+    """What narrows a cut beyond its scope: inside one member of another cut (the drill-down),
+    how many members it shows, extra filters (``like_for_like`` passes the complete sources)."""
+    within: Within | None = None
+    top: int = TOP
+    filters: tuple[ScopeFilter, ...] = ()
+    metrics_path: str | Path = DEFAULT_METRICS
 
-    ``within`` runs the cut inside one member of another cut (the drill-down). ``filters``
-    adds restrictions on top of the scope (``like_for_like`` passes the complete sources)."""
+
+@dataclass(frozen=True)
+class _CutQuery:
+    """The queries of one cut: the scope with every filter applied, the column it splits by
+    (None: the total only), the two periods, and where to read."""
+    scope: Scope
+    column: str | None
+    periods: Periods
+    db: str | Path
+    metrics_path: str | Path
+
+
+@dataclass
+class _CutRows:
+    """What a cut is computed from: the total's rows in both periods, and the grouped rows
+    when the cut splits (None when it does not)."""
+    total_a: list[list[Any]]
+    total_b: list[list[Any]]
+    grouped_a: list[list[Any]] | None = None
+    grouped_b: list[list[Any]] | None = None
+    truncated: bool = False
+
+    def no_data(self) -> bool:
+        """No number in either period's total."""
+        return all(not is_number(r[0]) for r in [*self.total_a, *self.total_b])
+
+
+def run_cut(s: Scope, dimension: str | None, periods: Periods, db: str | Path,
+            options: CutOptions | None = None) -> Cut:
+    """``s`` in the two ``periods``, split by the cut ``dimension`` (None: the total only).
+
+    ``options.within`` runs the cut inside one member of another cut (the drill-down);
+    ``options.filters`` adds restrictions on top of the scope."""
+    options = options or CutOptions()
     try:
         d = by_name(dimension) if dimension else None
     except KeyError:
-        return Cut(dimension=dimension, within=within, status="refused",
+        return Cut(dimension=dimension, within=options.within, status="refused",
                    note=f"{dimension!r} is not a cut in specs/investigate.yaml")
-    cut = Cut(dimension=dimension, dimension_label=d.label if d else None, within=within)
+    cut = Cut(dimension=dimension, dimension_label=d.label if d else None, within=options.within)
     try:
-        fs = merge([*s.filters, *(filters or [])])
-        if within is not None:
-            fs = merge([*fs, _within_filter(within, s, db, metrics_path)])
-        if any(not f.values for f in fs):
+        filters = _cut_filters(s, db, options)
+        if any(not f.values for f in filters):
             cut.status, cut.note = "empty", "the filters leave no value to read"
             return cut
-        if d is not None and dimension not in allowed(s.model_copy(update={"filters": fs}), db,
-                                                      metrics_path=metrics_path):
-            raise Refused(f"cut {dimension!r} cannot be used for {s.metric} in this scope "
-                          "(not reachable from the metric, or already fixed to one value)")
-        cut.sql_a, ra, _ = query(s, None, fs, period_a, db, metrics_path)
-        cut.sql_b, rb, _ = query(s, None, fs, period_b, db, metrics_path)
-        grouped = None
+        scoped = s.model_copy(update={"filters": filters})
         if d is not None:
-            sql_a, ga, ta_ = query(s, d.column, fs, period_a, db, metrics_path)
-            sql_b, gb, tb_ = query(s, d.column, fs, period_b, db, metrics_path)
-            grouped = (ga, gb, ta_ or tb_)
-            cut.sql_a, cut.sql_b = sql_a, sql_b
+            _refuse_unless_allowed(scoped, d.name, db, options.metrics_path)
+        rows = _read_rows(_CutQuery(scoped, d.column if d else None, periods, db,
+                                    options.metrics_path), cut)
     except (Refused, SQLRefused) as e:
         cut.status, cut.note = "refused", str(e)
         return cut
+    return _finish_cut(cut, s, rows, options.top)
+
+
+def _cut_filters(s: Scope, db: str | Path, options: CutOptions) -> list[ScopeFilter]:
+    """The scope's filters, the extra filters and the drill-down's member, merged per column."""
+    filters = merge([*s.filters, *options.filters])
+    if options.within is not None:
+        filters = merge([*filters, _within_filter(options.within, s, db, options.metrics_path)])
+    return filters
+
+
+def _refuse_unless_allowed(scoped: Scope, dimension: str, db: str | Path,
+                           metrics_path: str | Path) -> None:
+    """Raise ``Refused`` when the cut cannot split this scope."""
+    if dimension not in allowed(scoped, db, metrics_path=metrics_path):
+        raise Refused(f"cut {dimension!r} cannot be used for {scoped.metric} in this scope "
+                      "(not reachable from the metric, or already fixed to one value)")
+
+
+def _read_rows(q: _CutQuery, cut: Cut) -> _CutRows:
+    """Run the cut's queries: the totals, then the grouped rows. The SQL shown is written onto
+    ``cut`` as each query runs (the grouped queries' replace the totals')."""
+    cut.sql_a, total_a, _ = query(q.scope, None, q.periods.a, q.db, q.metrics_path)
+    cut.sql_b, total_b, _ = query(q.scope, None, q.periods.b, q.db, q.metrics_path)
+    rows = _CutRows(total_a, total_b)
+    if q.column is None:
+        return rows
+    sql_a, rows.grouped_a, truncated_a = query(q.scope, q.column, q.periods.a, q.db,
+                                               q.metrics_path)
+    sql_b, rows.grouped_b, truncated_b = query(q.scope, q.column, q.periods.b, q.db,
+                                               q.metrics_path)
+    rows.truncated = truncated_a or truncated_b
+    cut.sql_a, cut.sql_b = sql_a, sql_b
+    return rows
+
+
+def _finish_cut(cut: Cut, s: Scope, rows: _CutRows, top: int) -> Cut:
+    """The totals and their change; then the members, when the cut splits."""
     additive = s.additive
-    ta = _num(ra[0][0] if ra else None, additive)
-    tb = _num(rb[0][0] if rb else None, additive)
-    cut.total_a, cut.total_b = ta, tb
-    cut.change = _diff(ta, tb)
-    cut.change_pct = _pct(cut.change, ta) if additive else None
-    no_data = all(not is_number(r[0]) for r in [*ra, *rb])
-    if grouped is None:
-        if no_data:
+    cut.total_a = _num(rows.total_a[0][0] if rows.total_a else None, additive)
+    cut.total_b = _num(rows.total_b[0][0] if rows.total_b else None, additive)
+    cut.change = _diff(cut.total_a, cut.total_b)
+    cut.change_pct = _pct(cut.change, cut.total_a) if additive else None
+    if rows.grouped_a is None or rows.grouped_b is None:
+        if rows.no_data():
             cut.status, cut.note = "empty", "no rows in either period"
         return cut
-    ga, gb, truncated = grouped
-    members = _members(ga, gb, additive)
-    if no_data and not members:
+    members = _members(rows.grouped_a, rows.grouped_b, additive)
+    if rows.no_data() and not members:
         cut.status, cut.note = "empty", "no rows in either period"
         return cut
-    if truncated:
+    if rows.truncated:
         cut.status, cut.note = "inconsistent", "too many members to read in full"
         return cut
     if not additive:
-        cut.members = _rank(members)[:top]
-        cut.note = (f"{s.metric_label} is a percent: it cannot be split into shares of the "
-                    f"change, so the members carry no share and are not summed. The change is "
-                    f"in percentage points. Showing {len(cut.members)} of {len(members)} by "
-                    "size of change.")
-        return cut
-    ok, sums = _adds_up(members, ta or 0, tb or 0)
+        return _ratio_split(cut, s, members, top)
+    return _additive_split(cut, s, members, top)
+
+
+def _ratio_split(cut: Cut, s: Scope, members: list[Member], top: int) -> Cut:
+    """A percent metric: the top members by size of change, with no shares and no sum."""
+    cut.members = _rank(members)[:top]
+    cut.note = (f"{s.metric_label} is a percent: it cannot be split into shares of the "
+                f"change, so the members carry no share and are not summed. The change is "
+                f"in percentage points. Showing {len(cut.members)} of {len(members)} by "
+                "size of change.")
+    return cut
+
+
+def _additive_split(cut: Cut, s: Scope, members: list[Member], top: int) -> Cut:
+    """The sum check, then each member's share of the change, the top members and the others."""
+    ok, sums = _adds_up(members, cut.total_a or 0, cut.total_b or 0)
     if not ok:
         cut.status = "inconsistent"
-        cut.note = (f"The {d.label} members do not add up to the total ({sums}). "  # type: ignore[union-attr]
-                    + (f"{s.metric_label} counts distinct orders, and one order can sit in more "
-                       f"than one {d.label}." if s.aggregation == "distinct_count"  # type: ignore[union-attr]
-                       else "The cut is not used."))
+        cut.note = _not_adding_up_note(s, cut.dimension_label, sums)
         return cut
     for m in members:
         m.share = m.change / cut.change if m.change is not None and cut.change else None
@@ -243,8 +312,18 @@ def run_cut(s: Scope, dimension: str | None, period_a: Period, period_b: Period,
     return cut
 
 
-def like_for_like(s: Scope, dimension: str | None, period_a: Period, period_b: Period,
-                  db: str | Path, completeness: Any, **kw: Any) -> Cut:
+def _not_adding_up_note(s: Scope, label: str | None, sums: str) -> str:
+    """Why a cut's members do not add up to its total, in one plain line."""
+    if s.aggregation == "distinct_count":
+        why = (f"{s.metric_label} counts distinct orders, and one order can sit in more than "
+               f"one {label}.")
+    else:
+        why = "The cut is not used."
+    return f"The {label} members do not add up to the total ({sums}). " + why
+
+
+def like_for_like(s: Scope, dimension: str | None, periods: Periods, db: str | Path,
+                  completeness: Any) -> Cut:
     """``run_cut`` again, on only the sources complete in both periods (``completeness``
     from ``completeness.check``). Refused when no source is complete in both."""
     f = completeness.complete_filter
@@ -252,7 +331,7 @@ def like_for_like(s: Scope, dimension: str | None, period_a: Period, period_b: P
         return Cut(dimension=dimension, status="refused",
                    note="no source is complete in both periods, so there is no like-for-like "
                         "comparison")
-    cut = run_cut(s, dimension, period_a, period_b, db, filters=[f], **kw)
+    cut = run_cut(s, dimension, periods, db, CutOptions(filters=(f,)))
     cut.note = (f"like for like: {f.label} {', '.join(f.values)} only, the sources complete in "
                 f"both periods. " + cut.note).strip()
     return cut

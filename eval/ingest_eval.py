@@ -65,13 +65,13 @@ class ReplayParser:
 
     def __init__(self, service: str) -> None:
         from agentic_reporting.ingest.parsers import Source
-        from agentic_reporting.ingest.parsers.bda import BdaParser
+        from agentic_reporting.ingest.parsers.bda import BdaParser, BdaProject
         from agentic_reporting.ingest.parsers.textract import TextractParser
         self.service = service
-        self.inner: Any = (TextractParser() if service == "textract" else BdaParser(
+        self.inner: Any = (TextractParser() if service == "textract" else BdaParser(BdaProject(
             "arn:aws:bedrock:ap-south-1:000000000000:data-automation-project/replay",
             "arn:aws:bedrock:ap-south-1:000000000000:data-automation-profile/apac.data-automation-v1",
-            Source("replay", "out")))
+            Source("replay", "out"))))
         self.name = self.inner.name
 
     def start(self, pdf: bytes, doc_id: str, source: Any = None) -> str:

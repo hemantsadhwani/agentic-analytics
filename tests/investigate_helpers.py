@@ -107,14 +107,14 @@ def ask(question: str, inv: Any = None, **kw: Any) -> Any:
 
 def gate_for(question: str, metric: str | None = None) -> Any:
     from agentic_reporting.chat import _time_words, _without_spans, knowledge
-    from agentic_reporting.investigate.gate import decide
+    from agentic_reporting.investigate.gate import Reading, decide
     from agentic_reporting.schema_graph import link
     g, idx = knowledge(AW)
     m = idx.match(question)
     rest = _without_spans(question, [(x.start, x.end) for x in m])
     lr = link(question, g, metric=metric, filter_columns=[x.column for x in m],
               explained_words=idx.explained(m) | _time_words(rest))
-    return decide(question, AW, g, idx, lr, metric=metric)
+    return decide(question, AW, Reading(g, idx, lr), metric=metric)
 
 
 def make_run(question: str, planner: Any, **kw: Any) -> Any:

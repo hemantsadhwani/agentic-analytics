@@ -113,7 +113,7 @@ def test_the_task_cap_from_the_environment(monkeypatch) -> None:
 def channel_finding(run) -> list[Found]:
     from agentic_reporting.investigate.agents import cut_finding
     from agentic_reporting.investigate.tasks import Task
-    cut = cuts.run_cut(run.scope, "channel", run.periods.a, run.periods.b, run.db)
+    cut = cuts.run_cut(run.scope, "channel", run.periods, run.db)
     f = cut_finding(run, Task("t1", "sales", "By channel?"), cut)
     f.wire.checked = True
     return [f]

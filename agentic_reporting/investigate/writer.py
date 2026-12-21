@@ -34,12 +34,14 @@ import calendar
 import json
 import re
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from agentic_reporting import progress
 from agentic_reporting.investigate.checker import (
+    KnownFacts,
     check_text,
     drop_forecast_sentences,
     drop_headline_repeats,
@@ -56,7 +58,7 @@ from agentic_reporting.investigate.lines import (
     possessive,
     stops,
 )
-from agentic_reporting.investigate.plan import Period
+from agentic_reporting.investigate.plan import Cut, Member, Period
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
 
@@ -123,35 +125,18 @@ def headline(run: Run, ln: Lines) -> str:
 
 
 def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
+    """The top movers of one cut, each with its change and its share ("By channel: Reseller
+    -3,416,235 (102.8% of the fall); ..."); a drill-down's shares are of its mover's change."""
     c = f.cut
     if c is None or not c.members:
         return None
-    key = f"cut{n}"
     parts = []
     for i, m in enumerate(c.members[:MOVERS_PER_CUT]):
         if m.change is None:
             continue
-        ln.name(m.label)
-        who = m.label
-        p = f"{m.label} {ln.value(f'{key}.{i}.change', m.change, signed=True, owner=who)}"
-        other = False
-        if not run.scope.additive:          # a percent: no share, nothing summed, no "of the"
-            pass
-        elif c.within is not None:          # a drill-down: its share of THAT mover's change
-            mover = c.within.member
-            if m.share is not None and m.share > 0:
-                pct = ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who,
-                             base=mover)
-                p += f" ({pct} of {possessive(mover)} {direction(c.change)})"
-            elif m.share is not None:
-                p += f" (moved the other way inside {mover})"
-                other = True
-        elif m.share is not None and m.change:
-            other = m.share <= 0
-            p += (f" ({ln.pct(f'{key}.{i}.share', 100 * m.share, signed=False, owner=who, base='whole')} "
-                  f"of the {direction(c.change)})" if m.share > 0 else " (moved the other way)")
+        text, other = _mover_part(run.scope.additive, c, ln, f"cut{n}.{i}", m)
         ln.part(m.label, other)
-        parts.append(p)
+        parts.append(text)
     if not parts:
         return None
     where = f"By {c.dimension_label}"
@@ -159,8 +144,37 @@ def mover_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
         ln.name(c.within.member)
         ln.insides.add(c.within.member)
         where += (f" inside {c.within.member} ({possessive(c.within.member)} change "
-                  f"{ln.value(f'{key}.within', c.change, signed=True, owner=c.within.member)})")
+                  f"{ln.value(f'cut{n}.within', c.change, signed=True, owner=c.within.member)})")
     return f"{where}: " + "; ".join(parts) + "."
+
+
+def _mover_part(additive: bool, c: Cut, ln: Lines, fact: str, m: Member) -> tuple[str, bool]:
+    """One member's words ("Reseller -3,416,235 (102.8% of the fall)") and whether it moved
+    the other way. ``fact``: the key its numbers are stored under."""
+    ln.name(m.label)
+    text = f"{m.label} {ln.value(f'{fact}.change', m.change, signed=True, owner=m.label)}"
+    if not additive:                    # a percent: no share, nothing summed, no "of the"
+        return text, False
+    if c.within is not None:            # a drill-down: its share of THAT mover's change
+        return _inside_part(c, ln, fact, m, text)
+    if m.share is None or not m.change:
+        return text, False
+    if m.share > 0:
+        pct = ln.pct(f"{fact}.share", 100 * m.share, signed=False, owner=m.label, base="whole")
+        return f"{text} ({pct} of the {direction(c.change)})", False
+    return f"{text} (moved the other way)", True
+
+
+def _inside_part(c: Cut, ln: Lines, fact: str, m: Member, text: str) -> tuple[str, bool]:
+    """A drill-down member's share of its mover's own change, or "moved the other way inside"."""
+    assert c.within is not None
+    mover = c.within.member
+    if m.share is not None and m.share > 0:
+        pct = ln.pct(f"{fact}.share", 100 * m.share, signed=False, owner=m.label, base=mover)
+        return f"{text} ({pct} of {possessive(mover)} {direction(c.change)})", False
+    if m.share is not None:
+        return f"{text} (moved the other way inside {mover})", True
+    return text, False
 
 
 def promotion_line(run: Run, f: Found, ln: Lines, n: int) -> str | None:
@@ -294,28 +308,57 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
     ln.add(headline(run, ln))
     for x in minor:
         ln.add(x)
+    _add_sales_lines(run, found, ln)
+    _add_forecast_lines(run, found, ln)
+    _add_documents_line(run, found, ln)
+    _add_closing_lines(run, found, ln)
+    ln.lines = [x for x in ln.lines if x]
+    return ln, lead
+
+
+def _add_sales_lines(run: Run, found: list[Found], ln: Lines) -> None:
+    """One line per checked sales cut, first-round cuts before drill-downs; a split by
+    promotion type inside a mover gets the promotion line."""
     sales = [f for f in found if f.wire.agent == "sales" and f.wire.status == "ok"
              and f.wire.checked]
     sales.sort(key=lambda f: (f.cut.within is not None if f.cut else True))
     for n, f in enumerate(sales):
         promo = (run.scope.additive and f.cut is not None and f.cut.within is not None
                  and f.cut.dimension == "promotion_type")
-        if (line := (promotion_line if promo else mover_line)(run, f, ln, n)) is not None:
-            ln.add(line)
-            if not promo:
-                ln.kinds.setdefault("mover", line)
+        line = promotion_line(run, f, ln, n) if promo else mover_line(run, f, ln, n)
+        if line is None:
+            continue
+        ln.add(line)
+        if not promo:
+            ln.kinds.setdefault("mover", line)
+
+
+def _add_forecast_lines(run: Run, found: list[Found], ln: Lines) -> None:
+    """The forecast verdict of each forecast finding not failed by the checker."""
     for f in found:
-        if (f.wire.agent == "forecast" and f.wire.checked is not False
-                and (line := forecast_line(f, ln, stops(run.gaps, run.periods))) is not None):
-            ln.add(line)
-            if f.evidence is not None and f.evidence.status in ("inside", "outside"):
-                ln.kinds.setdefault("forecast", line)
+        if f.wire.agent != "forecast" or f.wire.checked is False:
+            continue
+        line = forecast_line(f, ln, stops(run.gaps, run.periods))
+        if line is None:
+            continue
+        ln.add(line)
+        if f.evidence is not None and f.evidence.status in ("inside", "outside"):
+            ln.kinds.setdefault("forecast", line)
+
+
+def _add_documents_line(run: Run, found: list[Found], ln: Lines) -> None:
+    """What the documents agent cited, the promotions of the top movers first."""
     from agentic_reporting.investigate.planner import movers as top_movers
     names = [m.label for m in top_movers(run, found)]
     docs = [f for f in found if f.wire.agent == "documents" and f.wire.status == "ok"
             and f.wire.checked is not False]
-    if (line := documents_line(run, docs, ln, names)) is not None:
+    line = documents_line(run, docs, ln, names)
+    if line is not None:
         ln.add(line)
+
+
+def _add_closing_lines(run: Run, found: list[Found], ln: Lines) -> None:
+    """The relationships found, what could not be checked, and what did not finish."""
     for f in found:
         if f.wire.agent == "relationships" and f.wire.status == "ok":
             ln.name(*(r["name"] for r in f.rows))
@@ -325,8 +368,6 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
         ln.add("Could not be checked: " + "; ".join(sorted({f.wire.title for f in bad})) + ".")
     if run.board.unfinished:
         ln.add("Did not finish: " + "; ".join(run.board.unfinished) + ".")
-    ln.lines = [x for x in ln.lines if x]
-    return ln, lead
 
 
 FALLBACK_KINDS = ("mover", "forecast", "documents")
@@ -356,69 +397,15 @@ def plain_signs(text: str) -> str:
 
 
 def write(run: Run, found: list[Found]) -> Written:
+    """The answer: the lead, code's headline, then the model's checked summary (and code's
+    forecast verdict), or else code's own lines; the whole text checked once more."""
     ln, lead = build_lines(run, found)
-    years, names = _years(run, ln), sorted(ln.names)
-    caps = run.caps
+    known = KnownFacts(ln.facts, _years(run, ln), sorted(ln.names))
     rec: dict[str, Any] = {"attempts": []}
-    summary, problems, chk = None, [], None
-    if run.meter.remaining() <= 0:
-        run.board.unfinished_add("the summary (the time limit passed)")
-    else:
-        system = run.pb.prompt("writer", max_sentences=caps.summary_sentences,
-                               cause_words=", ".join(f'"{w}"' for w in run.pb.rules.cause_words))
-        user = "\n".join([f"QUESTION: {run.question}", "LINES:", *[f"- {x}" for x in ln.lines],
-                          "", "Return the summary as JSON only."])
-        previous = None
-        for attempt in range(2):
-            content = user if not attempt else (
-                user + "\n\nREPAIR: your previous summary was rejected: " + json.dumps(problems)
-                + f"\nPrevious summary: {previous}\nWrite it again, fixing every problem.")
-
-            def call(content: str = content) -> Any:
-                with progress.stage("write_answer"):
-                    return run.planner.complete(system=system, max_tokens=SUMMARY_TOKENS,
-                                                schema=Summary,
-                                                messages=[{"role": "user", "content": content}])
-            resp, err, late = bounded(call, run.meter.remaining(), "investigate-writer")
-            if late or isinstance(err, CapReached):
-                why = "the time limit passed" if late or err.kind == "deadline" else str(err)
-                run.board.unfinished_add(f"the summary ({why})")
-                rec["attempts"].append({"error": why})
-                break
-            if err is not None or resp is None or not isinstance(resp.parsed, Summary):
-                rec["attempts"].append({"error": f"{type(err).__name__}: {str(err)[:200]}"
-                                        if err else "no summary returned"})
-                break
-            text = plain_signs(" ".join(resp.parsed.text.split()))
-            with progress.stage("check"):
-                chk, problems = check_text(text, ln.facts, years, names, run,
-                                           max_sentences=caps.summary_sentences, lines=ln)
-            rec["attempts"].append({"text": text, "problems": problems})
-            if not problems:
-                from agentic_reporting.chat import with_separators
-                fixed = with_separators(text, years, names)
-                if fixed != text and check_text(fixed, ln.facts, years, names, run,
-                                                lines=ln)[1]:
-                    fixed = text
-                summary = fixed
-                break
-            previous = text
+    summary = _model_summary(run, ln, known, rec)
     if summary is not None:          # code drops a model sentence that repeats the headline
-        filters = {v for f in run.scope.filters for v in f.values}
-        summary, dropped = drop_headline_repeats(summary, ln, years, names, filters)
-        if dropped:
-            rec["dropped_repeats"] = dropped
-        if not summary:
-            rec["all_sentences_repeated_the_headline"] = True
-            summary = None
+        summary = _without_repeats(run, ln, known, summary, rec)
     verdict = ln.kinds.get("forecast")       # comparable only: code says it, exactly once
-    if summary is not None and verdict:
-        summary, dropped = drop_forecast_sentences(summary)
-        if dropped:
-            rec["dropped_forecast_sentences"] = dropped
-        if not summary:
-            rec["all_sentences_spoke_of_the_forecast"] = True
-            summary = None
     head = headline(run, Lines(run.scope))      # code's first sentence, in every answer
     if summary is not None:
         text, mode = " ".join([*lead, head, summary, *([verdict] if verdict else [])]), "model"
@@ -426,6 +413,95 @@ def write(run: Run, found: list[Found]) -> Written:
             rec["code_lines_after_summary"] = ["forecast"]
     else:
         text, mode = " ".join([*lead, head, *fallback(ln)]), "code"
-    chk, final_problems = check_text(text, ln.facts, years, names, run, lines=ln)
+    chk, final_problems = check_text(text, known, run, lines=ln)
     return Written(text=text, answer_mode=mode, lines=ln.lines, lead=lead, facts=ln.facts,
                    check=summary_of(chk, final_problems), record=rec)
+
+
+def _model_summary(run: Run, ln: Lines, known: KnownFacts, rec: dict[str, Any]) -> str | None:
+    """The model's summary of the lines, checked, with one repair; None when no summary
+    passed (or the time limit passed first). Every attempt goes into ``rec``."""
+    if run.meter.remaining() <= 0:
+        run.board.unfinished_add("the summary (the time limit passed)")
+        return None
+    system = run.pb.prompt("writer", max_sentences=run.caps.summary_sentences,
+                           cause_words=", ".join(f'"{w}"' for w in run.pb.rules.cause_words))
+    user = "\n".join([f"QUESTION: {run.question}", "LINES:", *[f"- {x}" for x in ln.lines],
+                      "", "Return the summary as JSON only."])
+    problems: list[str] = []
+    previous = None
+    for attempt in range(2):
+        content = _repair_message(user, problems, previous) if attempt else user
+        text = _summary_reply(run, system, content, rec)
+        if text is None:
+            return None
+        with progress.stage("check"):
+            _, problems = check_text(text, known, run, max_sentences=run.caps.summary_sentences,
+                                     lines=ln)
+        rec["attempts"].append({"text": text, "problems": problems})
+        if not problems:
+            return _separated(text, known, run, ln)
+        previous = text
+    return None
+
+
+def _repair_message(user: str, problems: list[str], previous: str | None) -> str:
+    """The user message again, with the rejected summary and its problems quoted."""
+    return (user + "\n\nREPAIR: your previous summary was rejected: " + json.dumps(problems)
+            + f"\nPrevious summary: {previous}\nWrite it again, fixing every problem.")
+
+
+def _ask_summary(run: Run, system: str, content: str) -> Any:
+    """One summary call to the planner model (run on the writer's own thread)."""
+    with progress.stage("write_answer"):
+        return run.planner.complete(system=system, max_tokens=SUMMARY_TOKENS, schema=Summary,
+                                    messages=[{"role": "user", "content": content}])
+
+
+def _summary_reply(run: Run, system: str, content: str, rec: dict[str, Any]) -> str | None:
+    """The model's summary text, its signs made plain; None (the reason in ``rec``) when the
+    call was late, capped, failed or returned no summary."""
+    resp, err, late = bounded(partial(_ask_summary, run, system, content),
+                              run.meter.remaining(), "investigate-writer")
+    if late or isinstance(err, CapReached):
+        why = "the time limit passed" if late or err.kind == "deadline" else str(err)
+        run.board.unfinished_add(f"the summary ({why})")
+        rec["attempts"].append({"error": why})
+        return None
+    if err is not None or resp is None or not isinstance(resp.parsed, Summary):
+        rec["attempts"].append({"error": f"{type(err).__name__}: {str(err)[:200]}"
+                                if err else "no summary returned"})
+        return None
+    return plain_signs(" ".join(resp.parsed.text.split()))
+
+
+def _separated(text: str, known: KnownFacts, run: Run, ln: Lines) -> str:
+    """The summary with thousands separators added, unless that would fail its checks."""
+    from agentic_reporting.chat import with_separators
+    fixed = with_separators(text, known.years, known.names)
+    if fixed != text and check_text(fixed, known, run, lines=ln)[1]:
+        return text
+    return fixed
+
+
+def _without_repeats(run: Run, ln: Lines, known: KnownFacts, summary: str,
+                     rec: dict[str, Any]) -> str | None:
+    """Code, after the summary passed: drop each sentence that only repeats the headline, and
+    when the forecast verdict is code's, each sentence about the forecast. None when nothing
+    is left (the reason in ``rec``)."""
+    filters = {v for f in run.scope.filters for v in f.values}
+    summary, dropped = drop_headline_repeats(summary, ln, known.years, known.names, filters)
+    if dropped:
+        rec["dropped_repeats"] = dropped
+    if not summary:
+        rec["all_sentences_repeated_the_headline"] = True
+        return None
+    if not ln.kinds.get("forecast"):
+        return summary
+    summary, dropped = drop_forecast_sentences(summary)
+    if dropped:
+        rec["dropped_forecast_sentences"] = dropped
+    if not summary:
+        rec["all_sentences_spoke_of_the_forecast"] = True
+        return None
+    return summary

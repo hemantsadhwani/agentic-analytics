@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -160,40 +161,66 @@ def _ssn_ok(area: str, group: str, serial: str) -> bool:
     return a != 0 and a != 666 and a < 900 and group != "00" and serial != "0000"
 
 
+def _email_hit(m: re.Match[str]) -> PiiHit | None:
+    local, domain, tld = m.group(1), m.group(2), m.group(3)
+    return PiiHit("email", f"{local[0]}***@{domain[0]}***.{tld}")
+
+
+def _card_hit(m: re.Match[str]) -> PiiHit | None:
+    """A card number only when its length fits and its Luhn digit checks."""
+    d = _digits(m.group(0))
+    if 13 <= len(d) <= 19 and luhn_ok(d):
+        return PiiHit("card", f"**** **** **** {d[-4:]}")
+    return None
+
+
+def _aadhaar_hit(m: re.Match[str]) -> PiiHit | None:
+    """An Aadhaar number only when its Verhoeff digit checks."""
+    if verhoeff_ok(m.group(0)):
+        return PiiHit("aadhaar", f"**** **** {_digits(m.group(0))[-4:]}")
+    return None
+
+
+def _ssn_hit(m: re.Match[str]) -> PiiHit | None:
+    """A US social security number only when the SSA could have issued it."""
+    if _ssn_ok(*m.groups()):
+        return PiiHit("ssn", f"***-**-{m.group(3)[-2:].rjust(4, '*')}")
+    return None
+
+
+def _pan_hit(m: re.Match[str]) -> PiiHit | None:
+    return PiiHit("pan", f"*********{m.group(0)[-1]}")
+
+
+def _phone_hit(m: re.Match[str]) -> PiiHit | None:
+    """A phone number only when it has 10 to 15 digits; the country code stays visible."""
+    raw = m.group(0)
+    d = _digits(raw)
+    if not 10 <= len(d) <= 15:
+        return None
+    cc = re.match(r"\+\d{1,3}", raw)
+    return PiiHit("phone", f"{cc.group(0) + ' ' if cc else ''}*** *** **{d[-2:]}")
+
+
+# From the most specific detector to the least: a span claimed by one is not matched again.
+_DETECTORS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], PiiHit | None]], ...] = (
+    (_EMAIL, _email_hit), (_CARD, _card_hit), (_AADHAAR, _aadhaar_hit), (_SSN, _ssn_hit),
+    (_PAN, _pan_hit), (_PHONE, _phone_hit))
+
+
 def find_pii(text: str) -> list[PiiHit]:
     """Personal data in ``text``, in text order, each as its kind and a mask. Detectors run from
     the most specific to the least; a span claimed by one is not matched again by another."""
     found: list[tuple[int, PiiHit]] = []
     taken: list[tuple[int, int]] = []
-
-    def claim(m: re.Match[str], hit: PiiHit) -> None:
-        s, e = m.span()
-        if any(s < te and ts < e for ts, te in taken):
-            return
-        taken.append((s, e))
-        found.append((s, hit))
-
-    for m in _EMAIL.finditer(text):
-        local, domain, tld = m.group(1), m.group(2), m.group(3)
-        claim(m, PiiHit("email", f"{local[0]}***@{domain[0]}***.{tld}"))
-    for m in _CARD.finditer(text):
-        d = _digits(m.group(0))
-        if 13 <= len(d) <= 19 and luhn_ok(d):
-            claim(m, PiiHit("card", f"**** **** **** {d[-4:]}"))
-    for m in _AADHAAR.finditer(text):
-        if verhoeff_ok(m.group(0)):
-            claim(m, PiiHit("aadhaar", f"**** **** {_digits(m.group(0))[-4:]}"))
-    for m in _SSN.finditer(text):
-        if _ssn_ok(*m.groups()):
-            claim(m, PiiHit("ssn", f"***-**-{m.group(3)[-2:].rjust(4, '*')}"))
-    for m in _PAN.finditer(text):
-        claim(m, PiiHit("pan", f"*********{m.group(0)[-1]}"))
-    for m in _PHONE.finditer(text):
-        raw = m.group(0)
-        d = _digits(raw)
-        if 10 <= len(d) <= 15:
-            cc = re.match(r"\+\d{1,3}", raw)
-            claim(m, PiiHit("phone", f"{cc.group(0) + ' ' if cc else ''}*** *** **{d[-2:]}"))
+    for pattern, hit_of in _DETECTORS:
+        for m in pattern.finditer(text):
+            hit = hit_of(m)
+            s, e = m.span()
+            if hit is None or any(s < te and ts < e for ts, te in taken):
+                continue
+            taken.append((s, e))
+            found.append((s, hit))
     return [h for _, h in sorted(found, key=lambda x: x[0])]
 
 

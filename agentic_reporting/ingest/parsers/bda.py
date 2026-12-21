@@ -1,6 +1,6 @@
 """Bedrock Data Automation as a parser (ADR-0038): invoke a project, poll it, map its standard output.
 
-    parser = BdaParser(project_arn, profile_arn, Source("aref-dev-docs", "bda-out"))
+    parser = BdaParser(BdaProject(project_arn, profile_arn, Source("aref-dev-docs", "bda-out")))
     token = parser.start(pdf, "price-list", Source("aref-dev-docs", "incoming/price_list.pdf"))
     result = parser.result(token, pdf, "price-list")         # None while the job runs
 
@@ -41,11 +41,12 @@ import json
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.ingest.model import Element, ParseResult
 from agentic_reporting.ingest.parsers import ParseFailed, Source
-from agentic_reporting.ingest.parsers.textract import Draft, assemble, squash, to_box
+from agentic_reporting.ingest.parsers.textract import Draft, ParseRun, assemble, squash, to_box
 
 WAITING = {"Created", "InProgress"}
 FAILED = {"ServiceError", "ClientError"}
@@ -58,16 +59,22 @@ _SEPARATOR = re.compile(r":?-{3,}:?")
 _QUOTES = {('"', '"'), ("'", "'"), ("“", "”"), ("‘", "’")}
 
 
+@dataclass(frozen=True)
+class BdaProject:
+    """Where a job runs: the Data Automation project and profile, the S3 place its answer is
+    written to, and the region (None: the client's default)."""
+    project_arn: str
+    profile_arn: str
+    output: Source
+    region: str | None = None
+
+
 class BdaParser:
     name = "bda@1"
 
-    def __init__(self, project_arn: str, profile_arn: str, output: Source, region: str | None = None,
-                 client: Any = None, s3: Any = None, price_per_page: float = 0.01,
-                 *, clock: Callable[[], float] = time.time) -> None:
-        self.project_arn = project_arn
-        self.profile_arn = profile_arn
-        self.output = output
-        self.region = region
+    def __init__(self, project: BdaProject, client: Any = None, s3: Any = None,
+                 price_per_page: float = 0.01, *, clock: Callable[[], float] = time.time) -> None:
+        self.project = project
         self._client = client
         self._s3 = s3
         self.price_per_page = price_per_page
@@ -78,7 +85,7 @@ class BdaParser:
             import boto3
         except ImportError as e:   # pragma: no cover
             raise ParseFailed("boto3 is not installed: pip install -e '.[ingest]'") from e
-        return boto3.client(service, region_name=self.region)
+        return boto3.client(service, region_name=self.project.region)
 
     @property
     def client(self) -> Any:
@@ -95,13 +102,15 @@ class BdaParser:
     def start(self, pdf: bytes, doc_id: str, source: Source | None = None) -> str:
         if source is None:
             raise ParseFailed("Data Automation reads the file from S3: give the parser its Source")
-        prefix = self.output.key.strip("/")
-        out_uri = f"s3://{self.output.bucket}/{prefix + '/' if prefix else ''}{doc_id}"
+        output = self.project.output
+        prefix = output.key.strip("/")
+        out_uri = f"s3://{output.bucket}/{prefix + '/' if prefix else ''}{doc_id}"
         out = self.client.invoke_data_automation_async(
             inputConfiguration={"s3Uri": source.uri},
             outputConfiguration={"s3Uri": out_uri},
-            dataAutomationConfiguration={"dataAutomationProjectArn": self.project_arn, "stage": "LIVE"},
-            dataAutomationProfileArn=self.profile_arn)
+            dataAutomationConfiguration={"dataAutomationProjectArn": self.project.project_arn,
+                                         "stage": "LIVE"},
+            dataAutomationProfileArn=self.project.profile_arn)
         return json.dumps({"arn": out["invocationArn"], "t": self.clock()})
 
     def result(self, token: str, pdf: bytes, doc_id: str) -> ParseResult | None:
@@ -167,8 +176,7 @@ class BdaParser:
         drafts: dict[int, list[Draft]] = {}
         for page, _, _, found in sorted(placed, key=lambda x: (x[0], x[1], x[2])):
             drafts.setdefault(page, []).extend(found)
-        return assemble(pdf, doc_id, self.name, drafts, price_per_page=self.price_per_page,
-                        seconds=seconds, notes=notes)
+        return assemble(pdf, doc_id, drafts, ParseRun(self.name, self.price_per_page, seconds, notes))
 
 
 def split_s3_uri(uri: str) -> tuple[str, str]:

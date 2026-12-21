@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from agentic_reporting.ingest import chunker
-from agentic_reporting.ingest.chunker import MAX_TEXT_CHARS, chunk, furniture
+from agentic_reporting.ingest.chunker import MAX_TEXT_CHARS, Stamps, chunk, furniture
 from agentic_reporting.ingest.model import EVERYONE, SOURCE, Caption, Element, Page, ParsedDoc, Usage
 
 HEADER = ["Product", "Number", "Colour", "Size", "List price", "Dealer price"]
@@ -204,7 +204,7 @@ def test_figures_with_caption_visible_text_placeholder_and_none():
 
 def test_confirmed_figure():
     d = doc(page(1, figure("s1")))
-    [c] = chunk(d, {"s1": cap("s1")}, title="P", confirmed={(1, 0)})
+    [c] = chunk(d, {"s1": cap("s1")}, title="P", stamps=Stamps(confirmed={(1, 0)}))
     assert (c.meta["read_by"], c.meta["confirmed"]) == ("model", True)
 
 
@@ -237,7 +237,7 @@ def test_duplicate_id_raises():
     with pytest.raises(ValueError, match="duplicate chunk id"):
         chunker._finish(doc(page(1, paragraph("a"))),
                         [draft("p1:t0", 0), draft("p1:t0:1", 1), draft("p1:t0", 2)],
-                        readers=[EVERYONE], mentions=None, confirmed=set())
+                        Stamps(readers=[EVERYONE]))
 
 
 def test_entities_only_for_single_valued_columns_mentions_keep_all():
@@ -249,7 +249,7 @@ def test_entities_only_for_single_valued_columns_mentions_keep_all():
 
     d = doc(page(1, heading("Bikes"), paragraph("The Mountain-200 is new."), heading("Bikes"),
                  paragraph("Mountain-200 and Mountain-100 and Road-150.")))
-    one, many = chunk(d, title="P", mentions=mentions)
+    one, many = chunk(d, title="P", stamps=Stamps(mentions=mentions))
     assert one.entities == {"DimProduct.Category": "Bikes", "DimProduct.Model": "Mountain-200"}
     assert many.entities == {"DimProduct.Category": "Bikes"}
     assert many.meta["mentions"] == {"DimProduct.Category": ["Bikes"],
@@ -273,16 +273,17 @@ def test_read_by_is_the_weakest_and_confirmed_needs_every_element():
     assert (mixed.meta["read_by"], mixed.meta["confirmed"]) == ("model", False)
     assert (ocr.meta["read_by"], ocr.meta["confirmed"]) == ("ocr", False)
     assert (code.meta["read_by"], code.meta["confirmed"]) == ("code", True)
-    partly = chunk(d, title="P", confirmed={(1, 1)})[0]
+    partly = chunk(d, title="P", stamps=Stamps(confirmed={(1, 1)}))[0]
     assert partly.meta["confirmed"] is False                    # (2, 0) still unconfirmed
-    allc = chunk(d, title="P", confirmed={(1, 1), (2, 0), (2, 2)})
+    allc = chunk(d, title="P", stamps=Stamps(confirmed={(1, 1), (2, 0), (2, 2)}))
     assert [c.meta["confirmed"] for c in allc] == [True, True, True]
 
 
 def test_readers_default_and_explicit():
     d = doc(page(1, paragraph("x")))
     assert chunk(d, title="P")[0].meta["readers"] == [EVERYONE]
-    assert chunk(d, title="P", readers=["finance", "sales"])[0].meta["readers"] == ["finance", "sales"]
+    stamped = chunk(d, title="P", stamps=Stamps(readers=["finance", "sales"]))
+    assert stamped[0].meta["readers"] == ["finance", "sales"]
 
 
 # --- confirmed is counted piece by piece (16 Dec 2026) --------------------------------------
@@ -300,7 +301,7 @@ def test_heading_read_from_pixels_is_a_claim_of_every_chunk_under_it():
     chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue")
     assert [c.meta["confirmed"] for c in chunks] == [False, False, False]
     assert [c.meta["read_by"] for c in chunks] == ["ocr", "model", "ocr"]
-    chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue", confirmed={(1, 0)})
+    chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue", stamps=Stamps(confirmed={(1, 0)}))
     assert [c.meta["confirmed"] for c in chunks] == [True, True, True]
 
 
@@ -315,7 +316,7 @@ def test_only_rows_with_digits_from_pixels_need_confirming():
     d = doc(page(1, table([["Frame", "Aluminium"], ["Weight", "12 kg"]], ["Part", "Value"], read_by="ocr")))
     (c,) = chunk(d, title="Spec")
     assert c.meta["confirmed"] is False
-    (c,) = chunk(d, title="Spec", confirmed={(1, 0)})
+    (c,) = chunk(d, title="Spec", stamps=Stamps(confirmed={(1, 0)}))
     assert c.meta["confirmed"] is True
     d = doc(page(1, table([["Frame", "Aluminium"]], ["Part", "Value"], read_by="ocr")))
     (c,) = chunk(d, title="Spec")

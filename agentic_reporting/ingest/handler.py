@@ -89,10 +89,11 @@ def settings_from_env(client: Any = None) -> Any:
     parser = os.environ.get("INGEST_PARSER", "own")
     options: dict[str, Any] = {}
     if parser == "bda":
+        from agentic_reporting.ingest.parsers.bda import BdaProject
         bucket, base = getattr(store, "bucket", ""), getattr(store, "prefix", "")
-        options = {"project_arn": os.environ["INGEST_BDA_PROJECT_ARN"],
-                   "profile_arn": os.environ["INGEST_BDA_PROFILE_ARN"],
-                   "output": Source(bucket, base + "bda")}
+        options = {"project": BdaProject(os.environ["INGEST_BDA_PROJECT_ARN"],
+                                         os.environ["INGEST_BDA_PROFILE_ARN"],
+                                         Source(bucket, base + "bda"))}
     second = os.environ.get("INGEST_SECOND_MODEL") or None
 
     def fetch(bucket: str, key: str) -> bytes:
@@ -107,33 +108,43 @@ def settings_from_env(client: Any = None) -> Any:
         fetch=fetch, workdir=work)
 
 
-def handler(event: dict[str, Any] | None, context: Any = None, *, settings: Any = None) -> dict[str, Any]:
+def _settings(settings: Any) -> Any:
+    """The given settings, else this process's own, built from the environment once."""
     global _SETTINGS
+    if settings is not None:
+        return settings
+    if _SETTINGS is None:
+        _SETTINGS = settings_from_env()
+    return _SETTINGS
+
+
+def _run_step(step: str, settings: Any, event: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Call the step's function with what that step takes from the event."""
+    from agentic_reporting.ingest import steps
+    if step == "land":
+        return steps.land(settings, event)
+    if step == "remove":
+        return steps.remove(settings, event)
+    if step == "describe_item":
+        return steps.describe_item(settings, state, event["item"])
+    if step == "describe_merge":
+        return steps.describe_merge(settings, state, event.get("results"))
+    if step == "fail":
+        return steps.fail(settings, state, str(event.get("error", "")), _cause(event.get("cause")))
+    return getattr(steps, step)(settings, state)
+
+
+def handler(event: dict[str, Any] | None, context: Any = None, *, settings: Any = None) -> dict[str, Any]:
     event = event or {}
     if event.get("check") == "imports":
         return check_imports()
     step = event.get("step")
     if step not in STEPS:
         raise ValueError(f"unknown step {step!r}; one of {', '.join(STEPS)}")
-    from agentic_reporting.ingest import steps
-    if settings is None:
-        if _SETTINGS is None:
-            _SETTINGS = settings_from_env()
-        settings = _SETTINGS
+    settings = _settings(settings)
     state = event.get("state") or {}
     try:
-        if step == "land":
-            out = steps.land(settings, event)
-        elif step == "remove":
-            out = steps.remove(settings, event)
-        elif step == "describe_item":
-            out = steps.describe_item(settings, state, event["item"])
-        elif step == "describe_merge":
-            out = steps.describe_merge(settings, state, event.get("results"))
-        elif step == "fail":
-            out = steps.fail(settings, state, str(event.get("error", "")), _cause(event.get("cause")))
-        else:
-            out = getattr(steps, step)(settings, state)
+        out = _run_step(str(step), settings, event, state)
     except Exception as e:
         log({"step": step, "doc_id": state.get("doc_id") or event.get("key"), "status": "error",
              "error": type(e).__name__, "message": str(e)[:300]})

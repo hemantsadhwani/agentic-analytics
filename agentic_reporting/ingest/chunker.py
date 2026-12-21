@@ -1,6 +1,6 @@
 """Parsed document -> stamped chunks, for the RAG index (ADR-0038). No LLM, no network.
 
-    chunks = chunk(doc, captions, title="Price list", mentions=value_index.mentions)
+    chunks = chunk(doc, captions, title="Price list", stamps=Stamps(mentions=value_index.mentions))
 
 The answer checker trusts every number that appears in a cited chunk, so a chunk must carry
 its own context. That drives every rule here:
@@ -31,7 +31,7 @@ its own context. That drives every rule here:
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -143,92 +143,207 @@ def _title(doc_title: str, page: int, section: str, tail: str = "") -> str:
     return ", ".join(p for p in (doc_title.strip(), f"page {page}", section, tail) if p)
 
 
-def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: str,
-          readers: list[str] | None = None,
-          mentions: Callable[[str], dict[str, list[str]]] | None = None,
-          confirmed: set[tuple[int, int]] | None = None) -> list[Chunk]:
-    """Every chunk of ``doc``, in document order, stamped (see the module docstring).
+@dataclass(frozen=True)
+class Stamps:
+    """What every chunk of one document is stamped with besides its own place: who may read it,
+    the warehouse values its text names, and which parts a second source confirmed."""
+    readers: Sequence[str] = (EVERYONE,)
+    # ``mentions(text)`` names the warehouse values in a text: ``{"Table.Column": [values]}``
+    mentions: Callable[[str], dict[str, list[str]]] | None = None
+    confirmed: Collection[Ref] = frozenset()      # (page, element index) a second read confirmed
 
-    ``mentions(text)`` names the warehouse values in a text (``{"Table.Column": [values]}``);
-    ``confirmed`` holds the ``(page, element index)`` whose numbers a second read confirmed."""
-    captions = captions or {}
-    readers = list(readers) if readers is not None else [EVERYONE]
-    confirmed = confirmed or set()
-    skip = furniture(doc)
-    drafts: list[_Draft] = []
-    path: list[str] = ["", "", ""]
-    heads: list[tuple[Ref, str, str] | None] = [None, None, None]   # (ref, read_by, text) per level
-    text_units: list[tuple[str, Ref, ReadBy, Any]] = []     # text, ref, read_by, box
+
+@dataclass
+class _Unit:
+    """One paragraph (or one piece of an over-long one) waiting to be joined into a text chunk."""
+    text: str
+    ref: Ref
+    read_by: ReadBy
+    box: Any
+
+
+def _split_long(units: list[_Unit]) -> list[_Unit]:
+    """The units, an over-long paragraph cut into pieces at sentence ends."""
+    out: list[_Unit] = []
+    for unit in units:
+        if len(unit.text) <= MAX_TEXT_CHARS:
+            out.append(unit)
+        else:
+            out += [_Unit(piece, unit.ref, unit.read_by, unit.box) for piece in _sentences(unit.text)]
+    return out
+
+
+def _groups_of(units: list[_Unit]) -> list[list[_Unit]]:
+    """The units joined into runs whose text stays within MAX_TEXT_CHARS."""
+    groups: list[list[_Unit]] = []
+    current: list[_Unit] = []
+    for unit in units:
+        if current and len("\n\n".join(u.text for u in current)) + 2 + len(unit.text) > MAX_TEXT_CHARS:
+            groups.append(current)
+            current = []
+        current.append(unit)
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _table_draft(table: _Table, doc_title: str) -> _Draft:
+    """The open chunk of ``table`` as a draft: its title and group, then one sentence per row."""
+    assert table.first is not None
+    (page, idx), box = table.first
+    head = " ".join(p for p in (f"Table: {table.title}." if table.title else "",
+                                f"Group: {table.group}." if table.group else "") if p)
+    text = "\n".join(([head] if head else []) + table.lines)
+    return _Draft(base=f"p{page}:tb{idx}", kind="table", section=table.section,
+                  title=_title(doc_title, page, table.section,
+                               f"table {table.title}" if table.title else "table"),
+                  text=text, refs=list(dict.fromkeys(table.refs)),
+                  reads=list(zip(table.refs, table.reads, strict=True))
+                  + [(r, rb) for r, rb, _ in table.heads],
+                  box=box, extra={"rows": len(table.lines), "group": table.group},
+                  claims=list(dict.fromkeys(table.claims + _claims(table.heads))))
+
+
+def _caption_text(cap: Caption) -> str:
+    """A caption as chunk text: what the model saw, then any words it copied off the picture."""
+    visible = f"Text in the picture: {cap.visible_text.strip()}" if cap.visible_text.strip() else ""
+    return " ".join(p for p in (cap.caption.strip(), visible) if p)
+
+
+def _figure_reading(e: Element, captions: dict[str, Caption]) -> tuple[str, str, dict[str, Any]] | None:
+    """A picture's chunk text, who read it and its extra stamps; None when it says nothing."""
+    cap = captions.get(e.image) if e.image else None
+    extra: dict[str, Any] = {"image": e.image, "model": "", "prompt_version": ""}
+    if cap is not None:
+        if cap.kind in SKIP_FIGURES:
+            return None
+        extra.update(model=cap.usage.model, prompt_version=cap.usage.prompt_version)
+        text, read_by = _caption_text(cap), "model"
+    elif e.text.strip():
+        text, read_by = e.text.strip(), e.read_by
+    else:
+        return None
+    return (text, read_by, extra) if text else None
+
+
+@dataclass
+class _Walk:
+    """The chunker's place in the document: the open section, the paragraphs waiting to be
+    joined, the table being written, and the chunks drafted so far."""
+    doc_title: str
+    captions: dict[str, Caption]
+    confirmed: Collection[Ref]
+    drafts: list[_Draft] = field(default_factory=list)
+    path: list[str] = field(default_factory=lambda: ["", "", ""])
+    # (ref, read_by, text) of the heading open at each level
+    heads: list[tuple[Ref, str, str] | None] = field(default_factory=lambda: [None, None, None])
+    units: list[_Unit] = field(default_factory=list)
     table: _Table | None = None
 
-    def section() -> str:
-        return " > ".join(p for p in path if p)
+    def section(self) -> str:
+        """The open headings, outermost first: "Bikes > Mountain"."""
+        return " > ".join(p for p in self.path if p)
 
-    def above() -> list[tuple[Ref, str, str]]:
-        return [h for h in heads if h is not None]
+    def above(self) -> list[tuple[Ref, str, str]]:
+        """The headings open above the current element."""
+        return [h for h in self.heads if h is not None]
 
-    def flush_text() -> None:
-        if not text_units:
+    def add(self, e: Element, ref: Ref) -> None:
+        """Take one element of the page, in document order."""
+        if e.kind == "heading":
+            self.heading(e, ref)
+        elif e.kind == "text":
+            self.flush_table()
+            if e.text.strip():
+                self.units.append(_Unit(e.text.strip(), ref, e.read_by, e.box))
+        elif e.kind == "table":
+            self.table_part(e, ref)
+        elif e.kind == "figure":
+            self.figure(e, ref)
+
+    def heading(self, e: Element, ref: Ref) -> None:
+        """Close what is open and make this heading the section at its level."""
+        self.flush_text()
+        self.flush_table()
+        level = min(max(e.level or 1, 1), 3)
+        self.path[level - 1] = e.text.strip()
+        self.heads[level - 1] = (ref, e.read_by, e.text)
+        for i in range(level, 3):
+            self.path[i] = ""
+            self.heads[i] = None
+
+    def flush_text(self) -> None:
+        """Draft the waiting paragraphs as text chunks, cut at paragraph or sentence ends."""
+        if not self.units:
             return
-        sec = section()
-        units: list[tuple[str, Ref, ReadBy, Any]] = []
-        for text, ref, rb, box in text_units:
-            if len(text) <= MAX_TEXT_CHARS:
-                units.append((text, ref, rb, box))
-            else:
-                units += [(piece, ref, rb, box) for piece in _sentences(text)]
-        groups: list[list[tuple[str, Ref, ReadBy, Any]]] = []
-        cur: list[tuple[str, Ref, ReadBy, Any]] = []
-        for u in units:
-            if cur and len("\n\n".join(x[0] for x in cur)) + 2 + len(u[0]) > MAX_TEXT_CHARS:
-                groups.append(cur)
-                cur = []
-            cur.append(u)
-        if cur:
-            groups.append(cur)
-        for g in groups:
-            (page, idx), box = g[0][1], g[0][3]
-            refs = list(dict.fromkeys(u[1] for u in g))
-            up = above()
-            drafts.append(_Draft(base=f"p{page}:t{idx}", kind="text", section=sec,
-                                 title=_title(title, page, sec), text="\n\n".join(u[0] for u in g),
-                                 refs=refs,
-                                 reads=[(u[1], u[2]) for u in g] + [(r, rb) for r, rb, _ in up],
-                                 box=box, claims=_claims([(u[1], u[2], u[0]) for u in g] + up)))
-        text_units.clear()
+        sec = self.section()
+        for group in _groups_of(_split_long(self.units)):
+            self.drafts.append(self._text_draft(group, sec))
+        self.units.clear()
 
-    def flush_table() -> None:
+    def _text_draft(self, group: list[_Unit], sec: str) -> _Draft:
+        """One run of paragraphs as a text chunk, with the headings above it."""
+        (page, idx), box = group[0].ref, group[0].box
+        up = self.above()
+        return _Draft(base=f"p{page}:t{idx}", kind="text", section=sec,
+                      title=_title(self.doc_title, page, sec), text="\n\n".join(u.text for u in group),
+                      refs=list(dict.fromkeys(u.ref for u in group)),
+                      reads=[(u.ref, u.read_by) for u in group] + [(r, rb) for r, rb, _ in up],
+                      box=box, claims=_claims([(u.ref, u.read_by, u.text) for u in group] + up))
+
+    def flush_table(self) -> None:
+        """Draft the open chunk of the table being written, if it has rows."""
+        table = self.table
         if table is None:
             return
-        if not table.lines or table.first is None:
-            table.lines, table.refs, table.reads, table.claims, table.first = [], [], [], [], None
-            return
-        (page, idx), box = table.first
-        head = " ".join(p for p in (f"Table: {table.title}." if table.title else "",
-                                    f"Group: {table.group}." if table.group else "") if p)
-        text = "\n".join(([head] if head else []) + table.lines)
-        drafts.append(_Draft(base=f"p{page}:tb{idx}", kind="table", section=table.section,
-                             title=_title(title, page, table.section,
-                                          f"table {table.title}" if table.title else "table"),
-                             text=text, refs=list(dict.fromkeys(table.refs)),
-                             reads=list(zip(table.refs, table.reads, strict=True))
-                             + [(r, rb) for r, rb, _ in table.heads],
-                             box=box, extra={"rows": len(table.lines), "group": table.group},
-                             claims=list(dict.fromkeys(table.claims + _claims(table.heads)))))
+        if table.lines and table.first is not None:
+            self.drafts.append(_table_draft(table, self.doc_title))
         table.lines, table.refs, table.reads, table.claims, table.first = [], [], [], [], None
 
-    def add_rows(e: Element, ref: Ref) -> None:
+    def table_part(self, e: Element, ref: Ref) -> None:
+        """Start a table, or continue the open one, and write its rows."""
+        self.flush_text()
+        header = [str(h).strip() for h in e.header]
+        ok = e.read_by == "code" or ref in self.confirmed
+        table = self.table
+        if e.continued and table is not None:
+            self._continue_table(table, e, header, ok)
+        else:
+            self.flush_table()
+            table = _Table(title=e.text.strip().rstrip("."), header=header,
+                           section=self.section(), heads=self.above())
+            self.table = table
+        self.add_rows(e, ref)
+        table.ok = ok if table.lines else None
+
+    def _continue_table(self, table: _Table, e: Element, header: list[str], ok: bool) -> None:
+        """Carry the open table over a page break, starting a new chunk where the verdict or
+        the header changes."""
+        # The describe layer splits a table whose rows were not all confirmed into two parts,
+        # the second "continued". Rows with another verdict start a new chunk, so one bad digit
+        # quarantines its own rows, not the whole table.
+        if table.lines and table.ok is not None and table.ok != ok:
+            self.flush_table()
+        if e.text.strip():
+            table.title = table.title or e.text.strip().rstrip(".")
+        if header and header != table.header:
+            self.flush_table()
+            table.header = header
+
+    def add_rows(self, e: Element, ref: Ref) -> None:
+        """Write each row of ``e`` as a sentence; a group row starts a new labelled chunk."""
+        table = self.table
         assert table is not None
         for row in e.rows:
             if not any(str(c).strip() for c in row):
                 continue
             if _is_group(row):
-                flush_table()
+                self.flush_table()
                 table.group = next(str(c).strip() for c in row if str(c).strip())
                 continue
             limit = MAX_TABLE_ROWS if table.group else TABLE_ROWS
             if len(table.lines) >= limit:
-                flush_table()
+                self.flush_table()
             if table.first is None:
                 table.first = (ref, e.box)
             line = _row_sentence(table.header, row)
@@ -238,81 +353,42 @@ def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: 
             # The title and the group travel with every row, so their digits are the row's too.
             table.claims += _claims([(ref, e.read_by, f"{line} {table.title} {table.group or ''}")])
 
+    def figure(self, e: Element, ref: Ref) -> None:
+        """Draft a picture's chunk from its caption (or the parser's own text)."""
+        self.flush_text()
+        self.flush_table()
+        reading = _figure_reading(e, self.captions)
+        if reading is None:
+            return
+        text, read_by, extra = reading
+        page, idx = ref
+        sec = self.section()
+        up = self.above()
+        self.drafts.append(_Draft(base=f"p{page}:fig{idx}", kind="figure", section=sec,
+                                  title=_title(self.doc_title, page, sec, "picture"), text=text,
+                                  refs=[ref], reads=[(ref, read_by)] + [(r, rb) for r, rb, _ in up],
+                                  box=e.box, extra=extra, read_by=read_by,
+                                  claims=_claims([(ref, read_by, text)] + up)))
+
+
+def chunk(doc: ParsedDoc, captions: dict[str, Caption] | None = None, *, title: str,
+          stamps: Stamps | None = None) -> list[Chunk]:
+    """Every chunk of ``doc``, in document order, stamped (see the module docstring)."""
+    stamps = stamps or Stamps()
+    walk = _Walk(doc_title=title, captions=captions or {}, confirmed=stamps.confirmed)
+    skip = furniture(doc)
     for page in doc.pages:
         for idx, e in enumerate(page.elements):
-            ref = (page.number, idx)
             if e.kind in ("heading", "text") and _norm_furniture(e.text) in skip:
                 continue
-            if e.kind == "heading":
-                flush_text()
-                flush_table()
-                level = min(max(e.level or 1, 1), 3)
-                path[level - 1] = e.text.strip()
-                heads[level - 1] = (ref, e.read_by, e.text)
-                for i in range(level, 3):
-                    path[i] = ""
-                    heads[i] = None
-            elif e.kind == "text":
-                flush_table()
-                if e.text.strip():
-                    text_units.append((e.text.strip(), ref, e.read_by, e.box))
-            elif e.kind == "table":
-                flush_text()
-                header = [str(h).strip() for h in e.header]
-                ok = e.read_by == "code" or ref in confirmed
-                if e.continued and table is not None:
-                    # The describe layer splits a table whose rows were not all confirmed into
-                    # two parts, the second "continued". Rows with another verdict start a new
-                    # chunk, so one bad digit quarantines its own rows, not the whole table.
-                    if table.lines and table.ok is not None and table.ok != ok:
-                        flush_table()
-                    if e.text.strip():
-                        table.title = table.title or e.text.strip().rstrip(".")
-                    if header and header != table.header:
-                        flush_table()
-                        table.header = header
-                else:
-                    flush_table()
-                    table = _Table(title=e.text.strip().rstrip("."), header=header, section=section(),
-                                   heads=above())
-                add_rows(e, ref)
-                table.ok = ok if table.lines else None
-            elif e.kind == "figure":
-                flush_text()
-                flush_table()
-                cap = captions.get(e.image) if e.image else None
-                extra: dict[str, Any] = {"image": e.image, "model": "", "prompt_version": ""}
-                read_by: str | None
-                if cap is not None:
-                    if cap.kind in SKIP_FIGURES:
-                        continue
-                    text = " ".join(p for p in (
-                        cap.caption.strip(),
-                        f"Text in the picture: {cap.visible_text.strip()}" if cap.visible_text.strip()
-                        else "") if p)
-                    extra.update(model=cap.usage.model, prompt_version=cap.usage.prompt_version)
-                    read_by = "model"
-                elif e.text.strip():
-                    text, read_by = e.text.strip(), e.read_by
-                else:
-                    continue
-                if not text:
-                    continue
-                sec = section()
-                up = above()
-                drafts.append(_Draft(base=f"p{page.number}:fig{idx}", kind="figure", section=sec,
-                                     title=_title(title, page.number, sec, "picture"), text=text,
-                                     refs=[ref], reads=[(ref, read_by)] + [(r, rb) for r, rb, _ in up],
-                                     box=e.box, extra=extra, read_by=read_by,
-                                     claims=_claims([(ref, read_by, text)] + up)))
-    flush_text()
-    flush_table()
-    return _finish(doc, drafts, readers=readers, mentions=mentions, confirmed=confirmed)
+            walk.add(e, (page.number, idx))
+    walk.flush_text()
+    walk.flush_table()
+    return _finish(doc, walk.drafts, stamps)
 
 
-def _finish(doc: ParsedDoc, drafts: list[_Draft], *, readers: list[str],
-            mentions: Callable[[str], dict[str, list[str]]] | None,
-            confirmed: set[tuple[int, int]]) -> list[Chunk]:
+def _finish(doc: ParsedDoc, drafts: list[_Draft], stamps: Stamps) -> list[Chunk]:
+    """The drafts as chunks: final ids (a part number when one element made several) and stamps."""
     count: dict[str, int] = {}
     for d in drafts:
         count[d.base] = count.get(d.base, 0) + 1
@@ -327,7 +403,7 @@ def _finish(doc: ParsedDoc, drafts: list[_Draft], *, readers: list[str],
         if cid in ids:
             raise ValueError(f"duplicate chunk id {cid!r}")
         ids.add(cid)
-        found = mentions(f"{d.title} {d.text}") if mentions else {}
+        found = stamps.mentions(f"{d.title} {d.text}") if stamps.mentions else {}
         named = {col: sorted(set(map(str, vals))) for col, vals in sorted(found.items()) if vals}
         entities = {col: vals[0] for col, vals in named.items() if len(vals) == 1}
         read_by = d.read_by or _weakest(r for _, r in d.reads)
@@ -335,10 +411,10 @@ def _finish(doc: ParsedDoc, drafts: list[_Draft], *, readers: list[str],
         meta: dict[str, Any] = {
             "doc": doc.doc_id, "doc_sha": doc.sha256, "page": pages[0], "pages": pages,
             "kind": d.kind, "section": d.section, "box": list(d.box) if d.box else None,
-            "readers": list(readers), "parser": doc.parser, "read_by": read_by,
+            "readers": list(stamps.readers), "parser": doc.parser, "read_by": read_by,
             # Only a number that pixels gave needs a second source; letters from the file are
             # facts, and words without a digit claim no number.
-            "confirmed": all(ref in confirmed for ref in d.claims),
+            "confirmed": all(ref in stamps.confirmed for ref in d.claims),
             "mentions": named, **d.extra}
         out.append(Chunk(id=cid, source=SOURCE, title=d.title, text=d.text, entities=entities,
                          meta=meta))

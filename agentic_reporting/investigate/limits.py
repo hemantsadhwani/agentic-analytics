@@ -38,6 +38,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting import progress
@@ -66,6 +67,17 @@ class CapReached(Exception):  # noqa: N818  (the name says what happened, like P
     def __init__(self, kind: str, detail: str) -> None:
         super().__init__(detail)
         self.kind = kind            # calls | usd | deadline
+
+
+@dataclass(frozen=True)
+class CallUsage:
+    """What one charged model call used: calls made (a retry inside the provider counts),
+    tokens in and out, dollars, and milliseconds."""
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    ms: int = 0
 
 
 class Meter:
@@ -101,16 +113,18 @@ class Meter:
         if self.remaining() <= 0:
             raise CapReached("deadline", f"the {self.caps.hard_stop_seconds:.0f} s limit passed")
 
-    def charge(self, who: str, model: str, calls: int, tin: int, tout: int, usd: float,
-               ms: int = 0) -> None:
+    def charge(self, who: str, model: str, usage: CallUsage) -> None:
+        """Count one call's usage, and log it under ``who`` and ``model``."""
+        usd = float(usage.cost_usd or 0.0)
         with self._lock:
-            self.calls += calls
-            self.input_tokens += tin
-            self.output_tokens += tout
-            self.cost_usd += float(usd or 0.0)
-            self.log.append({"who": who, "model": model, "calls": calls, "input_tokens": tin,
-                             "output_tokens": tout, "cost_usd": round(float(usd or 0.0), 8),
-                             "ms": ms})
+            self.calls += usage.calls
+            self.input_tokens += usage.input_tokens
+            self.output_tokens += usage.output_tokens
+            self.cost_usd += usd
+            self.log.append({"who": who, "model": model, "calls": usage.calls,
+                             "input_tokens": usage.input_tokens,
+                             "output_tokens": usage.output_tokens, "cost_usd": round(usd, 8),
+                             "ms": usage.ms})
 
     def add_cost(self, who: str, usd: float) -> None:
         """A cost with no model call (a query embedding)."""
@@ -143,16 +157,16 @@ class Metered:
         self.meter.check()
         t0 = time.perf_counter()
         resp = self.inner.complete(**kw)
-        self.meter.charge(self._who(), f"{self.name}/{self.model}",
-                          int(getattr(resp, "api_calls", 1) or 1), resp.input_tokens,
+        usage = CallUsage(int(getattr(resp, "api_calls", 1) or 1), resp.input_tokens,
                           resp.output_tokens, resp.cost_usd, int((time.perf_counter() - t0) * 1000))
+        self.meter.charge(self._who(), f"{self.name}/{self.model}", usage)
         return resp
 
     def _pick_tool(self, **kw: Any) -> Any:
         self.meter.check()
         got = self.inner.pick_tool(**kw)
-        self.meter.charge(self._who(), f"{self.name}/{self.model}", 1, got.input_tokens,
-                          got.output_tokens, got.cost_usd)
+        self.meter.charge(self._who(), f"{self.name}/{self.model}",
+                          CallUsage(1, got.input_tokens, got.output_tokens, got.cost_usd))
         return got
 
 

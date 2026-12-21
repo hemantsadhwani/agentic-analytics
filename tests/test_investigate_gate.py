@@ -19,7 +19,7 @@ def decide(q: str, metric: str | None = None) -> gate.Gate:
     rest = _without_spans(q, [(x.start, x.end) for x in m])
     lr = link(q, g, metric=metric, filter_columns=[x.column for x in m],
               explained_words=idx.explained(m) | _time_words(rest))
-    return gate.decide(q, AW, g, idx, lr, metric=metric)
+    return gate.decide(q, AW, gate.Reading(g, idx, lr), metric=metric)
 
 
 @pytest.mark.parametrize(("q", "metric", "a", "b"), [

@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from agentic_reporting.investigate import completeness, cuts, dims
-from agentic_reporting.investigate.plan import Period, ScopeFilter, Within
+from agentic_reporting.investigate.plan import Period, Periods, ScopeFilter, Within
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
@@ -59,7 +59,7 @@ def pct(x: float | None) -> float | None:
 
 def test_story_total_sales_december_2013_by_channel() -> None:
     s = dims.scope(AW, "total_sales")
-    cut = cuts.run_cut(s, "channel", NOV, DEC, AW)
+    cut = cuts.run_cut(s, "channel", Periods(a=NOV, b=DEC), AW)
     assert cut.status == "ok"
     assert (cut.total_a, cut.total_b) == (5197154.91, 1874360.29)
     assert cut.change == pytest.approx(-3322794.62, abs=0.005)
@@ -73,7 +73,7 @@ def test_story_total_sales_december_2013_by_channel() -> None:
 
 def test_story_units_may_to_june_2013_by_channel() -> None:
     s = dims.scope(AW, "total_units")
-    cut = cuts.run_cut(s, "channel", MAY, JUN, AW)
+    cut = cuts.run_cut(s, "channel", Periods(a=MAY, b=JUN), AW)
     assert (cut.status, cut.total_a, cut.total_b, cut.change) == ("ok", 14973, 9662, -5311)
     m = by_label(cut)
     assert (cut.members[0].label, m["Reseller"].change, pct(m["Reseller"].share)) == (
@@ -83,7 +83,7 @@ def test_story_units_may_to_june_2013_by_channel() -> None:
 
 def test_story_reseller_sales_q4_2012_to_q1_2013_by_subcategory() -> None:
     s = dims.scope(AW, "reseller_sales")
-    cut = cuts.run_cut(s, "product_subcategory", Q4_2012, Q1_2013, AW)
+    cut = cuts.run_cut(s, "product_subcategory", Periods(a=Q4_2012, b=Q1_2013), AW)
     assert (cut.status, cut.total_a, cut.total_b) == ("ok", 7534275.93, 10542661.42)
     top = cut.members[0]
     assert top.label == "Touring Bikes"
@@ -94,7 +94,7 @@ def test_story_reseller_sales_q4_2012_to_q1_2013_by_subcategory() -> None:
 
 def test_each_period_is_queried_with_its_own_date_range() -> None:
     s = dims.scope(AW, "total_sales")
-    cut = cuts.run_cut(s, "product_category", NOV, DEC, AW)
+    cut = cuts.run_cut(s, "product_category", Periods(a=NOV, b=DEC), AW)
     assert "BETWEEN '2013-11-01' AND '2013-11-30'" in cut.sql_a
     assert "BETWEEN '2013-12-01' AND '2013-12-31'" in cut.sql_b
     nov = sql("SELECT ROUND(SUM(SalesAmount), 2) FROM FactSales "
@@ -111,7 +111,7 @@ def test_every_catalogue_cut_groups_no_silent_ungrouped_total() -> None:
     names = dims.allowed(s, AW)
     assert names == [d.name for d in dims.catalogue()]
     for name in names:
-        cut = cuts.run_cut(s, name, OCT, NOV, AW, top=100)
+        cut = cuts.run_cut(s, name, Periods(a=OCT, b=NOV), AW, cuts.CutOptions(top=100))
         column = dims.by_name(name).column.split(".", 1)[1]
         assert cut.status == "ok", (name, cut.note)
         assert column in cut.sql_a and "GROUP BY 1" in cut.sql_a, name
@@ -134,18 +134,18 @@ def test_allowed_drops_fixed_and_unreachable_cuts() -> None:
     one = dims.scope(AW, "total_sales", [ScopeFilter(column="FactSales.Channel",
                                                      label="channel", values=["Internet"])])
     assert "channel" not in dims.allowed(one, AW)
-    refused = cuts.run_cut(internet, "channel", NOV, DEC, AW)
+    refused = cuts.run_cut(internet, "channel", Periods(a=NOV, b=DEC), AW)
     assert refused.status == "refused" and not refused.members
-    assert cuts.run_cut(internet, "no_such_cut", NOV, DEC, AW).status == "refused"
+    assert cuts.run_cut(internet, "no_such_cut", Periods(a=NOV, b=DEC), AW).status == "refused"
 
 
 # --- the join in code -----------------------------------------------------------------------
 
 def test_a_member_in_one_period_only_is_kept() -> None:
     s = dims.scope(AW, "total_sales")
-    reseller = by_label(cuts.run_cut(s, "channel", NOV, DEC, AW))["Reseller"]
+    reseller = by_label(cuts.run_cut(s, "channel", Periods(a=NOV, b=DEC), AW))["Reseller"]
     assert reseller.b == 0 and reseller.a == 3416234.85
-    components = by_label(cuts.run_cut(s, "product_category", NOV, DEC, AW))["Components"]
+    components = by_label(cuts.run_cut(s, "product_category", Periods(a=NOV, b=DEC), AW))["Components"]
     assert components.a == 577852.35 and components.b == 0
     assert components.change == pytest.approx(-577852.35, abs=0.005)
 
@@ -155,19 +155,19 @@ def test_sum_check_catches_a_member_that_went_missing(monkeypatch) -> None:
 
     def drop_one(*args):
         out = real(*args)
-        column, period = args[1], args[3]
+        column, period = args[1], args[2]
         if column and period.start == DEC.start:
             return out[0], out[1][1:], out[2]          # a doctored grouped result
         return out
     monkeypatch.setattr(cuts, "query", drop_one)
-    cut = cuts.run_cut(dims.scope(AW, "total_sales"), "product_category", NOV, DEC, AW)
+    cut = cuts.run_cut(dims.scope(AW, "total_sales"), "product_category", Periods(a=NOV, b=DEC), AW)
     assert cut.status == "inconsistent" and cut.members == [] and cut.others is None
     assert "do not add up" in cut.note
 
 
 def test_others_fold_keeps_the_sum() -> None:
     s = dims.scope(AW, "total_sales")
-    cut = cuts.run_cut(s, "product_model", NOV, DEC, AW, top=3)
+    cut = cuts.run_cut(s, "product_model", Periods(a=NOV, b=DEC), AW, cuts.CutOptions(top=3))
     assert cut.status == "ok" and len(cut.members) == 3 and cut.others is not None
     parts = [*cut.members, cut.others]
     assert sum(m.change for m in parts) == pytest.approx(cut.change, abs=0.01)
@@ -177,7 +177,7 @@ def test_others_fold_keeps_the_sum() -> None:
 
 
 def test_total_only_cut() -> None:
-    cut = cuts.run_cut(dims.scope(AW, "total_sales"), None, NOV, DEC, AW)
+    cut = cuts.run_cut(dims.scope(AW, "total_sales"), None, Periods(a=NOV, b=DEC), AW)
     assert cut.status == "ok" and cut.members == [] and cut.dimension is None
     assert (cut.total_a, cut.total_b) == (5197154.91, 1874360.29)
     assert "GROUP BY" not in cut.sql_a
@@ -185,8 +185,8 @@ def test_total_only_cut() -> None:
 
 def test_drill_down_within_one_member() -> None:
     s = dims.scope(AW, "total_sales")
-    cut = cuts.run_cut(s, "product_category", NOV, DEC, AW,
-                       within=Within(dimension="channel", member="Reseller"))
+    cut = cuts.run_cut(s, "product_category", Periods(a=NOV, b=DEC), AW,
+                       cuts.CutOptions(within=Within(dimension="channel", member="Reseller")))
     assert cut.status == "ok" and cut.within.member == "Reseller"
     assert (cut.total_a, cut.total_b) == (3416234.85, 0)
     assert "FactSales.Channel = 'Reseller'" in cut.sql_a
@@ -197,7 +197,7 @@ def test_drill_down_within_one_member() -> None:
 def test_empty_cut() -> None:
     p = Period(label="2015-01", start="2015-01-01", end="2015-01-31", grain="month")
     q = Period(label="2015-02", start="2015-02-01", end="2015-02-28", grain="month")
-    cut = cuts.run_cut(dims.scope(AW, "total_sales"), "channel", p, q, AW)
+    cut = cuts.run_cut(dims.scope(AW, "total_sales"), "channel", Periods(a=p, b=q), AW)
     assert cut.status == "empty" and cut.members == []
 
 
@@ -212,7 +212,7 @@ def test_scope_aggregation_comes_from_the_governed_definition() -> None:
 
 
 def test_a_ratio_has_no_shares_and_no_sum_check() -> None:
-    cut = cuts.run_cut(dims.scope(AW, "gross_margin_pct"), "product_category", NOV, DEC, AW)
+    cut = cuts.run_cut(dims.scope(AW, "gross_margin_pct"), "product_category", Periods(a=NOV, b=DEC), AW)
     assert cut.status == "ok" and cut.others is None and cut.change_pct is None
     assert cut.members and all(m.share is None for m in cut.members)
     assert "percent" in cut.note and "shares" in cut.note
@@ -222,10 +222,10 @@ def test_a_ratio_has_no_shares_and_no_sum_check() -> None:
 
 def test_distinct_orders_add_up_by_channel_not_by_category() -> None:
     s = dims.scope(AW, "total_orders")
-    ok = cuts.run_cut(s, "channel", NOV, DEC, AW)
+    ok = cuts.run_cut(s, "channel", Periods(a=NOV, b=DEC), AW)
     assert ok.status == "ok"
     assert sum(m.change for m in ok.members) == ok.change
-    bad = cuts.run_cut(s, "product_category", NOV, DEC, AW)
+    bad = cuts.run_cut(s, "product_category", Periods(a=NOV, b=DEC), AW)
     assert bad.status == "inconsistent" and bad.members == []
     assert "more than one product category" in bad.note
 
@@ -240,11 +240,11 @@ def test_completeness_november_to_december_2013() -> None:
     assert c.complete_filter is not None
     assert (c.complete_filter.column, c.complete_filter.values) == ("FactSales.Channel",
                                                                     ["Internet"])
-    lfl = cuts.like_for_like(s, None, NOV, DEC, AW, c)
+    lfl = cuts.like_for_like(s, None, Periods(a=NOV, b=DEC), AW, c)
     assert lfl.status == "ok"
     assert lfl.change == pytest.approx(93440.23, abs=0.005) and round(lfl.change_pct, 1) == 5.2
     assert "FactSales.Channel = 'Internet'" in lfl.sql_b
-    by_cat = cuts.like_for_like(s, "product_category", NOV, DEC, AW, c)
+    by_cat = cuts.like_for_like(s, "product_category", Periods(a=NOV, b=DEC), AW, c)
     assert by_cat.status == "ok" and "Components" not in by_label(by_cat)
 
 
@@ -258,4 +258,4 @@ def test_one_channel_metric_past_its_end_has_no_like_for_like() -> None:
     c = completeness.check(s, NOV, DEC, AW)
     assert c.incomplete and c.complete_filter is None
     assert any("runs past" in n for n in c.notes)
-    assert cuts.like_for_like(s, None, NOV, DEC, AW, c).status == "refused"
+    assert cuts.like_for_like(s, None, Periods(a=NOV, b=DEC), AW, c).status == "refused"

@@ -973,7 +973,7 @@ def main(argv: list[str] | None = None) -> int:
 def single_agent_prompt(env: Env, case: dict[str, Any]) -> dict[str, Any] | None:
     """What arm B is given, for one case (its system prompt and tool list), for the record."""
     from agentic_reporting.chat import _time_words, _without_spans, knowledge
-    from agentic_reporting.investigate.gate import decide
+    from agentic_reporting.investigate.gate import Reading, decide
     from agentic_reporting.investigate.investigator import Investigator, prepare
     from agentic_reporting.schema_graph import link
     from eval.investigate_single_agent import system_prompt, tool_specs
@@ -984,7 +984,7 @@ def single_agent_prompt(env: Env, case: dict[str, Any]) -> dict[str, Any] | None
         rest = _without_spans(q, [(x.start, x.end) for x in m])
         lr = link(q, g, filter_columns=[x.column for x in m],
                   explained_words=idx.explained(m) | _time_words(rest))
-        gate = decide(q, env.db, g, idx, lr)
+        gate = decide(q, env.db, Reading(g, idx, lr))
         run, _, _ = prepare(Investigator(env.db, env.planner, docs=env.docs,
                                          forecasts=env.forecasts), gate, q)
         return {"case": case["id"], "system": system_prompt(run), "tools": tool_specs(run)}

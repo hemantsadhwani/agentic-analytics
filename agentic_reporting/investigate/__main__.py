@@ -62,6 +62,7 @@ def build(args: argparse.Namespace) -> tuple[Any, Any, Any]:
 
 
 def show(a: Any) -> str:
+    """Everything one answer says and did, as plain lines for a terminal."""
     inv = a.investigation or {}
     out = [f"[{a.status}] route={a.route} answer_mode={a.answer_mode}", "", a.text, ""]
     for o in a.options:
@@ -70,27 +71,10 @@ def show(a: Any) -> str:
         return "\n".join(out)
     out.append(f"investigation {inv['id']}: {inv['status']} · plan {inv['plan_source']} · "
                f"{inv['model_calls']} model calls · ${inv['cost_usd']:.5f} · {inv['ms']} ms")
-    for u in inv["understood"]:
-        out.append(f"   understood: {u}")
-    for n in inv["data_notes"]:
-        out.append(f"   data note: {n}")
-    out.append("tasks:")
-    for t in inv["tasks"]:
-        out.append(f"   {t['id']} r{t['round']} {t['label']:<15} {t['status']:<8} "
-                   f"{t['ms'] if t['ms'] is not None else '-':>6} ms  {t['ask']}")
-        for s in t["steps"]:
-            out.append(f"        step: {s}")
-        if t["note"]:
-            out.append(f"        note: {t['note']}")
-    out.append("findings:")
-    for f in inv["findings"]:
-        out.append(f"   [{f['task_id']}] {f['title']} ({f['status']}, checked={f['checked']})")
-        for line in f["lines"]:
-            out.append(f"        {line}")
-        for s in f["sources"]:
-            out.append(f"        source: [{s['id']}] {s['title']}")
-        if f["note"]:
-            out.append(f"        note: {f['note'][:240]}")
+    out += [f"   understood: {u}" for u in inv["understood"]]
+    out += [f"   data note: {n}" for n in inv["data_notes"]]
+    out += _task_lines(inv["tasks"])
+    out += _finding_lines(inv["findings"])
     if inv["unfinished"]:
         out.append("unfinished: " + "; ".join(inv["unfinished"]))
     chk = a.check or {}
@@ -99,6 +83,30 @@ def show(a: Any) -> str:
     out.append(f"tokens {a.input_tokens} in / {a.output_tokens} out · ${a.cost_usd:.5f} · "
                f"{a.latency_ms} ms · model {a.model}")
     return "\n".join(out)
+
+
+def _task_lines(tasks: list[dict[str, Any]]) -> list[str]:
+    """Each task of the run: round, agent, status, time and ask; then its steps and note."""
+    out = ["tasks:"]
+    for t in tasks:
+        out.append(f"   {t['id']} r{t['round']} {t['label']:<15} {t['status']:<8} "
+                   f"{t['ms'] if t['ms'] is not None else '-':>6} ms  {t['ask']}")
+        out += [f"        step: {s}" for s in t["steps"]]
+        if t["note"]:
+            out.append(f"        note: {t['note']}")
+    return out
+
+
+def _finding_lines(findings: list[dict[str, Any]]) -> list[str]:
+    """Each finding: its title and status, its lines, its sources and its note."""
+    out = ["findings:"]
+    for f in findings:
+        out.append(f"   [{f['task_id']}] {f['title']} ({f['status']}, checked={f['checked']})")
+        out += [f"        {line}" for line in f["lines"]]
+        out += [f"        source: [{s['id']}] {s['title']}" for s in f["sources"]]
+        if f["note"]:
+            out.append(f"        note: {f['note'][:240]}")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

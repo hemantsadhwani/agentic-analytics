@@ -1,6 +1,6 @@
 """Is this question an investigation, and what exactly is investigated? Code only, no model.
 
-    g = decide(question, db, graph, idx, lr, metric=None)
+    g = decide(question, db, Reading(graph, idx, lr), metric=None)
     g.kind      # "no" (today's route) | "ask" (a clarify or refused answer) | "investigate"
 
 **Yes** needs a why-phrase ("why", "what caused", "what drove", "what explains", "reason for",
@@ -131,10 +131,20 @@ def _ask(status: str, question: str, text: str, options: list[dict[str, str]],
                 reason=reason)
 
 
-def decide(question: str, db: str | Path, g: Any, idx: Any, lr: Any, *,
+@dataclass(frozen=True)
+class Reading:
+    """How the chat read the question before the gate: the schema graph, the value index and
+    ``link``'s reading (``chat._ask`` made all three)."""
+    graph: Any
+    values: Any
+    linked: Any
+
+
+def decide(question: str, db: str | Path, reading: Reading, *,
            metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS) -> Gate:
-    """The gate. ``lr`` is ``link``'s reading of the question (``chat._ask`` made it);
-    ``metric`` is the user's answer to a clarifying question, if any."""
+    """The gate. ``reading`` is the chat's reading of the question; ``metric`` is the user's
+    answer to a clarifying question, if any."""
+    g, idx, lr = reading.graph, reading.values, reading.linked
     from agentic_reporting.chat import _time_words, _without_spans
     from agentic_reporting.forecast_chat import is_forecast_question
     from agentic_reporting.investigate import dims, periods

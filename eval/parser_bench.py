@@ -145,8 +145,9 @@ def _raw(service: str, doc: str) -> dict[str, Any]:
 def make_parser(name: str) -> Any:
     from agentic_reporting.ingest.parsers import Source, get_parser
     if name == "bda":
-        return get_parser("bda", project_arn=BDA_PROJECT, profile_arn=BDA_PROFILE,
-                          output=Source("aref-bench-ingest", "bda-out"))
+        from agentic_reporting.ingest.parsers.bda import BdaProject
+        return get_parser("bda", project=BdaProject(BDA_PROJECT, BDA_PROFILE,
+                                                    Source("aref-bench-ingest", "bda-out")))
     return get_parser(name)
 
 
@@ -177,7 +178,8 @@ def pipeline(result: Any, pdf: bytes, doc: str) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as tmp:
         described = describe.describe(result, pdf, describe.FakeVision(), LocalBlobs(tmp))
     title = _title(type(result)(doc=described.doc), doc)
-    made = chunker.chunk(described.doc, described.captions, title=title, confirmed=described.confirmed)
+    made = chunker.chunk(described.doc, described.captions, title=title,
+                         stamps=chunker.Stamps(confirmed=described.confirmed))
     kept, held = checks.check(made)
     return {"described": described, "chunks": made, "kept": kept, "held": held}
 

@@ -25,6 +25,7 @@ Two jobs:
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting import progress
@@ -239,10 +240,21 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
     the rest) must describe a part that moved
     against the whole change: the nearest part named before the phrase in its sentence ("offset
     by X": the part after it)."""
+    every = set(ln.names) | set(ln.members) | {n for o in ln.owners.values() for n in o} | {
+        n for o in ln.date_owners.values() for n in o}
+    problems = _figure_problems(text, ln, years, names, every)
+    problems += _date_problems(text, ln, every)
+    problems += _basis_problems(text, ln, years, names)
+    problems += _direction_problems(text, ln)
+    return problems
+
+
+def _figure_problems(text: str, ln: Any, years: list[int], names: list[str],
+                     every: set[str]) -> list[str]:
+    """(a) for numbers: a figure owned by named parts only, in a sentence that names none of
+    them (``every``: all the names a sentence may hold)."""
     from agentic_reporting.check import matches, scan
     facts, owners = ln.facts, ln.owners
-    every = set(ln.names) | set(ln.members) | {n for o in owners.values() for n in o} | {
-        n for o in ln.date_owners.values() for n in o}
     problems: list[str] = []
     for h in scan(text, facts, years, names=names):
         if h.fact_key is None:
@@ -257,6 +269,13 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
             problems.append(f"{h.token} is the figure of {_said(own)}, not of "
                             f"{_said(here) if here else 'the sentence it is in'}: write it next "
                             f"to {_said(own)}, in the same sentence")
+    return problems
+
+
+def _date_problems(text: str, ln: Any, every: set[str]) -> list[str]:
+    """(a) for dates: a promotion's date in a sentence that does not name the promotion (a
+    date some line states without its owner is not bound to it)."""
+    problems: list[str] = []
     for m in ISO_DATE_RE.finditer(text):
         own = ln.date_owners.get(m.group(0))
         if not own or any(m.group(0) in line and not any(o in line for o in own)
@@ -267,17 +286,15 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
         if not own & here:
             problems.append(f"{m.group(0)} is a date of {_said(own)}: name it in the same "
                             "sentence")
-    problems += _basis_problems(text, ln, years, names)
+    return problems
+
+
+def _direction_problems(text: str, ln: Any) -> list[str]:
+    """(b) "moved the other way" said of a part that did not (``ln.against``)."""
     others = sorted(ln.against)
+    problems: list[str] = []
     for m in DIRECTION_PHRASE_RE.finditer(text):
-        s, e = _bounds(text, m.start())
-        parts = _spans(text[s:e], set(ln.members))
-        if m.group("by"):
-            after = [x for x in parts if x[0] >= m.end() - s]
-            who = after[0][2] if after else None
-        else:
-            before = [x for x in parts if x[1] <= m.start() - s]
-            who = before[-1][2] if before else None
+        who = _direction_subject(text, m, set(ln.members))
         if who is not None and who in ln.against:
             continue
         phrase = " ".join(m.group(0).split())
@@ -289,6 +306,18 @@ def attribution_problems(text: str, ln: Any, years: list[int], names: list[str]
             problems.append(f"'{phrase}' is said of {who or 'no named part'}, but no part "
                             "moved the other way: do not say it")
     return problems
+
+
+def _direction_subject(text: str, m: re.Match[str], members: set[str]) -> str | None:
+    """The part a direction phrase is said of: the nearest part named before it in its
+    sentence ("offset by X": the first part after it)."""
+    s, e = _bounds(text, m.start())
+    parts = _spans(text[s:e], members)
+    if m.group("by"):
+        after = [x for x in parts if x[0] >= m.end() - s]
+        return after[0][2] if after else None
+    before = [x for x in parts if x[1] <= m.start() - s]
+    return before[-1][2] if before else None
 
 
 RATIO_SUM_RE = re.compile(r"(?i)\b(?:account(?:s|ed|ing)?\s+for|share\s+of|"
@@ -365,12 +394,21 @@ def band_level_problems(text: str, facts: dict[str, float]) -> tuple[str, list[s
     return "".join(out), problems
 
 
-def check_text(text: str, facts: dict[str, float], years: list[int], names: list[str],
-               run: Run, *, max_sentences: int | None = None, lines: Any = None
-               ) -> tuple[CheckResult, list[str]]:
+@dataclass(frozen=True)
+class KnownFacts:
+    """What the number check knows: the lines' facts, the years in play and the names a number
+    may stand next to."""
+    facts: dict[str, float]
+    years: list[int]
+    names: list[str]
+
+
+def check_text(text: str, known: KnownFacts, run: Run, *, max_sentences: int | None = None,
+               lines: Any = None) -> tuple[CheckResult, list[str]]:
     """The number check (facts of the lines) plus the cause words and the length; with
     ``lines`` (the writer's ``Lines``), the attribution check too. A band level the lines
     state is checked by ``band_level_problems`` and masked from the number check."""
+    facts, years, names = known.facts, known.years, known.names
     masked, band = band_level_problems(text, facts)
     chk = check_section(masked, facts, years, None, RowText(names=names))
     problems = [f"number not in the lines: {t}" for t in chk.unsupported] + band

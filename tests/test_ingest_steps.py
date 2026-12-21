@@ -733,12 +733,13 @@ def look(tmp_path, claim: str, other: str | None, *, visible: str = "", second: 
         caps[bigger(png)] = other
     vision = describe.FakeVision(captions=caps)
     out = describe.describe(one_doc([fig(h)], images={h: png}), b"", vision,
-                            LocalStore(tmp_path / "cache"), second)
+                            LocalStore(tmp_path / "cache"), describe.DescribeOptions(second=second))
     return out, vision, h
 
 
 def kept_and_held(out: describe.Described) -> tuple[list[Any], list[Any]]:
-    made = chunker.chunk(out.doc, out.captions, title="Charts", confirmed=out.confirmed)
+    made = chunker.chunk(out.doc, out.captions, title="Charts",
+                         stamps=chunker.Stamps(confirmed=out.confirmed))
     return ingest_checks.check(made)
 
 
@@ -835,7 +836,8 @@ def test_parser_caption_with_a_digit_is_checked_by_vision_on_the_picture(tmp_pat
     vision = describe.FakeVision(captions={h: cap_json(seen, kind="photo")})
     other = describe.FakeVision(model=OTHER)
     pr = one_doc([fig(h, text="Mountain-200, list price 2,294.99", read_by="ocr")], images={h: png})
-    out = describe.describe(pr, b"", vision, LocalStore(tmp_path / "c"), other)
+    out = describe.describe(pr, b"", vision, LocalStore(tmp_path / "c"),
+                            describe.DescribeOptions(second=other))
     assert vision.calls == [("caption", h)] and other.calls == []
     assert out.captions == {}                              # the parser's caption is what is kept
     assert (out.confirmed == {(1, 0)}) is ok

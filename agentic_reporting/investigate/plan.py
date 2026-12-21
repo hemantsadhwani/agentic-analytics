@@ -32,10 +32,14 @@ class Period(_Model):
     grain: Grain
 
 
-class PeriodPair(_Model):
-    """The two periods compared. ``a`` is always the earlier one."""
+class Periods(_Model):
+    """Two periods to compare. ``a`` is always the earlier one."""
     a: Period
     b: Period
+
+
+class PeriodPair(Periods):
+    """The two periods compared, with how the question's words became them."""
     relation: Relation
     understood: str                 # one plain line: which words became which dates, and why
 

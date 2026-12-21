@@ -55,8 +55,7 @@ def dec_lines():
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
     run.board.add([t])
-    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods.a, run.periods.b,
-                                                run.db))
+    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods, run.db))
              for name in ("channel", "product_category")]
     for f in found:
         checker.check_finding(f, run)
@@ -130,7 +129,7 @@ def test_a_phrase_after_the_right_part_in_another_tense_passes() -> None:
 
 def test_the_codes_own_lines_still_pass() -> None:
     from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.cuts import CutOptions, run_cut
     from agentic_reporting.investigate.tasks import Task
     run, ln = dec_lines()
     for line in ln.lines:
@@ -140,9 +139,9 @@ def test_the_codes_own_lines_still_pass() -> None:
     t = Task(id="t2", agent="sales", ask="Inside Reseller?")
     run.board.add([t])
     from agentic_reporting.investigate.plan import Within
-    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods.a, run.periods.b,
-                                                run.db, within=Within(dimension="channel",
-                                                                      member="Reseller")))
+    found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods, run.db,
+                                                CutOptions(within=Within(dimension="channel",
+                                                                         member="Reseller"))))
              for name in ("product_category", "promotion_type")]
     for f in found:
         checker.check_finding(f, run)
@@ -154,10 +153,9 @@ def test_the_codes_own_lines_still_pass() -> None:
     q1 = make_run(Q1, RoleFake())
     t3 = Task(id="t3", agent="sales", ask="Inside Bikes?")
     q1.board.add([t3])
-    f = agents.cut_finding(q1, t3, run_cut(q1.scope, "product_subcategory", q1.periods.a,
-                                           q1.periods.b, q1.db,
-                                           within=Within(dimension="product_category",
-                                                         member="Bikes")))
+    f = agents.cut_finding(q1, t3, run_cut(q1.scope, "product_subcategory", q1.periods, q1.db,
+                                           CutOptions(within=Within(dimension="product_category",
+                                                                    member="Bikes"))))
     checker.check_finding(f, q1)
     ln3, _ = writer.build_lines(q1, [f])
     inside = [x for x in ln3.lines if "moved the other way inside Bikes" in x]
@@ -218,18 +216,17 @@ def test_the_q1_real_summary_passes(tmp_path) -> None:
 def _dec_with_drill():
     """December's lines with Reseller split by product category inside it."""
     from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.cuts import CutOptions, run_cut
     from agentic_reporting.investigate.plan import Within
     from agentic_reporting.investigate.tasks import Task
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
     run.board.add([t])
-    pa, pb = run.periods.a, run.periods.b
-    found = [agents.cut_finding(run, t, run_cut(run.scope, "channel", pa, pb, run.db)),
-             agents.cut_finding(run, t, run_cut(run.scope, "product_category", pa, pb, run.db)),
+    found = [agents.cut_finding(run, t, run_cut(run.scope, "channel", run.periods, run.db)),
+             agents.cut_finding(run, t, run_cut(run.scope, "product_category", run.periods, run.db)),
              agents.cut_finding(run, t, run_cut(
-                 run.scope, "product_category", pa, pb, run.db,
-                 within=Within(dimension="channel", member="Reseller")))]
+                 run.scope, "product_category", run.periods, run.db,
+                 CutOptions(within=Within(dimension="channel", member="Reseller"))))]
     for f in found:
         checker.check_finding(f, run)
     ln, _ = writer.build_lines(run, found)
@@ -272,13 +269,13 @@ def test_a_sentence_that_mixes_the_bases_fails() -> None:
 def test_inside_a_mover_against_the_total_the_shares_are_of_its_own_change() -> None:
     """Internet rose while the total fell: inside Internet the shares are of Internet's rise."""
     from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.cuts import CutOptions, run_cut
     from agentic_reporting.investigate.plan import Within
     from agentic_reporting.investigate.tasks import Task
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
-    cut = run_cut(run.scope, "product_category", run.periods.a, run.periods.b, run.db,
-                  within=Within(dimension="channel", member="Internet"))
+    cut = run_cut(run.scope, "product_category", run.periods, run.db,
+                  CutOptions(within=Within(dimension="channel", member="Internet")))
     f = agents.cut_finding(run, t, cut)
     assert cut.change > 0 > run.total.change
     ups = [x for x in f.wire.lines[1:] if "% of Internet's rise" in x]

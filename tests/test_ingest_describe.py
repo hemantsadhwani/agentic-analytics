@@ -865,7 +865,7 @@ def test_scan_second_read_by_another_model_uses_the_same_image(cache, scan):
     pdf, h1, _ = scan
     vision = d.FakeVision(reads={h1: READ_A})
     other = d.FakeVision(reads={h1: READ_A}, model="other")
-    out = d.describe(parsed(page(1, "scanned")), pdf, vision, cache, second=other)
+    out = d.describe(parsed(page(1, "scanned")), pdf, vision, cache, d.DescribeOptions(second=other))
     assert vision.calls == [("read", h1)]
     assert other.calls == [("read", h1)]
     assert out.confirmed == {(1, 0), (1, 1)}
@@ -876,7 +876,7 @@ def test_second_vision_with_the_same_model_name_is_refused(cache, scan):
     vision = d.FakeVision(reads={h1: READ_A})
     twin = d.FakeVision(reads={h1: READ_B}, model=vision.model)
     with pytest.raises(ValueError):
-        d.describe(parsed(page(1, "scanned")), pdf, vision, cache, second=twin)
+        d.describe(parsed(page(1, "scanned")), pdf, vision, cache, d.DescribeOptions(second=twin))
     assert vision.calls == [] and twin.calls == []
 
 
@@ -967,9 +967,9 @@ def test_second_reader_from_the_same_vendor_is_refused(cache):
     for second in ("google.gemma-3-27b-it", "google.gemma-3-12b-it"):
         with pytest.raises(ValueError, match="another vendor"):
             d.describe(parsed(page(1, "digital")), digital_pdf(["a"]), first, cache,
-                       second=d.FakeVision(model=second))
+                       d.DescribeOptions(second=d.FakeVision(model=second)))
     d.describe(parsed(page(1, "digital")), digital_pdf(["a"]), first, cache,
-               second=d.FakeVision(model="qwen.qwen3-vl-235b-a22b"))
+               d.DescribeOptions(second=d.FakeVision(model="qwen.qwen3-vl-235b-a22b")))
 
 
 def test_vendor_strips_the_region_prefix():

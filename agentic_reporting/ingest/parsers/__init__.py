@@ -20,6 +20,7 @@ describe layer. A managed parser that brings its own caption or OCR text marks i
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -51,21 +52,30 @@ class ParseFailed(RuntimeError):
     """The parser gave up on this file (a failed job, an unreadable PDF). Not retried."""
 
 
-def parse(parser: Parser, pdf: bytes, doc_id: str, source: Source | None = None, *,
-          poll_seconds: float = 3.0, timeout_seconds: float = 600.0,
-          sleep: Any = time.sleep) -> ParseResult:
+@dataclass(frozen=True)
+class Polling:
+    """How ``parse`` waits for a managed job: the pause between asks, when to give up, and the
+    sleep it pauses with (a test passes its own)."""
+    poll_seconds: float = 3.0
+    timeout_seconds: float = 600.0
+    sleep: Callable[[float], Any] = time.sleep
+
+
+def parse(parser: Parser, pdf: bytes, doc_id: str, source: Source | None = None,
+          polling: Polling | None = None) -> ParseResult:
     """Start, then ask until the result is there. For laptops and evals; the cloud waits in
     the state machine instead."""
+    polling = polling or Polling()
     token = parser.start(pdf, doc_id, source)
     waited = 0.0
     while True:
         out = parser.result(token, pdf, doc_id)
         if out is not None:
             return out
-        if waited >= timeout_seconds:
+        if waited >= polling.timeout_seconds:
             raise ParseFailed(f"{parser.name}: no result for {doc_id} after {int(waited)} s")
-        sleep(poll_seconds)
-        waited += poll_seconds
+        polling.sleep(polling.poll_seconds)
+        waited += polling.poll_seconds
 
 
 def get_parser(name: str, **kwargs: Any) -> Parser:

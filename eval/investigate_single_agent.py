@@ -157,8 +157,8 @@ class SingleAgent:
 
     def __call__(self, question: str, g: Any, idx: Any, lr: Any, *,
                  metric: str | None = None) -> Any:
-        from agentic_reporting.investigate.gate import decide
-        gate = decide(question, self.db, g, idx, lr, metric=metric)
+        from agentic_reporting.investigate.gate import Reading, decide
+        gate = decide(question, self.db, Reading(g, idx, lr), metric=metric)
         if gate.kind == "no":
             return None
         if gate.kind == "ask":
@@ -169,7 +169,7 @@ class SingleAgent:
     def investigate(self, gate: Any, question: str) -> Any:
         from agentic_reporting.chat import ChatAnswer
         from agentic_reporting.investigate.investigator import Investigator, prepare
-        from agentic_reporting.investigate.limits import CapReached
+        from agentic_reporting.investigate.limits import CallUsage, CapReached
         inv = Investigator(Path(self.db), self.planner, docs=self.docs, forecasts=self.forecasts,
                            graph=self.graph, playbook_path=self.playbook_path)
         run, base, why = prepare(inv, gate, question)
@@ -207,8 +207,8 @@ class SingleAgent:
             except Exception as e:  # noqa: BLE001  a failed model call ends the run, unanswered
                 stop = f"model call failed: {type(e).__name__}: {str(e)[:200]}"
                 break
-            meter.charge("single-agent", f"{client.name}/{client.model}", 1, st.input_tokens,
-                         st.output_tokens, st.cost_usd, st.ms)
+            meter.charge("single-agent", f"{client.name}/{client.model}",
+                         CallUsage(1, st.input_tokens, st.output_tokens, st.cost_usd, st.ms))
             messages.append({"role": "assistant", "content": st.content})
             uses = [b["toolUse"] for b in st.content if "toolUse" in b]
             trace.append({"turn": len(trace) + 1, "forced": why_force or None,
@@ -292,7 +292,7 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
         return {"tool": "run_cut", "error": "this exact cut has already run: its result is "
                 "above. To look inside one part, pass inside_cut and inside_part (see "
                 "split_inside in that result); or pick another cut."}
-    c = cutmod.run_cut(run.scope, cut, run.periods.a, run.periods.b, run.db, within=within)
+    c = cutmod.run_cut(run.scope, cut, run.periods, run.db, cutmod.CutOptions(within=within))
     whole = run.total.change
     parts = []
     for m in [*c.members, *([c.others] if c.others else [])]:
@@ -338,13 +338,13 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
 
 
 def tool_forecast(run: Any, findings: list[dict[str, Any]]) -> dict[str, Any]:
-    from agentic_reporting.investigate.forecast_evidence import expected
+    from agentic_reporting.investigate.forecast_evidence import EvidenceOptions, expected
     from agentic_reporting.investigate.planner import availability
     av = availability(run, 1)["forecast"]
     if av != "available":
         return {"tool": "forecast_check", "status": "not available", "why": av}
-    ev = expected(run.scope, run.periods.a, run.periods.b, run.db, run.forecasts,
-                  run.completeness)
+    ev = expected(run.scope, run.periods, run.db, run.forecasts,
+                  EvidenceOptions(run.completeness))
     rows = [{"period": r.period, "p10": r.p10, "p50": r.p50, "p90": r.p90, "actual": r.actual}
             for r in ev.rows]
     findings.append({"agent": "forecast", "title": "Forecast against actual", "status": ev.status,
@@ -500,12 +500,12 @@ def system_prompt(run: Any, max_tools: int = MAX_TOOLS) -> str:
 def checker_verdict(run: Any, text: str, findings: list[dict[str, Any]]) -> dict[str, Any]:
     """The product's final-text check (``checker.check_text``): every number against the facts
     of the agent's own tool results, and the cause words."""
-    from agentic_reporting.investigate.checker import check_text, summary_of
+    from agentic_reporting.investigate.checker import KnownFacts, check_text, summary_of
     facts, names = facts_of(findings, run)
     years = sorted({int(y) for y in re.findall(r"\b(20\d\d)\b", text)}
                    | {int(d[:4]) for d in (run.periods.a.start, run.periods.b.end)})
     years = [y for y in years if 2010 <= y <= 2014] or years
-    chk, problems = check_text(text, facts, years, names, run)
+    chk, problems = check_text(text, KnownFacts(facts, years, names), run)
     return summary_of(chk, problems)
 
 

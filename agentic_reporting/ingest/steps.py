@@ -174,9 +174,9 @@ def mentions_from(db: Path | None) -> Callable[[str], dict[str, list[str]]] | No
 
 # --- layer 1: land ---------------------------------------------------------------------------
 
-def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[str, Any]:
-    """Validate the upload, name it, and decide whether there is anything to do."""
-    key = str(event["key"])
+def _place_of(s: Settings, key: str) -> tuple[str, str]:
+    """The upload's folder and document id, or ``Rejected`` when the key is not a PDF in a
+    listed folder under the upload prefix."""
     if not key.startswith(s.prefix):
         raise Rejected(f"{key!r} is not under {s.prefix!r}")
     folder, _, name = key[len(s.prefix):].partition("/")
@@ -185,9 +185,13 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
     if not name.lower().endswith(".pdf"):
         raise Rejected(f"{key!r}: only PDF files are read")
     try:
-        doc_id = check_doc_id(doc_id_of(key))
+        return folder, check_doc_id(doc_id_of(key))
     except ValueError as e:
         raise Rejected(f"{key!r}: {e}") from e
+
+
+def _upload_bytes(s: Settings, event: dict[str, Any], key: str, data: bytes | None) -> bytes:
+    """The uploaded file, fetched if not given, refused when it is too big or not a PDF."""
     size = event.get("size")
     if isinstance(size, int) and size > s.limits.max_bytes:
         raise Rejected(f"{key!r}: {size} bytes, the limit is {s.limits.max_bytes}")
@@ -199,6 +203,11 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
         raise Rejected(f"{key!r}: {len(data)} bytes, the limit is {s.limits.max_bytes}")
     if not data.startswith(b"%PDF-"):
         raise Rejected(f"{key!r}: the file does not start like a PDF")
+    return data
+
+
+def _page_count(s: Settings, key: str, data: bytes) -> int:
+    """The PDF's page count, or ``Rejected`` when it cannot be opened or is over the cap."""
     from agentic_reporting.ingest.pdfpages import page_count
     try:
         pages = page_count(data)
@@ -206,6 +215,15 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
         raise Rejected(f"{key!r}: the PDF cannot be opened ({type(e).__name__})") from e
     if not 1 <= pages <= s.limits.max_pages:
         raise Rejected(f"{key!r}: {pages} pages, the limit is {s.limits.max_pages}")
+    return pages
+
+
+def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[str, Any]:
+    """Validate the upload, name it, and decide whether there is anything to do."""
+    key = str(event["key"])
+    folder, doc_id = _place_of(s, key)
+    data = _upload_bytes(s, event, key, data)
+    pages = _page_count(s, key, data)
     sha = sha256(data)
     parser = s.get_parser().name
     state = {"doc_id": doc_id, "sha": sha, "key": key, "bucket": event.get("bucket", ""),
@@ -290,7 +308,7 @@ def describe_item(s: Settings, state: dict[str, Any], item: dict[str, Any]) -> d
     retry; any other failure is left for ``describe_merge`` to note (no caption, not confirmed)."""
     pdf = _pdf(s, state) if item["what"] == "read" else b""
     png = s.store.get(image_key(item["image"])) if item["what"] in ("caption", "look") else None
-    return describe.warm(item, pdf, png, s.vision, s.store, s.second)
+    return describe.warm(item, pdf, png, describe.Readers(s.vision, s.second), s.store)
 
 
 def describe_merge(s: Settings, state: dict[str, Any],
@@ -301,7 +319,8 @@ def describe_merge(s: Settings, state: dict[str, Any],
     parsed = _parsed(s, state)
     warmed = [r for r in (results or state.get("results") or []) if isinstance(r, dict)]
     failed = {str(k) for r in warmed for k in (r.get("failed") or [])}
-    out = describe.describe(parsed, _pdf(s, state), s.vision, s.store, s.second, skip=failed)
+    options = describe.DescribeOptions(second=s.second, skip=failed)
+    out = describe.describe(parsed, _pdf(s, state), s.vision, s.store, options)
     cost = round(out.cost_usd + sum(float(r.get("cost_usd", 0)) for r in warmed), 8)
     calls = out.calls + sum(int(r.get("calls", 0)) for r in warmed)
     put_json(s.store, work_key(doc_id, sha, "described.json"), {
@@ -326,8 +345,9 @@ def chunk(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     captions = {k: Caption.model_validate(v) for k, v in described["captions"].items()}
     confirmed = {(int(p), int(i)) for p, i in described["confirmed"]}
     title = _title(ParseResult(doc=doc), doc_id)
-    made = chunker.chunk(doc, captions, title=title, readers=list(state["readers"]),
-                         mentions=mentions_from(s.db), confirmed=confirmed)
+    stamps = chunker.Stamps(readers=list(state["readers"]), mentions=mentions_from(s.db),
+                            confirmed=confirmed)
+    made = chunker.chunk(doc, captions, title=title, stamps=stamps)
     put_chunks(s.store, work_key(doc_id, sha, "chunks.jsonl"), made)
     kinds: dict[str, int] = {}
     for c in made:

@@ -28,7 +28,7 @@ from PIL import Image  # noqa: E402
 from agentic_reporting.ingest import parsers  # noqa: E402
 from agentic_reporting.ingest.model import Element, ParseResult, sha256  # noqa: E402
 from agentic_reporting.ingest.parsers import ParseFailed, Source  # noqa: E402
-from agentic_reporting.ingest.parsers.bda import BdaParser  # noqa: E402
+from agentic_reporting.ingest.parsers.bda import BdaParser, BdaProject  # noqa: E402
 from agentic_reporting.ingest.parsers.textract import (  # noqa: E402
     Draft,
     TextractParser,
@@ -57,9 +57,9 @@ def _pdf(doc: str) -> bytes:
 
 
 def _bda(**kw: Any) -> BdaParser:
-    return BdaParser("arn:aws:bedrock:ap-south-1:000000000000:data-automation-project/p",
-                     "arn:aws:bedrock:ap-south-1:000000000000:data-automation-profile/apac.data-automation-v1",
-                     OUT, **kw)
+    return BdaParser(BdaProject("arn:aws:bedrock:ap-south-1:000000000000:data-automation-project/p",
+                                "arn:aws:bedrock:ap-south-1:000000000000:data-automation-profile/apac.data-automation-v1",
+                                OUT), **kw)
 
 
 def _map(service: str, doc: str) -> ParseResult:
@@ -668,7 +668,7 @@ def test_blocking_parse_with_bda_polls_until_success():
     fake = FakeBda([{"status": "InProgress"}, {"status": "InProgress"}, dict(SUCCESS)])
     slept: list[float] = []
     out = parsers.parse(_bda(client=fake, s3=s3), _pdf("promotion-flyer-scan"), "promotion-flyer-scan",
-                        Source("in", "flyer.pdf"), sleep=slept.append)
+                        Source("in", "flyer.pdf"), parsers.Polling(sleep=slept.append))
     assert [c for c, _ in fake.calls] == ["invoke", "status", "status", "status"]
     assert len(slept) == 2
     assert out.doc.parser == "bda@1" and len(_tables(out)) == 2
@@ -679,6 +679,6 @@ def test_get_parser_builds_both():
     t = parsers.get_parser("textract", client=fake)
     assert isinstance(t, TextractParser) and t.client is fake and t.name == "textract@1"
     fb, s3 = FakeBda([]), FakeS3({})
-    b = parsers.get_parser("bda", project_arn="p", profile_arn="q", output=OUT, client=fb, s3=s3)
+    b = parsers.get_parser("bda", project=BdaProject("p", "q", OUT), client=fb, s3=s3)
     assert isinstance(b, BdaParser) and b.client is fb and b.s3 is s3 and b.name == "bda@1"
     assert b.price_per_page == 0.01 and t.price_per_page == 0.019

@@ -51,6 +51,7 @@ import re
 import time
 import unicodedata
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -537,33 +538,10 @@ def _against_layer(first: list[Element], layer: _Layer) -> list[Any]:
     for n, e in enumerate(first):
         if e.kind == "figure":
             continue
-        if e.kind != "table":
-            if not _has_numbers(e.text):
-                verdicts[n] = True
-            elif _labelled(e.text):
-                verdicts[n] = layer.take(e.text) is not None
-            else:
-                later.append((n, None, e.text))
-            continue
-        head = [h for h in [e.text, *e.header] if _has_numbers(h)]
-        head_ok = all(layer.take(h) is not None for h in head)
-        rows_ok: list[bool] = []
-        cursor = 0
-        for i, row in enumerate(e.rows):
-            part = _row_text(row)
-            filled = sum(1 for c in row if c.strip())
-            if not _has_numbers(part):
-                rows_ok.append(True)
-            elif filled > 1 and filled < len(row):
-                rows_ok.append(False)                      # a number, and a column in doubt
-            elif _labelled(part):
-                end = layer.take(part, cursor)
-                rows_ok.append(end is not None)
-                cursor = end if end is not None else cursor
-            else:
-                rows_ok.append(False)
-                later.append((n, i, part))
-        verdicts[n] = (head_ok, rows_ok)
+        if e.kind == "table":
+            verdicts[n] = _table_against_layer(e, n, layer, later)
+        else:
+            verdicts[n] = _words_against_layer(e, n, layer, later)
     for n, i, part in later:
         ok = layer.take(part, whole_line=True) is not None
         if i is None:
@@ -571,6 +549,42 @@ def _against_layer(first: list[Element], layer: _Layer) -> list[Any]:
         else:
             verdicts[n][1][i] = ok
     return verdicts
+
+
+def _words_against_layer(e: Element, n: int, layer: _Layer,
+                         later: list[tuple[int, int | None, str]]) -> bool | None:
+    """A heading's or paragraph's verdict; None when it is a bare number, left for ``later``."""
+    if not _has_numbers(e.text):
+        return True
+    if _labelled(e.text):
+        return layer.take(e.text) is not None
+    later.append((n, None, e.text))
+    return None
+
+
+def _table_against_layer(e: Element, n: int, layer: _Layer,
+                         later: list[tuple[int, int | None, str]]) -> tuple[bool, list[bool]]:
+    """A table's verdict: its title and header, then each row in table order. A bare-number row
+    is False for now and left for ``later``."""
+    head = [h for h in [e.text, *e.header] if _has_numbers(h)]
+    head_ok = all(layer.take(h) is not None for h in head)
+    rows_ok: list[bool] = []
+    cursor = 0
+    for i, row in enumerate(e.rows):
+        part = _row_text(row)
+        filled = sum(1 for c in row if c.strip())
+        if not _has_numbers(part):
+            rows_ok.append(True)
+        elif filled > 1 and filled < len(row):
+            rows_ok.append(False)                      # a number, and a column in doubt
+        elif _labelled(part):
+            end = layer.take(part, cursor)
+            rows_ok.append(end is not None)
+            cursor = end if end is not None else cursor
+        else:
+            rows_ok.append(False)
+            later.append((n, i, part))
+    return head_ok, rows_ok
 
 
 def _against_read(first: list[Element], second: list[Element]) -> list[Any]:
@@ -637,7 +651,7 @@ class Described:
 
 
 def cached_caption(vision: Vision, image_png: bytes, cache: Cache,
-                   skip: set[str] | None = None) -> tuple[Caption | None, Usage, bool]:
+                   skip: Collection[str] | None = None) -> tuple[Caption | None, Usage, bool]:
     """The caption of one picture, what it cost now, and whether it came from the cache.
     ``skip``: cache keys whose call already failed in this run (``warm``): not asked again."""
     key = caption_key(sha256(image_png), vision.model)
@@ -654,7 +668,7 @@ def cached_caption(vision: Vision, image_png: bytes, cache: Cache,
 
 
 def cached_read(vision: Vision, page_png: bytes, page: int, cache: Cache,
-                skip: set[str] | None = None) -> tuple[PageRead, bool]:
+                skip: Collection[str] | None = None) -> tuple[PageRead, bool]:
     key = read_key(sha256(page_png), vision.model)
     if skip and key in skip:
         return PageRead(page=page, image=sha256(page_png), usage=Usage(model=vision.model, calls=0)), True
@@ -726,6 +740,14 @@ def _claim(cap: Caption) -> str:
     return f"{cap.caption} {cap.visible_text}"
 
 
+@dataclass(frozen=True)
+class Readers:
+    """The two vision set-ups of one run: the first reader, and the second (None: the first,
+    on a larger picture)."""
+    vision: Vision
+    second: Vision | None = None
+
+
 def plan(parsed: ParseResult, vision: Vision, cache: Cache,
          second: Vision | None = None) -> list[dict[str, Any]]:
     """Every model call ``describe`` would make for this document and the cache does not hold,
@@ -748,156 +770,218 @@ def plan(parsed: ParseResult, vision: Vision, cache: Cache,
             if e.kind != "figure" or not e.image or e.image in seen:
                 continue
             seen.add(e.image)
-            png = parsed.images.get(e.image)
-            if e.text:
-                if _has_numbers(e.text) and png is not None:
-                    looker, look_at = _look_setup(vision, second, png, True)
-                    if cache.get(caption_key(sha256(look_at), looker.model)) is None:
-                        items.append({"what": "look", "image": e.image, "by_parser": True})
-                continue
-            hit = cache.get(caption_key(e.image, vision.model))
-            if hit is None:
-                items.append({"what": "caption", "image": e.image})
-                continue
-            cap = Caption.model_validate_json(hit)
-            if _has_numbers(_claim(cap)) and png is not None:
-                looker, look_at = _look_setup(vision, second, png, False)
-                if cache.get(caption_key(sha256(look_at), looker.model)) is None:
-                    items.append({"what": "look", "image": e.image, "by_parser": False})
+            items += _picture_items(e, parsed.images.get(e.image), Readers(vision, second), cache)
     return items
 
 
-def warm(item: dict[str, Any], pdf: bytes, png: bytes | None, vision: Vision, cache: Cache,
-         second: Vision | None = None) -> dict[str, Any]:
+def _picture_items(e: Element, png: bytes | None, readers: Readers,
+                   cache: Cache) -> list[dict[str, Any]]:
+    """The calls one picture still needs: a caption, a second look, or nothing."""
+    if e.text:
+        if _has_numbers(e.text) and png is not None:
+            looker, look_at = _look_setup(readers.vision, readers.second, png, True)
+            if cache.get(caption_key(sha256(look_at), looker.model)) is None:
+                return [{"what": "look", "image": e.image, "by_parser": True}]
+        return []
+    hit = cache.get(caption_key(e.image or "", readers.vision.model))
+    if hit is None:
+        return [{"what": "caption", "image": e.image}]
+    cap = Caption.model_validate_json(hit)
+    if _has_numbers(_claim(cap)) and png is not None:
+        looker, look_at = _look_setup(readers.vision, readers.second, png, False)
+        if cache.get(caption_key(sha256(look_at), looker.model)) is None:
+            return [{"what": "look", "image": e.image, "by_parser": False}]
+    return []
+
+
+@dataclass
+class _Warming:
+    """One planned item's calls: who makes them, and what they cost and which failed so far."""
+    readers: Readers
+    cache: Cache
+    calls: int = 0
+    cost: float = 0.0
+    failed: list[str] = field(default_factory=list)
+
+    def paid(self, usage: Usage, was_cached: bool) -> None:
+        """Count a call that was made now; a cache hit costs nothing."""
+        if not was_cached:
+            self.calls += max(usage.calls, 1)
+            self.cost += usage.cost_usd
+
+    def look(self, png: bytes, by_parser: bool) -> None:
+        """The second look at a picture whose caption states a number."""
+        looker, look_at = _look_setup(self.readers.vision, self.readers.second, png, by_parser)
+        other, usage, was_cached = cached_caption(looker, look_at, self.cache)
+        self.paid(usage, was_cached)
+        if other is None:
+            self.failed.append(caption_key(sha256(look_at), looker.model))
+
+    def caption(self, png: bytes) -> None:
+        """A picture's caption, and the second look when the caption states a number."""
+        vision = self.readers.vision
+        cap, usage, was_cached = cached_caption(vision, png, self.cache)
+        self.paid(usage, was_cached)
+        if cap is None:
+            self.failed.append(caption_key(sha256(png), vision.model))
+        elif _has_numbers(_claim(cap)):
+            self.look(png, False)
+
+    def read(self, pdf: bytes, number: int, second_read: bool) -> None:
+        """One read of a scanned page: the first, or the second set-up's."""
+        vision, second = self.readers.vision, self.readers.second
+        reader, page_png = (_second_setup(vision, second, pdf, number) if second_read
+                            else (vision, render_page(pdf, number)))
+        read, was_cached = cached_read(reader, page_png, number, self.cache)
+        self.paid(read.usage, was_cached)
+        if not read.elements:
+            self.failed.append(read_key(sha256(page_png), reader.model))
+
+
+def warm(item: dict[str, Any], pdf: bytes, png: bytes | None, readers: Readers,
+         cache: Cache) -> dict[str, Any]:
     """Make one planned item's calls and leave the results in the cache. Returns what they cost
     now and the cache keys of calls that failed (``describe`` is then told not to ask again)."""
-    _check_second(vision, second)
-    calls, cost, failed = 0, 0.0, []
-
-    def paid(usage: Usage, was_cached: bool) -> None:
-        nonlocal calls, cost
-        if not was_cached:
-            calls += max(usage.calls, 1)
-            cost += usage.cost_usd
-
-    def look(by_parser: bool) -> None:
-        assert png is not None
-        looker, look_at = _look_setup(vision, second, png, by_parser)
-        other, usage, was_cached = cached_caption(looker, look_at, cache)
-        paid(usage, was_cached)
-        if other is None:
-            failed.append(caption_key(sha256(look_at), looker.model))
-
+    _check_second(readers.vision, readers.second)
+    warming = _Warming(readers, cache)
     if item["what"] in ("caption", "look"):
         if png is None:
             return {**item, "ok": False, "calls": 0, "cost_usd": 0.0, "failed": []}
         if item["what"] == "look":
-            look(bool(item.get("by_parser")))
+            warming.look(png, bool(item.get("by_parser")))
         else:
-            cap, usage, was_cached = cached_caption(vision, png, cache)
-            paid(usage, was_cached)
-            if cap is None:
-                failed.append(caption_key(sha256(png), vision.model))
-            elif _has_numbers(_claim(cap)):
-                look(False)
+            warming.caption(png)
     else:
-        number = int(item["page"])
-        reader, page_png = (_second_setup(vision, second, pdf, number) if item.get("second")
-                            else (vision, render_page(pdf, number)))
-        read, was_cached = cached_read(reader, page_png, number, cache)
-        paid(read.usage, was_cached)
-        if not read.elements:
-            failed.append(read_key(sha256(page_png), reader.model))
-    return {**item, "ok": not failed, "calls": calls, "cost_usd": round(cost, 8), "failed": failed}
+        warming.read(pdf, int(item["page"]), bool(item.get("second")))
+    return {**item, "ok": not warming.failed, "calls": warming.calls,
+            "cost_usd": round(warming.cost, 8), "failed": warming.failed}
 
 
-def describe(parsed: ParseResult, pdf: bytes, vision: Vision, cache: Cache,
-             second: Vision | None = None, *, skip: set[str] | None = None) -> Described:
-    """Caption every picture; read every scanned page twice; confirm every number not read by code.
-
-    ``second``: the vision set-up for the second read of a scan. None: the same model on a
+@dataclass(frozen=True)
+class DescribeOptions:
+    """``second``: the vision set-up for the second read of a scan. None: the same model on a
     larger rendering of the page (a different input, so not the same read twice).
     ``skip``: cache keys of calls that already failed in this run (``warm`` results): not
     asked again, so an unusable reply is paid for once."""
-    _check_second(vision, second)
-    doc = parsed.doc.model_copy(deep=True)
-    out = Described(doc=doc)
-    failed: set[str] = set()                  # pictures that got no caption: not asked again
-    seen_twice: dict[tuple[str, str], bool] = {}     # (picture, claim) -> a second look agreed
+    second: Vision | None = None
+    skip: Collection[str] = frozenset()
 
-    def count(usage: Usage, was_cached: bool) -> None:
+
+@dataclass
+class _Describing:
+    """One describe run: its inputs, what it found so far, and what it will not ask again."""
+    parsed: ParseResult
+    pdf: bytes
+    vision: Vision
+    cache: Cache
+    options: DescribeOptions
+    out: Described
+    failed: set[str] = field(default_factory=set)      # pictures that got no caption: not asked again
+    # (picture, claim) -> a second look agreed
+    seen_twice: dict[tuple[str, str], bool] = field(default_factory=dict)
+
+    def count(self, usage: Usage, was_cached: bool) -> None:
+        """Count a cache hit, or a call made now and its cost."""
         if was_cached:
-            out.cached += 1
+            self.out.cached += 1
         else:
-            out.calls += max(usage.calls, 1)
-            out.cost_usd += usage.cost_usd
+            self.out.calls += max(usage.calls, 1)
+            self.out.cost_usd += usage.cost_usd
 
-    def second_read(number: int) -> PageRead:
-        reader, png = _second_setup(vision, second, pdf, number)
-        read, was_cached = cached_read(reader, png, number, cache, skip)
-        count(read.usage, was_cached)
+    def second_read(self, number: int) -> PageRead:
+        """The second set-up's read of page ``number``."""
+        reader, png = _second_setup(self.vision, self.options.second, self.pdf, number)
+        read, was_cached = cached_read(reader, png, number, self.cache, self.options.skip)
+        self.count(read.usage, was_cached)
         return read
 
-    for page in doc.pages:
-        needs = _needs(page)
-        if needs == "read twice":
-            # Our own parser found no letters: the page is a picture. Read it, twice.
-            first, was_cached = cached_read(vision, render_page(pdf, page.number), page.number,
-                                            cache, skip)
-            count(first.usage, was_cached)
-            elements, ok = confirm(first.elements, second_read(page.number).elements)
-            if not elements:
-                out.notes.append(f"page {page.number}: the scan could not be read")
-            page.elements = elements          # the page picture itself is not kept as a figure
-            out.confirmed |= {(page.number, i) for i in ok}
-        elif needs:
-            # A service read this page from pixels. A born-digital page confirms it for free
-            # from its own letters; a scan needs one vision read.
-            if needs == "text layer":
-                elements, ok = confirm(page.elements, text=page_text(pdf, page.number))
-            else:
-                elements, ok = confirm(page.elements, second_read(page.number).elements)
-            page.elements = elements
-            out.confirmed |= {(page.number, i) for i in ok}
+
+def _confirm_page(run: _Describing, page: Any) -> None:
+    """Read a picture-only page twice, or confirm what a service read from pixels; code's own
+    reads need nothing."""
+    needs = _needs(page)
+    if needs == "read twice":
+        # Our own parser found no letters: the page is a picture. Read it, twice.
+        first, was_cached = cached_read(run.vision, render_page(run.pdf, page.number), page.number,
+                                        run.cache, run.options.skip)
+        run.count(first.usage, was_cached)
+        elements, ok = confirm(first.elements, run.second_read(page.number).elements)
+        if not elements:
+            run.out.notes.append(f"page {page.number}: the scan could not be read")
+    elif needs == "text layer":
+        # A service read this born-digital page from pixels: its own letters confirm it, free.
+        elements, ok = confirm(page.elements, text=page_text(run.pdf, page.number))
+    elif needs:
+        # A service read a scan: one vision read confirms it.
+        elements, ok = confirm(page.elements, run.second_read(page.number).elements)
+    else:
+        return
+    page.elements = elements          # the page picture itself is not kept as a figure
+    run.out.confirmed |= {(page.number, i) for i in ok}
+
+
+def _caption_ready(run: _Describing, page_number: int, image: str, png: bytes | None) -> bool:
+    """Caption the picture once per document; False when it has no caption."""
+    if image not in run.out.captions and image not in run.failed:
+        if png is None:
+            run.out.notes.append(f"page {page_number}: picture {image[:12]} has no bytes")
+            run.failed.add(image)
+            return False
+        cap, usage, was_cached = cached_caption(run.vision, png, run.cache, run.options.skip)
+        run.count(usage, was_cached)
+        if cap is None:
+            run.out.notes.append(f"page {page_number}: no caption for picture {image[:12]}")
+            run.failed.add(image)
+            return False
+        run.out.captions[image] = cap
+    return image in run.out.captions
+
+
+def _second_look_agrees(run: _Describing, image: str, claim: str, by_parser: bool) -> bool:
+    """Did a second look at the picture see every number the claim states? Asked once per
+    picture and claim."""
+    key = (image, claim)
+    if key not in run.seen_twice:
+        run.seen_twice[key] = False
+        png = run.parsed.images.get(image)
+        if png is not None:
+            looker, look_at = _look_setup(run.vision, run.options.second, png, by_parser)
+            other, usage, was_cached = cached_caption(looker, look_at, run.cache, run.options.skip)
+            run.count(usage, was_cached)
+            run.seen_twice[key] = other is not None and _numbers_seen(
+                claim, f"{other.caption} {other.visible_text}")
+    return run.seen_twice[key]
+
+
+def _picture_confirmed(run: _Describing, page_number: int, e: Element) -> bool:
+    """Caption a picture if it needs one; True when its caption states a number that a second
+    look confirmed."""
+    assert e.image is not None
+    if e.text:
+        # The parser captioned the picture itself: kept, and if it states a number, our own
+        # model looks at the pixels once to see whether the number is there.
+        claim, by_parser = e.text, True
+    else:
+        if not _caption_ready(run, page_number, e.image, run.parsed.images.get(e.image)):
+            return False
+        claim, by_parser = _claim(run.out.captions[e.image]), False
+    if not _has_numbers(claim):
+        return False                      # no number claimed: nothing to confirm
+    return _second_look_agrees(run, e.image, claim, by_parser)
+
+
+def describe(parsed: ParseResult, pdf: bytes, vision: Vision, cache: Cache,
+             options: DescribeOptions | None = None) -> Described:
+    """Caption every picture; read every scanned page twice; confirm every number not read by
+    code. ``options``: the second reader and the calls not to ask again (``DescribeOptions``)."""
+    options = options or DescribeOptions()
+    _check_second(vision, options.second)
+    run = _Describing(parsed, pdf, vision, cache, options,
+                      Described(doc=parsed.doc.model_copy(deep=True)))
+    for page in run.out.doc.pages:
+        _confirm_page(run, page)
         for i, e in enumerate(page.elements):
-            if e.kind != "figure" or not e.image:
-                continue
-            png = parsed.images.get(e.image)
-            if e.text:
-                # The parser captioned the picture itself: kept, and if it states a number, our
-                # own model looks at the pixels once to see whether the number is there.
-                claim = e.text
-                looker, look_at = (_look_setup(vision, second, png, True) if png is not None
-                                   else (vision, None))
-            else:
-                if e.image not in out.captions and e.image not in failed:
-                    if png is None:
-                        out.notes.append(f"page {page.number}: picture {e.image[:12]} has no bytes")
-                        failed.add(e.image)
-                        continue
-                    cap, usage, was_cached = cached_caption(vision, png, cache, skip)
-                    count(usage, was_cached)
-                    if cap is None:
-                        out.notes.append(f"page {page.number}: no caption for picture {e.image[:12]}")
-                        failed.add(e.image)
-                        continue
-                    out.captions[e.image] = cap
-                if e.image not in out.captions:
-                    continue
-                claim = _claim(out.captions[e.image])
-                looker, look_at = (_look_setup(vision, second, png, False) if png is not None
-                                   else (vision, None))
-            if not _has_numbers(claim):
-                continue                      # no number claimed: nothing to confirm
-            key = (e.image, claim)
-            if key not in seen_twice:
-                seen_twice[key] = False
-                if look_at is not None:
-                    other, usage, was_cached = cached_caption(looker, look_at, cache, skip)
-                    count(usage, was_cached)
-                    seen_twice[key] = other is not None and _numbers_seen(
-                        claim, f"{other.caption} {other.visible_text}")
-            if seen_twice[key]:
-                out.confirmed.add((page.number, i))
-    out.cost_usd = round(out.cost_usd, 8)
-    return out
+            if e.kind == "figure" and e.image and _picture_confirmed(run, page.number, e):
+                run.out.confirmed.add((page.number, i))
+    run.out.cost_usd = round(run.out.cost_usd, 8)
+    return run.out

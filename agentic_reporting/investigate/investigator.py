@@ -1,4 +1,5 @@
-"""The investigator: what ``chat.ask(..., investigator=...)`` calls for a "why" question.
+"""The investigator: what the chat calls for a "why" question, when it is asked with
+``chat.ask(q, db, sql_p, ans_p, options=AskOptions(investigator=...))``.
 
     inv = Investigator(db, planner=get_provider("bedrock-converse", "deepseek.v3.2"),
                        docs=documents, forecasts=forecasts, graph=None, store=store)
@@ -24,7 +25,7 @@ from typing import Any
 
 from agentic_reporting import progress
 from agentic_reporting.investigate import record
-from agentic_reporting.investigate.gate import Gate, decide
+from agentic_reporting.investigate.gate import Gate, Reading, decide
 
 DEFAULT_PLANNER_MODEL = "deepseek.v3.2"
 
@@ -92,7 +93,7 @@ class Investigator:
 
     def __call__(self, question: str, g: Any, idx: Any, lr: Any, *,
                  metric: str | None = None) -> Any:
-        gate = decide(question, self.db, g, idx, lr, metric=metric)
+        gate = decide(question, self.db, Reading(g, idx, lr), metric=metric)
         if gate.kind == "no":
             return None
         if gate.kind == "ask":
@@ -144,7 +145,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
     # so the chat route's inner "write_sql" / "run_sql" stages are not reported here.
     with progress.stage("measure"), progress.reporting(None):
         comp = completeness.check(s, pp.a, pp.b, inv.db)
-        total = cuts.run_cut(s, None, pp.a, pp.b, inv.db)
+        total = cuts.run_cut(s, None, pp, inv.db)
         anchor = anchor_of(inv.db, s.metric)
         base = dict(metric={"name": s.metric, **{k: mdef.get(k) for k in (
                         "label", "expression", "grain", "time_column", "description", "owner",
@@ -165,7 +166,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
                   understood=gate.understood, anchor=anchor.isoformat() if anchor else None,
                   owner=inv.owner)
         if run.material_gaps():
-            run.like = cuts.like_for_like(s, None, pp.a, pp.b, inv.db, comp)
+            run.like = cuts.like_for_like(s, None, pp, inv.db, comp)
     board.understood = list(gate.understood)
     # what the page shows: one plain line per real gap, written by code from the gaps
     board.data_notes = (gap_notes(run.gaps, pp, pb.rules.data_gap.material_share)

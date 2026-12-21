@@ -245,7 +245,8 @@ def test_registry_and_blocking_parse():
     own = parsers.get_parser("own")
     assert isinstance(own, OwnParser) and own.name == "own@1"
     assert own.start(_pdf("price-list"), "price-list") == ""
-    out = parsers.parse(own, _pdf("promotion-flyer-scan"), "promotion-flyer-scan", sleep=lambda s: None)
+    out = parsers.parse(own, _pdf("promotion-flyer-scan"), "promotion-flyer-scan",
+                        polling=parsers.Polling(sleep=lambda s: None))
     assert out.doc.pages[0].kind == "scanned"
 
 
