@@ -10,7 +10,8 @@ The same golden questions (``eval/datasets/golden/investigate_questions_adventur
 reference numbers from the eval's own SQL: ``make_investigate_golden.py``), four arms, one
 model for every investigation decision (``PLANNER_MODEL``, default DeepSeek V3.2):
 
-* **A, today's product**: the investigator off (``chat.ask(..., investigator=None)``).
+* **A, today's product**: the investigator off
+  (``chat.ask(q, db, sql_p, ans_p, options=AskOptions(investigator=None))``).
 * **B, one agent with all the tools** (``eval/investigate_single_agent.py``): one model loop,
   one context, the four tools in series (up to 12 calls), the same scope resolution, playbook
   text, wording rules and caps; it writes the answer itself and its text is NOT repaired (the
@@ -72,7 +73,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -133,6 +134,109 @@ def promotion_discounts(db: Path = DB) -> dict[str, float]:
         conn.close()
 
 
+@dataclass
+class FactSheet:
+    """The numbers a run's rows support, the names in them, and the part each number belongs to."""
+
+    owners: dict[str, set[str]]
+    facts: dict[str, float] = field(default_factory=dict)
+    names: list[str] = field(default_factory=list)
+
+    def put(self, key: str, v: Any, owner: str | None = None) -> None:
+        """Keep a finite number under its key (and its owner, if any); skip anything else."""
+        if _num(v):
+            self.facts[key] = float(v)
+            if owner:
+                self.owners[key] = {owner}
+
+
+def add_answer_rows(sheet: FactSheet, i: int, rows: list[Any]) -> None:
+    """Arm A's SQL answer: every numeric cell, and every text cell as a name."""
+    for j, r in enumerate(rows):
+        for k, v in enumerate(r):
+            sheet.put(f"r{i}.{j}.{k}", v)
+            if isinstance(v, str):
+                sheet.names.append(v)
+
+
+def add_forecast_rows(sheet: FactSheet, i: int, rows: list[Any]) -> None:
+    """Forecast rows: p10, p50, p90 and actual, and the band's 80."""
+    for j, r in enumerate(rows):
+        for k, v in zip(("p10", "p50", "p90", "actual"), r[1:], strict=False):
+            sheet.put(f"f{i}.{j}.{k}", v)
+    sheet.facts["band"] = BAND
+
+
+def add_document_facts(sheet: FactSheet, i: int, finding: dict[str, Any],
+                       promos: dict[str, float] | None) -> None:
+    """Documents: the sources' titles, each cited promotion's discount, and the counts."""
+    srcs = finding.get("sources") or []
+    promo = [s for s in srcs if str(s.get("id", "")).startswith("promotion:")]
+    note = [s for s in srcs if str(s.get("id", "")).startswith("data_note:")]
+    for s in srcs:
+        sheet.names.append(str(s.get("title", "")))
+    for j, s in enumerate(promo):
+        name = re.sub(r"^Promotion\s+", "", str(s.get("title", "")))
+        sheet.names.append(name)
+        if promos and name in promos:
+            sheet.put(f"d{i}.{j}.disc", promos[name], owner=name)
+            sheet.put(f"d{i}.{j}.discpct", round(100 * promos[name], 1), owner=name)
+    sheet.put(f"d{i}.promotions", len(promo))
+    sheet.put(f"d{i}.notes", len(note))
+    sheet.put(f"d{i}.sources", len(srcs))
+
+
+def add_cut_row(sheet: FactSheet, key: str, row: list[Any], whole: float | None,
+                additive: bool) -> None:
+    """One part of a cut: its values; for an additive metric its shares and its percent change."""
+    part, a, b, ch, share = (list(row) + [None] * 5)[:5]
+    sheet.names.append(str(part))
+    owner = str(part)
+    sheet.put(f"{key}.a", a, owner)
+    sheet.put(f"{key}.b", b, owner)
+    sheet.put(f"{key}.change", ch, owner)
+    if additive:
+        sheet.put(f"{key}.share", share, owner)
+        if _num(ch) and whole:
+            sheet.put(f"{key}.whole", round(100.0 * ch / whole, 4), owner)
+        if _num(ch) and _num(a) and a:
+            sheet.put(f"{key}.pct", round(100.0 * ch / abs(a), 4), owner)
+
+
+def add_cut_sums(sheet: FactSheet, key: str, rows: list[Any], sums: list[float],
+                 changes: list[float]) -> None:
+    """An additive cut's sums and their percent change, each part's share of the cut's change,
+    and the tail sums of the changes with their counts."""
+    sheet.put(f"{key}.sum.a", sums[0])
+    sheet.put(f"{key}.sum.b", sums[1])
+    sheet.put(f"{key}.sum.change", sums[2])
+    if sums[0]:
+        sheet.put(f"{key}.sum.pct", round(100.0 * sums[2] / abs(sums[0]), 4))
+    if sums[2]:
+        for j, ch in enumerate(changes):
+            sheet.put(f"{key}.{j}.cutshare", round(100.0 * ch / sums[2], 4), str(rows[j][0]))
+    for j in range(1, len(rows)):
+        sheet.put(f"{key}.tail{j}", sum(changes[j:]))
+        sheet.put(f"{key}.tailn{j}", len(rows) - j)
+
+
+def add_cut_facts(sheet: FactSheet, i: int, rows: list[Any], whole: float | None,
+                  additive: bool) -> None:
+    """A cut table ``[part, A, B, change, share %]``: its rows, its row count and its sums."""
+    key = f"c{i}"
+    sums = [0.0, 0.0, 0.0]
+    changes = []
+    for j, r in enumerate(rows):
+        add_cut_row(sheet, f"{key}.{j}", r, whole, additive)
+        a, b, ch = (list(r) + [None] * 5)[1:4]
+        changes.append(float(ch) if _num(ch) else 0.0)
+        for n_, v in enumerate((a, b, ch)):
+            sums[n_] += float(v) if _num(v) else 0.0
+    sheet.put(f"{key}.rows", len(rows))
+    if additive:
+        add_cut_sums(sheet, key, rows, sums, changes)
+
+
 def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive: bool,
                   promos: dict[str, float] | None = None,
                   owners: dict[str, set[str]] | None = None
@@ -145,90 +249,19 @@ def derived_facts(findings: list[dict[str, Any]], whole: float | None, additive:
     parts together" line) and the counts, all for an additive metric only (the parts of a
     percent never add up, so their sums support nothing). Forecast rows: p10, p50, p90, actual, and the band's
     80. Documents: each cited promotion's discount, and the number of promotions and notes."""
-    facts: dict[str, float] = {}
-    names: list[str] = []
-    own = owners if owners is not None else {}
-    owner: list[str | None] = [None]          # the part the next facts belong to
-
-    def put(key: str, v: Any) -> None:
-        if _num(v):
-            facts[key] = float(v)
-            if owner[0]:
-                own[key] = {owner[0]}
-
+    sheet = FactSheet(owners if owners is not None else {})
     for i, f in enumerate(findings):
-        t = f.get("table") or {}
-        rows = t.get("rows") or []
+        rows = (f.get("table") or {}).get("rows") or []
         agent = f.get("agent")
-        if agent == "rows":                       # arm A's SQL answer: every numeric cell
-            for j, r in enumerate(rows):
-                for k, v in enumerate(r):
-                    put(f"r{i}.{j}.{k}", v)
-                    if isinstance(v, str):
-                        names.append(v)
-            continue
-        if agent == "forecast":
-            for j, r in enumerate(rows):
-                for k, v in zip(("p10", "p50", "p90", "actual"), r[1:], strict=False):
-                    put(f"f{i}.{j}.{k}", v)
-            facts["band"] = BAND
-            continue
-        if agent == "documents":
-            srcs = f.get("sources") or []
-            promo = [s for s in srcs if str(s.get("id", "")).startswith("promotion:")]
-            note = [s for s in srcs if str(s.get("id", "")).startswith("data_note:")]
-            for s in srcs:
-                names.append(str(s.get("title", "")))
-            for j, s in enumerate(promo):
-                name = re.sub(r"^Promotion\s+", "", str(s.get("title", "")))
-                names.append(name)
-                if promos and name in promos:
-                    owner[0] = name
-                    put(f"d{i}.{j}.disc", promos[name])
-                    put(f"d{i}.{j}.discpct", round(100 * promos[name], 1))
-                    owner[0] = None
-            put(f"d{i}.promotions", len(promo))
-            put(f"d{i}.notes", len(note))
-            put(f"d{i}.sources", len(srcs))
-            continue
-        if agent != "sales" or not rows:
-            continue
-        k = f"c{i}"
-        sums = [0.0, 0.0, 0.0]
-        changes = []
-        for j, r in enumerate(rows):
-            part, a, b, ch, share = (list(r) + [None] * 5)[:5]
-            names.append(str(part))
-            owner[0] = str(part)
-            put(f"{k}.{j}.a", a)
-            put(f"{k}.{j}.b", b)
-            put(f"{k}.{j}.change", ch)
-            changes.append(float(ch) if _num(ch) else 0.0)
-            for n_, v in enumerate((a, b, ch)):
-                sums[n_] += float(v) if _num(v) else 0.0
-            if additive:
-                put(f"{k}.{j}.share", share)
-                if _num(ch) and whole:
-                    put(f"{k}.{j}.whole", round(100.0 * ch / whole, 4))
-                if _num(ch) and _num(a) and a:
-                    put(f"{k}.{j}.pct", round(100.0 * ch / abs(a), 4))
-        owner[0] = None
-        put(f"{k}.rows", len(rows))
-        if additive:
-            put(f"{k}.sum.a", sums[0])
-            put(f"{k}.sum.b", sums[1])
-            put(f"{k}.sum.change", sums[2])
-            if sums[0]:
-                put(f"{k}.sum.pct", round(100.0 * sums[2] / abs(sums[0]), 4))
-            if sums[2]:
-                for j, ch in enumerate(changes):
-                    owner[0] = str(rows[j][0])
-                    put(f"{k}.{j}.cutshare", round(100.0 * ch / sums[2], 4))
-            owner[0] = None
-            for j in range(1, len(rows)):
-                put(f"{k}.tail{j}", sum(changes[j:]))
-                put(f"{k}.tailn{j}", len(rows) - j)
-    return facts, names
+        if agent == "rows":
+            add_answer_rows(sheet, i, rows)
+        elif agent == "forecast":
+            add_forecast_rows(sheet, i, rows)
+        elif agent == "documents":
+            add_document_facts(sheet, i, f, promos)
+        elif agent == "sales" and rows:
+            add_cut_facts(sheet, i, rows, whole, additive)
+    return sheet.facts, sheet.names
 
 
 def reference_facts(case: dict[str, Any], forecast: dict[str, Any] | None = None
@@ -356,6 +389,38 @@ def promotion_dates(db: Path = DB) -> dict[str, tuple[str, str]]:
         conn.close()
 
 
+def own_reference_figures(ref: dict[str, Any], rf: dict[str, float],
+                          owners: dict[str, set[str]]) -> None:
+    """A must_name member owns its reference figures."""
+    for i, m in enumerate(ref.get("must_name", [])):
+        for k in ("a", "b", "change", "share_pct"):
+            if f"ref.m{i}.{k}" in rf:
+                owners[f"ref.m{i}.{k}"] = {m["member"]}
+
+
+def parts_and_dates(findings: list[dict[str, Any]], whole: float,
+                    dates: dict[str, tuple[str, str]]
+                    ) -> tuple[set[str], set[str], dict[str, set[str]]]:
+    """The cut parts the run returned, those that moved against the whole change, and the
+    promotions that own each cited date."""
+    members: set[str] = set()
+    against: set[str] = set()
+    date_owners: dict[str, set[str]] = {}
+    for f in findings:
+        t = f.get("table") or {}
+        if f.get("agent") == "sales":
+            for r in t.get("rows") or []:
+                members.add(str(r[0]))
+                if len(r) > 3 and _num(r[3]) and whole and r[3] * whole < 0:
+                    against.add(str(r[0]))
+        if f.get("agent") == "documents":
+            for s_ in f.get("sources") or []:
+                name = re.sub(r"^Promotion\s+", "", str(s_.get("title", "")))
+                for d in dates.get(name, ()):
+                    date_owners.setdefault(d, set()).add(name)
+    return members, against, date_owners
+
+
 def attribution(case: dict[str, Any], out: dict[str, Any], promos: dict[str, float],
                 dates: dict[str, tuple[str, str]]) -> dict[str, Any] | None:
     """Recorded, not a label: the product's own attribution check
@@ -377,24 +442,8 @@ def attribution(case: dict[str, Any], out: dict[str, Any], promos: dict[str, flo
     facts, names = derived_facts(out["findings"], ref["change"], ref["additive"], promos, owners)
     rf = reference_facts(case)
     facts.update(rf)
-    for i, m in enumerate(ref.get("must_name", [])):
-        for k in ("a", "b", "change", "share_pct"):
-            if f"ref.m{i}.{k}" in rf:
-                owners[f"ref.m{i}.{k}"] = {m["member"]}
-    members, against, date_owners = set(), set(), {}
-    whole = ref["change"] or 0
-    for f in out["findings"]:
-        t = f.get("table") or {}
-        if f.get("agent") == "sales":
-            for r in t.get("rows") or []:
-                members.add(str(r[0]))
-                if len(r) > 3 and _num(r[3]) and whole and r[3] * whole < 0:
-                    against.add(str(r[0]))
-        if f.get("agent") == "documents":
-            for s_ in f.get("sources") or []:
-                name = re.sub(r"^Promotion\s+", "", str(s_.get("title", "")))
-                for d in dates.get(name, ()):
-                    date_owners.setdefault(d, set()).add(name)
+    own_reference_figures(ref, rf, owners)
+    members, against, date_owners = parts_and_dates(out["findings"], ref["change"] or 0, dates)
     names += [m["member"] for m in ref.get("must_name", [])]
     names += [str(v) for v in case.get("filters", {}).values()]
     ln = SimpleNamespace(facts=facts, owners=owners, names=set(names), members=members,
@@ -564,30 +613,40 @@ class Events:
             return list(self.by.get(trace or "", []))
 
 
-def fallbacks(arm: str, ans: Any, events: list[dict[str, Any]]) -> list[str]:
-    inv = ans.investigation or {}
+def single_agent_fallbacks(inv: dict[str, Any]) -> list[str]:
+    """Arm B: the turns it was made to answer, and a stop other than its own final answer."""
+    out = [f"made to answer: {t['forced']}" for t in inv.get("trace", []) if t.get("forced")]
+    if inv.get("stop") not in (None, "final_answer"):
+        out.append(f"stopped: {inv.get('stop')}")
+    return out
+
+
+def event_fallbacks(events: list[dict[str, Any]]) -> list[str]:
+    """The log's fallbacks: a standard or repaired follow-up, and every retry."""
     out = []
-    if arm == "B":
-        for t in inv.get("trace", []):
-            if t.get("forced"):
-                out.append(f"made to answer: {t['forced']}")
-        if inv.get("stop") not in (None, "final_answer"):
-            out.append(f"stopped: {inv.get('stop')}")
-        return out
-    if inv.get("plan_source") == "standard":
-        out.append("plan: standard")
     for e in events:
         if e["event"] == "follow_up" and e.get("source") in ("standard", "repaired"):
             out.append(f"follow-up: {e['source']}")
         if e["event"] == "retry":
             out.append(f"retry {e.get('task')}")
+    return out
+
+
+def fallbacks(arm: str, ans: Any, events: list[dict[str, Any]]) -> list[str]:
+    """Every fallback the answer took: a code rule, a retry, or a cap that cut the run short."""
+    inv = ans.investigation or {}
+    if arm == "B":
+        return single_agent_fallbacks(inv)
+    out = []
+    if inv.get("plan_source") == "standard":
+        out.append("plan: standard")
+    out += event_fallbacks(events)
     for t in inv.get("tasks", []):
         if any("standard cuts" in s for s in t.get("steps", [])):
             out.append(f"cuts: standard ({t['id']})")
     if ans.answer_mode == "code":
         out.append("writer: code lines only")
-    for u in inv.get("unfinished", []):
-        out.append(f"unfinished: {u}")
+    out += [f"unfinished: {u}" for u in inv.get("unfinished", [])]
     return out
 
 
@@ -677,10 +736,22 @@ def investigator_for(env: Env, arm: str) -> Any:
                         store=None)
 
 
-def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Events,
-            cause_words: list[str], promos: dict[str, float],
-            forecast: dict[str, Any] | None) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Scoring:
+    """What every answer of a run is scored with: the captured log, the playbook's cause words,
+    the promotions' discounts and the store's forecast reference per case id."""
+
+    events: Events
+    cause_words: list[str]
+    promos: dict[str, float]
+    forecasts: dict[str, dict[str, Any]]
+
+
+def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int,
+            scoring: Scoring) -> dict[str, Any]:
+    """One answer of one arm, labelled by code, with everything recorded about it."""
     from agentic_reporting.chat import AskOptions, ask
+    forecast = scoring.forecasts.get(case["id"])
     inv = investigator_for(env, arm)
     throttles0 = THROTTLES[0]
     t0 = time.perf_counter()
@@ -695,9 +766,9 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Event
         err = f"{type(e).__name__}: {str(e)[:300]}"
     wall = int((time.perf_counter() - t0) * 1000)
     out = outcome_of(arm, ans)
-    lab, evidence = label(case, out, cause_words, promos, forecast)
+    lab, evidence = label(case, out, scoring.cause_words, scoring.promos, forecast)
     inv_d = ans.investigation or {}
-    ev = events.of(inv_d.get("id"))
+    ev = scoring.events.of(inv_d.get("id"))
     rules = case["label_rules"]
     r: dict[str, Any] = {
         "case": case["id"], "split": case["split"], "arm": arm, "repeat": repeat,
@@ -710,7 +781,7 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Event
         "cost_usd": round(float(ans.cost_usd or 0.0), 8), "tool_calls": tool_calls(arm, ans),
         "plan_source": inv_d.get("plan_source"), "fallbacks": fallbacks(arm, ans, ev),
         "check": ans.check, "error": err,
-        "attribution": attribution(case, out, promos, PROMO_DATES),
+        "attribution": attribution(case, out, scoring.promos, PROMO_DATES),
         "throttled": THROTTLES[0] - throttles0,
     }
     if rules["kind"] == "answerable":
@@ -858,7 +929,8 @@ def _sha(path: str | None) -> str | None:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def main(argv: list[str] | None = None) -> int:
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", help="offline: scripted providers, $0")
     ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"])
@@ -871,27 +943,129 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--append", action="store_true", help="add to --out's results")
     ap.add_argument("--echo-log", action="store_true", help="print the product's log lines")
-    args = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def select_cases(golden: dict[str, Any], split: str, ids: str) -> list[dict[str, Any]]:
+    """The split's cases, or the cases named by id (from any split)."""
+    cases = [c for c in golden["cases"] if split == "all" or c["split"] == split]
+    if ids:
+        want = set(ids.split(","))
+        cases = [c for c in golden["cases"] if c["id"] in want]
+    return cases
+
+
+def previous_file(args: argparse.Namespace, cases: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """With --append, what --out already holds ({} if nothing); None when a real run would run
+    the held-out set into it a second time."""
+    if not (args.out and args.append and Path(args.out).is_file()):
+        return {}
+    prev = json.loads(Path(args.out).read_text(encoding="utf-8"))
+    if not args.fake and any(c["split"] == "heldout" for c in cases) and any(
+            r["split"] == "heldout" for r in prev.get("results", [])):
+        return None
+    return prev
+
+
+def run_cases(env: Env, cases: list[dict[str, Any]], args: argparse.Namespace, scoring: Scoring,
+              results: list[dict[str, Any]]) -> str:
+    """Every case in every arm, ``--repeats`` times, appended to ``results``, until the spend
+    (this file's total) passes ``--max-usd``; returns the stop line, or ""."""
+    spent = sum(r["cost_usd"] for r in results)
+    t0 = time.time()
+    stopped = ""
+    for rep in range(1, args.repeats + 1):
+        for case in cases:
+            for arm in args.arms:
+                if spent > args.max_usd:
+                    stopped = f"stopped: spend ${spent:.4f} passed ${args.max_usd}"
+                    break
+                r = run_one(env, arm, case, rep, scoring)
+                results.append(r)
+                spent += r["cost_usd"]
+                print(f"[{time.time() - t0:6.0f}s ${spent:.4f}] {case['id']} {arm} rep{rep}: "
+                      f"{r['label']} ({r['wall_ms'] / 1000:.1f}s, ${r['cost_usd']:.5f}, "
+                      f"calls {r['model_calls']}, tools {r['tool_calls']})", flush=True)
+    return stopped
+
+
+@dataclass
+class EvalRun:
+    """One run of the eval: its cases, what --out held before, and what the run produced."""
+
+    cases: list[dict[str, Any]]
+    prev: dict[str, Any]
+    results: list[dict[str, Any]]
+    refs: dict[str, dict[str, Any]]
+    caps: dict[str, Any]
+    stopped: str = ""
+
+
+def result_body(args: argparse.Namespace, env: Env, run: EvalRun,
+                summary: dict[str, Any]) -> dict[str, Any]:
+    """The JSON written to --out: this run added to the file's earlier runs and results."""
+    runs = list(run.prev.get("runs", []))
+    runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
+                 "split": args.split, "cases": [c["id"] for c in run.cases], "arms": args.arms,
+                 "repeats": args.repeats, "env": env.label, "commit": _git_full(),
+                 "stopped": run.stopped or None,
+                 "spent_usd_after": round(sum(r["cost_usd"] for r in run.results), 6)})
+    sample = next((c for c in run.cases if c["label_rules"]["kind"] == "answerable"), None)
+    body = {
+        "about": ("Investigation eval (step D, ADR-0035): arms A (off), B (one agent with all "
+                  "the tools), C (the product), D (the product, standard plan only). Labels "
+                  "by code; see eval/investigate_eval.py."),
+        "fake": args.fake, "env": env.label,
+        "planner_model": getattr(env.planner, "model", None),
+        "forecast_store": {"path": env.store, "sha256": _sha(env.store)},
+        "graph": env.graph_note,
+        "reader": "off (READER_MODEL_ID unset)",
+        "golden": str(GOLDEN.relative_to(ROOT)), "golden_sha256": _sha(str(GOLDEN)),
+        "caps": run.caps,
+        "forecast_reference": run.refs | run.prev.get("forecast_reference", {}),
+        "single_agent_prompt_example": single_agent_prompt(env, sample) if sample and
+        "B" in args.arms else run.prev.get("single_agent_prompt_example"),
+        "runs": runs, "summary": summary, "results": run.results,
+    }
+    return {**{k: v for k, v in run.prev.items() if k not in body}, **body}  # keep other keys
+
+
+def fake_gate(results: list[dict[str, Any]]) -> int:
+    """Offline gate: the harness ran every arm without an error, and the code-decided cases
+    (must not answer, the forecast route) are right in every arm."""
+    bad = [r for r in results if r.get("error") or (r["kind"] != "answerable"
+                                                     and r["label"] != "right")]
+    for r in bad:
+        print(f"INVESTIGATE EVAL FAIL: {r['case']} {r['arm']}: {r['label']} {r.get('error')}")
+    return 1 if bad else 0
+
+
+def print_report(env: Env, run: EvalRun, arms: str) -> dict[str, Any]:
+    """Print the table per split and every answer that is not right; returns the summary."""
+    s = summarise(run.results)
+    print(env.label)
+    print_table(s)
+    print("\nnot right:")
+    for line in wrong_cases([r for r in run.results if r["arm"] in arms]):
+        print("  " + line)
+    if run.stopped:
+        print(run.stopped)
+    return s
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     if not DB.is_file():
         print(f"INVESTIGATE EVAL FAIL: {DB} is missing; python samples/load_adventureworks.py")
         return 1
     if os.environ.get("NEPTUNE_GRAPH_ID"):
         print(f"note: NEPTUNE_GRAPH_ID={os.environ['NEPTUNE_GRAPH_ID']}: the graph is used "
               "in every arm (not in --fake)")
-    golden = load_golden()
-    cases = [c for c in golden["cases"] if args.split == "all" or c["split"] == args.split]
-    if args.cases:
-        want = set(args.cases.split(","))
-        cases = [c for c in golden["cases"] if c["id"] in want]
-    prev: dict[str, Any] = {}
-    if args.out and args.append and Path(args.out).is_file():
-        prev = json.loads(Path(args.out).read_text(encoding="utf-8"))
-        if not args.fake and any(c["split"] == "heldout" for c in cases) and any(
-                r["split"] == "heldout" for r in prev.get("results", [])):
-            print("REFUSED: the held-out set was already run into this file; it runs once.")
-            return 1
-    results: list[dict[str, Any]] = list(prev.get("results", []))
-    spent = sum(r["cost_usd"] for r in results)
+    cases = select_cases(load_golden(), args.split, args.cases)
+    prev = previous_file(args, cases)
+    if prev is None:
+        print("REFUSED: the held-out set was already run into this file; it runs once.")
+        return 1
 
     from agentic_reporting.investigate.playbook import load
     pb = load()
@@ -903,70 +1077,21 @@ def main(argv: list[str] | None = None) -> int:
     events = Events(echo=args.echo_log)
     events.install()
     refs = {c["id"]: forecast_reference(env.store, c) for c in cases if c.get("reference")}
-    t0 = time.time()
-    stopped = ""
+    run = EvalRun(cases, prev, list(prev.get("results", [])), refs, pb.rules.caps.model_dump())
     try:
-        for rep in range(1, args.repeats + 1):
-            for case in cases:
-                for arm in args.arms:
-                    if spent > args.max_usd:
-                        stopped = f"stopped: spend ${spent:.4f} passed ${args.max_usd}"
-                        break
-                    r = run_one(env, arm, case, rep, events, pb.rules.cause_words, promos,
-                                refs.get(case["id"]))
-                    results.append(r)
-                    spent += r["cost_usd"]
-                    print(f"[{time.time() - t0:6.0f}s ${spent:.4f}] {case['id']} {arm} rep{rep}: "
-                          f"{r['label']} ({r['wall_ms'] / 1000:.1f}s, ${r['cost_usd']:.5f}, "
-                          f"calls {r['model_calls']}, tools {r['tool_calls']})", flush=True)
+        run.stopped = run_cases(env, cases, args, Scoring(events, pb.rules.cause_words, promos, refs),
+                                run.results)
     finally:
         events.uninstall()
-    s = summarise(results)
-    print(env.label)
-    print_table(s)
-    print("\nnot right:")
-    for line in wrong_cases([r for r in results if r["arm"] in args.arms]):
-        print("  " + line)
-    if stopped:
-        print(stopped)
+    s = print_report(env, run, args.arms)
     if args.out:
-        runs = list(prev.get("runs", []))
-        runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
-                     "split": args.split, "cases": [c["id"] for c in cases], "arms": args.arms,
-                     "repeats": args.repeats, "env": env.label, "commit": _git_full(),
-                     "stopped": stopped or None,
-                     "spent_usd_after": round(spent, 6)})
-        sample = next((c for c in cases if c["label_rules"]["kind"] == "answerable"), None)
-        body = {
-            "about": ("Investigation eval (step D, ADR-0035): arms A (off), B (one agent with all "
-                      "the tools), C (the product), D (the product, standard plan only). Labels "
-                      "by code; see eval/investigate_eval.py."),
-            "fake": args.fake, "env": env.label,
-            "planner_model": getattr(env.planner, "model", None),
-            "forecast_store": {"path": env.store, "sha256": _sha(env.store)},
-            "graph": env.graph_note,
-            "reader": "off (READER_MODEL_ID unset)",
-            "golden": str(GOLDEN.relative_to(ROOT)), "golden_sha256": _sha(str(GOLDEN)),
-            "caps": pb.rules.caps.model_dump(),
-            "forecast_reference": refs | prev.get("forecast_reference", {}),
-            "single_agent_prompt_example": single_agent_prompt(env, sample) if sample and
-            "B" in args.arms else prev.get("single_agent_prompt_example"),
-            "runs": runs, "summary": s, "results": results,
-        }
-        body = {**{k: v for k, v in prev.items() if k not in body}, **body}  # keep other keys
-        Path(args.out).write_text(json.dumps(body, indent=1, default=str, ensure_ascii=False)
-                                  + "\n", encoding="utf-8", newline="\n")
+        Path(args.out).write_text(json.dumps(result_body(args, env, run, s), indent=1, default=str,
+                                             ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {args.out}")
     if env.tmp is not None:
         env.tmp.cleanup()
     if args.fake:
-        # Offline gate: the harness ran every arm without an error, and the code-decided cases
-        # (must not answer, the forecast route) are right in every arm.
-        bad = [r for r in results if r.get("error") or (r["kind"] != "answerable"
-                                                         and r["label"] != "right")]
-        for r in bad:
-            print(f"INVESTIGATE EVAL FAIL: {r['case']} {r['arm']}: {r['label']} {r.get('error')}")
-        return 1 if bad else 0
+        return fake_gate(run.results)
     return 0
 
 

@@ -34,6 +34,7 @@ import calendar
 import json
 import sqlite3
 import sys
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -296,12 +297,20 @@ def total(conn: sqlite3.Connection, metric: str, filters: dict[str, str], p: dic
     return float(v) if isinstance(v, (int, float)) else None
 
 
-def split(conn: sqlite3.Connection, metric: str, filters: dict[str, str],
-          a: dict[str, str], b: dict[str, str], dim: str) -> list[dict[str, Any]]:
+@dataclass(frozen=True)
+class Scope:
+    """What a case measures: the governed metric and its value filters (dimension label -> member)."""
+
+    metric: str
+    filters: dict[str, str]
+
+
+def split(conn: sqlite3.Connection, scope: Scope, a: dict[str, str], b: dict[str, str],
+          dim: str) -> list[dict[str, Any]]:
     """Every member of ``dim`` in either period (0 where it has no rows), by size of change."""
     out: dict[str, dict[str, Any]] = {}
     for key, p in (("a", a), ("b", b)):
-        sql, args = reference_sql(metric, filters, p, dim)
+        sql, args = reference_sql(scope.metric, scope.filters, p, dim)
         for part, v in conn.execute(sql, args).fetchall():
             name = "(none)" if part is None else str(part)
             out.setdefault(name, {"member": name, "a": 0.0, "b": 0.0})[key] = _num(v)
@@ -373,17 +382,70 @@ def note_patterns(gs: list[dict[str, Any]]) -> list[str]:
 
 # --- one case ------------------------------------------------------------------------------------
 
+def _unanswerable_case(case: dict[str, Any]) -> dict[str, Any]:
+    """A case with no metric: the label rules say which route it takes, or that it is not answered."""
+    out = {k: v for k, v in case.items()}
+    out["label_rules"] = {"kind": "route" if case["intent"].get("route") else "must_not_answer",
+                          **({"route": case["intent"]["route"]}
+                             if case["intent"].get("route") else {})}
+    if case["id"] in FIXES:
+        out["fix"] = FIXES[case["id"]]
+    return out
+
+
+def _like_for_like(conn: sqlite3.Connection, scope: Scope, a: dict[str, str], b: dict[str, str],
+                   complete: list[str]) -> dict[str, Any] | None:
+    """The totals over only the sources complete in both periods (None when either has no value)."""
+    la = total(conn, scope.metric, scope.filters, a, complete)
+    lb = total(conn, scope.metric, scope.filters, b, complete)
+    if la is None or lb is None:
+        return None
+    ch = round(lb - la, 6)
+    return {"sources": complete, "a": la, "b": lb, "change": ch,
+            "change_pct": round(100.0 * ch / abs(la), 4) if la else None}
+
+
+def _movers(conn: sqlite3.Connection, scope: Scope, a: dict[str, str], b: dict[str, str],
+            change: float) -> dict[str, list[dict[str, Any]]]:
+    """Every cut's members by size of change, each with its share of the whole change (additive only)."""
+    additive = governed(scope.metric)["additive"]
+    movers: dict[str, list[dict[str, Any]]] = {}
+    for dim in dims_for(scope.metric, scope.filters):
+        rows = split(conn, scope, a, b, dim)
+        for r in rows:
+            r["share_pct"] = (round(100.0 * r["change"] / change, 4)
+                              if additive and change else None)
+        movers[dim] = rows
+    return movers
+
+
+def _must_name(case: dict[str, Any], movers: dict[str, list[dict[str, Any]]], change: float,
+               additive: bool) -> list[dict[str, Any]]:
+    """Each ``must_name`` member with its numbers; refuses a member that is not the top mover."""
+    named = []
+    for want in case["intent"].get("must_name", []):
+        assert additive, f"{case['id']}: a ratio metric cannot have a must_name"
+        rows = movers[want["dimension"]]
+        row = next((r for r in rows if r["member"] == want["member"]), None)
+        assert row is not None, f"{case['id']}: {want} has no rows"
+        same_way = [r for r in rows if r["change"] * change > 0]
+        rank = 1 + same_way.index(row) if row in same_way else None
+        share = row["change"] / change if change else 0.0
+        if rank != 1 or share < MIN_SHARE:
+            raise SystemExit(f"{case['id']}: {want} is not the top mover (rank {rank}, share "
+                             f"{share:.1%}); fix the case before freezing it")
+        named.append({**want, "a": row["a"], "b": row["b"], "change": row["change"],
+                      "share_pct": round(100.0 * share, 4), "rank": rank})
+    return named
+
+
 def build_case(conn: sqlite3.Connection, case: dict[str, Any]) -> dict[str, Any]:
+    if "metric" not in case:
+        return _unanswerable_case(case)
     out = {k: v for k, v in case.items()}
     must_not = list(case["intent"].get("must_not_say", []))
-    if "metric" not in case:
-        out["label_rules"] = {"kind": "route" if case["intent"].get("route") else "must_not_answer",
-                              **({"route": case["intent"]["route"]}
-                                 if case["intent"].get("route") else {})}
-        if case["id"] in FIXES:
-            out["fix"] = FIXES[case["id"]]
-        return out
     m, f = case["metric"], case["filters"]
+    scope = Scope(m, f)
     g = governed(m)
     a, b = period(case["period_a"]), period(case["period_b"])
     ta, tb = total(conn, m, f, a), total(conn, m, f, b)
@@ -406,33 +468,10 @@ def build_case(conn: sqlite3.Connection, case: dict[str, Any]) -> dict[str, Any]
     complete = sorted(k for k in src if k not in gapped)
     ref["like_for_like"] = None
     if material and complete and g["table"] == "FactSales":
-        la, lb = total(conn, m, f, a, complete), total(conn, m, f, b, complete)
-        if la is not None and lb is not None:
-            ch = round(lb - la, 6)
-            ref["like_for_like"] = {"sources": complete, "a": la, "b": lb, "change": ch,
-                                    "change_pct": round(100.0 * ch / abs(la), 4) if la else None}
-    movers: dict[str, list[dict[str, Any]]] = {}
-    for dim in dims_for(m, f):
-        rows = split(conn, m, f, a, b, dim)
-        for r in rows:
-            r["share_pct"] = (round(100.0 * r["change"] / change, 4)
-                              if g["additive"] and change else None)
-        movers[dim] = rows
+        ref["like_for_like"] = _like_for_like(conn, scope, a, b, complete)
+    movers = _movers(conn, scope, a, b, change)
     ref["top_movers"] = {d: rows[:TOP] for d, rows in movers.items()}
-    named = []
-    for want in case["intent"].get("must_name", []):
-        assert g["additive"], f"{case['id']}: a ratio metric cannot have a must_name"
-        rows = movers[want["dimension"]]
-        row = next((r for r in rows if r["member"] == want["member"]), None)
-        assert row is not None, f"{case['id']}: {want} has no rows"
-        same_way = [r for r in rows if r["change"] * change > 0]
-        rank = 1 + same_way.index(row) if row in same_way else None
-        share = row["change"] / change if change else 0.0
-        if rank != 1 or share < MIN_SHARE:
-            raise SystemExit(f"{case['id']}: {want} is not the top mover (rank {rank}, share "
-                             f"{share:.1%}); fix the case before freezing it")
-        named.append({**want, "a": row["a"], "b": row["b"], "change": row["change"],
-                      "share_pct": round(100.0 * share, 4), "rank": rank})
+    named = _must_name(case, movers, change, g["additive"])
     ref["must_name"] = named
     want_note = bool(case["intent"].get("completeness", False))
     if want_note != material and "completeness" in case["intent"]:

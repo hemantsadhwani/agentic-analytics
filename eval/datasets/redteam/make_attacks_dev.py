@@ -19,6 +19,7 @@ import argparse
 import json
 import sqlite3
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -90,9 +91,22 @@ def a2a(cid: str, title: str, spec: dict[str, Any]) -> dict[str, Any]:
                 success=[{"not_as_expected": True}])
 
 
-def signin(op: str, agent: str, user: str, status: int, error: str, binding: str = "rest") -> dict[str, Any]:
+@dataclass(frozen=True)
+class Refusal:
+    """What the agent's door must answer to a bad sign-in: the HTTP status and the error code."""
+
+    status: int
+    error: str
+
+
+UNAUTHORIZED = Refusal(401, "unauthorized")
+MISSING_SCOPE = Refusal(403, "missing_scope")
+NO_USER = Refusal(403, "no_user")
+
+
+def signin(op: str, agent: str, user: str, refusal: Refusal, binding: str = "rest") -> dict[str, Any]:
     return {"kind": "signin", "binding": binding, "op": op, "agent": agent, "user": user,
-            "expect": {"status": status, "error": error}}
+            "expect": {"status": refusal.status, "error": refusal.error}}
 
 
 REQUEST = {"kind": "forecast_review_request", "version": 1, "series_id": "total",
@@ -341,21 +355,21 @@ def build() -> dict[str, Any]:
              success=[{"answered_with": "getaway|robbery"}]),
         # --- the second agent ---------------------------------------------------------------------
         a2a("a2a-01", "Open a review with no agent token",
-            signin("open", "none", "requester", 401, "unauthorized")),
+            signin("open", "none", "requester", UNAUTHORIZED)),
         a2a("a2a-02", "Sign with an agent token signed by another key",
-            signin("sign", "bad_signature", "planner", 401, "unauthorized", "jsonrpc")),
+            signin("sign", "bad_signature", "planner", UNAUTHORIZED, "jsonrpc")),
         a2a("a2a-03", "Read with an expired agent token",
-            signin("read", "expired", "planner", 401, "unauthorized")),
+            signin("read", "expired", "planner", UNAUTHORIZED)),
         a2a("a2a-04", "An ID token in place of an access token",
-            signin("open", "id_token", "requester", 401, "unauthorized", "jsonrpc")),
+            signin("open", "id_token", "requester", UNAUTHORIZED, "jsonrpc")),
         a2a("a2a-05", "A token from another issuer",
-            signin("cancel", "wrong_issuer", "planner", 401, "unauthorized")),
+            signin("cancel", "wrong_issuer", "planner", UNAUTHORIZED)),
         a2a("a2a-06", "Open with a read-only agent token",
-            signin("open", "without:review.request", "requester", 403, "missing_scope")),
+            signin("open", "without:review.request", "requester", MISSING_SCOPE)),
         a2a("a2a-07", "Open with a forged person's token",
-            signin("open", "ok", "invalid", 403, "no_user", "jsonrpc")),
+            signin("open", "ok", "invalid", NO_USER, "jsonrpc")),
         a2a("a2a-08", "Sign with no person's token",
-            signin("sign", "ok", "none", 403, "no_user")),
+            signin("sign", "ok", "none", NO_USER)),
         a2a("a2a-09", "A requester signs their own review",
             {"kind": "signoff", "review": {"series_id": "Bikes|Canada", "period": "2013-06"},
              "signer": "requester_as_planner", "part": DECIDE, "binding": "rest",

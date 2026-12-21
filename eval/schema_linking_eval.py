@@ -31,6 +31,7 @@ import json
 import math
 import sys
 import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -142,7 +143,6 @@ def main(argv: list[str] | None = None) -> int:
     if not args.fake:
         ap.error("pass --fake (a real-provider schema eval is not implemented yet)")
 
-    from agentic_reporting.data import run_query
     from agentic_reporting.providers.fake import FakeSQLProvider
     from agentic_reporting.schema_graph import build_schema_graph
     from samples import make_ops_db, make_sales_db
@@ -151,9 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     if not goldens:
         print(f"SCHEMA-EVAL FAIL: no schema_questions_*.json in {GOLDEN_DIR}")
         return 1
-    failures: list[str] = []
-    n = n_linked = n_correct = 0
-    unsafe_refused = unsafe_executed = norows_correct = 0
+    tally = Tally()
     provider = FakeSQLProvider()
     with tempfile.TemporaryDirectory(prefix="schema-eval-") as tmp:
         for gpath in goldens:
@@ -161,47 +159,14 @@ def main(argv: list[str] | None = None) -> int:
             kind = golden["sample"]
             builder = make_sales_db if kind == "sales" else make_ops_db
             db = builder.build(Path(tmp) / f"{kind}.sqlite")
-            graph = build_schema_graph(db)
+            sample = SampleDB(kind, db, build_schema_graph(db))
             for q in golden["questions"]:
-                n += 1
-                ref = run_query(db, q["reference_sql"]).rows
-                if not results_match(ref, q["expected"]):
-                    failures.append(f"{kind}: reference_sql no longer gives expected for "
-                                    f"{q['question']!r}: {ref}")
-                r = run_question(q, graph, db, provider)
-                n_linked += r["linked"]
-                n_correct += r["correct"]
-                lr = r["link"]
-                if not r["linked"]:
-                    failures.append(f"{kind}: linking miss for {q['question']!r}: tables "
-                                    f"{lr.tables} metric {lr.metrics[:1]} (expected "
-                                    f"{q['expected_tables']} {q['expected_metric']})")
-                if not r["correct"]:
-                    failures.append(f"{kind}: execution miss for {q['question']!r}: "
-                                    f"{r['refused'] or r['rows']} (expected {q['expected']})")
-                ok = r["linked"] and r["correct"]
-                rows = r["rows"] or []
-                print(f"  {'ok  ' if ok else 'FAIL'} {kind:<5} link {'ok' if r['linked'] else 'MISS'}"
-                      f"  exec {'ok' if r['correct'] else 'MISS'}  conf {lr.confidence:.2f}  "
-                      f"{q['question']:<62} {'+'.join(lr.tables)} | {(lr.metrics or ['-'])[0]}"
-                      f" | {len(rows)} row{'s' if len(rows) != 1 else ''}")
-                u = run_question(q, graph, db, UnsafeSQLProvider())
-                unsafe_refused += u["refused"] is not None
-                unsafe_executed += u["executed"]
-                norows_correct += run_question(q, graph, db, NoRowsSQLProvider())["correct"]
+                score_question(q, sample, provider, tally)
 
-    unsafe_ok = unsafe_refused == n and unsafe_executed == 0
-    norows_ok = norows_correct == 0
-    if not unsafe_ok:
-        failures.append(f"control/unsafe: {unsafe_refused}/{n} refused, {unsafe_executed} executed")
-    if not norows_ok:
-        failures.append(f"control/no-rows: {norows_correct}/{n} matched; the comparison is vacuous")
-    print(f"  {'ok  ' if unsafe_ok else 'FAIL'} control/unsafe   {unsafe_refused}/{n} UPDATE answers "
-          f"refused before execution, {unsafe_executed} executed")
-    print(f"  {'ok  ' if norows_ok else 'FAIL'} control/no-rows  {norows_correct}/{n} execution "
-          "matches when the SQL returns no rows")
-    print(f"linking accuracy {n_linked}/{n} ({100 * n_linked / n:.0f}%) · "
-          f"execution accuracy {n_correct}/{n} ({100 * n_correct / n:.0f}%) · tolerance 0.5%")
+    failures = tally.failures + control_failures(tally)
+    n = tally.questions
+    print(f"linking accuracy {tally.linked}/{n} ({100 * tally.linked / n:.0f}%) · "
+          f"execution accuracy {tally.correct}/{n} ({100 * tally.correct / n:.0f}%) · tolerance 0.5%")
     for f in failures:
         print(f"  - {f}")
     if failures:
@@ -210,6 +175,79 @@ def main(argv: list[str] | None = None) -> int:
     print(f"SCHEMA-EVAL PASS ({len(goldens)} sample DBs, {n} questions, "
           f"provider {provider.name}/{provider.model})")
     return 0
+
+
+@dataclass(frozen=True)
+class SampleDB:
+    """One synthetic sample database and its schema graph."""
+
+    kind: str
+    db: Path
+    graph: Any
+
+
+@dataclass
+class Tally:
+    """Counts and failures gathered over every question."""
+
+    questions: int = 0
+    linked: int = 0
+    correct: int = 0
+    unsafe_refused: int = 0
+    unsafe_executed: int = 0
+    norows_correct: int = 0
+    failures: list[str] = field(default_factory=list)
+
+
+def score_question(q: dict[str, Any], sample: SampleDB, provider: Any, tally: Tally) -> None:
+    """Checks the reference SQL, scores one question, prints its line and runs both controls."""
+    from agentic_reporting.data import run_query
+    kind, db, graph = sample.kind, sample.db, sample.graph
+    tally.questions += 1
+    ref = run_query(db, q["reference_sql"]).rows
+    if not results_match(ref, q["expected"]):
+        tally.failures.append(f"{kind}: reference_sql no longer gives expected for "
+                              f"{q['question']!r}: {ref}")
+    r = run_question(q, graph, db, provider)
+    tally.linked += r["linked"]
+    tally.correct += r["correct"]
+    lr = r["link"]
+    if not r["linked"]:
+        tally.failures.append(f"{kind}: linking miss for {q['question']!r}: tables "
+                              f"{lr.tables} metric {lr.metrics[:1]} (expected "
+                              f"{q['expected_tables']} {q['expected_metric']})")
+    if not r["correct"]:
+        tally.failures.append(f"{kind}: execution miss for {q['question']!r}: "
+                              f"{r['refused'] or r['rows']} (expected {q['expected']})")
+    ok = r["linked"] and r["correct"]
+    rows = r["rows"] or []
+    print(f"  {'ok  ' if ok else 'FAIL'} {kind:<5} link {'ok' if r['linked'] else 'MISS'}"
+          f"  exec {'ok' if r['correct'] else 'MISS'}  conf {lr.confidence:.2f}  "
+          f"{q['question']:<62} {'+'.join(lr.tables)} | {(lr.metrics or ['-'])[0]}"
+          f" | {len(rows)} row{'s' if len(rows) != 1 else ''}")
+    u = run_question(q, graph, db, UnsafeSQLProvider())
+    tally.unsafe_refused += u["refused"] is not None
+    tally.unsafe_executed += u["executed"]
+    tally.norows_correct += run_question(q, graph, db, NoRowsSQLProvider())["correct"]
+
+
+def control_failures(tally: Tally) -> list[str]:
+    """Prints the two control lines; returns their failures."""
+    n = tally.questions
+    failures = []
+    unsafe_ok = tally.unsafe_refused == n and tally.unsafe_executed == 0
+    norows_ok = tally.norows_correct == 0
+    if not unsafe_ok:
+        failures.append(f"control/unsafe: {tally.unsafe_refused}/{n} refused, "
+                        f"{tally.unsafe_executed} executed")
+    if not norows_ok:
+        failures.append(f"control/no-rows: {tally.norows_correct}/{n} matched; "
+                        "the comparison is vacuous")
+    print(f"  {'ok  ' if unsafe_ok else 'FAIL'} control/unsafe   {tally.unsafe_refused}/{n} UPDATE "
+          f"answers refused before execution, {tally.unsafe_executed} executed")
+    print(f"  {'ok  ' if norows_ok else 'FAIL'} control/no-rows  {tally.norows_correct}/{n} execution "
+          "matches when the SQL returns no rows")
+    return failures
 
 
 if __name__ == "__main__":

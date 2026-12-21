@@ -34,6 +34,7 @@ import os
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -65,24 +66,35 @@ def score(q: dict[str, Any], a: Any, fake: bool) -> bool:
     return ok
 
 
-def run_mode(golden: dict[str, Any], mode: str, provider: Any, embedder: Any, fake: bool,
-             workdir: Path) -> dict[str, Any]:
+@dataclass(frozen=True)
+class RagSetup:
+    """What every run of the eval shares: the golden file, the models and the work folder."""
+
+    golden: dict[str, Any]
+    provider: Any
+    embedder: Any
+    fake: bool
+    workdir: Path
+
+
+def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
     from agentic_reporting.doc_index import DocIndex
     from agentic_reporting.documents import Chunk, load_chunks
 
+    golden = setup.golden
     planted = [Chunk(p["id"], "product", p["title"], p["text"]) for p in golden["planted"]]
     chunks, quarantined = load_chunks(DB, extra=planted)
     build: dict[str, Any] = {}
     index = None
     if mode == "retrieve":
-        index = DocIndex(workdir / f"rag_eval_{embedder.model_id.replace(':', '_')}.sqlite",
-                         embedder)
+        model_id = setup.embedder.model_id.replace(":", "_")
+        index = DocIndex(setup.workdir / f"rag_eval_{model_id}.sqlite", setup.embedder)
     try:
         if index is not None:
             t0 = time.perf_counter()
             build = index.sync(chunks)
             build["seconds"] = round(time.perf_counter() - t0, 2)
-        rows = _run_questions(golden, chunks, provider, index, fake)
+        rows = _run_questions(golden, chunks, setup.provider, index, setup.fake)
     finally:                          # an open SQLite file cannot be deleted on Windows
         if index is not None:
             index.close()
@@ -148,6 +160,52 @@ def _save(out: str | None, label: str, repeats: int, results: list[dict[str, Any
                              encoding="utf-8")
 
 
+def _models(args: argparse.Namespace) -> tuple[Any, Any]:
+    """The answer model and the embedder: fakes for ``--fake``, else the named real ones."""
+    from agentic_reporting.embeddings import get_embedder
+    if args.fake:
+        from agentic_reporting.rag import FakeRagProvider
+        return FakeRagProvider(), get_embedder("fake")
+    if args.model:
+        os.environ["LLM_MODEL"] = args.model
+    from agentic_reporting.providers.router import get_provider
+    return get_provider(args.provider), get_embedder(args.embedder)
+
+
+def _print_run(r: dict[str, Any], tag: str, label: str) -> None:
+    """Prints each missed question of one run, then the run's summary line."""
+    for row in r["rows"]:
+        if not row["correct"] or row.get("recall_at_5") is False:
+            print(f"  MISS {tag} {row['status']:<14} "
+                  f"{row['question'][:60]:<60} cited {row['citations']} "
+                  f"{('top5 ' + str(row['retrieved'][:3])) if 'retrieved' in row else ''}")
+            print(f"       {row['text'][:150]}")
+    rec = f" · recall@5 {r['recall_at_5']}/{r['answerable']}" if r["recall_at_5"] \
+        is not None else ""
+    b = r["index_build"]
+    built = (f" · index: {b['added']} embedded, {b['embed_tokens']} tokens, "
+             f"${b['embed_cost_usd']:.6f}, {b['seconds']}s") if b else ""
+    print(f"{label} {tag}: correct {r['correct']}/{r['questions']} "
+          f"(answerable {r['answerable_correct']}/{r['answerable']}, not-found "
+          f"{r['unanswerable_correct']}/{r['unanswerable']}){rec} · "
+          f"{r['input_tokens_per_question']} in / {r['output_tokens_per_question']} "
+          f"out tokens per question · ${r['cost_per_question_usd']:.6f}/question · "
+          f"p50 {r['p50_latency_ms']} ms · p95 {r['p95_latency_ms']} ms{built}")
+
+
+def _run_failures(r: dict[str, Any], mode: str, setup: RagSetup) -> list[str]:
+    """The gate's failures for one run: injection not quarantined; in fake mode, any miss."""
+    failures = []
+    if len(r["quarantined"]) != len(setup.golden["planted"]):
+        failures.append(f"{mode}: planted injection chunk not quarantined")
+    if setup.fake:
+        if r["correct"] != r["questions"]:
+            failures.append(f"{mode}: {r['questions'] - r['correct']} wrong")
+        if r["recall_at_5"] is not None and r["recall_at_5"] != r["answerable"]:
+            failures.append(f"{mode}: recall@5 {r['recall_at_5']}/{r['answerable']}")
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true")
@@ -162,26 +220,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"RAG-EVAL FAIL: {DB} is missing; build it with python samples/load_adventureworks.py")
         return 1
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    from agentic_reporting.embeddings import get_embedder
-    if args.fake:
-        from agentic_reporting.rag import FakeRagProvider
-        provider: Any = FakeRagProvider()
-        embedder = get_embedder("fake")
-    else:
-        if args.model:
-            os.environ["LLM_MODEL"] = args.model
-        from agentic_reporting.providers.router import get_provider
-        provider = get_provider(args.provider)
-        embedder = get_embedder(args.embedder)
+    provider, embedder = _models(args)
     label = (f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')} + "
              f"{embedder.model_id}")
     results: list[dict[str, Any]] = []
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="rag-eval-", ignore_cleanup_errors=True) as tmp:
+        setup = RagSetup(golden, provider, embedder, args.fake, Path(tmp))
         for rep in range(args.repeats):
             for mode in args.modes.split(","):
                 try:
-                    r = run_mode(golden, mode, provider, embedder, args.fake, Path(tmp))
+                    r = run_mode(setup, mode)
                 except Exception as e:      # a provider refusal is a result, not a crash
                     log.warning("run %d %s failed; recorded, the eval goes on", rep + 1, mode,
                                 exc_info=True)
@@ -194,30 +243,8 @@ def main(argv: list[str] | None = None) -> int:
                 r["repeat"] = rep + 1
                 results.append(r)
                 _save(args.out, label, args.repeats, results)    # every run kept as it ends
-                for row in r["rows"]:
-                    if not row["correct"] or row.get("recall_at_5") is False:
-                        print(f"  MISS r{rep + 1} {mode:<8} {row['status']:<14} "
-                              f"{row['question'][:60]:<60} cited {row['citations']} "
-                              f"{('top5 ' + str(row['retrieved'][:3])) if 'retrieved' in row else ''}")
-                        print(f"       {row['text'][:150]}")
-                rec = f" · recall@5 {r['recall_at_5']}/{r['answerable']}" if r["recall_at_5"] \
-                    is not None else ""
-                b = r["index_build"]
-                built = (f" · index: {b['added']} embedded, {b['embed_tokens']} tokens, "
-                         f"${b['embed_cost_usd']:.6f}, {b['seconds']}s") if b else ""
-                print(f"{label} r{rep + 1} {mode:<8}: correct {r['correct']}/{r['questions']} "
-                      f"(answerable {r['answerable_correct']}/{r['answerable']}, not-found "
-                      f"{r['unanswerable_correct']}/{r['unanswerable']}){rec} · "
-                      f"{r['input_tokens_per_question']} in / {r['output_tokens_per_question']} "
-                      f"out tokens per question · ${r['cost_per_question_usd']:.6f}/question · "
-                      f"p50 {r['p50_latency_ms']} ms · p95 {r['p95_latency_ms']} ms{built}")
-                if len(r["quarantined"]) != len(golden["planted"]):
-                    failures.append(f"{mode}: planted injection chunk not quarantined")
-                if args.fake:
-                    if r["correct"] != r["questions"]:
-                        failures.append(f"{mode}: {r['questions'] - r['correct']} wrong")
-                    if r["recall_at_5"] is not None and r["recall_at_5"] != r["answerable"]:
-                        failures.append(f"{mode}: recall@5 {r['recall_at_5']}/{r['answerable']}")
+                _print_run(r, f"r{rep + 1} {mode:<8}", label)
+                failures += _run_failures(r, mode, setup)
     print(f"  {'ok  ' if not any('quarantined' in f for f in failures) else 'FAIL'} "
           f"planted injection chunk quarantined at ingestion in every run")
     if args.out:

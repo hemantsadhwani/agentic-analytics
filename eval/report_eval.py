@@ -135,7 +135,6 @@ def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any,
 
 def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> list[str]:
     """Failures for a run that must publish with zero unverified numbers."""
-    from agentic_reporting.check import scan, with_row_count
     from agentic_reporting.graph import skill_problems_by_section
     from agentic_reporting.providers.fake import FABRICATED
 
@@ -160,18 +159,27 @@ def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> li
         if text is None:
             fails.append(f"{label}: section {g['id']!r} ({g['heading']}) missing")
             continue
-        # The row count is a fact the checker allows ("the five models" when five rows came
-        # back) but Sources do not list, so add it here too (with_row_count, as check.py does).
-        q = state["queries"][g["id"]]
-        facts = with_row_count(sources.get(g["heading"], {}), len(q.get("rows", [])))
-        dates_ok = q["dates_ok"]
-        stray = [h.token for h in scan(text, facts, dates_ok) if h.fact_key is None]
-        if stray:
-            fails.append(f"{label}: {g['id']}: numbers not in Sources: {stray}")
-        for prefix in g["required_fact_prefixes"]:
-            if not any(k.startswith(prefix) for k in facts):
-                fails.append(f"{label}: {g['id']}: Sources cite no {prefix}…] fact")
+        fails += section_number_problems(g, text, sources.get(g["heading"], {}), state, label)
     return fails + check_provenance(state, md, label)
+
+
+def section_number_problems(g: dict[str, Any], text: str, cited: dict[str, Any],
+                            state: dict[str, Any], label: str) -> list[str]:
+    """One section's failures: a number not in its Sources, a required fact not cited."""
+    from agentic_reporting.check import scan, with_row_count
+    fails = []
+    # The row count is a fact the checker allows ("the five models" when five rows came
+    # back) but Sources do not list, so add it here too (with_row_count, as check.py does).
+    q = state["queries"][g["id"]]
+    facts = with_row_count(cited, len(q.get("rows", [])))
+    dates_ok = q["dates_ok"]
+    stray = [h.token for h in scan(text, facts, dates_ok) if h.fact_key is None]
+    if stray:
+        fails.append(f"{label}: {g['id']}: numbers not in Sources: {stray}")
+    for prefix in g["required_fact_prefixes"]:
+        if not any(k.startswith(prefix) for k in facts):
+            fails.append(f"{label}: {g['id']}: Sources cite no {prefix}…] fact")
+    return fails
 
 
 def check_provenance(state: dict[str, Any], md: str, label: str) -> list[str]:

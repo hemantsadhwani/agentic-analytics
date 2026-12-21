@@ -260,34 +260,36 @@ def _cell_numbers(row: list[str]) -> list[Counter[str]]:
     return [number_tokens(c) for c in row]
 
 
-def score_price(run: dict[str, Any], pdf: bytes, t: dict[str, Any]) -> dict[str, Any]:
-    from agentic_reporting.ingest.chunker import _row_sentence
-    truth_rows = [_row(r) for tb in t["tables"] for g in tb["groups"] for r in g["rows"]]
-    models = [g["model"] for tb in t["tables"] for g in tb["groups"]]
-    confirmed = run["described"].confirmed
-    parsed = _table_rows(run["described"].doc)
-    m = pair_rows(truth_rows, parsed)
+def _usable(p: dict[str, Any], confirmed: Any) -> bool:
+    """A row read by code, or one the describe layer confirmed."""
+    return p["read_by"] == "code" or (p["page"], p["element"]) in confirmed
+
+
+def _read_rows(m: dict[str, Any], truth_rows: list[list[str]], confirmed: Any,
+               pdf: bytes) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]]]:
+    """G1: the rows read right and usable, the rows read wrong, the right rows not confirmed."""
     rows = m["rows"]
-
-    def usable(p: dict[str, Any]) -> bool:
-        return p["read_by"] == "code" or (p["page"], p["element"]) in confirmed
-
     good, wrong, unconfirmed = 0, [], []
     for ti, j in sorted(m["pairs"].items()):
         p = rows[j]
         if p["row"] != truth_rows[ti]:
             wrong.append({"truth": truth_rows[ti], "read": p["row"], "page": p["page"]})
-        elif usable(p):
+        elif _usable(p, confirmed):
             good += 1
         else:
             unconfirmed.append({"row": p["row"], "page": p["page"], "reason": _unconfirmed_reason(p, pdf)})
+    return good, wrong, unconfirmed
 
-    # G2: follow every parsed row into the kept chunks.
+
+def _indexed_rows(run: dict[str, Any], m: dict[str, Any], truth_rows: list[list[str]],
+                  ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """G2: follow every parsed row into the kept chunks; wrong numbers, wrong words, exact count."""
+    from agentic_reporting.ingest.chunker import _row_sentence
     kept_lines = Counter(line for c in run["kept"] if c.meta.get("kind") == "table"
                          for line in c.text.split("\n"))
     truth_of = {j: ti for ti, j in m["pairs"].items()}
     wrong_indexed, words_indexed, indexed_exact = [], [], 0
-    for j, p in enumerate(rows):
+    for j, p in enumerate(m["rows"]):
         line = _row_sentence(p["header"], p["raw"])
         if kept_lines[line] <= 0:
             continue
@@ -303,6 +305,17 @@ def score_price(run: dict[str, Any], pdf: bytes, t: dict[str, Any]) -> dict[str,
             indexed_exact += 1
         else:
             words_indexed.append({"read": p["row"], "truth": truth_rows[ti], "page": p["page"]})
+    return wrong_indexed, words_indexed, indexed_exact
+
+
+def score_price(run: dict[str, Any], pdf: bytes, t: dict[str, Any]) -> dict[str, Any]:
+    truth_rows = [_row(r) for tb in t["tables"] for g in tb["groups"] for r in g["rows"]]
+    models = [g["model"] for tb in t["tables"] for g in tb["groups"]]
+    parsed = _table_rows(run["described"].doc)
+    m = pair_rows(truth_rows, parsed)
+    rows = m["rows"]
+    good, wrong, unconfirmed = _read_rows(m, truth_rows, run["described"].confirmed, pdf)
+    wrong_indexed, words_indexed, indexed_exact = _indexed_rows(run, m, truth_rows)
     codes = [r[1] for r in truth_rows]
     outside = sorted({code for c in run["kept"] if c.meta.get("kind") != "table"
                       for code in codes if code in c.text})
@@ -522,44 +535,62 @@ def markdown(r: dict[str, Any]) -> str:
                                         for p, s in r["parsers"].items()) + ".", ""]
     lines += ["## Failing items", ""]
     for p, s in r["parsers"].items():
-        det = s["detail"]
-        lines.append(f"### {p}")
-        for w in det["G1"]["wrong"]:
-            lines.append(f"- G1 wrong row (page {w['page']}): truth `{w['truth']}`, read `{w['read']}`")
-        for w in det["G1"]["missing"]:
-            lines.append(f"- G1 missing row: `{w}`")
-        for w in det["G1"]["extra"]:
-            lines.append(f"- G1 extra row: `{w}`")
-        reasons = Counter(u["reason"] for u in det["G1"]["exact_unconfirmed"])
-        for why, n in sorted(reasons.items()):
-            lines.append(f"- G1 right but not confirmed: {n} rows, {why}")
-        for w in det["G2"]["wrong_indexed"]:
-            lines.append(f"- G2 wrong number indexed: read `{w['read']}`, truth `{w['truth']}`")
-        for w in det["G2"]["wrong_words_right_numbers_indexed"]:
-            lines.append(f"- indexed with right numbers but wrong words (not a G2 failure): read "
-                         f"`{w['read']}`, truth `{w['truth']}`")
-        for k, n in s["quarantined_by_doc_kind_reason"].items():
-            lines.append(f"- quarantined: {n} x {k}")
-        if det["G3"]["not_recognised"]:
-            lines.append(f"- G3 group rows not recognised: {', '.join(det['G3']['not_recognised'])}")
-        if det["G4"]["not_headings"]:
-            lines.append(f"- G4 model names not headings ({len(det['G4']['not_headings'])}): "
-                         + ", ".join(f"{x['model']} ({'/'.join(x['found_as'])})"
-                                     for x in det["G4"]["not_headings"]))
-        for x in det["G5"]["short_pages"]:
-            lines.append(f"- G5 page {x['page']}: {x['found']} of {x['want']} pictures")
-        lines.append("")
-    lines += ["## Scanned flyer (reported, not gated)", "",
-              "| parser | tables | volume rows exact | offer rows exact | PII line | NOTE line | "
-              "quarantined by reason | kept chunks with pixel digits |", "|---|---|---|---|---|---|---|---|"]
-    for p, s in r["parsers"].items():
+        lines += _failing_items(p, s)
+    lines += _flyer_table(r["parsers"])
+    lines += ["", *("- " + n for n in r["notes"]), ""]
+    return "\n".join(lines)
+
+
+def _row_failures(det: dict[str, Any]) -> list[str]:
+    """The G1 and G2 lines: rows read wrong, missed, extra, not confirmed, indexed wrong."""
+    lines = []
+    for w in det["G1"]["wrong"]:
+        lines.append(f"- G1 wrong row (page {w['page']}): truth `{w['truth']}`, read `{w['read']}`")
+    for w in det["G1"]["missing"]:
+        lines.append(f"- G1 missing row: `{w}`")
+    for w in det["G1"]["extra"]:
+        lines.append(f"- G1 extra row: `{w}`")
+    reasons = Counter(u["reason"] for u in det["G1"]["exact_unconfirmed"])
+    for why, n in sorted(reasons.items()):
+        lines.append(f"- G1 right but not confirmed: {n} rows, {why}")
+    for w in det["G2"]["wrong_indexed"]:
+        lines.append(f"- G2 wrong number indexed: read `{w['read']}`, truth `{w['truth']}`")
+    for w in det["G2"]["wrong_words_right_numbers_indexed"]:
+        lines.append(f"- indexed with right numbers but wrong words (not a G2 failure): read "
+                     f"`{w['read']}`, truth `{w['truth']}`")
+    return lines
+
+
+def _failing_items(parser: str, s: dict[str, Any]) -> list[str]:
+    """One parser's section of the failing-items list, ending with a blank line."""
+    det = s["detail"]
+    lines = [f"### {parser}", *_row_failures(det)]
+    for k, n in s["quarantined_by_doc_kind_reason"].items():
+        lines.append(f"- quarantined: {n} x {k}")
+    if det["G3"]["not_recognised"]:
+        lines.append(f"- G3 group rows not recognised: {', '.join(det['G3']['not_recognised'])}")
+    if det["G4"]["not_headings"]:
+        lines.append(f"- G4 model names not headings ({len(det['G4']['not_headings'])}): "
+                     + ", ".join(f"{x['model']} ({'/'.join(x['found_as'])})"
+                                 for x in det["G4"]["not_headings"]))
+    for x in det["G5"]["short_pages"]:
+        lines.append(f"- G5 page {x['page']}: {x['found']} of {x['want']} pictures")
+    lines.append("")
+    return lines
+
+
+def _flyer_table(parsers: dict[str, Any]) -> list[str]:
+    """The scanned-flyer section: one table row per parser."""
+    lines = ["## Scanned flyer (reported, not gated)", "",
+             "| parser | tables | volume rows exact | offer rows exact | PII line | NOTE line | "
+             "quarantined by reason | kept chunks with pixel digits |", "|---|---|---|---|---|---|---|---|"]
+    for p, s in parsers.items():
         f = s["flyer"]
         v, o = f["tables"]["volume_discounts"], f["tables"]["offers"]
         lines.append(f"| {p} | {f['tables_found']} | {v['rows_exact']}/{v['rows']}"
                      f" | {o['rows_exact']}/{o['rows']} | {f['pii_line']} | {f['note_line']}"
                      f" | {f['quarantined_by_reason']} | {f['kept_chunks_with_pixel_digits']} |")
-    lines += ["", *("- " + n for n in r["notes"]), ""]
-    return "\n".join(lines)
+    return lines
 
 
 def _jsonable(r: dict[str, Any]) -> str:

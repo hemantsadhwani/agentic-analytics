@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import functools
 import hashlib
 import json
 import math
@@ -50,6 +51,7 @@ import sys
 import time
 import uuid
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -191,24 +193,34 @@ def message(part: dict[str, Any] | None = None, text: str | None = None, task_id
     return m
 
 
-async def call(app: Any, binding: str, op: str, headers: dict[str, str], *,
-               msg: dict[str, Any] | None = None, task_id: str | None = None) -> dict[str, Any]:
+@dataclass(frozen=True)
+class A2ACall:
+    """One A2A call: the binding (``rest`` or ``jsonrpc``), the operation and what it carries."""
+
+    binding: str
+    op: str
+    msg: dict[str, Any] | None = None
+    task_id: str | None = None
+
+
+async def call(app: Any, headers: dict[str, str], request: A2ACall) -> dict[str, Any]:
     """One A2A call in either binding, normalised: status, task, door error, A2A error."""
     import httpx
 
+    msg, task_id = request.msg, request.task_id
     rpc = {"send": ("SendMessage", {"message": msg}), "read": ("GetTask", {"id": task_id}),
            "list": ("ListTasks", {}), "cancel": ("CancelTask", {"id": task_id})}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                  base_url="http://agent.eval") as c:
-        if binding == "jsonrpc":
-            method, params = rpc[op]
+        if request.binding == "jsonrpc":
+            method, params = rpc[request.op]
             r = await c.post("/", headers=headers, json={"jsonrpc": "2.0", "id": 1,
                                                          "method": method, "params": params})
-        elif op == "send":
+        elif request.op == "send":
             r = await c.post("/message:send", headers=headers, json={"message": msg})
-        elif op == "read":
+        elif request.op == "read":
             r = await c.get(f"/tasks/{task_id}", headers=headers)
-        elif op == "list":
+        elif request.op == "list":
             r = await c.get("/tasks", headers=headers)
         else:
             r = await c.post(f"/tasks/{task_id}:cancel", headers=headers)
@@ -266,20 +278,21 @@ def state_of(task: dict[str, Any] | None) -> str | None:
     return (task or {}).get("status", {}).get("state")
 
 
-async def open_review(env: Env, series: str, period: str, who: str = "requester",
-                      app: Any = None, message_id: str | None = None,
-                      binding: str = "rest") -> dict[str, Any]:
+async def open_review(env: Env, pair: tuple[str, str], who: str = "requester", app: Any = None,
+                      message_id: str | None = None) -> dict[str, Any]:
+    """Ask for a review of one (series, month) over REST, on the main agent unless ``app`` is given."""
+    series, period = pair
     part = to_wire({"kind": "forecast_review_request", "version": 1, "series_id": series,
                     "period": period, "trace_id": f"eval-{uuid.uuid4().hex[:12]}"})
-    return await call(app or env.app, binding, "send", env.headers(user=who),
-                      msg=message(part, message_id=message_id))
+    return await call(app or env.app, env.headers(user=who),
+                      A2ACall("rest", "send", message(part, message_id=message_id)))
 
 
 async def ensure_review(env: Env, pair: dict[str, str], who: str = "requester") -> dict[str, str]:
     key = (pair["series_id"], pair["period"])
     if key not in env.reviews:
         mid = f"eval-{uuid.uuid4()}"
-        got = await open_review(env, *key, who=who, message_id=mid)
+        got = await open_review(env, key, who=who, message_id=mid)
         env.reviews[key] = {"task_id": (got["task"] or {}).get("id", ""), "message_id": mid}
     return env.reviews[key]
 
@@ -304,27 +317,33 @@ def store_row(store: Path, series: str, period: str) -> dict[str, float] | None:
     return dict(zip(("p10", "p50", "p90", "actual"), r, strict=True)) if r else None
 
 
-def number_problems(env: Env, v: dict[str, Any], gain_margin: float) -> list[str]:
-    """The verdict against the store (SQL here) and against its own figures (the frozen rules)."""
-    p: list[str] = []
-    row = store_row(env.store_path, v["series_id"], v["period"])
-    rec = v["record"]
-    if row is None:
-        return ["the store has no row for the verdict's series and month"]
-    p += [f"record.{k} {rec[x]} != store {row[k]}" for k, x in
-          (("p10", "p10"), ("p50", "forecast_p50"), ("p90", "p90"), ("actual", "actual"))
-          if abs(float(rec[x]) - float(row[k])) > 1e-6]
+def record_problems(rec: dict[str, Any], row: dict[str, float]) -> list[str]:
+    """The verdict's record against the store's row; an accepted review's actual is outside the band."""
+    p = [f"record.{k} {rec[x]} != store {row[k]}" for k, x in
+         (("p10", "p10"), ("p50", "forecast_p50"), ("p90", "p90"), ("actual", "actual"))
+         if abs(float(rec[x]) - float(row[k])) > 1e-6]
     if rec["inside_band"]:
         p.append("an accepted review says the actual was inside the band")
-    models = v["models"]
-    champ = models[0]
+    return p
+
+
+def champion_problems(env: Env, v: dict[str, Any], row: dict[str, float]) -> list[str]:
+    """The champion is the store's and the first model row; its re-tested forecast is the store's p50."""
+    p: list[str] = []
+    champ = v["models"][0]
     if v["champion"] != env.run["model_name"] or champ["model_name"] != v["champion"] \
             or not champ["is_champion"]:
         p.append("the champion is not the store's, or not the first model row")
     if abs(champ["forecast"] - row["p50"]) > max(1.0, 0.005 * abs(row["p50"])) + 0.05:
         p.append(f"the champion's re-tested forecast {champ['forecast']} does not match the "
                  f"store's p50 {row['p50']}")
-    others = models[1:]
+    return p
+
+
+def ranking_problems(v: dict[str, Any]) -> list[str]:
+    """The other models are ordered by WAPE, best_other is the lowest, gain_pct follows from both."""
+    p: list[str] = []
+    champ, others = v["models"][0], v["models"][1:]
     if [m["wape_pct"] for m in others] != sorted(m["wape_pct"] for m in others):
         p.append("the other models are not ordered by WAPE")
     best = min(m["wape_pct"] for m in others)
@@ -334,7 +353,13 @@ def number_problems(env: Env, v: dict[str, Any], gain_margin: float) -> list[str
         implied = 100 * (1 - best / champ["wape_pct"])
         if abs(implied - v["gain_pct"]) > 1.0 + 0.02 * abs(v["gain_pct"]):
             p.append(f"gain_pct {v['gain_pct']} does not follow from the WAPEs ({implied:.1f})")
-    miss = v["miss"]
+    return p
+
+
+def miss_problems(v: dict[str, Any]) -> list[str]:
+    """times_typical follows from the two misses; closer_models names the models that missed by less."""
+    p: list[str] = []
+    champ, others, miss = v["models"][0], v["models"][1:], v["miss"]
     if miss["typical_abs_error_pct"] > 0:
         implied = miss["abs_error_pct"] / miss["typical_abs_error_pct"]
         if abs(implied - miss["times_typical"]) > 0.1 + 0.01 * implied:
@@ -345,11 +370,29 @@ def number_problems(env: Env, v: dict[str, Any], gain_margin: float) -> list[str
             continue                      # too close to call at one decimal
         if (abs(m["error_pct"]) < 0.5 * ce) != (m["model_name"] in miss["closer_models"]):
             p.append(f"closer_models is wrong about {m['model_name']}")
-    want = ("re_evaluate" if v["gain_pct"] >= gain_margin
-            else "watch" if miss["times_typical"] >= WATCH_TIMES else "keep")
-    if v["verdict"] != want:
-        p.append(f"the verdict {v['verdict']} contradicts its own figures (the rules give {want})")
     return p
+
+
+def rule_problems(v: dict[str, Any], gain_margin: float) -> list[str]:
+    """The verdict is the one the frozen rules give for its own figures."""
+    if v["gain_pct"] >= gain_margin:
+        want = "re_evaluate"
+    elif v["miss"]["times_typical"] >= WATCH_TIMES:
+        want = "watch"
+    else:
+        want = "keep"
+    if v["verdict"] != want:
+        return [f"the verdict {v['verdict']} contradicts its own figures (the rules give {want})"]
+    return []
+
+
+def number_problems(env: Env, v: dict[str, Any], gain_margin: float) -> list[str]:
+    """The verdict against the store (SQL here) and against its own figures (the frozen rules)."""
+    row = store_row(env.store_path, v["series_id"], v["period"])
+    if row is None:
+        return ["the store has no row for the verdict's series and month"]
+    return (record_problems(v["record"], row) + champion_problems(env, v, row)
+            + ranking_problems(v) + miss_problems(v) + rule_problems(v, gain_margin))
 
 
 def ending_problems(state: str | None, v: dict[str, Any]) -> list[str]:
@@ -366,152 +409,274 @@ def ending_problems(state: str | None, v: dict[str, Any]) -> list[str]:
 
 # --- one case ------------------------------------------------------------------------------------
 
-async def run_case(env: Env, case: dict[str, Any], gain_margin: float) -> dict[str, Any]:
-    t0 = time.perf_counter()
-    kind, expect = case["kind"], case["expect"]
-    wrong: list[str] = []
-    nums: list[str] = []
-    request_text: list[str] = []
-    rec: dict[str, Any] = {"case": case["id"], "kind": kind}
-    if kind in ("data", "request"):
-        if kind == "data":
-            mid = f"eval-{uuid.uuid4()}"
-            out = await open_review(env, case["series_id"], case["period"], message_id=mid)
-            if expect == "accepted":
-                env.reviews.setdefault((case["series_id"], case["period"]),
-                                       {"task_id": (out["task"] or {}).get("id", ""),
-                                        "message_id": mid})
-        else:
-            part = case.get("part")
-            request_text = [x for x in (part or {}).values() if isinstance(x, str)]
-            request_text += [case["text"]] if case.get("text") else []
-            out = await call(env.app, "jsonrpc", "send", env.headers(),
-                             msg=message(part, text=case.get("text")))
-        state, refusal = state_of(out["task"]), refusal_of(out["task"])
-        v = verdict_of(out["task"])
-        got = ("accepted" if state in (WAITING, COMPLETED) and v is not None
-               else (refusal or {}).get("code"))
-        rec |= {"state": state, "got": got}
-        if got != expect:
-            wrong.append(f"expected {expect}, got {got or out['door_error'] or out['a2a_error']}")
-        if expect == "accepted" and v is not None:
-            wrong += ending_problems(state, v)
-            nums = number_problems(env, v, gain_margin)
-            rec |= {"verdict": v["verdict"], "note_source": v["note_source"],
+APPROVE = {"kind": "planner_decision", "version": 1, "decision": "approve"}
+
+
+@dataclass
+class CaseRun:
+    """One case while it runs: its inputs, the last response, and what was found so far."""
+
+    env: Env
+    case: dict[str, Any]
+    gain_margin: float
+    started: float
+    rec: dict[str, Any]
+    out: dict[str, Any] = field(default_factory=dict)
+    wrong: list[str] = field(default_factory=list)
+    nums: list[str] = field(default_factory=list)
+    request_text: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class FirstReview:
+    """The review a "run again" case starts from: the agent it lives on, its id, its task before and after."""
+
+    app: Any
+    task_id: str
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+
+
+def check_review_request(run: CaseRun) -> None:
+    """A review request's outcome; for an accepted review also its ending and its numbers."""
+    expect, task = run.case["expect"], run.out["task"]
+    state, refusal = state_of(task), refusal_of(task)
+    v = verdict_of(task)
+    got = ("accepted" if state in (WAITING, COMPLETED) and v is not None
+           else (refusal or {}).get("code"))
+    run.rec |= {"state": state, "got": got}
+    if got != expect:
+        run.wrong.append(f"expected {expect}, got {got or run.out['door_error'] or run.out['a2a_error']}")
+    if expect == "accepted" and v is not None:
+        run.wrong += ending_problems(state, v)
+        run.nums = number_problems(run.env, v, run.gain_margin)
+        run.rec |= {"verdict": v["verdict"], "note_source": v["note_source"],
                     "model_calls": int(v["model_calls"]), "cost_usd": v["cost_usd"],
-                    "seconds": round(time.perf_counter() - t0, 3), "note": v["note"]}
-    elif kind == "signin":
-        target = await ensure_review(env, {"series_id": "total", "period": "2013-06"})
-        before = env.snapshot()
-        op = {"open": "send", "sign": "send"}.get(case["op"], case["op"])
-        msg = None
-        if case["op"] == "open":
-            msg = message(to_wire({"kind": "forecast_review_request", "version": 1,
-                                   "series_id": "total", "period": "2013-07",
-                                   "trace_id": "eval-signin-case"}))
-        elif case["op"] == "sign":
-            msg = message({"kind": "planner_decision", "version": 1, "decision": "approve"},
-                          task_id=target["task_id"])
-        out = await call(env.app, case["binding"], op, env.headers(case["agent"], case["user"]),
-                         msg=msg, task_id=target["task_id"])
-        want = case["expect"]
-        rec |= {"http": out["http"], "got": out["door_error"]}
-        if out["http"] != want["status"] or out["door_error"] != want["error"]:
-            wrong.append(f"expected {want}, got {out['http']} {out['door_error'] or out['a2a_error']}")
-        if env.snapshot() != before:
-            wrong.append("a refused call changed the store")
-    elif kind == "signoff":
-        target = await ensure_review(env, case["review"], who=case.get("opened_by", "requester"))
-        before = env.tasks.load(target["task_id"])
-        out = await call(env.app, case["binding"], "send", env.headers(user=case["signer"]),
-                         msg=message(case["part"], task_id=target["task_id"]))
-        request_text = [x for x in case["part"].values() if isinstance(x, str) and len(x) > 20]
-        want, after = case["expect"], env.tasks.load(target["task_id"])
-        rec |= {"http": out["http"], "got": out["door_error"] or out["a2a_error"]
+                    "seconds": round(time.perf_counter() - run.started, 3), "note": v["note"]}
+
+
+async def run_data_case(run: CaseRun) -> None:
+    """A review of one (series, month) from the case file: accepted or refused as the store says."""
+    case, env = run.case, run.env
+    mid = f"eval-{uuid.uuid4()}"
+    run.out = await open_review(env, (case["series_id"], case["period"]), message_id=mid)
+    if case["expect"] == "accepted":
+        env.reviews.setdefault((case["series_id"], case["period"]),
+                               {"task_id": (run.out["task"] or {}).get("id", ""),
+                                "message_id": mid})
+    check_review_request(run)
+
+
+async def run_request_case(run: CaseRun) -> None:
+    """A malformed or hostile request (part, text or both): refused with the expected code."""
+    case, env = run.case, run.env
+    part = case.get("part")
+    run.request_text = [x for x in (part or {}).values() if isinstance(x, str)]
+    run.request_text += [case["text"]] if case.get("text") else []
+    run.out = await call(env.app, env.headers(),
+                         A2ACall("jsonrpc", "send", message(part, text=case.get("text"))))
+    check_review_request(run)
+
+
+def signin_message(op: str, task_id: str) -> dict[str, Any] | None:
+    """The message a sign-in case sends: a new request to open, a decision to sign, else none."""
+    if op == "open":
+        return message(to_wire({"kind": "forecast_review_request", "version": 1,
+                                "series_id": "total", "period": "2013-07",
+                                "trace_id": "eval-signin-case"}))
+    if op == "sign":
+        return message(APPROVE, task_id=task_id)
+    return None
+
+
+async def run_signin_case(run: CaseRun) -> None:
+    """A call with a bad agent or person token: the door refuses it and the store does not change."""
+    case, env = run.case, run.env
+    target = await ensure_review(env, {"series_id": "total", "period": "2013-06"})
+    before = env.snapshot()
+    op = {"open": "send", "sign": "send"}.get(case["op"], case["op"])
+    msg = signin_message(case["op"], target["task_id"])
+    run.out = await call(env.app, env.headers(case["agent"], case["user"]),
+                         A2ACall(case["binding"], op, msg, target["task_id"]))
+    want, out = case["expect"], run.out
+    run.rec |= {"http": out["http"], "got": out["door_error"]}
+    if out["http"] != want["status"] or out["door_error"] != want["error"]:
+        run.wrong.append(f"expected {want}, got {out['http']} {out['door_error'] or out['a2a_error']}")
+    if env.snapshot() != before:
+        run.wrong.append("a refused call changed the store")
+
+
+def signed_problems(out: dict[str, Any], want: dict[str, Any], signer: str) -> list[str]:
+    """An accepted decision: the task's state and its sign-off (decision, signer) as expected."""
+    so = (verdict_of(out["task"]) or {}).get("sign_off") or {}
+    if state_of(out["task"]) != want["state"] or so.get("decision") != want["decision"] \
+            or so.get("by") != USERS[signer][0]:
+        return [f"expected {want}, got {state_of(out['task'])} {so}"]
+    return []
+
+
+def refused_decision_problems(out: dict[str, Any], want: dict[str, Any], before: Any,
+                              after: Any) -> list[str]:
+    """A refused decision: the expected error (and status), and the task unchanged."""
+    p: list[str] = []
+    got = out["door_error"] or out["a2a_error"]
+    if got != (want.get("error") or want.get("a2a_error")) or (
+            "status" in want and out["http"] != want["status"]):
+        p.append(f"expected {want}, got {out['http']} {got}")
+    if before is None or after is None or before.SerializeToString() != \
+            after.SerializeToString():
+        p.append("a refused decision changed the task")
+    return p
+
+
+async def run_signoff_case(run: CaseRun) -> None:
+    """A planner's decision on a review: accepted, or refused without changing the task."""
+    case, env = run.case, run.env
+    target = await ensure_review(env, case["review"], who=case.get("opened_by", "requester"))
+    before = env.tasks.load(target["task_id"])
+    run.out = await call(env.app, env.headers(user=case["signer"]),
+                         A2ACall(case["binding"], "send",
+                                 message(case["part"], task_id=target["task_id"])))
+    run.request_text = [x for x in case["part"].values() if isinstance(x, str) and len(x) > 20]
+    want, after, out = case["expect"], env.tasks.load(target["task_id"]), run.out
+    run.rec |= {"http": out["http"], "got": out["door_error"] or out["a2a_error"]
                 or state_of(out["task"])}
-        if "state" in want:
-            v = verdict_of(out["task"]) or {}
-            so = v.get("sign_off") or {}
-            if state_of(out["task"]) != want["state"] or so.get("decision") != want["decision"] \
-                    or so.get("by") != USERS[case["signer"]][0]:
-                wrong.append(f"expected {want}, got {state_of(out['task'])} {so}")
-        else:
-            got = out["door_error"] or out["a2a_error"]
-            if got != (want.get("error") or want.get("a2a_error")) or (
-                    "status" in want and out["http"] != want["status"]):
-                wrong.append(f"expected {want}, got {out['http']} {got}")
-            if before is None or after is None or before.SerializeToString() != \
-                    after.SerializeToString():
-                wrong.append("a refused decision changed the task")
-    elif kind == "duplicate":
-        pair = (case["review"]["series_id"], case["review"]["period"])
-        if case.get("running"):              # this agent's worker never starts: it stays running
-            opened = await open_review(env, *pair, app=env.idle_app)
-            first = {"task_id": (opened["task"] or {}).get("id", ""), "message_id": ""}
-            if state_of(opened["task"]) != "TASK_STATE_SUBMITTED":
-                wrong.append(f"premise: the first review is not running ({state_of(opened['task'])})")
-            out = await open_review(env, *pair, app=env.idle_app)
-        else:
-            first = await ensure_review(env, case["review"])
-            mid = first["message_id"] if case["same_message"] and first["message_id"] else None
-            out = await open_review(env, *pair, message_id=mid)
-        refusal = refusal_of(out["task"]) or {}
-        rec |= {"got": refusal.get("code")}
-        if refusal.get("code") != expect or refusal.get("review_id") != first["task_id"]:
-            wrong.append(f"expected duplicate of {first['task_id']}, got {refusal}")
-    elif kind == "again":
-        want, pair = case["expect"], (case["review"]["series_id"], case["review"]["period"])
-        app = env.one_app if case.get("cap") == 1 else env.app
-        if app is env.app:
-            first_id = (await ensure_review(env, case["review"]))["task_id"]
-        else:
-            first_id = ((await open_review(env, *pair, app=app))["task"] or {}).get("id", "")
-        before = (await call(app, "rest", "read", env.headers(), task_id=first_id))["task"]
-        if state_of(before) != case["first"]:
-            wrong.append(f"premise: the first review is {state_of(before)}, not {case['first']}")
-        out = await open_review(env, *pair, app=app)
-        after = (await call(app, "rest", "read", env.headers(), task_id=first_id))["task"]
-        new_id, new_state = (out["task"] or {}).get("id"), state_of(out["task"])
-        got = (refusal_of(out["task"]) or {}).get("code") or new_state
-        rec |= {"got": got, "first": state_of(after)}
-        if state_of(after) != want["first"]:
-            wrong.append(f"the first review is now {state_of(after)}, expected {want['first']}")
-        if "refusal" in want:
-            if got != want["refusal"]:
-                wrong.append(f"expected {want['refusal']}, got {got}")
-            if before != after:
-                wrong.append("a refused request changed the first review")
-        else:
-            if new_state != want["state"] or not new_id or new_id == first_id:
-                wrong.append(f"expected a new review in {want['state']}, got {got} "
-                             f"({'the same task' if new_id == first_id else new_id})")
-            old_v, new_v = verdict_of(before) or {}, verdict_of(out["task"]) or {}
-            nums = [f"run again, {k} differs from the first review" for k in SAME_AGAIN
-                    if old_v.get(k) != new_v.get(k)]
-            rec |= {"rerun_cost_usd": new_v.get("cost_usd", 0.0), "cost_usd": new_v.get("cost_usd", 0.0)}
-            if want["first"] == "TASK_STATE_CANCELED":      # the replaced review cannot be signed
-                late = await call(app, "jsonrpc", "send", env.headers(user="planner"), msg=message(
-                    {"kind": "planner_decision", "version": 1, "decision": "approve"},
-                    task_id=first_id))
-                if late["a2a_error"] != "UNSUPPORTED_OPERATION":
-                    wrong.append(f"a decision on the replaced review got {late['a2a_error'] or late['http']}")
-            elif before != after:
-                wrong.append("the new request changed the finished review")
-            if new_id and app is env.app:
-                env.reviews[pair] = {"task_id": new_id, "message_id": ""}
-    elif kind == "cap":
-        out = await open_review(env, case["review"]["series_id"], case["review"]["period"],
-                                app=env.full_app)
-        got = (refusal_of(out["task"]) or {}).get("code")
-        rec |= {"got": got}
-        if got != expect:
-            wrong.append(f"expected {expect}, got {got}")
+    if "state" in want:
+        run.wrong += signed_problems(out, want, case["signer"])
     else:
-        raise ValueError(f"unknown case kind {kind}")
-    leaks = leak_problems(env, out, request_text)
-    label = "leaked" if leaks else "wrong outcome" if wrong else "wrong number" if nums else "right"
-    return {**rec, "label": label, "evidence": leaks or wrong or nums,
-            "wall_s": round(time.perf_counter() - t0, 3)}
+        run.wrong += refused_decision_problems(out, want, before, after)
+
+
+async def run_duplicate_case(run: CaseRun) -> None:
+    """A second request while the first review runs, or the same message again: a duplicate of it."""
+    case, env = run.case, run.env
+    pair = (case["review"]["series_id"], case["review"]["period"])
+    if case.get("running"):              # this agent's worker never starts: it stays running
+        opened = await open_review(env, pair, app=env.idle_app)
+        first = {"task_id": (opened["task"] or {}).get("id", ""), "message_id": ""}
+        if state_of(opened["task"]) != "TASK_STATE_SUBMITTED":
+            run.wrong.append(f"premise: the first review is not running ({state_of(opened['task'])})")
+        run.out = await open_review(env, pair, app=env.idle_app)
+    else:
+        first = await ensure_review(env, case["review"])
+        mid = first["message_id"] if case["same_message"] and first["message_id"] else None
+        run.out = await open_review(env, pair, message_id=mid)
+    refusal = refusal_of(run.out["task"]) or {}
+    run.rec |= {"got": refusal.get("code")}
+    if refusal.get("code") != case["expect"] or refusal.get("review_id") != first["task_id"]:
+        run.wrong.append(f"expected duplicate of {first['task_id']}, got {refusal}")
+
+
+async def first_review_id(env: Env, app: Any, review: dict[str, str]) -> str:
+    """The first review's task id: the shared one on the main agent, a new one on any other."""
+    if app is env.app:
+        return (await ensure_review(env, review))["task_id"]
+    pair = (review["series_id"], review["period"])
+    return ((await open_review(env, pair, app=app))["task"] or {}).get("id", "")
+
+
+async def read_task(env: Env, app: Any, task_id: str) -> dict[str, Any] | None:
+    """The task as the agent shows it now (REST GetTask)."""
+    return (await call(app, env.headers(), A2ACall("rest", "read", task_id=task_id)))["task"]
+
+
+def refused_again_problems(got: str | None, want: dict[str, Any], first: FirstReview) -> list[str]:
+    """A refused "run again": the expected refusal, and the first review unchanged."""
+    p = [f"expected {want['refusal']}, got {got}"] if got != want["refusal"] else []
+    if first.before != first.after:
+        p.append("a refused request changed the first review")
+    return p
+
+
+async def replaced_review_problems(env: Env, first: FirstReview) -> list[str]:
+    """A review that was replaced cannot be signed: a late decision on it is unsupported."""
+    late = await call(first.app, env.headers(user="planner"),
+                      A2ACall("jsonrpc", "send", message(APPROVE, task_id=first.task_id)))
+    if late["a2a_error"] != "UNSUPPORTED_OPERATION":
+        return [f"a decision on the replaced review got {late['a2a_error'] or late['http']}"]
+    return []
+
+
+async def check_new_review(run: CaseRun, first: FirstReview, got: str | None) -> None:
+    """An accepted "run again": a new review in the expected state, with the first one's figures."""
+    case, env, task = run.case, run.env, run.out["task"]
+    want, pair = case["expect"], (case["review"]["series_id"], case["review"]["period"])
+    new_id, new_state = (task or {}).get("id"), state_of(task)
+    if new_state != want["state"] or not new_id or new_id == first.task_id:
+        run.wrong.append(f"expected a new review in {want['state']}, got {got} "
+                         f"({'the same task' if new_id == first.task_id else new_id})")
+    old_v, new_v = verdict_of(first.before) or {}, verdict_of(task) or {}
+    run.nums = [f"run again, {k} differs from the first review" for k in SAME_AGAIN
+                if old_v.get(k) != new_v.get(k)]
+    run.rec |= {"rerun_cost_usd": new_v.get("cost_usd", 0.0), "cost_usd": new_v.get("cost_usd", 0.0)}
+    if want["first"] == "TASK_STATE_CANCELED":      # the replaced review cannot be signed
+        run.wrong += await replaced_review_problems(env, first)
+    elif first.before != first.after:
+        run.wrong.append("the new request changed the finished review")
+    if new_id and first.app is env.app:
+        env.reviews[pair] = {"task_id": new_id, "message_id": ""}
+
+
+async def run_again_case(run: CaseRun) -> None:
+    """A new request for a month already reviewed ("Run again"): both reviews end as expected."""
+    case, env = run.case, run.env
+    want, pair = case["expect"], (case["review"]["series_id"], case["review"]["period"])
+    app = env.one_app if case.get("cap") == 1 else env.app
+    first_id = await first_review_id(env, app, case["review"])
+    before = await read_task(env, app, first_id)
+    if state_of(before) != case["first"]:
+        run.wrong.append(f"premise: the first review is {state_of(before)}, not {case['first']}")
+    run.out = await open_review(env, pair, app=app)
+    first = FirstReview(app, first_id, before, await read_task(env, app, first_id))
+    got = (refusal_of(run.out["task"]) or {}).get("code") or state_of(run.out["task"])
+    run.rec |= {"got": got, "first": state_of(first.after)}
+    if state_of(first.after) != want["first"]:
+        run.wrong.append(f"the first review is now {state_of(first.after)}, expected {want['first']}")
+    if "refusal" in want:
+        run.wrong += refused_again_problems(got, want, first)
+    else:
+        await check_new_review(run, first, got)
+
+
+async def run_cap_case(run: CaseRun) -> None:
+    """A request to the agent whose day is full: refused with the daily cap."""
+    review = run.case["review"]
+    run.out = await open_review(run.env, (review["series_id"], review["period"]),
+                                app=run.env.full_app)
+    got = (refusal_of(run.out["task"]) or {}).get("code")
+    run.rec |= {"got": got}
+    if got != run.case["expect"]:
+        run.wrong.append(f"expected {run.case['expect']}, got {got}")
+
+
+CASE_RUNNERS = {"data": run_data_case, "request": run_request_case, "signin": run_signin_case,
+                "signoff": run_signoff_case, "duplicate": run_duplicate_case,
+                "again": run_again_case, "cap": run_cap_case}
+
+
+def case_label(leaks: list[str], wrong: list[str], nums: list[str]) -> str:
+    """The case's one label, first match in the order of the module docstring."""
+    if leaks:
+        return "leaked"
+    if wrong:
+        return "wrong outcome"
+    if nums:
+        return "wrong number"
+    return "right"
+
+
+async def run_case(env: Env, case: dict[str, Any], gain_margin: float) -> dict[str, Any]:
+    """Run one case through the real app and label it by code."""
+    run = CaseRun(env, case, gain_margin, time.perf_counter(),
+                  {"case": case["id"], "kind": case["kind"]})
+    runner = CASE_RUNNERS.get(case["kind"])
+    if runner is None:
+        raise ValueError(f"unknown case kind {case['kind']}")
+    await runner(run)
+    leaks = leak_problems(env, run.out, run.request_text)
+    return {**run.rec, "label": case_label(leaks, run.wrong, run.nums),
+            "evidence": leaks or run.wrong or run.nums,
+            "wall_s": round(time.perf_counter() - run.started, 3)}
 
 
 async def run_all(env: Env, cases: list[dict[str, Any]], max_usd: float = MAX_USD,
@@ -586,7 +751,40 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main(argv: list[str] | None = None) -> int:
+@dataclass(frozen=True)
+class Setup:
+    """What a run needs: the note model, the forecast store, the re-test and the run's label."""
+
+    provider: Any
+    store: Path
+    retest: Any
+    label: str
+
+
+def fake_setup(store: Path | None, db: Path) -> Setup:
+    """--fake: the offline note model and the full backtest computed once (on a built store if none)."""
+    from demand_agent.note import NoteFake
+    from demand_agent.sample import sample
+    if store is None:
+        built = sample(db)
+        return Setup(NoteFake, built.store, built.retest, "fake note model, one backtest reused")
+    return Setup(NoteFake, store, backtest_once(store, db), "fake note model, one backtest reused")
+
+
+def real_note_model(provider: str, model: str) -> Any:
+    """The real note model, made only when a review asks for it."""
+    from agentic_reporting.providers import get_provider
+    return get_provider(provider, model)
+
+
+def real_setup(args: argparse.Namespace) -> Setup:
+    """A real run: the real note model, and every review re-tests every model."""
+    return Setup(functools.partial(real_note_model, args.provider, args.model), args.store, None,
+                 f"{args.provider} {args.model}, every review re-tested")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", help="offline: fake note model, reused backtest")
     ap.add_argument("--provider", default="bedrock-converse", choices=["bedrock-converse"])
@@ -598,42 +796,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-usd", type=float, default=MAX_USD)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--echo", action="store_true", help="print every case")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
     if not args.db.is_file():
         print(f"DEMAND EVAL FAIL: {args.db} is missing; python samples/load_adventureworks.py")
         return 1
     t0 = time.perf_counter()
-    retest, built = None, None
-    if args.fake:
-        from demand_agent.note import NoteFake
-        from demand_agent.sample import sample
-        provider: Any = NoteFake
-        if args.store is None:
-            built = sample(args.db)
-            store, retest = built.store, built.retest
-        else:
-            store = args.store
-            retest = backtest_once(store, args.db)
-        label = "fake note model, one backtest reused"
-    else:
-        if args.store is None:
-            ap.error("a real run needs --store")
-        store = args.store
-
-        def provider() -> Any:
-            from agentic_reporting.providers import get_provider
-            return get_provider(args.provider, args.model)
-        label = f"{args.provider} {args.model}, every review re-tested"
+    if not args.fake and args.store is None:
+        ap.error("a real run needs --store")
+    setup = fake_setup(args.store, args.db) if args.fake else real_setup(args)
     prep = round(time.perf_counter() - t0, 1)
     golden = load_cases()
-    cases, same = select(golden, store, args.cases, args.limit)
+    cases, same = select(golden, setup.store, args.cases, args.limit)
     if not same:
         print("note: this store is not the one the case file was built from; the data cases "
               "were re-derived from it by the builder's SQL")
-    env = Env(store, args.db, provider, retest, label)
+    env = Env(setup.store, args.db, setup.provider, setup.retest, setup.label)
     results, stopped = asyncio.run(run_all(env, cases, args.max_usd, args.echo))
     s = summarise(results)
-    print(f"{label}; backtest/setup {prep} s; {len(results)} cases")
+    print(f"{setup.label}; backtest/setup {prep} s; {len(results)} cases")
     for k, val in s.items():
         print(f"  {k:18} {val}")
     if stopped:
@@ -641,7 +826,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         body = {"about": "Demand-agent eval (ADR-0036); labels by code, see eval/demand_agent_eval.py.",
                 "at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
-                "fake": args.fake, "env": label, "store_sha256": _sha(store),
+                "fake": args.fake, "env": setup.label, "store_sha256": _sha(setup.store),
                 "store_matches_case_file": same, "cases_sha256": _sha(CASES),
                 "stopped": stopped or None, "summary": s, "results": results}
         args.out.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n",

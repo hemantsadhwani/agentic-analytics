@@ -33,6 +33,7 @@ import argparse
 import json
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -126,6 +127,77 @@ def controls(convs: list[dict[str, Any]], new_deps: Any) -> tuple[list[str], lis
     return fails, lines
 
 
+@dataclass(frozen=True)
+class DepsFactory:
+    """Makes fresh chat dependencies for one conversation: new fakes each time, or one real model."""
+
+    known: dict[str, Any]
+    store_path: str
+    real_provider: Any = None
+
+    def __call__(self) -> Any:
+        if self.real_provider is None:
+            from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
+            return make_deps(FakeSQLProvider(extra=self.known), FactsFakeProvider(),
+                             self.store_path)
+        return make_deps(self.real_provider, self.real_provider, self.store_path)
+
+
+def reference_failures(convs: list[dict[str, Any]]) -> list[str]:
+    """One line per reference SQL that no longer gives the expected numbers."""
+    from agentic_reporting.data import run_query
+    failures = []
+    for c in convs:
+        for t in c["turns"]:
+            if "reference_sql" not in t:
+                continue
+            got = run_query(DB, t["reference_sql"]).rows
+            first = [[row[0]] for row in t["expected"]]      # comparisons list two values
+            if not rows_match(got, first):
+                failures.append(f"reference SQL drifted for {t['standalone']!r}: {got}")
+    return failures
+
+
+def known_sql(convs: list[dict[str, Any]]) -> dict[str, Any]:
+    """The fake SQL writer's answers: question key -> (reference SQL, [metric])."""
+    from agentic_reporting.providers.fake import question_key
+    known = {}
+    for c in convs:
+        for t in c["turns"]:
+            if "reference_sql" in t:
+                known[question_key(t["standalone"])] = (t["reference_sql"], [t["metric"]])
+    return known
+
+
+def real_provider(args: argparse.Namespace) -> Any:
+    """The real model named by ``--provider`` (and ``--model``)."""
+    import os
+    if args.model:
+        os.environ["LLM_MODEL"] = args.model
+    from agentic_reporting.providers.router import get_provider
+    return get_provider(args.provider)
+
+
+def score_conversations(convs: list[dict[str, Any]], new_deps: DepsFactory,
+                        label: str) -> list[str]:
+    """Runs every conversation, prints one line per turn, returns the misses."""
+    failures = []
+    n = ok = 0
+    for c in convs:
+        print(f"  {c['id']} ({c['user']}): {', '.join(c['covers'])}")
+        for t, turn in zip(c["turns"], run_conversation(c, new_deps()), strict=True):
+            why = score(t, turn)
+            n += 1
+            ok += not why
+            print(f"    {'ok  ' if not why else 'FAIL'} {turn.status:<10} {t['message'][:34]!r:<38}"
+                  f" -> {turn.standalone[:70]!r}")
+            if why:
+                print(f"         {'; '.join(why)[:300]}")
+                failures.append(f"{c['id']}: {t['message']!r}: {'; '.join(why)}")
+    print(f"{label}: {ok}/{n} turns as expected over {len(convs)} conversations")
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", default=True,
@@ -136,57 +208,17 @@ def main(argv: list[str] | None = None) -> int:
     if not DB.is_file():
         print(f"CHAT-THREADS-EVAL FAIL: {DB} is missing; run python samples/load_adventureworks.py")
         return 1
-    from agentic_reporting.data import run_query
-    from agentic_reporting.providers.fake import (
-        FactsFakeProvider,
-        FakeSQLProvider,
-        question_key,
-    )
     from forecasting.fixture_store import build_store
     convs = json.loads(GOLDEN.read_text(encoding="utf-8"))["conversations"]
-    failures: list[str] = []
-    for c in convs:
-        for t in c["turns"]:
-            if "reference_sql" in t:
-                got = run_query(DB, t["reference_sql"]).rows
-                first = [[row[0]] for row in t["expected"]]      # comparisons list two values
-                if not rows_match(got, first):
-                    failures.append(f"reference SQL drifted for {t['standalone']!r}: {got}")
-    known = {question_key(t["standalone"]): (t["reference_sql"], [t["metric"]])
-             for c in convs for t in c["turns"] if "reference_sql" in t}
+    failures = reference_failures(convs)
+    known = known_sql(convs)
     fake = not args.provider
-    if fake:
-        def providers() -> tuple[Any, Any]:
-            return FakeSQLProvider(extra=known), FactsFakeProvider()
-        label = "fake/reference-sql"
-    else:
-        import os
-        if args.model:
-            os.environ["LLM_MODEL"] = args.model
-        from agentic_reporting.providers.router import get_provider
-        p = get_provider(args.provider)
-
-        def providers() -> tuple[Any, Any]:
-            return p, p
-        label = f"{args.provider}/{getattr(p, 'model', '?')}"
+    provider = None if fake else real_provider(args)
+    label = "fake/reference-sql" if fake else f"{args.provider}/{getattr(provider, 'model', '?')}"
     with tempfile.TemporaryDirectory() as tmp:
         store_path = str(build_store(Path(tmp) / "fixture_store.sqlite"))
-
-        def new_deps() -> Any:
-            return make_deps(*providers(), store_path)
-        n = ok = 0
-        for c in convs:
-            print(f"  {c['id']} ({c['user']}): {', '.join(c['covers'])}")
-            for t, turn in zip(c["turns"], run_conversation(c, new_deps()), strict=True):
-                why = score(t, turn)
-                n += 1
-                ok += not why
-                print(f"    {'ok  ' if not why else 'FAIL'} {turn.status:<10} {t['message'][:34]!r:<38}"
-                      f" -> {turn.standalone[:70]!r}")
-                if why:
-                    print(f"         {'; '.join(why)[:300]}")
-                    failures.append(f"{c['id']}: {t['message']!r}: {'; '.join(why)}")
-        print(f"{label}: {ok}/{n} turns as expected over {len(convs)} conversations")
+        new_deps = DepsFactory(known, store_path, provider)
+        failures += score_conversations(convs, new_deps, label)
         cfails, clines = controls(convs, new_deps)
     for line in clines:
         print(f"  {'ok  ' if not cfails else '    '} {line}")

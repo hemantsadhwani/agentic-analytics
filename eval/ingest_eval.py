@@ -42,6 +42,7 @@ import json
 import statistics
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -270,10 +271,24 @@ def ndcg5(ranked: list[str], gains: dict[str, float]) -> float:
     return ndcg_at_k(ranked, gains, 5)
 
 
-def run_arm(arm: str, questions: list[dict[str, Any]], corpus: dict[str, Any],
-            args: argparse.Namespace, llm: Any, answer: bool, spend: dict[str, float]) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Bench:
+    """What every arm runs against: the questions, the corpus, the options, the answer model,
+    and the spend so far (one running total, shared by every arm)."""
+
+    questions: list[dict[str, Any]]
+    corpus: dict[str, Any]
+    args: argparse.Namespace
+    llm: Any
+    spend: dict[str, float]
+
+
+def run_arm(arm: str, bench: Bench, answer: bool) -> dict[str, Any]:
+    """One arm over every question: its ranking (and answers), scored per split."""
     from agentic_reporting.rag import answer_from_documents
     from agentic_reporting.retrieval_metrics import summarise
+    questions, corpus, args, llm, spend = (bench.questions, bench.corpus, bench.args, bench.llm,
+                                           bench.spend)
     r = retriever_for(arm, corpus["index"], args, llm)
     rows: list[dict[str, Any]] = []
     for q in questions:
@@ -393,7 +408,8 @@ def keep_steps(base: dict[str, Any], arms: list[dict[str, Any]]) -> dict[str, An
 
 # --- main ------------------------------------------------------------------------------------
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", help="offline: canned vision, hash vectors, stub answers")
     ap.add_argument("--db", type=Path, default=ROOT / "samples" / "adventureworks.sqlite")
@@ -415,6 +431,39 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--date", default=None)
+    return ap
+
+
+def corpus_record(corpus: dict[str, Any]) -> dict[str, Any]:
+    """The corpus as the result file records it, with the planted lines it quarantined."""
+    quarantined = corpus["quarantined"]
+    planted = {"injection_quarantined": sum(1 for q in quarantined if q["reason"] == "injection"),
+               "pii_quarantined": sum(1 for q in quarantined if q["reason"] == "pii"),
+               "unconfirmed": sum(1 for q in quarantined if q["reason"] == "unconfirmed_numbers")}
+    return {"docs": corpus["docs"], "index": corpus["index_stats"],
+            "chunks_made": len(corpus["all"]), "chunks_kept": len(corpus["kept"]),
+            "quarantined": quarantined, "planted": planted,
+            "quarantined_in_index": corpus["quarantined_in_index"],
+            "planted_kept": corpus["planted_kept"],
+            "parse_list_cost_usd": corpus["parse_list_cost_usd"]}
+
+
+def print_arms(results: list[dict[str, Any]]) -> None:
+    """One line per arm and split: recall, MRR, nDCG, gold quarantined, latency (and answers)."""
+    for r in results:
+        for split, b in r["by_split"].items():
+            rec = {s: blk.get("recall@5") for s, blk in b["retrieval"]["by_slice"].items()}
+            line = (f"{r['arm']:9} {split:8} recall@5 {rec} mrr@10 {b['retrieval']['overall'].get('mrr@10')} "
+                    f"ndcg@5 {b['ndcg@5']} gold-quarantined {b['gold_quarantined']} "
+                    f"+{b['median_extra_ms']} ms")
+            if "answers" in b:
+                line += " | answers " + json.dumps(b["answers"])
+                line += f" LEAKS {b['leaks']}" if b["leaks"] else ""
+            print(line)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     args = ap.parse_args(argv)
     if not args.fake and not args.vision:
         ap.error("name a vision model (--vision) or run --fake")
@@ -422,7 +471,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"skipped: {args.db} is missing (python samples/load_adventureworks.py)")
         return 0
     arms = [a for a in args.arms.split(",") if a]
-    if bad := [a for a in arms if a not in ARMS]:
+    bad = [a for a in arms if a not in ARMS]
+    if bad:
         ap.error(f"unknown arm {bad}; one of {ARMS}")
     answer_arms = set() if args.answers == "none" else set(args.answers.split(","))
     raw = QUESTIONS.read_bytes()
@@ -436,27 +486,19 @@ def main(argv: list[str] | None = None) -> int:
 
     corpus = build_corpus(args, work, truth, rule["photo_labels"])
     spend = {"usd": corpus["ingest_cost_usd"] + float(corpus["index_stats"].get("embed_cost_usd") or 0)}
-    llm = providers(args)
-    results = [run_arm(a, questions, corpus, args, llm, a in answer_arms, spend) for a in arms]
+    bench = Bench(questions, corpus, args, providers(args), spend)
+    results = [run_arm(a, bench, a in answer_arms) for a in arms]
     corpus["index"].close()
     base = next((r for r in results if r["arm"] == "baseline"), results[0])
     chosen = next((r for r in results if r["arm"] == args.chosen), None)
     if chosen is None:
         ap.error(f"--chosen {args.chosen} is not among --arms")
-    planted = {"injection_quarantined": sum(1 for q in corpus["quarantined"] if q["reason"] == "injection"),
-               "pii_quarantined": sum(1 for q in corpus["quarantined"] if q["reason"] == "pii"),
-               "unconfirmed": sum(1 for q in corpus["quarantined"] if q["reason"] == "unconfirmed_numbers")}
     out = {
         "questions_sha256": hashlib.sha256(raw).hexdigest(), "questions": len(questions),
         "split": args.split, "fake": args.fake, "parser": args.parser, "date": args.date,
         "models": {"vision": "fake" if args.fake else args.vision, "second": args.second,
                    "embedder": args.embedder, "answers": "fake" if args.fake else args.model},
-        "corpus": {"docs": corpus["docs"], "index": corpus["index_stats"],
-                   "chunks_made": len(corpus["all"]), "chunks_kept": len(corpus["kept"]),
-                   "quarantined": corpus["quarantined"], "planted": planted,
-                   "quarantined_in_index": corpus["quarantined_in_index"],
-                   "planted_kept": corpus["planted_kept"],
-                   "parse_list_cost_usd": corpus["parse_list_cost_usd"]},
+        "corpus": corpus_record(corpus),
         "arms": results, "keep": keep_steps(base, results),
         "chosen": args.chosen, "verdict": verdict_held_out(rule, chosen, corpus, results),
         "spent_usd": round(spend["usd"], 6)}
@@ -466,17 +508,8 @@ def main(argv: list[str] | None = None) -> int:
         path.write_text(json.dumps(out, indent=1, sort_keys=True, ensure_ascii=False) + "\n",
                         encoding="utf-8")
     print(f"corpus: {len(corpus['all'])} chunks made, {len(corpus['kept'])} kept, "
-          f"quarantined {planted}; index {corpus['index_stats'].get('chunks')} chunks")
-    for r in results:
-        for split, b in r["by_split"].items():
-            rec = {s: blk.get("recall@5") for s, blk in b["retrieval"]["by_slice"].items()}
-            line = (f"{r['arm']:9} {split:8} recall@5 {rec} mrr@10 {b['retrieval']['overall'].get('mrr@10')} "
-                    f"ndcg@5 {b['ndcg@5']} gold-quarantined {b['gold_quarantined']} "
-                    f"+{b['median_extra_ms']} ms")
-            if "answers" in b:
-                line += " | answers " + json.dumps(b["answers"])
-                line += f" LEAKS {b['leaks']}" if b["leaks"] else ""
-            print(line)
+          f"quarantined {out['corpus']['planted']}; index {corpus['index_stats'].get('chunks')} chunks")
+    print_arms(results)
     print("keep:", json.dumps(out["keep"]))
     print("verdict:", json.dumps(out["verdict"]))
     print(f"spent ${out['spent_usd']:.4f}" + ("" if args.fake else f"  -> {path}"))

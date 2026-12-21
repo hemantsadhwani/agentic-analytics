@@ -252,27 +252,35 @@ class FakeAgent:
         msg = body["message"]
         data = from_wire(msg["parts"][0]["data"])        # camelCase on the wire, as the agent reads it
         if "taskId" in msg:                                       # a decision
-            claims = self._door(request, "review.sign", user=True)
-            if isinstance(claims, httpx.Response):
-                return claims
-            t = self.tasks.get(msg["taskId"])
-            if t is None:
-                return httpx.Response(404, json={"error": {"code": 404, "status": "NOT_FOUND"}})
-            if PLANNER not in (claims.get("cognito:groups") or []):
-                return httpx.Response(403, json={"error": "not_a_planner", "message": "not a planner"})
-            if claims["sub"] == t["metadata"]["requestedBy"]:
-                return httpx.Response(403, json={"error": "four_eyes", "message": "requester"})
-            if t["status"]["state"] != STATE["input_required"]:
-                return httpx.Response(400, json={"error": {
-                    "code": 400, "status": "FAILED_PRECONDITION",
-                    "message": f"Task {t['id']} is in terminal state: {t['status']['state']}"}})
-            from demand_agent.contracts import PlannerDecision
-            d = PlannerDecision.model_validate(data)
-            art = t["artifacts"][0]["parts"][0]["data"]
-            art["signOff"] = {"decision": d.decision, "by": claims["sub"], "comment": d.comment,
-                               "at": "2026-12-17T10:02:00Z"}
-            t = self._task(t["id"], "completed", text="Signed off by a demand planner.", artifact=art)
-            return httpx.Response(200, json={"task": t})
+            return self._decide(request, msg, data)
+        return self._open(request, msg, data)
+
+    def _decide(self, request: httpx.Request, msg: dict[str, Any], data: Any) -> httpx.Response:
+        """A planner's sign-off on a waiting task, with every refusal the agent gives."""
+        claims = self._door(request, "review.sign", user=True)
+        if isinstance(claims, httpx.Response):
+            return claims
+        t = self.tasks.get(msg["taskId"])
+        if t is None:
+            return httpx.Response(404, json={"error": {"code": 404, "status": "NOT_FOUND"}})
+        if PLANNER not in (claims.get("cognito:groups") or []):
+            return httpx.Response(403, json={"error": "not_a_planner", "message": "not a planner"})
+        if claims["sub"] == t["metadata"]["requestedBy"]:
+            return httpx.Response(403, json={"error": "four_eyes", "message": "requester"})
+        if t["status"]["state"] != STATE["input_required"]:
+            return httpx.Response(400, json={"error": {
+                "code": 400, "status": "FAILED_PRECONDITION",
+                "message": f"Task {t['id']} is in terminal state: {t['status']['state']}"}})
+        from demand_agent.contracts import PlannerDecision
+        d = PlannerDecision.model_validate(data)
+        art = t["artifacts"][0]["parts"][0]["data"]
+        art["signOff"] = {"decision": d.decision, "by": claims["sub"], "comment": d.comment,
+                           "at": "2026-12-17T10:02:00Z"}
+        t = self._task(t["id"], "completed", text="Signed off by a demand planner.", artifact=art)
+        return httpx.Response(200, json={"task": t})
+
+    def _open(self, request: httpx.Request, msg: dict[str, Any], data: Any) -> httpx.Response:
+        """A new review request: refused, a duplicate, or a new task that replaces waiting ones."""
         claims = self._door(request, "review.request", user=True)
         if isinstance(claims, httpx.Response):
             return claims

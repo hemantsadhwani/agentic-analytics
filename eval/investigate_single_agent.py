@@ -1,7 +1,8 @@
 """Arm B of the investigation eval: ONE agent with all the tools, one context, in series.
 
     agent = SingleAgent(db, planner, docs=docs, forecasts=forecasts)
-    answer = chat.ask(question, db, sql_p, ans_p, investigator=agent, ...)   # same hook as the product
+    answer = chat.ask(question, db, sql_p, ans_p,
+                      options=AskOptions(investigator=agent, ...))   # same hook as the product
 
 The question "would one agent with tools not do the same?" needs a single agent that is given
 every fair advantage, so it gets exactly what the product's specialists get, minus the planner,
@@ -141,6 +142,34 @@ def _scripted_text(system: str, cut_results: list[dict[str, Any]]) -> str:
     return " ".join(out) or "No result."
 
 
+@dataclass
+class Conversation:
+    """The single agent's run so far: what it was given, the messages, the trace, the findings
+    of its tools, and how it ended."""
+
+    system: str
+    tools: list[dict[str, Any]]
+    messages: list[dict[str, Any]]
+    trace: list[dict[str, Any]] = field(default_factory=list)
+    findings: list[dict[str, Any]] = field(default_factory=list)
+    text: str | None = None
+    stop: str = ""
+    n_tools: int = 0
+
+
+def answer_now_reason(n_tools: int, max_tools: int, meter: Any, caps: Any) -> str:
+    """Why the agent must answer this turn (a cap it would otherwise pass), or ""."""
+    if n_tools >= max_tools:
+        return f"{max_tools} tool calls used"
+    if meter.calls >= caps.model_calls - 1:
+        return "one model call left"
+    if meter.cost_usd >= COST_SHARE * caps.usd:
+        return f"{COST_SHARE:.0%} of the ${caps.usd} cap spent"
+    if meter.elapsed() >= caps.writer_start_seconds:
+        return f"the writer starts by {caps.writer_start_seconds:.0f} s"
+    return ""
+
+
 # --- the agent -------------------------------------------------------------------------------------
 
 @dataclass
@@ -169,72 +198,71 @@ class SingleAgent:
     def investigate(self, gate: Any, question: str) -> Any:
         from agentic_reporting.chat import ChatAnswer
         from agentic_reporting.investigate.investigator import Investigator, prepare
-        from agentic_reporting.investigate.limits import CallUsage, CapReached
         inv = Investigator(Path(self.db), self.planner, docs=self.docs, forecasts=self.forecasts,
                            graph=self.graph, playbook_path=self.playbook_path)
         run, base, why = prepare(inv, gate, question)
         if run is None:
             return ChatAnswer("refused", question, why, **base)
         client = self.client or ConverseClient(self.planner)
-        system = system_prompt(run, self.max_tools)
-        tools = tool_specs(run)
-        messages: list[dict[str, Any]] = [{"role": "user", "content": [{"text": (
-            f"QUESTION: {question}\nInvestigate with the tools, then call final_answer.")}]}]
-        meter, caps = run.meter, run.caps
-        trace: list[dict[str, Any]] = []
-        findings: list[dict[str, Any]] = []
-        text, stop, n_tools = None, "", 0
-        while True:
-            force = None
-            why_force = ""
-            if n_tools >= self.max_tools:
-                why_force = f"{self.max_tools} tool calls used"
-            elif meter.calls >= caps.model_calls - 1:
-                why_force = "one model call left"
-            elif meter.cost_usd >= COST_SHARE * caps.usd:
-                why_force = f"{COST_SHARE:.0%} of the ${caps.usd} cap spent"
-            elif meter.elapsed() >= caps.writer_start_seconds:
-                why_force = f"the writer starts by {caps.writer_start_seconds:.0f} s"
-            if why_force:
-                force = "final_answer"
-            try:
-                meter.check()
-            except CapReached as e:
-                stop = f"cap: {e}"
-                break
-            try:
-                st = client.step(system, messages, tools, force)
-            except Exception as e:  # noqa: BLE001  a failed model call ends the run, unanswered
-                stop = f"model call failed: {type(e).__name__}: {str(e)[:200]}"
-                break
-            meter.charge("single-agent", f"{client.name}/{client.model}",
-                         CallUsage(1, st.input_tokens, st.output_tokens, st.cost_usd, st.ms))
-            messages.append({"role": "assistant", "content": st.content})
-            uses = [b["toolUse"] for b in st.content if "toolUse" in b]
-            trace.append({"turn": len(trace) + 1, "forced": why_force or None,
-                          "calls": [{"name": u["name"], "input": u.get("input")} for u in uses],
-                          "text": "".join(b.get("text", "") for b in st.content)[:500],
-                          "input_tokens": st.input_tokens, "output_tokens": st.output_tokens,
-                          "ms": st.ms})
-            final = next((u for u in uses if u["name"] == "final_answer"), None)
-            if final is not None or not uses:
-                text = (str((final or {}).get("input", {}).get("text", "")) if final else
-                        "".join(b.get("text", "") for b in st.content))
-                stop = "final_answer" if final else "answered in plain text"
-                break
-            results = []
-            for u in uses:
-                n_tools += 1
-                out = self.execute(run, u["name"], u.get("input") or {}, n_tools, findings)
-                results.append({"toolResult": {"toolUseId": u["toolUseId"],
-                                               "content": [{"text": json.dumps(out)}]}})
-            messages.append({"role": "user", "content": results})
-        text = " ".join((text or "").split())
-        m = meter.to_dict()
-        self.last = {"trace": trace, "stop": stop, "tool_calls": n_tools, "system": system,
-                     "tools": [t["name"] for t in tools]}
-        inv_dump = {"arm": "B", "plan_source": "single agent", "findings": findings,
-                    "tool_calls": n_tools, "stop": stop, "trace": trace,
+        conv = Conversation(system_prompt(run, self.max_tools), tool_specs(run), [
+            {"role": "user", "content": [{"text": (
+                f"QUESTION: {question}\nInvestigate with the tools, then call final_answer.")}]}])
+        while self.take_turn(run, client, conv):
+            pass                    # one model turn per pass, until it answers or stops
+        return self.answer(run, client, conv, question, base)
+
+    def take_turn(self, run: Any, client: Any, conv: Conversation) -> bool:
+        """One model turn and the tools it called; False once the run has ended (answered,
+        a cap reached or the model call failed)."""
+        from agentic_reporting.investigate.limits import CallUsage, CapReached
+        meter = run.meter
+        why_force = answer_now_reason(conv.n_tools, self.max_tools, meter, run.caps)
+        force = "final_answer" if why_force else None
+        try:
+            meter.check()
+        except CapReached as e:
+            conv.stop = f"cap: {e}"
+            return False
+        try:
+            st = client.step(conv.system, conv.messages, conv.tools, force)
+        except Exception as e:  # noqa: BLE001  a failed model call ends the run, unanswered
+            conv.stop = f"model call failed: {type(e).__name__}: {str(e)[:200]}"
+            return False
+        meter.charge("single-agent", f"{client.name}/{client.model}",
+                     CallUsage(1, st.input_tokens, st.output_tokens, st.cost_usd, st.ms))
+        conv.messages.append({"role": "assistant", "content": st.content})
+        uses = [b["toolUse"] for b in st.content if "toolUse" in b]
+        conv.trace.append({"turn": len(conv.trace) + 1, "forced": why_force or None,
+                           "calls": [{"name": u["name"], "input": u.get("input")} for u in uses],
+                           "text": "".join(b.get("text", "") for b in st.content)[:500],
+                           "input_tokens": st.input_tokens, "output_tokens": st.output_tokens,
+                           "ms": st.ms})
+        final = next((u for u in uses if u["name"] == "final_answer"), None)
+        if final is not None or not uses:
+            conv.text = (str((final or {}).get("input", {}).get("text", "")) if final else
+                         "".join(b.get("text", "") for b in st.content))
+            conv.stop = "final_answer" if final else "answered in plain text"
+            return False
+        results = []
+        for u in uses:
+            conv.n_tools += 1
+            out = self.execute(run, u["name"], u.get("input") or {}, conv.n_tools, conv.findings)
+            results.append({"toolResult": {"toolUseId": u["toolUseId"],
+                                           "content": [{"text": json.dumps(out)}]}})
+        conv.messages.append({"role": "user", "content": results})
+        return True
+
+    def answer(self, run: Any, client: Any, conv: Conversation, question: str,
+               base: dict[str, Any]) -> Any:
+        """The chat answer: the agent's own text as it wrote it (checked, never repaired), or a
+        refusal when it wrote none."""
+        from agentic_reporting.chat import ChatAnswer
+        text = " ".join((conv.text or "").split())
+        m = run.meter.to_dict()
+        self.last = {"trace": conv.trace, "stop": conv.stop, "tool_calls": conv.n_tools,
+                     "system": conv.system, "tools": [t["name"] for t in conv.tools]}
+        inv_dump = {"arm": "B", "plan_source": "single agent", "findings": conv.findings,
+                    "tool_calls": conv.n_tools, "stop": conv.stop, "trace": conv.trace,
                     "model_calls": m["model_calls"], "cost_usd": m["cost_usd"], "ms": m["ms"],
                     "data_notes": list(run.completeness.notes)}
         if not text:
@@ -242,7 +270,7 @@ class SingleAgent:
                               investigation=inv_dump, model=f"{client.name}/{client.model}",
                               input_tokens=m["input_tokens"], output_tokens=m["output_tokens"],
                               cost_usd=m["cost_usd"], **base)
-        verdict = checker_verdict(run, text, findings)
+        verdict = checker_verdict(run, text, conv.findings)
         inv_dump["check"] = verdict
         return ChatAnswer("answered", question, text, route="investigate",  # type: ignore[arg-type]
                           answer_mode="model", check=verdict, investigation=inv_dump,
@@ -272,10 +300,62 @@ def _r(v: Any, n: int = 2) -> Any:
     return round(float(v), n) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
 
 
+def cut_parts(c: Any, run: Any, within: Any) -> list[dict[str, Any]]:
+    """Each part of a cut (and the rest) with its values; for an additive metric its share of
+    the change, and inside a drill-down its share of the whole change."""
+    whole = run.total.change
+    parts = []
+    for m in [*c.members, *([c.others] if c.others else [])]:
+        p = {"part": m.label, "a": _r(m.a), "b": _r(m.b), "change": _r(m.change)}
+        if run.scope.additive:
+            p["share_of_change_pct"] = _r(100 * m.share, 1) if m.share is not None else None
+            if within is not None:
+                p["share_of_whole_change_pct"] = (_r(100 * m.change / whole, 1)
+                                                  if m.change is not None and whole else None)
+        parts.append(p)
+    return parts
+
+
+def drill_offers(c: Any, cut: str, run: Any) -> list[dict[str, Any]]:
+    """What the product's analyst is offered for a drill-down: the top two parts that moved
+    with the total, and the cuts allowed inside each."""
+    from agentic_reporting.investigate import cuts as cutmod
+    from agentic_reporting.investigate.dims import allowed
+    from agentic_reporting.investigate.plan import Within
+    inside = []
+    for m in sorted((m for m in c.members if (m.share or 0) > 0
+                     and m.label != cutmod.NO_LABEL), key=lambda m: -(m.share or 0))[:2]:
+        try:
+            w = Within(dimension=cut, member=m.label)
+            f = cutmod._within_filter(w, run.scope, run.db, cutmod.DEFAULT_METRICS)
+            opts = allowed(run.scope.model_copy(update={"filters": [*run.scope.filters, f]}),
+                           run.db)
+        except Exception:  # noqa: BLE001  a part that cannot be a filter offers no drill
+            continue
+        if opts:
+            inside.append({"inside_cut": cut, "inside_part": m.label, "cuts": opts})
+    return inside
+
+
+def cut_finding(cut: str, within: Any, run: Any, parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """A cut's result as a sales finding, in the product's table shape."""
+    from agentic_reporting.investigate.dims import by_name
+    from agentic_reporting.investigate.lines import nice
+    return {"cut": cut, "inside": within.model_dump() if within else None,
+            "agent": "sales", "title": f"by {by_name(cut).label}"
+            + (f", inside {within.member}" if within else ""),
+            "status": "ok", "lines": [],
+            "table": {"columns": [by_name(cut).label, nice(run.periods.a),
+                                  nice(run.periods.b), "change",
+                                  "share of change (%)"],
+                      "rows": [[p["part"], p["a"], p["b"], p["change"],
+                                p.get("share_of_change_pct")] for p in parts]},
+            "sources": []}
+
+
 def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]]) -> dict[str, Any]:
     from agentic_reporting.investigate import cuts as cutmod
     from agentic_reporting.investigate.dims import allowed, by_name
-    from agentic_reporting.investigate.lines import nice
     from agentic_reporting.investigate.plan import Within
     cut = str(args.get("cut", ""))
     within = None
@@ -293,47 +373,15 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
                 "above. To look inside one part, pass inside_cut and inside_part (see "
                 "split_inside in that result); or pick another cut."}
     c = cutmod.run_cut(run.scope, cut, run.periods, run.db, cutmod.CutOptions(within=within))
-    whole = run.total.change
-    parts = []
-    for m in [*c.members, *([c.others] if c.others else [])]:
-        p = {"part": m.label, "a": _r(m.a), "b": _r(m.b), "change": _r(m.change)}
-        if run.scope.additive:
-            p["share_of_change_pct"] = _r(100 * m.share, 1) if m.share is not None else None
-            if within is not None:
-                p["share_of_whole_change_pct"] = (_r(100 * m.change / whole, 1)
-                                                  if m.change is not None and whole else None)
-        parts.append(p)
+    parts = cut_parts(c, run, within)
     out = {"tool": "run_cut", "cut": cut, "label": by_name(cut).label,
            "inside": within.model_dump() if within else None, "status": c.status,
            "note": c.note, "total_a": _r(c.total_a), "total_b": _r(c.total_b),
            "change": _r(c.change), "change_pct": _r(c.change_pct, 1), "parts": parts}
     if c.status == "ok" and within is None:
-        # What the product's analyst is offered for a drill-down: the top two parts that moved
-        # with the total, and the cuts allowed inside each.
-        inside = []
-        for m in sorted((m for m in c.members if (m.share or 0) > 0
-                         and m.label != cutmod.NO_LABEL), key=lambda m: -(m.share or 0))[:2]:
-            try:
-                w = Within(dimension=cut, member=m.label)
-                f = cutmod._within_filter(w, run.scope, run.db, cutmod.DEFAULT_METRICS)
-                opts = allowed(run.scope.model_copy(update={"filters": [*run.scope.filters, f]}),
-                               run.db)
-            except Exception:  # noqa: BLE001  a part that cannot be a filter offers no drill
-                continue
-            if opts:
-                inside.append({"inside_cut": cut, "inside_part": m.label, "cuts": opts})
-        out["split_inside"] = inside
+        out["split_inside"] = drill_offers(c, cut, run)
     if c.status == "ok" and c.members:
-        findings.append({"cut": cut, "inside": within.model_dump() if within else None,
-                         "agent": "sales", "title": f"by {by_name(cut).label}"
-                         + (f", inside {within.member}" if within else ""),
-                         "status": "ok", "lines": [],
-                         "table": {"columns": [by_name(cut).label, nice(run.periods.a),
-                                               nice(run.periods.b), "change",
-                                               "share of change (%)"],
-                                   "rows": [[p["part"], p["a"], p["b"], p["change"],
-                                             p.get("share_of_change_pct")] for p in parts]},
-                         "sources": []})
+        findings.append(cut_finding(cut, within, run, parts))
     return out
 
 
