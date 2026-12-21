@@ -130,8 +130,22 @@ def is_json_object(text: str) -> bool:
         return False
 
 
-def summarise(records: list[Record], wall_s: float, *, precision: str, prefix_cache: str,
-              structured: str, concurrency: int,
+@dataclass(frozen=True)
+class Setup:
+    """What one cell ran with: labels copied into the cell, and the number of requests at a time."""
+
+    precision: str
+    prefix_cache: str
+    structured: str
+    concurrency: int
+
+
+def _percentiles(xs: list[float]) -> dict:
+    """p50, p95 and p99, rounded to 0.1."""
+    return {k: round(percentile(xs, q), 1) for k, q in (("p50", 50), ("p95", 95), ("p99", 99))}
+
+
+def summarise(records: list[Record], wall_s: float, setup: Setup,
               price_per_hour: float = BOX_PRICE_PER_HOUR) -> Cell:
     good = [r for r in records if r.ok]
     ttft = [r.ttft_s * 1000 for r in good]
@@ -142,15 +156,11 @@ def summarise(records: list[Record], wall_s: float, *, precision: str, prefix_ca
     mean_in = sum(r.prompt_tokens for r in good) / len(good) if good else 0.0
     mean_out = out_tokens / len(good) if good else 0.0
     nova = nova_cost_per_request(mean_in, mean_out)
-
-    def pct(xs: list[float]) -> dict:
-        return {k: round(percentile(xs, q), 1) for k, q in (("p50", 50), ("p95", 95), ("p99", 99))}
-
     return Cell(
-        precision=precision, prefix_cache=prefix_cache, structured=structured,
-        concurrency=concurrency, requests=len(records), ok=len(good),
+        precision=setup.precision, prefix_cache=setup.prefix_cache, structured=setup.structured,
+        concurrency=setup.concurrency, requests=len(records), ok=len(good),
         errors=len(records) - len(good), wall_s=round(wall_s, 2),
-        ttft_ms=pct(ttft), latency_ms=pct(lat),
+        ttft_ms=_percentiles(ttft), latency_ms=_percentiles(lat),
         tpot_ms_p50=round(percentile(tpot, 50), 2),
         output_tokens_per_s=round(out_tokens / wall_s, 1) if wall_s > 0 else 0.0,
         requests_per_s=round(rps, 3),
@@ -255,8 +265,9 @@ async def run_matrix(args: argparse.Namespace) -> dict:
                 n = requests_for(c)
                 bodies = [_body(args.model, system, questions[i % len(questions)], sch) for i in range(n)]
                 records, wall = await _cell(client, url, bodies, c)
-                cell = summarise(records, wall, precision=args.precision, prefix_cache=args.prefix_cache,
-                                 structured=structured, concurrency=c)
+                setup = Setup(precision=args.precision, prefix_cache=args.prefix_cache,
+                              structured=structured, concurrency=c)
+                cell = summarise(records, wall, setup)
                 cells.append(asdict(cell))
                 errs = sorted({r.error for r in records if not r.ok})[:3]
                 if errs:

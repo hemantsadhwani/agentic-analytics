@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -45,27 +46,49 @@ def bronze_rows(state: dict[str, Any], month: str) -> list[dict[str, Any]]:
     return [r for r in reviews.flatten(rec) if r["draft_text"] and r["draft_ok"]]
 
 
-def run_one(provider: Any, skill: str, month: str, work: Path, db: Path, max_usd: float | None,
-            forecast_store: str | None) -> dict[str, Any]:
-    """One report on the as-of copy ``db``, to the end, with no gate. Returns the final state."""
+@dataclass(frozen=True)
+class ReportJob:
+    """One report of the replay: the skill, the as-of month and its copy of the warehouse, the
+    money left for it (None: free) and its forecast store (None: no store)."""
+
+    skill: str
+    month: str
+    db: Path
+    max_usd: float | None
+    forecast_store: str | None
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What to replay: the months (None: every replay month), the skills, the full warehouse to
+    copy, and a per-month forecast store pattern with ``{month}`` in it (None: no store)."""
+
+    months: list[str] | None = None
+    skills: tuple[str, ...] | list[str] = SKILLS
+    src: str | Path = asof.WAREHOUSE
+    forecast_store: str | None = None
+
+
+def run_one(provider: Any, job: ReportJob, work: Path) -> dict[str, Any]:
+    """One report on the as-of copy ``job.db``, to the end, with no gate. Returns the final state."""
     from agentic_reporting.graph import ReportRequest, build_graph, initial_state
     from agentic_reporting.graph import config as run_config
-    thread = f"bronze-{skill}-{month}"
+    thread = f"bronze-{job.skill}-{job.month}"
     graph = build_graph(provider=provider)
-    request = ReportRequest(skill=str(ROOT / "skills" / skill), db_path=str(db),
+    request = ReportRequest(skill=str(ROOT / "skills" / job.skill), db_path=str(job.db),
                             out_dir=str(work / "blobs"), provider=provider.name, no_gate=True,
-                            thread=thread, max_usd=max_usd,
-                            forecast_store=forecast_store or str(work / "no-forecast-store.sqlite"))
+                            thread=thread, max_usd=job.max_usd,
+                            forecast_store=job.forecast_store or str(work / "no-forecast-store.sqlite"))
     graph.invoke(initial_state(request),
                  run_config(thread))
     return graph.get_state(run_config(thread)).values
 
 
-def run(provider: Any, out: str | Path, max_usd: float, months: list[str] | None = None,
-        skills: tuple[str, ...] | list[str] = SKILLS, src: str | Path = asof.WAREHOUSE,
-        forecast_store: str | None = None, echo: Any = print) -> dict[str, Any]:
-    """Run each skill once per new period in ``months`` until done or the cap is reached;
+def run(provider: Any, out: str | Path, max_usd: float, plan: Plan = Plan(),
+        echo: Any = print) -> dict[str, Any]:
+    """Run each skill once per new period in ``plan.months`` until done or the cap is reached;
     write ``out`` (JSONL). A period outside the replay window, or one already run, is skipped."""
+    months, forecast_store = plan.months, plan.forecast_store
     free = getattr(provider, "name", "") == "fake"      # the offline provider costs $0
     if not free and not max_usd > 0:
         raise ValueError("a provider that costs money needs --max-usd above 0")
@@ -73,19 +96,20 @@ def run(provider: Any, out: str | Path, max_usd: float, months: list[str] | None
     spent, runs, stopped = 0.0, 0, None
     seen: set[tuple[str, str]] = set()
     with tempfile.TemporaryDirectory(prefix="bronze-", ignore_cleanup_errors=True) as tmp:
-        for skill, month in [(s, m) for s in skills for m in months or asof.months()]:
+        for skill, month in [(s, m) for s in plan.skills for m in months or asof.months()]:
             left = max_usd - spent
             if not free and left <= 0:
                 stopped = f"cost cap ${max_usd:.4f} reached before {skill} {month}"
                 break
-            db = asof.make_asof_db(month, Path(tmp) / "asof.sqlite", src)
+            db = asof.make_asof_db(month, Path(tmp) / "asof.sqlite", plan.src)
             period = asof.data_month(skill, db)
             in_window = bool(period) and config.REPLAY_FIRST <= period <= config.TEST_LAST
             if not in_window or (skill, period) in seen:
                 continue                      # outside the window, or this period is done
             seen.add((skill, period))
-            state = run_one(provider, skill, month, Path(tmp), db, None if free else left,
+            job = ReportJob(skill, month, db, None if free else left,
                             forecast_store.format(month=month) if forecast_store else None)
+            state = run_one(provider, job, Path(tmp))
             runs += 1
             cost = float((state.get("budget") or {}).get("spent_usd") or 0.0)
             spent += cost
@@ -124,8 +148,9 @@ def main(argv: list[str] | None = None, provider: Any = None) -> int:
         provider = get_provider(args.provider, args.model)
     print(f"bronze: provider {provider.name}/{provider.model}, months {args.first}..{args.last}, "
           f"cap ${args.max_usd:.4f}")
-    run(provider, args.out, args.max_usd, asof.months(args.first, args.last), args.skills,
-        args.db, args.forecast_store)
+    plan = Plan(months=asof.months(args.first, args.last), skills=args.skills, src=args.db,
+                forecast_store=args.forecast_store)
+    run(provider, args.out, args.max_usd, plan)
     return 0
 
 

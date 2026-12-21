@@ -1,6 +1,6 @@
 """The forecast store in the cloud: one SQLite file in S3, copied to /tmp, refreshed when it changes.
 
-    cache = StoreCache("aref-dev-artifacts-123", "forecast/forecast_store.sqlite",
+    cache = StoreCache(S3Object("aref-dev-artifacts-123", "forecast/forecast_store.sqlite"),
                        Path("/tmp/forecast/forecast_store.sqlite"))
     path = cache.current()       # a local file to open read-only, or None: no store yet
 
@@ -32,6 +32,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -50,10 +51,18 @@ def log(rec: dict[str, Any]) -> None:
     jsonlines.emit({"event": "forecast_store", **rec})
 
 
+@dataclass(frozen=True)
+class S3Object:
+    """One object in S3: its bucket and its key."""
+
+    bucket: str
+    key: str
+
+
 class StoreCache:
-    def __init__(self, bucket: str, key: str, local: Path, client: Any = None,
+    def __init__(self, remote: S3Object, local: Path, client: Any = None,
                  check_seconds: float = 300.0, clock: Callable[[], float] = time.monotonic) -> None:
-        self.bucket, self.key, self.local = bucket, key, Path(local)
+        self.bucket, self.key, self.local = remote.bucket, remote.key, Path(local)
         self.check_seconds, self.clock = check_seconds, clock
         self._client = client
         self.etag: str | None = None          # the ETag of the copy in /tmp; None: no copy

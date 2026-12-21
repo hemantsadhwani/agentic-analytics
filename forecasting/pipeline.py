@@ -20,7 +20,7 @@ import os
 import subprocess
 import time
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,29 @@ from forecasting.intervals import split_origins
 from forecasting.model_card import write_model_card
 from forecasting.panel import data_hash, load_panel, series_catalog
 from forecasting.scoring import metrics_table
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    """How to run: the month cap, which models, MLflow on or off, and the printed summary."""
+
+    as_of: str | None = None
+    which: str = "all"
+    track: bool = True
+    quiet: bool = False
+
+
+@dataclass(frozen=True)
+class Outputs:
+    """What the steps computed: what the store, the registry and the model card are built from."""
+
+    panel: pd.DataFrame
+    catalog: pd.DataFrame
+    table: pd.DataFrame
+    decision: GateDecision
+    forecasts: pd.DataFrame
+    history: pd.DataFrame
+    explanations: pd.DataFrame
 
 
 def git_commit() -> str:
@@ -123,28 +146,28 @@ def run_row(panel: pd.DataFrame, as_of: str | None, champion: str, version: str,
     }
 
 
-def step_write_store(out: Path, run: dict[str, Any], catalog: pd.DataFrame, panel: pd.DataFrame,
-                     table: pd.DataFrame, forecasts: pd.DataFrame, history: pd.DataFrame,
-                     explanations: pd.DataFrame) -> Path:
+def step_write_store(out: Path, run: dict[str, Any], outputs: Outputs) -> Path:
+    table = outputs.table
     metrics = table.assign(is_champion=(table["model_name"] == run["model_name"]).astype(int))
     return store.write_store(
         out / "forecast_store.sqlite", run=run,
-        series=series_rows(catalog, run["model_name"]),
-        actuals=records(all_actuals(panel), ["series_id", "period", "units"]),
-        forecasts=records(forecasts, ["series_id", "period", "step", "p10", "p50", "p90", "model_name"]),
-        forecast_history=records(history, ["series_id", "period", "step", "cutoff", "p10", "p50",
-                                           "p90", "actual"]),
+        series=series_rows(outputs.catalog, run["model_name"]),
+        actuals=records(all_actuals(outputs.panel), ["series_id", "period", "units"]),
+        forecasts=records(outputs.forecasts,
+                          ["series_id", "period", "step", "p10", "p50", "p90", "model_name"]),
+        forecast_history=records(outputs.history, ["series_id", "period", "step", "cutoff", "p10",
+                                                   "p50", "p90", "actual"]),
         backtest_metrics=records(metrics, list(metrics.columns)),
-        explanations=records(explanations, ["series_id", "period", "driver", "contribution_units",
-                                            "direction"]),
+        explanations=records(outputs.explanations, ["series_id", "period", "driver",
+                                                    "contribution_units", "direction"]),
         drift=[])
 
 
-def step_track(out: Path, panel: pd.DataFrame, table: pd.DataFrame, decision: GateDecision,
-               chosen: list[str], as_of: str | None) -> str:
+def step_track(out: Path, outputs: Outputs, chosen: list[str], as_of: str | None) -> str:
     """Log to MLflow and register the recipes. Returns the champion's registry version."""
     from forecasting import registry  # imported here: MLflow loads only when tracking is on
 
+    panel, table, decision = outputs.panel, outputs.table, outputs.decision
     manifest = {
         "data_hash": data_hash(panel), "git_commit": git_commit(), "as_of": as_of,
         "training_window": [config.FIRST_MONTH, production.trained_through(panel)],
@@ -154,7 +177,7 @@ def step_track(out: Path, panel: pd.DataFrame, table: pd.DataFrame, decision: Ga
     }
     params = {**config.as_dict(), "data_hash": manifest["data_hash"], "as_of": as_of,
               "git_commit": manifest["git_commit"], "models": ",".join(chosen)}
-    return registry.track(out, params, table, manifest, decision.champion, decision.challenger)
+    return registry.track(out, params, table, manifest, decision)
 
 
 def print_summary(table: pd.DataFrame, decision: GateDecision, paths: list[Path]) -> None:
@@ -174,11 +197,10 @@ def print_summary(table: pd.DataFrame, decision: GateDecision, paths: list[Path]
         print(f"  {path}")
 
 
-def run(db: Path, out: Path, as_of: str | None = None, which: str = "all",
-        track: bool = True, quiet: bool = False) -> dict[str, Any]:
+def run(db: Path, out: Path, options: RunOptions = RunOptions()) -> dict[str, Any]:
     """Run every step in order. Returns the run row, the gate decision and the paths."""
-    chosen = models.select(which)
-    panel, last_month = step_panel(db, as_of)
+    chosen = models.select(options.which)
+    panel, last_month = step_panel(db, options.as_of)
     step_checks(panel, db, last_month)
     catalog = series_catalog(panel)
     backtest = step_backtest(panel, chosen)
@@ -186,15 +208,18 @@ def run(db: Path, out: Path, as_of: str | None = None, which: str = "all",
     decision = step_gate(table)
     forecasts, history = step_forecast(panel, catalog, backtest, decision.champion)
     explanations = step_explain(forecasts, panel)
+    outputs = Outputs(panel=panel, catalog=catalog, table=table, decision=decision,
+                      forecasts=forecasts, history=history, explanations=explanations)
     out.mkdir(parents=True, exist_ok=True)
     # Tracking runs before the store is written: the store records the registry version.
-    version = step_track(out, panel, table, decision, list(chosen), as_of) if track else "untracked"
-    run_info = run_row(panel, as_of, decision.champion, version, list(chosen))
-    store_path = step_write_store(out, run_info, catalog, panel, table, forecasts, history, explanations)
-    card = write_model_card(out / "model_card.md", run_info, catalog, table, decision, config.FIRST_MONTH)
+    track = options.track
+    version = step_track(out, outputs, list(chosen), options.as_of) if track else "untracked"
+    run_info = run_row(panel, options.as_of, decision.champion, version, list(chosen))
+    store_path = step_write_store(out, run_info, outputs)
+    card = write_model_card(out / "model_card.md", run_info, catalog, table, decision)
     paths = [store_path, card] + [p for p in (out / "mlflow.db", out / "manifest.json")
                                   if track and p.is_file()]   # no mlflow.db with a remote server
-    if not quiet:
+    if not options.quiet:
         print_summary(table, decision, paths)
     return {"run": run_info, "decision": decision, "table": table, "catalog": catalog,
             "backtest": backtest, "paths": paths}
@@ -210,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-track", action="store_true", help="skip MLflow entirely")
     args = parser.parse_args(argv)
     started = time.perf_counter()
-    run(args.db, args.out, args.as_of, args.models, track=not args.no_track)
+    run(args.db, args.out, RunOptions(as_of=args.as_of, which=args.models, track=not args.no_track))
     print(f"\ndone in {time.perf_counter() - started:.1f} s")
     return 0
 

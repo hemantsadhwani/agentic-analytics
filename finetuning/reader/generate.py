@@ -32,6 +32,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +81,20 @@ def _time(rng: random.Random, surface: str) -> str:
                           M=MONTHS[m], Mon=MONTHS[m][:3])
 
 
+@dataclass
+class Draft:
+    """One template being filled: its slots, the words chosen so far and the label they make."""
+
+    tpl: str
+    slots: set[str]
+    held: bool
+    columns: list[Any]
+    sub: dict[str, str] = field(default_factory=dict)
+    label: dict[str, Any] = field(default_factory=lambda: {
+        "group_by": [], "filters": [], "time": None, "grain": None, "compare": None, "rank": None})
+    used: set[str] = field(default_factory=set)
+
+
 class Builder:
     def __init__(self, vocab: Vocab, rng: random.Random):
         self.v, self.rng = vocab, rng
@@ -91,61 +106,93 @@ class Builder:
 
     def fill(self, tpl: str, metric: str | None, held: bool,
              status: str = "answer") -> tuple[str, dict[str, Any]] | None:
-        rng, v = self.rng, self.v
         slots = set(SLOT_RE.findall(tpl))
-        lab: dict[str, Any] = {"group_by": [], "filters": [], "time": None, "grain": None,
-                               "compare": None, "rank": None}
-        sub: dict[str, str] = {}
-        cols = v.columns_for(metric) if metric else list(v.columns.values())
+        cols = self.v.columns_for(metric) if metric else list(self.v.columns.values())
+        draft = Draft(tpl=tpl, slots=slots, held=held, columns=cols)
+        self._fill_metric(draft, metric)
+        if not self._fill_columns(draft) or not self._fill_value(draft):
+            return None
+        self._fill_time(draft)
+        self._fill_rank(draft)
+        self._fill_words(draft)
+        text = tpl.format(**{k: draft.sub.get(k, "") for k in slots})
+        return self._finish(text), draft.label
+
+    def _fill_metric(self, draft: Draft, metric: str | None) -> None:
+        """The metric's word: the asked metric's own words, or any metric's for an ``{m}`` slot."""
+        rng, v = self.rng, self.v
         if metric:
-            sub["m"] = _pick(rng, (v.metrics[metric].words, v.metrics[metric].heldout_words), held)
-        elif "m" in slots:
-            sub["m"] = rng.choice(rng.choice(list(v.metrics.values())).words)
-        used: set[str] = set()
+            draft.sub["m"] = _pick(rng, (v.metrics[metric].words, v.metrics[metric].heldout_words),
+                                   draft.held)
+        elif "m" in draft.slots:
+            draft.sub["m"] = rng.choice(rng.choice(list(v.metrics.values())).words)
+
+    def _fill_columns(self, draft: Draft) -> bool:
+        """The ``{d}`` and ``{d2}`` grouping columns; False if no column is left to use."""
+        rng = self.rng
         for key in ("d", "d2"):
-            if key in slots or key + "s" in slots:
-                options = [c for c in cols if c.name not in used]
-                if "where the {d} is {v}" in tpl:   # the column word names the filter, not a grouping
+            if key in draft.slots or key + "s" in draft.slots:
+                options = [c for c in draft.columns if c.name not in draft.used]
+                if "where the {d} is {v}" in draft.tpl:   # the column word names the filter, not a grouping
                     options = [c for c in options if c.values]
                 if not options:
-                    return None
+                    return False
                 c = rng.choice(options)
-                used.add(c.name)
-                sing, plur = _pick(rng, (c.words, c.heldout_words), held)
-                sub[key], sub[key + "s"] = sing, plur
-                lab["group_by"].append(c.name)
-        if "v" in slots:
-            options = [c for c in cols if c.name not in used and c.values]
-            if "where the {d} is {v}" in tpl:
-                options = [v.columns[lab["group_by"].pop()]]
-            if not options:
-                return None
-            c = rng.choice(options)
-            val = self._value(c, held)
-            sub["v"] = val if rng.random() < 0.6 else val.lower()
-            lab["filters"].append({"column": c.name, "phrase": val.lower()})
+                draft.used.add(c.name)
+                sing, plur = _pick(rng, (c.words, c.heldout_words), draft.held)
+                draft.sub[key], draft.sub[key + "s"] = sing, plur
+                draft.label["group_by"].append(c.name)
+        return True
+
+    def _fill_value(self, draft: Draft) -> bool:
+        """The ``{v}`` filter value and its filter; False if no column has values to use."""
+        if "v" not in draft.slots:
+            return True
+        rng = self.rng
+        options = [c for c in draft.columns if c.name not in draft.used and c.values]
+        if "where the {d} is {v}" in draft.tpl:
+            options = [self.v.columns[draft.label["group_by"].pop()]]
+        if not options:
+            return False
+        c = rng.choice(options)
+        val = self._value(c, draft.held)
+        draft.sub["v"] = val if rng.random() < 0.6 else val.lower()
+        draft.label["filters"].append({"column": c.name, "phrase": val.lower()})
+        return True
+
+    def _fill_time(self, draft: Draft) -> None:
+        """The ``{T}`` (optional), ``{t}`` and ``{cmp}`` time words and the label's time."""
+        rng, slots, held, sub, label = self.rng, draft.slots, draft.held, draft.sub, draft.label
         if "T" in slots and rng.random() < 0.7:
             t = _time(rng, _pick(rng, families.TIME, held))
-            sub["T"], lab["time"] = " " + t, intended(t)
+            sub["T"], label["time"] = " " + t, intended(t)
         if "cmp" in slots:
             rel, prim, cmps = rng.choice(families.COMPARE)
             sub["t"] = _time(rng, _pick(rng, prim, held))
             sub["cmp"] = _pick(rng, cmps, held)
-            lab["compare"], lab["time"] = rel, intended(sub["t"])
+            label["compare"], label["time"] = rel, intended(sub["t"])
         elif "t" in slots:
             sub["t"] = _time(rng, _pick(rng, families.TIME, held))
-            lab["time"] = intended(sub["t"])
+            label["time"] = intended(sub["t"])
+
+    def _fill_rank(self, draft: Draft) -> None:
+        """The ``{ntop}`` / ``{nbot}`` count and the label's rank."""
+        rng, label = self.rng, draft.label
         for key, order in (("ntop", "top"), ("nbot", "bottom")):
-            if key in slots:
-                size = len(v.all_values[lab["group_by"][0]]) if lab["group_by"] else 100
+            if key in draft.slots:
+                size = len(self.v.all_values[label["group_by"][0]]) if label["group_by"] else 100
                 n = rng.choice([k for k in families.RANK_N if k < size] or [2])
-                sub[key] = families.RANK_WORDS[n] if rng.random() < 0.25 else str(n)
-                lab["rank"] = {"order": order, "n": n}
+                draft.sub[key] = families.RANK_WORDS[n] if rng.random() < 0.25 else str(n)
+                label["rank"] = {"order": order, "n": n}
+
+    def _fill_words(self, draft: Draft) -> None:
+        """The grain words and the ask-back and refusal words: ambiguous, unknown, country, year."""
+        rng, slots, held, sub = self.rng, draft.slots, draft.held, draft.sub
         if "gby" in slots or "gadj" in slots:
             unit = rng.choice(list(families.GRAINS))
             by_words, adjectives = families.GRAINS[unit]
             sub["gby"], sub["gadj"] = rng.choice(by_words), rng.choice(adjectives)
-            lab["grain"] = unit
+            draft.label["grain"] = unit
         if "am" in slots:
             sub["am"] = _pick(rng, families.AMBIGUOUS_WORDS, held)
         if "um" in slots:
@@ -154,12 +201,15 @@ class Builder:
             sub["country"] = rng.choice(families.COUNTRIES)
         if "y" in slots:
             sub["y"] = str(rng.choice(families.YEARS))
-        text = tpl.format(**{k: sub.get(k, "") for k in slots})
+
+    def _finish(self, text: str) -> str:
+        """One space between words, a random capital or lower case, and sometimes a question mark."""
+        rng = self.rng
         text = " ".join(text.split())
         text = text[0].upper() + text[1:] if rng.random() < 0.65 else text.lower()
         if re.match(r"(?i)(what|which|how|can|was|where|who)\b", text) and rng.random() < 0.7:
             text += "?"
-        return text, lab
+        return text
 
     def answer(self, kind: str, metric: str, held: bool) -> tuple[str, ReadRequest, str] | None:
         tpls = _templates(families.ANSWER[kind], held)
@@ -206,63 +256,92 @@ def eval_questions() -> set[str]:
 Built = tuple[list[dict[str, Any]], Counter, dict[str, list[str]], int]
 
 
+class Collector:
+    """Keeps a generated example only if it passes ``verify.check``, matches no evaluation
+    question and is new; counts every drop with its reason."""
+
+    def __init__(self, vocab: Vocab, evals: set[str]) -> None:
+        self.vocab, self.evals = vocab, evals
+        self.seen: dict[str, tuple[str, str]] = {}          # norm question -> (label json, split)
+        self.rows: list[dict[str, Any]] = []
+        self.dropped: Counter = Counter()
+        self.drop_examples: dict[str, list[str]] = defaultdict(list)
+        self.conflicts: set[str] = set()
+
+    def take(self, split: str, made: tuple[str, ReadRequest, str] | None, kind: str) -> bool:
+        """Keep the example (True) or count why it was dropped (False)."""
+        if made is None:
+            self.dropped["template could not be filled"] += 1
+            return False
+        text, req, family = made
+        why = self._drop_reason(text, req)
+        if why:
+            self.dropped[why] += 1
+            if len(self.drop_examples[why]) < 3:
+                self.drop_examples[why].append(text)
+            return False
+        self.seen[norm(text)] = (req.to_json(), split)
+        self.rows.append({"split": split, "kind": kind, "family": family, "metric": req.metric,
+                          "status": req.status, "question": text,
+                          "request": json.loads(req.to_json())})
+        return True
+
+    def _drop_reason(self, text: str, req: ReadRequest) -> str | None:
+        """Why the example may not be kept, or None."""
+        why = verify.check(text, req, self.vocab)
+        key = norm(text)
+        if why is None and key in self.evals:
+            why = "matches an evaluation question"
+        if why is None and key in self.seen:
+            if self.seen[key][0] != req.to_json():
+                self.conflicts.add(key)
+                why = "same question, different label"
+            else:
+                why = "duplicate"
+        return why
+
+
+PER_CELL = {"train": config.TRAIN_PER_CELL, "val": config.VAL_PER_CELL,
+            "val_heldout": config.HELDOUT_PER_CELL}
+
+
+def _collect_answers(builder: Builder, collector: Collector, split: str, scale: float) -> None:
+    """Answer examples for every metric x kind cell of one split, up to the cell's target."""
+    held = split == "val_heldout"
+    target = max(1, round(PER_CELL[split] * scale))
+    for metric in builder.v.metrics:
+        for kind in ANSWER_KINDS:
+            got = tries = 0
+            while got < target and tries < target * 20:
+                tries += 1
+                got += collector.take(split, builder.answer(kind, metric, held), kind)
+
+
+def _collect_others(builder: Builder, collector: Collector, split: str, scale: float) -> None:
+    """Ask-back and refusal examples for one split, up to each one's target."""
+    held = split == "val_heldout"
+    for status, sizes in (("ask_back", config.ASK_BACK), ("refuse", config.REFUSE)):
+        target = max(1, round(sizes[split] * scale))
+        got = tries = 0
+        while got < target and tries < target * 30:
+            tries += 1
+            got += collector.take(split, builder.other(status, held), status)
+
+
 def build(scale: float = 1.0, seed: int = config.SEED) -> Built:
     vocab = load()
     rng = random.Random(seed)
     b = Builder(vocab, rng)
     evals = eval_questions()
-    seen: dict[str, tuple[str, str]] = {}          # norm question -> (label json, split)
-    rows: list[dict[str, Any]] = []
-    dropped: Counter = Counter()
-    drop_examples: dict[str, list[str]] = defaultdict(list)
-    conflicts: set[str] = set()
-
-    def take(split: str, made: tuple[str, ReadRequest, str] | None, kind: str) -> bool:
-        if made is None:
-            dropped["template could not be filled"] += 1
-            return False
-        text, req, family = made
-        why = verify.check(text, req, vocab)
-        key = norm(text)
-        if why is None and key in evals:
-            why = "matches an evaluation question"
-        if why is None and key in seen:
-            if seen[key][0] != req.to_json():
-                conflicts.add(key)
-                why = "same question, different label"
-            else:
-                why = "duplicate"
-        if why:
-            dropped[why] += 1
-            if len(drop_examples[why]) < 3:
-                drop_examples[why].append(text)
-            return False
-        seen[key] = (req.to_json(), split)
-        rows.append({"split": split, "kind": kind, "family": family, "metric": req.metric,
-                     "status": req.status, "question": text, "request": json.loads(req.to_json())})
-        return True
-
-    per_cell = {"train": config.TRAIN_PER_CELL, "val": config.VAL_PER_CELL,
-                "val_heldout": config.HELDOUT_PER_CELL}
+    collector = Collector(vocab, evals)
     for split in SPLITS:
-        held = split == "val_heldout"
-        target = max(1, round(per_cell[split] * scale))
-        for metric in vocab.metrics:
-            for kind in ANSWER_KINDS:
-                got = tries = 0
-                while got < target and tries < target * 20:
-                    tries += 1
-                    got += take(split, b.answer(kind, metric, held), kind)
-        for status, sizes in (("ask_back", config.ASK_BACK), ("refuse", config.REFUSE)):
-            target = max(1, round(sizes[split] * scale))
-            got = tries = 0
-            while got < target and tries < target * 30:
-                tries += 1
-                got += take(split, b.other(status, held), status)
+        _collect_answers(b, collector, split, scale)
+        _collect_others(b, collector, split, scale)
 
     # a question seen with two labels anywhere is ambiguous: remove every copy of it
-    before = len(rows)
-    rows = [r for r in rows if norm(r["question"]) not in conflicts]
+    dropped = collector.dropped
+    before = len(collector.rows)
+    rows = [r for r in collector.rows if norm(r["question"]) not in collector.conflicts]
     if before - len(rows):
         dropped["same question, different label (earlier copy)"] += before - len(rows)
     order = {s: i for i, s in enumerate(SPLITS)}
@@ -271,7 +350,7 @@ def build(scale: float = 1.0, seed: int = config.SEED) -> Built:
     rows.sort(key=lambda r: order[r["split"]])
     for r in rows:
         r["id"] = hashlib.sha256(r["question"].encode("utf-8")).hexdigest()[:12]
-    return rows, dropped, dict(drop_examples), len(evals)
+    return rows, dropped, dict(collector.drop_examples), len(evals)
 
 
 # --------------------------------------------------------------------------- writing
@@ -307,8 +386,8 @@ def _code_hash() -> str:
     return h.hexdigest()
 
 
-def write(out: Path, rows: list[dict[str, Any]], dropped: Counter, drop_examples: dict[str, list[str]],
-          n_eval: int, scale: float) -> dict[str, Any]:
+def write(out: Path, built: Built, scale: float) -> dict[str, Any]:
+    rows, dropped, drop_examples, n_eval = built
     files: dict[str, Any] = {"examples.jsonl": _write(out / "examples.jsonl", rows)}
     for split in SPLITS:
         part = [r for r in rows if r["split"] == split]
@@ -359,8 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=str(config.DATA_DIR))
     ap.add_argument("--scale", type=float, default=1.0, help="fraction of the full size (tests use 0.05)")
     a = ap.parse_args(argv)
-    rows, dropped, ex, n_eval = build(a.scale)
-    m = write(Path(a.out), rows, dropped, ex, n_eval, a.scale)
+    m = write(Path(a.out), build(a.scale), a.scale)
     print(json.dumps({"rows": m["rows_per_split"], "dropped": m["dropped"],
                       "g1": m["g1_data_gate"]["pass"]}, indent=1))
     return 0

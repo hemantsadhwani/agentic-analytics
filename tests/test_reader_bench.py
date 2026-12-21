@@ -56,8 +56,8 @@ def test_summarise_cell():
     recs = [Record(ok=True, ttft_s=0.1, latency_s=1.1, prompt_tokens=1200, output_tokens=51,
                    valid_json=True) for _ in range(9)]
     recs.append(Record(ok=False, error="HTTP 500"))
-    cell = bench.summarise(recs, 3.0, precision="bf16", prefix_cache="on", structured="on",
-                           concurrency=4, price_per_hour=1.208)
+    setup = bench.Setup(precision="bf16", prefix_cache="on", structured="on", concurrency=4)
+    cell = bench.summarise(recs, 3.0, setup, price_per_hour=1.208)
     assert cell.requests == 10 and cell.ok == 9 and cell.errors == 1
     assert cell.requests_per_s == pytest.approx(3.0)
     assert cell.ttft_ms["p50"] == pytest.approx(100.0)
@@ -70,8 +70,8 @@ def test_summarise_cell():
 
 
 def test_summarise_all_failed():
-    cell = bench.summarise([Record(ok=False)], 1.0, precision="bf16", prefix_cache="off",
-                           structured="off", concurrency=1)
+    setup = bench.Setup(precision="bf16", prefix_cache="off", structured="off", concurrency=1)
+    cell = bench.summarise([Record(ok=False)], 1.0, setup)
     assert cell.ok == 0 and cell.requests_per_s == 0.0 and cell.valid_json_share == 0.0
 
 

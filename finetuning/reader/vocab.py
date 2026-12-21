@@ -139,13 +139,9 @@ def _reachable(conn: sqlite3.Connection, start: str, declared: dict[str, list[st
     return seen
 
 
-def load(db: Path = config.WAREHOUSE) -> Vocab:
-    specs = config.ROOT / "specs"
-    mdoc = yaml.safe_load((specs / "metrics.yaml").read_text(encoding="utf-8"))
-    edoc = yaml.safe_load((specs / "entities.yaml").read_text(encoding="utf-8"))
-    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
-
+def _load_metrics(mdoc: dict, tables: set[str]) -> dict[str, Metric]:
+    """The governed metrics on a fact table, each with its words; a word naming two metrics is
+    ambiguous and kept out of answers (ask_back uses it)."""
     metrics: dict[str, Metric] = {}
     for m in mdoc["metrics"]:
         if not str(m.get("table", "")).startswith("Fact") or m["table"] not in tables:
@@ -155,7 +151,6 @@ def load(db: Path = config.WAREHOUSE) -> Vocab:
                  *train_plain]
         metrics[m["name"]] = Metric(m["name"], m["table"], m["label"], list(dict.fromkeys(words)), held_plain)
 
-    # A word naming two metrics is ambiguous: it is kept out of answers (ask_back uses it).
     owners: dict[str, set[str]] = {}
     for m in metrics.values():
         for w in m.words + m.heldout_words:
@@ -163,11 +158,27 @@ def load(db: Path = config.WAREHOUSE) -> Vocab:
     for m in metrics.values():
         m.words = [w for w in m.words if len(owners[w]) == 1]
         m.heldout_words = [w for w in m.heldout_words if len(owners[w]) == 1]
+    return metrics
 
+
+def _declared_joins(mdoc: dict) -> dict[str, list[str]]:
+    """Dataset name -> the tables its declared joins reach."""
     declared: dict[str, list[str]] = {}
     for d in mdoc.get("datasets", []) or []:
         declared[d["name"]] = [right.split(".", 1)[0] for _, right in d.get("joins", [])]
+    return declared
 
+
+def _column_values(conn: sqlite3.Connection, table: str, column: str) -> list[str]:
+    """The column's distinct values, trimmed, without the skipped ones."""
+    sql = f'SELECT DISTINCT "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL ORDER BY 1'
+    vals = [r[0] for r in conn.execute(sql)]
+    return [str(v).strip() for v in vals if str(v).strip() not in SKIP_VALUES]
+
+
+def _load_columns(conn: sqlite3.Connection, edoc: dict,
+                  tables: set[str]) -> tuple[dict[str, Column], dict[str, set[str]]]:
+    """(entity columns with their words and values, every value of each column lowercased)."""
     columns: dict[str, Column] = {}
     owner_of_value: dict[str, str] = {}
     all_values: dict[str, set[str]] = {}
@@ -178,9 +189,7 @@ def load(db: Path = config.WAREHOUSE) -> Vocab:
         t, c = col.split(".", 1)
         if t not in tables:
             continue
-        sql = f'SELECT DISTINCT "{c}" FROM "{t}" WHERE "{c}" IS NOT NULL ORDER BY 1'
-        vals = [r[0] for r in conn.execute(sql)]
-        vals = [str(v).strip() for v in vals if str(v).strip() not in SKIP_VALUES]
+        vals = _column_values(conn, t, c)
         all_values[col] = {v.lower() for v in vals}
         mine = []
         for v in vals:                                  # first-listed column owns a shared value
@@ -190,7 +199,18 @@ def load(db: Path = config.WAREHOUSE) -> Vocab:
         words = DIMENSION_WORDS[col]
         held = [v for v in mine if _held(v)] if len(mine) >= config.HELDOUT_MIN_POOL else []
         columns[col] = Column(col, t, words[:-1], words[-1:], [v for v in mine if v not in held], held)
+    return columns, all_values
 
+
+def load(db: Path = config.WAREHOUSE) -> Vocab:
+    specs = config.ROOT / "specs"
+    mdoc = yaml.safe_load((specs / "metrics.yaml").read_text(encoding="utf-8"))
+    edoc = yaml.safe_load((specs / "entities.yaml").read_text(encoding="utf-8"))
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+    metrics = _load_metrics(mdoc, tables)
+    declared = _declared_joins(mdoc)
+    columns, all_values = _load_columns(conn, edoc, tables)
     reachable = {m.table: _reachable(conn, m.table, declared) for m in metrics.values()}
     conn.close()
     return Vocab(metrics, columns, reachable, all_values)

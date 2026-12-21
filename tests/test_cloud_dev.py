@@ -21,7 +21,7 @@ from test_forecast_chat import SCHEMA  # a warehouse with Bikes, Germany, ...
 from forecasting import client as mcp_client
 from forecasting import lambda_handler, mcp_lambda, pipeline
 from forecasting.gate import GateDecision
-from forecasting.remote_store import StoreCache
+from forecasting.remote_store import S3Object, StoreCache
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -79,7 +79,7 @@ KEY = "forecast/forecast_store.sqlite"
 
 
 def cache(tmp_path: Path, s3: Any, clock: Clock) -> StoreCache:
-    return StoreCache("bucket", KEY, tmp_path / "tmp" / "store.sqlite", client=s3,
+    return StoreCache(S3Object("bucket", KEY), tmp_path / "tmp" / "store.sqlite", client=s3,
                       check_seconds=300, clock=clock)
 
 
@@ -154,8 +154,8 @@ def test_store_cache_against_moto(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 # --- the pipeline Lambda ------------------------------------------------------------------------
-def fake_run(db: Path, out: Path, as_of: Any, which: str, track: bool, quiet: bool) -> dict[str, Any]:
-    assert db.read_bytes() == b"warehouse" and track and quiet
+def fake_run(db: Path, out: Path, options: pipeline.RunOptions) -> dict[str, Any]:
+    assert db.read_bytes() == b"warehouse" and options.track and options.quiet
     for name in ("forecast_store.sqlite", "model_card.md", "mlflow.db", "manifest.json",
                  "backtest_metrics.csv"):
         (out / name).write_bytes(name.encode())
@@ -256,7 +256,8 @@ def test_pipeline_without_a_warehouse_stops_before_running(pipeline_env: Path) -
 
 def test_pipeline_refuses_to_upload_without_a_store(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="no store"):
-        lambda_handler.upload_outputs(StubS3(), tmp_path, "bucket", "forecast/", "r1")
+        lambda_handler.upload_outputs(StubS3(), tmp_path, lambda_handler.S3Folder("bucket", "forecast/"),
+                                      "r1")
 
 
 # --- the commit label ----------------------------------------------------------------------------

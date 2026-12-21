@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from forecasting.config import FIRST_MONTH
 from forecasting.gate import GateDecision
 
 LIMITS = [
@@ -40,7 +41,7 @@ def markdown_table(frame: pd.DataFrame) -> str:
 
 
 def write_model_card(path: Path, run: dict[str, Any], catalog: pd.DataFrame, table: pd.DataFrame,
-                     decision: GateDecision, first_month: str) -> Path:
+                     decision: GateDecision) -> Path:
     bottom = catalog[catalog["level"] == "category_territory"]
     counts = bottom["status"].value_counts().to_dict()
     months = int(catalog.loc[catalog["series_id"] == "total", "history_months"].iloc[0])
@@ -51,7 +52,7 @@ def write_model_card(path: Path, run: dict[str, Any], catalog: pd.DataFrame, tab
         "**What is forecast.** Monthly units (OrderQuantity, internet + reseller channels summed) "
         f"for the next {run['horizon']} months, at three levels: total, category, and category × "
         "sales territory. Forecasts are made at the bottom level and summed up.", "",
-        f"**Data.** AdventureWorks DW, {first_month} to {run['trained_through']} "
+        f"**Data.** AdventureWorks DW, {FIRST_MONTH} to {run['trained_through']} "
         f"(as of {run['as_of']}). Panel hash `{run['data_hash']}`. Code commit `{run['git_commit']}`.",
         f"Bottom series: {len(bottom)} ({counts.get('ok', 0)} ok, "
         f"{counts.get('too_short', 0)} too short for a model).", "",

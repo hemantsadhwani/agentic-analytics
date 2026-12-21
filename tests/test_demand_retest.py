@@ -177,11 +177,11 @@ def test_a_child_that_fails_or_hangs_is_an_error_and_leaves_no_process(panel, mo
 
     gs, cuts = rt.groups(panel, 3), cutoffs(panel)[:1]
     with pytest.raises(RuntimeError, match="no forecast today"):
-        rt.in_processes(panel, gs, cuts, "x", _broken_in_a_child)
+        rt.in_processes(rt.ModelRun(panel, cuts, "x", _broken_in_a_child), gs)
     assert not mp.active_children()
     started = time.monotonic()
     with pytest.raises(TimeoutError):
-        rt.in_processes(panel, gs, cuts, "x", _slow_in_a_child, deadline_s=0.5)
+        rt.in_processes(rt.ModelRun(panel, cuts, "x", _slow_in_a_child), gs, deadline_s=0.5)
     assert not mp.active_children() and time.monotonic() - started < 20     # killed, not awaited
     monkeypatch.setenv("DEMAND_RETEST_WORKERS", "3")                         # and ``retest`` falls
     monkeypatch.setattr(rt, "SPLIT", ("x",))                                 # back to one process

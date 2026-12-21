@@ -90,8 +90,9 @@ def store_from_env() -> Any:
     bucket = os.environ.get("ARTIFACTS_BUCKET")
     if not bucket:
         return None
-    from forecasting.remote_store import StoreCache
-    return StoreCache(bucket, os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite"),
+    from forecasting.remote_store import S3Object, StoreCache
+    key = os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite")
+    return StoreCache(S3Object(bucket, key),
                       Path(os.environ.get("FORECAST_LOCAL", "/tmp/forecast/forecast_store.sqlite")),
                       check_seconds=float(os.environ.get("FORECAST_CHECK_SECONDS", "300")))
 

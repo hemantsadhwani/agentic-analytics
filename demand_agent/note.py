@@ -60,31 +60,58 @@ def sentences(text: str) -> int:
     return len(_END.findall(t)) + (0 if not t or t[-1] in ".!?" else 1)
 
 
-def check_note(text: str, verdict: str, allowed: set[str]) -> list[str]:
-    """The problems with a note, in plain words; [] if it may be shown."""
-    if not text.strip():
-        return ["the note is empty"]
-    low, problems = text.lower(), []
-    for tok in _NUMBER.findall(text):
-        if tok.lstrip("+-−").replace(",", "") not in allowed:
-            problems.append(f"the number {tok} is not one of the review's figures")
-    for w in rules.CAUSE_WORDS:
-        if re.search(rf"\b{re.escape(w)}\b", low):
-            problems.append(f'it gives a cause ("{w}")')
-    if any(re.search(p, low) for p in rules.CHANGE_WORDS):
+def _number_problems(text: str, allowed: set[str]) -> list[str]:
+    """Each number in the note that is not one of the review's figures."""
+    problems = []
+    for token in _NUMBER.findall(text):
+        if token.lstrip("+-−").replace(",", "") not in allowed:
+            problems.append(f"the number {token} is not one of the review's figures")
+    return problems
+
+
+def _wording_problems(low: str) -> list[str]:
+    """A cause given, a change claimed, or the actual said to be inside the band."""
+    problems = []
+    for word in rules.CAUSE_WORDS:
+        if re.search(rf"\b{re.escape(word)}\b", low):
+            problems.append(f'it gives a cause ("{word}")')
+    if any(re.search(pattern, low) for pattern in rules.CHANGE_WORDS):
         problems.append("it says something was or will be changed; the agent changes nothing")
-    if any(re.search(p, low) for p in rules.INSIDE_WORDS):
+    if any(re.search(pattern, low) for pattern in rules.INSIDE_WORDS):
         problems.append("it says the actual was within or inside the band; it fell outside it")
+    return problems
+
+
+def _verdict_problems(low: str, verdict: str) -> list[str]:
+    """The verdict's own phrase missing, or another verdict named."""
+    problems = []
     if rules.PHRASES[verdict] not in low:
         problems.append(f'it does not say the verdict "{rules.PHRASES[verdict]}"')
     for other, pattern in rules.NAMES.items():
         if other != verdict and re.search(pattern, low):
             problems.append(f'it names another verdict ("{rules.PHRASES[other]}")')
-    if (n := sentences(text)) > rules.NOTE_MAX_SENTENCES:
-        problems.append(f"{n} sentences; at most {rules.NOTE_MAX_SENTENCES}")
-    if (w := len(text.split())) > rules.NOTE_MAX_WORDS:
-        problems.append(f"{w} words; at most {rules.NOTE_MAX_WORDS}")
     return problems
+
+
+def _length_problems(text: str) -> list[str]:
+    """Too many sentences or too many words."""
+    problems = []
+    sentence_count = sentences(text)
+    if sentence_count > rules.NOTE_MAX_SENTENCES:
+        problems.append(f"{sentence_count} sentences; at most {rules.NOTE_MAX_SENTENCES}")
+    word_count = len(text.split())
+    if word_count > rules.NOTE_MAX_WORDS:
+        problems.append(f"{word_count} words; at most {rules.NOTE_MAX_WORDS}")
+    return problems
+
+
+def check_note(text: str, verdict: str, allowed: set[str]) -> list[str]:
+    """The problems with a note, in plain words; [] if it may be shown."""
+    if not text.strip():
+        return ["the note is empty"]
+    low = text.lower()
+    return (_number_problems(text, allowed) + _wording_problems(low)
+            + _verdict_problems(low, verdict) + _length_problems(text))
 
 
 def system_prompt(verdict: str) -> str:

@@ -309,14 +309,16 @@ def cloud_deps() -> WorkerDeps:
     and the Converse provider on ``DEMAND_MODEL``. Built once per container."""
     global _DEPS
     if _DEPS is None:
-        from forecasting.remote_store import StoreCache
+        from forecasting.remote_store import S3Object, StoreCache
 
         bucket = os.environ["ARTIFACTS_BUCKET"]
         work = Path(os.environ.get("WORK_DIR", "/tmp/demand"))
-        forecast = StoreCache(bucket, os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite"),
-                              work / "forecast_store.sqlite", check_seconds=0)
-        warehouse = StoreCache(bucket, os.environ.get("DATA_KEY", "data/adventureworks.sqlite"),
-                               work / "warehouse.sqlite", check_seconds=0)
+        forecast_key = os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite")
+        warehouse_key = os.environ.get("DATA_KEY", "data/adventureworks.sqlite")
+        forecast = StoreCache(S3Object(bucket, forecast_key), work / "forecast_store.sqlite",
+                              check_seconds=0)
+        warehouse = StoreCache(S3Object(bucket, warehouse_key), work / "warehouse.sqlite",
+                               check_seconds=0)
 
         def provider() -> Any:
             from agentic_reporting.providers import get_provider

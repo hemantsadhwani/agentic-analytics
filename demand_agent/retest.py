@@ -40,6 +40,7 @@ import multiprocessing as mp
 import os
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from multiprocessing.connection import Connection
 from typing import Any
 
@@ -63,8 +64,19 @@ SORT = ["model_name", "cutoff", "series_id", "step"]   # run_backtest's own orde
 
 _split_failed = False      # set by the first failed split: this process re-tests in one process
 
-Runner = Callable[[pd.DataFrame, list[list[str]], list[pd.Timestamp], str, ModelFn],
-                  list[pd.DataFrame]]
+
+@dataclass(frozen=True)
+class ModelRun:
+    """One model's re-test: the WHOLE panel, the WHOLE panel's origins, the model's name and
+    its function. Every group of series is forecast from the same run."""
+
+    panel: pd.DataFrame
+    cuts: list[pd.Timestamp]
+    name: str
+    fn: ModelFn
+
+
+Runner = Callable[[ModelRun, list[list[str]]], list[pd.DataFrame]]
 
 
 def can_fork() -> bool:
@@ -90,24 +102,22 @@ def groups(panel: pd.DataFrame, n: int) -> list[list[str]]:
     return [[str(s) for s in g] for g in dealt if g]
 
 
-def part(panel: pd.DataFrame, ids: list[str], cuts: list[pd.Timestamp], name: str,
-         fn: ModelFn) -> pd.DataFrame:
-    """One group's forecasts at every origin (no actuals yet). ``cuts`` are the WHOLE panel's."""
-    sub = panel[panel["series_id"].isin(ids)]
-    return pd.concat([forecast_at_cutoff(sub, cut, name, fn) for cut in cuts], ignore_index=True)
+def part(run: ModelRun, ids: list[str]) -> pd.DataFrame:
+    """One group's forecasts at every origin (no actuals yet). ``run.cuts`` are the WHOLE panel's."""
+    sub = run.panel[run.panel["series_id"].isin(ids)]
+    return pd.concat([forecast_at_cutoff(sub, cut, run.name, run.fn) for cut in run.cuts],
+                     ignore_index=True)
 
 
-def in_turn(panel: pd.DataFrame, gs: list[list[str]], cuts: list[pd.Timestamp], name: str,
-            fn: ModelFn) -> list[pd.DataFrame]:
+def in_turn(run: ModelRun, gs: list[list[str]]) -> list[pd.DataFrame]:
     """The groups one after another in this process: the split's arithmetic without a process
     (the equality test runs on any platform with this)."""
-    return [part(panel, ids, cuts, name, fn) for ids in gs]
+    return [part(run, ids) for ids in gs]
 
 
-def _child(send: Connection, panel: pd.DataFrame, ids: list[str], cuts: list[pd.Timestamp],
-           name: str, fn: ModelFn) -> None:
+def _child(send: Connection, run: ModelRun, ids: list[str]) -> None:
     try:
-        send.send(("ok", part(panel, ids, cuts, name, fn)))
+        send.send(("ok", part(run, ids)))
     except BaseException as exc:  # noqa: BLE001  the parent decides what an error means
         send.send(("error", short_error(exc)))
     finally:
@@ -123,8 +133,8 @@ def _collect(recv: Connection, deadline: float) -> pd.DataFrame:
     return value
 
 
-def in_processes(panel: pd.DataFrame, gs: list[list[str]], cuts: list[pd.Timestamp], name: str,
-                 fn: ModelFn, deadline_s: float | None = None) -> list[pd.DataFrame]:
+def in_processes(run: ModelRun, gs: list[list[str]],
+                 deadline_s: float | None = None) -> list[pd.DataFrame]:
     """The first group here, every other group in a forked child. Every child is gone when
     this returns or raises."""
     for module in PRELOAD:                     # imported once, here; the children inherit it
@@ -134,11 +144,11 @@ def in_processes(panel: pd.DataFrame, gs: list[list[str]], cuts: list[pd.Timesta
     try:
         for ids in gs[1:]:
             recv, send = ctx.Pipe(duplex=False)
-            proc = ctx.Process(target=_child, args=(send, panel, ids, cuts, name, fn), daemon=True)
+            proc = ctx.Process(target=_child, args=(send, run, ids), daemon=True)
             proc.start()
             send.close()                       # the child holds the only writing end now
             kids.append((proc, recv))
-        mine = part(panel, gs[0], cuts, name, fn)
+        mine = part(run, gs[0])
         deadline = time.monotonic() + (DEADLINE_S if deadline_s is None else deadline_s)
         return [mine] + [_collect(recv, deadline) for _, recv in kids]
     finally:
@@ -152,7 +162,7 @@ def in_processes(panel: pd.DataFrame, gs: list[list[str]], cuts: list[pd.Timesta
 def split_backtest(panel: pd.DataFrame, name: str, fn: ModelFn, n: int,
                    runner: Runner = in_processes) -> pd.DataFrame:
     """``run_backtest(panel, {name: fn})`` for a one-model-per-series model, in ``n`` groups."""
-    parts = runner(panel, groups(panel, n), cutoffs(panel), name, fn)
+    parts = runner(ModelRun(panel, cutoffs(panel), name, fn), groups(panel, n))
     frame = add_actuals(pd.concat(parts, ignore_index=True), panel)
     return frame[BACKTEST_COLUMNS].sort_values(SORT, ignore_index=True)
 

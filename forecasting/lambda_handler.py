@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +52,14 @@ UPLOAD_ORDER = ("model_card.md", "manifest.json", "backtest_metrics.csv", "mlflo
 CONTENT_TYPES = {".md": "text/markdown; charset=utf-8", ".json": "application/json",
                  ".csv": "text/csv; charset=utf-8"}
 CHUNK = 1 << 20
+
+
+@dataclass(frozen=True)
+class S3Folder:
+    """Where the outputs go: a bucket and a key prefix ending in ``/``."""
+
+    bucket: str
+    prefix: str
 
 
 def log(rec: dict[str, Any]) -> None:
@@ -83,7 +91,7 @@ def download(client: Any, bucket: str, key: str, path: Path) -> bool:
     return True
 
 
-def upload_outputs(client: Any, out: Path, bucket: str, prefix: str, run_id: str,
+def upload_outputs(client: Any, out: Path, folder: S3Folder, run_id: str,
                    names: tuple[str, ...] = UPLOAD_ORDER) -> list[str]:
     """PUT the outputs that exist, in ``names`` order. The store must exist."""
     if not (out / "forecast_store.sqlite").is_file():
@@ -93,8 +101,8 @@ def upload_outputs(client: Any, out: Path, bucket: str, prefix: str, run_id: str
         path = out / name
         if not path.is_file():
             continue                       # manifest and mlflow.db exist only when tracking is on
-        key = prefix + name
-        client.put_object(Bucket=bucket, Key=key, Body=path.read_bytes(),
+        key = folder.prefix + name
+        client.put_object(Bucket=folder.bucket, Key=key, Body=path.read_bytes(),
                           ContentType=CONTENT_TYPES.get(path.suffix, "application/octet-stream"),
                           Metadata={"run-id": run_id})
         keys.append(key)
@@ -135,6 +143,7 @@ def handler(event: dict[str, Any] | None, context: Any = None, *, client: Any = 
     if client is None:
         import boto3
         client = boto3.client("s3")
+    from forecasting.pipeline import RunOptions
     if run is None:
         from forecasting.pipeline import run
     work = Path(cfg["work"])
@@ -150,9 +159,11 @@ def handler(event: dict[str, Any] | None, context: Any = None, *, client: Any = 
                                          out / "mlflow.db")
     log({"status": "inputs_ready", "warehouse_bytes": db.stat().st_size,
          "mlflow": "remote" if remote else "s3-sqlite", "mlflow_restored": restored})
-    result = run(db, out, event.get("as_of"), event.get("models", "all"), track=True, quiet=True)
+    options = RunOptions(as_of=event.get("as_of"), which=event.get("models", "all"), track=True,
+                         quiet=True)
+    result = run(db, out, options)
     info, decision = result["run"], result["decision"]
-    keys = upload_outputs(client, out, cfg["bucket"], cfg["prefix"], info["run_id"], names)
+    keys = upload_outputs(client, out, S3Folder(cfg["bucket"], cfg["prefix"]), info["run_id"], names)
     summary = {"run_id": info["run_id"], "trained_through": info["trained_through"],
                "git_commit": info["git_commit"], "model_version": info["model_version"],
                "gate": asdict(decision), "uploaded": keys,

@@ -30,7 +30,9 @@ import os
 import random
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
@@ -82,9 +84,8 @@ def batches(items: list[dict], size: int, pad_id: int, rng: random.Random | None
         yield ids, lab, att
 
 
-def main(argv: list[str] | None = None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """The job's hyperparameters (SageMaker passes them as these flags) and its folders."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="Qwen/Qwen3-4B-Instruct-2507")
     ap.add_argument("--tag", required=True)
@@ -102,33 +103,45 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--val-dir", default=os.environ.get("SM_CHANNEL_VAL", "val"))
     ap.add_argument("--model-dir", default=os.environ.get("SM_MODEL_DIR", "out"))
     ap.add_argument("--ckpt-dir", default="/opt/ml/checkpoints")
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
 
-    train_dir, model_dir, ckpt = Path(a.train_dir), Path(a.model_dir), Path(a.ckpt_dir)
+
+def checked_manifest(train_dir: Path) -> dict:
+    """The manifest ``sm_job`` wrote, after checking train.jsonl still has its SHA-256."""
     manifest = json.loads((train_dir / "manifest.json").read_text(encoding="utf-8"))
     got = sha256(train_dir / "train.jsonl")
     if got != manifest["sha256"]:
         raise SystemExit(f"train.jsonl sha256 {got} does not match the manifest {manifest['sha256']}")
-    recs = read_jsonl(train_dir / "train.jsonl")
-    val_recs = read_jsonl(Path(a.val_dir) / "val.jsonl")[: a.val_max]
+    return manifest
 
-    import peft
-    import torch
-    import transformers
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training, set_peft_model_state_dict
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-    torch.manual_seed(0)
+@dataclass
+class Encoded:
+    """The encoded train and validation examples, how many were too long, the train lengths."""
 
-    tok = AutoTokenizer.from_pretrained(a.base)
-    pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
-    enc = [encode(tok, r, a.max_len) for r in recs]
+    train: list[dict]
+    val: list[dict]
+    too_long: int
+    lens: list[int]
+
+
+def encode_all(tok, recs: list[dict], val_recs: list[dict], max_len: int) -> Encoded:
+    """Encode both sets, dropping examples over ``max_len``; print the counts."""
+    enc = [encode(tok, r, max_len) for r in recs]
     too_long = sum(e is None for e in enc)
     train = [e for e in enc if e is not None]
-    val = [e for e in (encode(tok, r, a.max_len) for r in val_recs) if e is not None]
+    val = [e for e in (encode(tok, r, max_len) for r in val_recs) if e is not None]
     lens = sorted(len(e["input_ids"]) for e in train)
     print(f"train {len(train)} (too long {too_long}), val {len(val)}; tokens median "
           f"{lens[len(lens) // 2]}, max {lens[-1]}", flush=True)
+    return Encoded(train=train, val=val, too_long=too_long, lens=lens)
+
+
+def load_model(a: argparse.Namespace):
+    """The base in 4-bit NF4 with LoRA on every attention and MLP projection."""
+    import torch
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
     bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                              bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16)
@@ -143,98 +156,179 @@ def main(argv: list[str] | None = None) -> int:
                                              target_modules=TARGETS, task_type="CAUSAL_LM"))
     if a.grad_ckpt:
         model.enable_input_require_grads()
+    return model
+
+
+@dataclass
+class Training:
+    """The model, its optimiser and schedule, the data, and what the run has recorded so far."""
+
+    model: Any
+    opt: Any
+    sched: Any
+    params: list
+    data: Encoded
+    batch: int
+    pad_id: int
+    per_epoch: int
+    steps_total: int
+    trainable: int
+    total: int
+    curve: list = field(default_factory=list)
+    vals: list = field(default_factory=list)
+    step: int = 0
+
+
+def make_training(model, data: Encoded, a: argparse.Namespace, pad_id: int) -> Training:
+    """AdamW on the LoRA weights, a linear warm-up over 5% of the steps, then a cosine decay."""
+    import torch
+
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     total = sum(p.numel() for p in model.parameters())
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
-    per_epoch = math.ceil(len(train) / a.batch)
+    per_epoch = math.ceil(len(data.train) / a.batch)
     steps_total = per_epoch * a.epochs
     warm = max(1, int(0.05 * steps_total))
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: (s + 1) / warm if s < warm else
         0.5 * (1 + math.cos(math.pi * (s - warm) / max(1, steps_total - warm))))
+    return Training(model=model, opt=opt, sched=sched, params=params, data=data, batch=a.batch,
+                    pad_id=pad_id, per_epoch=per_epoch, steps_total=steps_total,
+                    trainable=trainable, total=total)
 
-    def loss_of(ids, lab, att) -> torch.Tensor:
-        ids_t = torch.tensor(ids, device="cuda")
-        lab_t = torch.tensor(lab, device="cuda")
-        att_t = torch.tensor(att, device="cuda")
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            return model(input_ids=ids_t, attention_mask=att_t, labels=lab_t).loss
 
-    def val_loss() -> float | None:
-        if not val:
-            return None
-        model.eval()
-        tot, n = 0.0, 0
-        with torch.no_grad():
-            for ids, lab, att in batches(val, a.batch, pad_id, None):
-                tot += float(loss_of(ids, lab, att)) * len(ids)
-                n += len(ids)
-        model.train()
-        return round(tot / n, 4)
+def loss_of(model, ids, lab, att):
+    """The model's loss on one padded batch, in bf16 autocast."""
+    import torch
 
-    # resume after a spot interruption: the adapter of the last finished epoch
-    start_ep, curve, vals = 1, [], []
+    ids_t = torch.tensor(ids, device="cuda")
+    lab_t = torch.tensor(lab, device="cuda")
+    att_t = torch.tensor(att, device="cuda")
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        return model(input_ids=ids_t, attention_mask=att_t, labels=lab_t).loss
+
+
+def val_loss(t: Training) -> float | None:
+    """The mean validation loss per example, or None with no validation rows."""
+    import torch
+
+    if not t.data.val:
+        return None
+    t.model.eval()
+    tot, n = 0.0, 0
+    with torch.no_grad():
+        for ids, lab, att in batches(t.data.val, t.batch, t.pad_id, None):
+            tot += float(loss_of(t.model, ids, lab, att)) * len(ids)
+            n += len(ids)
+    t.model.train()
+    return round(tot / n, 4)
+
+
+def resume(t: Training, ckpt: Path) -> int:
+    """After a spot interruption, load the adapter of the last finished epoch; returns the first
+    epoch to run. On a fresh start, records the validation loss before training."""
+    from peft import set_peft_model_state_dict
+
     state_file = ckpt / "state.json"
-    if state_file.exists():
-        st = json.loads(state_file.read_text(encoding="utf-8"))
-        from safetensors.torch import load_file
-        set_peft_model_state_dict(model, load_file(str(ckpt / "adapter" / "adapter_model.safetensors")))
-        start_ep, curve, vals = st["epoch"] + 1, st["curve"], st["vals"]
-        for _ in range((start_ep - 1) * per_epoch):
-            sched.step()
-        print(f"resumed after epoch {st['epoch']} from the checkpoint", flush=True)
-    else:
-        vals = [{"epoch": 0, "val_loss": val_loss()}]
+    if not state_file.exists():
+        t.vals = [{"epoch": 0, "val_loss": val_loss(t)}]
+        return 1
+    st = json.loads(state_file.read_text(encoding="utf-8"))
+    from safetensors.torch import load_file
+    set_peft_model_state_dict(t.model, load_file(str(ckpt / "adapter" / "adapter_model.safetensors")))
+    start_ep, t.curve, t.vals = st["epoch"] + 1, st["curve"], st["vals"]
+    for _ in range((start_ep - 1) * t.per_epoch):
+        t.sched.step()
+    print(f"resumed after epoch {st['epoch']} from the checkpoint", flush=True)
+    return start_ep
 
-    torch.cuda.reset_peak_memory_stats()
-    t0, step = time.perf_counter(), (start_ep - 1) * per_epoch
-    print(f"trainable {trainable:,} of {total:,} params; {steps_total} steps; val loss before "
-          f"{vals[0]['val_loss']}", flush=True)
-    model.train()
-    for ep in range(start_ep, a.epochs + 1):
-        ep_rng = random.Random(ep)
-        for ids, lab, att in batches(train, a.batch, pad_id, ep_rng):
-            loss = loss_of(ids, lab, att)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(params, 1.0)
-            opt.step()
-            sched.step()
-            opt.zero_grad(set_to_none=True)
-            step += 1
-            curve.append({"step": step, "loss": round(float(loss), 4)})
-            if step % 10 == 0 or step == steps_total:
-                print(f"  epoch {ep} step {step}/{steps_total} loss {float(loss):.4f} "
-                      f"{time.perf_counter() - t0:.0f}s peak "
-                      f"{torch.cuda.max_memory_allocated() / 2**30:.2f} GiB", flush=True)
-        vals.append({"epoch": ep, "val_loss": val_loss()})
-        print(f"epoch {ep} val loss {vals[-1]['val_loss']}", flush=True)
-        if ckpt.parent.exists():
-            model.save_pretrained(ckpt / "adapter")
-            state_file.write_text(json.dumps({"epoch": ep, "curve": curve, "vals": vals}),
-                                  encoding="utf-8")
 
-    secs = time.perf_counter() - t0
-    out = model_dir / "adapter"
-    model.save_pretrained(out)
-    tok.save_pretrained(out)
-    meta = {
+def train_epoch(t: Training, ep: int, t0: float) -> None:
+    """One pass over the shuffled train set; the loss every 10 steps."""
+    import torch
+
+    ep_rng = random.Random(ep)
+    for ids, lab, att in batches(t.data.train, t.batch, t.pad_id, ep_rng):
+        loss = loss_of(t.model, ids, lab, att)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(t.params, 1.0)
+        t.opt.step()
+        t.sched.step()
+        t.opt.zero_grad(set_to_none=True)
+        t.step += 1
+        t.curve.append({"step": t.step, "loss": round(float(loss), 4)})
+        if t.step % 10 == 0 or t.step == t.steps_total:
+            print(f"  epoch {ep} step {t.step}/{t.steps_total} loss {float(loss):.4f} "
+                  f"{time.perf_counter() - t0:.0f}s peak "
+                  f"{torch.cuda.max_memory_allocated() / 2**30:.2f} GiB", flush=True)
+
+
+def training_meta(a: argparse.Namespace, manifest: dict, t: Training, secs: float) -> dict:
+    """``training_meta.json``: the data, the settings, the losses and the hardware of this run."""
+    import peft
+    import torch
+    import transformers
+
+    data = t.data
+    return {
         "base": a.base, "tag": a.tag, "dataset_sha256": manifest["sha256"],
         "dataset_rows": manifest.get("rows"), "subset": manifest.get("subset"),
-        "train_examples": len(train), "val_examples": len(val), "too_long_skipped": too_long,
-        "epochs": a.epochs, "steps": step, "batch": a.batch, "lr": a.lr, "lora_r": a.r,
+        "train_examples": len(data.train), "val_examples": len(data.val),
+        "too_long_skipped": data.too_long,
+        "epochs": a.epochs, "steps": t.step, "batch": a.batch, "lr": a.lr, "lora_r": a.r,
         "lora_alpha": a.alpha, "lora_dropout": 0.05, "target_modules": TARGETS,
-        "quant": "4-bit NF4, double quant, bf16 compute", "trainable_params": trainable,
-        "total_params": total, "max_len": a.max_len,
-        "token_lengths": {"median": lens[len(lens) // 2], "max": lens[-1]},
+        "quant": "4-bit NF4, double quant, bf16 compute", "trainable_params": t.trainable,
+        "total_params": t.total, "max_len": a.max_len,
+        "token_lengths": {"median": data.lens[len(data.lens) // 2], "max": data.lens[-1]},
         "seconds": round(secs, 1),
         "peak_vram_allocated_gib": round(torch.cuda.max_memory_allocated() / 2**30, 2),
-        "gpu": torch.cuda.get_device_name(0), "loss_curve": curve, "val_loss": vals,
+        "gpu": torch.cuda.get_device_name(0), "loss_curve": t.curve, "val_loss": t.vals,
         "versions": {"torch": torch.__version__, "transformers": transformers.__version__,
                      "peft": peft.__version__},
     }
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    a = parse_args(argv)
+    train_dir, model_dir, ckpt = Path(a.train_dir), Path(a.model_dir), Path(a.ckpt_dir)
+    manifest = checked_manifest(train_dir)
+    recs = read_jsonl(train_dir / "train.jsonl")
+    val_recs = read_jsonl(Path(a.val_dir) / "val.jsonl")[: a.val_max]
+
+    import torch
+    from transformers import AutoTokenizer
+
+    torch.manual_seed(0)
+    tok = AutoTokenizer.from_pretrained(a.base)
+    pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    data = encode_all(tok, recs, val_recs, a.max_len)
+    t = make_training(load_model(a), data, a, pad_id)
+    start_ep = resume(t, ckpt)
+
+    torch.cuda.reset_peak_memory_stats()
+    t0, t.step = time.perf_counter(), (start_ep - 1) * t.per_epoch
+    print(f"trainable {t.trainable:,} of {t.total:,} params; {t.steps_total} steps; val loss before "
+          f"{t.vals[0]['val_loss']}", flush=True)
+    t.model.train()
+    for ep in range(start_ep, a.epochs + 1):
+        train_epoch(t, ep, t0)
+        t.vals.append({"epoch": ep, "val_loss": val_loss(t)})
+        print(f"epoch {ep} val loss {t.vals[-1]['val_loss']}", flush=True)
+        if ckpt.parent.exists():
+            t.model.save_pretrained(ckpt / "adapter")
+            (ckpt / "state.json").write_text(json.dumps({"epoch": ep, "curve": t.curve, "vals": t.vals}),
+                                             encoding="utf-8")
+
+    secs = time.perf_counter() - t0
+    out = model_dir / "adapter"
+    t.model.save_pretrained(out)
+    tok.save_pretrained(out)
+    meta = training_meta(a, manifest, t, secs)
     (model_dir / "training_meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    print(f"saved {out} in {secs / 60:.1f} min; final val loss {vals[-1]['val_loss']}")
+    print(f"saved {out} in {secs / 60:.1f} min; final val loss {t.vals[-1]['val_loss']}")
     return 0
 
 

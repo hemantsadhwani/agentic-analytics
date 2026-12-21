@@ -66,42 +66,49 @@ class FixedIdentity:
         await self.app(scope, receive, send)
 
 
+def kit_artifact(message_id: str) -> Part | None:
+    """The artifact the kit asks for by its ``tck-artifact-*`` prefix; None for any other message."""
+    if message_id.startswith("tck-artifact-file-url"):
+        return Part(url="https://example.com/output.txt", media_type="text/plain",
+                    filename="output.txt")
+    if message_id.startswith("tck-artifact-text"):
+        return Part(text="Generated text content")
+    if message_id.startswith("tck-artifact-file"):
+        return Part(raw=b"tck", media_type="text/plain", filename="output.txt")
+    if message_id.startswith("tck-artifact-data"):
+        return Part(data=ParseDict({"key": "value", "count": 42}, Value()))
+    return None
+
+
 class ConformanceExecutor(AgentExecutor):
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
-        up = TaskUpdater(event_queue, context.task_id, context.context_id)
+        updater = TaskUpdater(event_queue, context.task_id, context.context_id)
         message = context.message
         if message is None:
-            await up.complete(up.new_agent_message([Part(text="No message provided")]))
+            await updater.complete(updater.new_agent_message([Part(text="No message provided")]))
             return
-        mid = message.message_id
-        if mid.startswith("tck-message-response"):
-            await event_queue.enqueue_event(up.new_agent_message([Part(text="Direct message response")]))
+        message_id = message.message_id
+        if message_id.startswith("tck-message-response"):
+            await event_queue.enqueue_event(
+                updater.new_agent_message([Part(text="Direct message response")]))
             return
         if context.current_task is None:
             await event_queue.enqueue_event(new_task_from_user_message(message))
-        if mid.startswith("tck-reject-task"):
+        if message_id.startswith("tck-reject-task"):
             raise A2AError("rejected")
-        if mid.startswith("tck-input-required"):
-            await up.requires_input()
+        if message_id.startswith("tck-input-required"):
+            await updater.requires_input()
             return
-        if mid.startswith("tck-complete-task"):
-            await up.complete(up.new_agent_message([Part(text="Hello from TCK")]))
+        if message_id.startswith("tck-complete-task"):
+            await updater.complete(updater.new_agent_message([Part(text="Hello from TCK")]))
             return
-        art = None
-        if mid.startswith("tck-artifact-file-url"):
-            art = Part(url="https://example.com/output.txt", media_type="text/plain",
-                       filename="output.txt")
-        elif mid.startswith("tck-artifact-text"):
-            art = Part(text="Generated text content")
-        elif mid.startswith("tck-artifact-file"):
-            art = Part(raw=b"tck", media_type="text/plain", filename="output.txt")
-        elif mid.startswith("tck-artifact-data"):
-            art = Part(data=ParseDict({"key": "value", "count": 42}, Value()))
-        if art is not None:
-            await up.add_artifact(parts=[art])
-            await up.complete()
+        artifact = kit_artifact(message_id)
+        if artifact is not None:
+            await updater.add_artifact(parts=[artifact])
+            await updater.complete()
             return
-        await up.complete(up.new_agent_message([Part(text=f"Unhandled messageId prefix: {mid}")]))
+        await updater.complete(
+            updater.new_agent_message([Part(text=f"Unhandled messageId prefix: {message_id}")]))
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         await TaskUpdater(event_queue, context.task_id, context.context_id).cancel()

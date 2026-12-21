@@ -45,11 +45,11 @@ def sample(db: Path, which: str = "all") -> Sample:
     refuse_in_lambda("demand_agent.sample")
     import time
 
-    from forecasting.pipeline import run
+    from forecasting.pipeline import RunOptions, run
 
     out = Path(tempfile.mkdtemp(prefix="demand-sample-"))
     atexit.register(shutil.rmtree, out, True)
     t0 = time.perf_counter()
-    res = run(Path(db), out, None, which, track=False, quiet=True)
+    res = run(Path(db), out, RunOptions(which=which, track=False, quiet=True))
     return Sample(store=out / "forecast_store.sqlite", backtest=res["backtest"],
                   seconds=round(time.perf_counter() - t0, 1))

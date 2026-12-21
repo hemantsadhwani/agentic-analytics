@@ -156,7 +156,7 @@ def train(tag: str, wait: bool) -> dict[str, Any]:
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
     request = train_job.build_request(
         job_name=f"aref-reader-{tag}-{stamp}", model_name=f"aref-reader-{tag}-{stamp}", role_arn=role,
-        train_s3=f"s3://{BUCKET}/{key}", output_s3=f"s3://{BUCKET}/reader/{tag}/out/",
+        places=train_job.S3Places(f"s3://{BUCKET}/{key}", f"s3://{BUCKET}/reader/{tag}/out/"),
         hyper=train_job.hyper_parameters(records, EPOCHS, LEARNING_RATE))
     request["jobTags"] = request["customModelTags"] = [{"key": k, "value": v} for k, v in TAGS.items()]
     trained, cost = train_job.estimate(tokens, EPOCHS)

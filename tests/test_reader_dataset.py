@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(not config.WAREHOUSE.exists(), reason="needs sam
 def built(tmp_path_factory):
     rows, dropped, ex, n_eval = generate.build(scale=0.05)
     out = tmp_path_factory.mktemp("reader")
-    manifest = generate.write(out, rows, dropped, ex, n_eval, 0.05)
+    manifest = generate.write(out, (rows, dropped, ex, n_eval), 0.05)
     return rows, manifest, out
 
 

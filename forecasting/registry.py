@@ -26,6 +26,8 @@ import mlflow
 import pandas as pd
 from mlflow.tracking import MlflowClient
 
+from forecasting.gate import GateDecision
+
 EXPERIMENT = "demand-forecast"
 REGISTERED_MODEL = "demand-forecast"
 TRACKING_URI_ENV = "MLFLOW_TRACKING_URI"   # MLflow's own name for it
@@ -86,8 +88,9 @@ def register(name: str, recipe: dict[str, Any]) -> str:
 
 
 def track(out: Path, params: dict[str, Any], table: pd.DataFrame, manifest: dict[str, Any],
-          champion: str, challenger: str | None) -> str:
+          decision: GateDecision) -> str:
     """Log the run, register the recipes, set the aliases. Returns the champion's version."""
+    champion, challenger = decision.champion, decision.challenger
     experiment_id = connect(out)
     manifest_path = out / "manifest.json"
     results_path = out / "backtest_metrics.csv"

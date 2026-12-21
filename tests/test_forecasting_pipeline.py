@@ -98,7 +98,7 @@ def test_a_tracked_run_registers_the_champion(synth_db, tmp_path, monkeypatch):
     """About 5 s: MLflow creates its SQLite database and logs a small pyfunc model."""
     pytest.importorskip("mlflow")
     monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)   # the local file, not a server
-    result = pipeline.run(synth_db, tmp_path, which="baselines", track=True, quiet=True)
+    result = pipeline.run(synth_db, tmp_path, pipeline.RunOptions(which="baselines", track=True, quiet=True))
     version = rows(tmp_path / "forecast_store.sqlite", "SELECT model_version FROM runs")[0][0]
     assert version == "1" == result["run"]["model_version"]
     assert (tmp_path / "manifest.json").is_file() and (tmp_path / "mlflow.db").is_file()
@@ -133,7 +133,7 @@ def test_a_tracking_uri_replaces_the_local_file(synth_db, tmp_path, monkeypatch)
     monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
     out = tmp_path / "out"
     try:
-        result = pipeline.run(synth_db, out, which="baselines", track=True, quiet=True)
+        result = pipeline.run(synth_db, out, pipeline.RunOptions(which="baselines", track=True, quiet=True))
         assert result["run"]["model_version"] == "1"
         assert not (out / "mlflow.db").exists() and (out / "manifest.json").is_file()
         assert out / "mlflow.db" not in result["paths"]

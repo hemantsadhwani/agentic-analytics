@@ -38,6 +38,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 MAX_REQUESTS = 200
@@ -84,13 +85,22 @@ def percentile(values: list[float], q: float) -> float:
     return ordered[rank - 1]
 
 
-def run(base_url: str, path: str, question: str | None, requests: int, concurrency: int,
-        timeout: float) -> dict:
+@dataclass(frozen=True)
+class Load:
+    """How hard to press: how many requests, how many at a time, and each one's timeout."""
+
+    requests: int
+    concurrency: int
+    timeout: float
+
+
+def run(base_url: str, path: str, question: str | None, load: Load) -> dict:
     url = base_url.rstrip("/") + path
     body = None if question is None else json.dumps({"question": question}).encode("utf-8")
+    requests, concurrency = load.requests, load.concurrency
     start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        results = list(pool.map(lambda _: one_request(url, body, timeout), range(requests)))
+        results = list(pool.map(lambda _: one_request(url, body, load.timeout), range(requests)))
     wall = time.perf_counter() - start
     counts: dict[str, int] = {}
     for status, _ in results:
@@ -134,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     if not path.startswith("/"):
         ap.error(f"--path must start with '/', not {path!r}")
 
-    summary = run(args.base_url, path, args.ask, args.requests, args.concurrency, args.timeout)
+    summary = run(args.base_url, path, args.ask, Load(args.requests, args.concurrency, args.timeout))
     text = json.dumps(summary, indent=2)
     print(text)
     if args.out is not None:

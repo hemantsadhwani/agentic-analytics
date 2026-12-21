@@ -161,6 +161,64 @@ def csp_problems(header: str | None, want: list[str], where: str) -> list[str]:
     return out
 
 
+def json_has_key(body: bytes, key: str) -> bool:
+    """True if the body is JSON that holds ``key``; False if it is not JSON."""
+    try:
+        return key in json.loads(body)
+    except ValueError:
+        return False
+
+
+def screen_path_problems(base: str, root: bytes) -> list[str]:
+    """Every screen path and ``/?q=`` must serve the same index.html as ``/``."""
+    out = []
+    for path in ["/chat", "/investigate", "/ops", "/reports/smoke-none",
+                 "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
+        c, _, b = fetch(base + path)
+        if c != 200 or b != root:
+            out.append(f"{path}: HTTP {c}, {'same' if b == root else 'not the same'} page as /")
+    return out
+
+
+def static_file_problems(base: str, csp: dict) -> list[str]:
+    """The privacy page, the sign-in settings and the report viewer (with its own CSP)."""
+    out = []
+    c, _, b = fetch(base + "/privacy.html")
+    if c != 200 or b"rivacy" not in b:
+        out.append(f"/privacy.html: HTTP {c}")
+    c, _, b = fetch(base + "/config.json")
+    if not (c == 200 and json_has_key(b, "env")):
+        out.append(f"/config.json: HTTP {c}, not the sign-in settings")
+    c, hh, _ = fetch(base + csp["viewer_path"])
+    if c != 200:
+        out.append(f"{csp['viewer_path']}: HTTP {c}")
+    out += csp_problems(hh.get("content-security-policy"), csp["viewer"], csp["viewer_path"])
+    return out
+
+
+def asset_cache_problems(base: str, text: str) -> list[str]:
+    """The page's hashed script must be cached for a year (``immutable``)."""
+    asset = re.search(r'src="(/assets/[^"]+\.js)"', text)
+    if not asset:
+        return []
+    c, hh, _ = fetch(base + asset.group(1))
+    if c != 200 or "immutable" not in hh.get("cache-control", ""):
+        return [f"{asset.group(1)}: HTTP {c}, cache-control {hh.get('cache-control')!r}"]
+    return []
+
+
+def api_problems(base: str) -> list[str]:
+    """No page CSP on ``/api/*``, and the public Operations summary answers."""
+    out = []
+    _, hh, _ = fetch(base + "/api/health")
+    if "script-src" in hh.get("content-security-policy", ""):
+        out.append("/api/health: carries the page's CSP; the API's headers must stay as they were")
+    c, _, b = fetch(base + "/api/ops")          # the public Operations page's data (ops.py)
+    if not (c == 200 and json_has_key(b, "available")):
+        out.append(f"/api/ops: HTTP {c}, not the Operations summary")
+    return out
+
+
 def page_problems(base: str, csp: dict) -> list[str]:
     out: list[str] = []
     code, h, root = fetch(base + "/")
@@ -170,40 +228,10 @@ def page_problems(base: str, csp: dict) -> list[str]:
     if 'id="root"' not in text or not re.search(r'<script[^>]+src="/assets/[^"]+\.js"', text):
         out.append("/: not the React app (no root element or no /assets/ script)")
     out += csp_problems(h.get("content-security-policy"), csp["app"], "/")
-    for path in ["/chat", "/investigate", "/ops", "/reports/smoke-none",
-                 "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
-        c, hh, b = fetch(base + path)
-        if c != 200 or b != root:
-            out.append(f"{path}: HTTP {c}, {'same' if b == root else 'not the same'} page as /")
-    c, hh, b = fetch(base + "/privacy.html")
-    if c != 200 or b"rivacy" not in b:
-        out.append(f"/privacy.html: HTTP {c}")
-    c, hh, b = fetch(base + "/config.json")
-    try:
-        ok = c == 200 and "env" in json.loads(b)
-    except ValueError:
-        ok = False
-    if not ok:
-        out.append(f"/config.json: HTTP {c}, not the sign-in settings")
-    c, hh, b = fetch(base + csp["viewer_path"])
-    if c != 200:
-        out.append(f"{csp['viewer_path']}: HTTP {c}")
-    out += csp_problems(hh.get("content-security-policy"), csp["viewer"], csp["viewer_path"])
-    asset = re.search(r'src="(/assets/[^"]+\.js)"', text)
-    if asset:
-        c, hh, _ = fetch(base + asset.group(1))
-        if c != 200 or "immutable" not in hh.get("cache-control", ""):
-            out.append(f"{asset.group(1)}: HTTP {c}, cache-control {hh.get('cache-control')!r}")
-    c, hh, _ = fetch(base + "/api/health")
-    if "script-src" in hh.get("content-security-policy", ""):
-        out.append("/api/health: carries the page's CSP; the API's headers must stay as they were")
-    c, hh, b = fetch(base + "/api/ops")          # the public Operations page's data (ops.py)
-    try:
-        ok = c == 200 and "available" in json.loads(b)
-    except ValueError:
-        ok = False
-    if not ok:
-        out.append(f"/api/ops: HTTP {c}, not the Operations summary")
+    out += screen_path_problems(base, root)
+    out += static_file_problems(base, csp)
+    out += asset_cache_problems(base, text)
+    out += api_problems(base)
     return out
 
 
@@ -309,7 +337,6 @@ def investigation_problems(status: int, ctype: str, events: list[dict],
     types = [str(e.get("type")) for e in events]
     snaps = [e.get("snapshot") or {} for e in events if e.get("type") == "STATE_SNAPSHOT"]
     final = snaps[-1] if snaps else {}
-    kinds = [str(b.get("type")) for b in final.get("blocks") or [] if isinstance(b, dict)]
     route = next((b.get("route") for b in final.get("blocks") or []
                   if isinstance(b, dict) and b.get("type") == "working"), None)
     if switch is None and "SUBAGENT_STARTED" not in types and route != "investigate":
@@ -319,6 +346,14 @@ def investigation_problems(status: int, ctype: str, events: list[dict],
     if switch is True and route != "investigate":
         out.append(f"/api/health says investigations are on, but the answer came by route "
                    f"{route!r} (status {final.get('status')!r}), not 'investigate'")
+    out += event_order_problems(types, events)
+    out += final_answer_problems(snaps, final)
+    return ("FAIL" if out else "ok"), out
+
+
+def event_order_problems(types: list[str], events: list[dict]) -> list[str]:
+    """RUN_STARTED first and RUN_FINISHED last, no RUN_ERROR, and every sub-agent ended."""
+    out = []
     if not types or types[0] != "RUN_STARTED" or types[-1] != "RUN_FINISHED":
         out.append(f"events start {types[:1]} and end {types[-1:]} "
                    "(RUN_STARTED first and RUN_FINISHED last expected)")
@@ -329,17 +364,25 @@ def investigation_problems(status: int, ctype: str, events: list[dict],
         out.append("no SUBAGENT_STARTED event: the tasks were not streamed as sub-agents")
     elif types.count("SUBAGENT_STARTED") != types.count("SUBAGENT_FINISHED") + types.count("SUBAGENT_ERROR"):
         out.append("a sub-agent started and never finished or failed")
+    return out
+
+
+def final_answer_problems(snaps: list[dict], final: dict) -> list[str]:
+    """A working snapshot with the plan, then a final answer with a plan, two findings and no
+    failed task."""
+    out = []
     working = [s for s in snaps[:-1] if s.get("status") == "working"]
     if not any((s.get("blocks") or [{}])[0].get("type") == "plan" for s in working):
         out.append(f"no working snapshot with a plan ({len(working)} working snapshots)")
     if final.get("status") != "answered":
         out.append(f"final snapshot status {final.get('status')!r}, expected 'answered'")
+    kinds = [str(b.get("type")) for b in final.get("blocks") or [] if isinstance(b, dict)]
     if "plan" not in kinds:
         out.append(f"final snapshot has no plan block (blocks {kinds})")
     if kinds.count("finding") < 2:
         out.append(f"final snapshot has {kinds.count('finding')} findings, expected at least 2")
     out += failed_task_problems(final)
-    return ("FAIL" if out else "ok"), out
+    return out
 
 
 def failed_task_problems(final: dict) -> list[str]:

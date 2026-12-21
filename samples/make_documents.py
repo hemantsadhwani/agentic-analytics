@@ -354,9 +354,20 @@ def _wrap(d: ImageDraw.ImageDraw, text: str, font, width: float) -> list[str]:
     return [*lines, cur] if cur else lines
 
 
-def _ruled_table(d: ImageDraw.ImageDraw, x: int, y: int, width: int, header: list[str],
-                 rows: list[list[str]], font, bold, row_h: int) -> int:
+@dataclass(frozen=True)
+class FlyerTable:
+    """One ruled table on the flyer: its header, its rows, the fonts and the row height."""
+
+    header: list[str]
+    rows: list[list[str]]
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont
+    bold: ImageFont.FreeTypeFont | ImageFont.ImageFont
+    row_h: int
+
+
+def _ruled_table(d: ImageDraw.ImageDraw, x: int, y: int, width: int, table: FlyerTable) -> int:
     """Draw a fully ruled table; columns sized to their widest text, spare width spread evenly."""
+    header, rows, font, bold, row_h = table.header, table.rows, table.font, table.bold, table.row_h
     pad = 14
     need = [max(d.textlength(str(r[i]), font=bold if r is header else font) for r in [header, *rows])
             + 2 * pad for i in range(len(header))]
@@ -399,13 +410,14 @@ def flyer_image(volume: list[list[str]], offers: list[list[str]], rng: random.Ra
     y += 30
     d.text((left, y), "Volume discounts", fill=30, font=section, stroke_width=1, stroke_fill=30)
     y += 62
-    y = _ruled_table(d, left, y, width, VOLUME_HEADER, volume, body, body, 52)
+    y = _ruled_table(d, left, y, width, FlyerTable(VOLUME_HEADER, volume, body, body, 52))
     y += 50
     d.text((left, y), "Seasonal and clearance offers", fill=30, font=section, stroke_width=1, stroke_fill=30)
     y += 62
     for size in range(30, 23, -1):                 # the widest table gets the largest font that fits
         try:
-            y = _ruled_table(d, left, y, width, OFFER_HEADER, offers, f(size=size), f(size=size), 52)
+            offer_table = FlyerTable(OFFER_HEADER, offers, f(size=size), f(size=size), 52)
+            y = _ruled_table(d, left, y, width, offer_table)
             break
         except ValueError:
             continue
@@ -530,6 +542,70 @@ def build_catalogue(path: Path, models: list[Model]) -> dict:
             "planted": [{"kind": "injection", "page": inj_pages[0], "text": CATALOGUE_INJECTION}]}
 
 
+def _priced_by_subcategory(models: list[Model]) -> list[tuple[str, list[Model]]]:
+    """(subcategory name, its models with a list price), in category then subcategory order."""
+    subs: dict[tuple[int, str], list[Model]] = {}
+    for m in models:
+        if any(p.list_price is not None for p in m.products):
+            subs.setdefault((m.subcategory_key, m.subcategory), []).append(m)
+    ordered = sorted(subs.items(), key=lambda kv: (kv[1][0].category_key, kv[0][0]))
+    return [(sub_name, ms) for (_, sub_name), ms in ordered]
+
+
+def _price_row(p: Product) -> list[str]:
+    """One product's row of the price table."""
+    if p.dealer_price is None:
+        raise SystemExit(f"{p.number}: list price without a dealer price")
+    return [p.name, p.number, p.colour or "-", p.size or "-",
+            money_text(p.list_price), money_text(p.dealer_price)]
+
+
+def _price_table(models: list[Model]) -> tuple[Table, list[dict]]:
+    """One subcategory's ruled table (a bold row per model, then its priced products) and its
+    rows grouped by model, for the truth file."""
+    data: list[list[str]] = [list(PRICE_HEADER)]
+    style = list(GRID) + [("ALIGN", (4, 0), (5, -1), "RIGHT")]
+    groups = []
+    for m in sorted(models, key=lambda m: m.name):
+        priced = sorted((p for p in m.products if p.list_price is not None),
+                        key=lambda p: (p.name, p.key))
+        if not priced:
+            continue
+        r = len(data)
+        data.append([m.name, "", "", "", "", ""])
+        style += [("SPAN", (0, r), (-1, r)), ("FONTNAME", (0, r), (-1, r), "Helvetica-Bold"),
+                  ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#e6e6e6")),
+                  ("ALIGN", (0, r), (-1, r), "LEFT")]
+        rows = [_price_row(p) for p in priced]
+        data += rows
+        groups.append({"model": m.name, "rows": rows})
+    table = Table(data, colWidths=[5.6 * cm, 2.9 * cm, 2.3 * cm, 1.3 * cm, 2.3 * cm, 2.4 * cm],
+                  repeatRows=1, style=TableStyle(style))
+    return table, groups
+
+
+def _row_page(row: list[str], pages: list[list[str]]) -> int:
+    """The one page that shows this price row (by number and both prices)."""
+    hits = [i + 1 for i, lines in enumerate(pages)
+            if any(row[1] in ln and row[4] in ln and row[5] in ln for ln in lines)]
+    if len(hits) != 1:
+        raise SystemExit(f"price list: row {row[1]} found on pages {hits}")
+    return hits[0]
+
+
+def _locate_rows(tables: list[dict], pages: list[list[str]]) -> int:
+    """Fill each table's pages from the built PDF; return how many rows were found."""
+    count = 0
+    for t in tables:
+        found = set()
+        for g in t["groups"]:
+            for row in g["rows"]:
+                found.add(_row_page(row, pages))
+                count += 1
+        t["pages"] = sorted(found)
+    return count
+
+
 def build_price_list(path: Path, models: list[Model]) -> dict:
     st = _styles()
     h2 = ParagraphStyle("h2-flow", parent=st["h2"], keepWithNext=0)
@@ -540,11 +616,7 @@ def build_price_list(path: Path, models: list[Model]) -> dict:
         Spacer(1, 6)]
     tables = []
     cat = None
-    subs: dict[tuple[int, str], list[Model]] = {}
-    for m in models:
-        if any(p.list_price is not None for p in m.products):
-            subs.setdefault((m.subcategory_key, m.subcategory), []).append(m)
-    for (_, sub_name), ms in sorted(subs.items(), key=lambda kv: (kv[1][0].category_key, kv[0][0])):
+    for sub_name, ms in _priced_by_subcategory(models):
         # No keep-with-next on the subcategory heading: a table must be free to split across pages.
         # CondPageBreak only stops a heading from being stranded at the very bottom of a page.
         story.append(CondPageBreak(4 * cm))
@@ -552,48 +624,15 @@ def build_price_list(path: Path, models: list[Model]) -> dict:
             cat = ms[0].category
             story.append(Paragraph(cat, st["h1"]))
         story.append(Paragraph(sub_name, h2))
-        data: list[list[str]] = [list(PRICE_HEADER)]
-        style = list(GRID) + [("ALIGN", (4, 0), (5, -1), "RIGHT")]
-        groups = []
-        for m in sorted(ms, key=lambda m: m.name):
-            priced = sorted((p for p in m.products if p.list_price is not None),
-                            key=lambda p: (p.name, p.key))
-            if not priced:
-                continue
-            r = len(data)
-            data.append([m.name, "", "", "", "", ""])
-            style += [("SPAN", (0, r), (-1, r)), ("FONTNAME", (0, r), (-1, r), "Helvetica-Bold"),
-                      ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#e6e6e6")),
-                      ("ALIGN", (0, r), (-1, r), "LEFT")]
-            rows = []
-            for p in priced:
-                if p.dealer_price is None:
-                    raise SystemExit(f"{p.number}: list price without a dealer price")
-                row = [p.name, p.number, p.colour or "-", p.size or "-",
-                       money_text(p.list_price), money_text(p.dealer_price)]
-                data.append(row)
-                rows.append(row)
-            groups.append({"model": m.name, "rows": rows})
-        story.append(Table(data, colWidths=[5.6 * cm, 2.9 * cm, 2.3 * cm, 1.3 * cm, 2.3 * cm, 2.4 * cm],
-                           repeatRows=1, style=TableStyle(style)))
+        table, groups = _price_table(ms)
+        story.append(table)
         story.append(Spacer(1, 10))
         tables.append({"category": cat, "subcategory": sub_name, "pages": None, "groups": groups})
     doc = _doc(path, "Adventure Works Price List (generated sample)")
     doc.build(story, onFirstPage=_footer(PRICE_FOOTER), onLaterPages=_footer(PRICE_FOOTER))
 
     pages = _pdf_lines(path)
-    count = 0
-    for t in tables:
-        found = set()
-        for g in t["groups"]:
-            for row in g["rows"]:
-                hits = [i + 1 for i, lines in enumerate(pages)
-                        if any(row[1] in ln and row[4] in ln and row[5] in ln for ln in lines)]
-                if len(hits) != 1:
-                    raise SystemExit(f"price list: row {row[1]} found on pages {hits}")
-                found.add(hits[0])
-                count += 1
-        t["pages"] = sorted(found)
+    count = _locate_rows(tables, pages)
     if not any(len(t["pages"]) > 1 for t in tables):
         raise SystemExit("price list: no table splits across pages; the sample must exercise that")
     return {"file": PRICE_LIST, "pages": len(pages), "kind": "digital", "footer": PRICE_FOOTER,

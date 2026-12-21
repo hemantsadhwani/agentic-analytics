@@ -306,6 +306,22 @@ def openai_caller(base_url: str, model: str) -> Callable[[str, str], Call]:
 Caller = Callable[[str, str], Call]
 
 
+@dataclass(frozen=True)
+class Endpoint:
+    """One arm's model: the function that calls it and its price per 1M tokens (in, out)."""
+
+    call: Caller
+    price: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class PromptParts:
+    """What every prompt style is built from: the full system prompt and the train examples."""
+
+    system_full: str
+    train: list[dict[str, Any]]
+
+
 def caller_for(model_key: str, args: argparse.Namespace) -> tuple[Caller, tuple[float, float]]:
     if model_key.startswith("tuned-nova:"):
         tag = model_key.split(":", 1)[1]
@@ -319,15 +335,15 @@ def caller_for(model_key: str, args: argparse.Namespace) -> tuple[Caller, tuple[
     return bedrock_caller(model_key, "ap-south-1"), PRICES[model_key]
 
 
-def run_arm(name: str, questions: list[dict[str, Any]], call: Callable[[str, str], Call],
-            price: tuple[float, float], system_full: str, train: list[dict[str, Any]],
+def run_arm(name: str, questions: list[dict[str, Any]], endpoint: Endpoint, parts: PromptParts,
             budget: list[float]) -> dict[str, Any]:
     style = ARMS[name][1]
+    call, price = endpoint.call, endpoint.price
     rows = []
     for q in questions:
         if budget[0] <= 0:
             raise RuntimeError("spend cap reached")
-        c = call(build_prompt(style, q["question"], system_full, train), q["question"])
+        c = call(build_prompt(style, q["question"], parts.system_full, parts.train), q["question"])
         got = parse(c.text)
         rows.append({"id": q["id"], "question": q["question"], "expected_status": q["request"]["status"],
                      "outcome": outcome(q["request"], got), "strict": strict_match(q["request"], got),
@@ -353,15 +369,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"refused: {a.once_marker} exists, the sealed set was already run once", file=sys.stderr)
         return 2
     questions = load_questions(a.questions)
-    system_full = full_system()
-    train = train_examples()
+    parts = PromptParts(system_full=full_system(), train=train_examples())
     out_path = Path(a.out)
     result = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {
         "questions": a.questions, "n": len(questions), "arms": {}}
     budget = [a.max_usd]
     for name in a.arms.split(","):
         call, price = caller_for(ARMS[name][0], a)
-        r = run_arm(name, questions, call, price, system_full, train, budget)
+        r = run_arm(name, questions, Endpoint(call, price), parts, budget)
         result["arms"][name] = r
         s = r["summary"]
         print(f"{name:18s} exact {s['exact_rate']:.1%}  wrong {s['wrong_rate']:.1%}  invalid "

@@ -417,14 +417,14 @@ def test_hyper_parameters_follow_the_nova_ranges():
 def test_build_request_has_the_api_fields():
     req = train_job.build_request(job_name="aref-1", model_name="aref-writer",
                                   role_arn="arn:aws:iam::<account>:role/r",
-                                  train_s3="s3://bucket-a/t.jsonl", output_s3="s3://bucket-a/out/",
+                                  places=train_job.S3Places("s3://bucket-a/t.jsonl", "s3://bucket-a/out/"),
                                   hyper=train_job.hyper_parameters(10))
     assert req["baseModelIdentifier"] == "amazon.nova-micro-v1:0:128k"
     assert req["customizationType"] == "FINE_TUNING" and "validationDataConfig" not in req
     assert {"jobName", "customModelName", "roleArn", "trainingDataConfig", "outputDataConfig"} <= set(req)
     with pytest.raises(ValueError):
-        train_job.build_request(job_name="x", model_name="y", role_arn="r", train_s3="http://x",
-                                output_s3="s3://bucket-a/o/", hyper={})
+        train_job.build_request(job_name="x", model_name="y", role_arn="r",
+                                places=train_job.S3Places("http://x", "s3://bucket-a/o/"), hyper={})
 
 
 def test_the_dry_run_makes_no_network_call(tmp_path, monkeypatch, capsys):
@@ -478,7 +478,7 @@ def test_the_quarterly_report_runs_once_per_new_quarter(tmp_path):
            for m in ("2012-03", "2012-04", "2012-05", "2012-06")}
     assert got == {"2012-03": "2011-12", "2012-04": "2012-03", "2012-05": "2012-03",
                    "2012-06": "2012-06"}
-    res = bronze.run(FactsFakeProvider(), tmp_path / "b.jsonl", 0, list(got), skills=[q],
+    res = bronze.run(FactsFakeProvider(), tmp_path / "b.jsonl", 0, bronze.Plan(months=list(got), skills=[q]),
                      echo=lambda *_: None)
     assert res["reports"] == 2                    # Q4 2011 is outside the window; Q1 once
 
@@ -498,7 +498,8 @@ def test_an_asof_copy_stops_at_the_month_end(tmp_path):
 @needs_aw
 def test_bronze_with_the_fake_provider(tmp_path):
     out = tmp_path / "bronze.jsonl"
-    res = bronze.run(FactsFakeProvider(), out, 0, ["2013-02", "2013-03"], echo=lambda *_: None)
+    res = bronze.run(FactsFakeProvider(), out, 0, bronze.Plan(months=["2013-02", "2013-03"]),
+                     echo=lambda *_: None)
     assert res["reports"] == 3 and res["usd"] == 0 and res["stopped"] is None
     rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert rows and all(r["source"] == "bronze" and r["draft_ok"] for r in rows)
@@ -519,11 +520,12 @@ class PricedFake(FactsFakeProvider):
 
 @needs_aw
 def test_bronze_stops_at_the_cost_cap(tmp_path):
-    res = bronze.run(PricedFake(), tmp_path / "b.jsonl", 0.003, ["2013-01", "2013-02"],
-                     skills=["monthly-business-review"], echo=lambda *_: None)
+    res = bronze.run(PricedFake(), tmp_path / "b.jsonl", 0.003,
+                     bronze.Plan(months=["2013-01", "2013-02"], skills=["monthly-business-review"]),
+                     echo=lambda *_: None)
     assert "cost cap" in res["stopped"] and res["usd"] <= 0.004 and res["reports"] == 1
 
 
 def test_bronze_needs_a_cap_for_a_paid_provider(tmp_path):
     with pytest.raises(ValueError, match="--max-usd above 0"):
-        bronze.run(PricedFake(), tmp_path / "b.jsonl", 0, ["2013-01"])
+        bronze.run(PricedFake(), tmp_path / "b.jsonl", 0, bronze.Plan(months=["2013-01"]))

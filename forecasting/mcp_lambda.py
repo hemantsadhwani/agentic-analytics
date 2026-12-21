@@ -36,7 +36,7 @@ from typing import Any
 import anyio
 
 from forecasting.mcp_server import build_server
-from forecasting.remote_store import StoreCache
+from forecasting.remote_store import S3Object, StoreCache
 
 PATH = "/mcp"
 MAX_BODY = 1 << 20        # one JSON-RPC message; the SDK's own limit is 4 MiB
@@ -46,8 +46,9 @@ _CACHE: StoreCache | None = None
 def store_cache() -> StoreCache:
     global _CACHE
     if _CACHE is None:
-        _CACHE = StoreCache(os.environ["ARTIFACTS_BUCKET"],
-                            os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite"),
+        remote = S3Object(os.environ["ARTIFACTS_BUCKET"],
+                          os.environ.get("FORECAST_KEY", "forecast/forecast_store.sqlite"))
+        _CACHE = StoreCache(remote,
                             Path(os.environ.get("FORECAST_LOCAL", "/tmp/forecast/forecast_store.sqlite")),
                             check_seconds=float(os.environ.get("FORECAST_CHECK_SECONDS", "300")))
     return _CACHE

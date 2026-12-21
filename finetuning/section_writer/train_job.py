@@ -24,6 +24,7 @@ import json
 import math
 import re
 import sys
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -108,10 +109,19 @@ def hyper_parameters(records: int, epochs: int = config.EPOCHS,
             "learningRateWarmupSteps": str(min(100, records // config.WARMUP_DIVISOR))}
 
 
-def build_request(*, job_name: str, model_name: str, role_arn: str, train_s3: str,
-                  output_s3: str, hyper: dict[str, str]) -> dict[str, Any]:
+@dataclass(frozen=True)
+class S3Places:
+    """Where the job reads its training data and where it writes the model, as s3:// URIs."""
+
+    train_s3: str
+    output_s3: str
+
+
+def build_request(*, job_name: str, model_name: str, role_arn: str, places: S3Places,
+                  hyper: dict[str, str]) -> dict[str, Any]:
     """The ``CreateModelCustomizationJob`` request body. No validation data on purpose: the
     test months are for the arms, never for the job (that would be a peek)."""
+    train_s3, output_s3 = places.train_s3, places.output_s3
     if not _NAME.match(job_name) or len(job_name) > 63:
         raise ValueError(f"bad job name {job_name!r}")
     if not _MODEL_NAME.match(model_name):
@@ -178,8 +188,8 @@ def main(argv: list[str] | None = None) -> int:
     hyper = hyper_parameters(records, args.epochs, args.learning_rate)
     placeholders = any("<" in v for v in (args.train_s3, args.output_s3, args.role_arn))
     request = build_request(job_name=args.job_name, model_name=args.model_name,
-                            role_arn=args.role_arn, train_s3=args.train_s3,
-                            output_s3=args.output_s3, hyper=hyper)
+                            role_arn=args.role_arn, places=S3Places(args.train_s3, args.output_s3),
+                            hyper=hyper)
     trained, cost = estimate(tokens, args.epochs)
     print(f"region {args.region} · base model {config.NOVA_BASE_MODEL}")
     print("request (CreateModelCustomizationJob):")
