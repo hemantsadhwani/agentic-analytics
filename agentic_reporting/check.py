@@ -246,13 +246,10 @@ def name_spans(text: str, names: list[str] | None) -> list[tuple[int, int]]:
     return spans
 
 
-def scan(text: str, facts: dict[str, Any], dates_ok: list[int] | None = None,
-         prefer: list[str] | None = None, names: list[str] | None = None) -> list[Hit]:
-    """Every checked number in ``text`` with its span and the fact it matched (or None)."""
-    ok_years = set(dates_ok or [])
+def _date_hits(text: str, ok_years: set[int], masked: list[tuple[int, int]]) -> list[Hit]:
+    """Dates in ``text``: a date in a year the result does not hold, or not a real date, is a
+    hit with no fact. Every date's span is added to ``masked``."""
     hits: list[Hit] = []
-    masked: list[tuple[int, int]] = name_spans(text, names)
-    text = _mask(text, masked)
     for m in DATE_TOKEN_RE.finditer(text):
         masked.append(m.span())
         if int(m.group(1)) not in ok_years or not _valid_date(m):
@@ -262,29 +259,37 @@ def scan(text: str, facts: dict[str, Any], dates_ok: list[int] | None = None,
         day, year = int(m.group("d1") or m.group("d2")), int(m.group("y1") or m.group("y2"))
         if year not in ok_years or not 1 <= day <= 31:
             hits.append(Hit(m.start(), m.end(), m.group(0), None))
-    masked += [m.span() for m in LIST_MARKER_RE.finditer(text)]
-    masked += [m.span() for m in CITATION_RE.finditer(text)]
-    clean = _mask(text, masked)
+    return hits
 
+
+def _number_sign(m: re.Match[str], clean: str, prev_end: int) -> float:
+    """The number's written sign, else the direction the words around it give, else +1."""
+    sign_txt = m.group("sign")
+    if sign_txt:
+        return -1.0 if sign_txt in "-−" else 1.0
+    return _sign_from_context(clean, m.start(), m.end(), prev_end) or 1.0
+
+
+def _number_hits(clean: str, facts: dict[str, Any], ok_years: set[int],
+                 prefer: list[str] | None) -> list[Hit]:
+    """Every number written in digits (a year the result holds is not one), with its fact."""
+    hits: list[Hit] = []
     prev_end = 0
-    numeric_spans: list[tuple[int, int]] = []
     for m in NUMBER_RE.finditer(clean):
-        numeric_spans.append(m.span())
         tok = m.group(0)
         if re.fullmatch(r"\d{4}", tok) and int(tok) in ok_years:
             continue
-        sign_txt = m.group("sign")
-        if sign_txt:
-            sign = -1.0 if sign_txt in "-−" else 1.0
-        else:
-            sign = _sign_from_context(clean, m.start(), m.end(), prev_end) or 1.0
-        cands = _candidates(m, sign)
+        cands = _candidates(m, _number_sign(m, clean, prev_end))
         if cands is None:
             continue
         hits.append(Hit(m.start(), m.end(), tok, find_fact(cands, facts, prefer), cands))
         prev_end = m.end()
+    return hits
 
-    clean = _mask(clean, numeric_spans)          # "1.1 lakh" is one number, not two
+
+def _word_hits(clean: str, facts: dict[str, Any], prefer: list[str] | None) -> list[Hit]:
+    """Every number written in words, with its fact."""
+    hits: list[Hit] = []
     for m in WORDS_RE.finditer(clean):
         phrase = m.group(0)[: m.start("tail") - m.start()] if m.group("tail") else m.group(0)
         v, tol = words_value(phrase)
@@ -299,6 +304,23 @@ def scan(text: str, facts: dict[str, Any], dates_ok: list[int] | None = None,
         v *= sign
         cands = [(v, tol)] + ([(v / 100.0, 0.0)] if tail in ("percent", "per cent", "%") else [])
         hits.append(Hit(m.start(), m.end(), m.group(0), find_fact(cands, facts, prefer), cands))
+    return hits
+
+
+def scan(text: str, facts: dict[str, Any], dates_ok: list[int] | None = None,
+         prefer: list[str] | None = None, names: list[str] | None = None) -> list[Hit]:
+    """Every checked number in ``text`` with its span and the fact it matched (or None)."""
+    ok_years = set(dates_ok or [])
+    masked: list[tuple[int, int]] = name_spans(text, names)
+    text = _mask(text, masked)
+    hits = _date_hits(text, ok_years, masked)
+    masked += [m.span() for m in LIST_MARKER_RE.finditer(text)]
+    masked += [m.span() for m in CITATION_RE.finditer(text)]
+    clean = _mask(text, masked)
+    hits += _number_hits(clean, facts, ok_years, prefer)
+    numeric_spans = [m.span() for m in NUMBER_RE.finditer(clean)]
+    clean = _mask(clean, numeric_spans)          # "1.1 lakh" is one number, not two
+    hits += _word_hits(clean, facts, prefer)
     return sorted(hits, key=lambda h: h.start)
 
 
@@ -360,12 +382,22 @@ def with_row_count(facts: dict[str, Any], n_rows: int) -> dict[str, Any]:
     return {**facts, ROW_COUNT: n_rows} if n_rows > 1 else facts
 
 
+@dataclass(frozen=True)
+class RowText:
+    """Text the query's rows hold: each row's text cells (``row_labels``: a number is tied to
+    its row by them) and the names that contain digits ("Mountain-200 Black, 38" is a name, not
+    a number). Both come from the data, never from the model."""
+    labels: dict[int, list[str]] | None = None
+    names: list[str] | None = None
+
+
 def check_section(text: str, facts: dict[str, Any], dates_ok: list[int] | None = None,
                   numbers_used: list[dict[str, Any]] | None = None,
-                  labels: dict[int, list[str]] | None = None,
-                  names: list[str] | None = None) -> CheckResult:
+                  row_text: RowText | None = None) -> CheckResult:
     """Check one section. ``numbers_used=None`` skips citation enforcement (unit use only);
     the graph always passes the model's list, so an empty list means "nothing cited"."""
+    labels = row_text.labels if row_text else None
+    names = row_text.names if row_text else None
     if labels:
         facts = with_row_count(facts, len(labels))
     bad, cited = [], []

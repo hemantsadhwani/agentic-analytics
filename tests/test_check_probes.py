@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.check import RowText, check_section, row_labels
 
 # Facts shaped like the sales summary: this month (row 0) and the prior month (row 1).
 COLUMNS = ["month", "revenue", "orders", "change_pct"]
@@ -20,7 +20,7 @@ DATES = [2026]
 
 
 def check(text, cited=None):
-    return check_section(text, FACTS, DATES, cited, row_labels(COLUMNS, ROWS))
+    return check_section(text, FACTS, DATES, cited, RowText(row_labels(COLUMNS, ROWS)))
 
 
 PROBES = [
@@ -71,9 +71,9 @@ def test_probe(text, ok, unsupported, checked):
 def test_row_count_is_a_fact_of_multi_row_results():
     # "the top five products" when five rows came back (Gemma and Qwen wrote this, 2026-11-15)
     labels = {i: [f"p{i}"] for i in range(5)}
-    r = check_section("The top five products follow.", {"revenue[0]": 1.0}, [], [], labels)
+    r = check_section("The top five products follow.", {"revenue[0]": 1.0}, [], [], RowText(labels))
     assert r.ok and r.matched == {"five": "row_count"} and r.uncited == []
-    r = check_section("The top six products follow.", {"revenue[0]": 1.0}, [], [], labels)
+    r = check_section("The top six products follow.", {"revenue[0]": 1.0}, [], [], RowText(labels))
     assert r.unsupported == ["six"]
 
 

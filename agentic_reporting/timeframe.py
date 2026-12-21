@@ -177,56 +177,76 @@ def _range(start: date, end: date, phrase: str, rule: str) -> TimeRange:
     return TimeRange(start.isoformat(), end.isoformat(), phrase, rule)
 
 
-def resolve(question: str, anchor: date) -> TimeRange | None:
-    """The first rule that matches ``question`` (lower-cased), or None."""
-    q = question.lower()
-    if m := ROLLING_RE.search(q):
-        n, unit = _n(m.group(1)), m.group(2)
-        if n < 1:
-            return None
-        if unit == "day":
-            start = anchor - timedelta(days=n - 1)
-        elif unit == "week":
-            start = anchor - timedelta(days=7 * n - 1)
-        elif unit == "month":
-            start = _month_start(anchor, n - 1)
-        elif unit == "quarter":
-            start = _month_start(_quarter_start(anchor), 3 * (n - 1))
-        else:
-            start = date(anchor.year - n + 1, 1, 1)
-        return _range(start, anchor, m.group(0), f"rolling {n} {unit}(s) ending on the anchor")
-    if m := CURRENT_RE.search(q):
-        which, unit = m.groups()
-        if which in ("previous", "prior"):
-            if unit == "week":
-                end = anchor - timedelta(days=7)
-                return _range(end - timedelta(days=6), end, m.group(0),
-                              "the 7 days before the last 7")
-            if unit == "month":
-                s = _month_start(anchor, 1)
-                return _range(s, _month_end(s), m.group(0),
-                              "the calendar month before the anchor's")
-            if unit == "quarter":
-                s = _month_start(_quarter_start(anchor), 3)
-                return _range(s, _month_end(_month_start(s, -2)), m.group(0),
-                              "the calendar quarter before the anchor's")
-            return _range(date(anchor.year - 1, 1, 1), date(anchor.year - 1, 12, 31), m.group(0),
-                          "the calendar year before the anchor's")
-        if unit == "week":
-            return _range(anchor - timedelta(days=6), anchor, m.group(0),
-                          "the 7 days ending on the anchor")
-        if unit == "month":
-            return _range(_month_start(anchor), anchor, m.group(0),
-                          "the anchor's calendar month, up to the anchor")
-        if unit == "quarter":
-            return _range(_quarter_start(anchor), anchor, m.group(0),
-                          "the anchor's calendar quarter, up to the anchor")
-        return _range(date(anchor.year, 1, 1), anchor, m.group(0),
-                      "the anchor's calendar year, up to the anchor")
-    if m := DAY_RE.search(q):
-        d = anchor if m.group(1) == "today" else anchor - timedelta(days=1)
-        rule = "the anchor day" if m.group(1) == "today" else "the day before the anchor"
-        return _range(d, d, m.group(0), rule)
+def _rolling_start(anchor: date, n: int, unit: str) -> date:
+    """The first day of the last ``n`` days, weeks, months, quarters or years up to the anchor."""
+    if unit == "day":
+        return anchor - timedelta(days=n - 1)
+    if unit == "week":
+        return anchor - timedelta(days=7 * n - 1)
+    if unit == "month":
+        return _month_start(anchor, n - 1)
+    if unit == "quarter":
+        return _month_start(_quarter_start(anchor), 3 * (n - 1))
+    return date(anchor.year - n + 1, 1, 1)
+
+
+def _rolling_range(m: re.Match[str], anchor: date) -> TimeRange | None:
+    """"last 10 days": the N units ending on the anchor; None for N = 0."""
+    n, unit = _n(m.group(1)), m.group(2)
+    if n < 1:
+        return None
+    return _range(_rolling_start(anchor, n, unit), anchor, m.group(0),
+                  f"rolling {n} {unit}(s) ending on the anchor")
+
+
+def _previous_period_range(unit: str, anchor: date, phrase: str) -> TimeRange:
+    """"previous month": the full calendar period before the anchor's (7 days for a week)."""
+    if unit == "week":
+        end = anchor - timedelta(days=7)
+        return _range(end - timedelta(days=6), end, phrase, "the 7 days before the last 7")
+    if unit == "month":
+        s = _month_start(anchor, 1)
+        return _range(s, _month_end(s), phrase, "the calendar month before the anchor's")
+    if unit == "quarter":
+        s = _month_start(_quarter_start(anchor), 3)
+        return _range(s, _month_end(_month_start(s, -2)), phrase,
+                      "the calendar quarter before the anchor's")
+    return _range(date(anchor.year - 1, 1, 1), date(anchor.year - 1, 12, 31), phrase,
+                  "the calendar year before the anchor's")
+
+
+def _current_period_range(unit: str, anchor: date, phrase: str) -> TimeRange:
+    """"this month": the anchor's calendar period up to the anchor (7 days for a week)."""
+    if unit == "week":
+        return _range(anchor - timedelta(days=6), anchor, phrase, "the 7 days ending on the anchor")
+    if unit == "month":
+        return _range(_month_start(anchor), anchor, phrase,
+                      "the anchor's calendar month, up to the anchor")
+    if unit == "quarter":
+        return _range(_quarter_start(anchor), anchor, phrase,
+                      "the anchor's calendar quarter, up to the anchor")
+    return _range(date(anchor.year, 1, 1), anchor, phrase,
+                  "the anchor's calendar year, up to the anchor")
+
+
+def _calendar_range(m: re.Match[str], anchor: date) -> TimeRange:
+    """"last|this|previous month" and the like: the current or the previous calendar period."""
+    which, unit = m.groups()
+    if which in ("previous", "prior"):
+        return _previous_period_range(unit, anchor, m.group(0))
+    return _current_period_range(unit, anchor, m.group(0))
+
+
+def _day_range(m: re.Match[str], anchor: date) -> TimeRange:
+    """"today" is the anchor day; "yesterday" the day before."""
+    if m.group(1) == "today":
+        return _range(anchor, anchor, m.group(0), "the anchor day")
+    day = anchor - timedelta(days=1)
+    return _range(day, day, m.group(0), "the day before the anchor")
+
+
+def _named_range(q: str) -> TimeRange | None:
+    """A named quarter, a named month, or whole years, in that order; None if none is named."""
     if m := QUARTER_RE.search(q):
         qn, y = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
         s = date(int(y), 3 * (int(qn) - 1) + 1, 1)
@@ -240,6 +260,18 @@ def resolve(question: str, anchor: date) -> TimeRange | None:
         return _range(date(years[0], 1, 1), date(years[-1], 12, 31), phrase,
                       "whole calendar year(s)")
     return None
+
+
+def resolve(question: str, anchor: date) -> TimeRange | None:
+    """The first rule that matches ``question`` (lower-cased), or None."""
+    q = question.lower()
+    if m := ROLLING_RE.search(q):
+        return _rolling_range(m, anchor)
+    if m := CURRENT_RE.search(q):
+        return _calendar_range(m, anchor)
+    if m := DAY_RE.search(q):
+        return _day_range(m, anchor)
+    return _named_range(q)
 
 
 # --- a time grouping: "by year", "per month" ------------------------------------------------

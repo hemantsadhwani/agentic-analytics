@@ -28,7 +28,7 @@ import re
 from typing import Any
 
 from agentic_reporting import progress
-from agentic_reporting.check import CheckResult, check_section
+from agentic_reporting.check import CheckResult, RowText, check_section
 from agentic_reporting.investigate.cuts import _adds_up
 from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
@@ -372,7 +372,7 @@ def check_text(text: str, facts: dict[str, float], years: list[int], names: list
     ``lines`` (the writer's ``Lines``), the attribution check too. A band level the lines
     state is checked by ``band_level_problems`` and masked from the number check."""
     masked, band = band_level_problems(text, facts)
-    chk = check_section(masked, facts, years, None, None, names=names)
+    chk = check_section(masked, facts, years, None, RowText(names=names))
     problems = [f"number not in the lines: {t}" for t in chk.unsupported] + band
     problems += cause_problems(text, run.pb.rules.cause_words)
     if lines is not None:

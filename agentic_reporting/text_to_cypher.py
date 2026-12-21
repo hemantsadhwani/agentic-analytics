@@ -155,17 +155,19 @@ def _names(expr: str, seps: str) -> list[str]:
     return [p.strip() for p in re.split(f"[{re.escape(seps)}]", expr) if p.strip()]
 
 
-def violations(cypher: str, schema: GraphSchema) -> list[str]:
-    """Every rule the query breaks (empty = it may run)."""
-    text = cypher.strip()
-    masked = mask_strings(text)
-    out: list[str] = []
+_NOT_ALLOWED = ((";", "a semicolon (one statement only)"), ("//", "a comment"), ("/*", "a comment"),
+                ("`", "a backtick-quoted name"), ("$", "a parameter ($); write values as literals"))
+
+
+def _shape_violations(masked: str) -> list[str]:
+    """One read-only statement: how it starts, a RETURN, no comment or parameter, no write
+    clause, no procedure namespace."""
+    out = []
     if not START.match(masked):
         out.append("it must start with MATCH, OPTIONAL MATCH, WITH, UNWIND or RETURN")
     if not re.search(r"\bRETURN\b", masked, re.I):
         out.append("it has no RETURN")
-    for bad, why in ((";", "a semicolon (one statement only)"), ("//", "a comment"), ("/*", "a comment"),
-                     ("`", "a backtick-quoted name"), ("$", "a parameter ($); write values as literals")):
+    for bad, why in _NOT_ALLOWED:
         if bad in masked:
             out.append(f"it contains {why}")
     words = sorted({m.group(1).upper() for m in FORBIDDEN_RE.finditer(masked)})
@@ -174,7 +176,12 @@ def violations(cypher: str, schema: GraphSchema) -> list[str]:
     spaces = sorted({m.group(1).lower() for m in NAMESPACE_RE.finditer(masked)})
     if spaces:
         out.append("it calls a procedure or function namespace: " + ", ".join(spaces))
-    known_labels, known_types = schema.all_labels(), set(schema.rel_types)
+    return out
+
+
+def _label_violations(masked: str, known_labels: set[str]) -> list[str]:
+    """Node patterns use plain, known labels."""
+    out = []
     for m in NODE_RE.finditer(masked):
         expr = m.group(1)
         if re.search(r"[|&!%]", expr):
@@ -183,24 +190,58 @@ def violations(cypher: str, schema: GraphSchema) -> list[str]:
         unknown = [lab for lab in _names(expr, ":") if lab not in known_labels]
         if unknown:
             out.append(f"unknown label(s) {unknown}; known: {sorted(known_labels)}")
+    return out
+
+
+def _type_violations(types: str, known_types: set[str]) -> list[str]:
+    """A relationship pattern's types are plain (TYPE or TYPE1|TYPE2) and known."""
+    out = []
+    if "!" in types or "&" in types or "%" in types:
+        out.append(f"relationship type expression {types.strip()!r}: use TYPE or TYPE1|TYPE2")
+    unknown = [t for t in _names(types, ":|!&%") if t not in known_types]
+    if unknown:
+        out.append(f"unknown relationship type(s) {unknown}; known: {sorted(known_types)}")
+    return out
+
+
+def _upper_bound(lo: str, dots: str | None, hi: str) -> int | None:
+    """The most hops ``*lo..hi`` (or ``*lo``) allows; None when it sets no upper bound."""
+    if dots:
+        return int(hi) if hi else None
+    return int(lo) if lo else None
+
+
+def _hop_violations(hops: str, schema: GraphSchema) -> list[str]:
+    """A variable-length pattern is ``*n`` or ``*min..max`` with an upper bound of at most MAX_HOPS."""
+    h = re.fullmatch(r"\*\s*(\d*)\s*(?:(\.\.)\s*(\d*))?\s*", hops)
+    if not h:
+        return [f"variable-length {hops.strip()!r} is not *n or *min..max"]
+    upper = _upper_bound(*h.groups())
+    if upper is None or upper > MAX_HOPS:
+        return [f"variable-length path {hops.strip()!r} needs an upper bound of at most "
+                f"{MAX_HOPS}, e.g. *1..{schema.max_depth}"]
+    return []
+
+
+def _relationship_violations(masked: str, schema: GraphSchema) -> list[str]:
+    """Relationship patterns use known types and bounded lengths."""
+    known_types = set(schema.rel_types)
+    out = []
     for m in REL_RE.finditer(masked):
         types, hops = m.group(1), m.group(2)
         if types:
-            if "!" in types or "&" in types or "%" in types:
-                out.append(f"relationship type expression {types.strip()!r}: use TYPE or TYPE1|TYPE2")
-            unknown = [t for t in _names(types, ":|!&%") if t not in known_types]
-            if unknown:
-                out.append(f"unknown relationship type(s) {unknown}; known: {sorted(known_types)}")
+            out += _type_violations(types, known_types)
         if hops is not None:
-            h = re.fullmatch(r"\*\s*(\d*)\s*(?:(\.\.)\s*(\d*))?\s*", hops)
-            if not h:
-                out.append(f"variable-length {hops.strip()!r} is not *n or *min..max")
-                continue
-            lo, dots, hi = h.groups()
-            upper = (int(hi) if hi else None) if dots else (int(lo) if lo else None)
-            if upper is None or upper > MAX_HOPS:
-                out.append(f"variable-length path {hops.strip()!r} needs an upper bound of at most "
-                           f"{MAX_HOPS}, e.g. *1..{schema.max_depth}")
+            out += _hop_violations(hops, schema)
+    return out
+
+
+def violations(cypher: str, schema: GraphSchema) -> list[str]:
+    """Every rule the query breaks (empty = it may run)."""
+    masked = mask_strings(cypher.strip())
+    out = _shape_violations(masked)
+    out += _label_violations(masked, schema.all_labels())
+    out += _relationship_violations(masked, schema)
     if UNBOUNDED_QPP.search(masked):
         out.append(f"quantified path pattern without an upper bound (at most {MAX_HOPS})")
     if not out:
@@ -238,8 +279,9 @@ def _hops(spec: str | None) -> tuple[int, int]:
     return (int(lo) if lo else 1), (int(hi) if hi else MAX_HOPS)
 
 
-def _reachable(a: str, b: str, types: set[str] | None, lo: int, hi: int, schema: GraphSchema) -> bool:
-    """Is there a class path a → b of lo..hi hops over ``types`` (None = any type)?"""
+def _reachable(a: str, b: str, types: set[str] | None, hops: tuple[int, int], schema: GraphSchema) -> bool:
+    """Is there a class path a → b of ``hops`` = (lo, hi) hops over ``types`` (None = any type)?"""
+    lo, hi = hops
     edges = [e for e in _edge_set(schema) if types is None or e[1] in types]
     frontier = {a}
     for n in range(hi + 1):
@@ -276,11 +318,11 @@ def path_violations(masked: str, schema: GraphSchema) -> list[str]:
             continue
         back, types, hops, fwd = rel.group(1), rel.group(2), rel.group(3), rel.group(4)
         tset = set(_names(types, ":|")) if types else None
-        lo, hi = _hops(hops)
+        span = _hops(hops)
         if back and not fwd:
             a, b = b, a
-        ok = _reachable(a, b, tset, lo, hi, schema) or (not back and not fwd and
-                                                        _reachable(b, a, tset, lo, hi, schema))
+        ok = _reachable(a, b, tset, span, schema) or (not back and not fwd and
+                                                      _reachable(b, a, tset, span, schema))
         if not ok:
             shown = "|".join(sorted(tset)) if tset else ""
             hint = "; ".join(f"{t} goes (:{x})->(:{y})" for x, t, y in sorted(_edge_set(schema))
@@ -437,25 +479,35 @@ def write_cypher(question: str, names: list[dict[str, Any]], schema: GraphSchema
 
 # --- read-only execution ------------------------------------------------------------------------
 
-def run_read(backend: Any, cypher: str, schema: GraphSchema, ns: str = DEFAULT_NS,
-             database: str | None = None, row_cap: int = ROW_CAP,
+@dataclass(frozen=True)
+class GraphTarget:
+    """The graph a query runs on: its backend and schema, the namespace label every node
+    pattern is scoped to, and the database (Neo4j; None = the default)."""
+    backend: Any
+    schema: GraphSchema
+    ns: str = DEFAULT_NS
+    database: str | None = None
+
+
+def run_read(target: GraphTarget, cypher: str, row_cap: int = ROW_CAP,
              timeout_s: float = TIMEOUT_S) -> CypherResult:
     """Guard, scope to the namespace, run read-only with a server-side timeout; at most ``row_cap``
     rows. Read-only on Neo4j = a read transaction; on Neptune = the caller's IAM policy."""
-    scoped = scope(guard(cypher, schema), ns)
-    keys, rows = as_backend(backend, database).read_rows(scoped, row_cap, timeout_s)
+    scoped = scope(guard(cypher, target.schema), target.ns)
+    keys, rows = as_backend(target.backend, target.database).read_rows(scoped, row_cap, timeout_s)
     return CypherResult(keys, rows[:row_cap], len(rows) > row_cap, scoped)
 
 
-def ask(question: str, provider: Provider, backend: Any, schema: GraphSchema, idx: Any, spec: Any,
-        ns: str = DEFAULT_NS, database: str | None = None) -> tuple[WrittenCypher, CypherResult]:
+def ask(question: str, provider: Provider, target: GraphTarget, idx: Any,
+        spec: Any) -> tuple[WrittenCypher, CypherResult]:
     """``write_cypher`` then ``run_read``; a server error (bad syntax) gets one repair turn."""
+    schema = target.schema
     names = resolve(question, idx, spec)
     with progress.stage("write_cypher"):
         written = write_cypher(question, names, schema, provider)
     try:
         with progress.stage("run_cypher"):
-            return written, run_read(backend, written.cypher, schema, ns, database)
+            return written, run_read(target, written.cypher)
     except GraphError as e:
         err = (written.cypher, e.message)
     with progress.stage("write_cypher"):
@@ -468,6 +520,6 @@ def ask(question: str, provider: Provider, backend: Any, schema: GraphSchema, id
     again.first_cypher = written.first_cypher or written.cypher
     try:
         with progress.stage("run_cypher"):
-            return again, run_read(backend, again.cypher, schema, ns, database)
+            return again, run_read(target, again.cypher)
     except GraphError as e:
         raise CypherRefused(f"the query failed in the graph database twice: {e.message}") from e

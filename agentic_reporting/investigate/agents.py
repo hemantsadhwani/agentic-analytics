@@ -40,6 +40,7 @@ from datetime import date
 from typing import Any
 
 from agentic_reporting import progress
+from agentic_reporting.doc_index import SearchScope
 from agentic_reporting.investigate import cuts as cutmod
 from agentic_reporting.investigate.dims import allowed, by_name
 from agentic_reporting.investigate.lines import Lines, nice, plain_label, stops, table_value
@@ -508,7 +509,7 @@ def documents(run: Run, task: Task) -> Result:
     passages = cands
     if run.docs.index is not None:
         with progress.stage("retrieve"):
-            r = run.docs.index.retrieve(q, k=DOC_K, only={c.id for c in cands})
+            r = run.docs.index.retrieve(q, k=DOC_K, scope=SearchScope(only={c.id for c in cands}))
         run.meter.add_cost(task.id, r.embed_cost_usd)
         passages = [h.chunk for h in r.hits] or cands[:DOC_K]
     else:

@@ -32,10 +32,10 @@ def _reader(known: dict[str, ReadRequest] | None = None, invalid: set[str] | Non
 
 
 def _ask(q: str, reader: Any = None, **kw: Any):
-    from agentic_reporting.chat import ask, golden_sql
+    from agentic_reporting.chat import AskOptions, ask, golden_sql
     from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
-    return ask(q, DB, FakeSQLProvider(extra=golden_sql(DB)), FactsFakeProvider(), reader=reader,
-               **kw)
+    return ask(q, DB, FakeSQLProvider(extra=golden_sql(DB)), FactsFakeProvider(),
+               options=AskOptions(reader=reader, **kw))
 
 
 # --- the chat path ----------------------------------------------------------------------------

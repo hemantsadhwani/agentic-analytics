@@ -52,11 +52,11 @@ DB = ROOT / "samples" / "adventureworks.sqlite"
 
 
 def run_one(q: dict[str, Any], store: str, picker: Any = None, writer: Any = None) -> Any:
-    from agentic_reporting.chat import ask
+    from agentic_reporting.chat import AskOptions, ask
     from agentic_reporting.forecast_chat import Forecasts
     from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
     fc = None if "store" in q and q["store"] is None else Forecasts(store, picker or FakeToolPicker())
-    return ask(q["question"], DB, None, writer or FactsFakeProvider(), forecasts=fc)
+    return ask(q["question"], DB, None, writer or FactsFakeProvider(), options=AskOptions(forecasts=fc))
 
 
 def record(q: dict[str, Any], a: Any, why: list[str]) -> dict[str, Any]:

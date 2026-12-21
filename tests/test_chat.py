@@ -18,8 +18,8 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.chat import ask, template_answer
-from agentic_reporting.check import check_section
+from agentic_reporting.chat import AskOptions, ask, template_answer
+from agentic_reporting.check import RowText, check_section
 from agentic_reporting.providers.base import LLMResponse
 from agentic_reporting.providers.fake import FactsFakeProvider
 from agentic_reporting.schema_graph import build_schema_graph, is_key, link, tokens
@@ -205,9 +205,9 @@ def test_a_number_inside_a_data_name_is_not_a_claim() -> None:
     text = "Mountain-200 Black, 38 sold 300 in total."
     facts, used = {"s[0]": 300.0}, [{"value": 300.0, "fact_key": "s[0]"}]
     assert not check_section(text, facts, [], used).ok
-    assert check_section(text, facts, [], used, names=["Mountain-200 Black, 38"]).ok
+    assert check_section(text, facts, [], used, RowText(names=["Mountain-200 Black, 38"])).ok
     assert not check_section("Mountain-200 Black, 38 sold 999.", facts, [], used,
-                             names=["Mountain-200 Black, 38"]).ok
+                             RowText(names=["Mountain-200 Black, 38"])).ok
 
 
 # --- the chat pipeline --------------------------------------------------------------------
@@ -232,7 +232,7 @@ def test_clarify_then_answer(aw: Path) -> None:
            "DimSalesTerritory.SalesTerritoryRegion = 'Northwest' AND FactSales.OrderDate "
            "BETWEEN '2013-01-01' AND '2013-12-31'")
     a = ask("What was the margin in the Northwest in 2013?", aw,
-            Scripted(sql, metric="total_gross_margin"), metric="total_gross_margin")
+            Scripted(sql, metric="total_gross_margin"), options=AskOptions(metric="total_gross_margin"))
     assert a.status == "answered" and a.rows == [[50.0]]
 
 
@@ -302,8 +302,8 @@ def test_percent_metric_sentence_carries_its_unit_and_still_checks() -> None:
 def test_audit_log_is_hash_chained(aw: Path, tmp_path: Path) -> None:
     import hashlib
     log = tmp_path / "audit.jsonl"
-    ask(Q_NW, aw, Scripted(NW_10), audit=log)
-    ask("margin last month", aw, Scripted(NW_10), audit=log)
+    ask(Q_NW, aw, Scripted(NW_10), options=AskOptions(audit=log))
+    ask("margin last month", aw, Scripted(NW_10), options=AskOptions(audit=log))
     lines = log.read_text(encoding="utf-8").splitlines()
     assert json.loads(lines[0])["prev"] == "0" * 64
     assert json.loads(lines[1])["prev"] == hashlib.sha256(lines[0].encode()).hexdigest()
@@ -333,7 +333,7 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     """The by-month chip took ~30 s: the model's series sentence failed the check (9 Dec 2026)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.chat import ChatAnswer, _model_answer
+    from agentic_reporting.chat import Asked, ChatAnswer, Periods, _model_answer
 
     class NoCall:
         def complete(self, **kw: Any) -> LLMResponse:
@@ -345,7 +345,7 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     res = SimpleNamespace(columns=["month", "total_sales"],
                           rows=[["2013-09", 100.0], ["2013-10", 150.0]])
     ans = ChatAnswer("answered", "Sales by month, 2013", "")
-    _model_answer(ans, "Sales by month, 2013", res, NoCall(), lr, None)
+    _model_answer(ans, Asked("Sales by month, 2013", lr, [], ""), res, NoCall(), Periods())
     assert ans.answer_mode == "template" and ans.text.startswith("Total sales (USD) by month")
 
 

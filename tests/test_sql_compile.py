@@ -58,7 +58,7 @@ def test_fixture_covers_every_answered_golden_question() -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_compiler_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.chat import _answer_sql
+    from agentic_reporting.chat import Asked, Warehouse, _answer_sql
     from agentic_reporting.providers.fake import FactsFakeProvider
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
@@ -66,8 +66,8 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
     req = reading["request"]
     lr.dimensions = [{"phrase": c, "column": c, "label": c} for c in req["group_by"]]
     lr.rank = req["rank"]
-    a = _answer_sql(q["question"], DB, g, lr, matches, rest, None, FactsFakeProvider(), idx,
-                    compiled=True)
+    a = _answer_sql(Warehouse(DB, g, idx), Asked(q["question"], lr, matches, rest), None,
+                    FactsFakeProvider(), compiled=True)
     assert a.status == "answered", a.text
     assert a.model == "code/sql_compile"
     assert rows_match(a.rows, expected_rows(q)), (a.sql, a.rows, expected_rows(q))
@@ -75,7 +75,7 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_reader_path_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.chat import _reader_answer, knowledge
+    from agentic_reporting.chat import Warehouse, _reader_answer, knowledge
     from agentic_reporting.providers.fake import FactsFakeProvider
     from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
     from eval.chat_eval import expected_rows, rows_match
@@ -87,7 +87,7 @@ def test_reader_path_matches_golden_rows(reading: dict) -> None:
         return
     req = ReadRequest.model_validate(reading["request"])
     reader = PlainJSONReader(FakeReaderProvider({q["question"]: req}))
-    a, r = _reader_answer(q["question"], DB, g, idx, reader, FactsFakeProvider())
+    a, r = _reader_answer(q["question"], Warehouse(DB, g, idx), reader, FactsFakeProvider())
     assert a is not None, (r.outcome, r.problems)
     assert r.outcome == "answered"
     assert rows_match(a.rows, expected_rows(q)), (a.sql, a.rows)

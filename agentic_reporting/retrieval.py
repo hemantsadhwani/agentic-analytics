@@ -1,7 +1,7 @@
 """Two optional retrieval steps on top of the index: query rewriting and reranking.
 
     r = Retriever(index, rewriter=LLMRewriter(provider), reranker=LLMReranker(provider))
-    hits = r.retrieve("price of two dozen tubes", k=5, readers={"sales"}).hits
+    hits = r.retrieve("price of two dozen tubes", k=5, scope=SearchScope(readers={"sales"})).hits
 
 ``Retriever.retrieve`` has the call shape and the return type of ``DocIndex.retrieve``, so it
 drops in wherever an index is searched. With neither step it IS ``index.retrieve``. Each step
@@ -45,7 +45,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.doc_index import DocIndex, Hit, Retrieval
+from agentic_reporting.doc_index import DocIndex, Hit, Retrieval, SearchScope
 from agentic_reporting.providers.base import ProviderUnavailable
 from agentic_reporting.providers.pricing import UnknownPrice
 from agentic_reporting.schema_graph import tokens
@@ -322,14 +322,10 @@ class Retriever:
     reranker: Reranker | None = None
     candidates: int = 20
 
-    def retrieve(self, question: str, k: int = 5,
-                 entities: dict[str, list[str]] | None = None,
-                 only: set[str] | None = None,
-                 readers: set[str] | None = None,
+    def retrieve(self, question: str, k: int = 5, scope: SearchScope | None = None,
                  extra_queries: list[str] | None = None) -> Retrieval:
         if self.rewriter is None and self.reranker is None:
-            return self.index.retrieve(question, k=k, entities=entities, only=only,
-                                       readers=readers, extra_queries=extra_queries)
+            return self.index.retrieve(question, k=k, scope=scope, extra_queries=extra_queries)
         notes: list[str] = []
         cost, ms = 0.0, 0
         rewrites: list[str] = []
@@ -339,7 +335,7 @@ class Retriever:
             if rw.note:
                 notes.append(f"rewrite: {rw.note}")
         n = max(k, self.candidates) if self.reranker is not None else k
-        r = self.index.retrieve(question, k=n, entities=entities, only=only, readers=readers,
+        r = self.index.retrieve(question, k=n, scope=scope,
                                 extra_queries=[*(extra_queries or []), *rewrites])
         r.rewrites = rewrites
         if self.reranker is not None and r.hits:

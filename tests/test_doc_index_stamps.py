@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex, Retrieval
+from agentic_reporting.doc_index import DocIndex, Retrieval, SearchScope
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import FakeEmbedder
 
@@ -198,7 +198,7 @@ def test_readers_decide_which_chunks_are_seen(tmp_path: Path, readers: set[str] 
                                               want: set[str]) -> None:
     idx = open_index(tmp_path, READ)
     try:
-        r = idx.retrieve(Q_LOCK, k=10, readers=readers)
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(readers=readers))
         assert {cid.split(":")[1] for cid in ids(r)} == want
     finally:
         idx.close()
@@ -208,11 +208,11 @@ def test_the_reader_filter_runs_before_ranking_on_both_lists(tmp_path: Path) -> 
     secret = product("secret", "Secret-1", "Locks", "Cable lock keys.", readers=["board"])
     idx = open_index(tmp_path, [*READ, secret])
     try:
-        seen = idx.retrieve("cable lock keys", k=10, readers={"board"})
+        seen = idx.retrieve("cable lock keys", k=10, scope=SearchScope(readers={"board"}))
         top = seen.hits[0]
         assert top.chunk.id == "product:secret"        # unfiltered, it wins both lists
         assert top.keyword_rank == 1 and top.vector_rank == 1
-        hidden = idx.retrieve("cable lock keys", k=10, readers={"finance"})
+        hidden = idx.retrieve("cable lock keys", k=10, scope=SearchScope(readers={"finance"}))
         assert "product:secret" not in ids(hidden)
         # Filtered after ranking, the best visible chunk would hold rank 2 in each list.
         assert min(h.keyword_rank for h in hidden.hits if h.keyword_rank) == 1
@@ -227,7 +227,7 @@ def test_readers_that_leave_nothing_give_nothing_and_embed_nothing(tmp_path: Pat
     idx = open_index(tmp_path, READ[2:], emb)              # finance and hr chunks only
     try:
         calls = len(emb.calls)
-        r = idx.retrieve(Q_LOCK, k=5, readers={"legal"})
+        r = idx.retrieve(Q_LOCK, k=5, scope=SearchScope(readers={"legal"}))
         assert r.hits == [] and r.embed_cost_usd == 0.0 and len(emb.calls) == calls
         assert not r.filter_dropped                        # never dropped like the entity filter
         assert ids(idx.retrieve(Q_LOCK, k=5)) == []        # no group at all: closed by default
@@ -238,19 +238,21 @@ def test_readers_that_leave_nothing_give_nothing_and_embed_nothing(tmp_path: Pat
 def test_readers_compose_with_entities_and_only(tmp_path: Path) -> None:
     idx = open_index(tmp_path, READ)
     try:
-        r = idx.retrieve(Q_LOCK, k=10, entities={MODEL: ["Finance-1", "Hr-1"]},
-                         readers={"finance"})
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(entities={MODEL: ["Finance-1", "Hr-1"]},
+                                                         readers={"finance"}))
         assert ids(r) == ["product:finance"] and r.filtered_by == {MODEL: ["Finance-1", "Hr-1"]}
         # The entities name only a hidden chunk: the entity filter is dropped, readers stay.
-        r = idx.retrieve(Q_LOCK, k=10, entities={MODEL: ["Hr-1"]}, readers={"finance"})
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(entities={MODEL: ["Hr-1"]}, readers={"finance"}))
         assert r.filter_dropped and set(ids(r)) == {"product:open", "product:public",
                                                     "product:finance"}
-        r = idx.retrieve(Q_LOCK, k=10, only={"product:hr", "product:open"}, readers={"finance"})
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(only={"product:hr", "product:open"},
+                                                         readers={"finance"}))
         assert ids(r) == ["product:open"]
-        r = idx.retrieve(Q_LOCK, k=10, only={"product:hr"}, readers={"finance"})
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(only={"product:hr"}, readers={"finance"}))
         assert r.hits == [] and r.keyword_hits == 0
-        r = idx.retrieve(Q_LOCK, k=10, only={"product:hr", "product:open"},
-                         entities={MODEL: ["Hr-1"]}, readers={"finance"})
+        r = idx.retrieve(Q_LOCK, k=10, scope=SearchScope(only={"product:hr", "product:open"},
+                                                         entities={MODEL: ["Hr-1"]},
+                                                         readers={"finance"}))
         assert r.hits == []                                 # ``only`` stays strict, as before
     finally:
         idx.close()
@@ -264,9 +266,9 @@ def test_mentions_let_the_entity_filter_find_a_chunk_that_names_a_product(tmp_pa
                   {"mentions": {MODEL: ["Mountain-200", "Road-150"]}})
     idx = open_index(tmp_path, [*BASE, flyer])
     try:
-        r = idx.retrieve("discount this month", k=10, entities={MODEL: ["Mountain-200"]})
+        r = idx.retrieve("discount this month", k=10, scope=SearchScope(entities={MODEL: ["Mountain-200"]}))
         assert set(ids(r)) == {"product:mountain-200", "pdf:flyer:p1"} and not r.filter_dropped
-        r = idx.retrieve("discount this month", k=10, entities={MODEL: ["Taillight"]})
+        r = idx.retrieve("discount this month", k=10, scope=SearchScope(entities={MODEL: ["Taillight"]}))
         assert ids(r) == ["product:taillight"]
     finally:
         idx.close()
@@ -322,14 +324,15 @@ def test_many_threads_retrieve_with_readers_and_extra_queries(tmp_path: Path) ->
              ("race winners", {"hr"}, ["competition"]), ("night batteries", None, None),
              (Q_LOCK, {"admin", "finance"}, ["price list"]), ("gears", {"legal"}, ["28"])]
     try:
-        want = [ids(idx.retrieve(q, k=4, readers=rd, extra_queries=ex)) for q, rd, ex in cases]
+        want = [ids(idx.retrieve(q, k=4, scope=SearchScope(readers=rd), extra_queries=ex))
+                for q, rd, ex in cases]
         idx._cache = None
         gate = threading.Barrier(len(cases))
 
         def run(case: tuple[str, set[str] | None, list[str] | None]) -> list[str]:
             gate.wait()
             q, rd, ex = case
-            return ids(idx.retrieve(q, k=4, readers=rd, extra_queries=ex))
+            return ids(idx.retrieve(q, k=4, scope=SearchScope(readers=rd), extra_queries=ex))
         with ThreadPoolExecutor(max_workers=len(cases)) as pool:
             got = list(pool.map(run, cases))
     finally:

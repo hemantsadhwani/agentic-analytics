@@ -204,46 +204,75 @@ def _with_in(phrase: str, before: str) -> str:
     return f"in {phrase}" if bare and prev not in ("in", "during", "for", "of") else phrase
 
 
-def change_slots(prev: str, ps: Slots, message: str, ms: Slots) -> str | None:
-    """Rule 2b. The new question, or None if it cannot be done safely."""
-    edits: list[tuple[int, int, str]] = []
-    adds: list[str] = []
+@dataclass
+class _SlotChanges:
+    """Rule 2b's changes to the last question: (start, end, new text) edits, and phrases to add
+    at its end."""
+    edits: list[tuple[int, int, str]] = field(default_factory=list)
+    adds: list[str] = field(default_factory=list)
+
+
+def _change_values(ps: Slots, ms: Slots, changes: _SlotChanges) -> bool:
+    """Each value in the message replaces the last question's value of the same column, or is
+    added. False when that is not safe to decide."""
     cols = [m.column for m in ms.values]
     if len(cols) != len(set(cols)):
-        return None                   # two values of one column: which one replaces what?
+        return False                  # two values of one column: which one replaces what?
     for m in ms.values:
         same = [i for i, p in enumerate(ps.values) if p.column == m.column]
         if len(same) > 1:
-            return None               # the last question named two of them
+            return False              # the last question named two of them
         if same:
-            i = same[0]
-            edits.append((*ps.spans[i], m.value))
+            changes.edits.append((*ps.spans[same[0]], m.value))
         else:
-            adds.append(f", for {m.value}")
-    if ms.time:
-        if ps.time_kind == "two" and ms.time_kind != "two":
-            return None               # which of the two periods would it replace?
-        typed_at = locate_words(message, ms.time.split(), ms.spans)
-        typed = message[typed_at[0]:typed_at[1]] if typed_at else ms.time
-        if ps.time:
-            at = locate_words(prev, ps.time.split(), ps.spans)
-            if at is None:
-                return None           # cannot find the old time words exactly: do not guess
-            start = at[0]
-            new_text = _with_in(typed, "")
-            if new_text != typed and prev[:start].lower().endswith("the "):
-                start -= 4                # "in the last 10 days" → "in 2013", not "in the 2013"
-            edits.append((start, at[1], _with_in(typed, prev[:start])))
-        else:
-            adds.append(", " + _with_in(typed, ","))
-    edits.sort(reverse=True)
+            changes.adds.append(f", for {m.value}")
+    return True
+
+
+def _change_time(prev: str, ps: Slots, message: str, ms: Slots, changes: _SlotChanges) -> bool:
+    """The message's time phrase replaces the last question's, or is added. False when it
+    cannot be placed safely."""
+    if ps.time_kind == "two" and ms.time_kind != "two":
+        return False                  # which of the two periods would it replace?
+    typed_at = locate_words(message, ms.time.split(), ms.spans)
+    typed = message[typed_at[0]:typed_at[1]] if typed_at else ms.time
+    if not ps.time:
+        changes.adds.append(", " + _with_in(typed, ","))
+        return True
+    at = locate_words(prev, ps.time.split(), ps.spans)
+    if at is None:
+        return False                  # cannot find the old time words exactly: do not guess
+    start = at[0]
+    new_text = _with_in(typed, "")
+    if new_text != typed and prev[:start].lower().endswith("the "):
+        start -= 4                    # "in the last 10 days" → "in 2013", not "in the 2013"
+    changes.edits.append((start, at[1], _with_in(typed, prev[:start])))
+    return True
+
+
+def _apply_edits(prev: str, edits: list[tuple[int, int, str]]) -> str | None:
+    """``prev`` with each edit made, from the end backwards; None if two edits overlap."""
+    edits = sorted(edits, reverse=True)
     for (s1, _, _), (_, e2, _) in zip(edits, edits[1:], strict=False):
         if e2 > s1:
             return None               # two edits touch the same words
     new = prev
     for s, e, text in edits:
         new = new[:s] + text + new[e:]
-    return add_before_end(new, "".join(adds))
+    return new
+
+
+def change_slots(prev: str, ps: Slots, message: str, ms: Slots) -> str | None:
+    """Rule 2b. The new question, or None if it cannot be done safely."""
+    changes = _SlotChanges()
+    if not _change_values(ps, ms, changes):
+        return None
+    if ms.time and not _change_time(prev, ps, message, ms, changes):
+        return None
+    new = _apply_edits(prev, changes.edits)
+    if new is None:
+        return None
+    return add_before_end(new, "".join(changes.adds))
 
 
 def expected_key(values: list[tuple[str, str]], kind: str | None, time: str | None,
@@ -310,40 +339,72 @@ def cannot(message: str, prev: str) -> FollowUp:
                          "over safely, so nothing was asked.")
 
 
+@dataclass(frozen=True)
+class _Message:
+    """The user's new message, its slots, and its follow-up shape: slots only (2b), or the
+    span of a new metric (2c)."""
+    text: str
+    slots: Slots
+    is_slot_shaped: bool
+    metric_span: tuple[int, int] | None
+
+
+def _picked_option(message: str, last: dict[str, Any], g: Any) -> FollowUp | None:
+    """Rule 2a: the option the message picks from the last answer's options, or None."""
+    i = pick_option(message, last["options"], g)
+    if i is None:
+        return None
+    o = last["options"][i]
+    note = f"You picked option {i + 1}: {o['label']}."
+    if "rephrase" in o:
+        return FollowUp(o["rephrase"], rule="option", note=note)
+    return FollowUp(last["standalone"], metric=o["metric"], rule="option", note=note)
+
+
+def _carry_over(msg: _Message, last: dict[str, Any], g: Any, idx: Any) -> FollowUp | None:
+    """Rules 2b and 2c on an answered question: the rewrite, if it parses back to exactly the
+    intended slots; else None."""
+    prev = last["standalone"]
+    choice = last.get("metric_choice")
+    ps = parse(prev, g, idx, choice)
+    if ps is None:
+        return None
+    ms = msg.slots
+    if msg.is_slot_shaped:
+        new = change_slots(prev, ps, msg.text, ms)
+        if new and recheck(new, g, idx, _want_slots(ps, ms), choice):
+            return FollowUp(new, metric=choice, rule="slot", note=_said(
+                "Carried over your last question", prev, ms, msg.text))
+        return None
+    if msg.metric_span and (ps.metric or ps.ambiguous):
+        new = change_metric(prev, ps, msg.text, msg.metric_span)
+        want = expected_key([(m.column, m.value) for m in ps.values], ps.time_kind,
+                            ps.time, ms.metric, ms.ambiguous)
+        if new and recheck(new, g, idx, want, None):
+            return FollowUp(new, rule="metric", note=f'Carried over your last question '
+                            f'("{prev}") with the measure changed.')
+    return None
+
+
 def rewrite(message: str, last: dict[str, Any] | None, g: Any, idx: Any) -> FollowUp:
     """Apply rules 2a to 2d. ``last``: the thread's last stored turn, or None."""
     if not last or not last.get("standalone"):
         return FollowUp(message)
     prev, status = last["standalone"], last.get("status")
     if status in ("clarify", "not_understood") and last.get("options"):
-        i = pick_option(message, last["options"], g)
-        if i is not None:
-            o = last["options"][i]
-            note = f"You picked option {i + 1}: {o['label']}."
-            if "rephrase" in o:
-                return FollowUp(o["rephrase"], rule="option", note=note)
-            return FollowUp(prev, metric=o["metric"], rule="option", note=note)
+        picked = _picked_option(message, last, g)
+        if picked is not None:
+            return picked
     ms = parse(message, g, idx)
     if ms is None:
         return FollowUp(message)
-    slot, mspan = slot_shaped(message, ms), metric_shaped(message, ms)
-    choice = last.get("metric_choice")
-    if status == "answered" and (slot or mspan):
-        ps = parse(prev, g, idx, choice)
-        if ps is not None and slot:
-            new = change_slots(prev, ps, message, ms)
-            if new and recheck(new, g, idx, _want_slots(ps, ms), choice):
-                return FollowUp(new, metric=choice, rule="slot", note=_said(
-                    "Carried over your last question", prev, ms, message))
-        elif ps is not None and mspan and (ps.metric or ps.ambiguous):
-            new = change_metric(prev, ps, message, mspan)
-            want = expected_key([(m.column, m.value) for m in ps.values], ps.time_kind,
-                                ps.time, ms.metric, ms.ambiguous)
-            if new and recheck(new, g, idx, want, None):
-                return FollowUp(new, rule="metric", note=f'Carried over your last question '
-                                f'("{prev}") with the measure changed.')
+    msg = _Message(message, ms, slot_shaped(message, ms), metric_shaped(message, ms))
+    if status == "answered" and (msg.is_slot_shaped or msg.metric_span):
+        carried = _carry_over(msg, last, g, idx)
+        if carried is not None:
+            return carried
     looks = bool(CUE_RE.match(message)) and ms.metric is None and ms.ambiguous is None
-    if slot or mspan or looks:
+    if msg.is_slot_shaped or msg.metric_span or looks:
         return cannot(message, prev)
     return FollowUp(message)
 

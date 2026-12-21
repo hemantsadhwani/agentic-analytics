@@ -2,8 +2,8 @@
 
     idx = DocIndex(".agentic_reporting/docs.sqlite", embedder)
     stats = idx.sync(chunks)          # add new, re-embed changed, delete removed; idempotent
-    hits = idx.retrieve("Which road frame is the lightest?", k=5,
-                        entities={"DimProductSubcategory.EnglishProductSubcategoryName": ["Road Frames"]})
+    road_frames = {"DimProductSubcategory.EnglishProductSubcategoryName": ["Road Frames"]}
+    hits = idx.retrieve("Which road frame is the lightest?", k=5, scope=SearchScope(entities=road_frames))
 
 **Hybrid search.** Keyword search (SQLite FTS5, BM25 ranking, Porter stemming) finds exact
 names and codes ("Mountain-200"); vector search (cosine over unit vectors) finds meaning
@@ -109,6 +109,18 @@ class Retrieval:
     extra_cost_usd: float = 0.0       # rewriter + reranker model cost
     extra_latency_ms: int = 0         # rewriter + reranker wall time
     step_notes: list[str] = field(default_factory=list)  # why a step failed open, if one did
+
+
+@dataclass(frozen=True)
+class SearchScope:
+    """Which chunks a search may return. ``entities``: only chunks about these values
+    (column -> values); dropped when no chunk is about them. ``only``: these chunk ids and no
+    others, strictly (an investigation searches the promotions and data notes code found
+    eligible). ``readers``: the caller's groups; chunks stamped for other groups are never
+    searched."""
+    entities: dict[str, list[str]] | None = None
+    only: set[str] | None = None
+    readers: set[str] | None = None
 
 
 def _dumps(value: dict[str, Any]) -> str:
@@ -334,34 +346,31 @@ class DocIndex:
                   if allowed is None or c.id in allowed]
         return sorted(scored, key=lambda x: -x[1])[:n]
 
-    def retrieve(self, question: str, k: int = 5,
-                 entities: dict[str, list[str]] | None = None,
-                 only: set[str] | None = None,
-                 readers: set[str] | None = None,
+    def retrieve(self, question: str, k: int = 5, scope: SearchScope | None = None,
                  extra_queries: list[str] | None = None) -> Retrieval:
-        """``only``: search these chunk ids and no others (an investigation searches the
-        promotions and data notes code found eligible). None: every chunk, as before.
-        ``readers``: the caller's groups; chunks stamped for other groups are never searched.
+        """``scope``: which chunks may be searched (``SearchScope``; None = every chunk).
         ``extra_queries``: more lists for the fusion (see the module docstring)."""
+        scope = scope or SearchScope()
+        entities, only = scope.entities, scope.only
         queries = [question] + [q for q in dict.fromkeys(
             (x or "").strip() for x in (extra_queries or []))
             if q and q.lower() != question.strip().lower()]
-        visible = self._visible(readers)
-        scope: set[str] | None = None if only is None else set(only)
+        visible = self._visible(scope.readers)
+        searchable: set[str] | None = None if only is None else set(only)
         if visible is not None:
-            scope = visible if scope is None else scope & visible
-        if scope is not None and not scope:
+            searchable = visible if searchable is None else searchable & visible
+        if searchable is not None and not searchable:
             return Retrieval([], 0, 0.0, queries=queries)
         allowed = self._allowed(entities)
         dropped = False
         if allowed is None:
-            allowed = scope
+            allowed = searchable
         else:
-            allowed = allowed if scope is None else allowed & scope
+            allowed = allowed if searchable is None else allowed & searchable
             if not allowed:
                 if only is not None:          # ``only`` is strict, as before: nothing to search
                     return Retrieval([], 0, 0.0, queries=queries)
-                allowed, dropped = scope, True
+                allowed, dropped = searchable, True
         qvecs, cost = self._embed_queries(queries)
         kw = self.keyword(question, allowed)
         vec = self.vector(qvecs[0], allowed)

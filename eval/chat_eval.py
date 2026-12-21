@@ -219,8 +219,8 @@ def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any, reader: Any = None,
     if url:
         a = ask_url(url, q)
     else:
-        from agentic_reporting.chat import ask
-        a = ask(q["question"], DB, sql_p, ans_p, metric=q.get("metric"), reader=reader)
+        from agentic_reporting.chat import AskOptions, ask
+        a = ask(q["question"], DB, sql_p, ans_p, options=AskOptions(metric=q.get("metric"), reader=reader))
     r: dict[str, Any] = {"question": q["question"], "metric_choice": q.get("metric"),
                          "status": a.status, "expected_status": q["expected_status"],
                          "behaved": a.status == q["expected_status"], "text": a.text,

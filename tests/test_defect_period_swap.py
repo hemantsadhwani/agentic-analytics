@@ -16,7 +16,7 @@ import pytest
 
 from agentic_reporting import chat
 from agentic_reporting.draft import SectionDraft
-from agentic_reporting.period_check import period_names, period_problems
+from agentic_reporting.period_check import PeriodComparison, period_names, period_problems
 from agentic_reporting.providers.base import LLMResponse
 from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
 
@@ -101,7 +101,7 @@ def test_an_honest_sentence_and_the_offline_writer_pass():
 # --- the check on its own --------------------------------------------------------------------
 
 def problems(text: str, now=Q3, then=Q2) -> list[str]:
-    return period_problems(text, FACTS, "total_sales", now, then, [2013],
+    return period_problems(text, FACTS, PeriodComparison("total_sales", now, then, [2013]),
                            [c["fact_key"] for c in CITED])
 
 
@@ -146,7 +146,7 @@ def test_year_over_year_uses_the_years_as_names():
 def test_the_same_value_in_both_periods_is_never_a_swap():
     facts = {"total_sales[0]": 500.0, "total_sales_earlier[0]": 500.0}
     assert period_problems("Sales were 500 in Q3 and 500 the quarter before.", facts,
-                           "total_sales", Q3, Q2) == []
+                           PeriodComparison("total_sales", Q3, Q2)) == []
 
 
 def test_period_names():
@@ -157,4 +157,5 @@ def test_period_names():
 
 
 def test_a_table_with_one_period_has_nothing_to_check():
-    assert period_problems("Sales were 12.", {"total_sales[0]": 12.0}, "total_sales", Q3, Q2) == []
+    assert period_problems("Sales were 12.", {"total_sales[0]": 12.0},
+                           PeriodComparison("total_sales", Q3, Q2)) == []

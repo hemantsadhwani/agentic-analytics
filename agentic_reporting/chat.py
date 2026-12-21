@@ -69,10 +69,12 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from agentic_reporting import guardrail, progress, tracing
-from agentic_reporting.check import check_section, name_spans, row_labels
+from agentic_reporting.check import RowText, check_section, name_spans, row_labels
 from agentic_reporting.compare import (
     LIMIT_RE,
     CannotCompare,
+    ComparedMetric,
+    Table,
     combine,
     signed,
     strip_limit,
@@ -81,7 +83,7 @@ from agentic_reporting.compare import (
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
-from agentic_reporting.period_check import period_problems
+from agentic_reporting.period_check import PeriodComparison, period_problems
 from agentic_reporting.prompt_guard import drop_sentences, safe_error, strip_orders, unanchored
 from agentic_reporting.providers.base import ProviderUnavailable
 from agentic_reporting.schema_graph import (
@@ -483,12 +485,14 @@ class Documents:
         return "retrieve" if self.index is not None else "all"
 
 
-def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any = None, *,
-        metric: str | None = None, metrics_path: str | Path = DEFAULT_METRICS,
-        audit: Path | None = None, documents: Documents | None = None,
-        forecasts: Any = None, audit_extra: dict[str, Any] | None = None,
-        graph: Any = None, reader: Any = None, investigator: Any = None) -> ChatAnswer:
-    """``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
+@dataclass(frozen=True)
+class AskOptions:
+    """Everything one question may carry besides the question, the database and the two models.
+
+    ``metric``: the user's answer to a clarifying question (the governed metric to use).
+    ``audit``: the audit log (None: no audit line). ``audit_extra``: fields added to the audit
+    line (``session`` adds user, thread, turn and the raw message); the pipeline never reads them.
+    ``forecasts``: a ``forecast_chat.Forecasts`` (store, picker), or None: forecast
     questions then get a plain "not set up here" answer, never a SQL answer.
     ``graph``: a ``graph_chat.Graph`` (the knowledge graph and its Cypher writer), or None:
     graph questions then go to the documents, as before.
@@ -496,12 +500,45 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
     is asked only where word matching gives up or two metric phrases tie.
     ``investigator``: an ``investigate.investigator.Investigator`` (ADR-0035), or None (off,
     today's behaviour exactly): a "why did it change" question with a governed metric is
-    investigated instead of answered "not understood". Only the streaming routes set one.
-    ``audit_extra``: fields added to the audit line (``session`` adds user, thread, turn and
-    the raw message); the pipeline itself never reads them."""
+    investigated instead of answered "not understood". Only the streaming routes set one."""
+    metric: str | None = None
+    metrics_path: str | Path = DEFAULT_METRICS
+    audit: Path | None = None
+    audit_extra: dict[str, Any] | None = None
+    documents: Documents | None = None
+    forecasts: Any = None
+    graph: Any = None
+    reader: Any = None
+    investigator: Any = None
+
+
+@dataclass(frozen=True)
+class Warehouse:
+    """The database a question runs against, with its schema graph and its value index."""
+    db: str | Path
+    schema: Any                       # schema_graph.build_schema_graph's networkx graph
+    index: ValueIndex
+
+
+@dataclass(frozen=True)
+class Asked:
+    """One question as word matching read it: the schema link, the value matches, and the
+    question's words with the values taken out (where the time rules look)."""
+    question: str
+    link: LinkResult
+    matches: list[Any]
+    rest: str
+
+
+def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any = None, *,
+        options: AskOptions | None = None) -> ChatAnswer:
+    """One question to a checked answer. ``answer_provider`` writes the prose (default: the
+    SQL provider). ``options``: the metric chosen, the audit log and the optional routes
+    (``AskOptions``; None = none of them)."""
+    options = options or AskOptions()
     t0 = time.perf_counter()
     with tracing.trace("sales-assistant", tags=["chat"],
-                       input={"question": question, "metric": metric}
+                       input={"question": question, "metric": options.metric}
                        ) as tr:
         asked = question
         # An order to the assistant inside the message is dropped before any model reads it;
@@ -520,15 +557,14 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
                              "not a question about the data or the documents. Ask about sales, "
                              "products, forecasts or the documents.", check=refusal)
             out.latency_ms = int((time.perf_counter() - t0) * 1000)
-            _Audit(audit).write(out, audit_extra)
+            _Audit(options.audit).write(out, options.audit_extra)
             tr.update(output={"text": out.text}, metadata={"status": out.status,
                                                            "guard": refusal["guard"]})
             tr.score_trace(name="answered", value=0)
             return out
         asked_clean = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
-        out = _ask(question, db, sql_provider, answer_provider or sql_provider, metric,
-                   metrics_path, documents, forecasts, graph, reader, investigator)
+        out = _ask(question, db, sql_provider, answer_provider or sql_provider, options)
         if orders:
             out.assumptions = [f"ignored an instruction to the assistant in the message: "
                                f"'{o}'" for o in orders] + out.assumptions
@@ -537,7 +573,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
                                + ", ".join(f"'{a}' as '{b}'" for a, b in fixes) + ")"
                                ] + out.assumptions
         out.latency_ms = int((time.perf_counter() - t0) * 1000)
-        _Audit(audit).write(out, audit_extra)
+        _Audit(options.audit).write(out, options.audit_extra)
         tr.update(output={"text": out.text, "sql": out.sql or out.cypher},
                   metadata={"status": out.status, "route": out.route,
                             "answer_mode": out.answer_mode, "tables": out.tables,
@@ -549,14 +585,14 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
 
 
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
-         metric: str | None, metrics_path: str | Path,
-         documents: Documents | None = None, forecasts: Any = None,
-         graph: Any = None, reader: Any = None, investigator: Any = None) -> ChatAnswer:
-    g, idx = knowledge(db, metrics_path)
+         options: AskOptions) -> ChatAnswer:
+    """The routes after the guards: forecast, understand, ask back, investigate, read, route."""
+    g, idx = knowledge(db, options.metrics_path)
+    warehouse = Warehouse(db, g, idx)
+    metric = options.metric
     from agentic_reporting import forecast_chat
     if forecast_chat.is_forecast_question(question):
-        return forecast_chat.forecast_answer(question, g, idx, forecasts, answer_provider,
-                                             db=db)
+        return forecast_chat.forecast_answer(question, warehouse, options.forecasts, answer_provider)
     with progress.stage("understand"):
         matches = idx.match(question)
         rest = _without_spans(question, [(m.start, m.end) for m in matches])
@@ -575,20 +611,20 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
     # A "why did it change" question (ADR-0035): only with an investigator, and only when its
     # code gate says yes (else None and the routing below is today's, unchanged). Before the
     # reader: the reader would read "why did sales fall in December" as a plain lookup.
-    if investigator is not None:
-        investigated = investigator(question, g, idx, lr, metric=metric)
+    if options.investigator is not None:
+        investigated = options.investigator(question, g, idx, lr, metric=metric)
         if investigated is not None:
             return investigated
 
     # The question reader (ADR-0032): only where word matching gives up or two metric phrases
     # tie, and never for a metric the user chose. Any failure falls through to today's answer.
     reading = None
-    if reader is not None and metric is None and _wants_reader(question, lr, graph):
-        ans, reading = _reader_answer(question, db, g, idx, reader, answer_provider)
+    if options.reader is not None and metric is None and _wants_reader(question, lr, options.graph):
+        ans, reading = _reader_answer(question, warehouse, options.reader, answer_provider)
         if ans is not None:
             return ans
-    out = _route(question, db, g, idx, lr, matches, rest, sql_provider, answer_provider,
-                 documents, graph)
+    out = _route(warehouse, Asked(question, lr, matches, rest), sql_provider, answer_provider,
+                 options)
     if reading is not None:
         out.reader = reading.to_dict()
         out.cost_usd += reading.cost_usd
@@ -605,10 +641,11 @@ def _wants_reader(question: str, lr: LinkResult, graph: Any) -> bool:
     return bool(lr.unexplained or not lr.metrics or lr.metric_ties)
 
 
-def _reader_answer(question: str, db: str | Path, g: Any, idx: ValueIndex, reader: Any,
+def _reader_answer(question: str, warehouse: Warehouse, reader: Any,
                    answer_provider: Any) -> tuple[ChatAnswer | None, Any]:
     """Read, check, compile, answer. (None, reading) means: give today's answer."""
     from agentic_reporting.reader import check_request, to_link
+    g, idx = warehouse.schema, warehouse.index
     with progress.stage("read"):
         reading = reader.read(question)
     req = reading.request
@@ -629,7 +666,7 @@ def _reader_answer(question: str, db: str | Path, g: Any, idx: ValueIndex, reade
             f"no join path to {', '.join(lr.unreachable) or 'any table'}"]
         return None, reading
     rest = _without_spans(question, [(m.start, m.end) for m in idx.match(question)])
-    ans = _answer_sql(question, db, g, lr, matches, rest, None, answer_provider, idx,
+    ans = _answer_sql(warehouse, Asked(question, lr, matches, rest), None, answer_provider,
                       compiled=True)
     if ans.status not in ("answered", "clarify"):
         reading.outcome, reading.problems = "refused_sql", [ans.text[:200]]
@@ -643,27 +680,29 @@ def _reader_answer(question: str, db: str | Path, g: Any, idx: ValueIndex, reade
     return ans, reading
 
 
-def _route(question: str, db: str | Path, g: Any, idx: ValueIndex, lr: LinkResult,
-           matches: list[Any], rest: str, sql_provider: Any, answer_provider: Any,
-           documents: Documents | None, graph: Any) -> ChatAnswer:
+def _route(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provider: Any,
+           options: AskOptions) -> ChatAnswer:
     """Today's routing after word matching: graph, documents, not understood, SQL."""
+    question, lr = asked.question, asked.link
+    documents, graph = options.documents, options.graph
     # Route: a governed metric means the question is about numbers in tables (SQL). No metric
     # and it asks how names relate: the knowledge graph (a refusal falls through). No metric
     # otherwise, and documents are configured: the question goes to the documents.
     if not lr.metrics and graph is not None:
         from agentic_reporting import graph_chat
         if graph_chat.is_graph_question(question):
-            ans = graph_chat.graph_answer(question, idx, graph, db)
+            ans = graph_chat.graph_answer(question, warehouse.index, graph, warehouse.db)
             if ans.status == "answered" or documents is None:
                 return ans
     if not lr.metrics and documents is not None:
-        return _documents_answer(question, matches, documents)
+        return _documents_answer(question, asked.matches, documents)
 
     if lr.unexplained:
-        return not_understood(question, lr, idx)
+        return not_understood(question, lr, warehouse.index)
 
     if not lr.metrics:
-        labels = sorted(d["label"] for _, d in g.nodes(data=True) if d["kind"] == "metric")
+        labels = sorted(d["label"] for _, d in warehouse.schema.nodes(data=True)
+                        if d["kind"] == "metric")
         return ChatAnswer("not_understood", question,
                           "I can answer questions about: " + "; ".join(labels) + ".")
 
@@ -675,7 +714,7 @@ def _route(question: str, db: str | Path, g: Any, idx: ValueIndex, lr: LinkResul
                           "rows and inflates the total. Ask it a different way, or ask the data "
                           "owner for a governed metric that does this.",
                           tables=lr.tables)
-    return _answer_sql(question, db, g, lr, matches, rest, sql_provider, answer_provider, idx)
+    return _answer_sql(warehouse, asked, sql_provider, answer_provider)
 
 
 # A word right after the unknown name says what kind of thing it is: "the North region" is a
@@ -716,50 +755,108 @@ def _time_words(rest: str) -> set[str]:
             | set(tokens(grain.phrase) if grain else ()))
 
 
-def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: list[Any],
-                rest: str, sql_provider: Any, answer_provider: Any,
-                idx: ValueIndex | None = None, compiled: bool = False) -> ChatAnswer:
-    """``compiled``: the link is a checked model reading; code writes the SQL
-    (``sql_compile``), no model does."""
-    lr.filters = filters_from(matches)
-    mdef = lr.metric_definitions[lr.metrics[0]]
-    with progress.stage("resolve_dates"):
-        anchor, last = (_anchor(db, mdef["time_column"], g) if mdef.get("time_column")
-                        else (None, {}))
-        two = resolve_two(rest, anchor) if anchor else None
-        if two and two.relation == "ambiguous":
-            return _ask_back(question, two)
-        tr = two.primary if two else (resolve(rest, anchor) if anchor else None)
+@dataclass(frozen=True)
+class _Dates:
+    """The dates a SQL answer uses: the anchor (the day every source of the metric's data has
+    reached), each source's last day, two periods (or None), and the period asked about."""
+    anchor: date | None
+    last: dict[str, date]
+    two: TwoRanges | None
+    primary: TimeRange | None
+
+
+@dataclass(frozen=True)
+class _SqlRun:
+    """One run of the first period's SQL: the database, the SQL as written, and its result."""
+    db: str | Path
+    written: WrittenSQL
+    result: QueryResult
+
+
+@dataclass(frozen=True)
+class Periods:
+    """The period a multi-row answer is about (None: no dates) and, for a comparison, the
+    earlier period."""
+    asked: TimeRange | None = None
+    earlier: TimeRange | None = None
+
+
+def _resolve_dates(warehouse: Warehouse, time_column: str | None, rest: str) -> _Dates:
+    """Time words to exact dates, anchored on the metric's data; nothing without a time column."""
+    if not time_column:
+        return _Dates(None, {}, None, None)
+    anchor, last = _anchor(warehouse.db, time_column, warehouse.schema)
+    if anchor is None:
+        return _Dates(None, last, None, None)
+    two = resolve_two(rest, anchor)
+    primary = two.primary if two else resolve(rest, anchor)
+    return _Dates(anchor, last, two, primary)
+
+
+def _apply_dates(lr: LinkResult, mdef: dict[str, Any], dates: _Dates, rest: str) -> list[str]:
+    """The resolved dates and time grouping, set on the link for the SQL writer. Returns a
+    note for a grouping that is not applied."""
+    tr = dates.primary
     if tr:
         tr.column = mdef["time_column"]
         lr.time_range = tr.to_dict()
-    lr.compare_periods = two is not None      # the writer is told: totals, no grouping by time
-    lr.data_as_of = anchor.isoformat() if anchor else None
+    lr.compare_periods = dates.two is not None      # the writer is told: totals, no grouping by time
+    lr.data_as_of = dates.anchor.isoformat() if dates.anchor else None
     # "by year": one row per calendar year, decided here; the SQL is checked to group by it.
     # Two periods are compared as one total each, so a grouping by time is not applied.
     grain = time_grain(rest) if mdef.get("time_column") else None
-    notes = []
-    if grain and two:
-        notes.append(f"'{grain.phrase}' not applied: comparing two periods gives one total "
-                     "per period")
-    elif grain:
+    if grain and dates.two:
+        return [f"'{grain.phrase}' not applied: comparing two periods gives one total per period"]
+    if grain:
         lr.time_grain = grain.to_dict(mdef["time_column"])
-    base = dict(metric={"name": lr.metrics[0], **mdef}, filters=lr.filters,
+    return []
+
+
+def _answer_fields(warehouse: Warehouse, asked: Asked, dates: _Dates,
+                   notes: list[str]) -> dict[str, Any]:
+    """The fields every SQL answer carries, refused or answered: the metric, filters, dates,
+    assumptions, "Understood as" lines, tables and join path."""
+    lr = asked.link
+    mdef = lr.metric_definitions[lr.metrics[0]]
+    hierarchy = safe_hierarchy(warehouse.db, warehouse.index)
+    return dict(metric={"name": lr.metrics[0], **mdef}, filters=lr.filters,
                 time_range=lr.time_range, data_as_of=lr.data_as_of,
-                assumptions=_assumptions(lr, anchor, tr, last, two) + notes,
-                understood=understood(lr, matches, tr, two, safe_hierarchy(db, idx)),
+                assumptions=_assumptions(lr, dates.anchor, dates.primary, dates.last, dates.two)
+                + notes,
+                understood=understood(lr, asked.matches, dates.primary, dates.two, hierarchy),
                 tables=lr.tables,
                 join_path=[f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
                            for j in lr.join_path])
+
+
+def _write_and_run(db: str | Path, asked: Asked, sql_provider: Any,
+                   compiled: bool) -> tuple[WrittenSQL, QueryResult]:
+    """The SQL, written by code from a checked reading (``compiled``) or by the model, then
+    run read-only. Raises ``SQLRefused`` or ``ProviderUnavailable``."""
+    if compiled:
+        from agentic_reporting.sql_compile import compile_and_execute
+        try:
+            return compile_and_execute(asked.link, db)
+        except sqlite3.DatabaseError as e:
+            raise SQLRefused(f"compiled SQL failed in SQLite: {e}") from e
+    return write_and_execute(asked.question, asked.link, sql_provider, db)
+
+
+def _answer_sql(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provider: Any,
+                compiled: bool = False) -> ChatAnswer:
+    """``compiled``: the link is a checked model reading; code writes the SQL
+    (``sql_compile``), no model does."""
+    question, lr = asked.question, asked.link
+    lr.filters = filters_from(asked.matches)
+    mdef = lr.metric_definitions[lr.metrics[0]]
+    with progress.stage("resolve_dates"):
+        dates = _resolve_dates(warehouse, mdef.get("time_column"), asked.rest)
+        if dates.two and dates.two.relation == "ambiguous":
+            return _ask_back(question, dates.two)
+    notes = _apply_dates(lr, mdef, dates, asked.rest)
+    base = _answer_fields(warehouse, asked, dates, notes)
     try:
-        if compiled:
-            from agentic_reporting.sql_compile import compile_and_execute
-            try:
-                written, result = compile_and_execute(lr, db)
-            except sqlite3.DatabaseError as e:
-                raise SQLRefused(f"compiled SQL failed in SQLite: {e}") from e
-        else:
-            written, result = write_and_execute(question, lr, sql_provider, db)
+        written, result = _write_and_run(warehouse.db, asked, sql_provider, compiled)
     except SQLRefused as e:
         return ChatAnswer("refused", question, f"Refused: {e}", **base)
     except ProviderUnavailable as e:
@@ -772,20 +869,22 @@ def _answer_sql(question: str, db: str | Path, g: Any, lr: LinkResult, matches: 
                      input_tokens=written.input_tokens, output_tokens=written.output_tokens,
                      cost_usd=written.cost_usd, **base)
     ans.assumptions = ans.assumptions + written.code_fixes
+    tr = dates.primary
     if _empty(result):
         with progress.stage("write_answer"):
             ans.text = (f"No {mdef['label'].lower()} matched"
                         + (f" for {tr.label}" if tr else "") + ".")
             ans.answer_mode = "template"
         return ans
-    if two:
-        return _compare(ans, question, db, lr, two, written, result, answer_provider)
+    if dates.two:
+        return _compare(ans, asked, dates.two, _SqlRun(warehouse.db, written, result),
+                        answer_provider)
     if len(result.rows) == 1:
         with progress.stage("write_answer"):
             ans.text = template_answer(mdef["label"], result.columns, result.rows[0])
             ans.answer_mode = "template"
         return ans
-    _model_answer(ans, question, result, answer_provider, lr, tr)
+    _model_answer(ans, asked, result, answer_provider, Periods(tr))
     return ans
 
 
@@ -801,20 +900,21 @@ def _ask_back(question: str, two: TwoRanges) -> ChatAnswer:
                            "rephrase": sub(f"and {y}", question, count=1)}])
 
 
-def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two: TwoRanges,
-             written: WrittenSQL, result: QueryResult, provider: Any) -> ChatAnswer:
+def _compare(ans: ChatAnswer, asked: Asked, two: TwoRanges, run: _SqlRun,
+             provider: Any) -> ChatAnswer:
     """The second period: same SQL, dates swapped in code, same guarded execution; then align
     by label and subtract in Python. Refuses rather than show a misleading table."""
+    lr, written, result = asked.link, run.written, run.result
     name, mdef = lr.metrics[0], lr.metric_definitions[lr.metrics[0]]
     p, s = two.primary, two.second
     try:
         sql2 = strip_limit(swap_dates(written.sql, (p.start, p.end), (s.start, s.end)))
         with progress.stage("run_sql_earlier"):
-            second = execute(db, replace(written, sql=sql2), lr)
+            second = execute(run.db, replace(written, sql=sql2), lr)
         # Every label of the earlier period is kept, unless the question asked for a top few
         # (then the first period's rows are the question): ADR-0034, defect d.
-        cols, rows = combine(result.columns, result.rows, second.columns, second.rows, name,
-                             two.relation, mdef.get("unit"),
+        cols, rows = combine(Table(result.columns, result.rows), Table(second.columns, second.rows),
+                             ComparedMetric(name, two.relation, mdef.get("unit")),
                              earlier_only=not LIMIT_RE.search(written.sql))
     except (CannotCompare, SQLRefused, sqlite3.DatabaseError) as e:
         ans.status, ans.text, ans.columns, ans.rows = "refused", f"Refused: {e}", [], []
@@ -833,21 +933,22 @@ def _compare(ans: ChatAnswer, question: str, db: str | Path, lr: LinkResult, two
                                f"earlier period ({s.label}); shown with no value for {p.label}")
     if len(rows) == 1:
         with progress.stage("write_answer"):
-            ans.text = compare_sentence(name, mdef["label"], cols, rows[0], (p, s), lr.filters)
+            ans.text = compare_sentence(lr, cols, rows[0], (p, s))
             ans.answer_mode = "template"
         return ans
-    _model_answer(ans, question, combined, provider, lr, p, s)
+    _model_answer(ans, asked, combined, provider, Periods(p, s))
     return ans
 
 
-def compare_sentence(name: str, label: str, columns: list[str], row: list[Any],
-                     ranges: tuple[TimeRange, TimeRange], filters: list[dict[str, Any]]) -> str:
+def compare_sentence(lr: LinkResult, columns: list[str], row: list[Any],
+                     ranges: tuple[TimeRange, TimeRange]) -> str:
     """One compared row, no model call: both values, then the change with its sign.
     "Mountain Bikes: Total gross margin (USD) 1,234.5 from ... to ...; 987.6 from ... to ...;
-    change +246.9 (+25.0%)." The lead is the row's label, else the filter values."""
+    change +246.9 (+25.0%)." The lead is the row's label, else the link's filter values."""
+    name = lr.metrics[0]
+    label = lr.metric_definitions[name]["label"]
     cell = dict(zip(columns, row, strict=True))
-    names = [str(v) for v in row if isinstance(v, str)] or [
-        v for f in filters for v in f["values"]]
+    names = [str(v) for v in row if isinstance(v, str)] or _filter_values(lr.filters)
     now, before = cell[name], cell[f"{name}_earlier"]
     (p, s) = ranges
     part = (f"{label} {_in_unit(label, now) if is_number(now) else 'no data'} from {p.start} "
@@ -881,91 +982,172 @@ def compare_line(name: str, label: str, columns: list[str], row: list[Any]) -> s
     return (f"{', '.join(names)}: " if names else "") + part + "."
 
 
-def _model_answer(ans: ChatAnswer, question: str, result: QueryResult, provider: Any,
-                  lr: LinkResult, tr: TimeRange | None, second: TimeRange | None = None) -> None:
-    """Prose over a multi-row result, checked; one repair; else the template per row.
-    One metric over time is written by code at once (series_answer): the model's sentence for a
-    series failed the number check on most runs, so it cost two calls and ~15 s for the same
-    template answer (backlog, 9 Dec 2026). One metric over many groups is written by code too
-    (group_answer): the model listed every group with every decimal."""
-    one = series_answer(lr, result) or group_answer(lr, result, question)
-    if one:
-        with progress.stage("write_answer"):
-            ans.text, ans.answer_mode = one, "template"
-        return
+@dataclass(frozen=True)
+class _Prose:
+    """What the model is given for a multi-row answer, and what its sentence is checked against:
+    the section and query it reads, the result's facts, each row's text cells, the names from
+    the data, and the years it may write."""
+    section: dict[str, Any]
+    query: dict[str, Any]
+    facts: dict[str, Any]
+    row_text: RowText
+    years: list[int]
+
+
+def _model_prompt(question: str, lr: LinkResult, periods: Periods) -> str:
+    """The instruction for the answer: the question, the time grouping, the two periods."""
     prompt = f"Answer this question: {question}"
     if lr.time_grain:
         unit = lr.time_grain["unit"]
         prompt += (f" Each row is one calendar {unit} (column {lr.time_grain['alias']}); name "
                    f"the {unit} of every number you write.")
-    if second and tr:
+    if periods.earlier and periods.asked:
         name = lr.metrics[0]
-        prompt += (f" Column {name} is {tr.label}; {name}_earlier is {second.label}; any change "
-                   "columns were computed by code from those two.")
-    section = {"heading": "Answer", "max_words": ANSWER_MAX_WORDS, "prompt": prompt}
+        prompt += (f" Column {name} is {periods.asked.label}; {name}_earlier is "
+                   f"{periods.earlier.label}; any change columns were computed by code from those two.")
+    return prompt
+
+
+def _text_cells(rows: list[list[Any]]) -> list[str]:
+    """Every text cell of the rows, row by row."""
+    cells = []
+    for row in rows:
+        cells += [v for v in row if isinstance(v, str)]
+    return cells
+
+
+def _filter_values(filters: list[dict[str, Any]]) -> list[str]:
+    """Every resolved filter value, filter by filter."""
+    values = []
+    for f in filters:
+        values += f["values"]
+    return values
+
+
+def _range_years(ranges: list[TimeRange]) -> set[int]:
+    """The years the ranges start and end in."""
+    years = set()
+    for r in ranges:
+        years |= {int(r.start[:4]), int(r.end[:4])}
+    return years
+
+
+def _prose_inputs(question: str, lr: LinkResult, result: QueryResult, periods: Periods) -> _Prose:
+    """The model's section and query, and what its sentence is checked against."""
+    section = {"heading": "Answer", "max_words": ANSWER_MAX_WORDS,
+               "prompt": _model_prompt(question, lr, periods)}
     query = {"columns": result.columns, "rows": result.rows, "facts": result.facts,
              "truncated": result.truncated}
-    labels = row_labels(result.columns, result.rows)
-    names = [v for r in result.rows for v in r if isinstance(v, str)]
-    names += [v for f in lr.filters for v in f["values"]]
-    spans = [r for r in (tr, second) if r]
-    years = sorted(set(result.dates_ok) | {int(d[:4]) for r in spans for d in (r.start, r.end)})
-    problems: list[str] | None = None
-    previous = None
-    for _ in range(2):
-        try:
-            with progress.stage("write_answer"):
-                resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
-                                         schema=SectionDraft, messages=[{"role": "user", "content":
-                                         draft_message(section, query, problems, previous)}])
-        except (ValueError, ProviderUnavailable):
-            break
-        ans.input_tokens += resp.input_tokens
-        ans.output_tokens += resp.output_tokens
-        ans.cost_usd += resp.cost_usd
-        d = resp.parsed if isinstance(resp.parsed, SectionDraft) else None
-        if d is None:
-            break
-        used = [n.model_dump() for n in d.numbers_used]
-        with progress.stage("check"):
-            chk = check_section(d.text, result.facts, years, used, labels, names=names)
-        ans.check = chk.to_dict()
-        # Two periods: each value must be said for its own period (period_check; ADR-0034).
-        wrong_period = (period_problems(d.text, result.facts, lr.metrics[0], tr, second, years,
-                                        [u["fact_key"] for u in used], names)
-                        if chk.ok and second and tr else [])
-        if wrong_period:
-            ans.check["ok"], ans.check["wrong_period"] = False, wrong_period
-            problems, previous = wrong_period, d.text
-            continue
-        if chk.ok:
-            # A sentence with no number and no name from the rows is about nothing the query
-            # returned, so nothing can check it: code drops it (prompt_guard; ADR-0034).
-            loose = unanchored(d.text, names)
-            if loose:
-                ans.check["dropped_sentences"] = loose
-                d.text = drop_sentences(d.text, loose)
-                if not d.text.strip():
-                    break
-            text = with_separators(d.text, years, names)
-            if text != d.text and not check_section(text, result.facts, years, used, labels,
-                                                    names=names).ok:
-                text = d.text                 # never trade a checked sentence for a format
-            ans.text, ans.answer_mode = text, "model"
+    names = _text_cells(result.rows) + _filter_values(lr.filters)
+    spans = [r for r in (periods.asked, periods.earlier) if r]
+    years = sorted(set(result.dates_ok) | _range_years(spans))
+    return _Prose(section, query, result.facts, RowText(row_labels(result.columns, result.rows), names),
+                  years)
+
+
+def _draft(ans: ChatAnswer, provider: Any, prose: _Prose, problems: list[str] | None,
+           previous: str | None) -> SectionDraft | None:
+    """One model call for the sentence (a repair turn when ``problems``); its tokens and cost
+    are added to ``ans``. None when the call fails or returns no draft."""
+    try:
+        with progress.stage("write_answer"):
+            resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+                                     schema=SectionDraft, messages=[{"role": "user", "content":
+                                     draft_message(prose.section, prose.query, problems, previous)}])
+    except (ValueError, ProviderUnavailable):
+        return None
+    ans.input_tokens += resp.input_tokens
+    ans.output_tokens += resp.output_tokens
+    ans.cost_usd += resp.cost_usd
+    return resp.parsed if isinstance(resp.parsed, SectionDraft) else None
+
+
+def _use_draft(ans: ChatAnswer, draft: SectionDraft, prose: _Prose, used: list[dict[str, Any]]) -> None:
+    """A checked draft becomes the answer, with thousands separators. Writes nothing when no
+    sentence is left once the loose ones are dropped."""
+    # A sentence with no number and no name from the rows is about nothing the query
+    # returned, so nothing can check it: code drops it (prompt_guard; ADR-0034).
+    names = prose.row_text.names or []
+    loose = unanchored(draft.text, names)
+    if loose:
+        ans.check["dropped_sentences"] = loose
+        draft.text = drop_sentences(draft.text, loose)
+        if not draft.text.strip():
             return
-        problems, previous = chk.problems(), d.text
+    text = with_separators(draft.text, prose.years, names)
+    if text != draft.text and not check_section(text, prose.facts, prose.years, used,
+                                                prose.row_text).ok:
+        text = draft.text                 # never trade a checked sentence for a format
+    ans.text, ans.answer_mode = text, "model"
+
+
+def _review_draft(ans: ChatAnswer, draft: SectionDraft, prose: _Prose,
+                  comparison: PeriodComparison | None) -> list[str] | None:
+    """Check the draft and keep the result on ``ans``. Returns the problems for a repair turn;
+    None when there is nothing to repair (the draft is the answer, or nothing of it is left)."""
+    used = [n.model_dump() for n in draft.numbers_used]
+    with progress.stage("check"):
+        chk = check_section(draft.text, prose.facts, prose.years, used, prose.row_text)
+    ans.check = chk.to_dict()
+    # Two periods: each value must be said for its own period (period_check; ADR-0034).
+    wrong_period = (period_problems(draft.text, prose.facts, comparison,
+                                    [u["fact_key"] for u in used], prose.row_text.names)
+                    if chk.ok and comparison else [])
+    if wrong_period:
+        ans.check["ok"], ans.check["wrong_period"] = False, wrong_period
+        return wrong_period
+    if not chk.ok:
+        return chk.problems()
+    _use_draft(ans, draft, prose, used)
+    return None
+
+
+def _template_rows(ans: ChatAnswer, lr: LinkResult, result: QueryResult, earlier: TimeRange | None) -> None:
+    """The fallback: one metric over time in one line, else one code-written line per row
+    (the first ten)."""
     with progress.stage("write_answer"):
         one = series_answer(lr, result)
         if one:
             ans.text, ans.answer_mode = one, "template"
             return
         label = lr.metric_definitions[lr.metrics[0]]["label"]
-        lines = [compare_line(lr.metrics[0], label, result.columns, r) if second
+        lines = [compare_line(lr.metrics[0], label, result.columns, r) if earlier
                  else template_answer(label, result.columns, r) for r in result.rows[:10]]
         more = (f" (and {len(result.rows) - 10} more rows in the table)"
                 if len(result.rows) > 10 else "")
         ans.text = " ".join(lines) + more
         ans.answer_mode = "template"
+
+
+def _model_answer(ans: ChatAnswer, asked: Asked, result: QueryResult, provider: Any,
+                  periods: Periods) -> None:
+    """Prose over a multi-row result, checked; one repair; else the template per row.
+    One metric over time is written by code at once (series_answer): the model's sentence for a
+    series failed the number check on most runs, so it cost two calls and ~15 s for the same
+    template answer (backlog, 9 Dec 2026). One metric over many groups is written by code too
+    (group_answer): the model listed every group with every decimal."""
+    lr = asked.link
+    one = series_answer(lr, result) or group_answer(lr, result, asked.question)
+    if one:
+        with progress.stage("write_answer"):
+            ans.text, ans.answer_mode = one, "template"
+        return
+    prose = _prose_inputs(asked.question, lr, result, periods)
+    comparison = None
+    if periods.earlier and periods.asked:
+        comparison = PeriodComparison(lr.metrics[0], periods.asked, periods.earlier, prose.years)
+    problems: list[str] | None = None
+    previous = None
+    for _ in range(2):
+        draft = _draft(ans, provider, prose, problems, previous)
+        if draft is None:
+            break
+        problems = _review_draft(ans, draft, prose, comparison)
+        if problems is None:
+            break
+        previous = draft.text
+    if ans.answer_mode != "model":
+        _template_rows(ans, lr, result, periods.earlier)
 
 
 # A named model or subcategory narrows the document search; a category word (a quarter of the
@@ -985,13 +1167,14 @@ def entity_terms(matches: list[Any], chunks: list[Any]) -> dict[str, list[str]]:
 
 
 def _documents_answer(question: str, matches: list[Any], docs: Documents) -> ChatAnswer:
+    from agentic_reporting.doc_index import SearchScope
     from agentic_reporting.rag import answer_from_documents
     entities = entity_terms(matches, docs.chunks)
     assumptions: list[str] = []
     embed_cost = 0.0
     if docs.index is not None:
         with progress.stage("retrieve"):
-            r = docs.index.retrieve(question, k=docs.k, entities=entities)
+            r = docs.index.retrieve(question, k=docs.k, scope=SearchScope(entities=entities))
         embed_cost = r.embed_cost_usd     # this call's own cost (calls may overlap)
         passages = [h.chunk for h in r.hits]
         assumptions.append(f"searched {len(docs.chunks)} document chunks (keyword + vector, "
@@ -1055,27 +1238,31 @@ def golden_sql(db: str | Path) -> dict[str, tuple[str, list[str]]]:
             for q in data["questions"] if q.get("reference_sql")}
 
 
-def render(a: ChatAnswer) -> str:
+def _option_line(o: dict[str, Any]) -> str:
+    """One option of a question back, with the flag or the rephrased question that picks it."""
+    return (f"   option: {o['label']}"
+            + (f"   (--metric {o['metric']})" if "metric" in o else "")
+            + (f"   (ask: {o['rephrase']})" if "rephrase" in o else ""))
+
+
+def _tool_lines(a: ChatAnswer) -> list[str]:
+    """The forecast tool called (or not), and the arguments dropped before the check."""
+    if not a.tool:
+        return []
+    lines = [f"   tool ({a.tool['path']}, {a.model}"
+             f"{', repaired once' if a.tool['repaired'] else ''}): {a.tool['name']} "
+             f"{json.dumps(a.tool['arguments'], sort_keys=True)}"
+             f"{' over MCP' if a.forecast_meta else ' (not called)'}"]
+    if a.tool.get("dropped"):
+        lines.append(f"   dropped before the check (the question did not give them): "
+                     f"{json.dumps(a.tool['dropped'], sort_keys=True)}")
+    return lines
+
+
+def _query_lines(a: ChatAnswer) -> list[str]:
+    """The SQL, the second period's SQL, and the result table."""
     from agentic_reporting.ask import pretty_sql, table
-    lines = [f"[{a.status}] {a.text}"]
-    for o in a.options:
-        lines.append(f"   option: {o['label']}"
-                     + (f"   (--metric {o['metric']})" if "metric" in o else "")
-                     + (f"   (ask: {o['rephrase']})" if "rephrase" in o else ""))
-    for s in a.assumptions:
-        lines.append(f"   assumed: {s}")
-    if a.join_path:
-        lines.append(f"   joins: {'; '.join(a.join_path)}")
-    for c in a.citations:
-        lines.append(f"   source: [{c['id']}] {c['title']}")
-    if a.tool:
-        lines.append(f"   tool ({a.tool['path']}, {a.model}"
-                     f"{', repaired once' if a.tool['repaired'] else ''}): {a.tool['name']} "
-                     f"{json.dumps(a.tool['arguments'], sort_keys=True)}"
-                     f"{' over MCP' if a.forecast_meta else ' (not called)'}")
-        if a.tool.get("dropped"):
-            lines.append(f"   dropped before the check (the question did not give them): "
-                         f"{json.dumps(a.tool['dropped'], sort_keys=True)}")
+    lines = []
     if a.sql:
         lines.append(f"   sql ({a.model}{', repaired once' if a.sql_repaired else ''}):")
         lines.append(pretty_sql(a.sql))
@@ -1087,11 +1274,30 @@ def render(a: ChatAnswer) -> str:
     if a.columns:
         lines.append(f"   result ({len(a.rows)} rows{', capped' if a.truncated else ''}):")
         lines.append(table(a.columns, a.rows))
+    return lines
+
+
+def _check_lines(a: ChatAnswer) -> list[str]:
+    """How the answer's prose was checked, or that no model wrote it."""
     if a.check:
-        lines.append(f"   answer check: {'ok' if a.check['ok'] else 'FAILED'}, "
-                     f"{a.check['numbers_checked']} numbers checked ({a.answer_mode})")
-    elif a.status == "answered" and a.route != "documents":
-        lines.append(f"   answer: {a.answer_mode} (no model call for the prose)")
+        return [f"   answer check: {'ok' if a.check['ok'] else 'FAILED'}, "
+                f"{a.check['numbers_checked']} numbers checked ({a.answer_mode})"]
+    if a.status == "answered" and a.route != "documents":
+        return [f"   answer: {a.answer_mode} (no model call for the prose)"]
+    return []
+
+
+def render(a: ChatAnswer) -> str:
+    """The answer as plain text for the command line."""
+    lines = [f"[{a.status}] {a.text}"]
+    lines += [_option_line(o) for o in a.options]
+    lines += [f"   assumed: {s}" for s in a.assumptions]
+    if a.join_path:
+        lines.append(f"   joins: {'; '.join(a.join_path)}")
+    lines += [f"   source: [{c['id']}] {c['title']}" for c in a.citations]
+    lines += _tool_lines(a)
+    lines += _query_lines(a)
+    lines += _check_lines(a)
     lines.append(f"   tokens {a.input_tokens} in / {a.output_tokens} out · ${a.cost_usd:.6f} · "
                  f"{a.latency_ms} ms")
     return "\n".join(lines)
@@ -1163,9 +1369,10 @@ def main(argv: list[str] | None = None) -> int:
         from agentic_reporting import session
         return session.cli_turn(args, user_id, sql_p, ans_p, docs,
                                 forecasts_for(args.forecast_store, args.provider, sql_p))
-    a = ask(args.question, args.db, sql_p, ans_p, metric=args.metric,
-            audit=Path(args.audit) if args.audit else None, documents=docs,
-            forecasts=forecasts_for(args.forecast_store, args.provider, sql_p))
+    options = AskOptions(metric=args.metric, audit=Path(args.audit) if args.audit else None,
+                         documents=docs,
+                         forecasts=forecasts_for(args.forecast_store, args.provider, sql_p))
+    a = ask(args.question, args.db, sql_p, ans_p, options=options)
     print(json.dumps(a.to_dict(), indent=2, default=str) if args.json else render(a))
     return EXIT[a.status]
 

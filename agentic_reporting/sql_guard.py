@@ -31,6 +31,7 @@ quoted text masked. What cannot be read is a problem, never a pass. The caller
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 _STRING_RE = re.compile(r"'(?:[^']|'')*'")
@@ -103,93 +104,164 @@ def _after_subselect(masked: str, pos: int) -> int:
     return pos
 
 
-def join_problems(sql: str, link_result: Any) -> list[str]:
-    """What is wrong with the joins in ``sql``, in words a repair turn can act on."""
-    masked = _mask(sql)
-    known = _known_pairs(link_result)
-    linked = {t.lower() for t in link_result.tables}
-    names = {frozenset(c for _, c in pair) for pair in known}
-    src = _sources(masked)
-    path = "; ".join(f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
-                     for j in link_result.join_path) or "none: this question needs one table"
-    problems: list[str] = []
+@dataclass
+class _Joins:
+    """What the join guard reads once per SQL: the SQL and its masked copy, the link's join
+    pairs, the linked tables, the column-name pairs, and alias -> table."""
+    sql: str
+    masked: str
+    known: set[frozenset[tuple[str, str]]]
+    linked: set[str]
+    names: set[frozenset[str]]
+    sources: dict[str, str]
 
-    def side(alias: str, column: str) -> tuple[str, str]:
-        return src.get(_bare(alias).lower(), _bare(alias).lower()), _bare(column).lower()
+    def side(self, alias: str, column: str) -> tuple[str, str]:
+        """(table, column) of ``alias.column``, lower case; an unknown alias stays itself."""
+        return self.sources.get(_bare(alias).lower(), _bare(alias).lower()), _bare(column).lower()
 
-    def is_known(a: tuple[str, str], b: tuple[str, str]) -> bool:
-        if frozenset({a, b}) in known:
+    def is_known(self, a: tuple[str, str], b: tuple[str, str]) -> bool:
+        """True if the two sides are a join on the link's join path."""
+        if frozenset({a, b}) in self.known:
             return True
         # a WITH name or a sub-select's alias: its columns keep the names of a known pair
-        if a[0] not in linked or b[0] not in linked:
-            return frozenset({a[1], b[1]}) in names
+        if a[0] not in self.linked or b[0] not in self.linked:
+            return frozenset({a[1], b[1]}) in self.names
         return False
 
-    if _COMMA_FROM_RE.search(masked):
-        problems.append("tables are joined with a comma; write JOIN ... ON along the join path")
-    seen: set[int] = set()
-    for j in _JOIN_RE.finditer(masked):
-        before = len(problems)
-        kind = " ".join(j.group(1).upper().split())
-        start = _after_subselect(masked, j.end())
-        nxt = _END_RE.search(masked, start)
-        end = nxt.start() if nxt else len(masked)
-        cond = masked[start:end]
-        shown = " ".join(sql[j.end():end].split())[:120]
-        if start == j.end():                              # JOIN <table> [AS] <alias>
-            head = _SOURCE_RE.match(masked, j.end() - 4)
-            alias = _bare((head.group(3) if head else "") or "").lower()
-            name = _bare(head.group(2)).lower() if head else ""
-            joined = src.get(alias if alias and alias not in _KEYWORDS else name, name)
-        else:                                             # JOIN (SELECT ...) [AS] <alias>
-            m = re.match(rf"\s*(?:AS\s+)?({_NAME})", cond, re.IGNORECASE)
-            joined = _bare(m.group(1)).lower() if m else ""
-        if "NATURAL" in kind or "CROSS" in kind:
-            problems.append(f"{kind} JOIN is not allowed; join with ON along the join path")
-            continue
-        using = _USING_RE.search(cond)
-        if using:
-            for c in (_bare(c).lower() for c in using.group(1).split(",")):
-                if not any(joined in {t for t, _ in pair} and {col for _, col in pair} == {c}
-                           for pair in known):
-                    problems.append(f"JOIN {shown}: USING ({c}) is not a join on the join path")
-            continue
-        if not re.search(r"\bON\b", cond, re.IGNORECASE):
-            problems.append(f"JOIN {shown}: no ON condition")
-            continue
-        ties = False
-        for m in _PAIR_RE.finditer(cond):
-            seen.add(start + m.start())
-            a, b = side(m.group(1), m.group(2)), side(m.group(4), m.group(5))
-            if a[0] == b[0]:
-                continue                     # two columns of one table: a filter, not a join
-            text = " ".join(sql[start + m.start():start + m.end()].split())
-            if m.group(3) not in ("=", "=="):
-                problems.append(f"join condition {text} is not an equality")
-            elif not is_known(a, b):
-                problems.append(f"join {text} is not on the join path")
-            elif joined in (a[0], b[0]):
-                ties = True
-        # A WITH name or a sub-select is not on the join path: joining one ("JOIN latest ON
-        # substr(orders.order_date, 1, 7) = latest.m") is a filter, read where it was written.
-        derived = joined not in linked or any(
-            src.get(_bare(q).lower(), _bare(q).lower()) not in linked
-            for q in re.findall(rf"({_NAME})\s*\.\s*{_NAME}", cond))
-        if not ties and not derived and len(problems) == before:
-            problems.append(f"JOIN {shown}: its ON does not tie the joined table to another "
-                            "table by a join on the join path")
-    # the same rule for column = column between two tables outside any ON (WHERE, HAVING)
-    for m in _PAIR_RE.finditer(masked):
+
+@dataclass
+class _JoinClause:
+    """One JOIN: where its condition starts, the condition (masked), the text shown in a
+    problem, and the table (or alias) it brings in."""
+    start: int
+    cond: str
+    shown: str
+    joined: str
+
+
+def _read_joins(sql: str, link_result: Any) -> _Joins:
+    """The SQL with its quoted text masked, and the link's join pairs and tables."""
+    masked = _mask(sql)
+    known = _known_pairs(link_result)
+    return _Joins(sql=sql, masked=masked, known=known,
+                  linked={t.lower() for t in link_result.tables},
+                  names={frozenset(c for _, c in pair) for pair in known},
+                  sources=_sources(masked))
+
+
+def _joined_table(joins: _Joins, join_end: int, start: int, cond: str) -> str:
+    """The table (or alias) a JOIN ending at ``join_end`` brings in."""
+    if start == join_end:                                 # JOIN <table> [AS] <alias>
+        head = _SOURCE_RE.match(joins.masked, join_end - 4)
+        alias = _bare((head.group(3) if head else "") or "").lower()
+        name = _bare(head.group(2)).lower() if head else ""
+        return joins.sources.get(alias if alias and alias not in _KEYWORDS else name, name)
+    m = re.match(rf"\s*(?:AS\s+)?({_NAME})", cond, re.IGNORECASE)   # JOIN (SELECT ...) [AS] <alias>
+    return _bare(m.group(1)).lower() if m else ""
+
+
+def _join_clause(joins: _Joins, join: re.Match[str]) -> _JoinClause:
+    """The condition of one JOIN: from after the table (or sub-select) to the next clause."""
+    start = _after_subselect(joins.masked, join.end())
+    nxt = _END_RE.search(joins.masked, start)
+    end = nxt.start() if nxt else len(joins.masked)
+    cond = joins.masked[start:end]
+    shown = " ".join(joins.sql[join.end():end].split())[:120]
+    return _JoinClause(start, cond, shown, _joined_table(joins, join.end(), start, cond))
+
+
+def _is_using_pair(pair: frozenset[tuple[str, str]], joined: str, column: str) -> bool:
+    """True if ``pair`` joins ``joined`` on a column called ``column`` on both sides."""
+    return joined in {table for table, _ in pair} and {col for _, col in pair} == {column}
+
+
+def _using_problems(joins: _Joins, using: re.Match[str], clause: _JoinClause) -> list[str]:
+    """Each ``USING (column)`` must be a join on the join path."""
+    problems = []
+    for column in (_bare(c).lower() for c in using.group(1).split(",")):
+        if not any(_is_using_pair(pair, clause.joined, column) for pair in joins.known):
+            problems.append(f"JOIN {clause.shown}: USING ({column}) is not a join on the join path")
+    return problems
+
+
+def _is_derived(joins: _Joins, clause: _JoinClause) -> bool:
+    """True if the JOIN brings in, or its ON reads, a name that is not a linked table."""
+    if clause.joined not in joins.linked:
+        return True
+    for name in re.findall(rf"({_NAME})\s*\.\s*{_NAME}", clause.cond):
+        if joins.sources.get(_bare(name).lower(), _bare(name).lower()) not in joins.linked:
+            return True
+    return False
+
+
+def _on_problems(joins: _Joins, clause: _JoinClause, seen: set[int]) -> list[str]:
+    """Each ``a.x = b.y`` in the ON is a known join, and one of them ties the joined table.
+    Adds the position of every pair read here to ``seen``."""
+    problems = []
+    ties = False
+    for m in _PAIR_RE.finditer(clause.cond):
+        seen.add(clause.start + m.start())
+        a, b = joins.side(m.group(1), m.group(2)), joins.side(m.group(4), m.group(5))
+        if a[0] == b[0]:
+            continue                     # two columns of one table: a filter, not a join
+        text = " ".join(joins.sql[clause.start + m.start():clause.start + m.end()].split())
+        if m.group(3) not in ("=", "=="):
+            problems.append(f"join condition {text} is not an equality")
+        elif not joins.is_known(a, b):
+            problems.append(f"join {text} is not on the join path")
+        elif clause.joined in (a[0], b[0]):
+            ties = True
+    # A WITH name or a sub-select is not on the join path: joining one ("JOIN latest ON
+    # substr(orders.order_date, 1, 7) = latest.m") is a filter, read where it was written.
+    if not ties and not problems and not _is_derived(joins, clause):
+        problems.append(f"JOIN {clause.shown}: its ON does not tie the joined table to another "
+                        "table by a join on the join path")
+    return problems
+
+
+def _one_join_problems(joins: _Joins, join: re.Match[str], seen: set[int]) -> list[str]:
+    """What is wrong with one JOIN: its kind, its USING, or its ON."""
+    kind = " ".join(join.group(1).upper().split())
+    clause = _join_clause(joins, join)
+    if "NATURAL" in kind or "CROSS" in kind:
+        return [f"{kind} JOIN is not allowed; join with ON along the join path"]
+    using = _USING_RE.search(clause.cond)
+    if using:
+        return _using_problems(joins, using, clause)
+    if not re.search(r"\bON\b", clause.cond, re.IGNORECASE):
+        return [f"JOIN {clause.shown}: no ON condition"]
+    return _on_problems(joins, clause, seen)
+
+
+def _pair_problems_outside_on(joins: _Joins, seen: set[int]) -> list[str]:
+    """The same rule for column = column between two tables outside any ON (WHERE, HAVING)."""
+    problems = []
+    for m in _PAIR_RE.finditer(joins.masked):
         if m.start() in seen:
             continue
-        a, b = side(m.group(1), m.group(2)), side(m.group(4), m.group(5))
+        a, b = joins.side(m.group(1), m.group(2)), joins.side(m.group(4), m.group(5))
         if a[0] == b[0]:
             continue
-        text = " ".join(sql[m.start():m.end()].split())
-        if m.group(3) in ("=", "==") and not is_known(a, b):
+        text = " ".join(joins.sql[m.start():m.end()].split())
+        if m.group(3) in ("=", "==") and not joins.is_known(a, b):
             problems.append(f"join {text} is not on the join path")
+    return problems
+
+
+def join_problems(sql: str, link_result: Any) -> list[str]:
+    """What is wrong with the joins in ``sql``, in words a repair turn can act on."""
+    joins = _read_joins(sql, link_result)
+    problems: list[str] = []
+    if _COMMA_FROM_RE.search(joins.masked):
+        problems.append("tables are joined with a comma; write JOIN ... ON along the join path")
+    seen: set[int] = set()
+    for join in _JOIN_RE.finditer(joins.masked):
+        problems += _one_join_problems(joins, join, seen)
+    problems += _pair_problems_outside_on(joins, seen)
     problems = list(dict.fromkeys(problems))
     if problems:
+        path = "; ".join(f"{j.left_table}.{j.left_column} = {j.right_table}.{j.right_column}"
+                         for j in link_result.join_path) or "none: this question needs one table"
         problems[-1] += f" (the join path is: {path})"
     return problems
 

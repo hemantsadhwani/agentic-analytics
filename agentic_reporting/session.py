@@ -354,11 +354,12 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
             ans = fu.clarify
             audit.write(ans, _audit_extra(user, thread, n, message))
         else:
+            options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
+                                      forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
+                                      investigator=deps.investigator,
+                                      audit_extra=_audit_extra(user, thread, n, message))
             ans = chat.ask(fu.standalone, deps.db, deps.sql_provider, deps.answer_provider,
-                           metric=fu.metric, audit=deps.audit, documents=deps.documents,
-                           forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
-                           investigator=deps.investigator,
-                           audit_extra=_audit_extra(user, thread, n, message))
+                           options=options)
         standalone = fu.standalone if fu.clarify is None else message
         lead = [f'Read as: "{standalone}"'] if standalone != message else []
         ans.assumptions = lead + notes + ans.assumptions

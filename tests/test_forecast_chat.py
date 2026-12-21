@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("mcp")
 
-from agentic_reporting.chat import ask, main, render  # noqa: E402
+from agentic_reporting.chat import AskOptions, ask, main, render  # noqa: E402
 from agentic_reporting.forecast_chat import (  # noqa: E402
     Forecasts,
     check_pick,
@@ -94,7 +94,8 @@ class NoSQL:
 def chat(q: str, db: Path, fstore: str | None, picker: Any = None, answer: Any = None,
          audit: Path | None = None):
     fc = Forecasts(fstore, picker or fake.FakeToolPicker()) if fstore else None
-    return ask(q, db, NoSQL(), answer or fake.FactsFakeProvider(), forecasts=fc, audit=audit)
+    return ask(q, db, NoSQL(), answer or fake.FactsFakeProvider(),
+               options=AskOptions(forecasts=fc, audit=audit))
 
 
 # --- step 1: routing ------------------------------------------------------------------------

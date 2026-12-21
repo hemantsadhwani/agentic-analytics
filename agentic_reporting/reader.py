@@ -115,20 +115,20 @@ def _without(question: str, matches: list[ValueMatch]) -> str:
                     if not any(m.start <= i < m.end for m in matches))
 
 
-def check_request(question: str, req: ReadRequest, g: nx.DiGraph,
-                  idx: ValueIndex) -> list[str]:
-    """Every reason the reading cannot be used; empty means it passed every check."""
-    if req.status != "answer":
-        return [f"the reader did not read an answer ({req.status}: {req.reason})"]
-    q = question.lower()
-    out: list[str] = []
-    node = g.nodes.get(f"metric:{req.metric}")
-    if node is None:
-        return [f"metric {req.metric!r} is not governed in this database"]
+def _word_problems(question: str, req: ReadRequest) -> list[str]:
+    """The question asks for nothing the service lacks, and its words name the metric read."""
+    out = []
     if words := refusal_words(question):
         out.append(f"the question asks for what the service does not hold ({', '.join(words)})")
     if not metric_words_ok(question, req.metric):
         out.append(f"the question's words do not name {req.metric} (channel and measure)")
+    return out
+
+
+def _column_problems(req: ReadRequest, g: nx.DiGraph, metric_table: str) -> list[str]:
+    """Every column read exists, is a name (not a key), is used once, and joins to the metric's
+    table without repeating rows."""
+    out = []
     cols = [*req.group_by, *(f.column for f in req.filters)]
     for c in cols:
         if f"column:{c}" not in g:
@@ -137,12 +137,19 @@ def check_request(question: str, req: ReadRequest, g: nx.DiGraph,
             out.append(f"column {c!r} is a key, not a name")
     if len(set(req.group_by)) != len(req.group_by):
         out.append("a group-by column is used twice")
-    reach = reachable(g, node["table"])
+    reach = reachable(g, metric_table)
     for c in cols:
         if f"column:{c}" in g and c.split(".", 1)[0] not in reach:
             out.append(f"{c} cannot be joined to {req.metric} without repeating rows")
+    return out
 
-    matches = idx.match(question)
+
+def _filter_problems(question: str, req: ReadRequest, idx: ValueIndex,
+                     matches: list[ValueMatch]) -> list[str]:
+    """Each filter's phrase is in the question and names a value of its column; each value the
+    index finds in the question is in the reading."""
+    out = []
+    q = question.lower()
     for f in req.filters:
         if f.phrase.lower() not in q:
             out.append(f"filter phrase {f.phrase!r} is not in the question")
@@ -152,34 +159,73 @@ def check_request(question: str, req: ReadRequest, g: nx.DiGraph,
     for m in matches:
         if not set(_words(m.phrase)) <= used:
             out.append(f"{m.phrase!r} ({m.label}) is in the question but not in the reading")
+    return out
 
-    rest = _without(question, matches)
+
+def _phrase_or_none(time_range: Any) -> str | None:
+    """A time range's phrase, lower case; None for no range or an empty phrase."""
+    if not time_range:
+        return None
+    return (time_range.phrase or "").lower() or None
+
+
+def _time_problems(req: ReadRequest, rest: str) -> list[str]:
+    """The reading's period (or two periods) is what the time rules read in the question."""
     one, two = resolve(rest, _PROBE), resolve_two(rest, _PROBE)
     want = (req.time or "").lower() or None
     if req.compare:
         if two is None or two.relation != req.compare:
-            out.append(f"comparison {req.compare!r} is not what the time rules read "
-                       f"({two.relation if two else 'none'})")
-        elif (two.primary.phrase or "").lower() != want:
-            out.append(f"first period {req.time!r} differs from the time rules "
-                       f"({two.primary.phrase!r})")
-    else:
-        if two is not None:
-            out.append(f"the question compares two periods ({two.words!r}) but the reading "
-                       "does not")
-        elif ((one.phrase or "").lower() or None if one else None) != want:
-            out.append(f"time {req.time!r} differs from the time rules "
-                       f"({one.phrase if one else None!r})")
+            return [f"comparison {req.compare!r} is not what the time rules read "
+                    f"({two.relation if two else 'none'})"]
+        if (two.primary.phrase or "").lower() != want:
+            return [f"first period {req.time!r} differs from the time rules "
+                    f"({two.primary.phrase!r})"]
+        return []
+    if two is not None:
+        return [f"the question compares two periods ({two.words!r}) but the reading does not"]
+    if _phrase_or_none(one) != want:
+        return [f"time {req.time!r} differs from the time rules ({one.phrase if one else None!r})"]
+    return []
+
+
+def _grain_problems(req: ReadRequest, rest: str) -> list[str]:
+    """The reading's time grouping is what the time rules read."""
     grain = time_grain(rest)
-    if (grain.unit if grain else None) != req.grain:
-        out.append(f"grain {req.grain!r} differs from the time rules "
-                   f"({grain.unit if grain else None!r})")
-    if req.rank:
-        words = set(_NUM_RE.findall(q))
-        if str(req.rank.n) not in words and NUMBER_WORDS.get(req.rank.n) not in words and not (
-                req.rank.n == 1 and re.search(r"\b(which|what)\b", q)):
-            out.append(f"rank size {req.rank.n} is not in the question")
-    return out
+    unit = grain.unit if grain else None
+    if unit != req.grain:
+        return [f"grain {req.grain!r} differs from the time rules ({unit!r})"]
+    return []
+
+
+def _rank_problems(req: ReadRequest, q: str) -> list[str]:
+    """A top or bottom N is written in the question (a lone "which" or "what" counts as 1)."""
+    if not req.rank:
+        return []
+    n = req.rank.n
+    words = set(_NUM_RE.findall(q))
+    if str(n) in words or NUMBER_WORDS.get(n) in words:
+        return []
+    if n == 1 and re.search(r"\b(which|what)\b", q):
+        return []
+    return [f"rank size {n} is not in the question"]
+
+
+def check_request(question: str, req: ReadRequest, g: nx.DiGraph,
+                  idx: ValueIndex) -> list[str]:
+    """Every reason the reading cannot be used; empty means it passed every check."""
+    if req.status != "answer":
+        return [f"the reader did not read an answer ({req.status}: {req.reason})"]
+    node = g.nodes.get(f"metric:{req.metric}")
+    if node is None:
+        return [f"metric {req.metric!r} is not governed in this database"]
+    matches = idx.match(question)
+    rest = _without(question, matches)
+    return [*_word_problems(question, req),
+            *_column_problems(req, g, node["table"]),
+            *_filter_problems(question, req, idx, matches),
+            *_time_problems(req, rest),
+            *_grain_problems(req, rest),
+            *_rank_problems(req, question.lower())]
 
 
 # --- hand-off -----------------------------------------------------------------------------

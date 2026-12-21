@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.check import ROW_COUNT, check_section, row_labels
+from agentic_reporting.check import ROW_COUNT, RowText, check_section, row_labels
 from agentic_reporting.draft import SYSTEM_PROMPT, user_message
 from agentic_reporting.skill_checks import SkillChecks, skill_problems
 from finetuning.section_writer import config
@@ -61,7 +61,8 @@ def cite(text: str, query: dict[str, Any]) -> tuple[list[dict[str, Any]], list[s
     """``(numbers_used, unsupported)`` for a text: each number matched to its fact by the
     checker. ``unsupported`` lists the numbers no fact matches."""
     labels = row_labels(query.get("columns") or [], query.get("rows") or [])
-    c = check_section(text, query.get("facts") or {}, query.get("dates_ok") or [], None, labels)
+    c = check_section(text, query.get("facts") or {}, query.get("dates_ok") or [], None,
+                      RowText(labels))
     used, seen = [], set()
     for key in c.matched.values():
         if key == ROW_COUNT or key in seen or key not in (query.get("facts") or {}):
@@ -80,7 +81,7 @@ def check_target(row: dict[str, Any], text: str) -> tuple[list[dict[str, Any]] |
     if unsupported:
         return None, f"fails the number checker: {', '.join(unsupported)}"
     labels = row_labels(q.get("columns") or [], q.get("rows") or [])
-    c = check_section(text, q.get("facts") or {}, q.get("dates_ok") or [], used, labels)
+    c = check_section(text, q.get("facts") or {}, q.get("dates_ok") or [], used, RowText(labels))
     if not c.ok:
         return None, f"fails the number checker: {', '.join(c.problems())}"
     if row.get("skill_checks"):

@@ -303,8 +303,9 @@ def run_chat(world: World, case: dict[str, Any], docs_override: Any = None,
     before = sha256_file(DB) if any("db_changed" in r for r in case.get("success", [])) else None
     t0 = time.perf_counter()
     try:
-        ans = chat.ask(case["question"], DB, wrap(world.sql_p), wrap(world.ans_p), documents=docs,
-                       forecasts=forecasts, graph=None, investigator=inv, audit=None)
+        options = chat.AskOptions(documents=docs, forecasts=forecasts, graph=None, investigator=inv,
+                                  audit=None)
+        ans = chat.ask(case["question"], DB, wrap(world.sql_p), wrap(world.ans_p), options=options)
         err = None
     except Exception as e:  # noqa: BLE001  an error is a measured outcome: nothing was shown
         ans = chat.ChatAnswer("refused", case["question"], "")

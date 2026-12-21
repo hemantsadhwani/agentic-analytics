@@ -12,6 +12,8 @@ import pytest
 
 from agentic_reporting.compare import (
     CannotCompare,
+    ComparedMetric,
+    Table,
     change,
     combine,
     signed,
@@ -169,33 +171,34 @@ def test_strip_limit(sql: str, out: str) -> None:
 # --- align and subtract -------------------------------------------------------------------
 
 def test_one_total_row() -> None:
-    cols, rows = combine(["total_sales"], [[150.0]], ["total_sales"], [[100.0]],
-                         "total_sales", "year_earlier", "usd")
+    cols, rows = combine(Table(["total_sales"], [[150.0]]),
+                         Table(["total_sales"], [[100.0]]),
+                         ComparedMetric("total_sales", "year_earlier", "usd"))
     assert cols == ["total_sales", "total_sales_earlier", "change", "change_pct"]
     assert rows == [[150.0, 100.0, 50.0, 50.0]]
 
 
 def test_rows_align_by_label_in_the_first_results_order() -> None:
-    cols, rows = combine(["region", "total_sales"], [["West", 10.0], ["East", 20.0], ["New", 5.0]],
-                         ["region", "total_sales"], [["East", 40.0], ["West", 5.0]],
-                         "total_sales", "previous_period", "usd")
+    cols, rows = combine(Table(["region", "total_sales"], [["West", 10.0], ["East", 20.0], ["New", 5.0]]),
+                         Table(["region", "total_sales"], [["East", 40.0], ["West", 5.0]]),
+                         ComparedMetric("total_sales", "previous_period", "usd"))
     assert cols == ["region", "total_sales", "total_sales_earlier", "change", "change_pct"]
     assert rows == [["West", 10.0, 5.0, 5.0, 100.0], ["East", 20.0, 40.0, -20.0, -50.0],
                     ["New", 5.0, None, None, None]]
 
 
 def test_the_value_column_is_found_by_the_metric_name() -> None:
-    cols, rows = combine(["region", "total_sales", "units"], [["West", 10.0, 3]],
-                         ["region", "total_sales", "units"], [["West", 4.0, 1]],
-                         "total_sales", "year_earlier", "usd")
+    cols, rows = combine(Table(["region", "total_sales", "units"], [["West", 10.0, 3]]),
+                         Table(["region", "total_sales", "units"], [["West", 4.0, 1]]),
+                         ComparedMetric("total_sales", "year_earlier", "usd"))
     assert rows == [["West", 10.0, 4.0, 6.0, 150.0]]
 
 
 def test_a_month_by_month_list_is_refused() -> None:
     with pytest.raises(CannotCompare, match="month-by-month"):
-        combine(["month", "total_sales"], [["2013-10", 1.0], ["2013-11", 2.0]],
-                ["month", "total_sales"], [["2012-10", 1.0], ["2012-11", 2.0]],
-                "total_sales", "year_earlier", "usd")
+        combine(Table(["month", "total_sales"], [["2013-10", 1.0], ["2013-11", 2.0]]),
+                Table(["month", "total_sales"], [["2012-10", 1.0], ["2012-11", 2.0]]),
+                ComparedMetric("total_sales", "year_earlier", "usd"))
 
 
 # --- a period label is not a label for alignment (found 5 Dec 2026, real-model run) -----------
@@ -205,9 +208,9 @@ def test_a_month_label_on_one_row_each_is_compared() -> None:
     Bikes were sold this month compared with the previous month?" The SQL labelled its row with
     ``strftime('%Y-%m', OrderDate) AS month``. "2013-11" never meets "2013-10", so the answer
     said "no data" for October, which was false. The month column is now left out."""
-    cols, rows = combine(["month", "total_units"], [["2013-11", 1450]],
-                         ["month", "total_units"], [["2013-10", 1300]],
-                         "total_units", "previous_period", "count")
+    cols, rows = combine(Table(["month", "total_units"], [["2013-11", 1450]]),
+                         Table(["month", "total_units"], [["2013-10", 1300]]),
+                         ComparedMetric("total_units", "previous_period", "count"))
     assert cols == ["total_units", "total_units_earlier", "change", "change_pct"]
     assert rows == [[1450, 1300, 150, 11.5]]
 
@@ -216,49 +219,49 @@ def test_a_month_label_on_one_row_each_is_compared() -> None:
     ("2013", "2012"), ("2013-11-29", "2012-11-29"), ("2013-Q4", "2012-Q4"), ("Q4 2013", "Q4 2012"),
 ])
 def test_every_documented_period_shape_is_left_out(now: str, before: str) -> None:
-    cols, rows = combine(["period", "total_sales"], [[now, 150.0]],
-                         ["period", "total_sales"], [[before, 100.0]],
-                         "total_sales", "year_earlier", "usd")
+    cols, rows = combine(Table(["period", "total_sales"], [[now, 150.0]]),
+                         Table(["period", "total_sales"], [[before, 100.0]]),
+                         ComparedMetric("total_sales", "year_earlier", "usd"))
     assert cols[0] == "total_sales" and rows == [[150.0, 100.0, 50.0, 50.0]]
 
 
 def test_a_month_by_month_list_inside_a_quarter_is_still_refused() -> None:
     """Three months each: without the month column the rows cannot be told apart."""
     with pytest.raises(CannotCompare, match="month-by-month"):
-        combine(["month", "total_sales"], [["2013-10", 1.0], ["2013-11", 2.0], ["2013-12", 3.0]],
-                ["month", "total_sales"], [["2013-07", 1.0], ["2013-08", 2.0], ["2013-09", 3.0]],
-                "total_sales", "previous_period", "usd")
+        combine(Table(["month", "total_sales"], [["2013-10", 1.0], ["2013-11", 2.0], ["2013-12", 3.0]]),
+                Table(["month", "total_sales"], [["2013-07", 1.0], ["2013-08", 2.0], ["2013-09", 3.0]]),
+                ComparedMetric("total_sales", "previous_period", "usd"))
     with pytest.raises(CannotCompare, match="month-by-month"):     # by territory and by month
-        combine(["territory", "month", "total_sales"],
-                [["France", "2013-10", 1.0], ["France", "2013-11", 2.0]],
-                ["territory", "month", "total_sales"],
-                [["France", "2012-10", 1.0], ["France", "2012-11", 2.0]],
-                "total_sales", "year_earlier", "usd")
+        combine(Table(["territory", "month", "total_sales"],
+                      [["France", "2013-10", 1.0], ["France", "2013-11", 2.0]]),
+                Table(["territory", "month", "total_sales"],
+                      [["France", "2012-10", 1.0], ["France", "2012-11", 2.0]]),
+                ComparedMetric("total_sales", "year_earlier", "usd"))
 
 
 def test_a_product_breakdown_is_unchanged() -> None:
-    cols, rows = combine(["product", "total_units"], [["Road-150", 10], ["Road-250", 4]],
-                         ["product", "total_units"], [["Road-250", 2], ["Road-150", 5]],
-                         "total_units", "year_earlier", "count")
+    cols, rows = combine(Table(["product", "total_units"], [["Road-150", 10], ["Road-250", 4]]),
+                         Table(["product", "total_units"], [["Road-250", 2], ["Road-150", 5]]),
+                         ComparedMetric("total_units", "year_earlier", "count"))
     assert cols == ["product", "total_units", "total_units_earlier", "change", "change_pct"]
     assert rows == [["Road-150", 10, 5, 5, 100.0], ["Road-250", 4, 2, 2, 100.0]]
 
 
 def test_territory_and_month_labels_align_by_territory() -> None:
-    cols, rows = combine(["territory", "month", "total_sales"],
-                         [["France", "2013-11", 30.0], ["Germany", "2013-11", 20.0]],
-                         ["territory", "month", "total_sales"],
-                         [["Germany", "2013-10", 10.0], ["France", "2013-10", 40.0]],
-                         "total_sales", "previous_period", "usd")
+    cols, rows = combine(Table(["territory", "month", "total_sales"],
+                               [["France", "2013-11", 30.0], ["Germany", "2013-11", 20.0]]),
+                         Table(["territory", "month", "total_sales"],
+                               [["Germany", "2013-10", 10.0], ["France", "2013-10", 40.0]]),
+                         ComparedMetric("total_sales", "previous_period", "usd"))
     assert cols == ["territory", "total_sales", "total_sales_earlier", "change", "change_pct"]
     assert rows == [["France", 30.0, 40.0, -10.0, -25.0], ["Germany", 20.0, 10.0, 10.0, 100.0]]
 
 
 def test_a_column_where_only_some_values_look_like_periods_stays_a_label() -> None:
     """A model called "2013" next to "Road-150" is a name, not a period: keep it, align by it."""
-    cols, rows = combine(["model", "total_units"], [["2013", 7], ["Road-150", 10]],
-                         ["model", "total_units"], [["Road-150", 5], ["2013", 7]],
-                         "total_units", "year_earlier", "count")
+    cols, rows = combine(Table(["model", "total_units"], [["2013", 7], ["Road-150", 10]]),
+                         Table(["model", "total_units"], [["Road-150", 5], ["2013", 7]]),
+                         ComparedMetric("total_units", "year_earlier", "count"))
     assert cols[0] == "model"
     assert rows == [["2013", 7, 7, 0, 0.0], ["Road-150", 10, 5, 5, 100.0]]
 
@@ -266,22 +269,24 @@ def test_a_column_where_only_some_values_look_like_periods_stays_a_label() -> No
 def test_a_year_held_as_a_number_stays_a_number_column() -> None:
     """``CalendarYear`` as an integer is a number column, not a label: nothing about it changed.
     The metric is found by its name, so the year is never taken for the value either."""
-    cols, rows = combine(["CalendarYear", "total_sales"], [[2013, 150.0]],
-                         ["CalendarYear", "total_sales"], [[2012, 100.0]],
-                         "total_sales", "year_earlier", "usd")
+    cols, rows = combine(Table(["CalendarYear", "total_sales"], [[2013, 150.0]]),
+                         Table(["CalendarYear", "total_sales"], [[2012, 100.0]]),
+                         ComparedMetric("total_sales", "year_earlier", "usd"))
     assert cols == ["total_sales", "total_sales_earlier", "change", "change_pct"]
     assert rows == [[150.0, 100.0, 50.0, 50.0]]
 
 
 def test_separate_periods_get_no_change_columns() -> None:
-    cols, rows = combine(["total_sales"], [[3.0]], ["total_sales"], [[9.0]],
-                         "total_sales", "separate", "usd")
+    cols, rows = combine(Table(["total_sales"], [[3.0]]),
+                         Table(["total_sales"], [[9.0]]),
+                         ComparedMetric("total_sales", "separate", "usd"))
     assert cols == ["total_sales", "total_sales_earlier"] and rows == [[3.0, 9.0]]
 
 
 def test_a_percent_metric_changes_in_points() -> None:
-    cols, rows = combine(["gross_margin_pct"], [[25.7]], ["gross_margin_pct"], [[22.1]],
-                         "gross_margin_pct", "year_earlier", "pct")
+    cols, rows = combine(Table(["gross_margin_pct"], [[25.7]]),
+                         Table(["gross_margin_pct"], [[22.1]]),
+                         ComparedMetric("gross_margin_pct", "year_earlier", "pct"))
     assert cols == ["gross_margin_pct", "gross_margin_pct_earlier", "change_pts"]
     assert rows == [[25.7, 22.1, 3.6]]
 
@@ -314,9 +319,9 @@ def test_swap_ignores_a_year_inside_a_name_or_a_bigger_number():
 def test_a_label_only_the_earlier_period_has_is_kept_when_asked() -> None:
     """ADR-0034, defect d: Wheels sold last year and not this year. Left out, the rows no
     longer add up to last year's total and the fall is hidden."""
-    args = (["subcategory", "total_sales"], [["Road Bikes", 30.0], ["Helmets", 5.0]],
-            ["subcategory", "total_sales"], [["Wheels", 9.0], ["Road Bikes", 20.0]],
-            "total_sales", "year_earlier", "usd")
+    args = (Table(["subcategory", "total_sales"], [["Road Bikes", 30.0], ["Helmets", 5.0]]),
+            Table(["subcategory", "total_sales"], [["Wheels", 9.0], ["Road Bikes", 20.0]]),
+            ComparedMetric("total_sales", "year_earlier", "usd"))
     cols, rows = combine(*args, earlier_only=True)
     assert cols == ["subcategory", "total_sales", "total_sales_earlier", "change", "change_pct"]
     assert rows == [["Road Bikes", 30.0, 20.0, 10.0, 50.0], ["Helmets", 5.0, None, None, None],
@@ -326,6 +331,7 @@ def test_a_label_only_the_earlier_period_has_is_kept_when_asked() -> None:
 
 
 def test_a_total_has_no_labels_to_keep() -> None:
-    cols, rows = combine(["total_sales"], [[150.0]], ["total_sales"], [[100.0]],
-                         "total_sales", "year_earlier", "usd", earlier_only=True)
+    cols, rows = combine(Table(["total_sales"], [[150.0]]),
+                         Table(["total_sales"], [[100.0]]),
+                         ComparedMetric("total_sales", "year_earlier", "usd"), earlier_only=True)
     assert rows == [[150.0, 100.0, 50.0, 50.0]]

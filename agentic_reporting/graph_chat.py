@@ -154,40 +154,66 @@ def _column_entity(idx: Any, values: set[str]) -> str | None:
                 None)
 
 
+def _column_entities(columns: list[str], rows: list[list[Any]], idx: Any) -> list[str | None]:
+    """For each column, the entity column whose values hold all of its (text) values, or None."""
+    entities: list[str | None] = []
+    for j in range(len(columns)):
+        texts = all(isinstance(r[j], str) for r in rows if r[j] is not None)
+        entities.append(_column_entity(idx, {r[j] for r in rows if r[j] is not None}) if texts else None)
+    return entities
+
+
+@dataclass
+class _ParentGrouping:
+    """One parent entity for a column of names: each name's single parent, and how many groups."""
+    groups: int
+    order: int                       # the parent entity's place in the value index's config
+    column: str
+    parent: dict[str, str]           # name -> its parent
+
+
+def _parents_by_name(idx: Any, child_column: str, parent_column: str) -> dict[str, set[str]]:
+    """Every parent value of each child value, from the value index's foreign-key pairs."""
+    up: dict[str, set[str]] = {}
+    for child, parent in idx.pairs.get((child_column, parent_column)) or []:
+        up.setdefault(child, set()).add(parent)
+    return up
+
+
+def _best_parent(idx: Any, child_column: str, names: list[str]) -> _ParentGrouping | None:
+    """The parent entity that gives each name exactly one parent, in 2..MAX_GROUPS groups;
+    the fewest groups wins, then the later entity in config order."""
+    best: _ParentGrouping | None = None
+    for order, e in enumerate(idx.entities):
+        if not idx.pairs.get((child_column, e.column)):
+            continue
+        up = _parents_by_name(idx, child_column, e.column)
+        if any(len(up.get(n, ())) != 1 for n in names):
+            continue
+        parent = {n: next(iter(up[n])) for n in names}
+        groups = len(set(parent.values()))
+        if not 2 <= groups <= MAX_GROUPS:
+            continue
+        if best is None or (groups, -order) < (best.groups, -best.order):
+            best = _ParentGrouping(groups, order, e.column, parent)
+    return best
+
+
 def tidy(columns: list[str], rows: list[list[Any]], idx: Any
          ) -> tuple[list[str], list[list[Any]], str | None]:
     """Code, not the model: name each column after the entity its values are ("s.name" →
     "State or province"), and when the result is one column of names that each have exactly
     one parent in the value index (foreign keys), put the parent first, so the page can group
     them: 24 provinces under 3 countries. Returns (columns, rows, the sentence or None)."""
-    cols = list(columns)
-    ent: list[str | None] = []
-    for j in range(len(columns)):
-        texts = all(isinstance(r[j], str) for r in rows if r[j] is not None)
-        col = _column_entity(idx, {r[j] for r in rows if r[j] is not None}) if texts else None
-        ent.append(col)
-        if col:
-            cols[j] = entity_label(idx.label(col))
+    ent = _column_entities(columns, rows, idx)
+    cols = [entity_label(idx.label(col)) if col else name for name, col in zip(columns, ent, strict=True)]
     if len(columns) != 1 or not ent[0] or not rows:
         return cols, rows, None
     names = [str(r[0]) for r in rows]
-    best: tuple[int, int, str, dict[str, str]] | None = None
-    for order, e in enumerate(idx.entities):
-        pairs = idx.pairs.get((ent[0], e.column))
-        if not pairs:
-            continue
-        up: dict[str, set[str]] = {}
-        for x, y in pairs:
-            up.setdefault(x, set()).add(y)
-        if any(len(up.get(n, ())) != 1 for n in names):
-            continue
-        parent = {n: next(iter(up[n])) for n in names}
-        groups = len(set(parent.values()))
-        if 2 <= groups <= MAX_GROUPS and (best is None or (groups, -order) < (best[0], best[1])):
-            best = (groups, -order, e.column, parent)
+    best = _best_parent(idx, ent[0], names)
     if best is None:
         return cols, rows, None
-    _, _, pcol, parent = best
+    pcol, parent = best.column, best.parent
     plabel = entity_label(idx.label(pcol))
     out = sorted(([parent[n], n] for n in names), key=lambda r: (r[0], r[1]))
     child = idx.label(ent[0]).split(" (")[0]
@@ -216,7 +242,8 @@ def graph_answer(question: str, idx: Any, graph: Graph, db: str | Path | None = 
     for n, p in enumerate(attempts):
         t0 = time.perf_counter()
         try:
-            w, res = t2c.ask(question, p, graph.backend, schema, idx, spec, graph.ns)
+            target = t2c.GraphTarget(graph.backend, schema, graph.ns)
+            w, res = t2c.ask(question, p, target, idx, spec)
         except (t2c.CypherRefused, GraphError, ProviderUnavailable, ValueError) as e:
             errors.append(f"{getattr(p, 'model', '?')}: {str(e)[:200]}")
             continue

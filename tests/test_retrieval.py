@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex, Hit
+from agentic_reporting.doc_index import DocIndex, Hit, SearchScope
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
@@ -83,7 +83,8 @@ class Fixed:
 # --- Retriever ---------------------------------------------------------------------------
 
 def test_retriever_with_no_steps_is_the_index(index: DocIndex) -> None:
-    for kw in ({}, {"only": {"price:tube-24", "promo:spring"}}, {"readers": {"sales"}}):
+    for kw in ({}, {"scope": SearchScope(only={"price:tube-24", "promo:spring"})},
+               {"scope": SearchScope(readers={"sales"})}):
         assert Retriever(index).retrieve(Q, k=3, **kw) == index.retrieve(Q, k=3, **kw)
 
 

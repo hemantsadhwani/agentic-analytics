@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.check import RowText, check_section, row_labels
 from agentic_reporting.draft import SYSTEM_PROMPT, SectionDraft, draft_max_tokens, user_message
 from agentic_reporting.providers.base import validate_text
 from agentic_reporting.skill_checks import SkillChecks, skill_problems
@@ -104,7 +104,7 @@ def first_pass(ex: dict[str, Any], text: str, used: list[dict[str, Any]]) -> tup
     """``(passes every check, unverified numbers)`` for a draft, as the check step judges it."""
     q = ex["query"]
     labels = row_labels(q.get("columns") or [], q.get("rows") or [])
-    c = check_section(text, q.get("facts") or {}, q.get("dates_ok") or [], used, labels)
+    c = check_section(text, q.get("facts") or {}, q.get("dates_ok") or [], used, RowText(labels))
     ok = c.ok
     if ok and ex.get("skill_checks"):
         ok = not skill_problems(SkillChecks.model_validate(ex["skill_checks"]), ex["section_id"],

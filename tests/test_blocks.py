@@ -462,22 +462,23 @@ def _seen(states: list[AnswerState]) -> set[str]:
 
 
 def test_golden_sql_answers_invent_no_number(aw):
-    from agentic_reporting.chat import ask, get_providers
+    from agentic_reporting.chat import AskOptions, ask, get_providers
     from agentic_reporting.demo_api import public
     sql_p, ans_p = get_providers("fake", aw)
-    states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p, metric=q.get("metric"))))
+    states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p,
+                                       options=AskOptions(metric=q.get("metric")))))
               for q in _golden("chat_questions_adventureworks.json")]
     assert {"summary", "tile", "bars", "line", "table", "working", "question", "notice"} <= _seen(states)
     assert {s.status for s in states} >= {"answered", "clarify", "refused", "not_understood"}
 
 
 def test_golden_document_answers_invent_no_number(aw, tmp_path):
-    from agentic_reporting.chat import ask, documents_for, get_providers
+    from agentic_reporting.chat import AskOptions, ask, documents_for, get_providers
     from agentic_reporting.demo_api import public
     from agentic_reporting.rag import FakeRagProvider
     sql_p, ans_p = get_providers("fake", aw)
     docs = documents_for(aw, "retrieve", FakeRagProvider(), "fake", tmp_path)
-    states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p, documents=docs)))
+    states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p, options=AskOptions(documents=docs))))
               for q in _golden("rag_questions_adventureworks.json")]
     assert "sources" in _seen(states)
 
@@ -485,7 +486,7 @@ def test_golden_document_answers_invent_no_number(aw, tmp_path):
 def test_golden_forecast_answers_invent_no_number(aw, tmp_path):
     pytest.importorskip("mcp")
     pytest.importorskip("jsonschema")
-    from agentic_reporting.chat import ask
+    from agentic_reporting.chat import AskOptions, ask
     from agentic_reporting.demo_api import public
     from agentic_reporting.forecast_chat import Forecasts
     from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
@@ -495,7 +496,7 @@ def test_golden_forecast_answers_invent_no_number(aw, tmp_path):
     for q in _golden("chat_forecast_questions.json"):
         fc = None if "store" in q and q["store"] is None else Forecasts(store, FakeToolPicker())
         states.append(assert_copied(public(ask(q["question"], aw, None, FactsFakeProvider(),
-                                               forecasts=fc))))
+                                               options=AskOptions(forecasts=fc)))))
     assert {"band", "line", "notice", "question"} <= _seen(states)
     assert {s.status for s in states} >= {"answered", "refused", "unavailable"}
 

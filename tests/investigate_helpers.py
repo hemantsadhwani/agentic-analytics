@@ -102,7 +102,7 @@ def investigator(planner: Any, **kw: Any) -> Any:
 def ask(question: str, inv: Any = None, **kw: Any) -> Any:
     from agentic_reporting import chat
     sql_p, ans_p = chat.get_providers("fake", AW)
-    return chat.ask(question, AW, sql_p, ans_p, investigator=inv, **kw)
+    return chat.ask(question, AW, sql_p, ans_p, options=chat.AskOptions(investigator=inv, **kw))
 
 
 def gate_for(question: str, metric: str | None = None) -> Any:

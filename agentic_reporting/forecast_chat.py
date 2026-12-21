@@ -42,12 +42,13 @@ from typing import Any
 from agentic_reporting import progress
 from agentic_reporting.chat import (
     ChatAnswer,
+    Warehouse,
     _fmt,
     _time_words,
     _without_spans,
     not_understood,
 )
-from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.check import RowText, check_section, row_labels
 from agentic_reporting.data import QueryResult, is_number, table_result
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
@@ -510,12 +511,23 @@ def read_as(got: Understood, time_note: str | None, idx: Any, db: Any) -> list[d
     return [FORECAST_LINE, *(entity_line(m, h) for m in got.names), *note_line(time_note)]
 
 
-def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
-                    answer_provider: Any, db: Any = None) -> ChatAnswer:
+@dataclass(frozen=True)
+class CheckedCall:
+    """A tool call code has checked: the model's pick, the arguments code resolved from the
+    question, and the notes on how its time words were read."""
+    choice: ToolChoice
+    resolved: dict[str, Any]
+    notes: list[str]
+
+
+def forecast_answer(question: str, warehouse: Warehouse, fc: Forecasts | None,
+                    answer_provider: Any) -> ChatAnswer:
+    """A forecast question answered from the forecast store through a checked tool call."""
     if fc is None:
         return ChatAnswer("unavailable", question, NOT_SET_UP, route="forecast")
+    idx, db = warehouse.index, warehouse.db
     with progress.stage("understand"):
-        got = understand(question, g, idx)
+        got = understand(question, warehouse.schema, idx)
     if isinstance(got, ChatAnswer):
         return got
     try:
@@ -556,12 +568,13 @@ def forecast_answer(question: str, g: Any, idx: Any, fc: Forecasts | None,
                          + (", so name one month, such as 'next month'." if "period" in needs
                             else "."))
         return ans
-    return run_tool(ans, fc, choice, resolved, notes, answer_provider)
+    return run_tool(ans, fc, CheckedCall(choice, resolved, notes), answer_provider)
 
 
-def run_tool(ans: ChatAnswer, fc: Forecasts, choice: ToolChoice, resolved: dict[str, Any],
-             notes: list[str], answer_provider: Any) -> ChatAnswer:
+def run_tool(ans: ChatAnswer, fc: Forecasts, checked: CheckedCall, answer_provider: Any) -> ChatAnswer:
+    """Call the checked tool; answer from its table by template, else by a checked sentence."""
     from agentic_reporting.forecast_source import refusal_reason
+    choice, resolved, notes = checked.choice, checked.resolved, checked.notes
     try:
         with progress.stage("call_tool", tool=str(choice.tool)):
             table = call(fc, str(choice.tool), choice.arguments)
@@ -809,7 +822,7 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
         with progress.stage("check"):
             chk = check_section(d.text, result.facts, result.dates_ok,
                                 [n.model_dump() for n in d.numbers_used],
-                                row_labels(result.columns, result.rows), names=names)
+                                RowText(row_labels(result.columns, result.rows), names))
             problems = chk.problems() + hedge_problems(d.text, result.columns)
         ans.check = chk.to_dict()
         if not problems:

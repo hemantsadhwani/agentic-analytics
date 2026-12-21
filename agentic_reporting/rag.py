@@ -37,7 +37,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from agentic_reporting import guardrail, progress
-from agentic_reporting.check import check_section
+from agentic_reporting.check import RowText, check_section
 from agentic_reporting.documents import Chunk
 from agentic_reporting.prompt_guard import relevant, ungrounded
 from agentic_reporting.providers.base import ProviderUnavailable
@@ -127,8 +127,8 @@ def _check(r: RagAnswer, given: dict[str, Chunk], ground: bool = True,
     cited = [given[cid] for cid in r.citations if cid in given]
     if not cited:
         return problems + ["found=true but no passage cited"], None
-    chk = check_section(r.text, passage_facts(cited), [], None, None,
-                        names=passage_names(cited))
+    chk = check_section(r.text, passage_facts(cited), [], None,
+                        RowText(names=passage_names(cited)))
     if not chk.ok:
         problems += [f"number not in the cited passages: {t}" for t in chk.unsupported]
     loose = ungrounded(r.text, [f"{c.title}. {c.text}" for c in cited]) if ground else []
@@ -153,7 +153,7 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any,
         return res
     problems: list[str] | None = None
     previous = None
-    for _ in range(2):
+    for attempt in range(2):
         try:
             with progress.stage("write_answer"):
                 resp = provider.complete(system=SYSTEM_PROMPT, max_tokens=RAG_MAX_TOKENS,
@@ -176,15 +176,8 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any,
             problems, chk = _check(r, given, ground=not citations_only)
         # The managed guardrail (guardrail.py, off by default) judges a document answer only
         # after the code passed it: it can add a refusal, never overrule one (ADR-0034).
-        g = guardrail.get() if not problems and not citations_only else None
-        if g is not None:
-            v = g.check_answer(r.text, [f"{given[c].title}. {given[c].text}"
-                                        for c in dict.fromkeys(r.citations) if c in given], question)
-            chk = {**(chk or {}), "guardrail": v.to_dict()}
-            if v.blocked:
-                problems = ["the guardrail's grounding check found a claim the passages do not support"]
-            elif v.masked:
-                r.text = v.masked
+        if not problems and not citations_only:
+            chk, problems = _guardrail_check(r, given, question, chk)
         res.check = chk
         if not problems:
             res.found, res.text, res.answer_mode = True, r.text.strip(), "model"
@@ -194,16 +187,39 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any,
         res.problems = problems
         previous = r.text
         # second pass falls through to the quote below if it fails again
-        if _ == 1:
-            best = next((given[c] for c in r.citations if c in given), None)
-            if best is not None:
-                res.found, res.answer_mode = True, "quote"
-                res.text = f'From "{best.title}": {best.text}'
-                res.citations = [{"id": best.id, "title": best.title}]
-            else:
-                res.text = "I could not find this in the documents."
+        if attempt == 1:
+            _quote_answer(res, r, given)
     res.latency_ms = int((time.perf_counter() - t0) * 1000)
     return res
+
+
+def _guardrail_check(r: RagAnswer, given: dict[str, Chunk], question: str,
+                     chk: dict[str, Any] | None) -> tuple[dict[str, Any] | None, list[str]]:
+    """The managed guardrail's verdict on an answer the code passed, when one is configured:
+    the check with the verdict added, and the problem if it blocked. A masked answer replaces
+    ``r.text``."""
+    g = guardrail.get()
+    if g is None:
+        return chk, []
+    cited = [f"{given[c].title}. {given[c].text}" for c in dict.fromkeys(r.citations) if c in given]
+    v = g.check_answer(r.text, cited, question)
+    chk = {**(chk or {}), "guardrail": v.to_dict()}
+    if v.blocked:
+        return chk, ["the guardrail's grounding check found a claim the passages do not support"]
+    if v.masked:
+        r.text = v.masked
+    return chk, []
+
+
+def _quote_answer(res: RagResult, r: RagAnswer, given: dict[str, Chunk]) -> None:
+    """After a failed repair: the first cited passage, quoted word for word; else not found."""
+    best = next((given[c] for c in r.citations if c in given), None)
+    if best is not None:
+        res.found, res.answer_mode = True, "quote"
+        res.text = f'From "{best.title}": {best.text}'
+        res.citations = [{"id": best.id, "title": best.title}]
+    else:
+        res.text = "I could not find this in the documents."
 
 
 # --- offline fake ------------------------------------------------------------------------

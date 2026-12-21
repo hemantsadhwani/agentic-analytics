@@ -19,7 +19,7 @@ import pytest
 from pydantic import ValidationError
 from test_chat import SCHEMA, Scripted
 
-from agentic_reporting.chat import ask, render
+from agentic_reporting.chat import AskOptions, ask, render
 from agentic_reporting.data import run_query
 from agentic_reporting.demo_api import public
 from agentic_reporting.providers.fake import FactsFakeProvider
@@ -200,7 +200,8 @@ def test_a_range_past_the_complete_date_says_what_is_missing(db: Path) -> None:
 
 def test_one_row_comparison_is_a_template_sentence(db: Path, tmp_path: Path) -> None:
     p, log = Scripted(NW_PROFIT, metric="total_gross_margin"), tmp_path / "audit.jsonl"
-    a = ask("What was the profit in the Northwest this quarter vs last year?", db, p, audit=log)
+    a = ask("What was the profit in the Northwest this quarter vs last year?", db, p,
+            options=AskOptions(audit=log))
     assert a.status == "answered" and len(p.calls) == 1               # ONE model call
     assert a.columns == ["total_gross_margin", "total_gross_margin_earlier", "change",
                          "change_pct"]

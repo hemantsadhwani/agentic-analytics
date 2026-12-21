@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 from test_chat import NW_10, Q_NW, SCHEMA, Scripted  # noqa: F401  (same tiny warehouse)
 
-from agentic_reporting.chat import Documents, ask
-from agentic_reporting.doc_index import DocIndex, fts_query, rrf
+from agentic_reporting.chat import AskOptions, Documents, ask
+from agentic_reporting.doc_index import DocIndex, SearchScope, fts_query, rrf
 from agentic_reporting.documents import Chunk, load_chunks, screen
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.providers.base import LLMResponse
@@ -133,13 +133,13 @@ def test_keyword_and_vector_both_find_an_exact_name(index: DocIndex) -> None:
 
 
 def test_a_named_entity_filters_the_search(index: DocIndex) -> None:
-    r = index.retrieve("How many gears?", k=5, entities={MODEL: ["Mountain-200"]})
+    r = index.retrieve("How many gears?", k=5, scope=SearchScope(entities={MODEL: ["Mountain-200"]}))
     assert [h.chunk.id for h in r.hits] == ["product:mountain-200"]
     assert r.filtered_by == {MODEL: ["Mountain-200"]} and not r.filter_dropped
 
 
 def test_a_filter_that_matches_nothing_is_dropped_and_says_so(index: DocIndex) -> None:
-    r = index.retrieve("How many gears?", k=5, entities={MODEL: ["Touring-1000"]})
+    r = index.retrieve("How many gears?", k=5, scope=SearchScope(entities={MODEL: ["Touring-1000"]}))
     assert r.filter_dropped and r.filtered_by == {} and len(r.hits) > 1
 
 
@@ -203,12 +203,13 @@ def aw(tmp_path: Path) -> Path:
 
 def test_a_question_without_a_metric_goes_to_the_documents(aw: Path, index: DocIndex) -> None:
     docs = Documents(CHUNKS, FakeRagProvider(), index)
-    a = ask("Which batteries does the Taillight use?", aw, Refuses(), Refuses(), documents=docs)
+    a = ask("Which batteries does the Taillight use?", aw, Refuses(), Refuses(),
+            options=AskOptions(documents=docs))
     assert a.route == "documents" and a.status == "answered"
     assert a.citations[0]["id"] == "product:taillight" and a.sql is None
 
 
 def test_a_metric_question_stays_on_sql_with_documents_on(aw: Path, index: DocIndex) -> None:
     docs = Documents(CHUNKS, Refuses(), index)
-    a = ask(Q_NW, aw, Scripted(NW_10), FactsFakeProvider(), documents=docs)
+    a = ask(Q_NW, aw, Scripted(NW_10), FactsFakeProvider(), options=AskOptions(documents=docs))
     assert a.route == "sql" and a.status == "answered" and a.rows == [[300.0]]

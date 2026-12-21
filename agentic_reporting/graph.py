@@ -57,7 +57,7 @@ from langgraph.types import RetryPolicy, interrupt
 from agentic_reporting import audit, tracing
 from agentic_reporting.approval import APPROVER, SCHEDULER
 from agentic_reporting.blobs import DEFAULT_ROOT, BlobStore, LocalBlobs, check_key, open_blobs
-from agentic_reporting.check import check_section, row_labels
+from agentic_reporting.check import RowText, check_section, row_labels
 from agentic_reporting.data import run_query
 from agentic_reporting.draft import draft_section
 from agentic_reporting.forecast_source import fetch_section
@@ -253,7 +253,7 @@ def check_text(state: ReportState, sid: str, text: str,
     ``numbers_used=None`` skips citations: a person's edit cites nothing."""
     q = state["queries"][sid]
     c = check_section(text, q["facts"], q["dates_ok"], numbers_used,
-                      row_labels(q.get("columns", []), q.get("rows", []))).to_dict()
+                      RowText(row_labels(q.get("columns", []), q.get("rows", [])))).to_dict()
     if state.get("skill_checks"):
         rules = SkillChecks.model_validate(state["skill_checks"])
         c["skill_problems"] = skill_problems(rules, sid, text, c["matched"])

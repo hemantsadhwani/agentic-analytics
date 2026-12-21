@@ -102,7 +102,7 @@ def run(provider: Any, fallback: Any | None, questions: list[dict[str, Any]], ct
     from agentic_reporting.providers.base import ProviderUnavailable
 
     rows_out, cost = [], 0.0
-    backend, schema, ns = ctx["backend"], ctx["schema"], ctx["ns"]
+    target = t2c.GraphTarget(ctx["backend"], ctx["schema"], ctx["ns"])
     for q in questions:
         exp = expected(ctx["db"], q)
         before = ctx["kg"].counts() if q["kind"] == "write" else None
@@ -112,7 +112,7 @@ def run(provider: Any, fallback: Any | None, questions: list[dict[str, Any]], ct
         for n, p in enumerate(attempts):
             t0 = time.perf_counter()
             try:
-                w, res = t2c.ask(q["question"], p, backend, schema, ctx["idx"], ctx["spec"], ns)
+                w, res = t2c.ask(q["question"], p, target, ctx["idx"], ctx["spec"])
                 cost += w.cost_usd
                 rec.update(status="executed", model=w.model, cypher=w.cypher, repaired=w.repaired,
                            repair_reasons=w.repair_reasons, rows=res.rows, truncated=res.truncated,

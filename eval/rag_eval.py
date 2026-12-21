@@ -93,21 +93,22 @@ def run_mode(golden: dict[str, Any], mode: str, provider: Any, embedder: Any, fa
 
 def _run_questions(golden: dict[str, Any], chunks: list[Any], provider: Any, index: Any,
                    fake: bool) -> list[dict[str, Any]]:
-    from agentic_reporting.chat import Documents, ask
+    from agentic_reporting.chat import AskOptions, Documents, ask
+    from agentic_reporting.doc_index import SearchScope
     docs = Documents(chunks, provider, index, k=K)
     rows = []
     for q in golden["questions"]:
         if fake and q.get("fake_ok") is False:
             continue
-        a = ask(q["question"], DB, _NoSQL(), _NoSQL(), documents=docs)
+        a = ask(q["question"], DB, _NoSQL(), _NoSQL(), options=AskOptions(documents=docs))
         rec = {"question": q["question"], "status": a.status, "text": a.text,
                "citations": [c["id"] for c in a.citations], "answer_mode": a.answer_mode,
                "correct": score(q, a, fake), "answerable": bool(q["expected_ids"]),
                "input_tokens": a.input_tokens, "output_tokens": a.output_tokens,
                "cost_usd": a.cost_usd, "latency_ms": a.latency_ms}
         if index is not None and q["expected_ids"]:
-            got = [h.chunk.id for h in index.retrieve(
-                q["question"], k=K, entities=_entities(q["question"], chunks)).hits]
+            scope = SearchScope(entities=_entities(q["question"], chunks))
+            got = [h.chunk.id for h in index.retrieve(q["question"], k=K, scope=scope).hits]
             rec["retrieved"] = got
             rec["recall_at_5"] = bool(set(got) & set(q["expected_ids"]))
         rows.append(rec)

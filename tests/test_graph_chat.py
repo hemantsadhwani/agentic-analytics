@@ -157,11 +157,13 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
                                                                           route="documents"))
     docs = chat.Documents(chunks=[], provider=None)
     ok = graph_chat.Graph(StubGraph(["v"], [["Bayern"]]), _fake_writer())
-    assert chat.ask(Q, AW, FakeSQLProvider(), documents=docs, graph=ok).route == "graph"
+    options = chat.AskOptions(documents=docs, graph=ok)
+    assert chat.ask(Q, AW, FakeSQLProvider(), options=options).route == "graph"
     bad = graph_chat.Graph(StubGraph(["v"], [["Bayern"]]),
                            _fake_writer({Q: "MATCH (n:Reseller) DETACH DELETE n RETURN 1"}))
-    assert chat.ask(Q, AW, FakeSQLProvider(), documents=docs, graph=bad).route == "documents"
-    assert chat.ask(Q, AW, FakeSQLProvider(), documents=docs).route == "documents"
+    options = chat.AskOptions(documents=docs, graph=bad)
+    assert chat.ask(Q, AW, FakeSQLProvider(), options=options).route == "documents"
+    assert chat.ask(Q, AW, FakeSQLProvider(), options=chat.AskOptions(documents=docs)).route == "documents"
     assert seen == [Q, Q]
 
 

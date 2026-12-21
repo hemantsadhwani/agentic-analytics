@@ -285,12 +285,13 @@ class Demo:
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
         from agentic_reporting import metrics
-        from agentic_reporting.chat import ask
+        from agentic_reporting.chat import AskOptions, ask
         t0 = time.perf_counter()
         with metrics.answering() as m:      # one metrics line per answer; a raise is an error
-            a = ask(q, self.db, self.sql_p, self.ans_p, metric=metric, documents=self.docs,
-                    forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
-                    reader=self.reader, investigator=self.investigator(body))
+            options = AskOptions(metric=metric, documents=self.docs,
+                                 forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
+                                 reader=self.reader, investigator=self.investigator(body))
+            a = ask(q, self.db, self.sql_p, self.ans_p, options=options)
             m.update(route=a.route, status=a.status, cost_usd=a.cost_usd)
         try:
             self.budget.spend(a.cost_usd)

@@ -116,11 +116,12 @@ def main(argv: list[str] | None = None) -> int:
                                                 "(default $STATE_STORE or local; 'off')")
     ap.add_argument("--json", action="store_true", help="print the answer body as JSON")
     args = ap.parse_args(argv)
-    from agentic_reporting.chat import ask
+    from agentic_reporting.chat import AskOptions, ask
     inv, sql_p, ans_p = build(args)
     t0 = time.perf_counter()
-    a = ask(args.question, args.db, sql_p, ans_p, metric=args.metric, documents=inv.docs,
-            forecasts=inv.forecasts, graph=inv.graph, investigator=inv, audit=None)
+    options = AskOptions(metric=args.metric, documents=inv.docs, forecasts=inv.forecasts,
+                         graph=inv.graph, investigator=inv, audit=None)
+    a = ask(args.question, args.db, sql_p, ans_p, options=options)
     a.latency_ms = a.latency_ms or int((time.perf_counter() - t0) * 1000)
     print(json.dumps(a.to_dict(), indent=2, default=str) if args.json else show(a))
     return 0 if a.status == "answered" else 2

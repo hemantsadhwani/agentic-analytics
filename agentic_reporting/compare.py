@@ -4,7 +4,8 @@ The model writes ONE query for the first period. Code makes the second query fro
 does the subtraction (ADR-0015):
 
     sql2 = strip_limit(swap_dates(sql, ("2013-10-01", "2013-11-29"), ("2012-10-01", "2012-11-29")))
-    columns, rows = combine(cols1, rows1, cols2, rows2, "total_gross_margin", "year_earlier", "usd")
+    columns, rows = combine(Table(cols1, rows1), Table(cols2, rows2),
+                            ComparedMetric("total_gross_margin", "year_earlier", "usd"))
 
 * ``swap_dates`` replaces both date literals in ONE pass, so a replaced date is never seen
   again (a swap of start and end, or an end that equals the next start, cannot chain). It
@@ -29,6 +30,7 @@ does the subtraction (ADR-0015):
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.data import is_number
@@ -108,11 +110,28 @@ def change(now: Any, before: Any, unit: str | None) -> dict[str, float | None]:
     return {"change": diff, "change_pct": pct}
 
 
-def combine(cols1: list[str], rows1: list[list[Any]], cols2: list[str], rows2: list[list[Any]],
-            metric: str, relation: str, unit: str | None, earlier_only: bool = False,
+@dataclass(frozen=True)
+class Table:
+    """One query result: its column names and its rows."""
+    columns: list[str]
+    rows: list[list[Any]]
+
+
+@dataclass(frozen=True)
+class ComparedMetric:
+    """What two results compare: the metric's column, the relation between the two periods
+    (``year_earlier``, ``previous_period``, ``separate``) and the metric's unit."""
+    metric: str
+    relation: str
+    unit: str | None
+
+
+def combine(first: Table, second: Table, compared: ComparedMetric, earlier_only: bool = False,
             ) -> tuple[list[str], list[list[Any]]]:
     """One table: labels, ``metric``, ``metric_earlier`` [, change columns]. ``earlier_only``:
     also a row for each label only the second result has (first value and changes None)."""
+    cols1, rows1, cols2, rows2 = first.columns, first.rows, second.columns, second.rows
+    metric, relation, unit = compared.metric, compared.relation, compared.unit
     labels = [i for i in label_columns(cols1, rows1) if cols1[i] != metric]
     periods = period_labels(labels, rows1, rows2)
     labels = [i for i in labels if i not in periods]       # the two periods are named in the answer

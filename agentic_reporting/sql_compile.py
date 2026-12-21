@@ -51,26 +51,21 @@ def group_columns(lr: LinkResult) -> list[str]:
     return [d["column"] for d in lr.dimensions]
 
 
-def compile_sql(lr: LinkResult) -> str:
-    """One SELECT for ``lr``. Raises ``SQLRefused`` if the link has no metric or no table."""
-    if not lr.metrics or not lr.tables:
-        raise SQLRefused("nothing to compile: the reading has no metric or no table")
-    name = lr.metrics[0]
-    mdef = lr.metric_definitions[name]
-    anchor = lr.tables[0]
-    groups = group_columns(lr)
-    select = [_q(c) for c in groups]
-    if lr.time_grain:
-        select.append(f"{lr.time_grain['expression']} AS {lr.time_grain['alias']}")
-    select.append(f"{mdef['expression']} AS {name}")
-    sql = [f"SELECT {', '.join(select)}", f"FROM {_q(anchor)}"]
-    joined = {anchor}
+def _join_lines(lr: LinkResult) -> list[str]:
+    """One JOIN per table on the link's join path, after the anchor (the first table)."""
+    lines = []
+    joined = {lr.tables[0]}
     for j in lr.join_path:
         if j.right_table in joined:
             continue
-        sql.append(f"JOIN {_q(j.right_table)} ON {_q(j.left_table + '.' + j.left_column)} = "
-                   f"{_q(j.right_table + '.' + j.right_column)}")
+        lines.append(f"JOIN {_q(j.right_table)} ON {_q(j.left_table + '.' + j.left_column)} = "
+                     f"{_q(j.right_table + '.' + j.right_column)}")
         joined.add(j.right_table)
+    return lines
+
+
+def _where_conditions(lr: LinkResult) -> list[str]:
+    """Each resolved filter on its column, then the resolved dates on the time column."""
     where = []
     for f in lr.filters:
         vals = [sql_literal(v) for v in f["values"]]
@@ -80,6 +75,22 @@ def compile_sql(lr: LinkResult) -> str:
         tr = lr.time_range
         where.append(f"{_q(tr['column'])} BETWEEN {sql_literal(tr['start'])} AND "
                      f"{sql_literal(tr['end'])}")
+    return where
+
+
+def compile_sql(lr: LinkResult) -> str:
+    """One SELECT for ``lr``. Raises ``SQLRefused`` if the link has no metric or no table."""
+    if not lr.metrics or not lr.tables:
+        raise SQLRefused("nothing to compile: the reading has no metric or no table")
+    name = lr.metrics[0]
+    mdef = lr.metric_definitions[name]
+    groups = group_columns(lr)
+    select = [_q(c) for c in groups]
+    if lr.time_grain:
+        select.append(f"{lr.time_grain['expression']} AS {lr.time_grain['alias']}")
+    select.append(f"{mdef['expression']} AS {name}")
+    sql = [f"SELECT {', '.join(select)}", f"FROM {_q(lr.tables[0])}", *_join_lines(lr)]
+    where = _where_conditions(lr)
     if where:
         sql.append("WHERE " + " AND ".join(where))
     n_groups = len(groups) + (1 if lr.time_grain else 0)

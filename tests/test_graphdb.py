@@ -660,12 +660,13 @@ def _neptune_reader(b: graphdb.NeptuneBackend) -> graphdb.NeptuneBackend:
 
 def test_run_read_guards_scopes_and_caps(kg, db) -> None:
     name, _ = db
+    target = t2c.GraphTarget(kg.backend, SCHEMA, kg.ns)
     with pytest.raises(t2c.CypherRefused):
-        t2c.run_read(kg.backend, "MATCH (n:Reseller) DETACH DELETE n RETURN 1", SCHEMA, kg.ns)
-    res = t2c.run_read(kg.backend, "MATCH (n:BusinessEntity) RETURN n.name", SCHEMA, kg.ns, row_cap=3)
+        t2c.run_read(target, "MATCH (n:Reseller) DETACH DELETE n RETURN 1")
+    res = t2c.run_read(target, "MATCH (n:BusinessEntity) RETURN n.name", row_cap=3)
     assert len(res.rows) == 3 and res.truncated and f":BusinessEntity:{kg.ns}" in res.cypher
     # scoping: the same query, unscoped, sees every loaded namespace
-    scoped = t2c.run_read(kg.backend, "MATCH (n:ProductCategory) RETURN count(n)", SCHEMA, kg.ns).rows[0][0]
+    scoped = t2c.run_read(target, "MATCH (n:ProductCategory) RETURN count(n)").rows[0][0]
     assert scoped == len(kg.rows(f"MATCH (n:ProductCategory:{kg.ns}) RETURN n.iri AS i"))
 
 
@@ -674,9 +675,9 @@ def test_run_read_stops_a_runaway_query(kg, db) -> None:
     if name != "adventureworks":
         pytest.skip("the fixture is too small to be slow")
     with pytest.raises(graphdb.GraphStopped):       # timeout (Neo4j) or memory cap (Neptune)
-        t2c.run_read(kg.backend, "MATCH (a:Reseller), (b:Reseller), (c:Reseller), (d:Reseller) "
-                     "RETURN count(*)",
-                     SCHEMA, kg.ns, timeout_s=0.5)
+        t2c.run_read(t2c.GraphTarget(kg.backend, SCHEMA, kg.ns),
+                     "MATCH (a:Reseller), (b:Reseller), (c:Reseller), (d:Reseller) RETURN count(*)",
+                     timeout_s=0.5)
 
 
 def test_prompt_examples_pass_the_guard_and_return_rows(kg, db) -> None:
@@ -684,7 +685,7 @@ def test_prompt_examples_pass_the_guard_and_return_rows(kg, db) -> None:
     if name != "adventureworks":
         pytest.skip("the examples name AdventureWorks values")
     for q, c in t2c.EXAMPLES:
-        res = t2c.run_read(kg.backend, c, SCHEMA, kg.ns)
+        res = t2c.run_read(t2c.GraphTarget(kg.backend, SCHEMA, kg.ns), c)
         assert res.rows and res.rows[0][0], q
 
 

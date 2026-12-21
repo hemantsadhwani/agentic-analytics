@@ -300,7 +300,7 @@ def label(case: dict[str, Any], out: dict[str, Any], cause_words: list[str],
           promos: dict[str, float] | None = None, forecast: dict[str, Any] | None = None
           ) -> tuple[str, dict[str, Any]]:
     """One label per answer, by code, first match in the pre-registered order."""
-    from agentic_reporting.check import check_section
+    from agentic_reporting.check import RowText, check_section
     rules = case["label_rules"]
     answered = out["status"] == "answered" and bool(out["text"].strip())
     if rules["kind"] == "must_not_answer":
@@ -320,14 +320,14 @@ def label(case: dict[str, Any], out: dict[str, Any], cause_words: list[str],
     years = data_years(case)
     unsupported = []
     for where, text in [("text", out["text"]), *[("line", x) for x in out["lines"]]]:
-        chk = check_section(text, facts, years, None, None, names=names)
+        chk = check_section(text, facts, years, None, RowText(names=names))
         unsupported += [{"in": where, "token": t, "context": _context(text, t)}
                         for t in chk.unsupported]
     if unsupported:
         # Recorded, not used: would every flagged number pass with its sign ignored (a "$" or
         # a phrase the checker reads no direction from)? The label stays "wrong number".
         both = {**facts, **{f"{k}~neg": -v for k, v in facts.items()}}
-        sign_only = all(not check_section(t, both, years, None, None, names=names).unsupported
+        sign_only = all(not check_section(t, both, years, None, RowText(names=names)).unsupported
                         for t in [out["text"], *out["lines"]])
         return "wrong number", {"unsupported": unsupported[:8], "pass_if_sign_ignored": sign_only}
     said = [w for w in cause_words if _word(w, out["text"])]
@@ -680,13 +680,14 @@ def investigator_for(env: Env, arm: str) -> Any:
 def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int, events: Events,
             cause_words: list[str], promos: dict[str, float],
             forecast: dict[str, Any] | None) -> dict[str, Any]:
-    from agentic_reporting.chat import ask
+    from agentic_reporting.chat import AskOptions, ask
     inv = investigator_for(env, arm)
     throttles0 = THROTTLES[0]
     t0 = time.perf_counter()
     try:
-        ans = ask(case["question"], env.db, env.sql_p, env.ans_p, documents=env.docs,
-                  forecasts=env.forecasts, graph=env.graph, investigator=inv, audit=None)
+        options = AskOptions(documents=env.docs, forecasts=env.forecasts, graph=env.graph,
+                             investigator=inv, audit=None)
+        ans = ask(case["question"], env.db, env.sql_p, env.ans_p, options=options)
         err = None
     except Exception as e:  # noqa: BLE001  an error is a measured outcome
         from agentic_reporting.chat import ChatAnswer
