@@ -63,20 +63,23 @@ DEFAULT_METRICS = next((p for p in (ROOT / "specs" / "metrics.yaml", Path("specs
 DEFAULT_GRAPH_OUT = Path(".agentic_reporting") / "schema_graph.json"
 
 # Words that carry no schema meaning. Kept short and explicit so linking stays explainable.
-STOP = frozenset("""
-a an the of in on for to by per and or with from at as is are was were be been did do does
-had has have what which who whom how many much we our us me show list give get got tell
-most highest lowest top least best worst largest smallest biggest earned made each all any
-there their it its than that were did can could would please about across
-include included includes including contain contains containing during between versus vs
-compare compared breakdown split overall total we go went look see
-""".split())
+STOP = frozenset([
+    "a", "an", "the", "of", "in", "on", "for", "to", "by", "per", "and", "or", "with", "from", "at",
+    "as", "is", "are", "was", "were", "be", "been", "did", "do", "does", "had", "has", "have",
+    "what", "which", "who", "whom", "how", "many", "much", "we", "our", "us", "me", "show", "list",
+    "give", "get", "got", "tell", "most", "highest", "lowest", "top", "least", "best", "worst",
+    "largest", "smallest", "biggest", "earned", "made", "each", "all", "any", "there", "their",
+    "it", "its", "than", "that", "were", "did", "can", "could", "would", "please", "about",
+    "across", "include", "included", "includes", "including", "contain", "contains", "containing",
+    "during", "between", "versus", "vs", "compare", "compared", "breakdown", "split", "overall",
+    "total", "we", "go", "went", "look", "see",
+])
 # Time words: not linked to a node, but they count as understood (the SQL writer handles
 # "last month" with the metric's time column).
-TIME_WORDS = frozenset("""
-last latest previous prior current this month monthly week weekly year yearly quarter day
-daily today yesterday
-""".split())
+TIME_WORDS = frozenset([
+    "last", "latest", "previous", "prior", "current", "this", "month", "monthly", "week", "weekly",
+    "year", "yearly", "quarter", "day", "daily", "today", "yesterday",
+])
 # Column-name parts too generic to link on by themselves.
 GENERIC = frozenset({"id", "name", "at", "to", "of", "the", "is", "pct", "key", "english",
                      "alternate"})

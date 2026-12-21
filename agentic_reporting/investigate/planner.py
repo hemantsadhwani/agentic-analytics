@@ -448,12 +448,12 @@ def round2_minimum(run: Run, top: list[Mover], avail: dict[str, str], tasks: lis
     room = run.caps.follow_up_tasks - len(tasks)
     added: list[Task] = []
     notes: list[str] = []
-    if room > 0 and "documents" in asks and not any(t.agent == "documents" for t in tasks):
-        if (t := _documents_for_movers(run, top, avail, asks["documents"])) is not None:
-            t.added_by = f"{PLAYBOOK_RULE} (a document search on the top movers' names)"
-            added.append(t)
-            notes.append("added a document search on the top movers' names")
-            room -= 1
+    if (room > 0 and "documents" in asks and not any(t.agent == "documents" for t in tasks)
+            and (t := _documents_for_movers(run, top, avail, asks["documents"])) is not None):
+        t.added_by = f"{PLAYBOOK_RULE} (a document search on the top movers' names)"
+        added.append(t)
+        notes.append("added a document search on the top movers' names")
+        room -= 1
     if room > 0 and "sales" in asks and (t := _promotion_split(run, top[0], tasks, asks["sales"])):
         t.added_by = f"{PLAYBOOK_RULE} (a promotion ran at the same time: the mover split by " \
                      "promotion type)"

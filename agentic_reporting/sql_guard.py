@@ -35,10 +35,11 @@ from typing import Any
 
 _STRING_RE = re.compile(r"'(?:[^']|'')*'")
 _NAME = r'(?:"[^"]+"|\[[^\]]+\]|`[^`]+`|\w+)'
-_KEYWORDS = frozenset("""
-on join inner left right full outer cross natural using where group order limit having union
-intersect except select from as and or not
-""".split())
+_KEYWORDS = frozenset([
+    "on", "join", "inner", "left", "right", "full", "outer", "cross", "natural", "using", "where",
+    "group", "order", "limit", "having", "union", "intersect", "except", "select", "from", "as",
+    "and", "or", "not",
+])
 # FROM x [AS] a | JOIN x [AS] a   (x may be "(": a sub-select, read by its alias later)
 _NOT_ALIAS = "|".join(sorted(_KEYWORDS))
 _SOURCE_RE = re.compile(rf"\b(FROM|JOIN)\s+({_NAME})(?:\s+(?:AS\s+)?(?!(?:{_NOT_ALIAS})\b)({_NAME}))?",

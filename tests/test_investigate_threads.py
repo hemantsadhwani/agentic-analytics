@@ -61,9 +61,10 @@ class StubBedrock:
         self.fake = FakeEmbedder()
         self.gate: threading.Barrier | None = None
 
-    def invoke_model(self, *, modelId: str, body: str, contentType: str, accept: str
-                     ) -> dict[str, Any]:
-        text = json.loads(body)["inputText"]
+    def invoke_model(self, **request: str) -> dict[str, Any]:
+        """boto3 takes AWS's own camelCase keywords; the call must send exactly these four."""
+        assert set(request) == {"modelId", "body", "contentType", "accept"}
+        text = json.loads(request["body"])["inputText"]
         if self.gate is not None:
             self.gate.wait()
             time.sleep(0.02)

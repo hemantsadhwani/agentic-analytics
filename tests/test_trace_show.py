@@ -25,16 +25,15 @@ def lines():
     tracing.set_exporter(trace_export.LineExporter(out))
     try:
         with tracing.trace("sales-assistant"):
-            with tracing.observation("planner", as_type="agent"):
-                with tracing.observation("llm", as_type="generation", model="m-1") as g:
-                    g.update(model="m-1", usage_details={"input": 800, "output": 90},
-                             cost_details={"total": 0.00042}, metadata={"schema": "Plan"})
-            with tracing.observation("sales", as_type="agent", metadata={"task": "t1"}):
-                with tracing.observation("governed_sql", as_type="tool"):
-                    pass
-            with pytest.raises(RuntimeError):
-                with tracing.observation("forecast", as_type="agent"):
-                    raise RuntimeError("the store is gone")
+            with (tracing.observation("planner", as_type="agent"),
+                  tracing.observation("llm", as_type="generation", model="m-1") as g):
+                g.update(model="m-1", usage_details={"input": 800, "output": 90},
+                         cost_details={"total": 0.00042}, metadata={"schema": "Plan"})
+            with (tracing.observation("sales", as_type="agent", metadata={"task": "t1"}),
+                  tracing.observation("governed_sql", as_type="tool")):
+                pass
+            with pytest.raises(RuntimeError), tracing.observation("forecast", as_type="agent"):
+                raise RuntimeError("the store is gone")
         with tracing.trace("sales-assistant"):          # a second, unrelated trace
             pass
     finally:
@@ -121,8 +120,8 @@ class _Logs:
         self.queries.append(kw)
         return {"queryId": str(len(self.queries) - 1)}
 
-    def get_query_results(self, queryId: str):
-        rows = self.answers[int(queryId)]
+    def get_query_results(self, **request: str):
+        rows = self.answers[int(request["queryId"])]           # boto3's camelCase keyword
         return {"status": "Complete",
                 "results": [[{"field": "@message", "value": m}, {"field": "@ptr", "value": "p"}]
                             for m in rows]}

@@ -46,9 +46,8 @@ def test_one_answer_is_one_line_in_the_embedded_metric_format(monkeypatch, capsy
 
 def test_a_raise_counts_as_an_error_and_is_reraised(monkeypatch, capsys) -> None:
     monkeypatch.setenv("AR_METRICS_NAMESPACE", "Aref")
-    with pytest.raises(ValueError, match="boom"):
-        with metrics.answering():
-            raise ValueError("boom")
+    with pytest.raises(ValueError, match="boom"), metrics.answering():
+        raise ValueError("boom")
     (rec,) = lines(capsys)
     assert (rec["Answers"], rec["AnswerErrors"], rec["status"]) == (1, 1, None)
 
@@ -88,9 +87,8 @@ def test_the_line_names_the_trace_of_its_answer_and_never_an_older_one(monkeypat
     exporter = InMemorySpanExporter()
     tracing.set_exporter(exporter)
     try:
-        with metrics.answering():
-            with tracing.trace("sales-assistant"):
-                pass                                   # the root has ended when the line is written
+        with metrics.answering(), tracing.trace("sales-assistant"):
+            pass                                   # the root has ended when the line is written
         with metrics.answering():
             pass                                       # no trace this time: no stale id
     finally:

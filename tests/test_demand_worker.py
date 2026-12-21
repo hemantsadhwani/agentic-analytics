@@ -191,7 +191,7 @@ ENDINGS = {  # verdict: (state, status text, sign_off in the log)
 
 
 def test_only_a_model_review_verdict_waits_for_a_planner() -> None:
-    assert rules.SIGN_OFF == frozenset({"re_evaluate"})
+    assert frozenset({"re_evaluate"}) == rules.SIGN_OFF
 
 
 @pytest.mark.parametrize("verdict", list(ENDINGS))

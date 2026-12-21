@@ -87,10 +87,9 @@ def test_an_answer_hands_back_its_own_trace_and_the_collector_lets_it_go(monkeyp
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
     tracing.set_exporter(InMemorySpanExporter())
     try:
-        with metrics.answering() as m:
-            with tracing.trace("sales-assistant"):
-                with tracing.observation("execute_tool governed_sql", as_type="tool"):
-                    pass
+        with (metrics.answering() as m, tracing.trace("sales-assistant"),
+              tracing.observation("execute_tool governed_sql", as_type="tool")):
+            pass
         assert m["trace"]["spans"][0]["name"].endswith("sales-assistant")
         assert [s["depth"] for s in m["trace"]["spans"]] == [0, 1]
         assert tracing.take(m["trace"]["trace_id"]) == []          # taken once, then gone

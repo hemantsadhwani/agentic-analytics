@@ -18,6 +18,7 @@ train on exactly the same rows. AWS profile ``agentic`` only (``AWS_PROFILE`` is
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import io
 import json
@@ -194,10 +195,8 @@ def ensure_role(sess) -> str:
                               Tags=TAGS)["Role"]["Arn"]
         time.sleep(10)                                     # IAM propagation
     current = None
-    try:
+    with contextlib.suppress(iam.exceptions.NoSuchEntityException):
         current = iam.get_role_policy(RoleName=ROLE_NAME, PolicyName="reader-train")["PolicyDocument"]
-    except iam.exceptions.NoSuchEntityException:
-        pass
     if current != policy:
         iam.put_role_policy(RoleName=ROLE_NAME, PolicyName="reader-train",
                             PolicyDocument=json.dumps(policy))

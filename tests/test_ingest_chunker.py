@@ -11,20 +11,20 @@ from agentic_reporting.ingest.model import EVERYONE, SOURCE, Caption, Element, P
 HEADER = ["Product", "Number", "Colour", "Size", "List price", "Dealer price"]
 
 
-def H(text: str, level: int = 1, **kw) -> Element:
+def heading(text: str, level: int = 1, **kw) -> Element:
     return Element(kind="heading", page=0, text=text, level=level, **kw)
 
 
-def T(text: str, **kw) -> Element:
+def paragraph(text: str, **kw) -> Element:
     return Element(kind="text", page=0, text=text, **kw)
 
 
-def TB(rows: list[list[str]], header: list[str] | None = None, title: str = "", **kw) -> Element:
+def table(rows: list[list[str]], header: list[str] | None = None, title: str = "", **kw) -> Element:
     return Element(kind="table", page=0, text=title, header=HEADER if header is None else header,
                    rows=rows, **kw)
 
 
-def F(image: str | None = None, text: str = "", **kw) -> Element:
+def figure(image: str | None = None, text: str = "", **kw) -> Element:
     return Element(kind="figure", page=0, image=image, text=text, **kw)
 
 
@@ -44,8 +44,9 @@ def bike(i: int, size: str = "42") -> list[str]:
 # --- furniture ----------------------------------------------------------------------------------
 
 def test_footer_removed_across_three_pages_even_though_page_numbers_differ():
-    d = doc(*(page(n, H("Price list 2014"), T(f"Body text on page {'one two three'.split()[n - 1]}."),
-                   T(f"Adventure Works - page {n} of 3")) for n in (1, 2, 3)))
+    d = doc(*(page(n, heading("Price list 2014"),
+                   paragraph(f"Body text on page {['one', 'two', 'three'][n - 1]}."),
+                   paragraph(f"Adventure Works - page {n} of 3")) for n in (1, 2, 3)))
     assert furniture(d) == {"price list", "adventure works - page of"}
     chunks = chunk(d, title="Price list")
     assert [c.text for c in chunks] == ["Body text on page one.\n\nBody text on page two.\n\n"
@@ -54,19 +55,20 @@ def test_footer_removed_across_three_pages_even_though_page_numbers_differ():
 
 
 def test_furniture_needs_more_than_half_and_at_least_two_pages():
-    two_of_three = doc(page(1, T("Draft")), page(2, T("Draft")), page(3, T("x")))
+    two_of_three = doc(page(1, paragraph("Draft")), page(2, paragraph("Draft")), page(3, paragraph("x")))
     assert "draft" in furniture(two_of_three)
-    two_of_four = doc(page(1, T("Draft")), page(2, T("Draft")), page(3, T("x")), page(4, T("y")))
+    two_of_four = doc(page(1, paragraph("Draft")), page(2, paragraph("Draft")),
+                      page(3, paragraph("x")), page(4, paragraph("y")))
     assert "draft" not in furniture(two_of_four)
-    assert furniture(doc(page(1, T("Only once"), T("Only once")))) == set()
+    assert furniture(doc(page(1, paragraph("Only once"), paragraph("Only once")))) == set()
 
 
 # --- text -----------------------------------------------------------------------------------------
 
 def test_heading_path_carries_over_a_page_break_and_levels_reset():
-    d = doc(page(1, H("Bikes", 1), H("Road Bikes", 2), T("Fast bikes.")),
-            page(2, T("Light frames."), H("Mountain Bikes", 2), T("Rugged bikes."),
-                 H("Accessories", 1), T("Helmets and locks.")))
+    d = doc(page(1, heading("Bikes", 1), heading("Road Bikes", 2), paragraph("Fast bikes.")),
+            page(2, paragraph("Light frames."), heading("Mountain Bikes", 2), paragraph("Rugged bikes."),
+                 heading("Accessories", 1), paragraph("Helmets and locks.")))
     chunks = chunk(d, title="Price list")
     assert [(c.meta["section"], c.meta["pages"]) for c in chunks] == [
         ("Bikes > Road Bikes", [1, 2]), ("Bikes > Mountain Bikes", [2]), ("Accessories", [2])]
@@ -76,7 +78,7 @@ def test_heading_path_carries_over_a_page_break_and_levels_reset():
 
 
 def test_heading_without_text_gives_no_chunk():
-    d = doc(page(1, H("Bikes"), H("Road Bikes", 2), H("Accessories"), T("Locks.")))
+    d = doc(page(1, heading("Bikes"), heading("Road Bikes", 2), heading("Accessories"), paragraph("Locks.")))
     assert [c.title for c in chunk(d, title="P")] == ["P, page 1, Accessories"]
 
 
@@ -84,7 +86,8 @@ def test_long_section_is_cut_only_at_paragraph_and_sentence_ends():
     sentence = "The frame is light and stiff for long climbs."          # 45 chars
     paras = [" ".join([sentence] * 6) for _ in range(5)]                 # ~275 chars each
     long_para = " ".join(f"Sentence number {i} keeps the rider comfortable." for i in range(80))
-    d = doc(page(1, H("Bikes"), *(T(p) for p in paras), T(long_para), T("Short closing note.")))
+    d = doc(page(1, heading("Bikes"), *(paragraph(p) for p in paras), paragraph(long_para),
+                 paragraph("Short closing note.")))
     chunks = chunk(d, title="P")
     assert len(chunks) > 3
     for c in chunks:
@@ -100,7 +103,7 @@ def test_long_section_is_cut_only_at_paragraph_and_sentence_ends():
 
 def test_one_overlong_sentence_stays_whole():
     words = "word " * 300
-    d = doc(page(1, T(words.strip() + ".")))
+    d = doc(page(1, paragraph(words.strip() + ".")))
     [c] = chunk(d, title="P")
     assert len(c.text) > MAX_TEXT_CHARS          # never cut inside a sentence
 
@@ -110,7 +113,7 @@ def test_one_overlong_sentence_stays_whole():
 def test_group_rows_give_one_chunk_per_group_and_every_row_names_every_column():
     rows = [["Road Bikes", "", "", "", "", ""], bike(150), bike(250),
             ["", "Mountain Bikes", "", "", "", ""], bike(200), bike(300), bike(400)]
-    d = doc(page(1, H("Bikes"), TB(rows, title="Bikes 2014")))
+    d = doc(page(1, heading("Bikes"), table(rows, title="Bikes 2014")))
     chunks = chunk(d, title="Price list")
     assert [c.meta["group"] for c in chunks] == ["Road Bikes", "Mountain Bikes"]
     assert [c.meta["rows"] for c in chunks] == [2, 3]
@@ -127,12 +130,12 @@ def test_group_rows_give_one_chunk_per_group_and_every_row_names_every_column():
 
 
 def test_empty_cells_are_skipped():
-    d = doc(page(1, TB([["Cable lock", "LK-1", "", "", "25.00", ""]])))
+    d = doc(page(1, table([["Cable lock", "LK-1", "", "", "25.00", ""]])))
     assert chunk(d, title="P")[0].text == "Product: Cable lock; Number: LK-1; List price: 25.00."
 
 
 def test_table_without_groups_is_cut_every_ten_rows():
-    d = doc(page(1, H("Bikes"), H("Road Bikes", 2), TB([bike(i) for i in range(100, 123)])))
+    d = doc(page(1, heading("Bikes"), heading("Road Bikes", 2), table([bike(i) for i in range(100, 123)])))
     chunks = chunk(d, title="Price list")
     assert [c.meta["rows"] for c in chunks] == [10, 10, 3]
     assert all(c.meta["group"] is None for c in chunks)
@@ -142,17 +145,18 @@ def test_table_without_groups_is_cut_every_ten_rows():
 
 def test_fifteen_row_cap_inside_one_group_keeps_the_label():
     rows = [["Road Bikes", "", "", "", "", ""], *(bike(i) for i in range(100, 120))]
-    chunks = chunk(doc(page(1, TB(rows))), title="P")
+    chunks = chunk(doc(page(1, table(rows))), title="P")
     assert [c.meta["rows"] for c in chunks] == [15, 5]
     assert all(c.text.startswith("Group: Road Bikes.") for c in chunks)
 
 
 def test_continued_table_keeps_header_title_and_group_over_the_page_break():
-    p1 = page(1, H("Bikes"), TB([["Road Bikes", "", "", "", "", ""], bike(150), bike(250)], title="Bikes"),
-              T("Adventure Works"))
-    p2 = page(2, H("Bikes"), TB([bike(350), ["Touring Bikes", "", "", "", "", ""], bike(450)],
-                                header=[], continued=True), T("Adventure Works"))
-    p3 = page(3, T("Adventure Works"), TB([bike(550)], header=list(HEADER), continued=True))
+    p1 = page(1, heading("Bikes"),
+              table([["Road Bikes", "", "", "", "", ""], bike(150), bike(250)], title="Bikes"),
+              paragraph("Adventure Works"))
+    p2 = page(2, heading("Bikes"), table([bike(350), ["Touring Bikes", "", "", "", "", ""], bike(450)],
+                                header=[], continued=True), paragraph("Adventure Works"))
+    p3 = page(3, paragraph("Adventure Works"), table([bike(550)], header=list(HEADER), continued=True))
     chunks = chunk(doc(p1, p2, p3), title="P")
     assert [(c.meta["group"], c.meta["rows"], c.meta["pages"]) for c in chunks] == [
         ("Road Bikes", 3, [1, 2]), ("Touring Bikes", 2, [2, 3])]
@@ -164,7 +168,7 @@ def test_continued_table_keeps_header_title_and_group_over_the_page_break():
 
 
 def test_header_less_table_uses_column_numbers():
-    d = doc(page(1, TB([["Cable lock", "25.00"]], header=[])))
+    d = doc(page(1, table([["Cable lock", "25.00"]], header=[])))
     assert chunk(d, title="P")[0].text == "Column 1: Cable lock; Column 2: 25.00."
 
 
@@ -177,9 +181,9 @@ def cap(image: str, kind: str = "photo", caption: str = "A black mountain bike o
 
 
 def test_figures_with_caption_visible_text_placeholder_and_none():
-    d = doc(page(1, H("Bikes"), F("s1"), F("s2"), F("s3"), F("s4"), F(None),
-                 F("s5", text="Figure 3: frame.")),
-            page(2, F("s1")))
+    d = doc(page(1, heading("Bikes"), figure("s1"), figure("s2"), figure("s3"), figure("s4"), figure(None),
+                 figure("s5", text="Figure 3: frame.")),
+            page(2, figure("s1")))
     captions = {"s1": cap("s1"), "s2": cap("s2", "chart", "Sales by month.", "Total 2,294"),
                 "s3": cap("s3", "placeholder", ""), "s4": cap("s4", "logo", "Logo.")}
     chunks = chunk(d, captions, title="Price list")
@@ -199,7 +203,7 @@ def test_figures_with_caption_visible_text_placeholder_and_none():
 
 
 def test_confirmed_figure():
-    d = doc(page(1, F("s1")))
+    d = doc(page(1, figure("s1")))
     [c] = chunk(d, {"s1": cap("s1")}, title="P", confirmed={(1, 0)})
     assert (c.meta["read_by"], c.meta["confirmed"]) == ("model", True)
 
@@ -207,8 +211,8 @@ def test_confirmed_figure():
 # --- ids, entities, stamps -----------------------------------------------------------------------
 
 def _sample(later: str = "Helmets.") -> ParsedDoc:
-    return doc(page(1, H("Bikes"), T("Road bikes."), TB([bike(150)]), F("s1")),
-               page(2, H("Accessories"), T(later), TB([bike(i) for i in range(200, 225)])))
+    return doc(page(1, heading("Bikes"), paragraph("Road bikes."), table([bike(150)]), figure("s1")),
+               page(2, heading("Accessories"), paragraph(later), table([bike(i) for i in range(200, 225)])))
 
 
 def test_ids_unique_deterministic_and_stable_when_a_later_page_changes():
@@ -231,7 +235,8 @@ def test_duplicate_id_raises():
                               refs=[(1, i)], reads=[((1, i), "code")], box=None)
 
     with pytest.raises(ValueError, match="duplicate chunk id"):
-        chunker._finish(doc(page(1, T("a"))), [draft("p1:t0", 0), draft("p1:t0:1", 1), draft("p1:t0", 2)],
+        chunker._finish(doc(page(1, paragraph("a"))),
+                        [draft("p1:t0", 0), draft("p1:t0:1", 1), draft("p1:t0", 2)],
                         readers=[EVERYONE], mentions=None, confirmed=set())
 
 
@@ -242,8 +247,8 @@ def test_entities_only_for_single_valued_columns_mentions_keep_all():
         out["DimProduct.Model"] += out["DimProduct.Model"][:1]          # a repeat is not a second value
         return out
 
-    d = doc(page(1, H("Bikes"), T("The Mountain-200 is new."), H("Bikes"),
-                 T("Mountain-200 and Mountain-100 and Road-150.")))
+    d = doc(page(1, heading("Bikes"), paragraph("The Mountain-200 is new."), heading("Bikes"),
+                 paragraph("Mountain-200 and Mountain-100 and Road-150.")))
     one, many = chunk(d, title="P", mentions=mentions)
     assert one.entities == {"DimProduct.Category": "Bikes", "DimProduct.Model": "Mountain-200"}
     assert many.entities == {"DimProduct.Category": "Bikes"}
@@ -253,7 +258,7 @@ def test_entities_only_for_single_valued_columns_mentions_keep_all():
 
 
 def test_meta_keys_and_box():
-    d = doc(page(1, T("Hello.", box=(0.1, 0.2, 0.9, 0.3))))
+    d = doc(page(1, paragraph("Hello.", box=(0.1, 0.2, 0.9, 0.3))))
     [c] = chunk(d, title="P")
     assert c.meta == {"doc": "price-list", "doc_sha": "abc123", "page": 1, "pages": [1], "kind": "text",
                       "section": "", "box": [0.1, 0.2, 0.9, 0.3], "readers": [EVERYONE],
@@ -261,9 +266,9 @@ def test_meta_keys_and_box():
 
 
 def test_read_by_is_the_weakest_and_confirmed_needs_every_element():
-    d = doc(page(1, T("Code text 1."), T("OCR text 2.", read_by="ocr")),
-            page(2, T("Model text 3.", read_by="model"), H("Next"), T("Only OCR 4.", read_by="ocr"),
-                 H("Last"), T("Only code 5.")))
+    d = doc(page(1, paragraph("Code text 1."), paragraph("OCR text 2.", read_by="ocr")),
+            page(2, paragraph("Model text 3.", read_by="model"), heading("Next"),
+                 paragraph("Only OCR 4.", read_by="ocr"), heading("Last"), paragraph("Only code 5.")))
     mixed, ocr, code = chunk(d, title="P")
     assert (mixed.meta["read_by"], mixed.meta["confirmed"]) == ("model", False)
     assert (ocr.meta["read_by"], ocr.meta["confirmed"]) == ("ocr", False)
@@ -275,7 +280,7 @@ def test_read_by_is_the_weakest_and_confirmed_needs_every_element():
 
 
 def test_readers_default_and_explicit():
-    d = doc(page(1, T("x")))
+    d = doc(page(1, paragraph("x")))
     assert chunk(d, title="P")[0].meta["readers"] == [EVERYONE]
     assert chunk(d, title="P", readers=["finance", "sales"])[0].meta["readers"] == ["finance", "sales"]
 
@@ -284,14 +289,14 @@ def test_readers_default_and_explicit():
 
 def test_caption_without_a_number_under_a_code_read_heading_with_digits_is_confirmed():
     # The heading "Mountain-200" came from the file's letters: its digits are facts.
-    d = doc(page(1, H("Mountain-200"), F("s1")))
+    d = doc(page(1, heading("Mountain-200"), figure("s1")))
     c = chunk(d, {"s1": cap("s1")}, title="Catalogue")[0]
     assert (c.meta["read_by"], c.meta["confirmed"], c.meta["section"]) == ("model", True, "Mountain-200")
 
 
 def test_heading_read_from_pixels_is_a_claim_of_every_chunk_under_it():
-    d = doc(page(1, H("Mountain-200", read_by="ocr"), T("A sturdy bike."), F("s1"),
-                 TB([["Frame", "Aluminium"]], ["Part", "Material"])))
+    d = doc(page(1, heading("Mountain-200", read_by="ocr"), paragraph("A sturdy bike."), figure("s1"),
+                 table([["Frame", "Aluminium"]], ["Part", "Material"])))
     chunks = chunk(d, {"s1": cap("s1")}, title="Catalogue")
     assert [c.meta["confirmed"] for c in chunks] == [False, False, False]
     assert [c.meta["read_by"] for c in chunks] == ["ocr", "model", "ocr"]
@@ -300,18 +305,18 @@ def test_heading_read_from_pixels_is_a_claim_of_every_chunk_under_it():
 
 
 def test_a_new_heading_at_the_same_level_drops_the_old_headings_claim():
-    d = doc(page(1, H("Sale 2014", read_by="model"), T("Old."), H("Notes", read_by="model"),
-                 T("New.", read_by="model")))
+    d = doc(page(1, heading("Sale 2014", read_by="model"), paragraph("Old."),
+                 heading("Notes", read_by="model"), paragraph("New.", read_by="model")))
     old, new = chunk(d, title="Flyer")
     assert (old.meta["confirmed"], new.meta["confirmed"]) == (False, True)
 
 
 def test_only_rows_with_digits_from_pixels_need_confirming():
-    d = doc(page(1, TB([["Frame", "Aluminium"], ["Weight", "12 kg"]], ["Part", "Value"], read_by="ocr")))
+    d = doc(page(1, table([["Frame", "Aluminium"], ["Weight", "12 kg"]], ["Part", "Value"], read_by="ocr")))
     (c,) = chunk(d, title="Spec")
     assert c.meta["confirmed"] is False
     (c,) = chunk(d, title="Spec", confirmed={(1, 0)})
     assert c.meta["confirmed"] is True
-    d = doc(page(1, TB([["Frame", "Aluminium"]], ["Part", "Value"], read_by="ocr")))
+    d = doc(page(1, table([["Frame", "Aluminium"]], ["Part", "Value"], read_by="ocr")))
     (c,) = chunk(d, title="Spec")
     assert c.meta["confirmed"] is True                 # no digit anywhere: nothing to confirm

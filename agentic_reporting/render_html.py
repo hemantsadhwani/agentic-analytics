@@ -152,14 +152,14 @@ def band_values(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> l
     return [(r[lo], r[hi]) if is_number(r[lo]) and is_number(r[hi]) else None for r in rows]
 
 
-def band_path(band: list[tuple[float, float] | None], X: Any, Y: Any) -> str:
+def band_path(band: list[tuple[float, float] | None], x_at: Any, y_at: Any) -> str:
     """The shaded range as one closed shape: along the high ends left to right, then back
     along the low ends. Drawn before the lines, so it sits behind them."""
     pts = [(i, b) for i, b in enumerate(band) if b is not None]
     if not pts:
         return ""
-    top = [f"{X(i):.1f},{Y(high):.1f}" for i, (_, high) in pts]
-    bottom = [f"{X(i):.1f},{Y(low):.1f}" for i, (low, _) in reversed(pts)]
+    top = [f"{x_at(i):.1f},{y_at(high):.1f}" for i, (_, high) in pts]
+    bottom = [f"{x_at(i):.1f},{y_at(low):.1f}" for i, (low, _) in reversed(pts)]
     return f'<path class="band" d="M{"L".join(top + bottom)}Z"/>'
 
 
@@ -184,22 +184,22 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
     band = band_values(cols, rows, ch)                 # [] unless the chart type is band
     hi = max([*(v for s in vals for v in s if v is not None), *(b[1] for b in band if b)], default=0.0)
     ticks = nice_ticks(hi)
-    L, R, T, B = 52, 76, 14, 30
-    H = 240
-    pw, ph = W - L - R, H - T - B
+    left, right, top, bottom = 52, 76, 14, 30        # margins of the plot area, in SVG units
+    height = 240
+    pw, ph = W - left - right, height - top - bottom
     n = len(rows)
 
-    def X(i: int) -> float:
-        return L + (pw * i / (n - 1) if n > 1 else pw / 2)
+    def x_at(i: int) -> float:
+        return left + (pw * i / (n - 1) if n > 1 else pw / 2)
 
-    def Y(v: float) -> float:
-        return T + ph - ph * v / ticks[-1]
+    def y_at(v: float) -> float:
+        return top + ph - ph * v / ticks[-1]
 
-    out = [f'<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
+    out = [f'<svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
     for t in ticks:
-        out.append(f'<line class="grid" x1="{L}" x2="{L + pw}" y1="{Y(t):.1f}" y2="{Y(t):.1f}"/>')
-        out.append(f'<text class="tick" x="{L - 8}" y="{Y(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
-    out.append(f'<line class="axis" x1="{L}" x2="{L + pw}" y1="{Y(0):.1f}" y2="{Y(0):.1f}"/>')
+        out.append(f'<line class="grid" x1="{left}" x2="{left + pw}" y1="{y_at(t):.1f}" y2="{y_at(t):.1f}"/>')
+        out.append(f'<text class="tick" x="{left - 8}" y="{y_at(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
+    out.append(f'<line class="axis" x1="{left}" x2="{left + pw}" y1="{y_at(0):.1f}" y2="{y_at(0):.1f}"/>')
     step = 1 if n <= 7 else 2
     for i, r in enumerate(rows):
         if i % step and i != n - 1:
@@ -207,31 +207,31 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
         ym = _month(r[xi])
         lab = (MONTHS[ym[1] - 1] + (f" {str(ym[0])[2:]}" if i == 0 or ym[1] == 1 or i == n - 1 else "")
                ) if ym else str(r[xi])
-        out.append(f'<text class="tick" x="{X(i):.1f}" y="{H - 10}" text-anchor="middle">{esc(lab)}</text>')
-    out.append(band_path(band, X, Y))
+        out.append(f'<text class="tick" x="{x_at(i):.1f}" y="{height - 10}" text-anchor="middle">{esc(lab)}</text>')
+    out.append(band_path(band, x_at, y_at))
     for s, c in zip(vals, classes, strict=True):
-        pts = [(X(i), Y(v)) for i, v in enumerate(s) if v is not None]
+        pts = [(x_at(i), y_at(v)) for i, v in enumerate(s) if v is not None]
         if pts:
             d = "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
             out.append(f'<path class="line {c}" d="{d}"/>')
     # end markers and end labels (value at the end; skipped when two labels would collide)
     ends = [(s[-1], c, nm) for s, c, nm in zip(vals, classes, names, strict=True) if s and s[-1] is not None]
-    ys_end = sorted(Y(v) for v, _, _ in ends)
+    ys_end = sorted(y_at(v) for v, _, _ in ends)
     collide = any(b - a < 26 for a, b in zip(ys_end, ys_end[1:], strict=False))
     for v, c, nm in ends:
-        out.append(f'<circle class="dot {c}" cx="{X(n - 1):.1f}" cy="{Y(v):.1f}" r="4"/>')
+        out.append(f'<circle class="dot {c}" cx="{x_at(n - 1):.1f}" cy="{y_at(v):.1f}" r="4"/>')
         if not collide:
-            out.append(f'<text class="endlab" x="{X(n - 1) + 10:.1f}" y="{Y(v) - 2:.1f}">{esc(compact(v, fmt))}</text>'
-                       f'<text class="endname" x="{X(n - 1) + 10:.1f}" y="{Y(v) + 12:.1f}">{esc(nm)}</text>')
-    out.append(f'<line class="crosshair" x1="0" x2="0" y1="{T}" y2="{T + ph}" visibility="hidden"/>')
+            out.append(f'<text class="endlab" x="{x_at(n - 1) + 10:.1f}" y="{y_at(v) - 2:.1f}">{esc(compact(v, fmt))}</text>'
+                       f'<text class="endname" x="{x_at(n - 1) + 10:.1f}" y="{y_at(v) + 12:.1f}">{esc(nm)}</text>')
+    out.append(f'<line class="crosshair" x1="0" x2="0" y1="{top}" y2="{top + ph}" visibility="hidden"/>')
     for i, r in enumerate(rows):       # hit columns: the crosshair finds the X
-        x0 = X(i) - (pw / (n - 1) / 2 if n > 1 else pw / 2)
+        x0 = x_at(i) - (pw / (n - 1) / 2 if n > 1 else pw / 2)
         tip_rows = [(full(s[i], fmt), nm, c) for s, nm, c in zip(vals, names, classes, strict=True)]
         if band and band[i]:
             tip_rows.append((f"{full(band[i][0], fmt)} to {full(band[i][1], fmt)}", ch.get("band_label") or "range", "band"))
         tip = _tip(month_label(r[xi], long=True), tip_rows)
-        out.append(f'<rect class="hit" tabindex="0" x="{max(x0, L - 4):.1f}" y="{T}" width="{pw / max(n - 1, 1):.1f}" '
-                   f'height="{ph}" data-x="{X(i):.1f}" data-tip="{tip}"/>')
+        out.append(f'<rect class="hit" tabindex="0" x="{max(x0, left - 4):.1f}" y="{top}" width="{pw / max(n - 1, 1):.1f}" '
+                   f'height="{ph}" data-x="{x_at(i):.1f}" data-tip="{tip}"/>')
     out.append("</svg>")
     return _legend(names, classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)
 
@@ -245,36 +245,36 @@ def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
     k = len(ys)
     bar = 16 if k == 1 else 11
     band = (bar + 14) if k == 1 else (k * bar + (k - 1) * 2 + 14)
-    L, R, T = 112, 56, 22
+    left, right, top = 112, 56, 22        # margins of the plot area, in SVG units
     n = len(rows)
-    H = T + band * n + 6
-    pw = W - L - R
+    height = top + band * n + 6
+    pw = W - left - right
     hi = max((r[j] for r in rows for j in ys if is_number(r[j])), default=0.0)
     ticks = nice_ticks(hi, 4)
 
-    def X(v: float) -> float:
-        return L + pw * max(v, 0) / ticks[-1]
+    def x_at(v: float) -> float:
+        return left + pw * max(v, 0) / ticks[-1]
 
-    out = [f'<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
+    out = [f'<svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
     for t in ticks:
-        out.append(f'<line class="grid" x1="{X(t):.1f}" x2="{X(t):.1f}" y1="{T - 4}" y2="{H - 4}"/>')
-        out.append(f'<text class="tick" x="{X(t):.1f}" y="{T - 9}" text-anchor="middle">{esc(compact(t, fmt))}</text>')
+        out.append(f'<line class="grid" x1="{x_at(t):.1f}" x2="{x_at(t):.1f}" y1="{top - 4}" y2="{height - 4}"/>')
+        out.append(f'<text class="tick" x="{x_at(t):.1f}" y="{top - 9}" text-anchor="middle">{esc(compact(t, fmt))}</text>')
     for i, r in enumerate(rows):
-        y0 = T + i * band + 7
+        y0 = top + i * band + 7
         name = str(r[xi])
         short = name if len(name) <= 17 else name[:16] + "…"
-        out.append(f'<text class="cat" x="{L - 10}" y="{y0 + (band - 14) / 2 + 4:.1f}" text-anchor="end">{esc(short)}</text>')
+        out.append(f'<text class="cat" x="{left - 10}" y="{y0 + (band - 14) / 2 + 4:.1f}" text-anchor="end">{esc(short)}</text>')
         for s, j in enumerate(ys):
             v = r[j] if is_number(r[j]) else 0.0
             yb = y0 + s * (bar + 2)
-            w = X(v) - L
+            w = x_at(v) - left
             if w > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(L, yb, w, bar)}"/>')
+                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(left, yb, w, bar)}"/>')
             if s == 0:                              # value at the tip, accent series only
-                out.append(f'<text class="val" x="{L + w + 6:.1f}" y="{yb + bar / 2 + 4:.1f}">{esc(compact(v, fmt))}</text>')
+                out.append(f'<text class="val" x="{left + w + 6:.1f}" y="{yb + bar / 2 + 4:.1f}">{esc(compact(v, fmt))}</text>')
         tip = _tip(name, [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
         out.append(f'<rect class="hit" tabindex="0" x="0" y="{y0 - 5:.1f}" width="{W}" height="{band:.1f}" data-tip="{tip}"/>')
-    out.append(f'<line class="axis" x1="{L}" x2="{L}" y1="{T - 4}" y2="{H - 4}"/>')
+    out.append(f'<line class="axis" x1="{left}" x2="{left}" y1="{top - 4}" y2="{height - 4}"/>')
     out.append("</svg>")
     return _legend(names, classes, "rect") + "".join(out)
 
@@ -286,31 +286,31 @@ def bar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str
     classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
                for i in range(len(ys))]
     k, n = len(ys), len(rows)
-    L, R, T, B, H = 52, 12, 14, 30, 230
-    pw, ph = W - L - R, H - T - B
+    left, right, top, bottom, height = 52, 12, 14, 30, 230        # margins and height, in SVG units
+    pw, ph = W - left - right, height - top - bottom
     slot = pw / max(n, 1)
     bar = min(24.0, (slot * 0.6 - (k - 1) * 2) / k)
     hi = max((r[j] for r in rows for j in ys if is_number(r[j])), default=0.0)
     ticks = nice_ticks(hi)
 
-    def Y(v: float) -> float:
-        return T + ph - ph * max(v, 0) / ticks[-1]
+    def y_at(v: float) -> float:
+        return top + ph - ph * max(v, 0) / ticks[-1]
 
-    out = [f'<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
+    out = [f'<svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label="{esc(", ".join(names))} by {esc(ch["x"])}">']
     for t in ticks:
-        out.append(f'<line class="grid" x1="{L}" x2="{L + pw}" y1="{Y(t):.1f}" y2="{Y(t):.1f}"/>')
-        out.append(f'<text class="tick" x="{L - 8}" y="{Y(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
+        out.append(f'<line class="grid" x1="{left}" x2="{left + pw}" y1="{y_at(t):.1f}" y2="{y_at(t):.1f}"/>')
+        out.append(f'<text class="tick" x="{left - 8}" y="{y_at(t) + 4:.1f}" text-anchor="end">{esc(compact(t, fmt))}</text>')
     for i, r in enumerate(rows):
-        gx = L + slot * i + (slot - (k * bar + (k - 1) * 2)) / 2
+        gx = left + slot * i + (slot - (k * bar + (k - 1) * 2)) / 2
         for s, j in enumerate(ys):
             v = r[j] if is_number(r[j]) else 0.0
-            h = Y(0) - Y(v)
+            h = y_at(0) - y_at(v)
             if h > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(gx + s * (bar + 2), Y(v), bar, h, horizontal=False)}"/>')
-        out.append(f'<text class="tick" x="{L + slot * (i + .5):.1f}" y="{H - 10}" text-anchor="middle">{esc(month_label(r[xi]) if _month(r[xi]) else r[xi])}</text>')
+                out.append(f'<path class="bar {classes[s]}" d="{_bar_path(gx + s * (bar + 2), y_at(v), bar, h, horizontal=False)}"/>')
+        out.append(f'<text class="tick" x="{left + slot * (i + .5):.1f}" y="{height - 10}" text-anchor="middle">{esc(month_label(r[xi]) if _month(r[xi]) else r[xi])}</text>')
         tip = _tip(str(r[xi]), [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
-        out.append(f'<rect class="hit" tabindex="0" x="{L + slot * i:.1f}" y="{T}" width="{slot:.1f}" height="{ph}" data-tip="{tip}"/>')
-    out.append(f'<line class="axis" x1="{L}" x2="{L + pw}" y1="{Y(0):.1f}" y2="{Y(0):.1f}"/>')
+        out.append(f'<rect class="hit" tabindex="0" x="{left + slot * i:.1f}" y="{top}" width="{slot:.1f}" height="{ph}" data-tip="{tip}"/>')
+    out.append(f'<line class="axis" x1="{left}" x2="{left + pw}" y1="{y_at(0):.1f}" y2="{y_at(0):.1f}"/>')
     out.append("</svg>")
     return _legend(names, classes, "rect") + "".join(out)
 

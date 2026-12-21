@@ -139,9 +139,9 @@ def test_the_attribute_names_are_the_genai_conventions() -> None:
 
 def test_agent_tool_and_model_spans_get_their_standard_names(traces) -> None:
     with tracing.trace("sales-assistant"):
-        with tracing.observation("sales-analyst", as_type="agent"):
-            with tracing.observation("governed_sql", as_type="tool"):
-                pass
+        with (tracing.observation("sales-analyst", as_type="agent"),
+              tracing.observation("governed_sql", as_type="tool")):
+            pass
         with tracing.observation("number-check", as_type="guardrail"):
             pass
     by = {s.name: s for s in traces.spans()}
@@ -279,16 +279,15 @@ def test_chat_question_is_one_trace_with_its_sql_call(tmp_path, traces, monkeypa
 # --- one trace across two processes (W3C trace context) --------------------------------------
 
 def test_the_trace_header_carries_the_trace_to_another_process(traces) -> None:
-    with tracing.trace("sales-assistant"):
-        with tracing.observation("demand-planner", as_type="agent", kind="client") as call:
-            header, tid = tracing.traceparent(), tracing.trace_id()
-            caller_span = call._span.get_span_context().span_id
+    with (tracing.trace("sales-assistant"),
+          tracing.observation("demand-planner", as_type="agent", kind="client") as call):
+        header, tid = tracing.traceparent(), tracing.trace_id()
+        caller_span = call._span.get_span_context().span_id
     assert header and tid and header.split("-")[1] == tid and len(tid) == 32
 
     # "The other process": nothing is current, only the header arrived.
-    with tracing.remote(header):
-        with tracing.observation("demand-planner", as_type="agent", kind="server"):
-            assert tracing.trace_id() == tid
+    with tracing.remote(header), tracing.observation("demand-planner", as_type="agent", kind="server"):
+        assert tracing.trace_id() == tid
     served = [s for s in traces.named("invoke_agent demand-planner") if s.kind is SpanKind.SERVER]
     (served,) = served
     assert f"{served.context.trace_id:032x}" == tid
@@ -297,9 +296,8 @@ def test_the_trace_header_carries_the_trace_to_another_process(traces) -> None:
 
 @pytest.mark.parametrize("header", [None, "", "garbage", "00-zz-zz-01", "x" * 5000])
 def test_a_missing_or_bad_trace_header_starts_a_new_trace(traces, header) -> None:
-    with tracing.remote(header):
-        with tracing.observation("demand-planner", as_type="agent", kind="server"):
-            pass
+    with tracing.remote(header), tracing.observation("demand-planner", as_type="agent", kind="server"):
+        pass
     (span,) = traces.spans()
     assert span.parent is None
 
@@ -326,9 +324,9 @@ def test_the_log_route_writes_one_json_line_per_span() -> None:
     out = io.StringIO()
     tracing.set_exporter(trace_export.LineExporter(out))
     try:
-        with tracing.trace("sales-assistant", metadata={"route": "sql"}):
-            with tracing.observation("governed_sql", as_type="tool"):
-                pass
+        with (tracing.trace("sales-assistant", metadata={"route": "sql"}),
+              tracing.observation("governed_sql", as_type="tool")):
+            pass
     finally:
         tracing.reset()
     tool, root = (json.loads(x) for x in out.getvalue().splitlines())
@@ -368,9 +366,9 @@ def test_the_otlp_route_holds_spans_until_flush_and_sends_them_signed() -> None:
     threads = threading.active_count()
     _use(trace_export.Held(_otlp(sent)))
     try:
-        with tracing.trace("sales-assistant"):
-            with tracing.observation("governed_sql", as_type="tool", metadata={"rows": 12}):
-                pass
+        with (tracing.trace("sales-assistant"),
+              tracing.observation("governed_sql", as_type="tool", metadata={"rows": 12})):
+            pass
         assert sent == []                                  # nothing leaves before flush
         assert threading.active_count() == threads         # and no thread was started
         tracing.flush()

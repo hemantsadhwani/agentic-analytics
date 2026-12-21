@@ -21,6 +21,7 @@ Tested only against ``moto`` (an in-process fake of AWS); never run against real
 
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 from collections.abc import Callable
@@ -195,10 +196,8 @@ class DynamoStore(BruteForceNearest):
 
     def _drop_expired(self, owner: str, kind: str, key: str, item: dict[str, Any]) -> None:
         """Delete an expired item TTL has not removed yet; only if nobody renewed it meanwhile."""
-        try:
+        with contextlib.suppress(self.client.exceptions.ConditionalCheckFailedException):
             self.client.delete_item(TableName=self.table, Key=self._key(owner, kind, key),
                                     ConditionExpression="#e = :old",
                                     ExpressionAttributeNames={"#e": TTL_ATTRIBUTE},
                                     ExpressionAttributeValues={":old": item[TTL_ATTRIBUTE]})
-        except self.client.exceptions.ConditionalCheckFailedException:
-            pass

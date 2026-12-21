@@ -35,7 +35,7 @@ Stages (where each is reported):
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from typing import Any
 
@@ -55,10 +55,8 @@ def reporting(callback: Callback | None) -> Iterator[None]:
 
 
 def _send(callback: Callback, event: str, name: str) -> None:
-    try:
+    with suppress(Exception):  # progress fails open: the answer matters, the event does not
         callback(event, name)
-    except Exception:  # noqa: BLE001  progress fails open: the answer matters, the event does not
-        pass
 
 
 # A stage is also a span of the trace (``tracing``, ADR-0037), whether or not a stream listens.
@@ -134,10 +132,8 @@ def update(kind: str, data: dict[str, Any]) -> None:
     callback = _UPDATES.get()
     if callback is None:
         return
-    try:
+    with suppress(Exception):  # progress fails open: the answer matters, the event does not
         callback(kind, data)
-    except Exception:  # noqa: BLE001  progress fails open: the answer matters, the event does not
-        pass
 
 
 def current_task() -> str | None:

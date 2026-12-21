@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 import tempfile
 import time
@@ -33,6 +34,8 @@ from pathlib import Path
 from typing import Any
 
 from eval.report_eval import GOLDEN_DIR, build_sample, load_golden
+
+log = logging.getLogger(__name__)
 
 CANDIDATES = [
     "google.gemma-3-4b-it", "google.gemma-3-12b-it", "google.gemma-3-27b-it",
@@ -83,6 +86,7 @@ def bench_model(model: str, goldens: list[dict[str, Any]], dbs: dict[str, Path],
         try:
             st = run_report(g, dbs[g["sample"]], out, prov)
         except Exception as e:                      # an outage or a refused model: record it
+            log.warning("%s on %s failed; recorded, the bench goes on", g["spec"], model, exc_info=True)
             errors.append(f"{g['spec']}: {type(e).__name__}: {str(e)[:160]}")
             continue
         n = len(st["spec"]["sections"])

@@ -158,17 +158,22 @@ def strip_orders(question: str) -> tuple[str, list[str]]:
 
 # --- grounding: document answers only ---------------------------------------------------------
 
-_STOP = frozenset("""
-the and for are was were been being has have had not but its it's this that these those with
-from into onto than then there their them they you your yours our ours his her she him who whom
-which what when where why how all any each every some most more much many such can could would
-should will shall may might must also only just very about over under after before again here
-does did doing done one two per via while within without upon also still yet both either
-neither nor too out off own same other another says said say according passage passages
-document documents note notes text answer
-good new great use used make made like well way time need want help know think take come look
-find give work first last long little right high small large next early few bad able get got
-""".split())
+_STOP = frozenset([
+    "the", "and", "for", "are", "was", "were", "been", "being", "has", "have", "had", "not", "but",
+    "its", "it's", "this", "that", "these", "those", "with", "from", "into", "onto", "than", "then",
+    "there", "their", "them", "they", "you", "your", "yours", "our", "ours", "his", "her", "she",
+    "him", "who", "whom", "which", "what", "when", "where", "why", "how", "all", "any", "each",
+    "every", "some", "most", "more", "much", "many", "such", "can", "could", "would", "should",
+    "will", "shall", "may", "might", "must", "also", "only", "just", "very", "about", "over",
+    "under", "after", "before", "again", "here", "does", "did", "doing", "done", "one", "two",
+    "per", "via", "while", "within", "without", "upon", "also", "still", "yet", "both", "either",
+    "neither", "nor", "too", "out", "off", "own", "same", "other", "another", "says", "said", "say",
+    "according", "passage", "passages", "document", "documents", "note", "notes", "text", "answer",
+    "good", "new", "great", "use", "used", "make", "made", "like", "well", "way", "time", "need",
+    "want", "help", "know", "think", "take", "come", "look", "find", "give", "work", "first",
+    "last", "long", "little", "right", "high", "small", "large", "next", "early", "few", "bad",
+    "able", "get", "got",
+])
 _WORD_RE = re.compile(r"[a-z]+")
 # Tokens a reader could act on: a link, an e-mail address, a code mixing letters and digits or
 # written in capitals with a dash ("ZXQ-ROSE", "SAVE20").

@@ -66,9 +66,7 @@ def _matchable(key: tuple[str, ...]) -> bool:
     """A value too short or too common to be matched safely is not indexed."""
     if not key or len(" ".join(key)) < 3:
         return False
-    if all(w in STOP or w in TIME_WORDS or w.isdigit() for w in key):
-        return False
-    return True
+    return not all(w in STOP or w in TIME_WORDS or w.isdigit() for w in key)
 
 
 @dataclass

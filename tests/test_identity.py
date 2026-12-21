@@ -31,7 +31,7 @@ def test_bad_user_ids(uid):
 
 
 def test_roles():
-    assert ROLES == {"approver"}
+    assert {"approver"} == ROLES
     u = User("asha", roles=["approver"])           # a list is accepted, stored as a frozenset
     assert u.roles == frozenset({"approver"}) and u.has_role("approver")
     assert not User("ravi").has_role("approver")

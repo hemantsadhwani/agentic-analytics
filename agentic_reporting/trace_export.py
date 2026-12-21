@@ -20,6 +20,7 @@ of ours; without them CloudWatch needs Transaction Search switched on for the ac
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -232,10 +233,8 @@ class Held(SpanProcessor):
         return True
 
     def shutdown(self) -> None:
-        try:
+        with contextlib.suppress(Exception):   # shutting down: nothing left to tell
             self.force_flush(int(TIMEOUT * 1000))
-        except Exception:   # noqa: BLE001, S110 - shutting down: nothing left to tell
-            pass
 
 
 class Collector(SpanProcessor):

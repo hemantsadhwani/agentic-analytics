@@ -305,11 +305,11 @@ def build_lines(run: Run, found: list[Found]) -> tuple[Lines, list[str]]:
             if not promo:
                 ln.kinds.setdefault("mover", line)
     for f in found:
-        if f.wire.agent == "forecast" and f.wire.checked is not False:
-            if (line := forecast_line(f, ln, stops(run.gaps, run.periods))) is not None:
-                ln.add(line)
-                if f.evidence is not None and f.evidence.status in ("inside", "outside"):
-                    ln.kinds.setdefault("forecast", line)
+        if (f.wire.agent == "forecast" and f.wire.checked is not False
+                and (line := forecast_line(f, ln, stops(run.gaps, run.periods))) is not None):
+            ln.add(line)
+            if f.evidence is not None and f.evidence.status in ("inside", "outside"):
+                ln.kinds.setdefault("forecast", line)
     from agentic_reporting.investigate.planner import movers as top_movers
     names = [m.label for m in top_movers(run, found)]
     docs = [f for f in found if f.wire.agent == "documents" and f.wire.status == "ok"

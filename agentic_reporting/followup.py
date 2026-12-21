@@ -49,11 +49,12 @@ CUE_RE = re.compile(r"^\W*(?:and|also|then|now|instead|plus|what\s+about|how\s+a
                     r"what\s+of|same\s+for|same\s+but|vs|versus)\b", re.I)
 # Words a slot-change follow-up may hold besides its value or time phrase. "not", "except",
 # "without", "by" are NOT here: "and not France?" must never become "for France".
-FILLER = frozenset("""
-and also then now instead plus what about how for in on of at to the a an same only just please
-show me tell give vs versus with was were is are it that those them again too but one option
-many much did do does there
-""".split())
+FILLER = frozenset([
+    "and", "also", "then", "now", "instead", "plus", "what", "about", "how", "for", "in", "on",
+    "of", "at", "to", "the", "a", "an", "same", "only", "just", "please", "show", "me", "tell",
+    "give", "vs", "versus", "with", "was", "were", "is", "are", "it", "that", "those", "them",
+    "again", "too", "but", "one", "option", "many", "much", "did", "do", "does", "there",
+])
 _WORD = re.compile(r"[a-z0-9]+")
 _PROBE = date(2000, 1, 1)      # time phrases are found by their words; the dates do not matter
 _ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "1st": 1, "2nd": 2,

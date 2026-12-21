@@ -12,8 +12,8 @@ The same tests run against each store, so "the stores behave the same" is a test
 from __future__ import annotations
 
 import os
-import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -264,24 +264,16 @@ def test_add_is_atomic_under_threads(store, owners):
         # test runs against a real table when TEST_DYNAMODB_TABLE is set.
         pytest.skip("moto does not serialise concurrent conditional writes; set TEST_DYNAMODB_TABLE")
     a, _ = owners
-    wins: list[int] = []
-    errors: list[BaseException] = []
 
-    def worker():
-        try:
-            for _ in range(25):
-                if store.add(a, "budget", "hammer", {"n": 1}, limits={"n": 50}) is not None:
-                    wins.append(1)
-        except BaseException as e:          # surface thread errors in the test
-            errors.append(e)
+    def worker() -> int:
+        """Adds that got through, of 25 tries."""
+        return sum(store.add(a, "budget", "hammer", {"n": 1}, limits={"n": 50}) is not None
+                   for _ in range(25))
 
-    threads = [threading.Thread(target=worker) for _ in range(8)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert errors == []
-    assert len(wins) == 50
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(worker) for _ in range(8)]
+    # result() raises a worker's error here, in the test's own thread
+    assert sum(future.result() for future in futures) == 50
     assert store.get(a, "budget", "hammer") == {"n": 50.0}
 
 

@@ -5,15 +5,16 @@ Resolution order for the provider name:
 1. the explicit ``name`` argument (the CLI's ``--provider``);
 2. ``$LLM_PROVIDER``;
 3. ``anthropic`` if ``$ANTHROPIC_API_KEY`` is set;
-4. otherwise ``fake`` (the offline ``FactsFakeProvider``), with one line on stderr saying so.
+4. otherwise ``fake`` (the offline ``FactsFakeProvider``), with one warning saying so
+   (on stderr as one line when the process has not set up logging).
 
 The fallback means a fresh clone runs end to end with no key and no network.
 """
 
 from __future__ import annotations
 
+import logging
 import os
-import sys
 
 from agentic_reporting import tracing
 from agentic_reporting.providers.base import Provider
@@ -21,6 +22,7 @@ from agentic_reporting.providers.base import Provider
 PROVIDERS = ("fake", "anthropic", "bedrock", "bedrock-converse", "ollama")
 FALLBACK_NOTE = ("note: no LLM_PROVIDER and no ANTHROPIC_API_KEY set; using the offline "
                  "'fake' provider (deterministic, $0, no network)")
+log = logging.getLogger(__name__)
 
 
 def resolve_name(name: str | None = None, *, announce: bool = True) -> str:
@@ -31,7 +33,7 @@ def resolve_name(name: str | None = None, *, announce: bool = True) -> str:
     if os.environ.get("ANTHROPIC_API_KEY"):
         return "anthropic"
     if announce:
-        print(FALLBACK_NOTE, file=sys.stderr)
+        log.warning(FALLBACK_NOTE)
     return "fake"
 
 

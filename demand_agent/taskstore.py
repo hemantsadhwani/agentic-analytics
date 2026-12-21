@@ -69,6 +69,7 @@ late, so every read here also checks ``ttl``.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import random
 import sqlite3
@@ -541,11 +542,9 @@ class ReviewStore(TaskStore):
             role=Role.ROLE_AGENT, message_id=str(uuid.uuid4()), task_id=task.id,
             context_id=task.context_id, parts=[Part(text=STALLED)]))
         task.status.timestamp.FromDatetime(datetime.fromtimestamp(now, UTC))
-        try:
+        with contextlib.suppress(Stale):    # the worker wrote just now: its write stands
             self.table.write(row, task_to_json(task), name(S.TASK_STATE_FAILED), stamp(now),
                              close_lock=True)
-        except Stale:
-            pass
         return self.table.read(task_id)
 
     # synchronous: the worker, the door, the executor's own writes

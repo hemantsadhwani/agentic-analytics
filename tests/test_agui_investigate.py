@@ -120,9 +120,8 @@ class Scripted:
         with progress.stage("follow_up"):
             pass
         states["t4"] = "queued"                      # round 2: one follow-up task
-        with progress.task("t4", "sales", "Sales analyst"):
-            with progress.stage("run_cut"):
-                pass
+        with progress.task("t4", "sales", "Sales analyst"), progress.stage("run_cut"):
+            pass
         states["t4"] = "done"
         self._publish(dict(states), list(found), status="writing")
         with progress.stage("write_answer"):

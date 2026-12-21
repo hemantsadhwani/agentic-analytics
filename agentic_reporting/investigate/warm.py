@@ -12,6 +12,7 @@ makes every branch start equal. Idempotent and cheap after the first call.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import time
 from pathlib import Path
@@ -37,10 +38,8 @@ def warm(db: str | Path, *, provider: Any = None, metrics_path: str | Path = DEF
     _, idx = timed("knowledge", lambda: knowledge(db, metrics_path))
     timed("hierarchy", lambda: safe_hierarchy(db, idx))
     timed("graph_words", graph_chat._class_re)
-    try:                                    # the MCP client is an optional extra ([mcp])
+    with contextlib.suppress(ImportError):  # the MCP client is an optional extra ([mcp])
         timed("forecast_client", lambda: importlib.import_module("forecasting.client"))
-    except ImportError:
-        pass
     if provider is not None and hasattr(type(provider), "client"):
         timed("provider_client", lambda: provider.client)
     return took

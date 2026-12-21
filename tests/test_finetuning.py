@@ -66,7 +66,7 @@ def replay_rows(months: list[str] | None = None) -> list[dict]:
 
 # ------------------------------------------------------------------ metrics
 def test_word_edit_distance():
-    assert levenshtein("a b c".split(), "a x c d".split()) == 2
+    assert levenshtein(["a", "b", "c"], ["a", "x", "c", "d"]) == 2
     assert word_distance("same words here", "same words here") == 0.0
     assert word_distance("one two", "three four") == 1.0
     assert word_distance("", "") == 0.0

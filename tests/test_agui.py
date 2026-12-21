@@ -213,9 +213,8 @@ def test_no_callback_means_the_core_reports_nothing():
     with progress.stage("anything"):
         pass                                       # no callback set: a no-op, no error
     seen: list[tuple[str, str]] = []
-    with progress.reporting(lambda e, n: seen.append((e, n))):
-        with progress.stage("a"):
-            pass
+    with progress.reporting(lambda e, n: seen.append((e, n))), progress.stage("a"):
+        pass
     with progress.stage("b"):
         pass
     assert seen == [("started", "a"), ("finished", "a")]
@@ -225,9 +224,8 @@ def test_a_failing_callback_never_breaks_the_answer():
     def bad(e: str, n: str) -> None:
         raise ValueError("listener down")
 
-    with progress.reporting(bad):
-        with progress.stage("x"):
-            result = 42
+    with progress.reporting(bad), progress.stage("x"):
+        result = 42
     assert result == 42
 
 

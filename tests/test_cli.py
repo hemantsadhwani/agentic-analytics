@@ -121,11 +121,11 @@ def test_no_gate_auto_publishes(tmp_path, sales_db, capsys):
     assert (row["decision"], row["decided_by"]) == ("auto (--no-gate)", "none (--no-gate)")
 
 
-def test_default_provider_is_fake_with_a_note(tmp_path, sales_db, capsys):
-    assert main(_args(tmp_path, sales_db, "--no-gate")) == 0
-    captured = capsys.readouterr()
-    assert "using the offline 'fake' provider" in captured.err
-    assert "provider=fake" in captured.out
+def test_default_provider_is_fake_with_a_note(tmp_path, sales_db, capsys, caplog):
+    with caplog.at_level("WARNING", logger="agentic_reporting.providers.router"):
+        assert main(_args(tmp_path, sales_db, "--no-gate")) == 0
+    assert "using the offline 'fake' provider" in caplog.text
+    assert "provider=fake" in capsys.readouterr().out
 
 
 def test_without_out_everything_sits_beside_the_checkpoint(tmp_path, sales_db, capsys):

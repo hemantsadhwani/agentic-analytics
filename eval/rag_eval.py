@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 import tempfile
@@ -43,6 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "eval" / "datasets" / "golden" / "rag_questions_adventureworks.json"
 DB = ROOT / "samples" / "adventureworks.sqlite"
 K = 5
+log = logging.getLogger(__name__)
 
 
 class _NoSQL:
@@ -180,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     r = run_mode(golden, mode, provider, embedder, args.fake, Path(tmp))
                 except Exception as e:      # a provider refusal is a result, not a crash
+                    log.warning("run %d %s failed; recorded, the eval goes on", rep + 1, mode,
+                                exc_info=True)
                     msg = f"r{rep + 1} {mode}: run failed: {type(e).__name__}: {str(e)[:200]}"
                     print(f"  FAIL {msg}")
                     failures.append(msg)

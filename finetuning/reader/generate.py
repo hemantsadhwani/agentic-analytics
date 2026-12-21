@@ -35,12 +35,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from finetuning.reader import config, verify
-from finetuning.reader import families as F
+from finetuning.reader import config, families, verify
 from finetuning.reader.schema import JSON_SCHEMA, SYSTEM_PROMPT, Filter, Rank, ReadRequest
 from finetuning.reader.vocab import Vocab, load
 
-ANSWER_KINDS = list(F.ANSWER)
+ANSWER_KINDS = list(families.ANSWER)
 SPLITS = ("train", "val", "val_heldout")
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]
@@ -69,11 +68,11 @@ def _pick(rng: random.Random, pair: tuple[list[Any], list[Any]], held: bool, p_h
 
 
 def _templates(lst: list[str], held: bool) -> list[str]:
-    return lst[-F.HELDOUT_TEMPLATES:] if held else lst[:-F.HELDOUT_TEMPLATES]
+    return lst[-families.HELDOUT_TEMPLATES:] if held else lst[:-families.HELDOUT_TEMPLATES]
 
 
 def _time(rng: random.Random, surface: str) -> str:
-    y = rng.choice(F.YEARS)
+    y = rng.choice(families.YEARS)
     m = rng.randrange(12)
     return surface.format(y=min(y, 2012) if "{y1}" in surface else y,
                           y1=min(y, 2012) + 1, k=rng.choice([2, 3, 4, 6, 9, 12]) if "days" not in surface
@@ -126,56 +125,54 @@ class Builder:
             sub["v"] = val if rng.random() < 0.6 else val.lower()
             lab["filters"].append({"column": c.name, "phrase": val.lower()})
         if "T" in slots and rng.random() < 0.7:
-            t = _time(rng, _pick(rng, F.TIME, held))
+            t = _time(rng, _pick(rng, families.TIME, held))
             sub["T"], lab["time"] = " " + t, intended(t)
         if "cmp" in slots:
-            rel, prim, cmps = rng.choice(F.COMPARE)
+            rel, prim, cmps = rng.choice(families.COMPARE)
             sub["t"] = _time(rng, _pick(rng, prim, held))
             sub["cmp"] = _pick(rng, cmps, held)
             lab["compare"], lab["time"] = rel, intended(sub["t"])
         elif "t" in slots:
-            sub["t"] = _time(rng, _pick(rng, F.TIME, held))
+            sub["t"] = _time(rng, _pick(rng, families.TIME, held))
             lab["time"] = intended(sub["t"])
         for key, order in (("ntop", "top"), ("nbot", "bottom")):
             if key in slots:
                 size = len(v.all_values[lab["group_by"][0]]) if lab["group_by"] else 100
-                n = rng.choice([k for k in F.RANK_N if k < size] or [2])
-                sub[key] = F.RANK_WORDS[n] if rng.random() < 0.25 else str(n)
+                n = rng.choice([k for k in families.RANK_N if k < size] or [2])
+                sub[key] = families.RANK_WORDS[n] if rng.random() < 0.25 else str(n)
                 lab["rank"] = {"order": order, "n": n}
         if "gby" in slots or "gadj" in slots:
-            unit = rng.choice(list(F.GRAINS))
-            sub["gby"], sub["gadj"] = rng.choice(F.GRAINS[unit][0]), rng.choice(F.GRAINS[unit][1])
+            unit = rng.choice(list(families.GRAINS))
+            by_words, adjectives = families.GRAINS[unit]
+            sub["gby"], sub["gadj"] = rng.choice(by_words), rng.choice(adjectives)
             lab["grain"] = unit
         if "am" in slots:
-            sub["am"] = _pick(rng, F.AMBIGUOUS_WORDS, held)
+            sub["am"] = _pick(rng, families.AMBIGUOUS_WORDS, held)
         if "um" in slots:
-            sub["um"] = _pick(rng, F.UNKNOWN_METRIC_WORDS, held)
+            sub["um"] = _pick(rng, families.UNKNOWN_METRIC_WORDS, held)
         if "country" in slots:
-            sub["country"] = rng.choice(F.COUNTRIES)
+            sub["country"] = rng.choice(families.COUNTRIES)
         if "y" in slots:
-            sub["y"] = str(rng.choice(F.YEARS))
+            sub["y"] = str(rng.choice(families.YEARS))
         text = tpl.format(**{k: sub.get(k, "") for k in slots})
         text = " ".join(text.split())
-        if rng.random() < 0.65:
-            text = text[0].upper() + text[1:]
-        else:
-            text = text.lower()
+        text = text[0].upper() + text[1:] if rng.random() < 0.65 else text.lower()
         if re.match(r"(?i)(what|which|how|can|was|where|who)\b", text) and rng.random() < 0.7:
             text += "?"
         return text, lab
 
     def answer(self, kind: str, metric: str, held: bool) -> tuple[str, ReadRequest, str] | None:
-        tpls = _templates(F.ANSWER[kind], held)
+        tpls = _templates(families.ANSWER[kind], held)
         i = self.rng.randrange(len(tpls))
         got = self.fill(tpls[i], metric, held)
         if not got:
             return None
         text, lab = got
-        number = i + (len(F.ANSWER[kind]) - F.HELDOUT_TEMPLATES if held else 0)
+        number = i + (len(families.ANSWER[kind]) - families.HELDOUT_TEMPLATES if held else 0)
         return text, _request("answer", None, metric, lab), f"{kind}:{number}"
 
     def other(self, status: str, held: bool) -> tuple[str, ReadRequest, str] | None:
-        table = F.ASK_BACK if status == "ask_back" else F.REFUSE
+        table = families.ASK_BACK if status == "ask_back" else families.REFUSE
         reason = self.rng.choice(list(table))
         tpls = _templates(table[reason], held)
         i = self.rng.randrange(len(tpls))
