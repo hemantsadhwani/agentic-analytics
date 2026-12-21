@@ -1,6 +1,6 @@
 """A remote task, as the page sees it: ``ReviewView`` (the page's contract), built by code.
 
-    base, who = view_from_task(task, link, agent)     # viewer-neutral, plus the user ids
+    base, who = view_from_task(task, link, agent=agent, now=now)   # viewer-neutral, plus the user ids
     view = for_viewer(base, who, viewer)              # the viewer's own flags filled in
 
 **Only typed data parts are read.** The verdict is the one data part of the artifact named
@@ -168,6 +168,18 @@ class Viewer:
     planner: bool = False
 
 
+@dataclass(frozen=True)
+class Link:
+    """Our own side of one review, as the sales assistant sent it and recorded it: the task id,
+    the series and month asked about, the trace id, and the investigation that found the miss.
+    The agent's word is never taken for these."""
+    task_id: str
+    series_id: str
+    period: str
+    trace_id: str
+    investigation_id: str | None = None
+
+
 # --- reading a task ---------------------------------------------------------------------------
 
 def _size(v: Any) -> int:
@@ -237,15 +249,15 @@ def _when(task: dict[str, Any], now: float) -> str:
     return datetime.fromtimestamp(now, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def view_from_task(task: dict[str, Any], *, series_id: str, period: str, trace_id: str,
-                   agent: AgentInfo, now: float) -> tuple[ReviewView, Who]:
+def view_from_task(task: dict[str, Any], link: Link, *, agent: AgentInfo,
+                   now: float) -> tuple[ReviewView, Who]:
     """The viewer-neutral view of a task (every viewer flag false) and the user ids behind it.
-    ``series_id``, ``period``, ``trace_id``: from the sales assistant's own record, which sent
-    them; the agent's metadata is not trusted for them."""
+    The series, month and trace id come from ``link``, the sales assistant's own record, which
+    sent them; the agent's metadata is not trusted for them."""
     state = STATES.get(task["status"]["state"], "unknown")
     verdict, bad_verdict = read_verdict(task)
     refusal, bad_refusal = read_refusal(task) if state in ("rejected", "failed") else (None, False)
-    if verdict is not None and (verdict.series_id != series_id or verdict.period != period):
+    if verdict is not None and (verdict.series_id != link.series_id or verdict.period != link.period):
         verdict, bad_verdict = None, True           # a verdict about something we did not ask
     meta = task.get("metadata") if isinstance(task.get("metadata"), dict) else {}
     requested = verdict.requested_by if verdict else meta.get("requestedBy")
@@ -261,11 +273,11 @@ def view_from_task(task: dict[str, Any], *, series_id: str, period: str, trace_i
                                    at=verdict.sign_off.at)
         shown = VerdictView.model_validate(d)
     view = ReviewView(
-        id=task["id"], state=state, status_text=status_text(task), series_id=series_id,
-        period=period, verdict=shown,
+        id=task["id"], state=state, status_text=status_text(task), series_id=link.series_id,
+        period=link.period, verdict=shown,
         refusal=RefusalView(code=refusal.code, message=refusal.message) if refusal else None,
         sign_off=sign_off, not_understood=bad_verdict or bad_refusal,
-        agent=agent.model_copy(update={"task_id": task["id"]}), trace_id=trace_id,
+        agent=agent.model_copy(update={"task_id": task["id"]}), trace_id=link.trace_id,
         updated_at=_when(task, now))
     return view, who
 

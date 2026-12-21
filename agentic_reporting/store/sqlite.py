@@ -16,8 +16,12 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting.store.base import (
+    ADD,
+    PUT,
+    AddOptions,
     BruteForceNearest,
     Item,
+    PutOptions,
     apply_add,
     body_text,
     check_amounts,
@@ -56,22 +60,22 @@ class SqliteStore(BruteForceNearest):
         finally:
             conn.close()
 
-    def put(self, owner: str, kind: str, key: str, body: dict[str, Any], *,
-            create_only: bool = False, expires_at: int | None = None) -> bool:
+    def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
+            options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
         text = body_text(body)
-        if create_only:
+        if options.create_only:
             # One statement, so it is atomic: insert, or replace only an EXPIRED row.
             sql = ("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
                    "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                    "expires_at = excluded.expires_at "
                    "WHERE state.expires_at IS NOT NULL AND state.expires_at <= ?")
-            args: tuple[Any, ...] = (owner, kind, key, text, expires_at, self.clock())
+            args: tuple[Any, ...] = (owner, kind, key, text, options.expires_at, self.clock())
         else:
             sql = ("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
                    "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                    "expires_at = excluded.expires_at")
-            args = (owner, kind, key, text, expires_at)
+            args = (owner, kind, key, text, options.expires_at)
         with self._conn() as c:
             return c.execute(sql, args).rowcount == 1
 
@@ -101,11 +105,10 @@ class SqliteStore(BruteForceNearest):
                              "RETURNING expires_at", (owner, kind, key)).fetchall()
         return bool(rows) and not is_expired(rows[0][0], self.clock())
 
-    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float], *,
-            limits: dict[str, float] | None = None,
-            expires_at: int | None = None) -> dict[str, float] | None:
+    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float],
+            options: AddOptions = ADD) -> dict[str, float] | None:
         check_names(owner, kind, key)
-        check_amounts(amounts, limits)
+        check_amounts(amounts, options.limits)
         with self._conn() as c:
             # BEGIN IMMEDIATE takes the write lock before we read, so no other writer can slip
             # in between our read and our write. That makes read-decide-write atomic.
@@ -114,11 +117,11 @@ class SqliteStore(BruteForceNearest):
                 row = c.execute("SELECT body, expires_at FROM state WHERE owner = ? AND kind = ? "
                                 f"AND key = ? AND {_LIVE}",
                                 (owner, kind, key, self.clock())).fetchone()
-                totals = apply_add(json.loads(row[0]) if row else {}, amounts, limits)
+                totals = apply_add(json.loads(row[0]) if row else {}, amounts, options.limits)
                 if totals is None:
                     c.execute("ROLLBACK")
                     return None
-                keep = expires_at if expires_at is not None else (row[1] if row else None)
+                keep = options.expires_at if options.expires_at is not None else (row[1] if row else None)
                 c.execute("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
                           "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                           "expires_at = excluded.expires_at",

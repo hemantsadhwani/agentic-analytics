@@ -19,6 +19,8 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from agentic_reporting.store.base import PutOptions
+
 OWNER, KIND, TRACE_KIND = "org", "ops", "ops_trace"
 KEEP_DAYS = 7
 WINDOW_HOURS = 24
@@ -52,10 +54,10 @@ def record(store: Any, seen: dict[str, Any], *, seconds: float, now: float | Non
                 "error": bool(seen.get("error")),
                 "spans": len((trace or {}).get("spans") or []),
                 "model_calls": int((trace or {}).get("model_calls") or 0)}
-        expires = int(now) + KEEP_DAYS * 86400
+        keep_days = PutOptions(expires_at=int(now) + KEEP_DAYS * 86400)
         if trace:
-            store.put(OWNER, TRACE_KIND, key, trace, expires_at=expires)
-        store.put(OWNER, KIND, key, body, expires_at=expires)
+            store.put(OWNER, TRACE_KIND, key, trace, keep_days)
+        store.put(OWNER, KIND, key, body, keep_days)
         return key
     except Exception:  # noqa: BLE001 - the Operations view is never worth an answer
         return None

@@ -116,15 +116,17 @@ And every item belongs to one owner (ADR-0019).
 
 #### The interface (`agentic_reporting/store/base.py`)
 ```python
-put(owner, kind, key, body, *, create_only=False, expires_at=None) -> bool
+put(owner, kind, key, body, options=PutOptions(create_only=False, expires_at=None)) -> bool
 get(owner, kind, key) -> dict | None
 query(owner, kind, *, newest_first=True, limit=50) -> [(key, body)]     # ordered by key
 delete(owner, kind, key) -> bool
-add(owner, kind, key, amounts, *, limits=None, expires_at=None) -> dict | None
+add(owner, kind, key, amounts, options=AddOptions(limits=None, expires_at=None)) -> dict | None
 nearest(owner, kind, vector, k=3) -> [(key, body, cosine similarity)]
 ```
 
 * **`owner` first, always.** No method reads across owners (ADR-0019).
+* **The write options travel as one object** (`PutOptions`, `AddOptions`, since ADR-0039's
+  house standard: at most five parameters). The rules below are the same.
 * **Names are checked once**, in `check_names()`, by every back end: owner `org` or
   `u:<id>`; kind `[a-z][a-z0-9_]{0,31}`; key 1 to 200 characters, no `#`, no control
   characters.
@@ -140,7 +142,7 @@ nearest(owner, kind, vector, k=3) -> [(key, body, cosine similarity)]
   With `limits`, it adds only if, before the add, every limited counter is below its limit;
   otherwise it changes nothing and returns `None`. This is `DynamoBudget.admit()` made
   general: "admit a call while today's calls < 300 and today's spend < $1" is
-  `add(ORG, "budget", day, {"calls": 1}, limits={"calls": 300, "usd": 1.0})`.
+  `add(ORG, "budget", day, {"calls": 1}, AddOptions(limits={"calls": 300, "usd": 1.0}))`.
 * **`nearest`** scores one owner's items of one kind by cosine similarity to a vector, using
   the `"embedding"` list in each body. Items without one, or with another length, are
   skipped.

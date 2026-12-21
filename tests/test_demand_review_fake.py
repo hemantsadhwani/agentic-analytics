@@ -325,9 +325,9 @@ class FakeAgent:
 
 def agent_for(fake: FakeAgent, clock: Any = time.time) -> Any:
     """A ``DemandAgent`` wired to the fake, with its own client-credentials cache."""
-    from agentic_reporting.demand_review.client import ClientCredentials, DemandAgent
+    from agentic_reporting.demand_review.client import AppClient, ClientCredentials, DemandAgent
     http = httpx.Client(transport=fake.transport())
-    tokens = ClientCredentials(TOKEN_URL, CLIENT_ID, SECRET, RESOURCE, http, clock=clock)
+    tokens = ClientCredentials(AppClient(TOKEN_URL, CLIENT_ID, SECRET, RESOURCE), http, clock=clock)
     return DemandAgent(AGENT, tokens, http, clock=clock)
 
 

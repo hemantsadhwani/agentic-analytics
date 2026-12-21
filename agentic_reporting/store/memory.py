@@ -14,8 +14,12 @@ from collections.abc import Callable
 from typing import Any
 
 from agentic_reporting.store.base import (
+    ADD,
+    PUT,
+    AddOptions,
     BruteForceNearest,
     Item,
+    PutOptions,
     apply_add,
     body_text,
     check_amounts,
@@ -39,14 +43,14 @@ class MemoryStore(BruteForceNearest):
             return None
         return row
 
-    def put(self, owner: str, kind: str, key: str, body: dict[str, Any], *,
-            create_only: bool = False, expires_at: int | None = None) -> bool:
+    def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
+            options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
         text = body_text(body)
         with self._lock:
-            if create_only and self._live((owner, kind, key)) is not None:
+            if options.create_only and self._live((owner, kind, key)) is not None:
                 return False
-            self._items[(owner, kind, key)] = (text, expires_at)
+            self._items[(owner, kind, key)] = (text, options.expires_at)
             return True
 
     def get(self, owner: str, kind: str, key: str) -> dict[str, Any] | None:
@@ -73,17 +77,16 @@ class MemoryStore(BruteForceNearest):
             del self._items[(owner, kind, key)]
             return True
 
-    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float], *,
-            limits: dict[str, float] | None = None,
-            expires_at: int | None = None) -> dict[str, float] | None:
+    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float],
+            options: AddOptions = ADD) -> dict[str, float] | None:
         check_names(owner, kind, key)
-        check_amounts(amounts, limits)
+        check_amounts(amounts, options.limits)
         with self._lock:      # read, decide and write under one lock: that is the atomicity
             row = self._live((owner, kind, key))
             current = json.loads(row[0]) if row else {}
-            totals = apply_add(current, amounts, limits)
+            totals = apply_add(current, amounts, options.limits)
             if totals is None:
                 return None
-            keep = expires_at if expires_at is not None else (row[1] if row else None)
+            keep = options.expires_at if options.expires_at is not None else (row[1] if row else None)
             self._items[(owner, kind, key)] = (json.dumps(totals), keep)
             return totals

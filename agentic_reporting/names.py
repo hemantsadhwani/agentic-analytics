@@ -33,6 +33,7 @@ from dataclasses import replace
 from typing import Any
 
 from agentic_reporting.identity import GOOGLE_NAME, User, owner_of
+from agentic_reporting.store.base import PutOptions
 
 KIND, KEY = "profile", "display_name"     # where the cached first name is kept
 KEEP_DAYS = 30                            # then ask Cognito again (the person may rename)
@@ -74,7 +75,7 @@ def with_first_name(user: User, store: Any, token: str | None, userinfo: UserInf
     except Exception:  # noqa: BLE001  a lookup that fails must never stop the request
         return replace(user, name=GOOGLE_NAME)
     name = clean_first_name(info.get("given_name") if isinstance(info, dict) else None) or GOOGLE_NAME
-    store.put(owner, KIND, KEY, {"name": name}, expires_at=int(now + KEEP_DAYS * 86400))
+    store.put(owner, KIND, KEY, {"name": name}, PutOptions(expires_at=int(now + KEEP_DAYS * 86400)))
     return replace(user, name=name)
 
 

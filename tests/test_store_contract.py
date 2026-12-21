@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from agentic_reporting.store import ORG, open_store
+from agentic_reporting.store import ORG, AddOptions, PutOptions, open_store
 from agentic_reporting.store.base import check_names
 from agentic_reporting.store.memory import MemoryStore
 from agentic_reporting.store.sqlite import SqliteStore
@@ -107,7 +107,7 @@ def test_owners_are_isolated(store, owners):
     store.add(a, "budget", "day", {"calls": 5})
     store.add(b, "budget", "day", {"calls": 1})
     assert store.get(a, "budget", "day") == {"calls": 5.0}
-    assert store.add(b, "budget", "day", {"calls": 1}, limits={"calls": 3}) == {"calls": 2.0}
+    assert store.add(b, "budget", "day", {"calls": 1}, AddOptions(limits={"calls": 3})) == {"calls": 2.0}
 
     assert store.delete(b, "note", "k1") is True
     assert store.get(b, "note", "k1") is None
@@ -147,8 +147,8 @@ def test_put_overwrites_and_get_missing(store, owners):
 
 def test_create_only_never_overwrites(store, owners):
     a, _ = owners
-    assert store.put(a, "doc", "k", {"v": 1}, create_only=True) is True
-    assert store.put(a, "doc", "k", {"v": 2}, create_only=True) is False
+    assert store.put(a, "doc", "k", {"v": 1}, PutOptions(create_only=True)) is True
+    assert store.put(a, "doc", "k", {"v": 2}, PutOptions(create_only=True)) is False
     assert store.get(a, "doc", "k") == {"v": 1}
 
 
@@ -189,8 +189,8 @@ def test_query_limit_is_capped_at_200(store, owners):
 def test_expired_items_are_gone(store, owners, clock):
     a, _ = owners
     t = int(clock.now)
-    store.put(a, "doc", "short", {"v": 1, "embedding": [1.0]}, expires_at=t + 60)
-    store.put(a, "doc", "long", {"v": 2, "embedding": [1.0]}, expires_at=t + 3600)
+    store.put(a, "doc", "short", {"v": 1, "embedding": [1.0]}, PutOptions(expires_at=t + 60))
+    store.put(a, "doc", "long", {"v": 2, "embedding": [1.0]}, PutOptions(expires_at=t + 3600))
     store.put(a, "doc", "never", {"v": 3, "embedding": [1.0]})
     assert len(store.query(a, "doc")) == 3
     clock.now = t + 60                                  # expires_at itself is already expired
@@ -198,9 +198,9 @@ def test_expired_items_are_gone(store, owners, clock):
     assert [k for k, _ in store.query(a, "doc")] == ["never", "long"]
     assert sorted(k for k, _, _ in store.nearest(a, "doc", [1.0], k=5)) == ["long", "never"]
     assert store.delete(a, "doc", "short") is False     # it was already gone
-    assert store.put(a, "doc", "long", {"v": 9}, create_only=True) is False
+    assert store.put(a, "doc", "long", {"v": 9}, PutOptions(create_only=True)) is False
     clock.now = t + 3600
-    assert store.put(a, "doc", "long", {"v": 9}, create_only=True) is True   # expired: free again
+    assert store.put(a, "doc", "long", {"v": 9}, PutOptions(create_only=True)) is True   # expired: free again
     assert store.get(a, "doc", "long") == {"v": 9}
 
 
@@ -216,27 +216,27 @@ def test_add_creates_and_accumulates(store, owners):
 def test_add_with_limits_refuses_and_changes_nothing(store, owners):
     a, _ = owners
     lim = {"calls": 2, "usd": 1.0}
-    assert store.add(a, "budget", "d", {"calls": 1}, limits=lim) == {"calls": 1.0}
-    assert store.add(a, "budget", "d", {"calls": 1}, limits=lim) == {"calls": 2.0}
-    assert store.add(a, "budget", "d", {"calls": 1}, limits=lim) is None        # calls at cap
+    assert store.add(a, "budget", "d", {"calls": 1}, AddOptions(limits=lim)) == {"calls": 1.0}
+    assert store.add(a, "budget", "d", {"calls": 1}, AddOptions(limits=lim)) == {"calls": 2.0}
+    assert store.add(a, "budget", "d", {"calls": 1}, AddOptions(limits=lim)) is None        # calls at cap
     assert store.get(a, "budget", "d") == {"calls": 2.0}
     # A limit on a counter the add does not touch: spend 1.0 blocks further calls.
     assert store.add(a, "budget", "e", {"usd": 1.0}) == {"usd": 1.0}
-    assert store.add(a, "budget", "e", {"calls": 1}, limits=lim) is None
+    assert store.add(a, "budget", "e", {"calls": 1}, AddOptions(limits=lim)) is None
     assert store.get(a, "budget", "e") == {"usd": 1.0}
     # A limit of 0 refuses even a new item, and creates nothing.
-    assert store.add(a, "budget", "z", {"calls": 1}, limits={"calls": 0}) is None
+    assert store.add(a, "budget", "z", {"calls": 1}, AddOptions(limits={"calls": 0})) is None
     assert store.get(a, "budget", "z") is None
 
 
 def test_add_expiry_starts_counting_again(store, owners, clock):
     a, _ = owners
     t = int(clock.now)
-    store.add(a, "budget", "w", {"calls": 3}, expires_at=t + 10)
+    store.add(a, "budget", "w", {"calls": 3}, AddOptions(expires_at=t + 10))
     assert store.add(a, "budget", "w", {"calls": 1}) == {"calls": 4.0}          # expiry kept
     clock.now = t + 10
     assert store.get(a, "budget", "w") is None
-    assert store.add(a, "budget", "w", {"calls": 1}, limits={"calls": 2}) == {"calls": 1.0}
+    assert store.add(a, "budget", "w", {"calls": 1}, AddOptions(limits={"calls": 2})) == {"calls": 1.0}
 
 
 def test_add_on_a_document_is_refused(store, owners):
@@ -252,7 +252,7 @@ def test_add_bad_amounts_refused(store, owners):
     for amounts, limits in (({}, None), ({"Bad-Name": 1}, None), ({"n": float("inf")}, None),
                             ({"n": "1"}, None), ({"n": True}, None), ({"n": 1}, {"n": "2"})):
         with pytest.raises(ValueError):
-            store.add(a, "budget", "k", amounts, limits=limits)
+            store.add(a, "budget", "k", amounts, AddOptions(limits=limits))
 
 
 def test_add_is_atomic_under_threads(store, owners):
@@ -267,7 +267,7 @@ def test_add_is_atomic_under_threads(store, owners):
 
     def worker() -> int:
         """Adds that got through, of 25 tries."""
-        return sum(store.add(a, "budget", "hammer", {"n": 1}, limits={"n": 50}) is not None
+        return sum(store.add(a, "budget", "hammer", {"n": 1}, AddOptions(limits={"n": 50})) is not None
                    for _ in range(25))
 
     with ThreadPoolExecutor(max_workers=8) as pool:

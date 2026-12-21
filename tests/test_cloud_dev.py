@@ -365,8 +365,8 @@ def app(db: Path, tmp_path: Path, store: Any, monkeypatch: pytest.MonkeyPatch) -
     from agentic_reporting.cloud_api import CloudApp
     # this small warehouse has no product descriptions: the documents route is off here
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
-    from agentic_reporting.demo_api import MemoryBudget
-    a = CloudApp(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "w", store=store)
+    from agentic_reporting.demo_api import DemoSetup, MemoryBudget
+    a = CloudApp(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "w"), store=store)
     from agentic_reporting.providers.fake import FakeToolPicker
     a.sql_p = FakeToolPicker()        # the offline picker; Bedrock picks natively in the cloud
     return a

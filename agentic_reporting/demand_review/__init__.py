@@ -2,7 +2,7 @@
 
     reviews = from_env()                     # None when DEMAND_ENABLED is not "1" (or not set up)
     reviews.find("total", "2013-06", viewer) # the newest review of that series and month, or None
-    reviews.open(viewer, user_token, "total", "2013-06", investigation_id)
+    reviews.open(viewer, user_token, ReviewAsk("total", "2013-06", investigation_id))
     reviews.decide(viewer, user_token, task_id, "approve", "comment")
 
 The sales assistant asks; another team's agent decides. The Forecast check finds June 2013
@@ -39,6 +39,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -52,13 +53,15 @@ from agentic_reporting.demand_review.errors import (
     NoSuchReview,
     NotAvailable,
 )
+from agentic_reporting.demand_review.views import Link
+from agentic_reporting.store.base import AddOptions
 
 if TYPE_CHECKING:
     from agentic_reporting.demand_review.client import DemandAgent
     from agentic_reporting.demand_review.views import ReviewView, Viewer
 
 __all__ = ["AgentNotFound", "AgentRefused", "AgentUnavailable", "DailyLimit", "NoSuchReview",
-           "NotAvailable", "Reviews", "enabled", "from_env", "health", "review_target"]
+           "NotAvailable", "ReviewAsk", "Reviews", "enabled", "from_env", "health", "review_target"]
 
 SETTINGS = ("DEMAND_AGENT_URL", "DEMAND_TOKEN_URL", "DEMAND_CLIENT_ID", "DEMAND_CLIENT_SECRET",
             "DEMAND_RESOURCE")
@@ -91,6 +94,16 @@ def review_target(evidence: Any) -> dict[str, Any] | None:
         return None
     months = sorted(r.period for r in evidence.rows if r.inside is False)[:MAX_TARGET_MONTHS]
     return {"series_id": evidence.series, "periods": months} if months else None
+
+
+@dataclass(frozen=True)
+class ReviewAsk:
+    """What a person asks the agent to review: one series and month, the investigation that
+    found the miss (if any), and ``again``: the person pressed "Run again"."""
+    series_id: str
+    period: str
+    investigation_id: str | None = None
+    again: bool = False
 
 
 def log(event: str, **fields: Any) -> None:
@@ -134,10 +147,9 @@ class Reviews:
 
     # --- reading ---------------------------------------------------------------------------------
 
-    def _build(self, task: dict[str, Any], *, series_id: str, period: str, trace_id: str) -> Any:
+    def _build(self, task: dict[str, Any], link: Link) -> Any:
         from agentic_reporting.demand_review.views import view_from_task
-        return view_from_task(task, series_id=series_id, period=period, trace_id=trace_id,
-                              agent=self._info(task["id"]), now=self.clock())
+        return view_from_task(task, link, agent=self._info(task["id"]), now=self.clock())
 
     def _refresh(self, rec: dict[str, Any], follow: bool = True) -> dict[str, Any]:
         """The record, read again from the agent if it is open and more than 2 s old. If the
@@ -153,20 +165,17 @@ class Reviews:
             log("refresh_failed", task_id=rec["task_id"], trace_id=rec.get("trace_id"),
                 reason=type(e).__name__)
             return rec
-        view, who = self._build(task, series_id=rec["series_id"], period=rec["period"],
-                                trace_id=rec["trace_id"])
+        from agentic_reporting.demand_review.links import link_of
+        link = link_of(rec)
+        view, who = self._build(task, link)
         if follow and (other := self._duplicate_of(task)) and other != rec["task_id"]:
-            target = self._adopt(other, rec["series_id"], rec["period"], rec["trace_id"],
-                                 rec.get("investigation_id"))
+            target = self._adopt(replace(link, task_id=other))
             if target is not None:
                 self.links.moved(rec, other)
                 return target
         if view.state != rec.get("state"):
             log("state", task_id=rec["task_id"], trace_id=rec["trace_id"], state=view.state)
-        return self.links.save(task_id=rec["task_id"], series_id=rec["series_id"],
-                               period=rec["period"], trace_id=rec["trace_id"],
-                               investigation_id=rec.get("investigation_id"), view=view, who=who,
-                               old=rec)
+        return self.links.save(link, view, who, old=rec)
 
     @staticmethod
     def _duplicate_of(task: dict[str, Any]) -> str | None:
@@ -180,27 +189,27 @@ class Reviews:
             return None
         return refusal.review_id if TASK_ID.fullmatch(refusal.review_id) else None
 
-    def _adopt(self, task_id: str, series_id: str, period: str, trace_id: str,
-               investigation_id: str | None) -> dict[str, Any] | None:
-        """Take the review a duplicate refusal named as ours: our record if we have one, else
-        read it from the agent and record it."""
-        known = self.links.get(task_id)
+    def _adopt(self, link: Link) -> dict[str, Any] | None:
+        """Take the review a duplicate refusal named (``link.task_id``) as ours: our record if
+        we have one, else read it from the agent and record it with ``link``'s series, month,
+        trace and investigation. Either way the series-month then points to it."""
+        known = self.links.get(link.task_id)
         if known is not None:              # the record exists: point the series-month at it
-            from agentic_reporting.demand_review.links import view_of, who_of
-            return self.links.save(task_id=task_id, series_id=known["series_id"],
-                                   period=known["period"], trace_id=known["trace_id"],
-                                   investigation_id=known.get("investigation_id"),
-                                   view=view_of(known), who=who_of(known), old=known, point=True)
+            from agentic_reporting.demand_review.links import link_of, view_of, who_of
+            known_link = link_of(known)
+            rec = self.links.save(known_link, view_of(known), who_of(known), old=known)
+            self.links.point(known_link)
+            return rec
         try:
-            task = self.agent.get(task_id)
+            task = self.agent.get(link.task_id)
         except (AgentUnavailable, AgentRefused, AgentNotFound) as e:
-            log("follow_failed", task_id=task_id, reason=type(e).__name__)
+            log("follow_failed", task_id=link.task_id, reason=type(e).__name__)
             return None
-        view, who = self._build(task, series_id=series_id, period=period, trace_id=trace_id)
-        log("followed_duplicate", task_id=task_id, trace_id=trace_id, state=view.state)
-        return self.links.save(task_id=task_id, series_id=series_id, period=period,
-                               trace_id=trace_id, investigation_id=investigation_id, view=view,
-                               who=who, point=True)
+        view, who = self._build(task, link)
+        log("followed_duplicate", task_id=link.task_id, trace_id=link.trace_id, state=view.state)
+        rec = self.links.save(link, view, who)
+        self.links.point(link)
+        return rec
 
     def _show(self, rec: dict[str, Any], viewer: Viewer) -> ReviewView:
         from agentic_reporting.demand_review.links import view_of, who_of
@@ -228,15 +237,15 @@ class Reviews:
         day = datetime.fromtimestamp(now, UTC).strftime("%Y-%m-%d")
         expires = int((math.floor(now / 86400) + 3) * 86400)
         return self.store.add(f"u:{user_id}", COUNT_KIND, day, {"opened": 1},
-                              limits={"opened": self.per_user_day}, expires_at=expires) is not None
+                              AddOptions(limits={"opened": self.per_user_day},
+                                         expires_at=expires)) is not None
 
-    def open(self, viewer: Viewer, user_token: str, series_id: str, period: str,
-             investigation_id: str | None = None, again: bool = False) -> ReviewView:
+    def open(self, viewer: Viewer, user_token: str, ask: ReviewAsk) -> ReviewView:
         """Ask the agent to review one series and month. An open or finished review of the same
         series and month that we already know is returned as it is (refusals aside: a refused
         or failed one may be asked again).
 
-        ``again``: the person pressed "Run again". Then only a review that is still running
+        ``ask.again``: the person pressed "Run again". Then only a review that is still running
         (after a fresh read from the agent) is returned as it is; for one that waits or is
         completed the agent is asked anew. What a new request does to the older review is the
         agent's rule, not ours (it replaces one that still waits).
@@ -249,38 +258,39 @@ class Reviews:
             raise NotAvailable("a review is opened for a signed-in person")
         if not self.available():
             raise NotAvailable("the demand agent is not available")
-        known = self.links.find(series_id, period)
+        known = self.links.find(ask.series_id, ask.period)
         if known is not None and known.get("state") not in ("rejected", "failed", "canceled"):
             known = self._refresh(known)
-            if not again or known.get("state") not in ("input_required", "completed"):
+            if not ask.again or known.get("state") not in ("input_required", "completed"):
                 return self._show(known, viewer)
         if not self._count(viewer.user_id):
             raise DailyLimit(self.per_user_day)
         from agentic_reporting import tracing
         with tracing.trace("sales-assistant", tags=["demand-review"],
-                           metadata={"action": "open_review", "series": series_id,
-                                     "period": period, "investigation": investigation_id}):
+                           metadata={"action": "open_review", "series": ask.series_id,
+                                     "period": ask.period, "investigation": ask.investigation_id}):
             # With tracing on, the review's trace id IS the trace: the id in the request body,
             # in both agents' log lines and on every span is one value. Off: a random id.
             trace = tracing.trace_id() or uuid.uuid4().hex
-            request = ReviewRequest(series_id=series_id, period=period, trace_id=trace,
-                                    investigation_id=investigation_id)
+            request = ReviewRequest(series_id=ask.series_id, period=ask.period, trace_id=trace,
+                                    investigation_id=ask.investigation_id)
             task = self.agent.send(request, user_token)
-            view, who = self._build(task, series_id=series_id, period=period, trace_id=trace)
+            link = Link(task["id"], ask.series_id, ask.period, trace, ask.investigation_id)
+            view, who = self._build(task, link)
             tracing.annotate(task=task["id"], state=view.state)
         log("opened", task_id=task["id"], trace_id=trace, state=view.state,
-            investigation=investigation_id)
+            investigation=ask.investigation_id)
         if (other := self._duplicate_of(task)) is not None:
-            rec = self._adopt(other, series_id, period, trace, investigation_id)
+            rec = self._adopt(replace(link, task_id=other))
             if rec is not None:
                 return self._show(rec, viewer)
         # A refusal of a "Run again" (a full day, say) leaves the older review as it was: the
         # month keeps pointing to it, so the page and a later plain ask still find it.
         alive = known is not None and known.get("state") in ("input_required", "completed")
         kept = alive and view.state == "rejected"
-        rec = self.links.save(task_id=task["id"], series_id=series_id, period=period,
-                              trace_id=trace, investigation_id=investigation_id, view=view,
-                              who=who, point=True, keep_pointer=kept)
+        rec = self.links.save(link, view, who)
+        if not kept:
+            self.links.point(link)
         if (not kept and known is not None and known.get("state") == "input_required"
                 and known.get("task_id") != task["id"]):
             # The agent replaced the review that waited (it canceled it). Read it once more,
@@ -313,12 +323,11 @@ class Reviews:
             if e.code == "finished":
                 self.links.stale(rec)
             raise
-        view, who = self._build(task, series_id=rec["series_id"], period=rec["period"],
-                                trace_id=rec["trace_id"])
+        from agentic_reporting.demand_review.links import link_of
+        link = link_of(rec)
+        view, who = self._build(task, link)
         log("decided", task_id=task_id, trace_id=rec["trace_id"], state=view.state, decision=decision)
-        rec = self.links.save(task_id=task_id, series_id=rec["series_id"], period=rec["period"],
-                              trace_id=rec["trace_id"], investigation_id=rec.get("investigation_id"),
-                              view=view, who=who, old=rec)
+        rec = self.links.save(link, view, who, old=rec)
         if view.state not in ("completed", "rejected", "failed", "canceled"):
             self.links.stale(rec)                 # the next read asks the agent again
         return self._show(rec, viewer)
@@ -350,12 +359,17 @@ def from_env() -> Reviews | None:
         if _REVIEWS is None:
             import httpx
 
-            from agentic_reporting.demand_review.client import TIMEOUT, ClientCredentials, DemandAgent
+            from agentic_reporting.demand_review.client import (
+                TIMEOUT,
+                AppClient,
+                ClientCredentials,
+                DemandAgent,
+            )
             e = os.environ
             http = httpx.Client(timeout=TIMEOUT, follow_redirects=False)
-            tokens = ClientCredentials(e["DEMAND_TOKEN_URL"].strip(), e["DEMAND_CLIENT_ID"].strip(),
-                                       e["DEMAND_CLIENT_SECRET"].strip(), e["DEMAND_RESOURCE"].strip(),
-                                       http)
+            app = AppClient(e["DEMAND_TOKEN_URL"].strip(), e["DEMAND_CLIENT_ID"].strip(),
+                            e["DEMAND_CLIENT_SECRET"].strip(), e["DEMAND_RESOURCE"].strip())
+            tokens = ClientCredentials(app, http)
             _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), _store())
         return _REVIEWS
 

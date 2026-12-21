@@ -6,7 +6,7 @@ who decided, on which spec version, with which model, at what cost, and how many
 the checker verified.
 
 Where it lives: owner ``org`` (a shared record, ADR-0019), kind ``audit``, key = the thread
-id. It is written with ``create_only=True``. LangGraph may replay a node after a crash, and
+id. It is written with ``PutOptions(create_only=True)``. LangGraph may replay a node after a crash, and
 a replay must not write a second row for the same decision. ``create_only`` is that rule,
 and it holds on every back end (memory, SQLite, DynamoDB, Postgres).
 
@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from agentic_reporting.store.base import MAX_LIMIT, ORG, StateStore
+from agentic_reporting.store.base import MAX_LIMIT, ORG, PutOptions, StateStore
 
 KIND = "audit"
 TIME_KIND = "audit_time"
@@ -44,10 +44,10 @@ def record(store: StateStore, row: dict[str, Any]) -> bool:
     if missing:
         raise ValueError(f"audit row missing {missing}")
     body = {c: values.get(c) for c in COLUMNS}
-    created = store.put(ORG, KIND, body["thread"], body, create_only=True)
+    created = store.put(ORG, KIND, body["thread"], body, PutOptions(create_only=True))
     stored = body if created else (find(store, body["thread"]) or body)
     store.put(ORG, TIME_KIND, f"{stored['created_at']}|{body['thread']}",
-              {"thread": body["thread"]}, create_only=True)
+              {"thread": body["thread"]}, PutOptions(create_only=True))
     return created
 
 

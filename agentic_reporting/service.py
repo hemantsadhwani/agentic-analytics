@@ -76,15 +76,15 @@ import asyncio
 import hmac
 import json
 import os
-import re
 import sys
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -92,8 +92,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agentic_reporting import progress
-from agentic_reporting.blocks import AnswerState, blocks_from_answer, blocks_from_investigation
-from agentic_reporting.demand_review.views import ReviewEnvelope, ReviewList, Viewer
+from agentic_reporting.blocks import AnswerState
+from agentic_reporting.demand_review.views import Viewer
 from agentic_reporting.demo_api import MAX_QUESTION, log
 from agentic_reporting.identity import NotSignedIn, User, groups_from_claim, is_google, user_from_claims
 from agentic_reporting.tokens import TokenVerifier, bearer, verifier_from_env
@@ -192,14 +192,6 @@ class Person:
         return f"Person({self.user.user_id!r})"
 
 
-def _series_q() -> Any:
-    return Query(default=None, pattern=SERIES, examples=["total"])
-
-
-def _period_q() -> Any:
-    return Query(default=None, pattern=PERIOD, examples=["2013-06"])
-
-
 class Answer(BaseModel):
     """The checked answer (documentation of the main fields; the body carries a few more)."""
     model_config = ConfigDict(extra="allow")
@@ -229,6 +221,10 @@ ERRORS: dict[int | str, dict[str, Any]] = {c: {"model": Problem} for c in (400, 
 
 # --- helpers -----------------------------------------------------------------------------------
 
+NO_USER_MESSAGE = {"error": "bad_request", "message": "messages: send a user message."}
+AGUI_MISSING = {"error": "not_set_up", "message": "AG-UI is not installed here."}
+
+
 def reply(code: int, body: Any) -> Response:
     """JSON exactly as the Lambda handlers wrote it: same encoder, never cached."""
     return Response(content=json.dumps(body, default=str), status_code=code,
@@ -252,12 +248,13 @@ def last_user_text(inp: Any) -> str | None:
     return None
 
 
-def _forwarded(inp: Any, key: str) -> Any:
+def forwarded_prop(inp: Any, key: str) -> Any:
+    """One of the AG-UI input's ``forwardedProps``, or None."""
     props = inp.forwarded_props
     return props.get(key) if isinstance(props, dict) else None
 
 
-def _flush_traces() -> None:
+def flush_traces() -> None:
     from agentic_reporting import tracing
     tracing.flush()      # Lambda freezes after the response; send spans first
 
@@ -317,11 +314,99 @@ class AccessLog:
                  "status": status["code"], "latency_ms": int((time.perf_counter() - t0) * 1000)})
 
 
+# --- what every route shares, and who you are --------------------------------------------------
+
+@dataclass(frozen=True)
+class Edge:
+    """What the routes share, one per app (``request.app.state.edge``): the chat app, the web
+    gate and the forecast reviews (each a getter: built on first use), the token verifier
+    (None: sign-in is not set up here), and the chat core's one thread."""
+    get_app: Callable[[], Any]
+    get_web: Callable[[], Any]
+    verifier: TokenVerifier | None
+    get_reviews: Callable[[], Any]
+    core: ThreadPoolExecutor
+
+    async def on_core(self, fn: Callable[..., Any], *args: Any) -> Any:
+        """Run ``fn`` on the chat core's own thread (it builds the app there on first use)."""
+        return await asyncio.get_running_loop().run_in_executor(self.core, lambda: fn(*args))
+
+
+def edge_of(request: Request) -> Edge:
+    """The ``Edge`` of the app serving this request."""
+    return request.app.state.edge
+
+
+def verified(request: Request) -> tuple[str, dict[str, Any], User]:
+    """The bearer token, its verified claims and the user, or 401."""
+    token = bearer(request.headers.get("authorization"))
+    verifier = edge_of(request).verifier
+    try:
+        if verifier is None:
+            raise NotSignedIn("sign-in is not set up here")
+        claims = verifier.verify(token)
+        user = user_from_claims(claims)
+    except NotSignedIn as e:
+        raise StarletteHTTPException(401, f"Please sign in ({e}).") from e
+    return str(token), claims, user
+
+
+def signed_in(request: Request) -> tuple[User, Any]:
+    """The signed-in user and the web gate, or 401 (no valid token) or 503 (no web gate here)."""
+    token, claims, user = verified(request)
+    web = edge_of(request).get_web()
+    if web is None:
+        raise StarletteHTTPException(503, "Sign-in is not set up here.")
+    if is_google(claims):          # a first name, never the e-mail (names.py, ADR-0028)
+        from agentic_reporting.names import with_first_name
+        user = with_first_name(user, web.store, token, web.userinfo, now=web.clock())
+    return user, web
+
+
+def person(request: Request) -> Person:
+    """The signed-in person on the review routes, or 401."""
+    return Person(*verified(request))
+
+
+async def bad_input(_: Request, exc: RequestValidationError) -> Response:
+    """A request that fails its model: 400 with the first problem, where it is and what."""
+    first = exc.errors()[0] if exc.errors() else {}
+    where = ".".join(str(x) for x in first.get("loc", ())[1:]) or "body"
+    return reply(400, {"error": "bad_request", "message": f"{where}: {first.get('msg', 'invalid')}"})
+
+
+async def http_error(_: Request, exc: StarletteHTTPException) -> Response:
+    """Every HTTP error in the one error shape; a wrong method is a 404, as an unknown path is."""
+    names = {404: "not_found", 405: "not_found", 401: "not_signed_in", 503: "not_set_up"}
+    code = 404 if exc.status_code == 405 else exc.status_code
+    body = {"error": names.get(exc.status_code, "error")}
+    if exc.detail and code not in (404,):
+        body["message"] = str(exc.detail)
+    return reply(code, body)
+
+
+# --- the public chat as Server-Sent Events -----------------------------------------------------
+
+async def answer_events(edge: Edge, payload: dict[str, Any]) -> AsyncIterator[str]:
+    """``accepted``, a keep-alive comment while the core works, then the answer (or the
+    error) in one event."""
+    yield sse("accepted", {"question": payload["question"][:MAX_QUESTION]})
+    work = asyncio.ensure_future(edge.on_core(lambda: edge.get_app().ask(payload)))
+    while True:
+        done, _ = await asyncio.wait({work}, timeout=KEEPALIVE_S)
+        if done:
+            break
+        yield ": working\n\n"
+    code, body = work.result()
+    flush_traces()
+    yield sse("answer" if code == 200 else "error", {"http_status": code, **body})
+
+
 # --- AG-UI progress: what the chat core reports, as protocol events ----------------------------
 
 def wants_progress(inp: Any) -> bool:
     """The page opted in to live investigation progress: ``forwardedProps.progress = "1"``."""
-    return _forwarded(inp, "progress") in ("1", 1, True)
+    return forwarded_prop(inp, "progress") in ("1", 1, True)
 
 
 class StreamProgress:
@@ -368,41 +453,56 @@ class StreamProgress:
         return out
 
     def feed(self, item: tuple[Any, ...]) -> list[Any]:
+        """The protocol events for one progress item: none for an item that changes nothing."""
         if item[0] == "stage":
             _, event, name, task = item
-            sub = None
-            if self.live and task is not None:
-                if task not in self.subagents:
-                    return []                        # a late step of a task that already ended
-                sub = self.subagents[task][0]
-            if event == "started":
-                self.steps.append((sub, name))
-                return [self._step(True, name, sub)]
-            for i in range(len(self.steps) - 1, -1, -1):
-                if self.steps[i] == (sub, name):
-                    del self.steps[i]
-                    return [self._step(False, name, sub)]
-            return []                                # nothing open by that name: nothing to close
+            return self._feed_stage(event, name, task)
         _, kind, data = item
         if not self.live or not isinstance(data, dict):
             return []
         if kind == "investigation":
-            if self.snapshot is None:
-                return []
-            try:
-                state = self.snapshot(data)
-            except Exception as e:  # noqa: BLE001  a progress snapshot never fails the run
-                log({"event": "agui_snapshot_skipped", "error": type(e).__name__,
-                     "message": str(e)[:200]})
-                return []
-            self.snapshots += 1
-            return [StateSnapshotEvent(snapshot=state.model_dump())]
+            return self._feed_snapshot(data)
+        return self._feed_task(kind, data)
+
+    def _feed_stage(self, event: str, name: str, task: str | None) -> list[Any]:
+        """A step started or finished; inside a live task it carries the task's sub-agent id."""
+        sub = None
+        if self.live and task is not None:
+            if task not in self.subagents:
+                return []                        # a late step of a task that already ended
+            sub = self.subagents[task][0]
+        if event == "started":
+            self.steps.append((sub, name))
+            return [self._step(True, name, sub)]
+        for i in range(len(self.steps) - 1, -1, -1):
+            if self.steps[i] == (sub, name):
+                del self.steps[i]
+                return [self._step(False, name, sub)]
+        return []                                # nothing open by that name: nothing to close
+
+    def _feed_snapshot(self, data: dict[str, Any]) -> list[Any]:
+        """The investigation so far as a ``working`` snapshot; none when it fails to build."""
+        if self.snapshot is None:
+            return []
+        try:
+            state = self.snapshot(data)
+        except Exception as e:  # noqa: BLE001  a progress snapshot never fails the run
+            log({"event": "agui_snapshot_skipped", "error": type(e).__name__,
+                 "message": str(e)[:200]})
+            return []
+        self.snapshots += 1
+        return [StateSnapshotEvent(snapshot=state.model_dump())]
+
+    def _feed_task(self, kind: str, data: dict[str, Any]) -> list[Any]:
+        """A task started (a new sub-agent; one the same task left open is ended first) or
+        finished."""
         task = str(data.get("task_id") or "")
         label = str(data.get("label") or data.get("agent") or "A task")
         if kind == "task_started" and task:
             out = self._end(task, ok=False, why="started again before it ended") \
                 if task in self.subagents else []
-            n = self.starts[task] = self.starts.get(task, 0) + 1
+            self.starts[task] = self.starts.get(task, 0) + 1
+            n = self.starts[task]
             sub = f"{self.run_id}:{task}" + (f":{n}" if n > 1 else "")
             self.subagents[task] = (sub, label)
             return [*out, SubagentStartedEvent(subagent_run_id=sub,
@@ -430,6 +530,114 @@ class StreamProgress:
         return out + self._close_steps(None, everything=True)
 
 
+# --- AG-UI (ADR-0031): the same chat core, real steps, then the checked answer as blocks --------
+
+@dataclass(frozen=True)
+class AguiTurn:
+    """One AG-UI run. ``work`` runs on the chat core's thread and returns (status, body);
+    ``to_state`` turns a 200 body into blocks. ``live_state``: the page opted in to live
+    progress (``wants_progress``) and this builds the ``working`` snapshots; None: no live
+    progress."""
+    inp: Any
+    work: Callable[[], tuple[int, dict[str, Any]]]
+    to_state: Callable[[dict[str, Any]], AnswerState]
+    live_state: Callable[[dict[str, Any]], AnswerState] | None = None
+
+
+class ProgressRelay:
+    """The core's progress callbacks: each item crosses to the event loop's queue with
+    ``call_soon_threadsafe``, from whichever thread sent it (an investigation reports from its
+    task threads too: each thread's items keep their order)."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop,
+                 queue: asyncio.Queue[tuple[Any, ...] | None]) -> None:
+        self.loop, self.queue = loop, queue
+
+    def on_stage(self, event: str, name: str) -> None:   # the core's thread, or a task's thread
+        self.loop.call_soon_threadsafe(self.queue.put_nowait,
+                                       ("stage", event, name, progress.current_task()))
+
+    def on_update(self, kind: str, data: dict[str, Any]) -> None:     # any thread of the run
+        self.loop.call_soon_threadsafe(self.queue.put_nowait, ("update", kind, data))
+
+
+def run_reported(turn: AguiTurn, relay: ProgressRelay) -> tuple[int, dict[str, Any]]:
+    """The turn's work with the relay listening: to stages always, to updates only when live."""
+    live = turn.live_state is not None
+    with progress.reporting(relay.on_stage), progress.updates(relay.on_update if live else None):
+        return turn.work()
+
+
+def agui_stream(edge: Edge, turn: AguiTurn) -> StreamingResponse:
+    """``turn.work`` runs on the chat core's thread with a progress callback set; each stage the
+    core reports crosses to the event loop (``ProgressRelay``). The answer is turned into blocks
+    only after the core returned it, checked.
+
+    With ``turn.live_state`` the core's task events and state updates are also sent, as
+    sub-agent events and ``working`` snapshots built by it (``StreamProgress``). None: today's
+    stream exactly."""
+    encoder = EventEncoder()
+    return StreamingResponse(agui_events(edge, turn, encoder), media_type=encoder.get_content_type(),
+                             headers={"cache-control": "no-store", "x-accel-buffering": "no"})
+
+
+async def agui_events(edge: Edge, turn: AguiTurn, encoder: Any) -> AsyncIterator[str]:
+    """``RUN_STARTED``, the core's progress as it happens, then the checked answer or one
+    ``RUN_ERROR``."""
+    queue: asyncio.Queue[tuple[Any, ...] | None] = asyncio.Queue()
+    relay = ProgressRelay(asyncio.get_running_loop(), queue)
+    tracker = StreamProgress(turn.inp.run_id, live=turn.live_state is not None, snapshot=turn.live_state)
+    yield encoder.encode(RunStartedEvent(thread_id=turn.inp.thread_id, run_id=turn.inp.run_id))
+    job = asyncio.ensure_future(edge.on_core(run_reported, turn, relay))
+    # Scheduled after every event the run's threads sent before the core returned (the
+    # task threads are joined first; same loop, FIFO), so it comes last. A late thread's
+    # event after it is dropped; StreamProgress closes what it left open.
+    job.add_done_callback(lambda _: queue.put_nowait(None))
+    async for line in progress_lines(queue, tracker, encoder):
+        yield line
+    for event in tracker.close():
+        yield encoder.encode(event)
+    for line in answer_lines(job, turn, encoder):
+        yield line
+
+
+async def progress_lines(queue: asyncio.Queue[tuple[Any, ...] | None], tracker: StreamProgress,
+                         encoder: Any) -> AsyncIterator[str]:
+    """Each progress item as protocol events as it arrives, and a keep-alive comment while the
+    core works; ends at the None put on the queue when the core returned."""
+    while True:
+        try:
+            item = await asyncio.wait_for(queue.get(), timeout=KEEPALIVE_S)
+        except TimeoutError:
+            yield ": working\n\n"
+            continue
+        if item is None:
+            return
+        for event in tracker.feed(item):
+            yield encoder.encode(event)
+
+
+def answer_lines(job: asyncio.Future[Any], turn: AguiTurn, encoder: Any) -> Iterator[str]:
+    """The run's last events: the checked answer as one ``STATE_SNAPSHOT`` and ``RUN_FINISHED``,
+    or one ``RUN_ERROR`` (a failure, or the core's own refusal: paused, bad input, budget)."""
+    try:
+        code, body = job.result()
+        state = turn.to_state(body) if code == 200 else None
+    except Exception as e:  # noqa: BLE001  one plain error event; details go to the log
+        log({"event": "agui_failed", "error": type(e).__name__, "message": str(e)[:200]})
+        yield encoder.encode(RunErrorEvent(message="The assistant could not answer this.",
+                                           code="internal"))
+        return
+    finally:
+        flush_traces()
+    if state is None:              # the core's own refusal: paused, bad input, budget
+        yield encoder.encode(RunErrorEvent(message=str(body.get("message") or body.get("error")),
+                                           code=str(body.get("error") or code)))
+        return
+    yield encoder.encode(StateSnapshotEvent(snapshot=state.model_dump()))
+    yield encoder.encode(RunFinishedEvent(thread_id=turn.inp.thread_id, run_id=turn.inp.run_id))
+
+
 # --- the app -----------------------------------------------------------------------------------
 
 def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], Any] | None = None,
@@ -438,404 +646,43 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     """Build the service. The arguments exist for tests; in a deployment they default to the
     cloud chat app (``cloud_api``), the web gate (``web_api``), the env verifier and the
     forecast reviews from the environment (``demand_review.from_env``: None while it is off)."""
-    if get_reviews is None:
-        from agentic_reporting import demand_review
-        get_reviews = demand_review.from_env
-    if get_app is None:
-        from agentic_reporting import cloud_api
-        get_app = cloud_api._app
-    if get_web is None:
-        from agentic_reporting import web_api
-        get_web = web_api._web
-    if verifier == "env":
-        verifier = verifier_from_env()
-    core = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chat-core")
-
-    async def on_core(fn: Callable[..., Any], *args: Any) -> Any:
-        """Run ``fn`` on the chat core's own thread (it builds the app there on first use)."""
-        return await asyncio.get_running_loop().run_in_executor(core, lambda: fn(*args))
-
+    from agentic_reporting.routes import chat, me, ops, reviews  # they import this module
     api = FastAPI(title="agentic-analytics agent service", version="1.0",
                   summary="A sales assistant: checked answers, forecasts, reports with a human gate.",
                   description=__doc__.split("\n\n", 1)[1] if __doc__ else None,
                   responses=ERRORS)
+    api.state.edge = Edge(get_app=get_app or _cloud_app(), get_web=get_web or _web_gate(),
+                          verifier=verifier_from_env() if verifier == "env" else verifier,
+                          get_reviews=get_reviews or _reviews_from_env(),
+                          core=ThreadPoolExecutor(max_workers=1, thread_name_prefix="chat-core"))
     api.add_middleware(Guard)
     api.add_middleware(AccessLog)
-
-    @api.exception_handler(RequestValidationError)
-    async def bad_input(_: Request, exc: RequestValidationError) -> Response:
-        first = exc.errors()[0] if exc.errors() else {}
-        where = ".".join(str(x) for x in first.get("loc", ())[1:]) or "body"
-        return reply(400, {"error": "bad_request", "message": f"{where}: {first.get('msg', 'invalid')}"})
-
-    @api.exception_handler(StarletteHTTPException)
-    async def http_error(_: Request, exc: StarletteHTTPException) -> Response:
-        names = {404: "not_found", 405: "not_found", 401: "not_signed_in", 503: "not_set_up"}
-        code = 404 if exc.status_code == 405 else exc.status_code
-        body = {"error": names.get(exc.status_code, "error")}
-        if exc.detail and code not in (404,):
-            body["message"] = str(exc.detail)
-        return reply(code, body)
-
-    # -- who you are: the token, verified here, on every runtime --
-
-    def verified(request: Request) -> tuple[str, dict[str, Any], User]:
-        """The bearer token, its verified claims and the user, or 401."""
-        token = bearer(request.headers.get("authorization"))
-        try:
-            if verifier is None:
-                raise NotSignedIn("sign-in is not set up here")
-            claims = verifier.verify(token)
-            user = user_from_claims(claims)
-        except NotSignedIn as e:
-            raise StarletteHTTPException(401, f"Please sign in ({e}).") from e
-        return str(token), claims, user
-
-    def signed_in(request: Request) -> tuple[User, Any]:
-        token, claims, user = verified(request)
-        web = get_web()
-        if web is None:
-            raise StarletteHTTPException(503, "Sign-in is not set up here.")
-        if is_google(claims):          # a first name, never the e-mail (names.py, ADR-0028)
-            from agentic_reporting.names import with_first_name
-            user = with_first_name(user, web.store, token, web.userinfo, now=web.clock())
-        return user, web
-
-    # -- liveness and health --
-
-    @api.get("/healthz", tags=["ops"], summary="Liveness: the process answers. Builds nothing.")
-    async def healthz() -> dict[str, Any]:
-        return {"ok": True}
-
-    @api.get("/api/health", tags=["ops"], summary="The chat core: model and today's budget.")
-    async def health() -> Response:
-        code, body = await on_core(lambda: get_app().health())
-        if isinstance(body, dict):              # no network call: card_ok is None until first use
-            from agentic_reporting import demand_review
-            body["demand"] = demand_review.health(get_reviews())
-        return reply(code, body)
-
-    # -- the public Operations view (ops.py): numbers and step names, never text or users --
-
-    @api.get("/api/ops", tags=["ops"],
-             summary="The last 24 hours of answers: counts, time, model cost, slowest and newest.")
-    async def ops() -> Response:
-        code, body = await on_core(lambda: get_app().ops())
-        return reply(code, body)
-
-    @api.get("/api/ops/trace/{key}", tags=["ops"],
-             summary="One answer's trace as a tree: names, times, tokens and cost only.")
-    async def ops_trace(key: str) -> Response:
-        code, body = await on_core(lambda: get_app().ops_trace(key))
-        return reply(code, body)
-
-    # -- the public chat --
-
-    @api.post("/api/ask", tags=["chat"], summary="One question, one checked answer.",
-              responses={200: {"model": Answer}})
-    async def ask(req: AskRequest) -> Response:
-        code, body = await on_core(lambda: get_app().ask(req.model_dump(exclude_none=True)))
-        _flush_traces()
-        return reply(code, body)
-
-    @api.post("/api/ask/stream", tags=["chat"], response_class=StreamingResponse,
-              summary="The same question as Server-Sent Events: accepted, keep-alives, the answer.")
-    async def ask_stream(req: AskRequest) -> StreamingResponse:
-        payload = req.model_dump(exclude_none=True)
-
-        async def events():
-            yield sse("accepted", {"question": payload["question"][:MAX_QUESTION]})
-            work = asyncio.ensure_future(on_core(lambda: get_app().ask(payload)))
-            while True:
-                done, _ = await asyncio.wait({work}, timeout=KEEPALIVE_S)
-                if done:
-                    break
-                yield ": working\n\n"
-            code, body = work.result()
-            _flush_traces()
-            yield sse("answer" if code == 200 else "error", {"http_status": code, **body})
-
-        return StreamingResponse(events(), media_type="text/event-stream",
-                                 headers={"cache-control": "no-store", "x-accel-buffering": "no"})
-
-    # -- AG-UI (ADR-0031): the same chat core, real steps, then the checked answer as blocks --
-
-    def agui_stream(inp: Any, work: Callable[[], tuple[int, dict[str, Any]]],
-                    to_state: Callable[[dict[str, Any]], AnswerState],
-                    live_state: Callable[[dict[str, Any]], AnswerState] | None = None
-                    ) -> StreamingResponse:
-        """``work`` runs on the chat core's thread with a progress callback set; each stage the
-        core reports crosses to the event loop with ``call_soon_threadsafe`` (an investigation
-        reports from its task threads too: each thread's events keep their order). The answer
-        is turned into blocks only after the core returned it, checked.
-
-        ``live_state``: the page opted in to live progress (``wants_progress``); the core's
-        task events and state updates are then sent as sub-agent events and ``working``
-        snapshots built by it (``StreamProgress``). None: today's stream exactly."""
-        enc = EventEncoder()
-        live = live_state is not None
-
-        async def events():
-            loop = asyncio.get_running_loop()
-            queue: asyncio.Queue[tuple[Any, ...] | None] = asyncio.Queue()
-            tracker = StreamProgress(inp.run_id, live=live, snapshot=live_state)
-
-            def on_stage(event: str, name: str) -> None:   # the core's thread, or a task's thread
-                loop.call_soon_threadsafe(queue.put_nowait,
-                                          ("stage", event, name, progress.current_task()))
-
-            def on_update(kind: str, data: dict[str, Any]) -> None:     # any thread of the run
-                loop.call_soon_threadsafe(queue.put_nowait, ("update", kind, data))
-
-            def run() -> tuple[int, dict[str, Any]]:
-                with progress.reporting(on_stage), progress.updates(on_update if live else None):
-                    return work()
-
-            yield enc.encode(RunStartedEvent(thread_id=inp.thread_id, run_id=inp.run_id))
-            job = asyncio.ensure_future(on_core(run))
-            # Scheduled after every event the run's threads sent before the core returned (the
-            # task threads are joined first; same loop, FIFO), so it comes last. A late thread's
-            # event after it is dropped; StreamProgress closes what it left open.
-            job.add_done_callback(lambda _: queue.put_nowait(None))
-            while True:
-                try:
-                    item = await asyncio.wait_for(queue.get(), timeout=KEEPALIVE_S)
-                except TimeoutError:
-                    yield ": working\n\n"
-                    continue
-                if item is None:
-                    break
-                for ev in tracker.feed(item):
-                    yield enc.encode(ev)
-            for ev in tracker.close():
-                yield enc.encode(ev)
-            try:
-                code, body = job.result()
-                state = to_state(body) if code == 200 else None
-            except Exception as e:  # noqa: BLE001  one plain error event; details go to the log
-                log({"event": "agui_failed", "error": type(e).__name__, "message": str(e)[:200]})
-                yield enc.encode(RunErrorEvent(message="The assistant could not answer this.",
-                                               code="internal"))
-                return
-            finally:
-                _flush_traces()
-            if state is None:              # the core's own refusal: paused, bad input, budget
-                yield enc.encode(RunErrorEvent(message=str(body.get("message") or body.get("error")),
-                                               code=str(body.get("error") or code)))
-                return
-            yield enc.encode(StateSnapshotEvent(snapshot=state.model_dump()))
-            yield enc.encode(RunFinishedEvent(thread_id=inp.thread_id, run_id=inp.run_id))
-
-        return StreamingResponse(events(), media_type=enc.get_content_type(),
-                                 headers={"cache-control": "no-store", "x-accel-buffering": "no"})
-
-    no_user_message = {"error": "bad_request", "message": "messages: send a user message."}
-
-    if RunAgentInput is not None:
-        @api.post("/api/agui", tags=["chat"], response_class=StreamingResponse,
-                  summary="One question over AG-UI: real steps, then the checked answer as typed blocks.")
-        async def agui(inp: RunAgentInput) -> Response:
-            question = last_user_text(inp)
-            if question is None:
-                return reply(400, no_user_message)
-            # "investigate": only these two routes set it (ADR-0035); the core still decides.
-            payload: dict[str, Any] = {"question": question, "investigate": True}
-            if (metric := _forwarded(inp, "metric")) is not None:
-                payload["metric"] = metric                 # the core checks it is a governed metric
-            live = (lambda d: blocks_from_investigation(d)) if wants_progress(inp) else None
-            return agui_stream(inp, lambda: get_app().ask(payload), blocks_from_answer, live)
-    else:
-        @api.post("/api/agui", tags=["chat"], summary="AG-UI is not installed in this build.")
-        async def agui_missing() -> Response:
-            return reply(503, {"error": "not_set_up", "message": "AG-UI is not installed here."})
-
-    # -- the signed-in web gate (ADR-0025): same routes, same rules, token checked here --
-
-    @api.post("/api/me/ask", tags=["me"], summary="A turn in your own chat, with follow-ups.")
-    async def me_ask(req: TurnRequest, who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        user, web = who
-        code, body = await on_core(lambda: web.ask(user, req.model_dump(exclude_none=True), get_app()))
-        _flush_traces()
-        return reply(code, body)
-
-    if RunAgentInput is not None:
-        @api.post("/api/me/agui", tags=["me"], response_class=StreamingResponse,
-                  summary="A turn in your own chat over AG-UI. forwardedProps.thread continues "
-                          "one of your threads; without it a new thread starts.")
-        async def me_agui(inp: RunAgentInput, who: tuple[User, Any] = Depends(signed_in)) -> Response:
-            user, web = who
-            message = last_user_text(inp)
-            if message is None:
-                return reply(400, no_user_message)
-            turn: dict[str, Any] = {"message": message, "investigate": True}   # see /api/agui
-            if (thread := _forwarded(inp, "thread")) is not None:
-                turn["thread"] = thread                    # the web gate checks it is yours
-            # A working snapshot carries no thread: the turn is saved, and its thread known, at
-            # the end; the final snapshot says it, as before.
-            live = (lambda d: blocks_from_investigation(d)) if wants_progress(inp) else None
-            return agui_stream(inp, lambda: web.ask(user, turn, get_app()),
-                               lambda b: blocks_from_answer(b["answer"], thread=b.get("thread")),
-                               live)
-    else:
-        @api.post("/api/me/agui", tags=["me"], summary="AG-UI is not installed in this build.")
-        async def me_agui_missing(who: tuple[User, Any] = Depends(signed_in)) -> Response:
-            return reply(503, {"error": "not_set_up", "message": "AG-UI is not installed here."})
-
-    @api.get("/api/me/threads", tags=["me"], summary="Your threads, newest first.")
-    def me_threads(who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].threads(who[0]))
-
-    @api.get("/api/me/threads/{thread}", tags=["me"], summary="One of your threads, turn by turn.")
-    def me_thread(thread: str, who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].thread(who[0], thread))
-
-    @api.get("/api/me/memory", tags=["me"], summary="What is remembered for you.")
-    def me_memory(who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].memory(who[0]))
-
-    @api.post("/api/reports/run", tags=["reports"], status_code=202,
-              summary="Queue a report run. It pauses at the human gate.")
-    def report_run(req: RunRequest, who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].run(who[0], req.model_dump()))
-
-    @api.get("/api/reports", tags=["reports"], summary="Recent report runs (shared by the team).")
-    def reports(who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].reports(who[0]))
-
-    @api.get("/api/reports/{thread}", tags=["reports"], summary="One run: status, checks, its page.")
-    def report(thread: str, who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].report(who[0], thread))
-
-    @api.post("/api/reports/{thread}/decision", tags=["reports"],
-              summary="Approve or reject at the gate. Approvers only; not the person who started it.")
-    def decision(thread: str, req: DecisionRequest,
-                 who: tuple[User, Any] = Depends(signed_in)) -> Response:
-        return reply(*who[1].decision(who[0], thread, req.model_dump(exclude_none=True)))
-
-    # -- forecast reviews by the demand-planning agent (ADR-0036): HTTP and state store only --
-
-    def person(request: Request) -> Person:
-        return Person(*verified(request))
-
-    signed_in_person = Depends(person)
-
-    not_available = {"error": "not_set_up", "message": "Forecast reviews are not available here."}
-    refused_words = {"not_a_planner": "Only a demand planner can sign a review.",
-                     "four_eyes": "You asked for this review, so another person must sign it."}
-
-    def review_call(fn: Callable[[], tuple[int, dict[str, Any]]]) -> Response:
-        """One review action; the package's errors become the service's one error shape."""
-        from agentic_reporting import demand_review as dr
-        try:
-            return reply(*fn())
-        except dr.NotAvailable:
-            return reply(503, not_available)
-        except dr.DailyLimit as e:
-            return reply(429, {"error": "limit", "message": f"You have asked for {e.args[0]} "
-                               "reviews today, the most allowed. It resets at 00:00 UTC."})
-        except (dr.NoSuchReview, dr.AgentNotFound):
-            return reply(404, {"error": "not_found", "message": "No such review."})
-        except dr.AgentRefused as e:
-            if e.status == 403:
-                return reply(403, {"error": e.code, "message": refused_words.get(
-                    e.code, "The demand-planning agent refused this request.")})
-            if e.code == "finished":
-                return reply(409, {"error": "finished", "message": "This review is already finished."})
-            return reply(502, {"error": "agent_refused",
-                               "message": "The demand-planning agent did not accept this request."})
-        except dr.AgentUnavailable:
-            return reply(502, {"error": "agent_unavailable", "message": "The demand-planning agent "
-                               "did not answer. Try again in a minute."})
-
-    def lookup(series_id: str | None, period: str | None, viewer: Viewer) -> tuple[int, dict[str, Any]]:
-        if (series_id is None) != (period is None):
-            return 400, {"error": "bad_request", "message": "Send both series_id and period, or neither."}
-        many = series_id is None
-        reviews = get_reviews()
-        if reviews is None or not reviews.available():
-            return 200, ({"available": False, "reviews": []} if many else
-                         {"available": False, "review": None})
-        if many:
-            return 200, ReviewList(available=True, reviews=reviews.recent(viewer)).model_dump(mode="json")
-        view = reviews.find(series_id, period, viewer)
-        return 200, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
-
-    def one(review: str, viewer: Viewer) -> tuple[int, dict[str, Any]]:
-        from agentic_reporting.demand_review import NoSuchReview
-        reviews = get_reviews()
-        if reviews is None or not reviews.available():
-            return 200, {"available": False, "review": None}
-        if not re.fullmatch(REVIEW_ID, review):
-            raise NoSuchReview(review)
-        return 200, ReviewEnvelope(available=True, review=reviews.one(review, viewer)).model_dump(mode="json")
-
-    def ready() -> Any:
-        from agentic_reporting.demand_review import NotAvailable
-        reviews = get_reviews()
-        if reviews is None:
-            raise NotAvailable("off")
-        return reviews
-
-    envelope_or_list = {200: {"model": ReviewEnvelope | ReviewList}}
-    envelope = {200: {"model": ReviewEnvelope}, 404: {"model": Problem}}
-
-    @api.get("/api/reviews", tags=["reviews"], responses=envelope_or_list,
-             summary="Forecast reviews by the demand-planning agent. With series_id and period: "
-                     "the newest review of that month, or null. Without: the 10 newest, from our "
-                     "own records (no call to the agent).")
-    def reviews_public(series_id: str | None = _series_q(),
-                       period: str | None = _period_q()) -> Response:
-        return review_call(lambda: lookup(series_id, period, Viewer()))
-
-    @api.get("/api/reviews/{review}", tags=["reviews"], responses=envelope,
-             summary="One review the sales assistant knows. Finished: from our record, no call.")
-    def review_public(review: str) -> Response:
-        return review_call(lambda: one(review, Viewer()))
-
-    @api.get("/api/me/reviews", tags=["reviews"], responses=envelope_or_list,
-             summary="The same as /api/reviews, with your own flags (asked by you, can you sign).")
-    def reviews_me(series_id: str | None = _series_q(),
-                   period: str | None = _period_q(), p: Person = signed_in_person) -> Response:
-        return review_call(lambda: lookup(series_id, period, p.viewer))
-
-    @api.get("/api/me/reviews/{review}", tags=["reviews"], responses=envelope,
-             summary="One review, with your own flags.")
-    def review_me(review: str, p: Person = signed_in_person) -> Response:
-        return review_call(lambda: one(review, p.viewer))
-
-    @api.post("/api/me/reviews", tags=["reviews"], status_code=202,
-              responses={202: {"model": ReviewEnvelope}, 409: {"model": Problem},
-                         502: {"model": Problem}},
-              summary="Ask the demand-planning agent to review one series and month (A2A). "
-                      "At most 10 a day per person through this service.")
-    def review_open(req: ReviewOpenRequest, p: Person = signed_in_person) -> Response:
-        def go() -> tuple[int, dict[str, Any]]:
-            view = ready().open(p.viewer, p.token, req.series_id, req.period, req.investigation_id,
-                                again=req.again)
-            return 202, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
-        try:
-            return review_call(go)
-        finally:
-            _flush_traces()
-
-    @api.post("/api/me/reviews/{review}/decision", tags=["reviews"],
-              responses={200: {"model": ReviewEnvelope}, 404: {"model": Problem},
-                         409: {"model": Problem}, 502: {"model": Problem}},
-              summary="A demand planner approves or declines. The agent checks the planner group "
-                      "and that the signer is not the person who asked.")
-    def review_decision(review: str, req: ReviewDecisionRequest, p: Person = signed_in_person) -> Response:
-        def go() -> tuple[int, dict[str, Any]]:
-            from agentic_reporting.demand_review import NoSuchReview
-            if not re.fullmatch(REVIEW_ID, review):
-                raise NoSuchReview(review)
-            view = ready().decide(p.viewer, p.token, review, req.decision, req.comment)
-            return 200, ReviewEnvelope(available=True, review=view).model_dump(mode="json")
-        try:
-            return review_call(go)
-        finally:
-            _flush_traces()
-
+    api.add_exception_handler(RequestValidationError, bad_input)
+    api.add_exception_handler(StarletteHTTPException, http_error)
+    # In the order of the table at the top: it is the order /docs lists them.
+    api.include_router(ops.router)
+    api.include_router(chat.router(agui_installed=RunAgentInput is not None))
+    api.include_router(me.router)
+    api.include_router(reviews.router)
     return api
+
+
+def _cloud_app() -> Callable[[], Any]:
+    """The deployed chat app's getter (``cloud_api``)."""
+    from agentic_reporting import cloud_api
+    return cloud_api._app
+
+
+def _web_gate() -> Callable[[], Any]:
+    """The deployed web gate's getter (``web_api``)."""
+    from agentic_reporting import web_api
+    return web_api._web
+
+
+def _reviews_from_env() -> Callable[[], Any]:
+    """The forecast reviews' getter: None while the feature is off (``demand_review``)."""
+    from agentic_reporting import demand_review
+    return demand_review.from_env
 
 
 class _LazyApp:

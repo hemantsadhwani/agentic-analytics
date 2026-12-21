@@ -452,13 +452,13 @@ def test_from_env(monkeypatch, tmp_path):
 def demo(tmp_path):
     from test_chat import SCHEMA
 
-    from agentic_reporting.demo_api import Demo, MemoryBudget
+    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
     db = tmp_path / "aw.sqlite"
     conn = sqlite3.connect(db)
     conn.executescript(SCHEMA)
     conn.commit()
     conn.close()
-    return Demo(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work")
+    return Demo(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work"))
 
 
 class StandIn:
@@ -502,7 +502,7 @@ def test_cloud_health_reports_the_document_index(tmp_path, monkeypatch):
     from test_chat import SCHEMA
 
     from agentic_reporting.cloud_api import CloudApp
-    from agentic_reporting.demo_api import MemoryBudget
+    from agentic_reporting.demo_api import DemoSetup, MemoryBudget
     monkeypatch.delenv("ARTIFACTS_BUCKET", raising=False)
     monkeypatch.delenv("NEPTUNE_GRAPH_ID", raising=False)
     db = tmp_path / "aw.sqlite"
@@ -510,7 +510,7 @@ def test_cloud_health_reports_the_document_index(tmp_path, monkeypatch):
     conn.executescript(SCHEMA)
     conn.commit()
     conn.close()
-    app = CloudApp(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work")
+    app = CloudApp(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work"))
     assert app.remote_docs is None and app.health()[1]["document_index"] is None
     app.remote_docs = StandIn()
     assert app.health()[1]["document_index"] == {"state": "stand-in"}

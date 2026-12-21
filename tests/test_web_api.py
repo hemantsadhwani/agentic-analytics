@@ -124,9 +124,10 @@ def chat_app(tmp_path, monkeypatch):
     """The cloud chat app, offline: the fake SQL writer that knows the session questions."""
     from agentic_reporting import chat
     from agentic_reporting.cloud_api import CloudApp
-    from agentic_reporting.demo_api import MemoryBudget
+    from agentic_reporting.demo_api import DemoSetup, MemoryBudget
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
-    app = CloudApp(make_db(tmp_path), "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "w")
+    app = CloudApp(DemoSetup(make_db(tmp_path), "fake", "fake", MemoryBudget(100, 1.0),
+                             workdir=tmp_path / "w"))
     app.sql_p, app.ans_p = book_sql(), FactsFakeProvider()
     return app
 
@@ -144,7 +145,8 @@ class StubInvoker:
         self.calls.append(payload)
 
 
-def make_web(tmp_path: Path, checkpointer: Any = None, **kw: Any) -> web_api.Web:
+def make_web(tmp_path: Path, checkpointer: Any = None, *, invoke: Any = None, userinfo: Any = None,
+             runs_per_user: int = 3, runs_per_day: int = 20) -> web_api.Web:
     from langgraph.checkpoint.memory import InMemorySaver
 
     from agentic_reporting.blobs import S3Blobs
@@ -152,9 +154,12 @@ def make_web(tmp_path: Path, checkpointer: Any = None, **kw: Any) -> web_api.Web
     skills = tmp_path / "skills"
     if not (skills / "tiny-report").is_dir():
         make_skill(skills)
-    return web_api.Web(DynamoStore("state"), checkpointer or InMemorySaver(), S3Blobs("arts", "reports"),
-                       kw.pop("invoke", StubInvoker()), blob_url="s3://arts/reports",
-                       store_url="dynamodb://state", skills_root=skills, **kw)
+    stores = web_api.WebStores(DynamoStore("state"), checkpointer or InMemorySaver(),
+                               S3Blobs("arts", "reports"), blob_url="s3://arts/reports",
+                               store_url="dynamodb://state")
+    settings = web_api.WebSettings(skills_root=skills, runs_per_user=runs_per_user,
+                                   runs_per_day=runs_per_day)
+    return web_api.Web(stores, invoke or StubInvoker(), settings, userinfo=userinfo)
 
 
 @pytest.fixture

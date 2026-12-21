@@ -27,7 +27,7 @@ import smoke  # noqa: E402
 from investigate_helpers import AW  # noqa: E402
 
 from agentic_reporting import chat, service  # noqa: E402
-from agentic_reporting.demo_api import Demo, MemoryBudget  # noqa: E402
+from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget  # noqa: E402
 
 
 def _free_port() -> int:
@@ -65,7 +65,7 @@ def demo(tmp_path, monkeypatch) -> Demo:
     for var in ("ORIGIN_SECRET", "INVESTIGATE_ENABLED", "INVESTIGATE_DAILY_MAX", "BUDGET_TABLE",
                 "STATE_TABLE", "STATE_STORE", "PLANNER_MODEL"):
         monkeypatch.delenv(var, raising=False)
-    return Demo(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work")
+    return Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work"))
 
 
 def test_the_real_investigation_passes_the_smoke_check(demo, monkeypatch):

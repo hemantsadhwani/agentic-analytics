@@ -21,7 +21,7 @@ import pytest
 from investigate_helpers import AW, DEC, JUNE
 
 from agentic_reporting import chat, demo_api
-from agentic_reporting.demo_api import Demo, MemoryBudget
+from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
 
 pytestmark = pytest.mark.skipif(not AW.exists(), reason="needs samples/adventureworks.sqlite")
 
@@ -37,7 +37,7 @@ def quiet(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def demo(tmp_path: Path, calls: int = 100) -> Demo:
-    return Demo(AW, "fake", "fake", MemoryBudget(calls, 1.0), workdir=tmp_path / "work")
+    return Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(calls, 1.0), workdir=tmp_path / "work"))
 
 
 def comparable(body: dict[str, Any]) -> dict[str, Any]:
@@ -175,9 +175,9 @@ def signed_in(tmp_path: Path) -> tuple[Any, Any, Any]:
     from agentic_reporting.cloud_api import CloudApp
     from agentic_reporting.identity import User
     from agentic_reporting.store.memory import MemoryStore
-    app = CloudApp(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "w")
-    web = web_api.Web(MemoryStore(), InMemorySaver(), None, lambda p: None,
-                      skills_root=tmp_path / "skills")
+    app = CloudApp(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "w"))
+    web = web_api.Web(web_api.WebStores(MemoryStore(), InMemorySaver(), None), lambda p: None,
+                      web_api.WebSettings(skills_root=tmp_path / "skills"))
     return web, app, User("51e3bd2a-0001-7000-a000-000000000001", frozenset(), "asha")
 
 

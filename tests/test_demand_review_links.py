@@ -10,7 +10,7 @@ import json
 
 from test_demand_review_fake import PLANNER, FakeAgent, agent_for, user_token
 
-from agentic_reporting.demand_review import Reviews
+from agentic_reporting.demand_review import ReviewAsk, Reviews
 from agentic_reporting.demand_review.links import AT_KIND, KIND, TTL_DAYS
 from agentic_reporting.demand_review.views import Viewer
 from agentic_reporting.store.memory import MemoryStore
@@ -38,7 +38,7 @@ def reads(fake: FakeAgent) -> int:
 def test_lookup_by_series_and_month() -> None:
     fake, reviews, store, _ = setup()
     asha = Viewer("asha")
-    v = reviews.open(asha, user_token("asha"), "total", "2013-06", "inv-1")
+    v = reviews.open(asha, user_token("asha"), ReviewAsk("total", "2013-06", "inv-1"))
     assert reviews.find("total", "2013-06", Viewer()).id == v.id
     assert reviews.find("total", "2013-07", Viewer()) is None
     assert reviews.find("Bikes", "2013-06", Viewer()) is None
@@ -51,7 +51,7 @@ def test_lookup_by_series_and_month() -> None:
 
 def test_an_open_review_is_read_again_at_most_every_2_seconds() -> None:
     fake, reviews, _, clock = setup()
-    v = reviews.open(Viewer("asha"), user_token("asha"), "total", "2013-06")
+    v = reviews.open(Viewer("asha"), user_token("asha"), ReviewAsk("total", "2013-06"))
     for _ in range(5):
         reviews.find("total", "2013-06", Viewer())
         reviews.one(v.id, Viewer())
@@ -68,7 +68,7 @@ def test_an_open_review_is_read_again_at_most_every_2_seconds() -> None:
 
 def test_a_finished_review_is_served_with_no_call() -> None:
     fake, reviews, _, clock = setup()
-    v = reviews.open(Viewer("asha"), user_token("asha"), "total", "2013-06")
+    v = reviews.open(Viewer("asha"), user_token("asha"), ReviewAsk("total", "2013-06"))
     for _ in range(2):
         clock.t += 3
         reviews.one(v.id, Viewer())
@@ -88,7 +88,7 @@ def test_recent_comes_from_the_records_only_newest_first() -> None:
     ids = []
     for m in ("2013-04", "2013-05", "2013-06"):
         clock.t += 10
-        ids.append(reviews.open(Viewer("asha"), user_token("asha"), "total", m).id)
+        ids.append(reviews.open(Viewer("asha"), user_token("asha"), ReviewAsk("total", m)).id)
     before = len(fake.calls)
     assert [v.id for v in reviews.recent(Viewer())] == ids[::-1]
     assert len(fake.calls) == before
@@ -97,7 +97,7 @@ def test_recent_comes_from_the_records_only_newest_first() -> None:
 def test_records_live_90_days_and_hold_no_token() -> None:
     fake, reviews, store, clock = setup()
     asha_t = user_token("asha")
-    v = reviews.open(Viewer("asha"), asha_t, "total", "2013-06")
+    v = reviews.open(Viewer("asha"), asha_t, ReviewAsk("total", "2013-06"))
     text = json.dumps([v[0] for v in store._items.values()])
     for secret in [asha_t, *fake.issued]:
         assert secret not in text
@@ -109,7 +109,7 @@ def test_records_live_90_days_and_hold_no_token() -> None:
 
 def test_an_unreachable_agent_leaves_the_last_view_standing() -> None:
     fake, reviews, _, clock = setup()
-    v = reviews.open(Viewer("asha"), user_token("asha"), "total", "2013-06")
+    v = reviews.open(Viewer("asha"), user_token("asha"), ReviewAsk("total", "2013-06"))
     clock.t += 3
     fake.connect_failures = 5
     assert reviews.one(v.id, Viewer()).state == "submitted"

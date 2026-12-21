@@ -35,7 +35,7 @@ from agentic_reporting.graph import (  # noqa: E402
 )
 from agentic_reporting.identity import User  # noqa: E402
 from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.store import open_store  # noqa: E402
+from agentic_reporting.store import PutOptions, open_store  # noqa: E402
 from agentic_reporting.store.memory import MemoryStore  # noqa: E402
 from conftest import SALES_SPEC  # noqa: E402
 
@@ -193,7 +193,7 @@ def test_a_replay_heals_a_missing_time_index_item():
     """A crash between the row and its time-index item: the replay adds the index item."""
     store = MemoryStore()
     row = _row("x", "2026-12-05T10:00:00+00:00")
-    store.put("org", "audit", "x", {**row, "note": ""}, create_only=True)   # crash right here
+    store.put("org", "audit", "x", {**row, "note": ""}, PutOptions(create_only=True))   # crash right here
     assert audit.recent(store) == []
     assert audit.record(store, {**row, "created_at": "2026-12-05T13:00:00+00:00"}) is False
     assert [k for k, _ in store.query("org", "audit_time")] == ["2026-12-05T10:00:00+00:00|x"]

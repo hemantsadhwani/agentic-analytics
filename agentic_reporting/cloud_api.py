@@ -34,16 +34,15 @@ import os
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.demo_api import Demo, lambda_setup, route
+from agentic_reporting.demo_api import Demo, DemoSetup, lambda_setup, route
 
 
 class CloudApp(Demo):
     """``Demo`` with forecasts. ``store`` is a ``StoreCache`` (or anything with ``current()``
     and ``status()``); ``mcp_url`` switches the tools to the HTTP transport."""
 
-    def __init__(self, *args: Any, store: Any = None, mcp_url: str | None = None,
-                 **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, setup: DemoSetup, *, store: Any = None, mcp_url: str | None = None) -> None:
+        super().__init__(setup)
         self.store, self.mcp_url = store, mcp_url
         self._kg: Any = None
         from agentic_reporting.remote_index import from_env as remote_docs_from_env
@@ -101,7 +100,7 @@ def _app() -> CloudApp:
     global _APP
     if _APP is None:
         mcp_url = os.environ.get("FORECAST_MCP_URL") or None
-        _APP = CloudApp(*lambda_setup(), store=None if mcp_url else store_from_env(),
+        _APP = CloudApp(lambda_setup(), store=None if mcp_url else store_from_env(),
                         mcp_url=mcp_url)
     return _APP
 

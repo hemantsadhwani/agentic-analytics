@@ -429,7 +429,7 @@ def test_the_real_investigation_streams_end_to_end(tmp_path, verifier, monkeypat
     from investigate_helpers import AW
 
     from agentic_reporting import chat
-    from agentic_reporting.demo_api import Demo, MemoryBudget
+    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
     if not AW.exists():
         pytest.skip("needs samples/adventureworks.sqlite")
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
@@ -437,7 +437,7 @@ def test_the_real_investigation_streams_end_to_end(tmp_path, verifier, monkeypat
                 "PLANNER_MODEL", "ORIGIN_SECRET"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
-    demo = Demo(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work")
+    demo = Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work"))
     with TestClient(service.create_app(get_app=lambda: demo, get_web=lambda: None,
                                        verifier=verifier)) as c:
         _, live, _ = stream(c, "/api/agui", run_input(Q_DEC, progress="1"))

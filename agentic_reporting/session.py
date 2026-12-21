@@ -54,7 +54,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from agentic_reporting import chat, followup, memory, preferences, progress
 from agentic_reporting.identity import User, local_user, owner_of
 from agentic_reporting.ratelimit import RateLimiter, open_limiter
-from agentic_reporting.store import StateStore, open_store
+from agentic_reporting.store import AddOptions, StateStore, open_store
 
 MAX_TURNS = 50                # turns in one thread; then "start a new thread"
 TITLE_CHARS = 80
@@ -178,8 +178,8 @@ def check_limits(owner: str, deps: Deps, now: float) -> str | None:
     day = _iso(now)[:10]
     midnight = (math.floor(now / 86400) + 1) * 86400
     got = deps.store.add(owner, "budget", day, {"calls": 1},
-                         limits={"calls": lim.calls_per_day, "usd": lim.usd_per_day},
-                         expires_at=int(midnight + 2 * 86400))
+                         AddOptions(limits={"calls": lim.calls_per_day, "usd": lim.usd_per_day},
+                                    expires_at=int(midnight + 2 * 86400)))
     if got is not None:
         return None
     left = int(midnight - now)

@@ -24,8 +24,12 @@ from collections.abc import Callable
 from typing import Any
 
 from agentic_reporting.store.base import (
+    ADD,
+    PUT,
+    AddOptions,
     Hit,
     Item,
+    PutOptions,
     apply_add,
     body_text,
     check_amounts,
@@ -69,16 +73,16 @@ class PostgresStore:
         with self._connect() as conn:
             conn.execute(DDL)
 
-    def put(self, owner: str, kind: str, key: str, body: dict[str, Any], *,
-            create_only: bool = False, expires_at: int | None = None) -> bool:
+    def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
+            options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
         text = body_text(body)
         sql = ("INSERT INTO state (owner, kind, key, body, expires_at, embedding) "
                "VALUES (%s, %s, %s, %s, %s, %s::vector) "
                "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                "expires_at = excluded.expires_at, embedding = excluded.embedding")
-        args: list[Any] = [owner, kind, key, text, expires_at, _vec(embedding_of(body))]
-        if create_only:
+        args: list[Any] = [owner, kind, key, text, options.expires_at, _vec(embedding_of(body))]
+        if options.create_only:
             # One statement, so it is atomic: insert, or replace only an EXPIRED row.
             sql += " WHERE state.expires_at IS NOT NULL AND state.expires_at <= %s"
             args.append(self.clock())
@@ -111,11 +115,10 @@ class PostgresStore:
                                 "RETURNING expires_at", (owner, kind, key)).fetchall()
         return bool(rows) and not is_expired(rows[0][0], self.clock())
 
-    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float], *,
-            limits: dict[str, float] | None = None,
-            expires_at: int | None = None) -> dict[str, float] | None:
+    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float],
+            options: AddOptions = ADD) -> dict[str, float] | None:
         check_names(owner, kind, key)
-        check_amounts(amounts, limits)
+        check_amounts(amounts, options.limits)
         now = self.clock()
         with self._connect() as conn:    # one transaction: committed on success, rolled back on error
             # Make sure the row exists, then lock it (FOR UPDATE). A second caller waits here
@@ -126,11 +129,11 @@ class PostgresStore:
                 "SELECT body, expires_at FROM state WHERE owner = %s AND kind = %s AND key = %s FOR UPDATE",
                 (owner, kind, key)).fetchone()
             live = not is_expired(old_exp, now)
-            totals = apply_add(json.loads(body) if live else {}, amounts, limits)
+            totals = apply_add(json.loads(body) if live else {}, amounts, options.limits)
             if totals is None:
                 conn.rollback()          # changes nothing, not even the empty row
                 return None
-            keep = expires_at if expires_at is not None else (old_exp if live else None)
+            keep = options.expires_at if options.expires_at is not None else (old_exp if live else None)
             conn.execute("UPDATE state SET body = %s, expires_at = %s, embedding = NULL "
                          "WHERE owner = %s AND kind = %s AND key = %s",
                          (json.dumps(totals), keep, owner, kind, key))

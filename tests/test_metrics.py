@@ -68,8 +68,8 @@ def test_the_public_ask_writes_its_metrics_line(monkeypatch, capsys, tmp_path) -
         pytest.skip("needs samples/adventureworks.sqlite")
     monkeypatch.setenv("AR_METRICS_NAMESPACE", "Aref")
     monkeypatch.setenv("AR_ENV", "aref-test")
-    from agentic_reporting.demo_api import Demo, MemoryBudget
-    demo = Demo(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work")
+    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
+    demo = Demo(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work"))
     code, body = demo.ask({"question": "Sales by month, 2013"})
     assert code == 200
     recs = [x for x in lines(capsys) if x.get("event") == "answer_metrics"]

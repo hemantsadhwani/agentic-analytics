@@ -36,6 +36,7 @@ import shutil
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -147,26 +148,38 @@ class DynamoBudget:
 
 # --- the app ------------------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class DemoSetup:
+    """What a ``Demo`` is built from: the warehouse, the model provider's name, the embedder,
+    the daily budget, the kill switch, and the folder for the document index (None: the
+    ``DEMO_WORKDIR`` setting, else the repo's ``.agentic_reporting``)."""
+    db: Path
+    provider_name: str
+    embedder: str
+    budget: Any
+    enabled: bool = True
+    workdir: Path | None = None
+
+
 class Demo:
     """Everything a request needs, built once per process (one Lambda cold start)."""
 
-    def __init__(self, db: Path, provider_name: str, embedder: str, budget: Any,
-                 enabled: bool = True, workdir: Path | None = None) -> None:
+    def __init__(self, setup: DemoSetup) -> None:
         from agentic_reporting.chat import documents_for, get_providers, knowledge
-        self.enabled, self.budget = enabled, budget
-        work = workdir or Path(os.environ.get("DEMO_WORKDIR", ROOT / ".agentic_reporting"))
-        self.db = db
-        self.sql_p, self.ans_p = get_providers(provider_name, db)
-        if provider_name == "fake":
+        self.enabled, self.budget = setup.enabled, setup.budget
+        work = setup.workdir or Path(os.environ.get("DEMO_WORKDIR", ROOT / ".agentic_reporting"))
+        self.db = setup.db
+        self.sql_p, self.ans_p = get_providers(setup.provider_name, self.db)
+        if setup.provider_name == "fake":
             from agentic_reporting.rag import FakeRagProvider
             doc_p: Any = FakeRagProvider()
         else:
             doc_p = self.sql_p
-        self._docs = documents_for(db, "retrieve", doc_p, embedder, work)
+        self._docs = documents_for(self.db, "retrieve", doc_p, setup.embedder, work)
         # Uploaded documents (ADR-0038): None here; ``cloud_api`` sets a ``RemoteDocs`` that
         # keeps the index in step with the one the ingestion pipeline writes to S3.
         self.remote_docs: Any = None
-        self.graph, _ = knowledge(db)
+        self.graph, _ = knowledge(self.db)
         self.metrics = {d["name"] for _, d in self.graph.nodes(data=True) if d.get("kind") == "metric"}
         self.label = f"{getattr(self.sql_p, 'name', '?')}/{getattr(self.sql_p, 'model', '?')}"
         # The question reader (ADR-0032): its own provider, never ``sql_p`` (that one writes
@@ -334,12 +347,12 @@ _DEMO: Demo | None = None
 
 
 def _cold_start() -> Demo:
-    return Demo(*lambda_setup())
+    return Demo(lambda_setup())
 
 
-def lambda_setup() -> tuple[Path, str, str, Any, bool, Path]:
+def lambda_setup() -> DemoSetup:
     """Copy the read-only package files to /tmp (SQLite and the index write small files).
-    Returns ``Demo``'s arguments: db, provider, embedder, budget, enabled, workdir."""
+    Returns what ``Demo`` is built from, from the environment."""
     tmp = Path(os.environ.get("DEMO_WORKDIR", "/tmp/demo"))
     tmp.mkdir(parents=True, exist_ok=True)
     src_db = ROOT / "samples" / "adventureworks.sqlite"
@@ -354,8 +367,8 @@ def lambda_setup() -> tuple[Path, str, str, Any, bool, Path]:
     table = os.environ.get("BUDGET_TABLE")
     calls, usd = int(os.environ.get("DAILY_CALL_CAP", "300")), float(os.environ.get("DAILY_USD_CAP", "1.0"))
     budget = DynamoBudget(table, calls, usd) if table else MemoryBudget(calls, usd)
-    return (db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
-            os.environ.get("DEMO_ENABLED", "false").lower() == "true", tmp)
+    return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
+                     enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true", workdir=tmp)
 
 
 def _app() -> Demo:
@@ -478,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.print_help()
         return 0
     embedder = args.embedder or ("fake" if args.provider == "fake" else "titan")
-    demo = Demo(Path(args.db), args.provider, embedder, MemoryBudget(300, 1.0))
+    demo = Demo(DemoSetup(Path(args.db), args.provider, embedder, MemoryBudget(300, 1.0)))
     serve(demo, Path(args.site), args.port)
     return 0
 

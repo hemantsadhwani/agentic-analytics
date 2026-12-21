@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import os
 
-from agentic_reporting.store.base import ORG, StateStore, check_names, valid_owner
+from agentic_reporting.store.base import ORG, AddOptions, PutOptions, StateStore, check_names, valid_owner
 
 DEFAULT_URL = "sqlite:///.agentic_reporting/state.sqlite"
 
-__all__ = ["DEFAULT_URL", "ORG", "StateStore", "check_names", "open_store", "valid_owner"]
+__all__ = ["DEFAULT_URL", "ORG", "AddOptions", "PutOptions", "StateStore", "check_names", "open_store",
+           "valid_owner"]
 
 
 def open_store(url: str | None = None) -> StateStore:

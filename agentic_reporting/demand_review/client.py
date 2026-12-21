@@ -1,6 +1,6 @@
 """The A2A client: how the sales assistant talks to the demand-planning agent (ADR-0036).
 
-    tokens = ClientCredentials(token_url, client_id, secret, resource, http)
+    tokens = ClientCredentials(AppClient(token_url, client_id, secret, resource), http)
     agent = DemandAgent("https://agent.example", tokens, http)
     agent.card()                                   # checked once: skill + interface on our host
     task = agent.send(request, user_token)         # POST <interface>/message:send
@@ -44,6 +44,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 from urllib.parse import quote, urlsplit
 
@@ -91,6 +92,16 @@ def origin(url: str) -> tuple[str, str]:
     return p.scheme.lower(), p.netloc.lower()
 
 
+@dataclass(frozen=True)
+class AppClient:
+    """The sales assistant's Cognito app client: where to ask for tokens, its id and secret,
+    and the resource server whose scopes it asks for. The secret never shows in a repr."""
+    token_url: str
+    client_id: str
+    secret: str = field(repr=False)
+    resource: str
+
+
 class ClientCredentials:
     """OAuth2 client credentials from Cognito, one token per scope, cached in memory.
 
@@ -99,12 +110,13 @@ class ClientCredentials:
     is kept until ``EARLY_S`` before ``expires_in`` runs out. One lock: two threads that miss
     the cache at once make one request, not two."""
 
-    def __init__(self, token_url: str, client_id: str, secret: str, resource: str,
-                 http: httpx.Client, clock: Callable[[], float] = time.time) -> None:
-        if not (token_url and client_id and secret and resource):
+    def __init__(self, app: AppClient, http: httpx.Client,
+                 clock: Callable[[], float] = time.time) -> None:
+        if not (app.token_url and app.client_id and app.secret and app.resource):
             raise ValueError("token_url, client_id, secret and resource are all required")
-        self.token_url, self.resource, self.http, self.clock = token_url, resource.rstrip("/"), http, clock
-        raw = f"{client_id}:{secret}".encode()
+        self.token_url, self.resource = app.token_url, app.resource.rstrip("/")
+        self.http, self.clock = http, clock
+        raw = f"{app.client_id}:{app.secret}".encode()
         self._basic = "Basic " + base64.b64encode(raw).decode("ascii")
         self._cache: dict[str, tuple[str, float]] = {}
         self._lock = threading.Lock()
@@ -182,7 +194,7 @@ class DemandAgent:
                 raise AgentUnavailable("the agent card failed its check")
             self._card_at = self.clock()
             try:
-                card = self._json(self._call("GET", self.card_url, read=True))
+                card = self._json(self._call("GET", self.card_url))
                 self.interface, self.name = self._check(card)
             except AgentUnavailable:
                 self.card_ok = False
@@ -232,7 +244,7 @@ class DemandAgent:
         if not TASK_ID.fullmatch(task_id or ""):
             raise AgentNotFound("not a task id")
         out = self._json(self._call("GET", f"{self.card()}/tasks/{quote(task_id, safe='')}",
-                                    scope=SCOPE_READ, read=True))
+                                    scope=SCOPE_READ))
         task = out.get("task", out) if isinstance(out, dict) else out
         return _checked_task(task)
 
@@ -251,10 +263,19 @@ class DemandAgent:
     # --- HTTP -----------------------------------------------------------------------------
 
     def _call(self, method: str, url: str, *, scope: str | None = None,
-              user_token: str | None = None, body: dict[str, Any] | None = None,
-              read: bool = False) -> httpx.Response:
+              user_token: str | None = None, body: dict[str, Any] | None = None) -> httpx.Response:
+        """One call to the pinned origin; the agent's refusals become our errors. A read (GET:
+        the card, a task) is tried once more after a connection error; a send never is."""
         if origin(url) != origin(self.url):          # belt and braces: only the pinned origin
             raise AgentUnavailable("refused to call an address off the pinned host")
+        headers = self._headers(scope, user_token)
+        tries = 2 if method == "GET" else 1
+        r = self._request(method, url, headers, body, tries)
+        return self._accepted(r, scope)
+
+    def _headers(self, scope: str | None, user_token: str | None) -> dict[str, str]:
+        """The A2A version, JSON, the agent's token for ``scope``, the person's token, and the
+        trace context: each only when there is one."""
         headers = {"A2A-Version": A2A_VERSION, "Accept": "application/json"}
         if scope is not None:
             headers["Authorization"] = f"Bearer {self.tokens.token(scope)}"
@@ -262,18 +283,25 @@ class DemandAgent:
             headers[USER_TOKEN_HEADER] = f"Bearer {user_token}"
         if (parent := tracing.traceparent()) is not None:
             headers[TRACE_HEADER] = parent     # W3C trace context: the agent's spans join ours
-        tries = 2 if read else 1
-        for attempt in range(tries):
+        return headers
+
+    def _request(self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None,
+                 tries: int) -> httpx.Response:
+        """The HTTP request, made up to ``tries`` times while the connection fails; any other
+        transport error ends it at once. Never follows a redirect."""
+        for attempt in range(1, tries + 1):
             try:
-                r = self.http.request(method, url, headers=headers, json=body, timeout=TIMEOUT,
-                                      follow_redirects=False)
-                break
+                return self.http.request(method, url, headers=headers, json=body, timeout=TIMEOUT,
+                                         follow_redirects=False)
             except RETRY_ON as e:
-                if attempt + 1 < tries:
-                    continue
-                raise AgentUnavailable(f"could not reach the agent: {type(e).__name__}") from None
+                if attempt == tries:
+                    raise AgentUnavailable(f"could not reach the agent: {type(e).__name__}") from None
             except httpx.HTTPError as e:
                 raise AgentUnavailable(f"the call failed: {type(e).__name__}") from None
+        raise AgentUnavailable("no attempt was made")
+
+    def _accepted(self, r: httpx.Response, scope: str | None) -> httpx.Response:
+        """The response when the agent answered 200; else its answer as our error."""
         if r.status_code == 401:
             if scope is not None:
                 self.tokens.drop(scope)                # maybe revoked: ask for a fresh one next time

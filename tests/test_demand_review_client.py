@@ -25,7 +25,7 @@ from test_demand_review_fake import (
     user_token,
 )
 
-from agentic_reporting.demand_review.client import ClientCredentials, DemandAgent
+from agentic_reporting.demand_review.client import AppClient, ClientCredentials, DemandAgent
 from agentic_reporting.demand_review.contract import PlannerDecision, ReviewRequest, to_wire
 from agentic_reporting.demand_review.errors import AgentNotFound, AgentRefused, AgentUnavailable
 
@@ -109,7 +109,7 @@ def test_a_redirect_is_never_followed() -> None:
         calls.append(str(request.url))
         return httpx.Response(302, headers={"location": "https://evil.example/card"})
     http = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
-    agent = DemandAgent(AGENT, ClientCredentials(TOKEN_URL, "c", "s", "r", http), http)
+    agent = DemandAgent(AGENT, ClientCredentials(AppClient(TOKEN_URL, "c", "s", "r"), http), http)
     with pytest.raises(AgentUnavailable):
         agent.card()
     assert calls == [f"{AGENT}/.well-known/agent-card.json"]
@@ -237,7 +237,7 @@ def test_an_oversized_or_non_json_reply_is_unavailable() -> None:
             return httpx.Response(200, content=b"x" * 1_000_001)
         return httpx.Response(200, content=b"not json")
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    agent = DemandAgent(AGENT, ClientCredentials(TOKEN_URL, "c", "s", "r", http), http)
+    agent = DemandAgent(AGENT, ClientCredentials(AppClient(TOKEN_URL, "c", "s", "r"), http), http)
     with pytest.raises(AgentUnavailable, match="too large"):
         agent.card()
 

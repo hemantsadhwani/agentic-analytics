@@ -46,6 +46,7 @@ import re
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,7 @@ from typing import Any
 from agentic_reporting.demo_api import MAX_QUESTION, log, origin_refused, public
 from agentic_reporting.identity import ORG, NotSignedIn, User, is_google, owner_of, user_from_claims
 from agentic_reporting.names import bearer_token, userinfo_from_env, with_first_name
+from agentic_reporting.store.base import AddOptions, PutOptions
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN_KIND = "report_run"          # one row per report run started on the web (owner org)
@@ -112,29 +114,52 @@ def lambda_invoker(function: str) -> Callable[[dict[str, Any]], None]:
     return invoke
 
 
+@dataclass(frozen=True)
+class WebStores:
+    """Where the signed-in routes keep things. ``store`` is the state store; ``checkpointer``
+    holds paused report runs (DynamoDB in the cloud); ``blobs`` holds the preview pages and
+    published reports. ``blob_url`` and ``store_url`` are the URLs of ``blobs`` and ``store``,
+    which a report run carries in its state.
+    ``limiter`` is the per-minute question limit. On AWS it is ``RATE_LIMIT=dynamodb://<state
+    table>``, so every Lambda copy shares one count (ADR-0020). None: in memory, each copy
+    counts on its own (enough for tests and dev on one machine)."""
+    store: Any
+    checkpointer: Any
+    blobs: Any
+    blob_url: str | None = None
+    store_url: str | None = None
+    limiter: Any = None
+
+
+@dataclass(frozen=True)
+class WebSettings:
+    """The report settings: where the skills are, the daily caps (per person and for the
+    team), and the kill switch (DEMO_ENABLED), which stops report runs too."""
+    skills_root: Path = ROOT / "skills"
+    runs_per_user: int = 3
+    runs_per_day: int = 20
+    enabled: bool = True
+
+
 class Web:
     """What the signed-in routes need, built once per cold start (``web_from_env``).
 
-    ``checkpointer`` holds paused report runs (DynamoDB in the cloud). ``blobs`` holds the
-    preview pages and published reports. ``invoke`` starts the report Lambda. ``limiter`` is
-    the per-minute question limit. On AWS it is ``RATE_LIMIT=dynamodb://<state table>``, so
-    every Lambda copy shares one count (ADR-0020). Not given: in memory, each copy counts on
-    its own (enough for tests and dev on one machine).
+    ``stores`` and ``settings`` are described on their classes. ``invoke`` starts the report
+    Lambda.
     """
 
-    def __init__(self, store: Any, checkpointer: Any, blobs: Any, invoke: Callable[[dict], None],
-                 *, blob_url: str | None = None, store_url: str | None = None,
-                 limiter: Any = None, skills_root: Path = ROOT / "skills",
-                 runs_per_user: int = 3, runs_per_day: int = 20, enabled: bool = True,
+    def __init__(self, stores: WebStores, invoke: Callable[[dict], None],
+                 settings: WebSettings = WebSettings(), *,
                  clock: Callable[[], float] = time.time, userinfo: Any = None) -> None:
         from agentic_reporting.ratelimit import MemoryRateLimiter
-        self.store, self.checkpointer, self.blobs, self.invoke = store, checkpointer, blobs, invoke
+        self.store, self.checkpointer, self.blobs = stores.store, stores.checkpointer, stores.blobs
+        self.invoke = invoke
         self.userinfo = userinfo         # Cognito's userInfo, for a Google user's first name (names.py)
-        self.blob_url, self.store_url = blob_url, store_url
-        self.limiter = limiter or MemoryRateLimiter()
-        self.skills_root = Path(skills_root)
-        self.runs_per_user, self.runs_per_day = runs_per_user, runs_per_day
-        self.enabled = enabled           # the kill switch (DEMO_ENABLED) stops report runs too
+        self.blob_url, self.store_url = stores.blob_url, stores.store_url
+        self.limiter = stores.limiter or MemoryRateLimiter()
+        self.skills_root = Path(settings.skills_root)
+        self.runs_per_user, self.runs_per_day = settings.runs_per_user, settings.runs_per_day
+        self.enabled = settings.enabled  # the kill switch (DEMO_ENABLED) stops report runs too
         self.clock = clock
         self._graph: Any = None
         self._deps: Any = None
@@ -218,14 +243,14 @@ class Web:
         def admit() -> str | None:
             day, expires = day_key()
             ok = self.store.add(owner, "budget", day, {"investigations": 1},
-                                limits={"investigations": cap}, expires_at=expires)
+                                AddOptions(limits={"investigations": cap}, expires_at=expires))
             return None if ok is not None else (
                 f"You have run {cap} investigations today, the most allowed. It resets at "
                 "00:00 UTC. You can still ask for the numbers of one period.")
 
         def charge_calls(n: int) -> None:
             day, expires = day_key()
-            self.store.add(owner, "budget", day, {"calls": n}, expires_at=expires)
+            self.store.add(owner, "budget", day, {"calls": n}, AddOptions(expires_at=expires))
         return investigator_for(app, owner=owner, store=self.store, admit=admit,
                                 charge_calls=charge_calls)
 
@@ -265,8 +290,9 @@ class Web:
         """Count one run for ``owner`` today; False if today's cap is already reached."""
         day = _now_iso(now)[:10]
         midnight = (math.floor(now / 86400) + 1) * 86400
-        return self.store.add(owner, COUNT_KIND, day, {"runs": 1}, limits={"runs": cap},
-                              expires_at=int(midnight + 2 * 86400)) is not None
+        return self.store.add(owner, COUNT_KIND, day, {"runs": 1},
+                              AddOptions(limits={"runs": cap},
+                                         expires_at=int(midnight + 2 * 86400))) is not None
 
     def run(self, user: User, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Queue a report run. Any signed-in user may start one (ADR-0025): starting costs a
@@ -288,7 +314,7 @@ class Web:
         thread = f"{skill}-{stamp}-{uuid.uuid4().hex[:6]}"
         row = {"thread": thread, "skill": skill, "started_by": user.user_id,
                "started_by_name": user.name, "started_at": _now_iso(now), "status": "queued"}
-        self.store.put(ORG, RUN_KIND, thread, row, create_only=True)
+        self.store.put(ORG, RUN_KIND, thread, row, PutOptions(create_only=True))
         try:
             self.invoke({"thread": thread})        # the worker reads everything else from the row
         except Exception as e:  # noqa: BLE001  say it failed; never leave a run "queued" forever
@@ -453,14 +479,15 @@ def web_from_env() -> Web | None:
     from agentic_reporting.ratelimit import open_limiter
     from agentic_reporting.store.dynamodb import DynamoStore
     function = e.get("REPORT_FUNCTION", "")
-    return Web(DynamoStore(e["STATE_TABLE"]), checkpointer_for(f"dynamodb://{e['CHECKPOINT_TABLE']}"),
-               open_blobs(e["BLOB_STORE"]),
-               lambda_invoker(function) if function else _no_worker,
-               blob_url=e["BLOB_STORE"], store_url=f"dynamodb://{e['STATE_TABLE']}",
-               limiter=open_limiter(),          # $RATE_LIMIT, else in memory
-               runs_per_user=int(e.get("REPORT_RUNS_PER_USER", "3")),
-               runs_per_day=int(e.get("REPORT_RUNS_PER_DAY", "20")),
-               enabled=e.get("DEMO_ENABLED", "false").lower() == "true",
+    stores = WebStores(DynamoStore(e["STATE_TABLE"]),
+                       checkpointer_for(f"dynamodb://{e['CHECKPOINT_TABLE']}"),
+                       open_blobs(e["BLOB_STORE"]),
+                       blob_url=e["BLOB_STORE"], store_url=f"dynamodb://{e['STATE_TABLE']}",
+                       limiter=open_limiter())          # $RATE_LIMIT, else in memory
+    settings = WebSettings(runs_per_user=int(e.get("REPORT_RUNS_PER_USER", "3")),
+                           runs_per_day=int(e.get("REPORT_RUNS_PER_DAY", "20")),
+                           enabled=e.get("DEMO_ENABLED", "false").lower() == "true")
+    return Web(stores, lambda_invoker(function) if function else _no_worker, settings,
                userinfo=userinfo_from_env())   # None unless Google sign-in is on
 
 
@@ -505,34 +532,67 @@ def handle(event: dict[str, Any], get_app: Callable[[], Any], web: Web | None = 
     if is_google(claims):               # a first name, never the e-mail (names.py, ADR-0028)
         user = with_first_name(user, web.store, bearer_token(event), web.userinfo, now=web.clock())
     method = ((event.get("requestContext") or {}).get("http") or {}).get("method", "GET")
-    path = event.get("rawPath", "")
     body: dict[str, Any] | None = {}
     if method == "POST":
         body = _body(event)
         if body is None:
             return respond(400, {"error": "bad_request", "message": "Send a small JSON object."})
-    if method == "POST" and path == "/api/me/ask":
-        body.pop("investigate", None)      # internal: only the AG-UI route sets it
-        code, out = web.ask(user, body, get_app())
+    call = WebCall(user=user, method=method, path=event.get("rawPath", ""), body=body)
+    return respond(*_route(web, call, get_app))
+
+
+@dataclass(frozen=True)
+class WebCall:
+    """One signed-in request that passed the guards: who, the method, the path, the JSON body."""
+    user: User
+    method: str
+    path: str
+    body: dict[str, Any]
+
+
+NOT_FOUND: tuple[int, dict[str, Any]] = (404, {"error": "not_found"})
+
+
+def _route(web: Web, call: WebCall, get_app: Callable[[], Any]) -> tuple[int, dict[str, Any]]:
+    """The route for the call's method and path, run; 404 when none matches."""
+    if call.method == "GET":
+        return _route_get(web, call)
+    if call.method == "POST":
+        return _route_post(web, call, get_app)
+    return NOT_FOUND
+
+
+def _route_get(web: Web, call: WebCall) -> tuple[int, dict[str, Any]]:
+    """The GET routes: your threads, one thread, your memory, the report runs, one run."""
+    if call.path == "/api/me/threads":
+        return web.threads(call.user)
+    if call.path == "/api/me/memory":
+        return web.memory(call.user)
+    if call.path == "/api/reports":
+        return web.reports(call.user)
+    thread = _THREAD.match(call.path)
+    if thread:
+        return web.thread(call.user, thread.group(1))
+    report = _REPORT.match(call.path)
+    if report:
+        return web.report(call.user, report.group(1))
+    return NOT_FOUND
+
+
+def _route_post(web: Web, call: WebCall, get_app: Callable[[], Any]) -> tuple[int, dict[str, Any]]:
+    """The POST routes: a chat turn, a report run, a decision at the gate."""
+    if call.path == "/api/me/ask":
+        call.body.pop("investigate", None)      # internal: only the AG-UI route sets it
+        answer = web.ask(call.user, call.body, get_app())
         from agentic_reporting import tracing
         tracing.flush()
-    elif method == "GET" and path == "/api/me/threads":
-        code, out = web.threads(user)
-    elif method == "GET" and (m := _THREAD.match(path)):
-        code, out = web.thread(user, m.group(1))
-    elif method == "GET" and path == "/api/me/memory":
-        code, out = web.memory(user)
-    elif method == "POST" and path == "/api/reports/run":
-        code, out = web.run(user, body)
-    elif method == "GET" and path == "/api/reports":
-        code, out = web.reports(user)
-    elif method == "GET" and (m := _REPORT.match(path)):
-        code, out = web.report(user, m.group(1))
-    elif method == "POST" and (m := _DECISION.match(path)):
-        code, out = web.decision(user, m.group(1), body)
-    else:
-        code, out = 404, {"error": "not_found"}
-    return respond(code, out)
+        return answer
+    if call.path == "/api/reports/run":
+        return web.run(call.user, call.body)
+    decision = _DECISION.match(call.path)
+    if decision:
+        return web.decision(call.user, decision.group(1), call.body)
+    return NOT_FOUND
 
 
 def report_worker(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
@@ -545,7 +605,7 @@ def report_worker(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     if not isinstance(thread, str) or web is None:
         log({"event": "report_run", "status": "bad_event"})
         return {"ok": False}
-    db = lambda_setup()[0]                 # the warehouse, copied to /tmp
+    db = lambda_setup().db                 # the warehouse, copied to /tmp
     cache = store_from_env()               # the forecast store from S3, for forecast sections
     path = cache.current() if cache is not None else None
     row = run_report(thread, web, db=db, forecast_store=str(path) if path else None)

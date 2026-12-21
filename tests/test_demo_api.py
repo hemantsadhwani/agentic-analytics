@@ -12,7 +12,7 @@ import pytest
 from test_chat import SCHEMA
 
 from agentic_reporting import demo_api
-from agentic_reporting.demo_api import Demo, DynamoBudget, MemoryBudget
+from agentic_reporting.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget
 
 
 @pytest.fixture
@@ -26,8 +26,8 @@ def db(tmp_path: Path) -> Path:
 
 
 def make(db: Path, tmp_path: Path, enabled: bool = True, calls: int = 10) -> Demo:
-    return Demo(db, "fake", "fake", MemoryBudget(calls, 1.0), enabled=enabled,
-                workdir=tmp_path / "work")
+    return Demo(DemoSetup(db, "fake", "fake", MemoryBudget(calls, 1.0), enabled=enabled,
+                          workdir=tmp_path / "work"))
 
 
 def test_input_is_checked_before_anything_is_spent(db: Path, tmp_path: Path) -> None:

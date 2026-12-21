@@ -15,6 +15,7 @@ from test_demand_review_fake import STATE, VERDICT, floats
 
 from agentic_reporting.demand_review.views import (
     AgentInfo,
+    Link,
     ReviewView,
     Viewer,
     for_viewer,
@@ -46,7 +47,7 @@ NOBODY = Viewer()
 
 
 def build(t: dict, viewer: Viewer = NOBODY) -> ReviewView:
-    base, who = view_from_task(t, series_id="total", period="2013-06", trace_id="trace1234abcd",
+    base, who = view_from_task(t, Link(t["id"], "total", "2013-06", "trace1234abcd"),
                                agent=INFO, now=1_800_000_000.0)
     return for_viewer(base, who, viewer)
 

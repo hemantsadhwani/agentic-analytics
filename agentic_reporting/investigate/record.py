@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from agentic_reporting import jsonlines
+from agentic_reporting.store.base import PutOptions
 
 KIND = "investigation"
 TTL_DAYS = 90
@@ -95,7 +96,7 @@ def save(store: Any, run: Any, written: Any, wire: Any, results: list[Any]) -> b
     try:
         item = body(run, written, wire, results)
         store.put(run.owner, KIND, run.id, item,
-                  expires_at=int(time.time()) + TTL_DAYS * 86400)
+                  PutOptions(expires_at=int(time.time()) + TTL_DAYS * 86400))
         log(run.id, "recorded", owner=run.owner, bytes=len(json.dumps(item)))
         return True
     except Exception as e:  # noqa: BLE001  the record must never break the answer

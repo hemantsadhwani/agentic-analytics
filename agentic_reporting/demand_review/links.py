@@ -30,8 +30,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from agentic_reporting.demand_review.views import FINISHED, ReviewView, Who
+from agentic_reporting.demand_review.views import FINISHED, Link, ReviewView, Who
 from agentic_reporting.identity import ORG
+from agentic_reporting.store.base import PutOptions
 
 KIND = "demand_review"
 AT_KIND = "demand_review_at"
@@ -52,8 +53,9 @@ class Links:
     def __init__(self, store: Any, clock: Callable[[], float] = time.time) -> None:
         self.store, self.clock = store, clock
 
-    def _expires(self) -> int:
-        return int(self.clock()) + TTL_DAYS * 86400
+    def _kept(self) -> PutOptions:
+        """Written to be kept ``TTL_DAYS`` from now."""
+        return PutOptions(expires_at=int(self.clock()) + TTL_DAYS * 86400)
 
     def get(self, task_id: str) -> dict[str, Any] | None:
         try:
@@ -73,33 +75,34 @@ class Links:
         items.sort(key=lambda b: str(b.get("created_at", "")), reverse=True)
         return items[:n]
 
-    def save(self, *, task_id: str, series_id: str, period: str, trace_id: str,
-             investigation_id: str | None, view: ReviewView, who: Who,
-             old: dict[str, Any] | None = None, point: bool = False,
-             keep_pointer: bool = False) -> dict[str, Any]:
-        """Write (or rewrite) one record. A new record (or ``point``) also becomes the one the
-        series-month item points to, unless ``keep_pointer``: a refused "Run again" must not
-        hide the review that still waits or is completed (the agent left it as it was)."""
+    def save(self, link: Link, view: ReviewView, who: Who,
+             old: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Write (or rewrite) one record; ``old`` is the record it replaces. The series-month
+        item still points where it did: ``point`` moves it."""
         now = self.clock()
-        rec = {"task_id": task_id, "series_id": series_id, "period": period, "trace_id": trace_id,
-               "investigation_id": investigation_id, "state": view.state,
-               "view": view.model_dump(mode="json"),
+        rec = {"task_id": link.task_id, "series_id": link.series_id, "period": link.period,
+               "trace_id": link.trace_id, "investigation_id": link.investigation_id,
+               "state": view.state, "view": view.model_dump(mode="json"),
                "requested_by": who.requested_by, "signed_by": who.signed_by,
                "created_at": (old or {}).get("created_at") or _iso(now), "updated_at": _iso(now),
                "checked_at": now}
-        self.store.put(ORG, KIND, task_id, rec, expires_at=self._expires())
-        if (old is None or point) and not keep_pointer:
-            self.store.put(ORG, AT_KIND, at_key(series_id, period), {"task_id": task_id},
-                           expires_at=self._expires())
+        self.store.put(ORG, KIND, link.task_id, rec, self._kept())
         return rec
+
+    def point(self, link: Link) -> None:
+        """Make this review the one its series-month item points to: the newest we asked for.
+        Not after a refused "Run again": that must not hide the review that still waits or is
+        completed (the agent left it as it was)."""
+        self.store.put(ORG, AT_KIND, at_key(link.series_id, link.period), {"task_id": link.task_id},
+                       self._kept())
 
     def moved(self, rec: dict[str, Any], to: str) -> None:
         """A review that turned out to be a duplicate: it now points to the one that exists."""
-        self.store.put(ORG, KIND, rec["task_id"], {**rec, "moved_to": to}, expires_at=self._expires())
+        self.store.put(ORG, KIND, rec["task_id"], {**rec, "moved_to": to}, self._kept())
 
     def stale(self, rec: dict[str, Any]) -> None:
         """Make the next read go to the agent (after a decision was delivered)."""
-        self.store.put(ORG, KIND, rec["task_id"], {**rec, "checked_at": 0}, expires_at=self._expires())
+        self.store.put(ORG, KIND, rec["task_id"], {**rec, "checked_at": 0}, self._kept())
 
     def fresh(self, rec: dict[str, Any]) -> bool:
         """True when the record may be served without asking the agent."""
@@ -114,3 +117,9 @@ def view_of(rec: dict[str, Any]) -> ReviewView:
 
 def who_of(rec: dict[str, Any]) -> Who:
     return Who(requested_by=rec.get("requested_by"), signed_by=rec.get("signed_by"))
+
+
+def link_of(rec: dict[str, Any]) -> Link:
+    """Our side of the review a record holds."""
+    return Link(task_id=rec["task_id"], series_id=rec["series_id"], period=rec["period"],
+                trace_id=rec["trace_id"], investigation_id=rec.get("investigation_id"))

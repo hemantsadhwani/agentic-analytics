@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from agentic_reporting.identity import ORG, valid_user_id
@@ -36,9 +37,29 @@ Item = tuple[str, dict[str, Any]]                  # (key, body)
 Hit = tuple[str, dict[str, Any], float]            # (key, body, cosine similarity)
 
 
+@dataclass(frozen=True)
+class PutOptions:
+    """How ``put`` writes: ``create_only`` refuses to replace a live item (``put`` returns
+    False); ``expires_at`` (unix seconds) is when the item is gone, None = never."""
+    create_only: bool = False
+    expires_at: int | None = None
+
+
+@dataclass(frozen=True)
+class AddOptions:
+    """How ``add`` counts: ``limits`` caps counters (the add is refused when one is already at
+    its cap); ``expires_at`` (unix seconds) sets when the item is gone, None = keep the old one."""
+    limits: dict[str, float] | None = None
+    expires_at: int | None = None
+
+
+PUT = PutOptions()       # the plain write: replace, never expire
+ADD = AddOptions()       # the plain count: no cap, keep the expiry
+
+
 class StateStore(Protocol):
-    def put(self, owner: str, kind: str, key: str, body: dict[str, Any], *,
-            create_only: bool = False, expires_at: int | None = None) -> bool: ...
+    def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
+            options: PutOptions = PUT) -> bool: ...
 
     def get(self, owner: str, kind: str, key: str) -> dict[str, Any] | None: ...
 
@@ -47,9 +68,8 @@ class StateStore(Protocol):
 
     def delete(self, owner: str, kind: str, key: str) -> bool: ...
 
-    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float], *,
-            limits: dict[str, float] | None = None,
-            expires_at: int | None = None) -> dict[str, float] | None: ...
+    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float],
+            options: AddOptions = ADD) -> dict[str, float] | None: ...
 
     def nearest(self, owner: str, kind: str, vector: list[float], k: int = 3) -> list[Hit]: ...
 

@@ -14,7 +14,7 @@ about each section, so the fine-tuning data can be built from it (``finetuning/`
 | ``reviewer``, ``model``, ``decided_at``, ``report_month`` | who, which model, when, which month |
 
 Where it lives: owner ``org``, kind ``gate_review``, key = the thread id, ONE item per report
-with a ``sections`` list. Written with ``create_only=True``, so a replay after a crash writes
+with a ``sections`` list. Written with ``PutOptions(create_only=True)``, so a replay after a crash writes
 no second record (the same rule as the audit row). Only decisions a person made are kept; a
 ``--no-gate`` run had no reviewer.
 
@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.store.base import MAX_LIMIT, ORG, StateStore
+from agentic_reporting.store.base import MAX_LIMIT, ORG, PutOptions, StateStore
 
 KIND = "gate_review"
 SCHEMA = 1
@@ -105,7 +105,7 @@ def review_record(state: dict[str, Any], published: str | None) -> dict[str, Any
 
 def record(store: StateStore, rec: dict[str, Any]) -> bool:
     """Write one report's review. False if this thread already has one (a replay)."""
-    return store.put(ORG, KIND, rec["thread"], rec, create_only=True)
+    return store.put(ORG, KIND, rec["thread"], rec, PutOptions(create_only=True))
 
 
 def all_reviews(store: StateStore, limit: int = MAX_LIMIT) -> list[dict[str, Any]]:

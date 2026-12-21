@@ -72,7 +72,7 @@ agentic-reporting = "agentic_reporting.run:main"
 [tool.setuptools]
 packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporting.store",
             "agentic_reporting.investigate", "agentic_reporting.demand_review",
-            "agentic_reporting.ingest", "agentic_reporting.ingest.parsers",
+            "agentic_reporting.ingest", "agentic_reporting.ingest.parsers", "agentic_reporting.routes",
             "forecasting", "finetuning", "finetuning.section_writer",
             "finetuning.reader", "demand_agent"]
 

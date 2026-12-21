@@ -29,8 +29,12 @@ from decimal import Decimal
 from typing import Any
 
 from agentic_reporting.store.base import (
+    ADD,
+    PUT,
+    AddOptions,
     BruteForceNearest,
     Item,
+    PutOptions,
     body_text,
     check_amounts,
     check_limit,
@@ -88,14 +92,14 @@ class DynamoStore(BruteForceNearest):
             return json.loads(item["body"]["S"])
         return {a[2:]: float(Decimal(v["N"])) for a, v in item.items() if a.startswith("c_")}
 
-    def put(self, owner: str, kind: str, key: str, body: dict[str, Any], *,
-            create_only: bool = False, expires_at: int | None = None) -> bool:
+    def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
+            options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
         item = {**self._key(owner, kind, key), "body": {"S": body_text(body)}}
-        if expires_at is not None:
-            item[TTL_ATTRIBUTE] = {"N": str(int(expires_at))}
+        if options.expires_at is not None:
+            item[TTL_ATTRIBUTE] = {"N": str(int(options.expires_at))}
         args: dict[str, Any] = {"TableName": self.table, "Item": item}
-        if create_only:
+        if options.create_only:
             # Atomic: write only if no item, or the old one has expired but TTL has not removed it.
             args["ConditionExpression"] = "attribute_not_exists(pk) OR #e <= :now"
             args["ExpressionAttributeNames"] = {"#e": TTL_ATTRIBUTE}
@@ -143,14 +147,13 @@ class DynamoStore(BruteForceNearest):
                                       ReturnValues="ALL_OLD").get("Attributes")
         return old is not None and not is_expired(self._expires(old), self.clock())
 
-    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float], *,
-            limits: dict[str, float] | None = None,
-            expires_at: int | None = None) -> dict[str, float] | None:
+    def add(self, owner: str, kind: str, key: str, amounts: dict[str, float],
+            options: AddOptions = ADD) -> dict[str, float] | None:
         check_names(owner, kind, key)
-        check_amounts(amounts, limits)
+        check_amounts(amounts, options.limits)
         for _ in range(2):
             try:
-                return self._add_once(owner, kind, key, amounts, limits or {}, expires_at)
+                return self._add_once(owner, kind, key, amounts, options)
             except self.client.exceptions.ConditionalCheckFailedException:
                 item = self.client.get_item(TableName=self.table, Key=self._key(owner, kind, key),
                                             ConsistentRead=True).get("Item")
@@ -165,11 +168,12 @@ class DynamoStore(BruteForceNearest):
         return None
 
     def _add_once(self, owner: str, kind: str, key: str, amounts: dict[str, float],
-                  limits: dict[str, float], expires_at: int | None) -> dict[str, float]:
+                  options: AddOptions) -> dict[str, float]:
         """One conditional ``UpdateItem``: DynamoDB checks the limits and adds, atomically.
 
         This is ``DynamoBudget.admit()`` from ``demo_api.py``, made general.
         """
+        limits = options.limits or {}
         # One placeholder per counter (#c0, #c1, ...), shared by the ADD and the condition.
         ph = {name: f"#c{i}" for i, name in enumerate(sorted(set(amounts) | set(limits)))}
         names = dict(_NAMES) | {p: f"c_{name}" for name, p in ph.items()}
@@ -185,9 +189,9 @@ class DynamoStore(BruteForceNearest):
             # A missing counter counts as 0: it passes when 0 < cap.
             cond.append(f"(attribute_not_exists({c}) OR {c} < :l{i})" if cap > 0 else f"{c} < :l{i}")
         update = "ADD " + ", ".join(adds)
-        if expires_at is not None:
+        if options.expires_at is not None:
             update += " SET #e = :exp"
-            values[":exp"] = {"N": str(int(expires_at))}
+            values[":exp"] = {"N": str(int(options.expires_at))}
         out = self.client.update_item(
             TableName=self.table, Key=self._key(owner, kind, key), UpdateExpression=update,
             ConditionExpression=" AND ".join(cond), ExpressionAttributeNames=names,
