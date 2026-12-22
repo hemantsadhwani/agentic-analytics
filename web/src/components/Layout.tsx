@@ -136,7 +136,8 @@ export function Layout() {
         <div className="mx-auto max-w-6xl px-6">
           <p>
             {a.env === "prod" ? "Production" : "Development"} environment on AWS (Mumbai), with public sample data: Microsoft AdventureWorks DW (MIT licence).
-            Models: Gemma 3 12B and Titan Text Embeddings V2 on Amazon Bedrock, ap-south-1.{" "}
+            Models on Amazon Bedrock: Gemma 3 12B, DeepSeek V3.2 and Titan Text Embeddings V2 (Mumbai), Nova Lite (Asia Pacific), and our
+            fine-tuned Nova Micro (United States, us-east-1).{" "}
             <a href="/privacy.html" className="text-primary underline">
               Privacy
             </a>

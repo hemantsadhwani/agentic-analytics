@@ -21,6 +21,7 @@ export const ROUTE: Record<string, string> = {
 
 /** Stage names from agentic_reporting/progress.py, as the step list shows them. */
 export const STEP: Record<string, string> = {
+  guardrail: "Screening the text with Bedrock Guardrails",
   understand: "Understanding the question",
   read: "Reading the question with our fine-tuned small model",
   check_reading: "Checking that reading against the data",
@@ -47,6 +48,32 @@ export const STEP: Record<string, string> = {
   pick_drills: "Choosing where to look closer",
   follow_up: "Deciding on follow-up questions",
 };
+
+/** Who does a step, for the steps that always have the same doer. The others (write_sql,
+ *  write_answer, plan...) are a model for one question and code for another: see workflow.ts. */
+export const STEP_DOER: Record<string, string> = {
+  guardrail: "Guardrail",
+  read: "Fine-tuned SLM",
+  check_reading: "Code",
+  resolve_dates: "Code",
+  run_sql: "Code",
+  run_sql_earlier: "Code",
+  run_cypher: "Code",
+  retrieve: "Search tool",
+  check_pick: "Code",
+  call_tool: "Forecast tool",
+  check: "Code",
+};
+
+/** A model as the workflow names it, from its span ("chat google.gemma-3-12b-it"). A model this
+ *  page does not know keeps its own id. */
+export function modelLabel(spanName: string): string {
+  const id = spanName.replace(/^chat /, "");
+  if (id.includes("(fine-tuned)")) return "Fine-tuned SLM";
+  if (id.includes("gemma-3-12b")) return "Gemma 3 12B";
+  if (id.includes("deepseek.v3.2")) return "DeepSeek V3.2";
+  return id;
+}
 
 /** The four agents of an investigation (investigate/wire.py AGENT_LABEL). */
 export const AGENT: Record<string, string> = {

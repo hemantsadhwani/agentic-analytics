@@ -16,7 +16,7 @@ test.describe("Ask (public)", () => {
     await expect(page.getByText("Answered", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Show table" }).click();
     await expect(page.getByRole("table")).toContainText("15,359,502.36");
-    await page.getByRole("button", { name: "Steps it ran" }).or(page.getByText("Steps it ran")).click();
+    await page.getByRole("button", { name: /^Agent workflow · 6 steps/ }).click();
     await expect(page.getByText("Checking every number")).toBeVisible();
     expect(rec.agui).toHaveLength(1);
     expect(rec.agui[0]).toMatchObject({ state: {}, tools: [], context: [], forwardedProps: {} });
