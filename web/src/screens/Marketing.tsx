@@ -19,7 +19,7 @@ export function Marketing() {
         <ul className="grid gap-4 text-center sm:grid-cols-2 lg:grid-cols-5">
           {[
             ["34/34", "right behaviours in a real model test: answer, ask back or refuse"],
-            ["52", "numbers checked by code in one 7-section report"],
+            ["76.4%", "of 140 unseen questions read correctly by our fine-tuned small model (SLM), against 71.4% for a large model"],
             ["$0.0002", "about what one answered question costs"],
             ["25.6%", "forecast error, against 31.5% for a simple rule"],
             ["3,000+", "automated tests, run on every change"],
@@ -46,7 +46,7 @@ export function Marketing() {
             <Step><Filter className="size-5" /></Step>
             <b className="block">2. Code finds the meaning</b>
             <span className="text-sm text-ink2">
-              A knowledge graph of the business turns names and dates into exact filters, before any model call. "Sales" means one governed number. An unclear word gets a question back, never a guess. You see it as "Understood as".
+              A knowledge graph of the business turns names and dates into exact filters. "Sales" means one governed number. When it cannot read your wording, a fine-tuned small language model (SLM) does, and code checks that reading. An unclear word gets a question back, never a guess. You see it as "Understood as".
             </span>
           </li>
           <li className="space-y-2 rounded-xl border bg-card p-4">
@@ -122,7 +122,7 @@ export function Marketing() {
         <Kicker>Built with</Kicker>
         <h2 className="text-3xl font-bold">Serverless on AWS, defined in Terraform.</h2>
         <ul className="mt-5 flex flex-wrap gap-2">
-          {["AWS Lambda", "API Gateway", "CloudFront", "S3", "DynamoDB", "Cognito", "Amazon Bedrock (ap-south-1)", "Gemma 3 12B", "Titan Text Embeddings V2", "Terraform", "LangGraph", "MLflow", "MCP"].map((t) => (
+          {["AWS Lambda", "API Gateway", "CloudFront", "S3", "DynamoDB", "Cognito", "Amazon Bedrock", "Gemma 3 12B", "Amazon Nova Micro, fine-tuned", "Titan Text Embeddings V2", "Terraform", "LangGraph", "MLflow", "MCP"].map((t) => (
             <li key={t} className="rounded-full border bg-card px-3 py-1 text-sm">
               {t}
             </li>

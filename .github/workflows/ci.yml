@@ -122,6 +122,8 @@ jobs:
       # test job runs them as well, but skips the ones that need AdventureWorks; [api] gives them
       # FastAPI, uvicorn, PyJWT and ag-ui-protocol, [dev] gives moto.
       - run: pytest -q tests/test_investigate_*.py tests/test_agui_investigate.py tests/test_blocks_investigate.py tests/test_smoke_investigate.py tests/test_metrics.py
+      # The question reader (ADR-0032): its tests need AdventureWorks and the tracing SDK too.
+      - run: pytest -q tests/test_reader_wiring.py tests/test_reader_shown.py
       # One investigation is one trace (ADR-0037): it must RUN here, not skip for a missing SDK.
       - run: python -c "import opentelemetry.sdk.trace"
       # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).

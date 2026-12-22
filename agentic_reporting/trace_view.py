@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from agentic_reporting.providers.model_names import shown_name
+
 MAX_SPANS = 300
 _TYPE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,60}$")
 _KIND = {"invoke_agent": "agent", "execute_tool": "tool", "chat": "model"}
@@ -68,7 +70,7 @@ def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
     """One span as the page's row: the allow-listed fields only, model fields for a model call."""
     a = span.get("attributes") or {}
     kind = _kind(a)
-    row: dict[str, Any] = {"name": str(span.get("name") or "")[:80], "kind": kind,
+    row: dict[str, Any] = {"name": shown_name(str(span.get("name") or ""))[:80], "kind": kind,
                            "depth": depth,
                            "start_ms": round(((span.get("start_ns") or t0) - t0) / 1e6, 1),
                            "ms": round(float(span.get("ms") or 0), 1)}
@@ -76,7 +78,7 @@ def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
         row["error"] = err
     if kind == "model":
         model = a.get("gen_ai.request.model") or a.get("gen_ai.response.model")
-        row["model"] = str(model)[:80] if model else None
+        row["model"] = shown_name(str(model))[:80] if model else None
         row["tokens_in"] = _int(a.get("gen_ai.usage.input_tokens"))
         row["tokens_out"] = _int(a.get("gen_ai.usage.output_tokens"))
         c = a.get("aref.cost_usd")

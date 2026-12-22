@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting import jsonlines
+from agentic_reporting.providers.model_names import public_reading, shown_name
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "docs" / "examples" / "aw_monthly_2013-11.html"   # published as /report.html
@@ -275,7 +276,7 @@ class Demo:
             inv = {"error": type(e).__name__}
         from agentic_reporting import metrics, tracing
         return 200, {"ok": True, "enabled": self.enabled, "model": self.label, "today": b,
-                     "reader": getattr(self.reader, "model", None), "investigate": inv,
+                     "reader": shown_name(getattr(self.reader, "model", None)), "investigate": inv,
                      # ADR-0037: where spans go (log | otlp | None = off) and the metrics namespace
                      "observability": {"traces": tracing.export_mode(),
                                        "metrics": metrics.namespace()}}
@@ -297,7 +298,7 @@ class Demo:
         if not self.budget.admit():
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
-        from agentic_reporting import metrics
+        from agentic_reporting import metrics, ops
         from agentic_reporting.chat import AskOptions, ask
         t0 = time.perf_counter()
         with metrics.answering() as m:      # one metrics line per answer; a raise is an error
@@ -313,7 +314,6 @@ class Demo:
         out = public(a)
         if m.get("trace"):
             out["trace"] = m["trace"]           # the answer's own trace, drawn under it
-        from agentic_reporting import ops
         ops.record(self.investigation_store(), m, seconds=m["seconds"])
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
@@ -325,7 +325,7 @@ class Demo:
 def public(a: Any) -> dict[str, Any]:
     """The answer, trimmed for the page."""
     d = a.to_dict()
-    d["rows"] = d["rows"][:MAX_ROWS]
+    d["rows"], d["reader"] = d["rows"][:MAX_ROWS], public_reading(d["reader"])
     d["rows_truncated"] = len(a.rows) > MAX_ROWS or a.truncated
     chk = a.check or {}
     d["check"] = {"ok": chk.get("ok"), "numbers_checked": chk.get("numbers_checked"),

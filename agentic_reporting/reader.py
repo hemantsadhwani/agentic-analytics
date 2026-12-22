@@ -274,12 +274,13 @@ def reader_from_env(env: dict[str, str] | None = None) -> Reader | None:
     model = (e.get("READER_MODEL_ID") or "").strip()
     if not model:
         return None
+    from agentic_reporting import tracing
     from agentic_reporting.providers.fallback import FallbackReader
     from agentic_reporting.providers.plain_json import PlainJSONReader
     timeout = float(e.get("READER_TIMEOUT_S") or DEFAULT_TIMEOUT_S)
     if model == "fake":
         from agentic_reporting.providers.plain_json import FakeReaderProvider
-        return FallbackReader(PlainJSONReader(FakeReaderProvider()), timeout)
+        return FallbackReader(PlainJSONReader(tracing.wrap(FakeReaderProvider())), timeout)
     url = (e.get("READER_URL") or "").strip()
     if url:
         from agentic_reporting.providers.openai_compat_provider import OpenAICompatProvider
@@ -288,4 +289,4 @@ def reader_from_env(env: dict[str, str] | None = None) -> Reader | None:
         from agentic_reporting.providers.converse_provider import BedrockConverseProvider
         region = model.split(":")[3] if model.startswith("arn:aws:bedrock:") else None
         provider = BedrockConverseProvider(model=model, region=region)
-    return FallbackReader(PlainJSONReader(provider), timeout)
+    return FallbackReader(PlainJSONReader(tracing.wrap(provider)), timeout)

@@ -25,6 +25,17 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
     tag: "Knowledge graph",
     text: "Mountain-200 by country, 2013",
   },
+  // Wording the word matcher cannot read: the fine-tuned question reader does (ADR-0032).
+  {
+    q: "How much did the online store bring in during 2012?",
+    tag: "Fine-tuned SLM",
+    text: 'Reads "online store" as internet sales',
+  },
+  {
+    q: "Which 5 states placed the most online orders in 2012?",
+    tag: "Fine-tuned SLM",
+    text: "Top 5 states by online orders, 2012",
+  },
   {
     q: "Which states or provinces roll up to the Europe territory group?",
     tag: "Graph query",
@@ -100,7 +111,7 @@ export function Ask() {
         <div className="mx-auto flex max-w-6xl flex-col items-center">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border bg-card px-3.5 py-1 text-[13px] font-medium text-ink2 shadow-sm">
             <span aria-hidden className="size-2 rounded-full bg-good" />
-            Live demo on AWS in Mumbai · public sample data
+            Live demo on AWS · public sample data
           </p>
           <h1 className="max-w-4xl text-4xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">
             Sales answers in plain English.{" "}

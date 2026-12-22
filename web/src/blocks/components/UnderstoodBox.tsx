@@ -1,7 +1,7 @@
 import type { UnderstoodLine } from "@/blocks/model";
 import { SOURCE } from "@/blocks/labels";
 
-/** "Understood as": how each word group was read, before any model call (word, meaning, where
+/** "Understood as": how each word group was read, by code or by the fine-tuned reader (word, meaning, where
  *  the meaning came from). Open by default: it is the product's trust feature, as on the old page. */
 export function UnderstoodBox({ lines }: { lines: UnderstoodLine[] }) {
   return (
