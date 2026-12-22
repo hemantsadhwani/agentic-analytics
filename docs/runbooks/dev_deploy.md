@@ -599,8 +599,8 @@ way: `docs/adr/0028-continue-with-google.md`. One Google client serves dev and p
 46. **Sign in with Google.** Open the dev site and click **Continue with Google**. You should see
     Google's account chooser at once (no Cognito form), then the page again with
     `Signed in as <your first name>` a moment later, and **Your chat**, **My memory**, **Reports**.
-    There is no approve button. In another window, sign in with a test account
-    (**Sign in with a test account**): it works as before. Check the new user:
+    There is no approve button. In another window, open the site with `?test-account` at the end of
+    the address and sign in with a test account (**Sign in with a test account**): it works as before. Check the new user:
     ```bash
     aws cognito-idp list-users --user-pool-id "$POOL" --filter 'username ^= "google_"' \
       --query 'Users[].[Username,UserStatus]' --output text

@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { Moon, Sun } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,12 @@ export function Avatar({ name, small }: { name: string; small?: boolean }) {
   );
 }
 
+/** The test account stays for the four-eyes demo, reached at ?test-account; visitors see only Google. */
 function SignInButtons({ hero }: { hero?: boolean }) {
   const a = useAuth();
+  const { search } = useLocation();
   if (a.status !== "out") return null;
+  const showTestAccount = !a.google || new URLSearchParams(search).has("test-account");
   return (
     <>
       {a.google ? (
@@ -47,9 +50,11 @@ function SignInButtons({ hero }: { hero?: boolean }) {
           Continue with Google
         </Button>
       ) : null}
-      <Button type="button" variant="link" size={hero ? "default" : "sm"} onClick={() => a.signIn()} title="Sign in with a test account">
-        {hero ? "Sign in with a test account" : "Test account"}
-      </Button>
+      {showTestAccount ? (
+        <Button type="button" variant="link" size={hero ? "default" : "sm"} onClick={() => a.signIn()} title="Sign in with a test account">
+          {hero ? "Sign in with a test account" : "Test account"}
+        </Button>
+      ) : null}
     </>
   );
 }

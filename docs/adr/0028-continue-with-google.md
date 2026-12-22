@@ -8,7 +8,7 @@ they get no role, and other people see only their first name.
 | Who may sign in with Google? | Anyone with a Google account, in dev and prod |
 | What role do they get? | None. They may chat, keep memory and start report runs (daily caps as before) |
 | Who can publish a report? | Only an approver. An admin adds each approver by hand, after their first sign-in |
-| Do the test accounts still work? | Yes: "Sign in with a test account", username and password, as before |
+| Do the test accounts still work? | Yes, username and password, as before. Since 22 Dec 2026 the page shows "Sign in with a test account" only at `?test-account` (or when Google is not set up): visitors see Google alone; the owner keeps a second person for the four-eyes demo |
 | What do other people see? | The first name (`given_name`), or "Google user". Never the e-mail |
 | What does it cost? | $0 up to 10,000 monthly active users on the Lite plan (Google is a social provider) |
 | What if Google is not set up? | Both settings empty: no Google button, and Terraform's plan is exactly as before |

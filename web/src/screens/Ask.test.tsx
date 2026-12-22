@@ -103,10 +103,15 @@ describe("Ask", () => {
     await screen.findByText("Internet sales (USD) by Product Category");
   });
 
-  it("signed out with Google on: both sign-in buttons and the Google caption", () => {
+  it("signed out with Google on: only Google is offered, and the Google caption", () => {
     mount("/");
     expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Sign in with a test account/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sign in with a test account/ })).not.toBeInTheDocument();
     expect(screen.getByText(/We keep your first name, not your e-mail/)).toBeInTheDocument();
+  });
+
+  it("?test-account brings back the test-account sign-in (the four-eyes demo)", () => {
+    mount("/?test-account");
+    expect(screen.getByRole("button", { name: /Sign in with a test account/ })).toBeInTheDocument();
   });
 });

@@ -55,11 +55,12 @@ test.describe("signed in (token seeded in sessionStorage, API mocked)", () => {
     await expect(page.getByRole("button", { name: "Approve and publish" })).toHaveCount(0);
   });
 
-  test("signed out, /chat asks you to sign in (Google and test account)", async ({ page }) => {
+  test("signed out, /chat asks you to sign in with Google only", async ({ page }) => {
     await installMocks(page);
     await page.goto("/chat");
     await expect(page.getByRole("heading", { name: "Your chat" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Continue with Google/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /test account/i })).toHaveCount(0);
   });
 
   test("sign-in goes to Cognito with code + PKCE and returns to the site root", async ({ page }) => {
