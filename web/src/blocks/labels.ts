@@ -22,6 +22,8 @@ export const ROUTE: Record<string, string> = {
 /** Stage names from agentic_reporting/progress.py, as the step list shows them. */
 export const STEP: Record<string, string> = {
   understand: "Understanding the question",
+  read: "Reading the question with our fine-tuned small model",
+  check_reading: "Checking that reading against the data",
   rewrite: "Reading the follow-up as one full question",
   resolve_dates: "Turning time words into exact dates",
   write_sql: "Writing one read-only SQL query",
@@ -80,6 +82,7 @@ export const SOURCE: Record<string, string> = {
   ontology: "Ontology",
   "knowledge graph": "Knowledge graph", // answers cached before 10 Dec 2026
   "time rule": "Time rule",
+  "model reading, checked": "Fine-tuned SLM, checked by code",
 };
 
 export type Tone = "good" | "bad" | "warn" | "info" | "busy" | "neutral";

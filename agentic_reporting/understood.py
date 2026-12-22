@@ -49,6 +49,7 @@ from typing import Any
 import yaml
 
 from agentic_reporting.data import connect_ro
+from agentic_reporting.providers.model_names import shown_name
 from agentic_reporting.schema_graph import tokens
 from agentic_reporting.values import DEFAULT_ENTITIES, MAX_PAIRS, ValueIndex
 
@@ -254,8 +255,8 @@ def reader_line(reading: Any) -> dict[str, str]:
     """The first line of an answer the question reader made possible: which model read the
     words, and that code checked the reading before any SQL was written (ADR-0032)."""
     rank = reading.request.rank if reading.request else None
-    return {"words": "the whole question", "meaning": "read by a tuned model",
-            "detail": f"{reading.model}; code checked every name, value, date"
+    return {"words": "the whole question", "meaning": "read by our fine-tuned small model",
+            "detail": f"{shown_name(reading.model)}; code checked every name, value, date"
                       + (", ranking" if rank else "") + " and join, then wrote the SQL",
             "source": MODEL_READING}
 

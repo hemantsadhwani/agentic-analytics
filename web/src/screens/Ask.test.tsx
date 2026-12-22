@@ -87,6 +87,17 @@ describe("Ask", () => {
     expect(screen.getByRole("button", { name: /Refuses a join that double-counts/ })).toBeInTheDocument();
   });
 
+  it("two chips show the fine-tuned small model, and the page names it", () => {
+    const slm = CHIPS.filter((c) => c.tag === "Fine-tuned SLM");
+    expect(slm.map((c) => c.q)).toEqual([
+      "How much did the online store bring in during 2012?",
+      "Which 5 states placed the most online orders in 2012?",
+    ]);
+    mount("/");
+    expect(screen.getByText("Amazon Nova Micro, fine-tuned")).toBeInTheDocument();
+    expect(screen.queryByText(/in Mumbai/)).toBeNull();
+  });
+
   it("no Investigate chip row: one quiet link to the Investigate page", () => {
     mount("/");
     expect(screen.queryByRole("group", { name: "Investigate" })).toBeNull();

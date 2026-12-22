@@ -8,6 +8,7 @@ and is discarded (its cost is real; the latency the user sees is bounded).
 
 from __future__ import annotations
 
+import contextvars
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -25,7 +26,8 @@ class FallbackReader:
 
     def read(self, question: str) -> Reading:
         t0 = time.perf_counter()
-        fut = _POOL.submit(self.inner.read, question)
+        caller = contextvars.copy_context()      # so the call's span joins the answer's trace
+        fut = _POOL.submit(caller.run, self.inner.read, question)
         try:
             return fut.result(timeout=self.timeout_s)
         except FutureTimeout:

@@ -203,3 +203,11 @@ steady 17.8 req/s. Decision: prod keeps Nova (serverless, sealed-tested). Moving
 own fresh sealed set and a scale-to-zero host (for example Bedrock Custom Model Import).
 
 </details>
+
+### Shown on the page (22 Dec 2026)
+Two chips on the home page start the reader, the answer names it ("Amazon Nova Micro (fine-tuned)"), and its call is a
+model span in the answer's trace. Public responses never carry the deployment's AWS address
+(`agentic_reporting/providers/model_names.py`, `tests/test_reader_shown.py`); audit lines and CloudWatch spans keep it.
+The page and the privacy page no longer say everything runs in Mumbai, because this call goes to us-east-1.
+Read time on dev and prod, 41 traced calls to 22 Dec 2026: about 0.8 s typical, 3.1 s at most (a cold
+connection), no timeouts against the 4 s limit.
