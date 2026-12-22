@@ -21,6 +21,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("figure")).toBeVisible();
       await page.getByRole("button", { name: "Show table" }).click();
       await page.getByRole("button", { name: "Show the work" }).click();
+      await page.getByRole("button", { name: /^Agent workflow/ }).click();
       expect(await seriousOrCritical(page)).toEqual([]);
     });
 

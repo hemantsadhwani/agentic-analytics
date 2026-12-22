@@ -134,15 +134,20 @@ export function BlockView({ block, twin, onChoice }: { block: Block; twin?: Tabl
   }
 }
 
-/** All blocks of one answer, in order; a chart takes the next Table as its twin. */
-export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c: Choice) => void }) {
+const DETAILS = new Set(["working", "trace"]);
+
+/** All blocks of one answer, in order; a chart takes the next Table as its twin. `workflow`: the
+ *  "Agent workflow" panel, drawn above the other two detail panels (the work and the trace). */
+export function BlockList({ blocks, onChoice, workflow }: { blocks: Block[]; onChoice?: (c: Choice) => void; workflow?: React.ReactNode }) {
   const used = new Set<number>();
   const items: React.ReactNode[] = [];
   // "Understood as" stays open, right after the answer's first block (its words, its notice or
   // its question), as the old page drew it; the rest of the working stays collapsed.
   const understood = blocks.find((b): b is Working => b?.type === "working")?.understood ?? [];
+  const firstDetail = blocks.findIndex((b) => DETAILS.has(b?.type));
   blocks.forEach((b, i) => {
     if (used.has(i)) return;
+    if (i === firstDetail && workflow) items.push(<div key="workflow" data-block="workflow">{workflow}</div>);
     let twin: Table | undefined;
     if (CHARTS.has(b?.type)) {
       const j = blocks.findIndex((x, k) => k > i && x?.type === "table" && !used.has(k));
@@ -174,5 +179,6 @@ export function BlockList({ blocks, onChoice }: { blocks: Block[]; onChoice?: (c
     }
     if (i === 0 && understood.length) items.push(<UnderstoodBox key="understood" lines={understood} />);
   });
+  if (firstDetail < 0 && workflow) items.push(<div key="workflow" data-block="workflow">{workflow}</div>);
   return <div className="space-y-4">{items}</div>;
 }
