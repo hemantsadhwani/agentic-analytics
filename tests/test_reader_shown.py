@@ -7,7 +7,14 @@ import json
 from typing import Any
 
 import pytest
-from test_reader_wiring import TAKINGS, TAKINGS_READ, _ask, needs_db
+from test_reader_wiring import (
+    NOT_A_REQUEST,
+    TAKINGS,
+    TAKINGS_READ,
+    ScriptedProvider,
+    _ask,
+    needs_db,
+)
 
 from agentic_reporting import trace_view, tracing
 from agentic_reporting.providers.fallback import FallbackReader
@@ -76,6 +83,25 @@ def test_the_readers_call_is_in_the_answers_trace_under_its_name() -> None:
     block = trace_view.view(spans)
     rows = [r for r in block["spans"] if r["kind"] == "model" and r["model"] == SHOWN]
     assert len(rows) == 1 and rows[0]["name"] == f"chat {SHOWN}"
+    assert "arn:aws" not in json.dumps(block)
+
+
+@needs_db
+def test_a_second_try_is_a_second_call_in_the_trace() -> None:
+    pytest.importorskip("opentelemetry.sdk")
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from agentic_reporting.trace_export import line
+    exporter = InMemorySpanExporter()
+    tracing.set_exporter(exporter)
+    try:
+        model = ScriptedProvider(NOT_A_REQUEST, TAKINGS_READ.to_json())
+        model.name, model.model = "bedrock-converse", ARN
+        assert _ask(TAKINGS, _deployed_reader(tracing.wrap(model))).status == "answered"
+        block = trace_view.view([line(s) for s in exporter.get_finished_spans()])
+    finally:
+        tracing.reset()
+    assert [r["model"] for r in block["spans"] if r["kind"] == "model"][:2] == [SHOWN, SHOWN]
     assert "arn:aws" not in json.dumps(block)
 
 

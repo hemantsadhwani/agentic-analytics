@@ -13,6 +13,7 @@ from test_chat import SCHEMA
 
 from agentic_reporting import demo_api
 from agentic_reporting.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget
+from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
 
 
 @pytest.fixture
@@ -51,6 +52,16 @@ def test_daily_call_cap(db: Path, tmp_path: Path) -> None:
     assert d.ask({"question": "Internet sales in 2013"})[0] == 200
     code, body = d.ask({"question": "Internet sales in 2013"})
     assert code == 429 and body["error"] == "budget"
+
+
+def test_the_audit_line_counts_the_reader_calls(db: Path, tmp_path: Path,
+                                                capsys: pytest.CaptureFixture[str]) -> None:
+    demo = make(db, tmp_path)
+    demo.reader = PlainJSONReader(FakeReaderProvider(invalid={"what were the takings in 2013?"}))
+    assert demo.ask({"question": "What were the takings in 2013?"})[0] == 200
+    lines = [json.loads(text) for text in capsys.readouterr().out.splitlines() if text.startswith("{")]
+    asked = next(line for line in lines if line.get("event") == "ask")
+    assert (asked["reader"], asked["reader_calls"], asked["reader_respelled"]) == ("invalid", 2, False)
 
 
 def test_dollar_cap() -> None:
