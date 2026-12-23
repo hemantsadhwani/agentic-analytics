@@ -146,6 +146,15 @@ resource "aws_cognito_user_group" "approver" {
   description  = "May publish or reject a report at the gate."
 }
 
+# Members may find the documents uploaded under incoming/finance/ (specs/documents.yaml). The group
+# gives no role. To add a person: docs/runbooks/ingestion.md, section 3.
+resource "aws_cognito_user_group" "finance" {
+  count        = local.auth_on ? 1 : 0
+  name         = "finance"
+  user_pool_id = aws_cognito_user_pool.users[0].id
+  description  = "May read the documents in the finance folder. Gives no role."
+}
+
 resource "aws_apigatewayv2_authorizer" "jwt" {
   count            = local.auth_on ? 1 : 0
   api_id           = aws_apigatewayv2_api.api.id

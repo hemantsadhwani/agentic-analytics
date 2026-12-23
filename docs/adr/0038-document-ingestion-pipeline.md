@@ -46,7 +46,9 @@ flowchart LR
 - **The check quarantines a whole chunk** for an instruction-like phrase, personal data, or an
   unconfirmed number. Quarantined chunks are kept with their reason and never indexed.
 - **Where a file is put decides who may read it** (`specs/documents.yaml`: folder to readers).
-  Every chunk carries that stamp, and the index filters by it before ranking.
+  Every chunk carries that stamp, and the index filters by it before ranking. The reader's groups come
+  from the verified sign-in token. (Connected on 23 Dec 2026: until then the chat passed no groups, so a
+  restricted document was found by nobody.)
 - **Serverless:** nothing runs until a file lands. One index file in S3, replaced with an S3
   conditional write; no database table, no cluster.
 
@@ -64,8 +66,8 @@ flowchart LR
 - The chat does not use the LLM reranker yet. The reranker is measured in `eval/ingest_eval.py`
   (`agentic_reporting/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
 - Measured on three generated sample files (20 pages), not on a large or messy corpus.
-- The graph links (chunk to product) are written per document; the graph load reads them at the
-  next release, not at once.
+- The graph links (chunk to product) are written per document, but nothing loads them into the
+  knowledge graph yet. When it does, a restricted document's title must stay out of the open graph.
 
 ## Try it
 ```

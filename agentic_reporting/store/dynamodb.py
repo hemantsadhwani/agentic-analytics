@@ -16,7 +16,8 @@ The key design (ADR-0020):
   late (often within a few days), so every read here also filters on ``expires``.
 
 No network call happens until the first method call: the boto3 client is made lazily.
-Tested only against ``moto`` (an in-process fake of AWS); never run against real DynamoDB.
+The contract tests run against ``moto`` (an in-process fake of AWS). The deployed product uses
+this store on real DynamoDB; the contract tests have not been run on a real table.
 """
 
 from __future__ import annotations

@@ -81,6 +81,7 @@ from agentic_reporting.compare import (
     swap_dates,
 )
 from agentic_reporting.data import QueryResult, is_number, run_query, table_result
+from agentic_reporting.documents import Documents
 from agentic_reporting.draft import SectionDraft
 from agentic_reporting.draft import user_message as draft_message
 from agentic_reporting.period_check import PeriodComparison, period_problems
@@ -472,19 +473,6 @@ class _Audit:
 
 # --- the pipeline ------------------------------------------------------------------------
 
-@dataclass
-class Documents:
-    """The documents route. ``index=None`` is the baseline: every chunk goes in the prompt."""
-    chunks: list[Any]
-    provider: Any
-    index: Any = None                 # doc_index.DocIndex, for mode "retrieve"
-    k: int = 5
-
-    @property
-    def mode(self) -> str:
-        return "retrieve" if self.index is not None else "all"
-
-
 @dataclass(frozen=True)
 class AskOptions:
     """Everything one question may carry besides the question, the database and the two models.
@@ -500,7 +488,8 @@ class AskOptions:
     is asked only where word matching gives up or two metric phrases tie.
     ``investigator``: an ``investigate.investigator.Investigator`` (ADR-0035), or None (off,
     today's behaviour exactly): a "why did it change" question with a governed metric is
-    investigated instead of answered "not understood". Only the streaming routes set one."""
+    investigated instead of answered "not understood". Only the streaming routes set one.
+    ``readers``: the groups of the person who asks; None: only documents open to everybody."""
     metric: str | None = None
     metrics_path: str | Path = DEFAULT_METRICS
     audit: Path | None = None
@@ -510,6 +499,7 @@ class AskOptions:
     graph: Any = None
     reader: Any = None
     investigator: Any = None
+    readers: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -695,7 +685,7 @@ def _route(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provide
             if ans.status == "answered" or documents is None:
                 return ans
     if not lr.metrics and documents is not None:
-        return _documents_answer(question, asked.matches, documents)
+        return _documents_answer(question, asked.matches, documents, options.readers)
 
     if lr.unexplained:
         return not_understood(question, lr, warehouse.index)
@@ -1166,7 +1156,8 @@ def entity_terms(matches: list[Any], chunks: list[Any]) -> dict[str, list[str]]:
     return filters
 
 
-def _documents_answer(question: str, matches: list[Any], docs: Documents) -> ChatAnswer:
+def _documents_answer(question: str, matches: list[Any], docs: Documents,
+                      readers: frozenset[str] | None = None) -> ChatAnswer:
     from agentic_reporting.doc_index import SearchScope
     from agentic_reporting.rag import answer_from_documents
     entities = entity_terms(matches, docs.chunks)
@@ -1174,7 +1165,8 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents) -> Cha
     embed_cost = 0.0
     if docs.index is not None:
         with progress.stage("retrieve"):
-            r = docs.index.retrieve(question, k=docs.k, scope=SearchScope(entities=entities))
+            scope = SearchScope(entities=entities, readers=set(readers or ()))
+            r = docs.index.retrieve(question, k=docs.k, scope=scope)
         embed_cost = r.embed_cost_usd     # this call's own cost (calls may overlap)
         passages = [h.chunk for h in r.hits]
         assumptions.append(f"searched {len(docs.chunks)} document chunks (keyword + vector, "
@@ -1183,7 +1175,7 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents) -> Cha
             assumptions.append("only chunks about " + "; ".join(
                 f"{', '.join(v)}" for v in r.filtered_by.values()))
     else:
-        passages = list(docs.chunks)
+        passages = docs.readable(readers)
         assumptions.append(f"all {len(passages)} document chunks went to the model (baseline)")
     res = answer_from_documents(question, passages, docs.provider)
     out = ChatAnswer("answered" if res.found else "not_understood", question,
@@ -1207,10 +1199,8 @@ def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str =
         return None
     if mode == "all":
         return Documents(chunks, provider)
-    from agentic_reporting.doc_index import DocIndex
-    from agentic_reporting.embeddings import get_embedder
-    emb = get_embedder(embedder_name)
-    index = DocIndex(index_dir / f"docs_{Path(db).stem}_{embedder_name}.sqlite", emb)
+    from agentic_reporting.doc_index import open_index
+    index = open_index(index_dir, Path(db).stem, embedder_name)
     index.sync(chunks)
     return Documents(chunks, provider, index)
 

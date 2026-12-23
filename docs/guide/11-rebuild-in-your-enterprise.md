@@ -4,7 +4,7 @@
 
 ## The idea
 This build uses a public sample database and small, pay-per-use AWS parts.
-The design does not depend on them.
+The design is meant to outlive them, but the swaps below are a plan: most are not built here.
 Swap each part for your company's tool.
 Build in the order below.
 Each step is useful alone, and makes the next one safer.
@@ -71,15 +71,18 @@ python -m eval.report_eval --fake
 This build uses small, free pieces so anyone can run it on a laptop. The design does not depend
 on them. Here is what to swap, and the order to do it in.
 
+**Built or planned.** Built and running here: the DynamoDB state, the sign-in with groups, the
+containers. Not built: another warehouse, checkpoints in Postgres, a semantic-layer import.
+
 ### What to swap
 
 | Here | In an enterprise | Why the design survives the swap |
 |---|---|---|
-| SQLite sample warehouse | Snowflake, Redshift, BigQuery, Databricks, Postgres | queries are plain SQL; the read-only and allow-list ideas map to roles and grants |
+| SQLite sample warehouse | Snowflake, Redshift, BigQuery, Databricks, Postgres | **Not built, and the largest piece of work.** The ideas carry over; the code is SQLite's today: the prompt asks for SQLite SQL (`sql_writer.py`), weeks use `strftime` (`timeframe.py`), and the table allow-list is SQLite's authorizer (`data.py`). It needs one warehouse interface, the SQL dialect of the engine, and roles and grants in place of the authorizer |
 | `specs/metrics.yaml` | your semantic layer (dbt, Cube, LookML) | the linker needs names, expressions, synonyms, owners: export them |
 | `specs/entities.yaml` value index | a value index refreshed with each data load | same lookup, bigger; keep the "listed columns only" rule |
 | report specs in git | the same, with owners per spec and pull-request review | already code |
-| LangGraph checkpoints in SQLite | LangGraph with Postgres | same graph, different saver |
+| LangGraph checkpoints in SQLite (a laptop) or DynamoDB (AWS) | the same, or LangGraph with Postgres | same graph, different saver. Postgres is not built here |
 | audit table / JSONL file | append-only table or ledger, shipped to the log platform | same fields |
 | `--user` / `--role approver` (claimed) | single sign-on that puts the approver role in the token | `approval.decide` already checks the role; only where the `User` comes from changes |
 | Bedrock Gemma in Mumbai | your approved model and region, chosen by the benchmark | the provider interface hides the vendor |

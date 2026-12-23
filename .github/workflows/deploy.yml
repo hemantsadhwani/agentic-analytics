@@ -414,7 +414,7 @@ jobs:
           RUN=true
           if [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
              && git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null; then
-            if ! git diff --name-only "$BEFORE" HEAD | grep -qE '^(agentic_reporting/(graphdb|graph_chat|text_to_cypher|ontology|schema_graph|doc_index|documents|embeddings)\.py|specs/|samples/|ontology/|tests/test_graph(db|_chat)\.py|infra/neptune_graph\.py|pyproject\.toml)'; then
+            if ! git diff --name-only "$BEFORE" HEAD | grep -qE '^(agentic_reporting/(graphdb|graph_chat|text_to_cypher|ontology|schema_graph|doc_index|doc_search|documents|embeddings)\.py|specs/|samples/|ontology/|tests/test_graph(db|_chat)\.py|infra/neptune_graph\.py|pyproject\.toml)'; then
               RUN=false
             fi
           fi

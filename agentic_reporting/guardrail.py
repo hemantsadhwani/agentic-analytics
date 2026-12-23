@@ -20,9 +20,10 @@ decides what is checked, and the same guardrail can screen text that never goes 
   code check.
 * Never a SQL answer, never an investigation's lines: those are written or checked by code.
 
-**Fails open, said so.** A guardrail call that errors (throttled, no right, timeout) lets the
-answer through with ``error`` in its record: the code guards have already run, and an outage of
-a second layer must not take the product down. ``AR_GUARDRAIL_FAIL=closed`` reverses that.
+**Fails open, said so.** A guardrail call that errors (throttled, no right, no answer in
+``READ_SECONDS``) lets the answer through with ``error`` in its record: the code guards have
+already run, and an outage of a second layer must not take the product down.
+``AR_GUARDRAIL_FAIL=closed`` reverses that.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agentic_reporting import progress
+
+READ_SECONDS = 4.0          # a second layer may not hold up the answer for longer, twice at most
 
 
 @dataclass
@@ -75,8 +78,8 @@ class BedrockGuardrail:
                  fail_closed: bool = False) -> None:
         self.id, self.version, self.fail_closed = guardrail_id, version, fail_closed
         if client is None:
-            import boto3
-            client = boto3.client("bedrock-runtime")
+            from agentic_reporting.aws_clients import bedrock_runtime
+            client = bedrock_runtime(read_seconds=READ_SECONDS, attempts=2)
         self.client = client
 
     def _apply(self, source: str, content: list[dict[str, Any]]) -> Verdict:

@@ -51,14 +51,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting import report_rows
 from agentic_reporting.demo_api import MAX_QUESTION, log, origin_refused, public
 from agentic_reporting.identity import ORG, NotSignedIn, User, is_google, owner_of, user_from_claims
 from agentic_reporting.names import bearer_token, userinfo_from_env, with_first_name
-from agentic_reporting.store.base import AddOptions, PutOptions
+from agentic_reporting.store.base import AddOptions
 
 ROOT = Path(__file__).resolve().parent.parent
-RUN_KIND = "report_run"          # one row per report run started on the web (owner org)
-COUNT_KIND = "report_runs"       # daily counters for the report caps
+RUN_KIND = report_rows.KIND       # one row per report run started on the web (owner org)
 MAX_BODY = 4096
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ID = re.compile(r"[A-Za-z0-9._-]{1,128}")       # a thread id: one safe file-name segment
@@ -182,8 +182,8 @@ class Web:
         asked before" hint is off in the cloud (it would add a model call per question)."""
         from agentic_reporting.session import Deps
         if self._deps is None:
-            self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter,
-                              documents=app.docs, clock=self.clock)
+            self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter, clock=self.clock)
+        self._deps.documents = app.docs                   # new uploads may have arrived
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
@@ -250,7 +250,8 @@ class Web:
 
         def charge_calls(n: int) -> None:
             day, expires = day_key()
-            self.store.add(owner, "budget", day, {"calls": n}, AddOptions(expires_at=expires))
+            for who in (owner, ORG):            # the person's day, and everybody's (chat_limits)
+                self.store.add(who, "budget", day, {"calls": n}, AddOptions(expires_at=expires))
         return investigator_for(app, owner=owner, store=self.store, admit=admit,
                                 charge_calls=charge_calls)
 
@@ -286,14 +287,6 @@ class Web:
                      "default_scope": preferences.scope(self.store, owner)}
 
     # --- reports ------------------------------------------------------------------------------
-    def _count(self, owner: str, cap: int, now: float) -> bool:
-        """Count one run for ``owner`` today; False if today's cap is already reached."""
-        day = _now_iso(now)[:10]
-        midnight = (math.floor(now / 86400) + 1) * 86400
-        return self.store.add(owner, COUNT_KIND, day, {"runs": 1},
-                              AddOptions(limits={"runs": cap},
-                                         expires_at=int(midnight + 2 * 86400))) is not None
-
     def run(self, user: User, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Queue a report run. Any signed-in user may start one (ADR-0025): starting costs a
         few model calls and publishes nothing; only an approver can publish."""
@@ -304,40 +297,30 @@ class Web:
         if skill not in allowed:
             return 400, {"error": "bad_request", "message": f"Pick a report: {', '.join(allowed)}."}
         now = self.clock()
-        if not self._count(owner_of(user), self.runs_per_user, now):
+        if not report_rows.count_run(self.store, owner_of(user), self.runs_per_user, now):
             return 429, {"error": "limit", "message": f"You have started {self.runs_per_user} "
                          "report runs today, the most allowed. It resets at 00:00 UTC."}
-        if not self._count(ORG, self.runs_per_day, now):
+        if not report_rows.count_run(self.store, ORG, self.runs_per_day, now):
             return 429, {"error": "limit", "message": f"The team has started {self.runs_per_day} "
                          "report runs today, the most allowed. It resets at 00:00 UTC."}
         stamp = datetime.fromtimestamp(now, UTC).strftime("%Y%m%dT%H%M%SZ")
         thread = f"{skill}-{stamp}-{uuid.uuid4().hex[:6]}"
         row = {"thread": thread, "skill": skill, "started_by": user.user_id,
                "started_by_name": user.name, "started_at": _now_iso(now), "status": "queued"}
-        self.store.put(ORG, RUN_KIND, thread, row, PutOptions(create_only=True))
+        report_rows.create(self.store, row)
         try:
             self.invoke({"thread": thread})        # the worker reads everything else from the row
         except Exception as e:  # noqa: BLE001  say it failed; never leave a run "queued" forever
             row.update(status="failed", error=f"could not start: {type(e).__name__}")
-            self.store.put(ORG, RUN_KIND, thread, row)
+            report_rows.save(self.store, row, now)
             return 502, {"error": "not_started", "message": "The report could not be started.",
                          "run": row}
         log({"event": "report_queued", "thread": thread, "skill": skill, "user": user.user_id})
         return 202, row
 
-    def _fresh(self, row: dict[str, Any]) -> dict[str, Any]:
-        """A paused row may have been decided elsewhere (the command line): the audit says."""
-        if row.get("status") == "paused":
-            from agentic_reporting import audit
-            done = audit.find(self.store, row["thread"])
-            if done:
-                row = {**row, "status": done["decision"], "decided_by": done["decided_by"]}
-        return row
-
     def reports(self, user: User) -> tuple[int, dict[str, Any]]:
-        items = [b for _, b in self.store.query(ORG, RUN_KIND, limit=200)]
-        items.sort(key=lambda b: b.get("started_at", ""), reverse=True)
-        rows = [self._fresh(b) for b in items[:50]]
+        now = self.clock()
+        rows = [report_rows.shown(self.store, b, now) for b in report_rows.newest(self.store)]
         for r in rows:
             r["mine"] = r.get("started_by") == user.user_id
         return 200, {"reports": rows, "skills": self.skills(),
@@ -348,16 +331,15 @@ class Web:
         row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
         if row is None:
             return 404, {"error": "not_found", "message": "No such report run."}
-        row = self._fresh(row)
+        row = report_rows.shown(self.store, row, self.clock())
         key = row.get("report") or row.get("preview")
         page = self.blobs.get(key) if key else None
         return 200, {**row, "mine": row.get("started_by") == user.user_id,
                      "html": page.decode("utf-8") if page else None}
 
     def decision(self, user: User, thread: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        """``approval.decide`` with the user from the token. Every check is in there."""
-        from agentic_reporting.approval import GateAnswer, NotAllowed, NotPaused, decide
-        from agentic_reporting.graph import report_key
+        """One decision at the gate: the input, the run, and only one request at a time."""
+        from agentic_reporting.approval import GateAnswer
         what, note, edits = body.get("decision"), body.get("note", ""), body.get("edits")
         if what not in ("approve", "reject") or not isinstance(note, str):
             return 400, {"error": "bad_request", "message": "Send decision approve or reject."}
@@ -366,8 +348,21 @@ class Web:
         row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
         if row is None:
             return 404, {"error": "not_found", "message": "No such report run."}
+        if not report_rows.claim(self.store, thread, user.user_id, self.clock()):
+            return 409, {"error": "busy", "message": "Someone is deciding this report right now. "
+                         "Look again in a moment."}
         try:
-            state = decide(self.graph(), thread, user, GateAnswer(what, note, edits=edits))
+            return self._decide(user, row, GateAnswer(what, note, edits=edits))
+        finally:
+            report_rows.release(self.store, thread)
+
+    def _decide(self, user: User, row: dict[str, Any], answer: Any) -> tuple[int, dict[str, Any]]:
+        """``approval.decide`` with the user from the token. Every check is in there."""
+        from agentic_reporting.approval import NotAllowed, NotPaused, decide
+        from agentic_reporting.graph import report_key
+        thread = row["thread"]
+        try:
+            state = decide(self.graph(), thread, user, answer)
         except NotAllowed as e:
             log({"event": "report_refused", "thread": thread, "user": user.user_id})
             return 403, {"error": "forbidden", "message": f"{e}. Nothing was published or recorded."}
@@ -375,31 +370,23 @@ class Web:
             return 409, {"error": "not_paused", "message": str(e)}
         except ValueError as e:          # a bad edit (ADR-0027); nothing was resumed
             return 400, {"error": "bad_request", "message": f"{e}. Nothing was published."}
-        row.update(status=state.get("approval"), decided_by=user.user_id,
-                   decided_by_name=user.name, decided_at=state.get("decided_at"))
+        except Exception as e:  # noqa: BLE001  the store or S3 failed; the same decision finishes it
+            log({"event": "report_not_finished", "thread": thread, "error": type(e).__name__})
+            report_rows.save(self.store, {**row, "decided_by_name": user.name}, self.clock())
+            return 502, {"error": "not_finished", "message": "The decision could not be completed "
+                         "just now. Send the same decision again."}
+        decider = state.get("decided_by")   # the first person who decided, also after a failure
+        row.update(status=state.get("approval"), decided_by=decider, decided_at=state.get("decided_at"),
+                   decided_by_name=user.name if decider == user.user_id else row.get("decided_by_name"))
         if state.get("published_path"):
             row["report"] = f"{report_key(state)}.html"
-        self.store.put(ORG, RUN_KIND, thread, row)
+        report_rows.save(self.store, row, self.clock())
         log({"event": "report_decided", "thread": thread, "user": user.user_id,
              "decision": row["status"]})
         return 200, row
 
 
 # --- the report Lambda -----------------------------------------------------------------------
-
-def _summary(state: dict[str, Any]) -> dict[str, Any]:
-    """What the approver sees next to the preview: the checker's counts and the cost."""
-    from agentic_reporting.graph import unsupported_by_section
-    from agentic_reporting.render import render
-    _, unverified, checked = render(state)
-    budget = state.get("budget") or {}
-    return {"sections": len(state.get("spec", {}).get("sections", [])),
-            "numbers_checked": checked, "unverified": len(unverified),
-            "unsupported": unsupported_by_section(state),
-            "not_drafted": state.get("draft_failures") or {},
-            "llm_calls": budget.get("llm_calls"), "usd": budget.get("spent_usd"),
-            "model": state.get("model_label")}
-
 
 def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
                forecast_store: str | None = None) -> dict[str, Any]:
@@ -428,10 +415,10 @@ def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
            else None)                     # the cloud never drafts with the fake model
     if why:
         row.update(status="failed", error=why)
-        web.store.put(ORG, RUN_KIND, thread, row)
+        report_rows.save(web.store, row, web.clock())
         return row
     row["status"] = "running"
-    web.store.put(ORG, RUN_KIND, thread, row)
+    report_rows.save(web.store, row, web.clock())
     graph = build_graph(web.checkpointer, provider=provider, store=web.store, blobs=web.blobs)
     cfg = config(thread)
     try:
@@ -449,14 +436,23 @@ def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
             snap = graph.get_state(cfg)
         if is_paused(snap):
             write_preview(snap.values, web.blobs)
-            row.update(status="paused", preview=preview_key(thread), summary=_summary(snap.values))
+            row.update(status="paused", preview=preview_key(thread), summary=report_rows.summary(snap.values))
         else:
             row.update(status="stopped", error=snap.values.get("stop_reason") or "did not reach the gate")
     except Exception as e:  # noqa: BLE001  record the failure on the row the page reads
         row.update(status="failed", error=f"{type(e).__name__}: {str(e)[:200]}")
-    web.store.put(ORG, RUN_KIND, thread, row)
-    log({"event": "report_run", "thread": thread, "status": row["status"],
+    return _ended(web, row)
+
+
+def _ended(web: Web, row: dict[str, Any]) -> dict[str, Any]:
+    """Save how the run ended, log it, and count a run that did not reach the gate. The worker
+    itself ends normally, so only this count tells the alarm (``observability.tf``)."""
+    report_rows.save(web.store, row, web.clock())
+    log({"event": "report_run", "thread": row["thread"], "status": row["status"],
          "summary": row.get("summary"), "error": row.get("error")})
+    if row["status"] != "paused":
+        from agentic_reporting import metrics
+        metrics.count("ReportFailures")
     return row
 
 

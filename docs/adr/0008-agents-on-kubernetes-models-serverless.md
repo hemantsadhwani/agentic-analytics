@@ -2,6 +2,10 @@
 
 **In one line:** Agents run as containers on Kubernetes. Models are a pay-per-call cloud service.
 
+> **What runs today (23 Dec 2026):** dev and prod run the same container images on AWS Lambda, which costs
+> nothing when idle (ADR-0029). The Kubernetes files exist for a laptop cluster; no EKS cluster is running.
+> Checkpoints on AWS are in DynamoDB, not Postgres (ADR-0024).
+
 ## The problem
 We have two kinds of agent work: weekly reports and a live chatbot.
 Today the chatbot is one cloud function with a 29-second limit.
@@ -99,7 +103,9 @@ with the approver. Nothing in `agentic_reporting/` imports a cloud SDK for hosti
 
 **2. Models stay serverless.** Bedrock serves them (default `google.gemma-3-12b-it`, fallback
 `deepseek.v3.2`, ADR-0004 and `eval/model_bench.py`), in-region, through `agentic_reporting/providers/`.
-The provider layer owns retries with backoff on throttling, the fallback, and the daily budget. At
+The AWS library retries a throttled call with backoff, inside the time limits of `aws_clients.py`; the
+daily budgets are in `demo_api.py` and `chat_limits.py`. Going on with the fallback model when the first
+one is throttled is **designed, not built**. At
 several-team scale it becomes a shared in-cluster service (our own, or a LiteLLM proxy in front of it).
 
 **3. No GPU nodes.** Agent pods wait on the model API and on SQL; they are small CPU pods on Graviton.

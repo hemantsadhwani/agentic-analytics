@@ -171,7 +171,7 @@ Nothing runs while nobody asks. Per resource:
 |---|---|
 | Both Lambda functions | $0: billed per request and per GB-second of run time. No provisioned concurrency. |
 | The function URL | $0: no charge of its own beyond the function's requests. |
-| The task table (on demand) | $0 for requests. Its stored items are billed per GB-month; they are small and expire by TTL. No point-in-time recovery, as for the app's other tables. |
+| The task table (on demand) | $0 for requests. Its stored items are billed per GB-month; they are small and expire by TTL. Point-in-time recovery is on, as for the app's other tables. |
 | The resource server, the group | $0. |
 | The machine client | $0 a month: Cognito bills machine-to-machine use per successful token request, not per app client ("There is no additional charge for the number of app clients", Cognito pricing page, read 16 Dec 2026). There is no free tier for these token requests. The sales assistant caches a token for up to its 60-minute life, so it asks for a new one at most about once an hour per running copy, and only while it calls the agent. |
 | Log groups | $0 with no traffic; log data is billed when written and stored. |

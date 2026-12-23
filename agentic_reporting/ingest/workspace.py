@@ -11,7 +11,7 @@ Everything a layer produces is a file under one prefix (ADR-0038):
     captions/...  reads/...         what the vision model said, by picture hash (``describe``)
     chunks/<doc>.jsonl              the document's chunks that passed the checks (what is indexed)
     quarantine/<doc>.jsonl          the ones that failed, each with its reason (never indexed)
-    graph/<doc>.jsonl               chunk -> product links, for the knowledge-graph load
+    graph/<doc>.jsonl               chunk -> product links, for the knowledge graph (not loaded yet)
     index/docs_index.sqlite         the index the chat reads; its meta table says what is in it
 
 No database table: a step's result is a file named after the content's hash, so running a step

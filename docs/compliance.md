@@ -13,16 +13,18 @@ Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2
 
 | Role | Who | May | May not | Where it is enforced |
 |---|---|---|---|---|
-| Anyone on the public page | no sign-in | ask the chat; start an investigation (AG-UI routes) | see any user's threads or memory; exceed the daily call and dollar caps | `service.py`, `ratelimit.py`, budget table |
+| Anyone on the public page | no sign-in | ask the chat; start an investigation (AG-UI routes) | see any user's threads or memory; exceed the daily call and dollar caps; find a restricted document | `service.py`, `ratelimit.py`, budget table |
 | Signed-in user | Cognito user (password or Google) | keep threads and saved words, read own records only | read another user's (owner key = the user id from the verified token) | `tokens.py`, `identity.owner_of`, `tests/test_identity.py`, `tests/test_session.py` |
 | Approver | Cognito group / role `approver` | publish or reject a report at the gate | approve a run they started (four-eyes) | `approval.py`, `tests/test_report_users.py` |
+| Document reader | Cognito group `finance` (a group named in `specs/documents.yaml`) | find the documents uploaded in that group's folder | gain any role from it | `doc_search.can_read`, `tests/test_document_readers.py` |
 | Demand planner | Cognito group `demand-planner` | sign a forecast review | sign a review they asked for (four-eyes) | `demand_agent/door.py`, `executor.py`, `tests/test_demand_door.py` |
 | Sales assistant (agent) | Cognito client credentials, one scope per call | open, read or sign reviews on the demand agent | act without the person's own token beside its own | `demand_review/client.py`, `demand_agent/door.py` |
 | Deploy | GitHub Actions role `aref-deploy` (OIDC, `main` and `prod` only) | create and change `aref-dev-*`/`aref-prod-*` resources, each role inside the workload boundary | touch IAM outside those roles, remove the boundary, leave the region | `infra/bootstrap/*.tftpl`, `tests/test_deploy_pipeline.py` |
 
 **Audit.** Report decisions: one row per decision, create-only, on the state store
-(`audit.py`). Chat answers: one JSON line per answer, each line carrying the hash of the line
-before it (`chat._Audit`). Investigations: a run record per investigation, 90 days
+(`audit.py`). Chat answers in the cloud: one JSON log line per answer, no hash chain. On the command
+line: a local file where each line carries the hash of the line before it (`chat._Audit`).
+Investigations: a run record per investigation, 90 days
 (`investigate/record.py`). Demand reviews: a task table whose states only move forward
 (`demand_agent/taskstore.py`). Every answer and review: one trace (ADR-0037), no text and no
 user ids in spans unless switched on.
@@ -57,6 +59,6 @@ user ids in spans unless switched on.
 |---|---|---|
 | Purpose and minimum data | demo data is synthetic or the public AdventureWorks sample; no customer data; sign-in keeps the Cognito user id | |
 | Security safeguards (s. 8(5)) | per-user isolation; least-privilege roles inside a boundary; encrypted state and buckets; error text redacted; PII in ingested files quarantined (`ingest/checks.py`), masked by the managed guardrail when on | |
-| Retention and erasure (s. 8(7)) | state rows expire (investigations 90 days, ops rows 7 days) | a user-facing erasure request |
+| Retention and erasure (s. 8(7)) | investigation records expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions and other threads | an expiry for chat threads and report rows; erasing investigation records on request |
 | Breach notice (s. 8(6)) | alarms on errors; logs and traces in the account | a breach-notice runbook |
 | Notice and consent (ss. 5, 6) | | a notice and consent screen |

@@ -58,13 +58,23 @@ What is under `docs/`:
 | `images/`, `captions/`, `reads/` | Pictures and what the vision models said, by picture hash (paid once) |
 | `chunks/<doc>.jsonl` | The chunks that passed the checks (what is indexed) |
 | `quarantine/<doc>.jsonl` | The chunks that failed, each with its reason |
-| `graph/<doc>.jsonl` | Chunk to product links for the graph load |
+| `graph/<doc>.jsonl` | Chunk to product links, for the knowledge graph; nothing loads them yet |
 | `index/docs_index.sqlite` | The documents' index; the chat copies its rows into its own index. Its `meta` table holds the manifest (`--status` prints it) |
 
 ## 3. Who may read a document
 
 The folder decides, from `specs/documents.yaml` (source `doc`, `folders`): `public` = everyone
 who may use the chat, `finance` = the `finance` group. A folder not listed is refused at the door.
+The groups are read from the person's sign-in token on every question. A group gives documents only,
+never a role. Terraform makes the `finance` group; add a person, who then signs in again:
+
+```bash
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username asha --group-name finance
+```
+
+A new folder needs three things: its line in `specs/documents.yaml`, a group with the same name in
+`infra/modules/app/auth.tf`, and a deploy.
+
 To change who may read a file, move it: the old key's delete removes it, the new key's upload
 indexes it with the new readers.
 

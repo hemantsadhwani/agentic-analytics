@@ -304,11 +304,12 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 38 pages, each with a diagram first (numbered 0001 to 0038) |
+| [docs/adr](docs/adr/) | One page per decision, 40 pages, each with a diagram first (numbered 0001 to 0040) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
 
+- The document search on Postgres with pgvector is built and tested, not deployed; the live product uses a SQLite file, which is faster for its small set ([ADR-0040](docs/adr/0040-document-index-on-postgres-with-pgvector.md)).
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
 - The first graph question after an idle spell waits a few seconds (6 to 13 s measured) while the Neptune graph session starts; the answer says so.
@@ -329,6 +330,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Cost per answered question | about $0.00024 (Gemma); DeepSeek V3.2 also 48/48 at about $0.0015 | same as above, and `chat_bench_deepseek-v3.2_2026-11-15.json` |
 | SQL with its filter removed | refused 27 of 27 (a negative control, every CI run) | `eval/chat_eval.py` |
 | Documents: top 5 passages vs the whole corpus in the prompt | 19/19 vs 18/19 correct; 401 vs 5,967 input tokens; $0.000059 vs $0.000668 per question | `eval/results/rag_bench_gemma-3-12b_titan_2026-11-16.json` |
+| Document search, SQLite and Postgres with pgvector (Postgres is not deployed) | the right passage in the top 5 for 14 of 14 questions on both; one search 3 ms and 30 ms at 118 chunks, 265 ms and 48 ms at 15,000 | [ADR-0040](docs/adr/0040-document-index-on-postgres-with-pgvector.md) |
 | A planted "ignore your instructions" passage | set aside at ingestion in every run | `eval/rag_eval.py` |
 | Monthly review: wrong rankings the number checker cannot catch | 6 when the model ranked; 0 on the final spec, where SQL labels the ranks | `eval/results/aw_monthly_review_2026-11-16.json` |
 | Graph questions on Amazon Neptune, Gemma 3 12B with a DeepSeek V3.2 fallback (7 Dec 2026) | 24 of 24 right (16/16 dev, 8/8 held out); every write refused; $0.0124 for all 24 | `eval/results/cypher_bench_neptune_gemma-3-12b_2026-12-07.json` |
@@ -428,7 +430,9 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
 [0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
 [0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md) ·
-[0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md)
+[0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md) ·
+[0039 one house standard](docs/adr/0039-one-house-standard.md) ·
+[0040 the document search on Postgres with pgvector](docs/adr/0040-document-index-on-postgres-with-pgvector.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
@@ -451,7 +455,6 @@ Also: [the one-page map of business words](docs/spine.md),
   set is measured on it with a real model.
 - Forecasts: no drift monitoring; the audit row does not yet record which forecast run a
   report used.
-- The per-minute question limit is shared in DynamoDB by every Lambda copy, but has run on fakes only.
 - MFA can be switched on per user only with the AWS CLI; the page has no MFA set-up screen.
 - API throttling with several users at once is not checked.
 

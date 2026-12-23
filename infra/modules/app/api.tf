@@ -98,6 +98,8 @@ locals {
     BUDGET_TABLE           = aws_dynamodb_table.budget.name
     DAILY_CALL_CAP         = tostring(var.daily_call_cap)
     DAILY_USD_CAP          = tostring(var.daily_usd_cap)
+    MODEL_READ_TIMEOUT_S   = "12" # one try of one model call (aws_clients.py): two fit in the 29 s
+    MODEL_ATTEMPTS         = "2"
     ORIGIN_SECRET          = random_password.origin.result
     DEMO_WORKDIR           = "/tmp/demo"
     ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id

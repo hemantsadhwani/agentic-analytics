@@ -39,7 +39,7 @@ flowchart LR
 | Managed login (the newer sign-in page) | It needs a paid plan and a style resource our Terraform version does not have |
 
 ## What it cannot do yet
-- The per-minute question limit is shared by every Lambda copy, in the DynamoDB state table (ADR-0020). It has run on fakes only, not on AWS yet.
+- The per-minute question limit is shared by every Lambda copy, in the DynamoDB state table (ADR-0020).
 - MFA can be switched on per user only with the AWS CLI; the page has no MFA set-up screen.
 - Not checked yet: the sign-in page in a real browser (the live check signed in from a script).
 
@@ -167,7 +167,9 @@ The `report_run` row exists because the DynamoDB checkpointer cannot list thread
 
 ### Limits we accept for dev
 - Per-minute limit: a fixed window in the DynamoDB state table (`RATE_LIMIT=dynamodb://<state table>`), shared by every Lambda copy. A burst across two windows can pass up to 2 x the limit.
-- Signed-in questions are not counted in the public daily budget; each user has their own: 50 questions and $0.50 a day.
+- Signed-in questions are not counted in the public daily budget. Each user has their own: 50 questions
+  and $0.50 a day. Since 23 Dec 2026 all signed-in users together also have one: 500 questions and $1.00 a
+  day (`chat_limits.py`), because anybody with a Google account can sign in (ADR-0028).
 - "You asked before" suggestions are off in the cloud (`embedder=None`): they would add an embedding call per question.
 
 ### Tests

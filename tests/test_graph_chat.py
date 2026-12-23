@@ -153,8 +153,8 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
 
     seen: list[str] = []
     monkeypatch.setattr(chat, "_documents_answer",
-                        lambda q, m, d: seen.append(q) or chat.ChatAnswer("answered", q, "doc",
-                                                                          route="documents"))
+                        lambda question, *rest: seen.append(question) or chat.ChatAnswer(
+                            "answered", question, "doc", route="documents"))
     docs = chat.Documents(chunks=[], provider=None)
     ok = graph_chat.Graph(StubGraph(["v"], [["Bayern"]]), _fake_writer())
     options = chat.AskOptions(documents=docs, graph=ok)
