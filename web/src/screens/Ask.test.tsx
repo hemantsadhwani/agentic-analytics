@@ -91,7 +91,7 @@ describe("Ask", () => {
     const slm = CHIPS.filter((c) => c.tag === "Fine-tuned SLM");
     expect(slm.map((c) => c.q)).toEqual([
       "How much did the online store bring in during 2012?",
-      "Which 5 states placed the most online orders in 2012?",
+      "Top 5 states by online orders in 2012",
     ]);
     mount("/");
     expect(screen.getByText("Amazon Nova Micro, fine-tuned")).toBeInTheDocument();
