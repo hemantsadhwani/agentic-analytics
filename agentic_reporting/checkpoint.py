@@ -57,6 +57,9 @@ def checkpointer_for(url: str | os.PathLike[str] | None = None, *, s3_bucket: st
     from the usual AWS settings (the Lambda's role in the cloud; ``moto`` in the tests).
     """
     url = str(url or os.environ.get("REPORT_CHECKPOINT_DB") or DEFAULT_CHECKPOINT_DB)
+    if "://" in url and not url.startswith((DYNAMODB, SQLITE)):
+        raise ValueError(f"unknown checkpoint URL {url.split('://')[0]}://: use dynamodb://<table>, "
+                         "sqlite:///<file> or a file path")
     if not url.startswith(DYNAMODB):
         return default_checkpointer(sqlite_path(url))
     table = url[len(DYNAMODB):]

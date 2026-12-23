@@ -156,3 +156,21 @@ def load_chunks(db: str | Path, documents_path: str | Path = DEFAULT_DOCUMENTS,
     if dupes := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"duplicate chunk ids: {dupes[:5]}")
     return kept, quarantined
+
+
+@dataclass
+class Documents:
+    """The chat's documents route. ``index=None`` is the baseline: every chunk goes in the prompt."""
+    chunks: list[Chunk]
+    provider: Any
+    index: Any = None                 # doc_index.DocIndex, for mode "retrieve"
+    k: int = 5
+
+    @property
+    def mode(self) -> str:
+        return "retrieve" if self.index is not None else "all"
+
+    def readable(self, readers: frozenset[str] | None) -> list[Chunk]:
+        """The chunks a caller in these groups may read (the baseline searches no index)."""
+        from agentic_reporting.doc_index import can_read
+        return [c for c in self.chunks if can_read(c, set(readers or ()))]

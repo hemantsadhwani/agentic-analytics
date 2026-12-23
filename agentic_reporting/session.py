@@ -10,12 +10,13 @@ of the question text. A saved term, a follow-up, a default scope: each is applie
 that produces one standalone question. That question is asked through ``chat.ask`` exactly as
 any user would ask it, and it is shown ("Read as: ..."). ``chat.ask`` never sees user state.
 So the same standalone question gives everyone the same answer, the audit shows what was
-asked, and one user's state cannot leak into another's answer.
+asked, and one user's state cannot leak into another's answer. One thing does depend on who
+asks: a restricted document is searched only for its readers (``AskOptions.readers``).
 
 Steps of ``ask_as``, in order:
 
-1. **Limits**: questions per minute (``RateLimiter``), then calls and dollars per UTC day
-   (``store.add`` with limits). Over either: status ``limited``, no model call.
+1. **Limits** (``chat_limits``): questions per minute, then calls and dollars per UTC day, for the
+   person and for everybody signed in together. Over one: status ``limited``, no model call.
 2. **Thread**: a new one, or the caller's own. Someone else's thread id gets exactly the same
    answer as a made-up one, so no one can probe for other users' threads.
 3. **Memory and preference commands** ("remember ...", "forget ...", "set my default ...")
@@ -37,8 +38,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
-import os
 import sys
 import time
 import uuid
@@ -52,9 +51,10 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from agentic_reporting import chat, followup, memory, preferences, progress
+from agentic_reporting.chat_limits import Limits, charge, check_limits
 from agentic_reporting.identity import User, local_user, owner_of
 from agentic_reporting.ratelimit import RateLimiter, open_limiter
-from agentic_reporting.store import AddOptions, StateStore, open_store
+from agentic_reporting.store import StateStore, open_store
 
 MAX_TURNS = 50                # turns in one thread; then "start a new thread"
 TITLE_CHARS = 80
@@ -66,21 +66,6 @@ NO_THREAD = ("There is no thread with that id among your threads. Leave out --th
              "use --new-thread) to start a new one.")
 FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
                   "all your other threads. Reply 'yes' to confirm.")
-
-
-@dataclass(frozen=True)
-class Limits:
-    """Per-user limits. Env overrides: CHAT_RATE_PER_MIN, CHAT_DAILY_CALLS, CHAT_DAILY_USD."""
-    per_minute: int = 20
-    calls_per_day: int = 200
-    usd_per_day: float = 0.50
-
-    @classmethod
-    def from_env(cls) -> Limits:
-        e = os.environ
-        return cls(int(e.get("CHAT_RATE_PER_MIN", cls.per_minute)),
-                   int(e.get("CHAT_DAILY_CALLS", cls.calls_per_day)),
-                   float(e.get("CHAT_DAILY_USD", cls.usd_per_day)))
 
 
 @dataclass
@@ -166,35 +151,6 @@ def _delete_kind(store: StateStore, owner: str, kind: str) -> int:
     return n
 
 
-# --- step 1: limits ----------------------------------------------------------------------
-
-def check_limits(owner: str, deps: Deps, now: float) -> str | None:
-    """None if the turn may go ahead (and one call is counted), else why not, in words."""
-    lim = deps.limits
-    ok, wait = deps.limiter.allow(owner, "chat", lim.per_minute, 60)
-    if not ok:
-        return (f"You have asked {lim.per_minute} questions in the last minute, the most I "
-                f"take. Try again in {wait} seconds.")
-    day = _iso(now)[:10]
-    midnight = (math.floor(now / 86400) + 1) * 86400
-    got = deps.store.add(owner, "budget", day, {"calls": 1},
-                         AddOptions(limits={"calls": lim.calls_per_day, "usd": lim.usd_per_day},
-                                    expires_at=int(midnight + 2 * 86400)))
-    if got is not None:
-        return None
-    left = int(midnight - now)
-    when = f"at 00:00 UTC, in {left // 3600} h {left % 3600 // 60} min"
-    spent = deps.store.get(owner, "budget", day) or {}
-    if spent.get("calls", 0) >= lim.calls_per_day:
-        return f"You have reached today's limit of {lim.calls_per_day} questions. It resets {when}."
-    return f"You have reached today's spending limit of ${lim.usd_per_day:.2f}. It resets {when}."
-
-
-def charge(owner: str, deps: Deps, now: float, usd: float) -> None:
-    if usd > 0:
-        deps.store.add(owner, "budget", _iso(now)[:10], {"usd": float(usd)})
-
-
 # --- step 3: memory and preference commands ----------------------------------------------
 
 def remembered(store: StateStore, owner: str) -> str:
@@ -221,7 +177,7 @@ def forget_everything(store: StateStore, owner: str, keep_thread: str) -> str:
                     if t != keep_thread)
     return (f"Done. Deleted {n_terms} saved terms, your default scope, your past questions and "
             f"{n_threads} other threads. This thread stays until you start a new one. Your "
-            "daily limits are not reset.")
+            "daily limits are not reset. Records of your investigations stay 90 days.")
 
 
 @dataclass(frozen=True)
@@ -372,7 +328,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         else:
             options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
                                       forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
-                                      investigator=deps.investigator,
+                                      investigator=deps.investigator, readers=user.groups,
                                       audit_extra=_audit_extra(user, thread, n, message))
             ans = chat.ask(fu.standalone, deps.db, deps.sql_provider, deps.answer_provider,
                            options=options)

@@ -360,3 +360,9 @@ def test_checkpointer_for_sqlite_and_bad_urls(tmp_path):
     for bad in ("dynamodb://", "dynamodb://a/b"):
         with pytest.raises(ValueError, match="dynamodb://<table>"):
             checkpointer_for(bad)
+
+
+@pytest.mark.parametrize("url", ["postgresql://db/runs", "redis://db"])
+def test_a_checkpoint_address_nobody_built_is_refused(url):
+    with pytest.raises(ValueError, match="unknown checkpoint URL"):        # never taken as a file name
+        checkpointer_for(url)

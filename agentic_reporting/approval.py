@@ -16,6 +16,11 @@ reached the graph would stick to the thread for good, and no later answer could 
 
 ``decided_by`` is ``user.user_id``. It never comes from an environment variable.
 
+**A publish that failed.** The answer is saved before the report is written. If S3 then fails, the
+run is no longer paused, but it is not finished either (``unfinished``). ``decide`` then only
+finishes it: an approver sends the SAME decision again. The other decision is refused, and the
+record keeps the person who decided first.
+
 **Edits (ADR-0027).** An approver may change a section's text before it is published:
 ``GateAnswer("approve", edits={"headline": {"text": "...", "reason": "too_long"}})``.
 Every edit needs a reason code from ``REASON_CODES``. Edits are checked here, before the
@@ -112,6 +117,12 @@ def is_paused(snap: Any) -> bool:
     return tuple(snap.next) == ("gate",) and any(t.interrupts for t in snap.tasks)
 
 
+def unfinished(snap: Any) -> str | None:
+    """"approved" or "rejected" when the gate was answered but the run stopped before its end."""
+    decision = snap.values.get("approval")
+    return decision if snap.next and decision in ("approved", "rejected") else None
+
+
 @dataclass(frozen=True)
 class GateAnswer:
     """A reviewer's answer at the gate: the decision, an optional note and optional section edits."""
@@ -133,6 +144,10 @@ def decide(graph: Any, thread: str, user: User, answer: GateAnswer, *,
     snap = graph.get_state(cfg)
     if not snap.values:
         raise NotPaused(f"no thread {thread!r}")
+    recorded = unfinished(snap)
+    if recorded:
+        check_decision(user, answer.decision, snap.values.get("started_by"), four_eyes)
+        return _finish(graph, cfg, recorded, answer.decision)
     if not is_paused(snap):
         raise NotPaused(f"thread {thread!r} is not paused at the gate")
     check_decision(user, answer.decision, snap.values.get("started_by"), four_eyes)
@@ -143,5 +158,15 @@ def decide(graph: Any, thread: str, user: User, answer: GateAnswer, *,
         resume["edits"] = clean
     # durability="sync": each step is saved before the next starts, as in the CLI.
     for _ in graph.stream(Command(resume=resume), cfg, stream_mode="updates", durability="sync"):
+        pass
+    return graph.get_state(cfg).values
+
+
+def _finish(graph: Any, cfg: dict[str, Any], recorded: str, decision: str) -> dict[str, Any]:
+    """Run the steps after the gate that failed before. Returns the final state."""
+    if {"approve": "approved", "reject": "rejected"}[decision] != recorded:
+        raise NotPaused(f"this report was already {recorded}, but the last step did not finish. "
+                        "Send the same decision again to finish it")
+    for _ in graph.stream(None, cfg, stream_mode="updates", durability="sync"):
         pass
     return graph.get_state(cfg).values
