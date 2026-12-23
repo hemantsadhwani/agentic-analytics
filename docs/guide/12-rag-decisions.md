@@ -221,7 +221,8 @@ about that product and its parents, and new tables or markets slot in as new nod
 
 **The catch is the filter.** HNSW finds the nearest vectors first and drops the forbidden ones after. When only a few
 chunks are allowed, little or nothing is left. We measured it: 0 or 1 of 20. Count the allowed chunks first; when
-they are few, compare them all. This project has both stores and the numbers: [ADR-0040](../adr/0040-document-index-on-postgres-with-pgvector.md).
+they are few, compare them all. This project built Postgres and S3 Vectors and has the numbers for both:
+[ADR-0040](../adr/0040-document-index-on-postgres-with-pgvector.md) and [ADR-0041](../adr/0041-document-index-on-s3-vectors.md).
 
 ### Decision 5. What kind of application? The corpus decides the architecture
 

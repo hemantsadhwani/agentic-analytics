@@ -15,7 +15,7 @@
 #   aref-<env>-ingest    the pipeline image with its own command (agentic_reporting.ingest.handler)
 #        |  writes every layer's files under s3://<artifacts bucket>/docs/
 #        v
-#   docs/index/docs_index.sqlite      the chat reads it (an extra read grant on the chat role below)
+#   the document index in S3 Vectors (doc_index.tf): the document's own part of it, which the chat searches
 #
 # One deployable, no new image: the function runs the pipeline image, like the demand agent
 # (demand.tf). So it exists only when that image exists (local.pipeline_on).
@@ -128,7 +128,7 @@ locals {
   ingest_on      = var.ingest_enabled && local.pipeline_on
   ingest_name    = "${local.name}-ingest"
   ingest_prefix  = "incoming/"                               # specs/documents.yaml, source of kind ingested
-  ingest_store   = "s3://${aws_s3_bucket.artifacts.id}/docs" # every layer's files; the chat reads docs/index/
+  ingest_store   = "s3://${aws_s3_bucket.artifacts.id}/docs" # every layer's files
   ingest_fn_arn  = local.ingest_on ? aws_lambda_function.ingest[0].arn : ""
   ingest_sfn_arn = local.ingest_on ? aws_sfn_state_machine.ingest[0].arn : ""
 
@@ -386,6 +386,8 @@ resource "aws_iam_role_policy" "ingest" {
       Resource = ["${aws_s3_bucket.artifacts.arn}/${var.data_key}"] },
       { Sid = "VisionAndEmbeddingModels", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
       Resource = local.ingest_model_arns },
+      { Sid = "WriteTheDocumentIndex", Effect = "Allow", Action = concat(local.doc_index_read, ["s3vectors:PutVectors", "s3vectors:DeleteVectors"]),
+      Resource = [local.doc_index_arn] },
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = ["${aws_cloudwatch_log_group.ingest[0].arn}:*"] },
     ]
@@ -402,7 +404,7 @@ resource "aws_lambda_function" "ingest" {
   image_config { command = ["agentic_reporting.ingest.handler.handler"] }
   memory_size = var.ingest_memory_mb
   timeout     = var.ingest_timeout_seconds
-  ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the PDF, page pictures, the index
+  ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the PDF, page pictures
   environment {
     variables = {
       INGEST_STORE        = local.ingest_store
@@ -412,6 +414,7 @@ resource "aws_lambda_function" "ingest" {
       INGEST_VISION_MODEL = var.ingest_vision_model
       INGEST_SECOND_MODEL = var.ingest_second_model
       EMBEDDER            = "titan" # must equal the chat's embedder, or the index cannot be searched
+      DOC_INDEX_BUCKET    = local.doc_index_bucket
       PYTHONIOENCODING    = "utf-8"
       ANTHROPIC_API_KEY   = "" # never the Anthropic API from here
     }
@@ -553,27 +556,6 @@ resource "aws_cloudwatch_event_target" "ingest" {
     input_paths    = local.ingest_events[each.key].paths
     input_template = local.ingest_events[each.key].template
   }
-}
-
-# --- the chat reads the documents' index --------------------------------------------------------
-
-# An extra inline policy on the chat role (api.tf stays as it is): the index file and its
-# manifest, nothing else under docs/. The chat role already lists the bucket (api.tf,
-# TellMissingFromDenied); this listing is limited to the index for when that grant goes.
-resource "aws_iam_role_policy" "chat_docs_index" {
-  count = local.ingest_on ? 1 : 0
-  name  = "read-the-documents-index"
-  role  = aws_iam_role.chat.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      { Sid = "ReadTheDocumentsIndex", Effect = "Allow", Action = ["s3:GetObject"],
-      Resource = ["${aws_s3_bucket.artifacts.arn}/docs/index/*"] },
-      { Sid      = "ListTheDocumentsIndex", Effect = "Allow", Action = ["s3:ListBucket"],
-        Resource = [aws_s3_bucket.artifacts.arn],
-      Condition = { StringLike = { "s3:prefix" = ["docs/index/*"] } } },
-    ]
-  })
 }
 
 # --- the alarm ---------------------------------------------------------------------------------

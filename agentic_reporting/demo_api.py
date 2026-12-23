@@ -152,14 +152,12 @@ class DynamoBudget:
 @dataclass(frozen=True)
 class DemoSetup:
     """What a ``Demo`` is built from: the warehouse, the model provider's name, the embedder,
-    the daily budget, the kill switch, and the folder for the document index (None: the
-    ``DEMO_WORKDIR`` setting, else the repo's ``.agentic_reporting``)."""
+    the daily budget and the kill switch."""
     db: Path
     provider_name: str
     embedder: str
     budget: Any
     enabled: bool = True
-    workdir: Path | None = None
 
 
 class Demo:
@@ -168,7 +166,6 @@ class Demo:
     def __init__(self, setup: DemoSetup) -> None:
         from agentic_reporting.chat import documents_for, get_providers, knowledge
         self.enabled, self.budget = setup.enabled, setup.budget
-        work = setup.workdir or Path(os.environ.get("DEMO_WORKDIR", ROOT / ".agentic_reporting"))
         self.db = setup.db
         self.sql_p, self.ans_p = get_providers(setup.provider_name, self.db)
         if setup.provider_name == "fake":
@@ -176,10 +173,8 @@ class Demo:
             doc_p: Any = FakeRagProvider()
         else:
             doc_p = self.sql_p
-        self._docs = documents_for(self.db, "retrieve", doc_p, setup.embedder, work)
-        # Uploaded documents (ADR-0038): None here; ``cloud_api`` sets a ``RemoteDocs`` that
-        # keeps the index in step with the one the ingestion pipeline writes to S3.
-        self.remote_docs: Any = None
+        # The documents route. Uploaded documents are in the same index: the pipeline writes them there.
+        self.docs = documents_for(self.db, "retrieve", doc_p, setup.embedder)
         self.graph, _ = knowledge(self.db)
         self.metrics = {d["name"] for _, d in self.graph.nodes(data=True) if d.get("kind") == "metric"}
         self.label = f"{getattr(self.sql_p, 'name', '?')}/{getattr(self.sql_p, 'model', '?')}"
@@ -187,19 +182,6 @@ class Demo:
         # SQL, answers and forecast picks). Off unless READER_MODEL_ID is set.
         from agentic_reporting.reader import reader_from_env
         self.reader = reader_from_env()
-
-    @property
-    def docs(self) -> Any:
-        """The documents route for this request: the image's own sources, plus the uploaded
-        documents' rows when an index of them exists (``remote_index``)."""
-        return self.remote_docs.current() if self.remote_docs is not None else self._docs
-
-    @docs.setter
-    def docs(self, value: Any) -> None:
-        self._docs = value
-        if getattr(self, "remote_docs", None) is not None:
-            self.remote_docs.baked = value
-            self.remote_docs.adopted = None       # a new baked index holds none of the rows yet
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no
@@ -368,7 +350,7 @@ def lambda_setup() -> DemoSetup:
     calls, usd = int(os.environ.get("DAILY_CALL_CAP", "300")), float(os.environ.get("DAILY_USD_CAP", "1.0"))
     budget = DynamoBudget(table, calls, usd) if table else MemoryBudget(calls, usd)
     return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
-                     enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true", workdir=tmp)
+                     enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true")
 
 
 def _app() -> Demo:

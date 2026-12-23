@@ -437,7 +437,7 @@ def test_the_real_investigation_streams_end_to_end(tmp_path, verifier, monkeypat
                 "PLANNER_MODEL", "ORIGIN_SECRET"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
-    demo = Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work"))
+    demo = Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0)))
     with TestClient(service.create_app(get_app=lambda: demo, get_web=lambda: None,
                                        verifier=verifier)) as c:
         _, live, _ = stream(c, "/api/agui", run_input(Q_DEC, progress="1"))

@@ -15,15 +15,15 @@ Rules every step keeps:
 * **The newest upload wins.** ``land`` writes the file's hash into the document's record.
   A step that finds another hash there belongs to an older upload and stops (``superseded``).
 * **A failed document changes nothing.** ``check`` leaves its result in the version's work
-  folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the build
-  fails. Until then the document's previous version is still what the chat reads and what any
-  other run's build indexes.
+  folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the index
+  cannot be written. Until then the document's previous version is still what the chat reads.
 * **Limits are checked first.** Size, page count and picture count are capped before any paid
   call (``Limits``). A file over a cap is refused with the reason; it is not half-read.
 """
 
 from __future__ import annotations
 
+import contextlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -76,7 +76,7 @@ class Settings:
     """Everything a step needs. Built once per process (``handler.settings_from_env``)."""
     store: Store
     db: Path | None                              # the warehouse: the value names for the stamps
-    embedder: Any
+    index: Any                                   # doc_index.DocIndex: what the chat searches
     vision: describe.Vision
     second: describe.Vision | None = None
     parser: str = "own"
@@ -388,15 +388,9 @@ def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
 
 # --- layer 6: index --------------------------------------------------------------------------
 
-def _small(stats: dict[str, Any]) -> dict[str, Any]:
-    """The build's stats for the run's state: never the per-document map, which grows with the
-    corpus (a state machine's state is capped at 256 KB)."""
-    return {k: v for k, v in stats.items() if k != "documents"}
-
-
 def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
-    """Publish the checked version and rebuild the index. If the build fails, the document's
-    previous files are put back, so no later build (of any document) publishes this version."""
+    """Publish the checked version and bring the index in step with it. If that fails, the document's
+    previous files are put back, and the index is brought back in step with those."""
     if state.get("status") == "superseded":
         return state
     if _superseded(s, state):              # a newer upload landed, or the file was deleted
@@ -409,13 +403,15 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     for k, data in zip(_published(doc_id), staged, strict=True):
         s.store.put(k, data or b"", "application/x-ndjson")
     try:
-        stats = _small(indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir))
+        stats = indexer.publish(s.store, s.index, doc_id)
     except Exception:
         for k, data in zip(_published(doc_id), before, strict=True):
             if data is None:
                 s.store.delete(k)
             else:
                 s.store.put(k, data, "application/x-ndjson")
+        with contextlib.suppress(Exception):           # the first error is the one to report
+            indexer.publish(s.store, s.index, doc_id)
         raise
     cost = round(float(state.get("parse", {}).get("cost_usd", 0))
                  + float(state.get("describe", {}).get("cost_usd", 0))
@@ -439,7 +435,7 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
         return {"doc_id": doc_id, "status": "kept"}        # another file owns this id now
     for key in (chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)):
         s.store.delete(key)
-    stats = _small(indexer.rebuild(s.store, db=None, embedder=s.embedder, workdir=s.workdir))
+    stats = indexer.publish(s.store, s.index, doc_id)
     put_json(s.store, record_key(doc_id), {"doc_id": doc_id, "key": event["key"],
                                            "status": "removed", "updated_at": _now()})
     return {"doc_id": doc_id, "status": "removed", "index": stats}

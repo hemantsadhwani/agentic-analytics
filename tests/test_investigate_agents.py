@@ -149,7 +149,7 @@ def test_documents_cite_what_the_model_cites_among_the_eligible() -> None:
 
 def test_documents_with_an_index_search_only_the_eligible(tmp_path) -> None:
     from agentic_reporting.rag import FakeRagProvider
-    run = make_run(Q1, RoleFake(), docs=documents(FakeRagProvider(), index_dir=tmp_path))
+    run = make_run(Q1, RoleFake(), docs=documents(FakeRagProvider(), indexed=True))
     res = agents.execute(run, task("documents", round=2, mover="Touring Bikes",
                                    terms=["Touring Bikes"]))
     f = res.found[0]

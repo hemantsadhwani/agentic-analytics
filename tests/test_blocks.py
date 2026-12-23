@@ -472,12 +472,12 @@ def test_golden_sql_answers_invent_no_number(aw):
     assert {s.status for s in states} >= {"answered", "clarify", "refused", "not_understood"}
 
 
-def test_golden_document_answers_invent_no_number(aw, tmp_path):
+def test_golden_document_answers_invent_no_number(aw):
     from agentic_reporting.chat import AskOptions, ask, documents_for, get_providers
     from agentic_reporting.demo_api import public
     from agentic_reporting.rag import FakeRagProvider
     sql_p, ans_p = get_providers("fake", aw)
-    docs = documents_for(aw, "retrieve", FakeRagProvider(), "fake", tmp_path)
+    docs = documents_for(aw, "retrieve", FakeRagProvider(), "fake")
     states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p, options=AskOptions(documents=docs))))
               for q in _golden("rag_questions_adventureworks.json")]
     assert "sources" in _seen(states)

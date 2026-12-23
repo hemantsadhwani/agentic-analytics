@@ -45,8 +45,6 @@ class CloudApp(Demo):
         super().__init__(setup)
         self.store, self.mcp_url = store, mcp_url
         self._kg: Any = None
-        from agentic_reporting.remote_index import from_env as remote_docs_from_env
-        self.remote_docs = remote_docs_from_env(self._docs)
 
     def knowledge_graph(self) -> Any:
         graph_id = os.environ.get("NEPTUNE_GRAPH_ID")
@@ -79,7 +77,8 @@ class CloudApp(Demo):
             body["forecast_store"] = None
         gid = os.environ.get("NEPTUNE_GRAPH_ID")
         body["knowledge_graph"] = {"store": "neptune", "graph_id": gid} if gid else None
-        body["document_index"] = self.remote_docs.status() if self.remote_docs is not None else None
+        index = getattr(self.docs, "index", None)
+        body["document_index"] = {"store": "s3-vectors", "index": index.name} if index else None
         return code, body
 
 

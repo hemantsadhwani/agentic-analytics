@@ -79,7 +79,7 @@ resource "aws_lambda_function" "agui" {
     variables = local.agui_env
   }
   depends_on = [aws_cloudwatch_log_group.agui, aws_iam_role_policy.agui_logs, aws_iam_role_policy.chat,
-  aws_ecr_repository_policy.service, aws_iam_role_policy.service_pull_shared]
+  aws_iam_role_policy.chat_docs_index, aws_ecr_repository_policy.service, aws_iam_role_policy.service_pull_shared]
 }
 
 resource "aws_lambda_function_url" "agui" {

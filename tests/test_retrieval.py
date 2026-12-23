@@ -4,12 +4,11 @@ the LLM rewriter, and the fakes. Scripted providers and a fake boto3 client; no 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex, Hit, SearchScope
+from agentic_reporting.doc_index import DocIndex, Hit, SearchScope, memory_index
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
@@ -41,11 +40,10 @@ Q = "How much off two dozen tubes?"
 
 
 @pytest.fixture
-def index(tmp_path: Path) -> DocIndex:
-    idx = DocIndex(tmp_path / "docs.sqlite", FakeEmbedder())
+def index() -> DocIndex:
+    idx = memory_index(FakeEmbedder())
     idx.sync(CHUNKS)
-    yield idx
-    idx.close()
+    return idx
 
 
 def hits(n: int) -> list[Hit]:

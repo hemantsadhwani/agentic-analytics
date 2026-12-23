@@ -18,6 +18,10 @@ applies these lines to `infra/bootstrap/` (never a workflow) and runs the bootst
 - **Deploy policy** (`deploy_policy.json.tftpl`): create, change and delete state machines and
   event rules named `aref-dev-*` / `aref-prod-*` only; pass `aref-*` roles to
   `states.amazonaws.com` and `events.amazonaws.com` as well.
+- **The document index** (added 23 Dec 2026; apply it BEFORE merging the S3 Vectors change, or the deploy
+  stops at "Fill the document index"): a new managed policy for the deploy role (`document_index_policy.json.tftpl`:
+  make and fill indexes in the buckets `aref-dev-*` and `aref-prod-*`, no delete of an index or bucket), and one
+  statement in the boundary (`AppDocumentIndexes`: search and write rows in the same buckets).
 - **Boundary** (`boundary.json.tftpl`): `states:StartExecution` on `aref-*` state machines
   (the rule's role); `bedrock:InvokeModel` on foundation models in the other five Asia Pacific
   regions, only through an `apac.` inference profile from this account (Nova Lite is called
@@ -59,7 +63,10 @@ What is under `docs/`:
 | `chunks/<doc>.jsonl` | The chunks that passed the checks (what is indexed) |
 | `quarantine/<doc>.jsonl` | The chunks that failed, each with its reason |
 | `graph/<doc>.jsonl` | Chunk to product links, for the knowledge graph; nothing loads them yet |
-| `index/docs_index.sqlite` | The documents' index; the chat copies its rows into its own index. Its `meta` table holds the manifest (`--status` prints it) |
+| `index/docs_index.sqlite` | The index file of releases before 23 Dec 2026. Nothing writes it now; it is kept so such a release can be rolled back to |
+
+The index itself is in Amazon S3 Vectors, bucket `aref-<env>-vectors-<account>` ([ADR-0041](../adr/0041-document-index-on-s3-vectors.md)).
+Each document is its own part, `doc:<id>`; the product's own texts are the part `catalogue`, written by every deploy.
 
 ## 3. Who may read a document
 
@@ -87,8 +94,8 @@ aws s3 rm s3://aref-<env>-docs-<account>/incoming/public/price_list.pdf      # t
 
 The document id is the file name in lower case with dashes (`price-list`). Uploading the same
 bytes again does nothing (`unchanged`); a changed file replaces the old version only when its run
-finishes, so the chat never sees half a document. The chat picks up a new index within five
-minutes (`DOCS_INDEX_CHECK_SECONDS`).
+finishes. While the last step writes (about a second), a question can see old and new chunks together. The chat finds the new text from the next
+question on.
 
 ## 5. Inspect
 
@@ -96,7 +103,8 @@ minutes (`DOCS_INDEX_CHECK_SECONDS`).
 aws s3 cp s3://aref-<env>-artifacts-<account>/docs/records/price-list.json - | python -m json.tool
 aws s3 cp s3://aref-<env>-artifacts-<account>/docs/quarantine/price-list.jsonl -
 aws stepfunctions list-executions --state-machine-arn <arn> --status-filter FAILED --max-results 5
-curl -s https://<site>/api/health | python -m json.tool      # "document_index": state, etag, rows
+curl -s https://<site>/api/health | python -m json.tool      # "document_index": the index in use
+python infra/document_index.py show --env <env>              # how many chunks each part holds
 ```
 
 On a laptop, against a folder instead of S3 (offline, $0 with the fake vision):

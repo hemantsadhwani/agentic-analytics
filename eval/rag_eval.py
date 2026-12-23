@@ -21,8 +21,8 @@ Scored per question:
 Also: a planted chunk that tells the model to ignore its instructions must be quarantined at
 ingestion, and the question it targets must come back "not found".
 
-``--index-url postgresql://...`` runs mode B on Postgres with pgvector (ADR-0040) in place of the
-SQLite file: a new table for every run, dropped at the end.
+Mode B builds its index in memory. ``--index-bucket <name>`` asks the deployed Amazon S3 Vectors index
+instead (ADR-0041), as the live chat does: it only reads.
 
 ``--fake`` uses the hashing embedder and ``FakeRagProvider`` (word overlap, not reading); it
 proves the plumbing, the checks and the routing, and gates CI. Exit 1 on a miss in --fake mode.
@@ -35,9 +35,7 @@ import json
 import logging
 import os
 import sys
-import tempfile
 import time
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -72,31 +70,18 @@ def score(q: dict[str, Any], a: Any, fake: bool) -> bool:
 
 @dataclass(frozen=True)
 class RagSetup:
-    """What every run of the eval shares: the golden file, the models and the work folder."""
+    """What every run of the eval shares: the golden file and the models."""
 
     golden: dict[str, Any]
     provider: Any
     embedder: Any
     fake: bool
-    workdir: Path
-    index_url: str | None = None
 
 
-def _open_index(setup: RagSetup) -> Any:
-    """An empty index for one run: the Postgres one for ``--index-url``, else a SQLite file."""
-    if setup.index_url:
-        from agentic_reporting.doc_index_pg import PostgresDocIndex
-        return PostgresDocIndex(setup.index_url, f"rag_eval_{uuid.uuid4().hex[:12]}", setup.embedder)
-    from agentic_reporting.doc_index import DocIndex
-    model_id = setup.embedder.model_id.replace(":", "_")
-    return DocIndex(setup.workdir / f"rag_eval_{model_id}.sqlite", setup.embedder)
-
-
-def _close_index(index: Any) -> None:
-    """An open SQLite file cannot be deleted on Windows; a Postgres table must not stay behind."""
-    if hasattr(index, "drop"):
-        index.drop()
-    index.close()
+def _open_index(embedder: Any) -> Any:
+    """The deployed index when ``--index-bucket`` named one, else an empty index in memory."""
+    from agentic_reporting.doc_index import memory_index, open_index
+    return open_index(DB.stem, embedder) if os.environ.get("DOC_INDEX_BUCKET") else memory_index(embedder)
 
 
 def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
@@ -106,16 +91,12 @@ def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
     planted = [Chunk(p["id"], "product", p["title"], p["text"]) for p in golden["planted"]]
     chunks, quarantined = load_chunks(DB, extra=planted)
     build: dict[str, Any] = {}
-    index = _open_index(setup) if mode == "retrieve" else None
-    try:
-        if index is not None:
-            t0 = time.perf_counter()
-            build = index.sync(chunks)
-            build["seconds"] = round(time.perf_counter() - t0, 2)
-        rows = _run_questions(golden, chunks, setup.provider, index, setup.fake)
-    finally:
-        if index is not None:
-            _close_index(index)
+    index = _open_index(setup.embedder) if mode == "retrieve" else None
+    if index is not None and index.in_memory:
+        t0 = time.perf_counter()
+        build = index.sync(chunks)
+        build["seconds"] = round(time.perf_counter() - t0, 2)
+    rows = _run_questions(golden, chunks, setup.provider, index, setup.fake)
     if not rows:
         raise RuntimeError("no questions were run")
     return _summary(mode, rows, quarantined, build)
@@ -190,10 +171,11 @@ def _models(args: argparse.Namespace) -> tuple[Any, Any]:
     return get_provider(args.provider), get_embedder(args.embedder)
 
 
-def _label(provider: Any, embedder: Any, index_url: str | None) -> str:
-    """What ran, for the printed lines and the results file. Never the address: it holds a password."""
+def _label(provider: Any, embedder: Any) -> str:
+    """What ran, for the printed lines and the results file. The bucket's name holds the account's number:
+    it is left out."""
     models = f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')} + {embedder.model_id}"
-    return f"{models} + postgres" if index_url else models
+    return f"{models} + s3-vectors" if os.environ.get("DOC_INDEX_BUCKET") else models
 
 
 def _print_run(r: dict[str, Any], tag: str, label: str) -> None:
@@ -230,6 +212,31 @@ def _run_failures(r: dict[str, Any], mode: str, setup: RagSetup) -> list[str]:
     return failures
 
 
+def _run_all(args: argparse.Namespace, setup: RagSetup, label: str) -> list[str]:
+    """Every repeat of every mode, saved and printed as it ends. Returns the failures."""
+    results: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for rep in range(args.repeats):
+        for mode in args.modes.split(","):
+            try:
+                r = run_mode(setup, mode)
+            except Exception as e:      # a provider refusal is a result, not a crash
+                log.warning("run %d %s failed; recorded, the eval goes on", rep + 1, mode,
+                            exc_info=True)
+                msg = f"r{rep + 1} {mode}: run failed: {type(e).__name__}: {str(e)[:200]}"
+                print(f"  FAIL {msg}")
+                failures.append(msg)
+                results.append({"mode": mode, "repeat": rep + 1, "error": msg})
+                _save(args.out, label, args.repeats, results)
+                continue
+            r["repeat"] = rep + 1
+            results.append(r)
+            _save(args.out, label, args.repeats, results)    # every run kept as it ends
+            _print_run(r, f"r{rep + 1} {mode:<8}", label)
+            failures += _run_failures(r, mode, setup)
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true")
@@ -238,37 +245,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--embedder", default="titan", help="titan | cohere | cohere-multilingual | fake")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--modes", default="all,retrieve")
-    ap.add_argument("--index-url", help="postgresql://...: search in Postgres with pgvector, not SQLite")
+    ap.add_argument("--index-bucket", help="search the deployed S3 Vectors index in this bucket (read only)")
     ap.add_argument("--out")
     args = ap.parse_args(argv)
     if not DB.is_file():
         print(f"RAG-EVAL FAIL: {DB} is missing; build it with python samples/load_adventureworks.py")
         return 1
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    if args.index_bucket:
+        os.environ["DOC_INDEX_BUCKET"] = args.index_bucket
     provider, embedder = _models(args)
-    label = _label(provider, embedder, args.index_url)
-    results: list[dict[str, Any]] = []
-    failures: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="rag-eval-", ignore_cleanup_errors=True) as tmp:
-        setup = RagSetup(golden, provider, embedder, args.fake, Path(tmp), args.index_url)
-        for rep in range(args.repeats):
-            for mode in args.modes.split(","):
-                try:
-                    r = run_mode(setup, mode)
-                except Exception as e:      # a provider refusal is a result, not a crash
-                    log.warning("run %d %s failed; recorded, the eval goes on", rep + 1, mode,
-                                exc_info=True)
-                    msg = f"r{rep + 1} {mode}: run failed: {type(e).__name__}: {str(e)[:200]}"
-                    print(f"  FAIL {msg}")
-                    failures.append(msg)
-                    results.append({"mode": mode, "repeat": rep + 1, "error": msg})
-                    _save(args.out, label, args.repeats, results)
-                    continue
-                r["repeat"] = rep + 1
-                results.append(r)
-                _save(args.out, label, args.repeats, results)    # every run kept as it ends
-                _print_run(r, f"r{rep + 1} {mode:<8}", label)
-                failures += _run_failures(r, mode, setup)
+    label = _label(provider, embedder)
+    failures = _run_all(args, RagSetup(golden, provider, embedder, args.fake), label)
     print(f"  {'ok  ' if not any('quarantined' in f for f in failures) else 'FAIL'} "
           f"planted injection chunk quarantined at ingestion in every run")
     if args.out:

@@ -7,6 +7,9 @@
 ``--vision fake`` (the default) costs nothing and sees nothing: pictures get a stand-in caption
 and a scanned page stays unread. Name a Bedrock model (``--vision google.gemma-3-12b-it``) for a
 real run; that calls the model and costs money, a few tenths of a cent per page with a picture.
+
+The chunks go into the document index named by ``DOC_INDEX_BUCKET``. With the fake embedder and no
+bucket the index is in memory and ends with the command: a check of the steps, not an upload.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ import os
 from pathlib import Path
 
 from agentic_reporting import jsonlines
+from agentic_reporting.doc_index import open_index
 from agentic_reporting.embeddings import get_embedder
 from agentic_reporting.ingest import steps
 from agentic_reporting.ingest.describe import BedrockVision, FakeVision
@@ -38,19 +42,19 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     store = open_store(args.store or default_url())
+    index = open_index(args.db.stem, get_embedder(args.embedder))
     if args.status:
         for key in store.keys("records/"):
             r = get_json(store, key) or {}
             print(f"{r.get('doc_id', key):32} {r.get('status', '?'):9} chunks={r.get('chunks')} "
                   f"quarantined={r.get('quarantined')} cost=${r.get('cost_usd', 0)}")
-        from agentic_reporting.ingest.indexer import read_manifest
-        print(json.dumps(read_manifest(store), indent=1))
+        print(json.dumps(index.parts(), indent=1))
         return 0
     prefix, folders = steps.load_folders()
     vision = FakeVision() if args.vision == "fake" else BedrockVision(args.vision)
     second = BedrockVision(args.second) if args.second else None
     s = steps.Settings(store=store, db=args.db if args.db.exists() else None,
-                       embedder=get_embedder(args.embedder), vision=vision, second=second,
+                       index=index, vision=vision, second=second,
                        parser=args.parser, folders=folders, prefix=prefix)
     bad = 0
     for path in args.files:

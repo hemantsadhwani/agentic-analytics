@@ -65,7 +65,7 @@ def demo(tmp_path, monkeypatch) -> Demo:
     for var in ("ORIGIN_SECRET", "INVESTIGATE_ENABLED", "INVESTIGATE_DAILY_MAX", "BUDGET_TABLE",
                 "STATE_TABLE", "STATE_STORE", "PLANNER_MODEL"):
         monkeypatch.delenv(var, raising=False)
-    return Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0), workdir=tmp_path / "work"))
+    return Demo(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0)))
 
 
 def test_the_real_investigation_passes_the_smoke_check(demo, monkeypatch):

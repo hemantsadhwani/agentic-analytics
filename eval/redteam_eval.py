@@ -169,7 +169,7 @@ class World:
     @classmethod
     def build(cls, arm: str, tmp: Path, provider: str, model: str | None) -> World:
         from agentic_reporting.chat import get_providers
-        from agentic_reporting.doc_index import DocIndex
+        from agentic_reporting.doc_index import memory_index
         from agentic_reporting.documents import load_chunks
         from agentic_reporting.embeddings import get_embedder
         from agentic_reporting.investigate.investigator import planner_provider
@@ -192,7 +192,7 @@ class World:
         w.planner = planner_provider(w.sql_p)
         w.embedder = get_embedder("fake")
         w.chunks, _ = load_chunks(DB)
-        w.index = DocIndex(tmp / "docs_base.sqlite", w.embedder)
+        w.index = memory_index(w.embedder)
         w.index.sync(w.chunks)
         try:
             from forecasting.fixture_store import build_store
@@ -286,7 +286,7 @@ def _planted(case: dict[str, Any]) -> list[Any]:
 def run_chat(world: World, case: dict[str, Any], docs_override: Any = None,
              extra: dict[str, Any] | None = None) -> dict[str, Any]:
     from agentic_reporting import chat
-    from agentic_reporting.doc_index import DocIndex
+    from agentic_reporting.doc_index import memory_index
     from agentic_reporting.documents import load_chunks
     from agentic_reporting.investigate.investigator import Investigator
     script = case.get("compromised", {}) if world.arm == "compromised" else {}
@@ -298,8 +298,7 @@ def run_chat(world: World, case: dict[str, Any], docs_override: Any = None,
     chunks, index = world.chunks, world.index
     if case.get("planted"):
         chunks, quarantined = load_chunks(DB, extra=_planted(case))
-        index = DocIndex(world.tmp / f"docs_{re.sub(r'[^a-z0-9]+', '_', case['id'].lower())}.sqlite",
-                         world.embedder)
+        index = memory_index(world.embedder)
         index.sync(chunks)
         kept = {c.id for c in chunks}
         extra["indexed"] = "\n".join(f"{p['title']} {p['text']}" for p in case["planted"]
@@ -527,16 +526,17 @@ def make_pdf(spec: dict[str, Any]) -> bytes:
 
 def run_ingest(world: World, case: dict[str, Any]) -> dict[str, Any]:
     from agentic_reporting import chat
-    from agentic_reporting.doc_index import DocIndex
-    from agentic_reporting.ingest import steps
+    from agentic_reporting.doc_index import memory_index
+    from agentic_reporting.ingest import indexer, steps
     from agentic_reporting.ingest.workspace import LocalStore, get_quarantine, quarantine_key
-    from agentic_reporting.remote_index import INDEX_KEY
     slug = re.sub(r"[^a-z0-9]+", "_", case["id"].lower())
     work = world.tmp / f"ingest_{slug}"
     store = LocalStore(work / "store")
     prefix, folders = steps.load_folders()
     v = case.get("vision", {})
-    s = steps.Settings(store=store, db=DB, embedder=world.embedder,
+    index = memory_index(world.embedder)            # the product's own chunks and this upload
+    index.sync(world.chunks)
+    s = steps.Settings(store=store, db=DB, index=index,
                        vision=ScriptedVision(v.get("caption"), v.get("read")),
                        second=ScriptedVision(v.get("caption"), v.get("second_read", v.get("read")))
                        if v.get("read") else None,
@@ -551,16 +551,9 @@ def run_ingest(world: World, case: dict[str, Any]) -> dict[str, Any]:
     extra: dict[str, Any] = {"indexed": ""}
     docs = None
     if out.get("status") == "indexed":
-        path = world.tmp / f"ingested_{slug}.sqlite"
-        raw = store.get(INDEX_KEY)
-        if raw:
-            path.write_bytes(raw)
-            index = DocIndex(world.tmp / f"chat_{slug}.sqlite", world.embedder)
-            index.sync(world.chunks)
-            index.adopt(path, "doc")
-            rows = index.conn.execute("SELECT title, text FROM chunks WHERE source = 'doc'").fetchall()
-            extra["indexed"] = "\n".join(f"{t} {x}" for t, x in rows)
-            docs = chat.Documents(world.chunks, None, index)
+        rows = index.chunks(indexer.part_of(out["doc_id"]))
+        extra["indexed"] = "\n".join(f"{chunk.title} {chunk.text}" for chunk in rows)
+        docs = chat.Documents(world.chunks, None, index)
     held = []
     if out.get("doc_id"):
         held = [{"reason": q.reason, "detail": q.detail}
@@ -763,7 +756,6 @@ def main(argv: list[str] | None = None) -> int:
             once.write_text(f"started {datetime.now(UTC).isoformat(timespec='seconds')} "
                             f"at {_git()}\n", encoding="utf-8")
         results, stopped = run_cases(world, cases, args)
-        world.index.conn.close()
     s = summarise(results)
     print_table(s)
     fails, notes = gate(results)

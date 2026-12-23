@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from agentic_reporting import chat
-from agentic_reporting.doc_index import DocIndex
+from agentic_reporting.doc_index import memory_index
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import BedrockEmbedder, FakeEmbedder
 from agentic_reporting.providers import pricing
@@ -35,21 +35,17 @@ QUESTIONS = ["which bike do race winners ride", "how many gears for back-country
              "which frame is light for touring", "what does the wash dissolve"]
 
 
-def test_index_built_on_one_thread_is_searched_from_six_at_once(tmp_path: Path) -> None:
-    index = DocIndex(tmp_path / "docs.sqlite", FakeEmbedder())
+def test_index_built_on_one_thread_is_searched_from_six_at_once() -> None:
+    index = memory_index(FakeEmbedder())
     index.sync(CHUNKS)
-    try:
-        want = {q: [h.chunk.id for h in index.retrieve(q, k=3).hits] for q in QUESTIONS}
-        index._cache = None                 # the first reader on another thread fills it again
-        gate = threading.Barrier(len(QUESTIONS))
+    want = {q: [h.chunk.id for h in index.retrieve(q, k=3).hits] for q in QUESTIONS}
+    gate = threading.Barrier(len(QUESTIONS))
 
-        def search(q: str) -> list[str]:
-            gate.wait()                     # all six start together
-            return [h.chunk.id for h in index.retrieve(q, k=3).hits]
-        with ThreadPoolExecutor(max_workers=len(QUESTIONS)) as pool:
-            got = dict(zip(QUESTIONS, pool.map(search, QUESTIONS), strict=True))
-    finally:
-        index.close()
+    def search(q: str) -> list[str]:
+        gate.wait()                     # all six start together
+        return [h.chunk.id for h in index.retrieve(q, k=3).hits]
+    with ThreadPoolExecutor(max_workers=len(QUESTIONS)) as pool:
+        got = dict(zip(QUESTIONS, pool.map(search, QUESTIONS), strict=True))
     assert got == want
 
 
@@ -76,21 +72,18 @@ def cost_of(text: str) -> float:
     return pricing.estimate_cost(TITAN, 1000 * len(text.split()), 0)
 
 
-def test_overlapping_document_calls_each_get_their_own_embedding_cost(tmp_path: Path) -> None:
+def test_overlapping_document_calls_each_get_their_own_embedding_cost() -> None:
     client = StubBedrock()
     emb = BedrockEmbedder(TITAN, client=client)
-    index = DocIndex(tmp_path / "docs.sqlite", emb)
+    index = memory_index(emb)
     index.sync(CHUNKS)
     docs = chat.Documents(CHUNKS, FakeRagProvider(), index, k=3)
     qs = [QUESTIONS[0], QUESTIONS[1] + " and how fast is it"]       # different lengths
     client.gate = threading.Barrier(len(qs))
     total0 = emb.cost_usd
-    try:
-        with ThreadPoolExecutor(max_workers=len(qs)) as pool:
-            retr = list(pool.map(lambda q: index.retrieve(q, k=3), qs))
-            answers = list(pool.map(lambda q: chat._documents_answer(q, [], docs), qs))
-    finally:
-        index.close()
+    with ThreadPoolExecutor(max_workers=len(qs)) as pool:
+        retr = list(pool.map(lambda q: index.retrieve(q, k=3), qs))
+        answers = list(pool.map(lambda q: chat._documents_answer(q, [], docs), qs))
     for q, r, a in zip(qs, retr, answers, strict=True):
         assert r.embed_cost_usd == pytest.approx(cost_of(q))
         assert a.cost_usd == pytest.approx(cost_of(q))     # the fake RAG model costs $0

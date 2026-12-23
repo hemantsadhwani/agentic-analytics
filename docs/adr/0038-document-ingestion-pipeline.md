@@ -29,8 +29,8 @@ flowchart LR
     S --> P[Parse: our own code]
     P --> D[Describe: vision models, two vendors]
     D --> C[Chunk and stamp, then check]
-    C --> I[Index file in S3, conditional write]
-    I -->|ETag check every 5 min| Q[The chat copies the rows into its index]
+    C --> I[(The document's own part of the shared index)]
+    I --> Q[The chat searches it from the next question]
 ```
 
 - **Six layers, one step each:** land, parse, describe, chunk and stamp, check, index. Every step
@@ -49,8 +49,8 @@ flowchart LR
   Every chunk carries that stamp, and the index filters by it before ranking. The reader's groups come
   from the verified sign-in token. (Connected on 23 Dec 2026: until then the chat passed no groups, so a
   restricted document was found by nobody.)
-- **Serverless:** nothing runs until a file lands. One index file in S3, replaced with an S3
-  conditional write; no database table, no cluster.
+- **Serverless:** nothing runs until a file lands. The index is in Amazon S3 Vectors
+  ([ADR-0041](0041-document-index-on-s3-vectors.md)): no server. Until 23 Dec 2026 it was one file in S3 that each chat copied.
 
 ## Why not another way
 | Other way | Why we did not pick it |
@@ -59,7 +59,6 @@ flowchart LR
 | Bedrock Data Automation | Measured: 4 of 195 price rows with changed words, 4 of 31 names as headings, and captions that borrowed wrong product names from the page. Kept as a tested adapter. |
 | One vision model, read twice | Measured: two Gemma models agreed on the same misread date. One family repeats its own mistakes. |
 | Embed page images only | The number checker needs cited text. Page images are a second arm to measure, not the base. |
-| A vector database service | Hundreds of chunks. One SQLite file the chat already reads costs nothing idle. |
 | Express workflows | A managed parser can take minutes; Standard workflows wait for free and keep 90 days of history. |
 
 ## What it cannot do yet
@@ -86,7 +85,6 @@ python -m eval.parser_bench                                                   # 
 |---|---|
 | text layer | The letters stored inside a born-digital PDF. Exact; a scan has none. |
 | quarantine | Kept aside with its reason, never indexed, never shown to a model. |
-| conditional write | S3 writes the object only if it is still the version we read (ETag), so two runs cannot overwrite each other. |
 | vendor | The company behind a model (Amazon, Google, Qwen). Two reads must come from two. |
 | pre-registered | The questions and the pass rule were committed before any measured run. |
 
@@ -97,8 +95,8 @@ python -m eval.parser_bench                                                   # 
 `agentic_reporting/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
 `bda.py`, one `ParseResult` shape), `describe.py` (captions, scan reads, the confirm rule),
 `chunker.py`, `checks.py`, `indexer.py`, `workspace.py` (the store and its keys), `steps.py`,
-`handler.py` (the Lambda), `__main__.py` (the CLI). The chat side: `agentic_reporting/remote_index.py`
-and `DocIndex.adopt`. Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
+`handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/doc_index.py`.
+Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
 `eval/vision_bench.py`, `eval/ingest_eval.py`; the sealed questions:
 `eval/datasets/golden/ingest_questions_adventureworks.json`.
 
@@ -124,11 +122,10 @@ and `DocIndex.adopt`. Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/par
 
 ### What a failure leaves behind
 - `check` writes its result into the version's work folder. Only `index` publishes it to
-  `chunks/`, `quarantine/` and `graph/`, and it puts the previous files back if the build fails.
-  So a version whose index step failed is never published by a later build of another document.
+  `chunks/`, `quarantine/` and `graph/`, and it puts the previous files back if the index
+  cannot be written, then brings the index back in step with them.
 - `index` stops if the record names another upload (or the file was deleted meanwhile).
-- The index file carries its own manifest (a row in its `meta` table), so the description and the
-  index travel in one conditional write and cannot disagree after a race.
+- Two runs of one document at once: the newest chunk file wins, whichever run ends last (ADR-0041).
 - The state a run carries never holds a per-document map (Step Functions caps state at 256 KB).
 - Every second look at a picture is a planned item, run in the fan-out and counted against the
   picture cap; a call whose reply was unusable is not paid for twice in the same run.

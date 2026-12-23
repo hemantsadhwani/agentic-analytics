@@ -1,5 +1,5 @@
 """ingest.workspace: the store the pipeline keeps its work in. A folder and S3 (moto) behave the
-same; the conditional write loses a race cleanly; key helpers refuse bad ids. Offline."""
+same; key helpers refuse bad ids. Offline."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 
 from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest import workspace as ws
-from agentic_reporting.ingest.model import Quarantined, sha256
+from agentic_reporting.ingest.model import Quarantined
 
 
 @pytest.fixture
@@ -41,72 +41,7 @@ def store(request, tmp_path):
     return _s3_store()
 
 
-# --- get_with_tag, put_if, delete -------------------------------------------------------------
-
-
-def test_get_with_tag_absent_is_none(store):
-    assert store.get_with_tag("index/docs_index.sqlite") is None
-
-
-def test_get_with_tag_returns_bytes_and_a_tag_that_changes_with_the_bytes(store):
-    store.put("index/a.bin", b"one", "application/octet-stream")
-    data, tag = store.get_with_tag("index/a.bin")
-    assert data == b"one" and tag
-    store.put("index/a.bin", b"two", "application/octet-stream")
-    data2, tag2 = store.get_with_tag("index/a.bin")
-    assert data2 == b"two" and tag2 != tag
-
-
-def test_local_tag_is_the_sha256_of_the_bytes(tmp_path):
-    s = ws.LocalStore(tmp_path / "s")
-    s.put("x/y.json", b"{}", ws.JSON)
-    assert s.get_with_tag("x/y.json") == (b"{}", sha256(b"{}"))
-
-
-def test_put_if_create_only_when_absent(store):
-    assert store.put_if("index/a.bin", b"first", "x", tag=None) is True
-    assert store.get("index/a.bin") == b"first"
-    assert store.put_if("index/a.bin", b"second", "x", tag=None) is False
-    assert store.get("index/a.bin") == b"first"
-
-
-def test_put_if_replace_only_if_unchanged(store):
-    store.put("index/a.bin", b"v1", "x")
-    _, tag = store.get_with_tag("index/a.bin")
-    assert store.put_if("index/a.bin", b"v2", "x", tag=tag) is True
-    assert store.get("index/a.bin") == b"v2"
-    # The old tag is stale now: the write is refused and v2 stays.
-    assert store.put_if("index/a.bin", b"v3", "x", tag=tag) is False
-    assert store.get("index/a.bin") == b"v2"
-
-
-def test_lost_race_returns_false_and_keeps_the_winners_bytes(store):
-    store.put("index/a.bin", b"base", "x")
-    _, tag_a = store.get_with_tag("index/a.bin")
-    _, tag_b = store.get_with_tag("index/a.bin")
-    assert tag_a == tag_b
-    assert store.put_if("index/a.bin", b"writer B", "x", tag=tag_b) is True      # B wins
-    assert store.put_if("index/a.bin", b"writer A", "x", tag=tag_a) is False     # A lost
-    assert store.get("index/a.bin") == b"writer B"
-
-
-def test_both_creators_race_only_one_wins(store):
-    assert [store.put_if("index/a.bin", w, "x", tag=None) for w in (b"A", b"B")] == [True, False]
-    assert store.get("index/a.bin") == b"A"
-
-
-def test_put_if_with_a_tag_on_an_absent_object_is_false_on_a_folder(tmp_path):
-    s = ws.LocalStore(tmp_path / "s")
-    assert s.put_if("index/a.bin", b"x", "x", tag="deadbeef") is False
-    assert s.get("index/a.bin") is None
-
-
-def test_put_if_with_a_tag_on_an_absent_object_is_false_on_s3(s3_env):
-    s = _s3_store()
-    s.put("index/a.bin", b"x", "x")
-    _, tag = s.get_with_tag("index/a.bin")
-    s.delete("index/a.bin")
-    assert s.put_if("index/a.bin", b"y", "x", tag=tag) is False
+# --- delete, prefix, bad keys -----------------------------------------------------------------
 
 
 def test_delete_removes_and_is_idempotent(store):
@@ -125,70 +60,12 @@ def test_s3_store_keeps_to_its_prefix(s3_env):
     assert head["ContentType"] == ws.JSON
 
 
-def test_s3_conditional_write_refuses_a_bad_key_like_the_folder_does(s3_env):
-    s = _s3_store()
-    with pytest.raises(ValueError):
-        s.put_if("../escape", b"x", "x", tag=None)
-
-
-def test_local_conditional_write_refuses_a_bad_key(tmp_path):
-    s = ws.LocalStore(tmp_path / "s")
+def test_a_bad_key_is_refused(store):
     for bad in ("../escape", "a//b", "/abs"):
         with pytest.raises(ValueError):
-            s.put_if(bad, b"x", "x", tag=None)
+            store.put(bad, b"x", "x")
         with pytest.raises(ValueError):
-            s.get_with_tag(bad)
-        with pytest.raises(ValueError):
-            s.delete(bad)
-
-
-# --- S3Store.put_if against a scripted client ---------------------------------------------------
-
-
-class _Exceptions:
-    class NoSuchKey(Exception):
-        pass
-
-
-class ScriptedS3:
-    """Only what S3Store.put_if needs: put_object, raising the error it was given."""
-
-    exceptions = _Exceptions
-
-    def __init__(self, code: str | None = None) -> None:
-        self.code = code
-        self.calls: list[dict] = []
-
-    def put_object(self, **kw):
-        from botocore.exceptions import ClientError
-        self.calls.append(kw)
-        if self.code:
-            raise ClientError({"Error": {"Code": self.code, "Message": "no"}}, "PutObject")
-        return {"ETag": '"abc"'}
-
-
-@pytest.mark.parametrize("code", ["PreconditionFailed", "ConditionalRequestConflict", "412", "409"])
-def test_s3_put_if_lost_race_codes_return_false(code):
-    pytest.importorskip("botocore")
-    client = ScriptedS3(code)
-    s = ws.S3Store("bkt", "docs", client=client)
-    assert s.put_if("index/docs_index.sqlite", b"x", "x", tag='"etag-1"') is False
-    assert client.calls[0]["IfMatch"] == '"etag-1"' and "IfNoneMatch" not in client.calls[0]
-    assert client.calls[0]["Key"] == "docs/index/docs_index.sqlite"
-
-
-def test_s3_put_if_create_sends_if_none_match():
-    pytest.importorskip("botocore")
-    client = ScriptedS3()
-    assert ws.S3Store("bkt", "", client=client).put_if("a/b", b"x", "t", tag=None) is True
-    assert client.calls[0]["IfNoneMatch"] == "*" and "IfMatch" not in client.calls[0]
-
-
-def test_s3_put_if_other_errors_propagate():
-    pytest.importorskip("botocore")
-    from botocore.exceptions import ClientError
-    with pytest.raises(ClientError):
-        ws.S3Store("bkt", "docs", client=ScriptedS3("AccessDenied")).put_if("a/b", b"x", "t", tag=None)
+            store.delete(bad)
 
 
 # --- key helpers ------------------------------------------------------------------------------
