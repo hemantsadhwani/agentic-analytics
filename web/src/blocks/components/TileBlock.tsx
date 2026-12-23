@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { Tile } from "@/blocks/model";
-import { direction, formatCompact, formatNumber, formatPct, formatSigned } from "@/blocks/format";
-import { cn } from "@/lib/utils";
+import { direction, formatCompact, formatNumber, formatPct, formatSigned } from "@agentic/console-kit/format";
+import { cn } from "@agentic/console-kit/cn";
 
 /** The unit the governed measure's label names: "Total sales (USD)" → $, "Gross margin
  *  (% of sales)" → %. Only a label is read; no number is changed. */

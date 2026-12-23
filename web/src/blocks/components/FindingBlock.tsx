@@ -4,7 +4,7 @@ import type { Finding } from "@/blocks/model";
 import { AGENT } from "@/blocks/labels";
 import { FindingExtra } from "@/blocks/findingExtra";
 import { SourcesBlock } from "./SourcesBlock";
-import { TwinToggle } from "./TwinToggle";
+import { TwinToggle } from "@agentic/console-kit/twin-toggle";
 
 /** The check mark, or the quiet note: what the code checker said about this finding's numbers
  *  (blocks.py ``Finding.checked``, against the finding's own rows). */

@@ -3,7 +3,7 @@
 // finished answer's tags are read from its own trace, never guessed from the step's name.
 import type { Step } from "@/agui/run";
 import type { Trace } from "./model";
-import { formatNumber } from "./format";
+import { formatNumber } from "@agentic/console-kit/format";
 import { STEP_DOER, modelLabel } from "./labels";
 
 /** For each step, the names of the models called inside it; null when the trace does not line up

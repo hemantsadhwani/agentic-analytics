@@ -3,7 +3,7 @@ import { byCategory, eventsFor, refusedForecast } from "@/fixtures/answers";
 import { json, mockFetch, replay, sseText } from "./mock";
 import { investigationAnswer, investigationEvents, partialAnswer, partialEvents, Q_DEC } from "@/fixtures/investigation";
 import { MESSAGES, makeRunInput, resetAguiAvailability, runAgui, withProgress, type RunRequest, type RunSnapshot } from "./run";
-import { readSse } from "./sse";
+import { readSse } from "@agentic/console-kit/sse";
 import { compatState } from "./compat";
 
 const realAnswer = {

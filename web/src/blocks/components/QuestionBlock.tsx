@@ -1,5 +1,5 @@
 import type { Choice, Question } from "@/blocks/model";
-import { Button } from "@/components/ui/button";
+import { Button } from "@agentic/console-kit/button";
 
 /** A clarifying question, or other ways to ask after a refusal. A choice either asks a new
  *  question or answers this one with a governed metric; the screen decides how to send it. */

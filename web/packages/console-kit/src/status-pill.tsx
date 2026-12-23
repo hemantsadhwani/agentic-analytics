@@ -1,5 +1,6 @@
-import { cn } from "@/lib/utils";
-import type { Tone } from "@/blocks/labels";
+import { cn } from "./cn";
+
+export type Tone = "good" | "bad" | "warn" | "info" | "busy" | "neutral";
 
 const TONES: Record<Tone, string> = {
   good: "bg-wash-good text-good border-good/30",

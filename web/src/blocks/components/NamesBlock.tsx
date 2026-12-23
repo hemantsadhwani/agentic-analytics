@@ -1,5 +1,5 @@
 import type { Names, Table } from "@/blocks/model";
-import { TwinToggle } from "./TwinToggle";
+import { TwinToggle } from "@agentic/console-kit/twin-toggle";
 
 /** A graph answer's names as chips, grouped under their parent when the service grouped them
  *  (provinces under their country). Real lists, so a screen reader reads them as lists; the

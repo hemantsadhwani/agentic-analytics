@@ -1,9 +1,9 @@
 import { Ban, Check, CircleDashed, CircleX, Loader2, Route, Workflow } from "lucide-react";
 import type { Plan, PlanTask } from "@/blocks/model";
-import { formatNumber, formatUsd } from "@/blocks/format";
+import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { AGENT, PLAN_STATUS, TASK_STATUS, TONE } from "@/blocks/labels";
-import { StatusPill } from "@/components/StatusPill";
-import { cn } from "@/lib/utils";
+import { StatusPill } from "@agentic/console-kit/status-pill";
+import { cn } from "@agentic/console-kit/cn";
 
 /** "1,195 ms": the wire's own milliseconds, as sent (the page never computes a number). */
 export function formatMs(ms: number | null | undefined): string | null {

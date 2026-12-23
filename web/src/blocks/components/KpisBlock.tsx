@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Calculator } from "lucide-react";
 import type { Kpis } from "@/blocks/model";
-import { formatCompact, formatNumber, formatPct } from "@/blocks/format";
-import { cn } from "@/lib/utils";
+import { formatCompact, formatNumber, formatPct } from "@agentic/console-kit/format";
+import { cn } from "@agentic/console-kit/cn";
 
 /** The headline figures above a chart: total, top item, latest period and its change. Code
  *  computed them from the rows (blocks.py ``Kpis``); the card says so. Values show in the

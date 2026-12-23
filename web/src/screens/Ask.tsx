@@ -6,7 +6,7 @@ import type { Health } from "@/api/views";
 import { useAuth } from "@/auth/AuthProvider";
 import { AnswerView } from "@/blocks/AnswerView";
 import { SignInButtons } from "@/components/Layout";
-import { Button } from "@/components/ui/button";
+import { Button } from "@agentic/console-kit/button";
 import { Marketing } from "./Marketing";
 import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 

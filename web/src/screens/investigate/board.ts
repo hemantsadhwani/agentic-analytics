@@ -7,6 +7,7 @@
 //   * the "working" snapshots and the final answer: the plan block (tasks, rounds, statuses,
 //     plan_by, model_calls, cost_usd, ms) and the finding blocks (checked or not);
 //   * the final answer's status (answered, clarify, refused, not_understood, limited, ...).
+import type { BoardNode } from "@agentic/console-kit/run-node";
 import type { RunSnapshot, Step, SubAgent } from "@/agui/run";
 import type { InvestigateCaps } from "@/api/views";
 import type { Finding, Plan, PlanTask, Summary } from "@/blocks/model";
@@ -15,8 +16,6 @@ import { stepLabel } from "@/blocks/labels";
 export const AGENTS = ["sales", "forecast", "documents", "relationships"] as const;
 export type AgentName = (typeof AGENTS)[number];
 
-export type NodeState = "idle" | "active" | "done" | "failed" | "stopped" | "unused";
-export type BoardNode = { state: NodeState; text: string };
 
 export type CardState = "queued" | "running" | "done" | "failed" | "skipped";
 export type Card = {

@@ -1,5 +1,7 @@
 // Words the page shows for codes the service sends. Carried over from infra/site/app.js.
 
+import type { Tone } from "@agentic/console-kit/status-pill";
+
 export const STATUS: Record<string, string> = {
   answered: "Answered",
   clarify: "Asks back",
@@ -112,7 +114,6 @@ export const SOURCE: Record<string, string> = {
   "model reading, checked": "Fine-tuned SLM, checked by code",
 };
 
-export type Tone = "good" | "bad" | "warn" | "info" | "busy" | "neutral";
 
 /** Pill tone per status, chat and report statuses alike (web.js PILL). */
 export const TONE: Record<string, Tone> = {

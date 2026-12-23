@@ -1,8 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { Working } from "@/blocks/model";
-import { formatNumber, formatUsd } from "@/blocks/format";
+import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { ROUTE } from "@/blocks/labels";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@agentic/console-kit/collapsible";
 
 function queryLabel(route: string, i: number, n: number) {
   if (route === "graph") return "The read-only graph query:";

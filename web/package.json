@@ -6,6 +6,9 @@
   "engines": {
     "node": ">=22"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs",
@@ -23,6 +26,7 @@
   },
   "dependencies": {
     "@ag-ui/core": "^1.0.5",
+    "@agentic/console-kit": "*",
     "@assistant-ui/react": "^0.15.38",
     "@tanstack/react-query": "^5.108.7",
     "class-variance-authority": "^0.7.1",

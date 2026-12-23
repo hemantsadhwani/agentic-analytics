@@ -1,10 +1,10 @@
-// The run board's small parts: a pipeline node, a state chip, an agent's column header, a task
-// card. Every state is a word and an icon; colour only repeats it.
-import { Ban, BarChart3, Check, CircleDashed, CircleStop, CircleX, FileText, Loader2, Share2, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
-import { StatusPill } from "@/components/StatusPill";
-import type { Tone } from "@/blocks/labels";
-import { cn } from "@/lib/utils";
-import { seconds, type AgentName, type BoardNode, type Card, type CardState, type ColumnState, type NodeState } from "./board";
+// The run board's own parts: an agent's column header and a task card (the rail's nodes are in the
+// console kit). Every state is a word and an icon; colour only repeats it.
+import { Ban, BarChart3, Check, CircleDashed, CircleX, FileText, Loader2, Share2, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
+import { Tag } from "@agentic/console-kit/run-node";
+import { StatusPill, type Tone } from "@agentic/console-kit/status-pill";
+import { cn } from "@agentic/console-kit/cn";
+import { seconds, type AgentName, type Card, type CardState, type ColumnState } from "./board";
 
 /** The four specialists: identity colour (one per agent, everywhere on the page), role, and the
  *  technique each one uses (backed by agentic_reporting/investigate/agents.py and the modules it
@@ -58,72 +58,6 @@ export const AGENT_META: Record<
     bar: "bg-series-5",
   },
 };
-
-const NODE_CLS: Record<NodeState, string> = {
-  idle: "border-border bg-card",
-  active: "border-primary bg-wash-info ring-2 ring-primary/30",
-  done: "border-good/50 bg-card",
-  failed: "border-bad/50 bg-wash-bad",
-  stopped: "border-warning/50 bg-wash-warn",
-  unused: "border-dashed bg-muted",
-};
-const NODE_WORD: Record<NodeState, string> = {
-  idle: "Not started",
-  active: "Working",
-  done: "Done",
-  failed: "Failed",
-  stopped: "Stopped",
-  unused: "Not needed",
-};
-const NODE_TONE: Record<NodeState, Tone> = { idle: "neutral", active: "busy", done: "good", failed: "bad", stopped: "warn", unused: "neutral" };
-const NODE_ICON: Record<NodeState, LucideIcon> = { idle: CircleDashed, active: Loader2, done: Check, failed: CircleX, stopped: CircleStop, unused: Ban };
-
-/** A state word with its icon (never colour alone). Idle says so to screen readers only. */
-export function NodePill({ state, className }: { state: NodeState; className?: string }) {
-  if (state === "idle") return <span className="sr-only">(not started)</span>;
-  const Icon = NODE_ICON[state];
-  return (
-    <StatusPill tone={NODE_TONE[state]} className={cn("gap-1", className)}>
-      <Icon aria-hidden className={cn("size-3", state === "active" && "animate-spin motion-reduce:animate-none")} />
-      {NODE_WORD[state]}
-    </StatusPill>
-  );
-}
-
-function Tag({ children }: { children: string }) {
-  const code = children === "code" || children.startsWith("code ");
-  return (
-    <span className={cn("rounded-full border px-1.5 text-[11px] leading-5 font-medium whitespace-nowrap", code ? "bg-muted text-ink2" : "border-primary/30 bg-accent text-accent-foreground")}>
-      {children}
-    </span>
-  );
-}
-
-/** The line into a node: solid green once it is done, the accent while it works, else quiet. */
-const lineCls = (s: NodeState) => (s === "done" ? "bg-good" : s === "active" ? "bg-primary" : s === "stopped" ? "bg-warning" : "bg-border");
-
-/** One node of a rail. `first`: no line in from the left (or from above, on a phone). */
-export function RailNode({ icon: Icon, name, tag, node, first }: { icon: LucideIcon; name: string; tag: string; node: BoardNode; first?: boolean }) {
-  return (
-    <li className="relative" data-node={name} data-state={node.state}>
-      {!first ? (
-        <>
-          <span aria-hidden className={cn("absolute top-1/2 -left-6 hidden h-0.5 w-6 sm:block", lineCls(node.state))} />
-          <span aria-hidden className={cn("absolute -top-3 left-6 h-3 w-0.5 sm:hidden", lineCls(node.state))} />
-        </>
-      ) : null}
-      <div className={cn("flex h-full flex-col gap-1 rounded-xl border p-3 transition-colors motion-reduce:transition-none", NODE_CLS[node.state])}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Icon aria-hidden className="size-4 shrink-0 text-primary" />
-          <span className="text-sm font-semibold">{name}</span>
-          <Tag>{tag}</Tag>
-          <NodePill state={node.state} className="ml-auto" />
-        </div>
-        <p className="text-xs text-ink2">{node.text}</p>
-      </div>
-    </li>
-  );
-}
 
 const COL_WORD: Partial<Record<ColumnState, string>> = { queued: "In the plan", active: "Working", done: "Done", failed: "Failed", unused: "Not needed" };
 const COL_TONE: Record<ColumnState, Tone> = { idle: "neutral", queued: "neutral", active: "busy", done: "good", failed: "bad", unused: "neutral" };
