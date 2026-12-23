@@ -6,7 +6,8 @@ phrases tie, ``chat`` asks the reader for a second reading:
 
 1. **Read.** One call to the reader model: question in, one ``ReadRequest`` out (metric,
    group-by columns, filter PHRASES, the time PHRASE, grain, comparison, ranking). The model
-   writes no SQL and no dates (``read_request``).
+   writes no SQL and no dates (``read_request``). ``providers.plain_json`` reads a ranking
+   written in sort words and asks an invalid reply once more, inside the one time limit.
 2. **Check** (``check_request``), in code, with the product's own parsers:
    * names: the metric is governed in this database; every column exists and is not a key;
      every column is reachable from the metric's table along joins many side to one side
@@ -16,7 +17,7 @@ phrases tie, ``chat`` asks the reader for a second reading:
      is a dropped filter: a bigger question answered);
    * time: ``timeframe.resolve`` / ``resolve_two`` / ``time_grain`` on the question find
      exactly the phrase, the comparison and the grain the reading says (or none);
-   * ranking: N is written in the question.
+   * ranking: N is written in the question, and its words do not say the other direction.
 3. **Hand off.** A checked reading becomes a ``LinkResult`` through ``link`` itself (metric
    forced, the columns joined by its join rules); ``sql_compile`` writes the SQL in code; the
    same guarded, read-only path runs it; the answer is checked as any other.
@@ -41,7 +42,7 @@ from typing import Any, Protocol
 
 import networkx as nx
 
-from agentic_reporting.metric_words import metric_words_ok, refusal_words
+from agentic_reporting.metric_words import metric_words_ok, ranking_direction, refusal_words
 from agentic_reporting.read_request import ReadRequest
 from agentic_reporting.schema_graph import LinkResult, is_key, link, split_camel
 from agentic_reporting.timeframe import resolve, resolve_two, time_grain
@@ -59,9 +60,10 @@ NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 
 
 @dataclass
 class Reading:
-    """One call to the reader: the request (None if the output was not a valid request), what
-    went wrong, and what it cost. ``outcome`` is set by ``chat``: answered, invalid, error,
-    ask_back, refuse, failed_check, refused_sql."""
+    """One reading, from one reader call or two (an invalid reply is asked once more): the
+    request (None if no reply was a valid request), what went wrong, and what it cost.
+    ``outcome`` is set by ``chat``: answered, invalid, error, ask_back, refuse, failed_check,
+    refused_sql."""
     request: ReadRequest | None
     model: str
     error: str | None = None
@@ -70,6 +72,7 @@ class Reading:
     output_tokens: int = 0
     cost_usd: float = 0.0
     api_calls: int = 0
+    respelled: bool = False                      # code read the ranking's sort words ("desc")
     outcome: str = ""
     problems: list[str] = field(default_factory=list)
 
@@ -77,6 +80,13 @@ class Reading:
         d = asdict(self)
         d["request"] = self.request.model_dump(mode="json") if self.request else None
         return d
+
+
+def audit_fields(reading: dict[str, Any] | None) -> dict[str, Any]:
+    """What the log line of an answer says about its reading (``Reading.to_dict``)."""
+    found = reading or {}
+    return {"reader": found.get("outcome"), "reader_calls": found.get("api_calls", 0),
+            "reader_respelled": found.get("respelled", False)}
 
 
 class Reader(Protocol):
@@ -198,9 +208,13 @@ def _grain_problems(req: ReadRequest, rest: str) -> list[str]:
 
 
 def _rank_problems(req: ReadRequest, q: str) -> list[str]:
-    """A top or bottom N is written in the question (a lone "which" or "what" counts as 1)."""
+    """The question's words give the same direction, and N is written in it (a lone "which" or
+    "what" counts as 1)."""
     if not req.rank:
         return []
+    direction = ranking_direction(q)
+    if direction and direction != req.rank.order:
+        return [f"the question asks for the {direction}, not the {req.rank.order}"]
     n = req.rank.n
     words = set(_NUM_RE.findall(q))
     if str(n) in words or NUMBER_WORDS.get(n) in words:

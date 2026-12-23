@@ -48,4 +48,5 @@ Promote the release before this one. No data and no infrastructure changes.
   all 13 chips returned the expected status; "Top 5 states by online orders" shows two model calls in its trace; seven guardrail probes came back safely.
 - **Correction (23 Dec 2026).** The "Top 5 states" chip first asked "Which 5 states placed the most online orders in 2012?".
   Asked 40 times straight to the reader, 4 readings had an invalid ranking direction; the code check refused them, so the
-  page said "Not found". The chip now asks "Top 5 states by online orders in 2012": 40 of 40 valid. The reader itself is unchanged.
+  page said "Not found". The chip now asks "Top 5 states by online orders in 2012": 40 of 40 valid.
+  Later that day the new wording failed once in about 300 calls; `2026-12-23-reader-second-try.md` deals with that.

@@ -4,22 +4,28 @@ The tuned reader was trained to reply with the request as one compact JSON objec
 assistant turn of every training example, ``finetuning/reader``). So it is called exactly as it
 was trained: the reader's system prompt, the question as the user turn, no tool definitions,
 no schema appended. The reply is parsed into a ``ReadRequest``; anything that does not parse
-or validate is an invalid output (counted, never repaired: a repair call would double the
-latency of the one path that has to be fast, and the product already has an answer for it).
+or validate is an invalid output, and is asked once more with the same words.
+
+One slip is common enough to read in code: a ranking in sort words, ``"order":"desc","limit":5``
+for ``"order":"top","n":5`` (ADR-0032). It is read only when the question's own words give that
+direction, because the reader has also written "desc" for "least".
 """
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
 from pydantic import ValidationError
 
+from agentic_reporting.metric_words import ranking_direction
 from agentic_reporting.providers.base import LLMResponse, extract_json
 from agentic_reporting.read_request import READER_PROMPT, ReadRequest
 from agentic_reporting.reader import Reading
 
 READ_MAX_TOKENS = 200
+SORT_WORDS = {"desc": "top", "asc": "bottom"}
 
 
 class PlainJSONReader:
@@ -29,6 +35,13 @@ class PlainJSONReader:
         self.model = f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')}"
 
     def read(self, question: str) -> Reading:
+        """The reading, after one more call if the first reply was not a valid request."""
+        first = self._read_once(question)
+        if first.request is not None:
+            return first
+        return _add_usage(self._read_once(question), first)
+
+    def _read_once(self, question: str) -> Reading:
         t0 = time.perf_counter()
         resp = self.provider.complete(system=self.system, max_tokens=self.max_tokens,
                                       messages=[{"role": "user", "content": question}])
@@ -36,11 +49,40 @@ class PlainJSONReader:
                           (time.perf_counter() - t0) * 1000),
                       input_tokens=resp.input_tokens, output_tokens=resp.output_tokens,
                       cost_usd=resp.cost_usd, api_calls=resp.api_calls)
+        text = extract_json(resp.text)
+        standard = _standard_ranking(text, question)
         try:
-            out.request = ReadRequest.model_validate_json(extract_json(resp.text))
+            out.request = ReadRequest.model_validate_json(standard or text)
+            out.respelled = standard is not None
         except ValidationError as e:
             out.error = f"invalid output: {e.errors()[0]['msg'] if e.errors() else e}"
         return out
+
+
+def _standard_ranking(text: str, question: str) -> str | None:
+    """The reply with a ranking in sort words put in the request's own words, or None when there
+    is none or the question's words do not give the same direction."""
+    try:
+        reply = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    rank = reply.get("rank") if isinstance(reply, dict) else None
+    if not isinstance(rank, dict) or set(rank) != {"order", "limit"}:
+        return None
+    order = SORT_WORDS.get(str(rank["order"]))
+    if order is None or order != ranking_direction(question):
+        return None
+    return json.dumps({**reply, "rank": {"order": order, "n": rank["limit"]}})
+
+
+def _add_usage(reading: Reading, earlier: Reading) -> Reading:
+    """``reading`` with the time, tokens, cost and calls of the ``earlier`` one added."""
+    reading.latency_ms += earlier.latency_ms
+    reading.input_tokens += earlier.input_tokens
+    reading.output_tokens += earlier.output_tokens
+    reading.cost_usd += earlier.cost_usd
+    reading.api_calls += earlier.api_calls
+    return reading
 
 
 class FakeReaderProvider:

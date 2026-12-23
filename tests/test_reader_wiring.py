@@ -94,6 +94,113 @@ def test_a_failing_reader_gives_todays_answer(reader_kind: str) -> None:
         assert "timeout" in a.reader["error"]
 
 
+# --- the direction of a ranking ------------------------------------------------------------------
+
+@pytest.mark.parametrize("question, direction", [
+    ("Which 5 states placed the most online orders in 2012?", "top"),
+    ("Which 5 subcategories made the least online profit in 2013?", "bottom"),
+    ("Top 7 worst colors for dealer units in 2012", None),          # both kinds of word
+    ("Which 5 states had at least one online order in 2012?", None),
+    ("Online orders by state in 2012", None),
+])
+def test_the_questions_words_give_the_ranking_direction(question: str, direction: str | None) -> None:
+    from agentic_reporting.metric_words import ranking_direction
+    assert ranking_direction(question) == direction
+
+
+@needs_db
+def test_a_ranking_in_the_opposite_direction_fails_the_check() -> None:
+    opposite = BOTTOM_READ.model_copy(update={"rank": Rank(order="top", n=3)})
+    answer = _ask(BOTTOM, _reader({BOTTOM: opposite}))
+    assert answer.status != "answered" and answer.reader["outcome"] == "failed_check"
+    assert any("bottom" in problem for problem in answer.reader["problems"])
+
+
+MOST = "Which 5 states placed the most online orders in 2012?"
+LEAST = "Which 5 states placed the least online orders in 2012?"
+SORT_WORDS_REPLY = ('{"status":"answer","reason":null,"metric":"internet_orders",'
+                    '"group_by":["DimGeography.StateProvinceName"],"filters":[],"time":"2012",'
+                    '"grain":null,"compare":null,"rank":{"order":"desc","limit":5}}')
+
+
+def test_a_ranking_in_sort_words_is_read_when_the_question_agrees() -> None:
+    provider = ScriptedProvider(SORT_WORDS_REPLY)
+    reading = _scripted_reader(provider).read(MOST)
+    assert reading.request.rank == Rank(order="top", n=5)
+    assert (provider.calls, reading.respelled) == (1, True)
+
+
+@pytest.mark.parametrize("question", [LEAST, "Show 5 states by online orders in 2012"])
+def test_a_ranking_in_sort_words_is_not_read_unless_the_question_agrees(question: str) -> None:
+    reading = _scripted_reader(ScriptedProvider(SORT_WORDS_REPLY, SORT_WORDS_REPLY)).read(question)
+    assert reading.request is None and not reading.respelled
+
+
+# --- an invalid reply is asked once more --------------------------------------------------------
+
+NOT_A_REQUEST = '{"status":"answer","metric":"total_sales","rank":{"order":"desc","limit":5}}'
+
+
+class ScriptedProvider:
+    """A reader model that gives these replies in turn, each after ``seconds``."""
+
+    name, model = "fake", "scripted"
+
+    def __init__(self, *replies: str, seconds: float = 0.0) -> None:
+        self.replies, self.seconds, self.calls = list(replies), seconds, 0
+
+    def complete(self, **request: Any) -> Any:
+        from agentic_reporting.providers.base import LLMResponse
+        time.sleep(self.seconds)
+        text = self.replies[self.calls]
+        self.calls += 1
+        return LLMResponse(text=text, provider=self.name, model=self.model, input_tokens=300,
+                           output_tokens=50, cost_usd=0.00002, structured_mode="none", latency_ms=900)
+
+
+def _scripted_reader(provider: ScriptedProvider, timeout_s: float = 5.0) -> Any:
+    from agentic_reporting.providers.fallback import FallbackReader
+    from agentic_reporting.providers.plain_json import PlainJSONReader
+    return FallbackReader(PlainJSONReader(provider), timeout_s)
+
+
+def test_an_invalid_reply_is_asked_once_more_and_both_calls_are_counted() -> None:
+    provider = ScriptedProvider(NOT_A_REQUEST, TAKINGS_READ.to_json())
+    reading = _scripted_reader(provider).read(TAKINGS)
+    assert reading.request == TAKINGS_READ and reading.error is None
+    assert (provider.calls, reading.api_calls) == (2, 2)
+    assert (reading.input_tokens, reading.output_tokens, reading.latency_ms) == (600, 100, 1800)
+    assert reading.cost_usd == pytest.approx(0.00004)
+
+
+def test_a_second_invalid_reply_is_the_end() -> None:
+    provider = ScriptedProvider(NOT_A_REQUEST, NOT_A_REQUEST, TAKINGS_READ.to_json())
+    reading = _scripted_reader(provider).read(TAKINGS)
+    assert reading.request is None and reading.error.startswith("invalid output")
+    assert (provider.calls, reading.api_calls) == (2, 2)
+
+
+@needs_db
+@pytest.mark.parametrize("request_read, outcome", [
+    (ReadRequest(status="refuse", reason="out_of_scope"), "refuse"),
+    (ReadRequest(status="ask_back", reason="no_metric"), "ask_back"),
+    (TAKINGS_READ.model_copy(update={"filters": []}), "failed_check"),
+])
+def test_a_valid_reply_is_never_asked_again(request_read: ReadRequest, outcome: str) -> None:
+    provider = ScriptedProvider(request_read.to_json(), TAKINGS_READ.to_json())
+    answer = _ask(TAKINGS, _scripted_reader(provider))
+    assert (answer.reader["outcome"], provider.calls) == (outcome, 1)
+
+
+@needs_db
+def test_the_time_limit_covers_both_calls() -> None:
+    today = _ask(TAKINGS)
+    provider = ScriptedProvider(NOT_A_REQUEST, TAKINGS_READ.to_json(), seconds=0.3)
+    answer = _ask(TAKINGS, _scripted_reader(provider, timeout_s=0.45))
+    assert (answer.status, answer.text) == (today.status, today.text)
+    assert answer.reader["outcome"] == "error" and "timeout" in answer.reader["error"]
+
+
 @needs_db
 def test_a_reading_that_drops_a_value_fails_the_check() -> None:
     dropped = TAKINGS_READ.model_copy(update={"filters": []})

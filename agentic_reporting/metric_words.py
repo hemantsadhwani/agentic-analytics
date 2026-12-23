@@ -8,7 +8,8 @@ as an answer.
   rule to keep its training data honest, so the tuned reader learned what these checks accept.
 * ``refusal_words``: words that ask for an ungoverned calculation (averages, medians), personal
   data, stock, or a change to the data. Such a question is never answered from a reading.
-Both only ever REFUSE a reading; a refused reading falls back to today's answer.
+* ``ranking_direction``: "most" and "highest" ask for the top, "least" and "worst" for the bottom.
+They only ever REFUSE a reading; a refused reading falls back to today's answer.
 """
 
 from __future__ import annotations
@@ -40,6 +41,21 @@ REFUSAL = (r"\baverage\b|\bavg\b|\bmean\b|\bmedian\b|\bper (customer|order|head|
            r"\bdelete\b|\bupdate\b|^(please |can you |could you )?change\b|\binsert\b|"
            r"\bremove\b|\brename\b|\bset the\b|"
            r"\binventory\b|\bstock\b|\bwarehouse\b")
+
+
+TOP = r"\b(top|most|highest|best|largest|biggest|greatest|strongest|leading)\b"
+BOTTOM = r"\b(bottom|least|lowest|worst|smallest|fewest|weakest|poorest)\b"
+A_LIMIT = r"\bat (least|most)\b"             # "at least one order" ranks nothing
+
+
+def ranking_direction(question: str) -> str | None:
+    """"top" or "bottom" when the question's words say only that one, else None."""
+    words = re.sub(A_LIMIT, " ", question.lower())
+    asks_top = re.search(TOP, words) is not None
+    asks_bottom = re.search(BOTTOM, words) is not None
+    if asks_top == asks_bottom:
+        return None
+    return "top" if asks_top else "bottom"
 
 
 def refusal_words(question: str) -> list[str]:

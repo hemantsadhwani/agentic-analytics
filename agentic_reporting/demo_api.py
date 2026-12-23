@@ -298,7 +298,7 @@ class Demo:
         if not self.budget.admit():
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
-        from agentic_reporting import metrics, ops
+        from agentic_reporting import metrics, ops, reader
         from agentic_reporting.chat import AskOptions, ask
         t0 = time.perf_counter()
         with metrics.answering() as m:      # one metrics line per answer; a raise is an error
@@ -318,7 +318,7 @@ class Demo:
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,
-             "reader": (a.reader or {}).get("outcome")})
+             **reader.audit_fields(a.reader)})
         return 200, out
 
 

@@ -211,3 +211,29 @@ model span in the answer's trace. Public responses never carry the deployment's 
 The page and the privacy page no longer say everything runs in Mumbai, because this call goes to us-east-1.
 Read time on dev and prod, 41 traced calls to 22 Dec 2026: about 0.8 s typical, 3.1 s at most (a cold
 connection), no timeouts against the 4 s limit.
+
+### Rankings in sort words, their direction, and a second call (23 Dec 2026)
+The reader sometimes writes `"order":"desc","limit":5` instead of `"order":"top","n":5`. The rule was "an invalid reply
+is never repaired", so a visitor saw "Not found". Three rules replace it:
+
+1. **Code reads that one spelling**, only when the question's own words give the same direction ("most" = top,
+   "least" = bottom; `metric_words.ranking_direction`). The reader once wrote `desc` for "the least online profit":
+   that is refused.
+2. **Every ranking's direction is checked** against the question's words. Before this, a reading with the opposite
+   direction passed the checks.
+3. **Any other invalid reply is asked once more**, inside the same 4 s limit.
+
+Measured on the deployed reader, development questions only (no sealed set was run again):
+
+| "Which 5 states placed the most online orders in 2012?" | Invalid first replies | Read right in the end |
+|---|---|---|
+| Today's rule, morning runs | 14 of 274 | not tried |
+| Second call only, one hour later | 36 of 150 | 136 of 150 (2 of the rest were timeouts) |
+| All three rules | 43 of 150 | **150 of 150** |
+
+The share of invalid replies moved from about 5% to about 30% within hours, on the same model and the same words, at
+temperature 0. So a second call alone is not enough. With all three rules, the 60 development questions asked twice gave
+0 wrong readings that passed the checks, and 2 replies stayed invalid. The direction rule agrees with the label of 2,926
+of 2,936 ranking examples in the training data; 9 of the rest contain both kinds of word, 1 has a wrong label.
+The log line of an answer carries `reader_calls` and `reader_respelled`. The scores in the tables above were measured
+before these rules.
