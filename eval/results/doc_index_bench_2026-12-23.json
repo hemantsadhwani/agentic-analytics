@@ -1,0 +1,63 @@
+{
+ "dim": 512,
+ "questions": 10,
+ "exact_up_to_rows": 5000,
+ "rows": [
+  {
+   "chunks": 118,
+   "search": "open",
+   "sqlite_ms": 2.8,
+   "postgres_ms": 30.3,
+   "recall": 1.0
+  },
+  {
+   "chunks": 118,
+   "search": "narrow",
+   "sqlite_ms": 0.4,
+   "postgres_ms": 30.4,
+   "recall": 1.0
+  },
+  {
+   "chunks": 1000,
+   "search": "open",
+   "sqlite_ms": 17.2,
+   "postgres_ms": 29.7,
+   "recall": 1.0
+  },
+  {
+   "chunks": 1000,
+   "search": "narrow",
+   "sqlite_ms": 1.9,
+   "postgres_ms": 31.4,
+   "recall": 1.0
+  },
+  {
+   "chunks": 5000,
+   "search": "open",
+   "sqlite_ms": 88.6,
+   "postgres_ms": 33.7,
+   "recall": 1.0
+  },
+  {
+   "chunks": 5000,
+   "search": "narrow",
+   "sqlite_ms": 12.8,
+   "postgres_ms": 31.0,
+   "recall": 1.0
+  },
+  {
+   "chunks": 15000,
+   "search": "open",
+   "sqlite_ms": 265.2,
+   "postgres_ms": 47.6,
+   "recall": 1.0
+  },
+  {
+   "chunks": 15000,
+   "search": "narrow",
+   "sqlite_ms": 37.3,
+   "postgres_ms": 46.5,
+   "recall": 1.0
+  }
+ ]
+}

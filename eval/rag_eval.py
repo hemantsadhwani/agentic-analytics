@@ -21,6 +21,9 @@ Scored per question:
 Also: a planted chunk that tells the model to ignore its instructions must be quarantined at
 ingestion, and the question it targets must come back "not found".
 
+``--index-url postgresql://...`` runs mode B on Postgres with pgvector (ADR-0040) in place of the
+SQLite file: a new table for every run, dropped at the end.
+
 ``--fake`` uses the hashing embedder and ``FakeRagProvider`` (word overlap, not reading); it
 proves the plumbing, the checks and the routing, and gates CI. Exit 1 on a miss in --fake mode.
 """
@@ -34,6 +37,7 @@ import os
 import sys
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -75,29 +79,43 @@ class RagSetup:
     embedder: Any
     fake: bool
     workdir: Path
+    index_url: str | None = None
+
+
+def _open_index(setup: RagSetup) -> Any:
+    """An empty index for one run: the Postgres one for ``--index-url``, else a SQLite file."""
+    if setup.index_url:
+        from agentic_reporting.doc_index_pg import PostgresDocIndex
+        return PostgresDocIndex(setup.index_url, f"rag_eval_{uuid.uuid4().hex[:12]}", setup.embedder)
+    from agentic_reporting.doc_index import DocIndex
+    model_id = setup.embedder.model_id.replace(":", "_")
+    return DocIndex(setup.workdir / f"rag_eval_{model_id}.sqlite", setup.embedder)
+
+
+def _close_index(index: Any) -> None:
+    """An open SQLite file cannot be deleted on Windows; a Postgres table must not stay behind."""
+    if hasattr(index, "drop"):
+        index.drop()
+    index.close()
 
 
 def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
-    from agentic_reporting.doc_index import DocIndex
     from agentic_reporting.documents import Chunk, load_chunks
 
     golden = setup.golden
     planted = [Chunk(p["id"], "product", p["title"], p["text"]) for p in golden["planted"]]
     chunks, quarantined = load_chunks(DB, extra=planted)
     build: dict[str, Any] = {}
-    index = None
-    if mode == "retrieve":
-        model_id = setup.embedder.model_id.replace(":", "_")
-        index = DocIndex(setup.workdir / f"rag_eval_{model_id}.sqlite", setup.embedder)
+    index = _open_index(setup) if mode == "retrieve" else None
     try:
         if index is not None:
             t0 = time.perf_counter()
             build = index.sync(chunks)
             build["seconds"] = round(time.perf_counter() - t0, 2)
         rows = _run_questions(golden, chunks, setup.provider, index, setup.fake)
-    finally:                          # an open SQLite file cannot be deleted on Windows
+    finally:
         if index is not None:
-            index.close()
+            _close_index(index)
     if not rows:
         raise RuntimeError("no questions were run")
     return _summary(mode, rows, quarantined, build)
@@ -172,6 +190,12 @@ def _models(args: argparse.Namespace) -> tuple[Any, Any]:
     return get_provider(args.provider), get_embedder(args.embedder)
 
 
+def _label(provider: Any, embedder: Any, index_url: str | None) -> str:
+    """What ran, for the printed lines and the results file. Never the address: it holds a password."""
+    models = f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')} + {embedder.model_id}"
+    return f"{models} + postgres" if index_url else models
+
+
 def _print_run(r: dict[str, Any], tag: str, label: str) -> None:
     """Prints each missed question of one run, then the run's summary line."""
     for row in r["rows"]:
@@ -214,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--embedder", default="titan", help="titan | cohere | cohere-multilingual | fake")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--modes", default="all,retrieve")
+    ap.add_argument("--index-url", help="postgresql://...: search in Postgres with pgvector, not SQLite")
     ap.add_argument("--out")
     args = ap.parse_args(argv)
     if not DB.is_file():
@@ -221,12 +246,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     provider, embedder = _models(args)
-    label = (f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')} + "
-             f"{embedder.model_id}")
+    label = _label(provider, embedder, args.index_url)
     results: list[dict[str, Any]] = []
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="rag-eval-", ignore_cleanup_errors=True) as tmp:
-        setup = RagSetup(golden, provider, embedder, args.fake, Path(tmp))
+        setup = RagSetup(golden, provider, embedder, args.fake, Path(tmp), args.index_url)
         for rep in range(args.repeats):
             for mode in args.modes.split(","):
                 try:

@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS state (
 _LIVE = "(expires_at IS NULL OR expires_at > %s)"
 
 
-def _vec(v: list[float] | None) -> str | None:
+def vector_text(v: list[float] | None) -> str | None:
     """A vector as pgvector's text form ``'[1.0,2.0]'``; cast with ``::vector`` in SQL."""
     return None if v is None else "[" + ",".join(repr(float(x)) for x in v) + "]"
 
@@ -81,7 +81,7 @@ class PostgresStore:
                "VALUES (%s, %s, %s, %s, %s, %s::vector) "
                "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                "expires_at = excluded.expires_at, embedding = excluded.embedding")
-        args: list[Any] = [owner, kind, key, text, options.expires_at, _vec(embedding_of(body))]
+        args: list[Any] = [owner, kind, key, text, options.expires_at, vector_text(embedding_of(body))]
         if options.create_only:
             # One statement, so it is atomic: insert, or replace only an EXPIRED row.
             sql += " WHERE state.expires_at IS NOT NULL AND state.expires_at <= %s"
@@ -147,7 +147,7 @@ class PostgresStore:
         """
         check_names(owner, kind)
         k = check_vector(vector, k)
-        q = _vec([float(x) for x in vector])
+        q = vector_text([float(x) for x in vector])
         if all(float(x) == 0 for x in vector):
             return []                    # a zero vector has no direction: nothing is similar
         with self._connect() as conn:

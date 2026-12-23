@@ -23,7 +23,9 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        metric | ontology roll-up from specs/entities.yaml broader links | time rule); describes
                        decisions already taken, never feeds back; a failed roll-up read drops the roll-ups, not the answer;
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
-                       screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked))
+                       screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked));
+                       doc_search = the search flow both indexes share; doc_index_pg = the same index on Postgres + pgvector,
+                       opened by DOC_INDEX_URL (ADR-0040: built and tested, NOT deployed; one contract test for both)
 agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
                        error shape, OpenAPI at /docs); create_app only joins the routers in agentic_reporting/routes/
                        (ops, chat, me, reviews: top-level route functions; shared parts on app.state.edge); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
