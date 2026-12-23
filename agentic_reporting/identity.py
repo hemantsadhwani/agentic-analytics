@@ -46,6 +46,9 @@ class User:
     user_id: str
     roles: frozenset[str] = field(default_factory=frozenset)
     name: str = ""
+    # Every group in the token, known role or not. They decide which documents this person may
+    # read (specs/documents.yaml, ``folders``); they never give a role.
+    groups: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if not valid_user_id(self.user_id):
@@ -55,6 +58,7 @@ class User:
         if unknown:
             raise ValueError(f"unknown role(s): {sorted(unknown)}; known: {sorted(ROLES)}")
         object.__setattr__(self, "roles", roles)    # frozen dataclass: set once, here
+        object.__setattr__(self, "groups", frozenset(self.groups))
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
@@ -99,9 +103,10 @@ def user_from_claims(claims: object) -> User:
     API Gateway has already checked the token's signature, issuer, audience and expiry
     before Lambda runs. ``user_id`` is the ``sub`` claim: Cognito's id for the person, never
     reused, never typed by them. Roles are the ``cognito:groups`` that are known roles
-    (``ROLES``); other groups are ignored. ``name`` is the ``username`` claim, for display.
-    A Google user gets ``GOOGLE_NAME`` instead; ``names.with_first_name`` may improve it.
-    Signing in with Google gives no role: roles come only from groups an admin set.
+    (``ROLES``); any other group gives no role, only its documents (``User.groups``). ``name`` is
+    the ``username`` claim, for display. A Google user gets ``GOOGLE_NAME`` instead;
+    ``names.with_first_name`` may improve it. Signing in with Google gives no role: roles come
+    only from groups an admin set.
 
     Only an access token is accepted (``token_use == "access"``): an ID token has the same
     issuer and audience, so the gateway alone cannot tell them apart.
@@ -113,10 +118,10 @@ def user_from_claims(claims: object) -> User:
     sub = claims.get("sub")
     if not valid_user_id(sub):
         raise NotSignedIn("the token has no usable subject (sub)")
-    roles = frozenset(g for g in groups_from_claim(claims.get("cognito:groups")) if g in ROLES)
+    groups = frozenset(groups_from_claim(claims.get("cognito:groups")))
     name = claims.get("username")
     name = GOOGLE_NAME if is_google(claims) else name if isinstance(name, str) else ""
-    return User(user_id=sub, roles=roles, name=name)
+    return User(user_id=sub, roles=groups & ROLES, name=name, groups=groups)
 
 
 def is_google(claims: object) -> bool:

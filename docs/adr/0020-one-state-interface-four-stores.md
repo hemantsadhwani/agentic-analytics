@@ -25,7 +25,8 @@ flowchart LR
 - Every item is JSON, saved as one string, so numbers come back exactly.
 - "add" is a safe counter with limits, like "allow while today's calls are under 300".
 - The defaults need no server: SQLite, a local folder, and memory.
-- One setting per store picks which one is used.
+- On a laptop one setting per store picks which one is used. The deployed service is wired to
+  DynamoDB and S3 in code (`web_api.web_from_env`); no setting moves it to Postgres.
 
 ### Rate limits: where the count lives
 
@@ -52,9 +53,9 @@ Why DynamoDB, not Redis, on AWS:
 | Redis for the rate limit on AWS | A server to run all day for one counter; DynamoDB does it per request |
 
 ## What it cannot do yet
-- Real DynamoDB, real S3 and a real Redis server were never used. Only fakes ran.
-- The DynamoDB rate limit ran on a small in-memory fake and on `moto` only.
-- The automatic checks on GitHub (CI) have never been run.
+- The deployed product has used real DynamoDB and real S3 since December 2026. The contract tests
+  themselves still run on `moto`, a fake of AWS; they have not been run on a real table.
+- The Postgres and Redis stores are tested in CI on real servers. Nothing deployed uses them.
 - The audit, report files and chat sessions use them. The demo budget keeps its own counter.
 
 ## Try it
@@ -244,6 +245,9 @@ Redis stays as an optional adapter, tested by the same contract, but not deploye
   one job it is best at: counters that expire.
 
 ### Known limits (be exact about what ran where)
+> The record of the day it was built. Since then CI runs the Postgres and Redis tests on real servers on
+> every push, and the product runs on real DynamoDB and S3.
+
 | Back end | Ran against | Not run against |
 |---|---|---|
 | Memory, SQLite | the full contract test, on this machine (Windows, Python 3.13) | |

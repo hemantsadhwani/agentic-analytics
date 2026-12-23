@@ -19,8 +19,10 @@ deleted, a chunk whose stamps changed is restamped without a model call.
 quarantined chunk is in it, every chunk that should be there is, and it holds no duplicate.
 A failed check leaves the old index in place and fails the step.
 
-**Two runs at once.** The replace is conditional (``Store.put_if`` on the tag that was read).
-The run that loses reads the winner's file and adds its own chunks: at most ``TRIES`` rounds.
+**Two runs at once.** The replace is conditional (``Store.put_if`` on the tag that was read). The
+tag is read BEFORE the chunk files are listed. A run that finishes after our listing has then
+changed the tag, so our older list cannot overwrite its index. The run that loses reads the
+winner's file and adds its own chunks: at most ``TRIES`` rounds.
 
 **What is in it.** The file says so itself: a ``manifest`` row in its ``meta`` table (counts per
 document, embedding model, when built). It travels inside the one conditional write, so it can
@@ -98,9 +100,9 @@ def rebuild(store: Store, *, db: str | Path | None, embedder: Any,
     if workdir is not None:
         Path(workdir).mkdir(parents=True, exist_ok=True)
     for attempt in range(1, tries + 1):
+        current = store.get_with_tag(INDEX_KEY)          # before the listing: see "Two runs at once"
         wanted, per_doc, banned = wanted_chunks(store, db)
         wanted = [c for c in wanted if c.id not in banned]
-        current = store.get_with_tag(INDEX_KEY)
         with tempfile.TemporaryDirectory(dir=workdir, prefix="index-",
                                          ignore_cleanup_errors=True) as tmp:
             path = Path(tmp) / "docs_index.sqlite"

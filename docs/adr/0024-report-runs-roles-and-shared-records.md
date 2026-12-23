@@ -23,6 +23,7 @@ flowchart LR
 - A report run is a **shared record**: it belongs to the whole team, not to one person.
 - One function, `decide()`, is the only way to answer the gate. It checks the role first.
 - The run records **who started it** and **who decided**, taken from the user, never typed in.
+- If publishing fails after the answer was given, the same decision sent again finishes it.
 - An optional **four-eyes rule**: the person who started a run may not approve it.
 - The audit log goes to the state store, the reports to the file store, and the pause to a
   checkpoint that can live in DynamoDB.
@@ -37,7 +38,7 @@ flowchart LR
 ## What it cannot do yet
 - On the command line, `--user` and `--role` are **claimed, not verified**. On the web they come from a verified token (ADR-0025).
 - The web reads roles from the sign-in token (ADR-0025); the command line still cannot.
-- The DynamoDB checkpoint is tested only against a fake of AWS, never real DynamoDB.
+- The DynamoDB checkpoint's tests run against a fake of AWS. The deployed product uses it on real DynamoDB.
 
 ## Try it
 ```

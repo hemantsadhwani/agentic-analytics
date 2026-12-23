@@ -431,6 +431,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
 [0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md) ·
 [0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md) ·
+[0039 one house standard](docs/adr/0039-one-house-standard.md) ·
 [0040 the document search on Postgres with pgvector](docs/adr/0040-document-index-on-postgres-with-pgvector.md)
 
 Also: [the one-page map of business words](docs/spine.md),
@@ -454,7 +455,6 @@ Also: [the one-page map of business words](docs/spine.md),
   set is measured on it with a real model.
 - Forecasts: no drift monitoring; the audit row does not yet record which forecast run a
   report used.
-- The per-minute question limit is shared in DynamoDB by every Lambda copy, but has run on fakes only.
 - MFA can be switched on per user only with the AWS CLI; the page has no MFA set-up screen.
 - API throttling with several users at once is not checked.
 

@@ -148,11 +148,11 @@ class BedrockConverseProvider:
     @property
     def client(self) -> Any:
         if self._client is None:
+            from agentic_reporting.aws_clients import bedrock_runtime
             try:
-                import boto3
+                self._client = bedrock_runtime(self.region)
             except ImportError as e:   # pragma: no cover - depends on extras install
                 raise ProviderUnavailable("boto3 is not installed: pip install -e '.[llm]'") from e
-            self._client = boto3.client("bedrock-runtime", region_name=self.region)
         return self._client
 
     def _call(self, **kw: Any) -> dict[str, Any]:

@@ -37,8 +37,9 @@
 # var.agui_origin_host: the run that first makes the URL applies, reads the output, then plans
 # again (guarded) and adds the two CloudFront behaviours; every later run knows it at the start.
 locals {
-  agui_on  = local.service_on
-  agui_env = merge(local.chat_env, { AWS_LWA_INVOKE_MODE = "response_stream" })
+  agui_on = local.service_on
+  # a stream may run longer than /api, and an investigation's planner writes a longer reply
+  agui_env = merge(local.chat_env, { AWS_LWA_INVOKE_MODE = "response_stream", MODEL_READ_TIMEOUT_S = "25" })
   # https://<url-id>.lambda-url.<region>.on.aws/ -> the host CloudFront connects to
   agui_url_host = local.agui_on ? trimsuffix(trimprefix(aws_lambda_function_url.agui[0].function_url, "https://"), "/") : ""
   # The two behaviours exist only when the function exists AND the deploy passed its host in.

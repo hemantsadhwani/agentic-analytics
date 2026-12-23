@@ -60,6 +60,18 @@ def line(*, seconds: float, error: bool, route: str | None = None, status: str |
         "trace_id": tracing.trace_id() or tracing.last_trace_id(), **fields}
 
 
+def count(name: str) -> None:
+    """Count one ``name`` (``ReportFailures``): the same kind of line, with one metric."""
+    ns = namespace()
+    if ns is None:
+        return
+    jsonlines.emit({
+        "_aws": {"Timestamp": int(time.time() * 1000),
+                 "CloudWatchMetrics": [{"Namespace": ns, "Dimensions": [["Environment"]],
+                                        "Metrics": [{"Name": name, "Unit": "Count"}]}]},
+        "Environment": os.environ.get("AR_ENV") or "local", name: 1, "event": "count"})
+
+
 @contextmanager
 def answering(**fields: Any) -> Iterator[dict[str, Any]]:
     """Time the block as one answer and write its line when it ends. The block fills the

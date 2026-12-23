@@ -34,8 +34,11 @@ locals {
     REPORT_RUNS_PER_USER = tostring(var.report_runs_per_user)
     REPORT_RUNS_PER_DAY  = tostring(var.report_runs_per_day)
     CHAT_DAILY_CALLS     = tostring(var.web_daily_calls_per_user)
-    AUTH_ISSUER          = local.auth_issuer
-    AUTH_CLIENT_ID       = local.auth_client
+    # everybody signed in, together (chat_limits.py): anybody with a Google account can sign in
+    CHAT_TEAM_DAILY_CALLS = tostring(var.web_daily_calls_total)
+    CHAT_TEAM_DAILY_USD   = tostring(var.web_daily_usd_total)
+    AUTH_ISSUER           = local.auth_issuer
+    AUTH_CLIENT_ID        = local.auth_client
   }, local.google_on ? { AUTH_USERINFO_URL = "${local.auth_page_url}/oauth2/userInfo" } : {}) : {}
 }
 
@@ -169,6 +172,8 @@ resource "aws_lambda_function" "report" {
       BLOB_STORE             = "s3://${aws_s3_bucket.artifacts.id}/${local.web_prefix}"
       REPORT_MAX_LLM_CALLS   = "20"   # a report is about 7 calls; a repair adds a few
       REPORT_MAX_USD         = "0.05" # per run, list-price estimate
+      MODEL_READ_TIMEOUT_S   = "45"   # nobody waits here, but one hung call may not use up the run
+      MODEL_ATTEMPTS         = "2"
       DEMO_WORKDIR           = "/tmp/demo"
       ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id
       FORECAST_KEY           = local.forecast_key

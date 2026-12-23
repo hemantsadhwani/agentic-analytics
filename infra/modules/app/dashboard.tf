@@ -33,6 +33,7 @@ locals {
     aws_cloudwatch_metric_alarm.demand_errors[*].arn,
     aws_cloudwatch_metric_alarm.demand_worker_errors[*].arn,
     aws_cloudwatch_metric_alarm.pipeline_errors[*].arn,
+    aws_cloudwatch_metric_alarm.report_failures[*].arn,
     aws_cloudwatch_metric_alarm.budget_near_cap[*].arn,
   )
 
