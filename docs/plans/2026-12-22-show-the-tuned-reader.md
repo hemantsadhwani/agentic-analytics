@@ -46,3 +46,6 @@ Promote the release before this one. No data and no infrastructure changes.
 - **Why.** The reader was live but a visitor could not see it.
 - **Proof (on a laptop, real models, 22 Dec 2026).** Full offline suite 3,212 passed; web 168 unit and 60 browser tests passed;
   all 13 chips returned the expected status; "Top 5 states by online orders" shows two model calls in its trace; seven guardrail probes came back safely.
+- **Correction (23 Dec 2026).** The "Top 5 states" chip first asked "Which 5 states placed the most online orders in 2012?".
+  Asked 40 times straight to the reader, 4 readings had an invalid ranking direction; the code check refused them, so the
+  page said "Not found". The chip now asks "Top 5 states by online orders in 2012": 40 of 40 valid. The reader itself is unchanged.

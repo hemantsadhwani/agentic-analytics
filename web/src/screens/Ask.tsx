@@ -32,7 +32,7 @@ export const CHIPS: { q: string; tag: string; text: string }[] = [
     text: 'Reads "online store" as internet sales',
   },
   {
-    q: "Which 5 states placed the most online orders in 2012?",
+    q: "Top 5 states by online orders in 2012",
     tag: "Fine-tuned SLM",
     text: "Top 5 states by online orders, 2012",
   },
