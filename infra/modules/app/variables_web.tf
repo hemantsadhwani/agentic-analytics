@@ -30,6 +30,18 @@ variable "web_daily_calls_per_user" {
   default     = 50
 }
 
+variable "web_daily_calls_total" {
+  description = "Signed-in questions admitted per UTC day, all users together."
+  type        = number
+  default     = 500
+}
+
+variable "web_daily_usd_total" {
+  description = "Model spend of the signed-in chat admitted per UTC day, all users together, in US dollars (list-price estimate)."
+  type        = number
+  default     = 1
+}
+
 variable "report_timeout_s" {
   description = "Most seconds one report run may take (the report Lambda's timeout)."
   type        = number

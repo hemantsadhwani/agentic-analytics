@@ -513,7 +513,7 @@ run "agui_streams_from_the_service_image_before_api" {
     error_message = "the same image, role and memory as the service function"
   }
   assert {
-    condition = (alltrue([for k, v in aws_lambda_function.service[0].environment[0].variables : aws_lambda_function.agui[0].environment[0].variables[k] == v])
+    condition = (alltrue([for k, v in aws_lambda_function.service[0].environment[0].variables : aws_lambda_function.agui[0].environment[0].variables[k] == v || k == "MODEL_READ_TIMEOUT_S"])
       && length(aws_lambda_function.agui[0].environment[0].variables) == length(aws_lambda_function.service[0].environment[0].variables) + 1
       && aws_lambda_function.agui[0].environment[0].variables["AWS_LWA_INVOKE_MODE"] == "response_stream"
     && !contains(keys(aws_lambda_function.service[0].environment[0].variables), "AWS_LWA_INVOKE_MODE"))
@@ -889,7 +889,8 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
   }
   assert {
     condition = alltrue([for a in [aws_cloudwatch_metric_alarm.chat_errors, aws_cloudwatch_metric_alarm.stream_errors[0],
-      aws_cloudwatch_metric_alarm.demand_errors[0], aws_cloudwatch_metric_alarm.demand_worker_errors[0]] :
+      aws_cloudwatch_metric_alarm.demand_errors[0], aws_cloudwatch_metric_alarm.demand_worker_errors[0],
+      aws_cloudwatch_metric_alarm.report_failures[0]] :
       a.threshold == 1 && a.evaluation_periods == 1 && a.comparison_operator == "GreaterThanOrEqualToThreshold"
       && a.treat_missing_data == "notBreaching" && a.alarm_actions == toset([aws_sns_topic.alarms.arn])
     && alltrue([for q in a.metric_query : alltrue([for m in q.metric : m.period == 300 && m.stat == "Sum"])])])
@@ -909,6 +910,29 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
       && aws_cloudwatch_metric_alarm.demand_worker_errors[0].metric_name == "Errors"
     && aws_cloudwatch_metric_alarm.demand_worker_errors[0].dimensions["FunctionName"] == "aref-dev-demand-worker")
     error_message = "the demand worker: its Lambda Errors"
+  }
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.report_failures[0].alarm_name == "aref-dev-report-failures"
+      && one([for q in aws_cloudwatch_metric_alarm.report_failures[0].metric_query : q.expression if q.return_data == true]) == "fn_errors + runs"
+      && toset(flatten([for q in aws_cloudwatch_metric_alarm.report_failures[0].metric_query : [for m in q.metric : "${m.namespace}/${m.metric_name}"]]))
+    == toset(["AWS/Lambda/Errors", "Aref/ReportFailures"]))
+    error_message = "the report alarm: the function's Errors + the runs it ended as failed"
+  }
+  assert {
+    condition = (aws_lambda_function.service[0].environment[0].variables["MODEL_READ_TIMEOUT_S"] == "12"
+      && aws_lambda_function.service[0].environment[0].variables["MODEL_ATTEMPTS"] == "2" && aws_lambda_function.service[0].timeout == 29
+      && aws_lambda_function.agui[0].environment[0].variables["MODEL_READ_TIMEOUT_S"] == "25"
+    && aws_lambda_function.report[0].environment[0].variables["MODEL_READ_TIMEOUT_S"] == "45")
+    error_message = "two tries of one model call end before the function does"
+  }
+  assert {
+    condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+    f.environment[0].variables["CHAT_TEAM_DAILY_CALLS"] == "500" && f.environment[0].variables["CHAT_TEAM_DAILY_USD"] == "1"])
+    error_message = "the signed-in chat has one daily limit for everybody together"
+  }
+  assert {
+    condition     = aws_cognito_user_group.finance[0].name == "finance"
+    error_message = "the group named by the finance folder in specs/documents.yaml"
   }
   assert {
     condition = (aws_cloudwatch_metric_alarm.budget_near_cap[0].alarm_name == "aref-dev-budget-near-cap"
@@ -1013,8 +1037,8 @@ run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
     error_message = "the public Operations page's two read-only routes reach the service"
   }
   assert {
-    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 6
-    error_message = "the alarms widget shows all six alarms"
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 7
+    error_message = "the alarms widget shows all seven alarms"
   }
   assert {
     condition = (strcontains(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[6].properties.query, "SOURCE '/aws/lambda/aref-dev-service' | SOURCE '/aws/lambda/aref-dev-agui'")
