@@ -304,7 +304,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 38 pages, each with a diagram first (numbered 0001 to 0038) |
+| [docs/adr](docs/adr/) | One page per decision, 39 pages, each with a diagram first (numbered 0001 to 0039) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -428,7 +428,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
 [0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
 [0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md) ·
-[0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md)
+[0038 uploaded documents: a serverless pipeline](docs/adr/0038-document-ingestion-pipeline.md) ·
+[0039 one house standard](docs/adr/0039-one-house-standard.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
@@ -451,7 +452,6 @@ Also: [the one-page map of business words](docs/spine.md),
   set is measured on it with a real model.
 - Forecasts: no drift monitoring; the audit row does not yet record which forecast run a
   report used.
-- The per-minute question limit is shared in DynamoDB by every Lambda copy, but has run on fakes only.
 - MFA can be switched on per user only with the AWS CLI; the page has no MFA set-up screen.
 - API throttling with several users at once is not checked.
 
