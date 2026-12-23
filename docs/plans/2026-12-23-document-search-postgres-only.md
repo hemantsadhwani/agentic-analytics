@@ -1,5 +1,8 @@
 # Plan: the document search runs on Postgres only, live on dev and prod
 
+> **Replaced on 23 Dec 2026, before anything was built.** The document search moves to Amazon S3 Vectors instead:
+> no private network, no waking time, and no charge by the hour. This page is kept to show the choice that was not taken.
+
 **Size:** risky (a database, a private network, permissions, live data)
 **Date:** 2026-12-23
 **Status:** the owner decided on 23 Dec 2026 to remove SQLite from the document search. The build and its cost wait for a yes.
