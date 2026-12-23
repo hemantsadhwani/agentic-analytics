@@ -94,6 +94,39 @@ def test_a_failing_reader_gives_todays_answer(reader_kind: str) -> None:
         assert "timeout" in a.reader["error"]
 
 
+# --- the column of a value -----------------------------------------------------------------------
+
+PACIFIC = "What were the takings in the Pacific in 2013?"
+REGION = "DimSalesTerritory.SalesTerritoryRegion"
+GROUP = "DimSalesTerritory.SalesTerritoryGroup"
+
+
+def _pacific_read(column: str, phrase: str = "pacific") -> ReadRequest:
+    return ReadRequest(status="answer", metric="total_sales", time="2013",
+                       filters=[Filter(column=column, phrase=phrase)])
+
+
+@needs_db
+def test_a_value_read_in_the_wrong_column_moves_to_its_only_column() -> None:
+    answer = _ask(PACIFIC, _reader({PACIFIC: _pacific_read(REGION)}))
+    assert answer.status == "answered", answer.text
+    assert answer.reader["request"]["filters"] == [{"column": GROUP, "phrase": "pacific"}]
+    assert "SalesTerritoryGroup" in answer.sql and "'Pacific'" in answer.sql
+
+
+@needs_db
+@pytest.mark.parametrize("column, phrase", [
+    ("DimSalesTerritory.SalesTerritoryCountry", "canada"),      # a value of its own column: kept
+    (GROUP, "canada"),                                         # a country and a region: no guess
+    (REGION, "atlantis"),                                      # no value at all
+])
+def test_a_column_is_never_guessed(column: str, phrase: str) -> None:
+    from agentic_reporting.chat import knowledge
+    from agentic_reporting.reader import settle_columns
+    request = _pacific_read(column, phrase)
+    assert settle_columns(request, knowledge(DB)[1]) == request
+
+
 # --- the direction of a ranking ------------------------------------------------------------------
 
 @pytest.mark.parametrize("question, direction", [

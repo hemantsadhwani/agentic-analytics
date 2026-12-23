@@ -237,3 +237,14 @@ temperature 0. So a second call alone is not enough. With all three rules, the 6
 of 2,936 ranking examples in the training data; 9 of the rest contain both kinds of word, 1 has a wrong label.
 The log line of an answer carries `reader_calls` and `reader_respelled`. The scores in the tables above were measured
 before these rules.
+
+### A value in the wrong column moves to its only column (23 Dec 2026)
+The reader sometimes puts a value in the wrong column: "Pacific" as a sales region, when it is a territory group. The checks
+refused it, so the visitor saw "Not found". Now code moves the value when **exactly one** governed column has it
+(`reader.settle_columns`). A value of two columns ("Canada" is a country and a region) is never moved, and the moved reading
+passes the same checks as any other.
+
+- **Is it safe?** In the training data, 1,814 labelled filter values belong to one column only. It was the labelled column
+  every time.
+- **Does it help?** On the deployed reader, 60 development questions asked twice, readings that are right and pass the checks
+  went from 77 to 85 of 120. Four questions changed, each both times, from refused to right. No wrong reading passed.
