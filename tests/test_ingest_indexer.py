@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -231,6 +233,49 @@ def test_lost_race_is_retried_and_both_writers_documents_survive(tmp_path, work)
     assert set(index_rows(s, tmp_path)) == {"doc:a:p1:t0", "doc:b:p1:t0", "doc:c:p1:t0"}
     assert stats["added"] == 0                     # round two starts from the winner's file
     assert indexer.read_manifest(s)["documents"] == {"a": 1, "b": 1, "c": 1}
+
+
+class FinishesBetween(LocalStore):
+    """Another run changes a document and publishes, after this run listed the chunks and before
+    it reads the index. This run's list is then old, so its write must not win."""
+
+    def __init__(self, root: Path, work: Path, change: Callable[[LocalStore], None]) -> None:
+        super().__init__(root)
+        self.work, self.change, self.listed, self.raced = work, change, False, False
+
+    def keys(self, prefix: str) -> list[str]:
+        found = super().keys(prefix)
+        self.listed = self.listed or prefix == "chunks/"
+        return found
+
+    def get_with_tag(self, key: str) -> Any:
+        self._race(key)
+        return super().get_with_tag(key)
+
+    def put_if(self, key: str, data: bytes, content_type: str, *, tag: str | None) -> bool:
+        self._race(key)
+        return super().put_if(key, data, content_type, tag=tag)
+
+    def _race(self, key: str) -> None:
+        if key != INDEX_KEY or not self.listed or self.raced:
+            return
+        self.raced = True
+        other = LocalStore(self.root)
+        self.change(other)
+        indexer.rebuild(other, db=None, embedder=get_embedder("fake"), workdir=self.work)
+
+
+@pytest.mark.parametrize("change,want", [
+    (lambda s: s.delete(chunks_key("a")), {"doc:b:p1:t0"}),
+    (lambda s: put_chunks(s, chunks_key("c"), [ck("c", 0)]), {"doc:a:p1:t0", "doc:b:p1:t0", "doc:c:p1:t0"}),
+], ids=["a deleted document stays deleted", "a new document stays"])
+def test_a_run_that_finishes_after_our_listing_is_not_overwritten(tmp_path, work, change, want):
+    s = FinishesBetween(tmp_path / "store", work, change)
+    put_chunks(s, chunks_key("a"), [ck("a", 0)])
+    indexer.rebuild(LocalStore(s.root), db=None, embedder=get_embedder("fake"), workdir=work)
+    put_chunks(s, chunks_key("b"), [ck("b", 0)])
+    indexer.rebuild(s, db=None, embedder=get_embedder("fake"), workdir=work)
+    assert s.raced and set(index_rows(s, tmp_path)) == want
 
 
 class AlwaysLoses(LocalStore):

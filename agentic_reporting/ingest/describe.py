@@ -149,11 +149,11 @@ class BedrockVision:
     @property
     def client(self) -> Any:
         if self._client is None:
+            from agentic_reporting.aws_clients import bedrock_runtime
             try:
-                import boto3
+                self._client = bedrock_runtime(self.region or None)
             except ImportError as e:   # pragma: no cover
                 raise ProviderUnavailable("boto3 is not installed: pip install -e '.[llm]'") from e
-            self._client = boto3.client("bedrock-runtime", region_name=self.region or None)
         return self._client
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> VisionReply:
