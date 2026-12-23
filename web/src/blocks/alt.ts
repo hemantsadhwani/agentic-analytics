@@ -1,8 +1,8 @@
 // Text alternatives and table twins for chart blocks. Both only re-arrange values the block
 // carries; nothing is summed, compared or rounded.
 import type { Band, Bars, Line, Share, Tile } from "./model";
-import { formatNumber as f, formatPct } from "./format";
-import type { Twin } from "./components/ChartFrame";
+import { formatNumber as f, formatPct } from "@agentic/console-kit/format";
+import type { Twin } from "@agentic/console-kit/chart-frame";
 
 const v = (x: number | null | undefined) => (x === null || x === undefined ? "no value" : f(x));
 

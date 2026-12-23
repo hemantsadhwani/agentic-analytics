@@ -6,12 +6,12 @@ import { useHealth } from "@/api/queries";
 import { AnswerView } from "@/blocks/AnswerView";
 import { FindingExtra } from "@/blocks/findingExtra";
 import type { Finding } from "@/blocks/model";
-import { Button } from "@/components/ui/button";
+import { Button } from "@agentic/console-kit/button";
 import { healthLine } from "./Ask";
 import { DemandReviews } from "./investigate/DemandReview";
 import { EXAMPLES } from "./investigate/examples";
 import { RunBoard } from "./investigate/RunBoard";
-import { Kicker, Step } from "./Marketing";
+import { Kicker, Step } from "@agentic/console-kit/section";
 import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 
 export const ADR_URL = "https://github.com/hemantsadhwani/agentic-analytics/blob/main/docs/adr/0035-multi-agent-investigations.md";

@@ -17,14 +17,14 @@ import {
   YAxis,
 } from "recharts";
 import type { Band, Bars, Line as LineBlock, Share } from "@/blocks/model";
-import { formatCompact, formatNumber, formatPct } from "@/blocks/format";
+import { formatCompact, formatNumber, formatPct } from "@agentic/console-kit/format";
 import {
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
   ChartTooltip,
   type ChartConfig,
-} from "@/components/ui/chart";
+} from "@agentic/console-kit/chart";
 
 const SERIES = [
   "var(--series-1)",

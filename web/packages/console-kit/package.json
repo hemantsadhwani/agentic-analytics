@@ -1,0 +1,48 @@
+{
+  "name": "@agentic/console-kit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "The shared look and screen parts of the agentic consoles. TypeScript source; the console that uses it builds it.",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "src",
+    "!src/**/*.test.*"
+  ],
+  "exports": {
+    "./theme.css": "./src/theme.css",
+    "./badge": "./src/badge.tsx",
+    "./brand": "./src/brand.tsx",
+    "./button": "./src/button.tsx",
+    "./card": "./src/card.tsx",
+    "./chart-frame": "./src/chart-frame.tsx",
+    "./chart": "./src/chart.tsx",
+    "./cn": "./src/cn.ts",
+    "./collapsible": "./src/collapsible.tsx",
+    "./data-table": "./src/data-table.tsx",
+    "./format": "./src/format.ts",
+    "./input": "./src/input.tsx",
+    "./run-node": "./src/run-node.tsx",
+    "./section": "./src/section.tsx",
+    "./shell": "./src/shell.tsx",
+    "./sse": "./src/sse.ts",
+    "./status-pill": "./src/status-pill.tsx",
+    "./table": "./src/table.tsx",
+    "./theme": "./src/theme.ts",
+    "./tile": "./src/tile.tsx",
+    "./twin-toggle": "./src/twin-toggle.tsx"
+  },
+  "peerDependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.89.0",
+    "radix-ui": "^1.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "tailwind-merge": "^3.7.3"
+  }
+}

@@ -1,6 +1,6 @@
-import { truncatedNote } from "@/blocks/format";
+import { truncatedNote } from "@agentic/console-kit/format";
 import type { Table } from "@/blocks/model";
-import { DataTable } from "./DataTable";
+import { DataTable } from "@agentic/console-kit/data-table";
 
 export function TableBlock({ block }: { block: Table }) {
   return (

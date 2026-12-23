@@ -1,10 +1,11 @@
 import * as React from "react"
-import { cn } from "@/lib/utils"
+import { cn } from "./cn"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
+      tabIndex={0} // a wide table scrolls on a phone, so the keyboard must reach it (WCAG 2.1.1)
       className="relative w-full overflow-x-auto"
     >
       <table

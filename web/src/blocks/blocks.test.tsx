@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ALL, byCategory, byYear, canadaTile, clarify, compareFive, documents, forecastBand, refusedForecast } from "@/fixtures/answers";
 import { BlockList, BlockView } from "./BlockList";
 import type { AnswerState, Block } from "./model";
-import { formatCompact, formatNumber } from "./format";
+import { formatCompact, formatNumber } from "@agentic/console-kit/format";
 
 const block = <T extends Block["type"]>(s: AnswerState, type: T) => s.blocks.find((b) => b.type === type) as Extract<Block, { type: T }>;
 

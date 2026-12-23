@@ -5,15 +5,15 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/index.css",
+    "css": "packages/console-kit/src/theme.css",
     "baseColor": "slate",
     "cssVariables": true,
     "prefix": ""
   },
   "aliases": {
     "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
+    "utils": "@agentic/console-kit/cn",
+    "ui": "@agentic/console-kit",
     "lib": "@/lib",
     "hooks": "@/hooks"
   },

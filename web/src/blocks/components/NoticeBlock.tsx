@@ -1,6 +1,6 @@
 import { Ban, CircleAlert, Gauge, PlugZap } from "lucide-react";
 import type { Notice } from "@/blocks/model";
-import { cn } from "@/lib/utils";
+import { cn } from "@agentic/console-kit/cn";
 
 const KIND = {
   refused: { label: "Refused", Icon: Ban, cls: "border-bad/40 bg-wash-bad" },

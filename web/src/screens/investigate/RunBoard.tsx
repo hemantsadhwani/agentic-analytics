@@ -6,11 +6,12 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CheckCheck, ListTree, PenLine, Ruler, ScrollText, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { RunSnapshot } from "@/agui/run";
 import type { InvestigateCaps } from "@/api/views";
-import { formatUsd } from "@/blocks/format";
-import { StatusPill } from "@/components/StatusPill";
-import { cn } from "@/lib/utils";
+import { formatUsd } from "@agentic/console-kit/format";
+import { StatusPill } from "@agentic/console-kit/status-pill";
+import { cn } from "@agentic/console-kit/cn";
 import { AGENTS, boardModel, parallelSentence, seconds, type Band, type BoardModel, type Card, type Meter } from "./board";
-import { AGENT_META, AgentHeader, RailNode, TaskCard, stubCls } from "./parts";
+import { RailNode } from "@agentic/console-kit/run-node";
+import { AGENT_META, AgentHeader, TaskCard, stubCls } from "./parts";
 
 const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 

@@ -1,6 +1,6 @@
 import { Check, CircleX, Loader2 } from "lucide-react";
 import type { Step, SubAgent } from "@/agui/run";
-import { cn } from "@/lib/utils";
+import { cn } from "@agentic/console-kit/cn";
 import { stepLabel } from "../labels";
 
 type Doers = Map<number, string>;

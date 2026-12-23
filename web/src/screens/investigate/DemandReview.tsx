@@ -12,11 +12,11 @@ import { Ban, Check, CircleDashed, CircleX, ExternalLink, Loader2, RotateCw, typ
 import type { ReviewView, VerdictView } from "@/api/reviews";
 import { AuthContext } from "@/auth/AuthProvider";
 import type { Finding } from "@/blocks/model";
-import { formatNumber } from "@/blocks/format";
-import type { Tone } from "@/blocks/labels";
-import { StatusPill } from "@/components/StatusPill";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { formatNumber } from "@agentic/console-kit/format";
+import type { Tone } from "@agentic/console-kit/status-pill";
+import { StatusPill } from "@agentic/console-kit/status-pill";
+import { Button } from "@agentic/console-kit/button";
+import { cn } from "@agentic/console-kit/cn";
 import { useDemandReview } from "./useDemandReview";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

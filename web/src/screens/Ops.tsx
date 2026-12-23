@@ -4,11 +4,12 @@
 // pages draw. The full operator dashboard and the alarms stay in Amazon CloudWatch.
 import { useState } from "react";
 import { Activity, CircleX } from "lucide-react";
-import { formatNumber, formatUsd } from "@/blocks/format";
+import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { TraceBlock } from "@/blocks/components/TraceBlock";
-import { StatusPill } from "@/components/StatusPill";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { StatusPill } from "@agentic/console-kit/status-pill";
+import { Tile } from "@agentic/console-kit/tile";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@agentic/console-kit/table";
+import { cn } from "@agentic/console-kit/cn";
 import type { OpsRow, OpsView } from "./ops/types";
 import { useOps, useOpsTrace } from "./ops/useOps";
 
@@ -31,15 +32,6 @@ const ROUTE_NAME: Record<string, string> = {
 };
 const routeName = (r: string) => ROUTE_NAME[r] ?? r;
 const secs = (v: number | null) => (v === null ? "–" : `${formatNumber(v)} s`);
-
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border bg-card px-4 py-3.5">
-      <p className="text-[26px] leading-tight font-bold tracking-tight tabular-nums">{value}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{label}</p>
-    </div>
-  );
-}
 
 function Tiles({ v }: { v: OpsView }) {
   const t = v.totals;

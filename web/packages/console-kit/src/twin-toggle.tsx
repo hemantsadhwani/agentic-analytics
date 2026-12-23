@@ -1,8 +1,8 @@
-import { truncatedNote } from "@/blocks/format";
+import { truncatedNote } from "./format";
 import { useId, useState } from "react";
 import { Table2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { DataTable } from "./DataTable";
+import { Button } from "./button";
+import { DataTable } from "./data-table";
 
 export type Twin = { columns: string[]; rows: unknown[][]; truncated?: boolean };
 

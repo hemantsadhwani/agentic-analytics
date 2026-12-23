@@ -14,7 +14,7 @@
 import { EventType } from "@ag-ui/core";
 import type { components } from "@/api/schema";
 import { isAnswerState, type AnswerState } from "@/blocks/model";
-import { readSse } from "./sse";
+import { readSse } from "@agentic/console-kit/sse";
 
 export type RunInput = components["schemas"]["RunAgentInput"];
 /** One stage the core ran. `agent`: the sub-agent run it belongs to (an investigation's task);

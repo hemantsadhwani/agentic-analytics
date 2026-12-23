@@ -1,4 +1,4 @@
-import { TwinToggle, type Twin } from "./TwinToggle";
+import { TwinToggle, type Twin } from "./twin-toggle";
 
 export type { Twin };
 

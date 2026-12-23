@@ -1,16 +1,7 @@
 // The static sections below the question box, carried over word for word from
 // infra/site/index.html (proof, how it works, features, built with).
 import { Database, FileText, Filter, Lock, MessageCircle, ShieldCheck, TrendingUp } from "lucide-react";
-
-export const Step = ({ children, ok }: { children: React.ReactNode; ok?: boolean }) => (
-  <span aria-hidden className={`inline-grid size-9 place-items-center rounded-lg ${ok ? "bg-wash-good text-good" : "bg-accent text-accent-foreground"}`}>
-    {children}
-  </span>
-);
-
-export const Kicker = ({ children }: { children: React.ReactNode }) => (
-  <p className="mb-2 text-xs font-semibold tracking-wider text-primary uppercase">{children}</p>
-);
+import { Kicker, Step } from "@agentic/console-kit/section";
 
 export function Marketing() {
   return (

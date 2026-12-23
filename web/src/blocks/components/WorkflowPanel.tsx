@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { Step, SubAgent } from "@/agui/run";
 import type { Trace } from "@/blocks/model";
 import { stepDoers, workflowSummary } from "@/blocks/workflow";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@agentic/console-kit/collapsible";
 import { StepTree } from "./StepTree";
 
 /** "Agent workflow": every step of a finished answer and who did it. Collapsed. "Show the work"

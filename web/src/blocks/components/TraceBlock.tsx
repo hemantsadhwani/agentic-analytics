@@ -1,8 +1,8 @@
 import { ChevronRight, CircleX } from "lucide-react";
 import type { Trace, TraceSpan } from "@/blocks/model";
-import { formatNumber, formatUsd } from "@/blocks/format";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { cn } from "@/lib/utils";
+import { formatNumber, formatUsd } from "@agentic/console-kit/format";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@agentic/console-kit/collapsible";
+import { cn } from "@agentic/console-kit/cn";
 
 /** "850 ms" under a second, else "4.3 s". Display rounding only. */
 export function formatDuration(ms: number): string {

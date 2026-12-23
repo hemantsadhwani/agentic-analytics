@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Loader2 } from "lucide-react";
 import type { RunSnapshot, SubAgent } from "@/agui/run";
-import { StatusPill } from "@/components/StatusPill";
+import { StatusPill } from "@agentic/console-kit/status-pill";
 import { BlockList } from "./BlockList";
 import { StepTree } from "./components/StepTree";
 import { WorkflowPanel } from "./components/WorkflowPanel";

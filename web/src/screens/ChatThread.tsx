@@ -8,7 +8,7 @@ import type { RunSnapshot } from "@/agui/run";
 import { AnswerView } from "@/blocks/AnswerView";
 import { STATUS, TONE } from "@/blocks/labels";
 import type { Choice } from "@/blocks/model";
-import { StatusPill } from "@/components/StatusPill";
+import { StatusPill } from "@agentic/console-kit/status-pill";
 
 export type ChatItem = {
   id: string;
