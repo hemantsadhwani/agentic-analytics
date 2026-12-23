@@ -163,7 +163,7 @@ class Documents:
     """The chat's documents route. ``index=None`` is the baseline: every chunk goes in the prompt."""
     chunks: list[Chunk]
     provider: Any
-    index: Any = None                 # doc_index.DocIndex, for mode "retrieve"
+    index: Any = None                 # doc_index.open_index, for mode "retrieve"
     k: int = 5
 
     @property
@@ -172,5 +172,5 @@ class Documents:
 
     def readable(self, readers: frozenset[str] | None) -> list[Chunk]:
         """The chunks a caller in these groups may read (the baseline searches no index)."""
-        from agentic_reporting.doc_index import can_read
+        from agentic_reporting.doc_search import can_read
         return [c for c in self.chunks if can_read(c, set(readers or ()))]

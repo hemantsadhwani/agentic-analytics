@@ -36,6 +36,7 @@ from agentic_reporting.schema_graph import stem
 
 Kind = Literal["document", "query"]
 FAKE_DIM = 256
+COHERE_V3_DIM = 1024                  # fixed by the model; only Titan takes a size
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
@@ -91,7 +92,8 @@ class BedrockEmbedder:
     def __init__(self, model_id: str, region: str | None = None, client: Any = None,
                  dim: int = 512) -> None:
         pricing.require_price(model_id)
-        self.model_id, self.dim = model_id, dim
+        self.model_id = model_id
+        self.dim = COHERE_V3_DIM if model_id.startswith("cohere.embed") else dim
         self.region = region or os.environ.get("AWS_REGION") or "ap-south-1"
         self._client = client
         self.tokens, self.cost_usd = 0, 0.0
@@ -135,7 +137,6 @@ class BedrockEmbedder:
                 out += [normalise(v) for v in r["embeddings"]]
                 # Cohere v3 returns no token count; estimate 1 token per 4 characters.
                 n += sum(len(t) for t in batch) // 4
-            self.dim = len(out[0]) if out else self.dim
         else:
             raise ProviderUnavailable(f"no embedding adapter for {self.model_id!r}")
         return out, self._charge(n)

@@ -141,6 +141,7 @@ class RemoteDocs:
         self.adopted: str | None = None       # the ETag whose rows the local index holds
         self.rows = 0
         self.error: str | None = None
+        self.cleaned = False                  # leftovers looked for once, see _remove_leftovers
 
     def current(self) -> Any:
         docs = self.baked
@@ -149,6 +150,8 @@ class RemoteDocs:
         got = self.cache.current()
         etag = got[1] if got else None
         if etag == self.adopted:
+            if self.cache.state == "no index" and getattr(docs.index, "shared", False) and not self.cleaned:
+                self._remove_leftovers(docs)
             return docs
         try:
             if got is None:
@@ -163,6 +166,17 @@ class RemoteDocs:
             self.adopted = etag               # do not try this same file again on every question
             jsonlines.emit({"event": "document_index", "status": "adopt failed", "error": self.error})
         return docs
+
+    def _remove_leftovers(self, docs: Any) -> None:
+        """A shared index (Postgres) can still hold uploaded rows that no file holds any more: the
+        last document was deleted while no copy of the service was running to notice."""
+        try:
+            if docs.index.drop_source(SOURCE):
+                docs.chunks = docs.index.chunks()
+            self.cleaned = True
+        except Exception as exc:  # noqa: BLE001  asked again at the next question; the chat goes on
+            self.error = f"{type(exc).__name__}: {exc}"[:200]
+            jsonlines.emit({"event": "document_index", "status": "clean-up failed", "error": self.error})
 
     def status(self) -> dict[str, Any]:
         return {**self.cache.status(), "rows": self.rows, "adopted": self.adopted,

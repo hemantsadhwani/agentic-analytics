@@ -21,7 +21,8 @@ name: ci
 #   graphdb            ── Neo4j 5 as a service container: the graph loads idempotently, equals the RDF
 #                         graph (mutations caught), Cypher = SQL, governed text-to-Cypher (offline writer)
 #   stores             ── Postgres + pgvector and Redis as service containers: the state-store contract
-#                         and the rate limiter against real servers (ADR-0020)
+#                         and the rate limiter against real servers (ADR-0020); the document index's
+#                         contract and the golden document questions on Postgres (ADR-0040)
 #   web                ── the React console (ADR-0031): generated types match the Python service,
 #                         ESLint, tsc, Vitest (incl. the CSP drift test), the build with its
 #                         no-inline-script check, the CloudFront path function's tests, then
@@ -302,8 +303,16 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: pyproject.toml
+      - uses: actions/cache@v4
+        with:
+          path: samples/.cache
+          key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       - run: pip install -e ".[dev,postgres,redis]"
+      - run: python samples/load_adventureworks.py
       - run: pytest -q -rs tests/test_store_contract.py tests/test_ratelimit.py tests/test_blobs.py tests/test_identity.py
+      # ADR-0040: the document index keeps one contract on SQLite and on Postgres with pgvector.
+      - run: pytest -q -rs tests/test_doc_index_contract.py tests/test_doc_index_pg.py
+      - run: python -m eval.rag_eval --fake --index-url "$TEST_POSTGRES_URL"
 
   # ADR-0031. Node is pinned to the version the app was built and tested with. Python is here only
   # to dump the service's two contracts (openapi.json, blocks.schema.json): a route or block change

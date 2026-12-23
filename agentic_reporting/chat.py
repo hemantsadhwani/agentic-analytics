@@ -1199,10 +1199,8 @@ def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str =
         return None
     if mode == "all":
         return Documents(chunks, provider)
-    from agentic_reporting.doc_index import DocIndex
-    from agentic_reporting.embeddings import get_embedder
-    emb = get_embedder(embedder_name)
-    index = DocIndex(index_dir / f"docs_{Path(db).stem}_{embedder_name}.sqlite", emb)
+    from agentic_reporting.doc_index import open_index
+    index = open_index(index_dir, Path(db).stem, embedder_name)
     index.sync(chunks)
     return Documents(chunks, provider, index)
 

@@ -41,6 +41,7 @@ python -m eval.rag_eval --fake
 ## Common mistakes
 - Checking permissions after ranking. It can leak titles, or leave no results.
 - Mixing vectors from two embedding models. They cannot be compared.
+- Trusting an approximate index behind a narrow filter. It can miss most of the allowed passages.
 - Letting the model fill a gap when nothing good was found.
 
 ## New words
@@ -217,6 +218,10 @@ about that product and its parents, and new tables or markets slot in as new nod
    in-memory index (Postgres with an HNSW index, or a vector database).
 
 **HNSW** is the usual index for fast approximate nearest-neighbour search; most stores offer it.
+
+**The catch is the filter.** HNSW finds the nearest vectors first and drops the forbidden ones after. When only a few
+chunks are allowed, little or nothing is left. We measured it: 0 or 1 of 20. Count the allowed chunks first; when
+they are few, compare them all. This project has both stores and the numbers: [ADR-0040](../adr/0040-document-index-on-postgres-with-pgvector.md).
 
 ### Decision 5. What kind of application? The corpus decides the architecture
 
