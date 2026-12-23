@@ -8,7 +8,8 @@ phrases tie, ``chat`` asks the reader for a second reading:
    group-by columns, filter PHRASES, the time PHRASE, grain, comparison, ranking). The model
    writes no SQL and no dates (``read_request``). ``providers.plain_json`` reads a ranking
    written in sort words and asks an invalid reply once more, inside the one time limit.
-2. **Check** (``check_request``), in code, with the product's own parsers:
+2. **Settle** (``settle_columns``): a filter value read in the wrong column moves to its only column.
+   **Check** (``check_request``), in code, with the product's own parsers:
    * names: the metric is governed in this database; every column exists and is not a key;
      every column is reachable from the metric's table along joins many side to one side
      (the fan-trap rule ``link`` applies);
@@ -116,6 +117,24 @@ def values_for(idx: ValueIndex, column: str, phrase: str) -> list[str]:
     """The values of ``column`` that ``phrase`` names, by the value index's own lookup."""
     return sorted({v for o, v in idx.lookup.get(_words(phrase), [])
                    if idx.entities[o].column == column})
+
+
+def _columns_of(idx: ValueIndex, phrase: str) -> list[str]:
+    """Every column that has ``phrase`` as a value."""
+    return sorted({idx.entities[order].column for order, _ in idx.lookup.get(_words(phrase), [])})
+
+
+def settle_columns(req: ReadRequest | None, idx: ValueIndex) -> ReadRequest | None:
+    """The reading with each misplaced filter value moved to the only column that has it:
+    "Pacific" read as a region is a territory group. A value of two columns is never moved."""
+    if req is None:
+        return None
+    filters = []
+    for read in req.filters:
+        columns = _columns_of(idx, read.phrase)
+        misplaced = len(columns) == 1 and columns[0] != read.column
+        filters.append(read.model_copy(update={"column": columns[0]}) if misplaced else read)
+    return req.model_copy(update={"filters": filters})
 
 
 def _without(question: str, matches: list[ValueMatch]) -> str:

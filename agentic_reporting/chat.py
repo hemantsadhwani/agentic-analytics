@@ -644,11 +644,11 @@ def _wants_reader(question: str, lr: LinkResult, graph: Any) -> bool:
 def _reader_answer(question: str, warehouse: Warehouse, reader: Any,
                    answer_provider: Any) -> tuple[ChatAnswer | None, Any]:
     """Read, check, compile, answer. (None, reading) means: give today's answer."""
-    from agentic_reporting.reader import check_request, to_link
+    from agentic_reporting.reader import check_request, settle_columns, to_link
     g, idx = warehouse.schema, warehouse.index
     with progress.stage("read"):
         reading = reader.read(question)
-    req = reading.request
+    req = reading.request = settle_columns(reading.request, idx)
     if req is None:
         reading.outcome = "invalid" if (reading.error or "").startswith("invalid") else "error"
         return None, reading
