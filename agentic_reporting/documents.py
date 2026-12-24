@@ -141,7 +141,7 @@ def load_chunks(db: str | Path, documents_path: str | Path = DEFAULT_DOCUMENTS,
             if _has_tables(db, src.get("requires", [])):   # notes about one warehouse only
                 chunks += _file_chunks(src, base)
         elif src["kind"] == "ingested":
-            continue      # its chunks come from the ingestion pipeline's index (ADR-0038)
+            continue      # the upload pipeline writes its chunks into the index itself (ADR-0038)
         else:
             raise ValueError(f"unknown document source kind {src['kind']!r}")
     chunks += extra or []

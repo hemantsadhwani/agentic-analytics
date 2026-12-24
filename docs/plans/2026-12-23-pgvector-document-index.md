@@ -2,7 +2,7 @@
 
 **Size:** feature (a new module behind an existing interface; nothing is deployed)
 **Date:** 2026-12-23
-**Status:** built and tested on 23 Dec 2026, not deployed. Approved by the owner the same day ("build the pgvector
+**Status:** built and tested on 23 Dec 2026, then replaced the same day by [Amazon S3 Vectors](2026-12-23-document-index-on-s3-vectors.md). Approved by the owner the same day ("build the pgvector
 document search"). Push and merge wait for a separate yes.
 
 ## Goal

@@ -1,15 +1,21 @@
-"""What every document index shares: the result types, who may read a chunk, and the search flow.
+"""One document search: the result types, who may read a chunk, and the order of the steps.
 
-    found = retrieve(rows, embed, queries, k=5, scope=SearchScope(readers={"finance"}))
+    found = retrieve(index, embed, queries, k=5, scope=SearchScope(readers={"finance"}))
 
-Two indexes use it: ``doc_index.DocIndex`` (one SQLite file) and ``doc_index_pg.PostgresDocIndex``
-(Postgres with pgvector, ADR-0040). Each brings its own keyword search, vector search and filters
-(``SearchRows``); the order of the steps, the rank fusion and the rules below are written once, here.
+``doc_index.DocIndex`` brings the two searches (words and meaning); what happens around them is here.
 
+* **Hybrid.** Keyword search finds exact names and codes ("Mountain-200"); vector search finds meaning
+  ("lightest frame" ~ "best quality aluminum frame"). Each gives a ranked list of 20. Reciprocal rank
+  fusion scores a chunk ``sum(1 / (60 + rank))`` over the lists it is in: no model, no tuning.
 * **Readers are closed by default and never dropped.** A chunk stamped for a group is searched only
   for a caller in that group. The filter runs before ranking, so a hidden chunk never takes a rank.
-* **``only`` is strict.** Nothing left to search: no hits, and no embedding is paid for.
-* **An entity filter is a hint.** When no chunk matches it, it is dropped and the result says so.
+* **``only`` is strict.** Nothing left to search: no hits.
+* **An entity filter is a hint.** A named product model or subcategory narrows the search ("the
+  Mountain-200's battery life" must not be answered from the Taillight's batteries). When no chunk
+  matches it, it is dropped and the result says so. A category word (Bikes) never filters: measured on
+  the golden set, it lost the Hitch Rack for "How many bikes does the Hitch Rack carry?".
+* **Extra queries** (rewrites of the question) add their own two lists to the same fusion. Ranks and
+  cosine on a ``Hit`` still describe the question's own lists.
 """
 
 from __future__ import annotations
@@ -17,7 +23,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import RLock
 from typing import Any, Protocol
 
@@ -28,6 +34,7 @@ from agentic_reporting.schema_graph import STOP, TIME_WORDS
 RRF_K = 60
 CANDIDATES = 20
 EVERYONE = "all"                      # meta["readers"] value: open to every caller
+NOBODY = "-"                          # stored for a chunk whose list of readers is empty
 _WORD_RE = re.compile(r"[A-Za-z0-9]+")
 
 
@@ -73,61 +80,50 @@ class SearchScope:
 # --- one search ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class Allowed:
-    """The rows one search may rank. ``rows`` is the store's own form of them (a set of ids, or a
-    condition in SQL). ``nothing``: a filter was given and it left no row."""
-    rows: Any
-    nothing: bool = False
+class Found:
+    """One chunk in one ranked list, best first. ``cosine`` is 0 in a keyword list."""
+    chunk: Chunk
+    cosine: float = 0.0
 
 
-class SearchRows(Protocol):
-    """What a store brings to ``retrieve``: its filter, its two searches and its rows."""
+class SearchLists(Protocol):
+    """What an index brings to ``retrieve``: two ranked lists per query, keyword then vector."""
 
-    def allowed(self, scope: SearchScope) -> Allowed: ...
-    def keyword(self, question: str, rows: Any) -> list[str]: ...
-    def vector(self, vector: list[float], rows: Any) -> list[tuple[str, float]]: ...
-    def load(self, ids: list[str]) -> dict[str, Chunk]: ...
+    def search(self, queries: list[str], vectors: list[list[float]],
+               scope: SearchScope) -> list[list[Found]]: ...
 
 
 EmbedQueries = Callable[[list[str]], tuple[list[list[float]], float]]
 
 
-def retrieve(store: SearchRows, embed: EmbedQueries, queries: list[str], k: int,
+def retrieve(index: SearchLists, embed: EmbedQueries, queries: list[str], k: int,
              scope: SearchScope) -> Retrieval:
     """The top ``k`` chunks for ``queries`` (``all_queries``: the question first). ``embed``
     returns the queries' vectors and what that one call cost."""
-    chosen = store.allowed(SearchScope(only=scope.only, readers=scope.readers))
-    if chosen.nothing:
+    if scope.only is not None and not scope.only:
         return Retrieval([], 0, 0.0, queries=queries)
-    dropped = False
-    if scope.entities:
-        narrowed = store.allowed(scope)
-        if narrowed.nothing and scope.only is not None:    # ``only`` is strict: nothing to search
-            return Retrieval([], 0, 0.0, queries=queries)
-        dropped = narrowed.nothing
-        chosen = chosen if dropped else narrowed
     vectors, cost = embed(queries)
-    keyword = store.keyword(queries[0], chosen.rows)
-    nearest = store.vector(vectors[0], chosen.rows)
-    ranked = [keyword, [chunk_id for chunk_id, _ in nearest]]
-    for query, vector in zip(queries[1:], vectors[1:], strict=True):
-        ranked.append(store.keyword(query, chosen.rows))
-        ranked.append([chunk_id for chunk_id, _ in store.vector(vector, chosen.rows)])
-    cosines = dict(nearest)
-    return Retrieval(_top_hits(store, ranked, cosines, k), len(keyword),
-                     round(max(cosines.values(), default=0.0), 4),
-                     filtered_by={} if dropped else dict(scope.entities or {}),
+    lists = index.search(queries, vectors, scope)
+    dropped = False
+    if scope.entities and scope.only is None and not any(lists):
+        dropped = True                    # no chunk is about that product: search without the hint
+        lists = index.search(queries, vectors, replace(scope, entities=None))
+    found_any = any(lists)
+    cosines = [found.cosine for found in lists[1]]
+    return Retrieval(_top_hits(lists, k), len(lists[0]), round(max(cosines, default=0.0), 4),
+                     filtered_by=dict(scope.entities or {}) if found_any and not dropped else {},
                      filter_dropped=dropped, embed_cost_usd=cost, queries=queries)
 
 
-def _top_hits(store: SearchRows, ranked: list[list[str]], cosines: dict[str, float],
-              k: int) -> list[Hit]:
+def _top_hits(lists: list[list[Found]], k: int) -> list[Hit]:
     """The fused top ``k``. Ranks and cosine describe the question's own two lists (the first two)."""
-    fused = rrf(*ranked)
+    ids = [[found.chunk.id for found in ranked] for ranked in lists]
+    chunks = {found.chunk.id: found.chunk for ranked in lists for found in ranked}
+    cosines = {found.chunk.id: found.cosine for found in lists[1]}
+    fused = rrf(*ids)
     top = sorted(fused, key=lambda chunk_id: (-fused[chunk_id], chunk_id))[:k]
-    chunks = store.load(top)
-    return [Hit(chunks[chunk_id], round(fused[chunk_id], 6), _rank(ranked[0], chunk_id),
-                _rank(ranked[1], chunk_id), round(cosines.get(chunk_id, 0.0), 4)) for chunk_id in top]
+    return [Hit(chunks[chunk_id], round(fused[chunk_id], 6), _rank(ids[0], chunk_id),
+                _rank(ids[1], chunk_id), round(cosines.get(chunk_id, 0.0), 4)) for chunk_id in top]
 
 
 def _rank(ranked: list[str], chunk_id: str) -> int | None:
@@ -181,40 +177,41 @@ def can_read(chunk: Chunk, readers: set[str] | None) -> bool:
     return EVERYONE in allowed or bool(readers and allowed & set(readers))
 
 
-def dumps(value: dict[str, Any]) -> str:
-    """Stable JSON, so a stored stamp compares equal to the same stamp written again."""
-    return json.dumps(value, sort_keys=True)
-
-
-def same_json(stored: str | None, value: dict[str, Any]) -> bool:
-    """Stored JSON text and a stamp, compared in one stable form (an index written before
-    ``sort_keys`` keeps its key order on disk; that is not a change)."""
-    try:
-        return dumps(json.loads(stored or "{}")) == dumps(value)
-    except (TypeError, ValueError):
-        return False
+def readers_of(chunk: Chunk) -> list[str]:
+    """The groups that may read ``chunk``, as the index stores them. Never empty: a chunk open to all
+    says ``"all"``, and one that nobody may read says ``NOBODY``."""
+    stamp = chunk.meta.get("readers") if chunk.meta else None
+    if stamp is None:
+        return [EVERYONE]
+    groups = {stamp} if isinstance(stamp, str) else set(stamp)
+    return sorted(groups) or [NOBODY]
 
 
 # --- what a sync has to do --------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class SyncPlan:
-    """The difference between the chunks wanted and the rows a store holds."""
+    """The difference between the chunks wanted and the rows an index holds."""
     to_embed: list[Chunk]             # new chunks and changed texts, in the caller's order
     added: int                        # how many of them are new
-    restamped: list[Chunk]            # only ``entities`` or ``meta`` changed: rewrite in place
+    restamped: list[Chunk]            # only ``entities`` or ``meta`` changed: no new embedding
     unchanged: int
     gone: list[str]                   # ids no longer wanted
 
 
-def plan_sync(chunks: list[Chunk], have: dict[str, tuple[str, str, str]]) -> SyncPlan:
-    """``have``: chunk id -> (hash, entities as JSON text, meta as JSON text)."""
+def stamp_of(chunk: Chunk) -> str:
+    """What a chunk is about and who may read it, as stable JSON: equal stamps compare equal."""
+    return json.dumps({"entities": chunk.entities, "meta": chunk.meta}, sort_keys=True)
+
+
+def plan_sync(chunks: list[Chunk], have: dict[str, tuple[str, str]]) -> SyncPlan:
+    """``have``: chunk id -> (text hash, stamp)."""
     to_embed, restamped = [], []
     for chunk in chunks:
-        stored = have.get(chunk.id)
-        if stored is None or stored[0] != chunk.hash:
+        stored_hash, stamp = have.get(chunk.id, ("", ""))
+        if stored_hash != chunk.hash:
             to_embed.append(chunk)
-        elif not (same_json(stored[1], chunk.entities) and same_json(stored[2], chunk.meta)):
+        elif stamp != stamp_of(chunk):
             restamped.append(chunk)
     wanted = {chunk.id for chunk in chunks}
     return SyncPlan(to_embed, sum(1 for chunk in to_embed if chunk.id not in have), restamped,

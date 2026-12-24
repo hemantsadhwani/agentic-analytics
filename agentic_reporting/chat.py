@@ -1169,8 +1169,8 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents,
             r = docs.index.retrieve(question, k=docs.k, scope=scope)
         embed_cost = r.embed_cost_usd     # this call's own cost (calls may overlap)
         passages = [h.chunk for h in r.hits]
-        assumptions.append(f"searched {len(docs.chunks)} document chunks (keyword + vector, "
-                           f"rank fusion); the top {len(passages)} went to the model")
+        assumptions.append("searched the document index (keyword + vector, rank fusion); "
+                           f"the top {len(passages)} went to the model")
         if r.filtered_by:
             assumptions.append("only chunks about " + "; ".join(
                 f"{', '.join(v)}" for v in r.filtered_by.values()))
@@ -1188,9 +1188,9 @@ def _documents_answer(question: str, matches: list[Any], docs: Documents,
     return out
 
 
-def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str = "fake",
-                  index_dir: Path = Path(".agentic_reporting")) -> Documents | None:
-    """Load the document chunks for ``db``; for mode "retrieve", sync the index first."""
+def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str = "fake") -> Documents | None:
+    """The documents route for ``db``. Mode "retrieve" searches the shared index, which the deploy
+    fills (``infra/document_index.py``); an index in memory is new and empty, so it is filled here."""
     if mode == "off":
         return None
     from agentic_reporting.documents import load_chunks
@@ -1200,8 +1200,10 @@ def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str =
     if mode == "all":
         return Documents(chunks, provider)
     from agentic_reporting.doc_index import open_index
-    index = open_index(index_dir, Path(db).stem, embedder_name)
-    index.sync(chunks)
+    from agentic_reporting.embeddings import get_embedder
+    index = open_index(Path(db).stem, get_embedder(embedder_name))
+    if index.in_memory:
+        index.sync(chunks)
     return Documents(chunks, provider, index)
 
 

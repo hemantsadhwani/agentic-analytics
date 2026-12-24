@@ -148,7 +148,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: build-${{ github.run_id }}
 
-      - name: Build the chat zip (one Titan call for the document index)
+      - name: Build the chat zip
         id: zip
         run: |
           python infra/build_chat_lambda.py
@@ -186,14 +186,13 @@ jobs:
           fi
 
       # ADR-0029. The wheels are pinned to the versions the tests above passed with (as the zip's
-      # are), and the document index is taken out of the chat zip: no second Titan call, and the
-      # image and the zip run the same files.
+      # are): the image and the zip run the same files.
       - name: Package the agent service source; reuse the image if this content was built before
         id: service
         run: |
           set -o pipefail # a failure before | tee must fail the step
           python infra/linux_deps.py service --check --write | tail -2
-          TAG=$(python infra/package_service_source.py --index-from infra/build/chat_lambda.zip | sed -n 's/^IMAGE_TAG=//p')
+          TAG=$(python infra/package_service_source.py | sed -n 's/^IMAGE_TAG=//p')
           python infra/image_promote.py find --missing-ok --repository "$DEV_SERVICE_REPOSITORY" --tag "$TAG" | tee -a "$GITHUB_OUTPUT"
 
       - name: Build the agent service image in CodeBuild (only when its source changed)
@@ -298,6 +297,13 @@ jobs:
       - name: Make sure the knowledge graph exists (Neptune graph session aref-dev-kg)
         id: kg
         run: echo "id=$(python infra/neptune_graph.py ensure --name aref-dev-kg)" >> "$GITHUB_OUTPUT"
+      # ADR-0041: the document index in S3 Vectors. Before the plan, so the new code finds it filled.
+      # It embeds only new or changed text, adds uploads the index lacks, and fails if a golden
+      # question no longer finds its chunk. The code dev runs now does not use it.
+      - name: Fill the document index (S3 Vectors) and check that search finds the golden chunks
+        run: |
+          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
+          python infra/document_index.py fill --env dev
       # agui_origin_host: the AG-UI function URL's host, read back from dev's own state (agui.tf
       # says why it cannot be a reference). "" on the run that first makes the URL; the step
       # "Route the AG-UI paths" below then adds the two CloudFront behaviours.
@@ -426,7 +432,6 @@ jobs:
           NEPTUNE_GRAPH_ID: ${{ steps.kg.outputs.id }}
           LIVE_TESTS: ${{ steps.graphin.outputs.run }}
         run: |
-          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
           python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
           if [ "$LIVE_TESTS" = "true" ]; then
             pytest -q tests/test_graphdb.py tests/test_graph_chat.py

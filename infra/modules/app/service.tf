@@ -148,7 +148,8 @@ resource "aws_lambda_function" "service" {
     variables = local.chat_env
   }
   depends_on = [aws_cloudwatch_log_group.service, aws_iam_role_policy.service_logs,
-  aws_iam_role_policy.chat, aws_ecr_repository_policy.service, aws_iam_role_policy.service_pull_shared]
+    aws_iam_role_policy.chat, aws_iam_role_policy.chat_docs_index, aws_ecr_repository_policy.service,
+  aws_iam_role_policy.service_pull_shared]
 }
 
 # Prod's service runs dev's image, as prod's pipeline does (pipeline.tf, pipeline_pull_shared):

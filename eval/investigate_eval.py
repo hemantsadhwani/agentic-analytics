@@ -689,7 +689,7 @@ def build_env(fake: bool, store: str | None) -> Env:
         tmp = tempfile.TemporaryDirectory(prefix="investigate_eval_",
                                           ignore_cleanup_errors=True)
         sql_p, ans_p = get_providers("fake", DB)
-        docs = documents_for(DB, "retrieve", FakeRagProvider(), "fake", Path(tmp.name))
+        docs = documents_for(DB, "retrieve", FakeRagProvider(), "fake")
         if store is None:
             try:
                 from forecasting.fixture_store import build_store

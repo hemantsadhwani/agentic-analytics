@@ -1,149 +1,87 @@
-"""Layer 6, index: build the documents' index, and replace it only if nobody else did.
+"""Layer 6, index: make the document index hold exactly what a document's chunk file says.
 
-    stats = rebuild(store, db=None, embedder=get_embedder("titan"))
+    stats = publish(store, index, "price-list")
 
-**Whose index.** The file this layer writes holds every ingested document's chunks
-(``chunks/<doc>.jsonl``), each with its vector. The chat keeps its own index of the product's
-sources (product descriptions, promotions, data notes), built into its image at deploy; it
-copies this file's rows into that index (``remote_index``, ``DocIndex.adopt``), so a question
-searches ONE index in one embedding space. Until the first file is ingested there is no such
-object, and the chat is exactly what it was. ``db`` is for a laptop and the evals: with a
-warehouse file the product's own sources are indexed into the same file, so one file holds
-what the chat ends up searching.
+**Whose rows.** The index the chat searches (``doc_index``) is made of parts. Each uploaded document is
+one part, and only its own runs write it. Two documents that land together cannot undo each other.
 
-**Only what changed is embedded.** The current index is downloaded and ``DocIndex.sync`` is run
-on it: a chunk whose text hash is already there is not embedded again, a chunk that is gone is
-deleted, a chunk whose stamps changed is restamped without a model call.
+**The file decides.** ``chunks/<doc>.jsonl`` says what the index must hold for the document; no file
+means nothing. After writing, the file is read again. If a newer run has replaced it in the meantime,
+the work is done again with the new one, so the last file written wins whatever order the runs end in.
 
-**A gate before the swap.** The new file replaces the old one only after it is checked: no
-quarantined chunk is in it, every chunk that should be there is, and it holds no duplicate.
-A failed check leaves the old index in place and fails the step.
+**Only what changed is embedded** (``DocIndex.sync``): a chunk whose text is already there keeps its vector.
 
-**Two runs at once.** The replace is conditional (``Store.put_if`` on the tag that was read). The
-tag is read BEFORE the chunk files are listed. A run that finishes after our listing has then
-changed the tag, so our older list cannot overwrite its index. The run that loses reads the
-winner's file and adds its own chunks: at most ``TRIES`` rounds.
-
-**What is in it.** The file says so itself: a ``manifest`` row in its ``meta`` table (counts per
-document, embedding model, when built). It travels inside the one conditional write, so it can
-never describe another run's index (``read_manifest``).
+**A gate on both sides.** Before writing: no quarantined chunk, no id twice, and every chunk says who
+may read it. After writing: the part is read back and must hold exactly the wanted chunks, text and
+stamps; if it does not, another run was writing too, and the work is done again.
 """
 
 from __future__ import annotations
 
-import json
-import tempfile
-import time
-from pathlib import Path
+from collections import Counter
 from typing import Any
 
-from agentic_reporting.documents import Chunk, load_chunks
+from agentic_reporting.doc_search import stamp_of
+from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest.workspace import (
-    INDEX_KEY,
     Store,
+    chunks_key,
     get_chunks,
     get_quarantine,
+    quarantine_key,
 )
 
 TRIES = 4
-SQLITE = "application/vnd.sqlite3"
-MANIFEST = "ingest_manifest"            # the key of the manifest row in the index's meta table
 
 
 class IndexRejected(RuntimeError):
-    """The new index failed its check and was not published. The old one stays."""
+    """The chunks failed the check before writing. Nothing was written."""
 
 
 class IndexBusy(RuntimeError):
-    """Other runs replaced the index ``TRIES`` times in a row. Retried by the state machine."""
+    """Other runs of the same document kept writing. Retried by the state machine."""
 
 
-def wanted_chunks(store: Store, db: str | Path | None) -> tuple[list[Chunk], dict[str, int], set[str]]:
-    """Every chunk the index must hold, how many per document, and the ids it must never hold.
-    The counts leave out banned ids: they say what the index holds, not what the files list."""
-    chunks: list[Chunk] = []
-    if db is not None:
-        own, _ = load_chunks(db)
-        chunks += own
-    banned = {q.id for key in store.keys("quarantine/") for q in get_quarantine(store, key)}
-    per_doc: dict[str, int] = {}
-    for key in store.keys("chunks/"):
-        doc_id = key[len("chunks/"):-len(".jsonl")]
-        mine = get_chunks(store, key)
-        per_doc[doc_id] = sum(1 for c in mine if c.id not in banned)
-        chunks += mine
-    return chunks, per_doc, banned
+def part_of(doc_id: str) -> str:
+    """The name of a document's part of the index."""
+    return f"doc:{doc_id}"
 
 
-def verify(index: Any, wanted: list[Chunk], banned: set[str]) -> None:
-    """The gate. Raises ``IndexRejected`` with the reason."""
-    have = [c.id for c in index.chunks()]
-    want = [c.id for c in wanted]
-    if len(set(want)) != len(want):
-        dupes = sorted({i for i in want if want.count(i) > 1})[:5]
-        raise IndexRejected(f"duplicate chunk ids: {dupes}")
-    if set(have) != set(want):
-        raise IndexRejected(f"index holds {len(have)} chunks, expected {len(want)}; "
-                            f"missing {sorted(set(want) - set(have))[:3]}, "
-                            f"extra {sorted(set(have) - set(want))[:3]}")
-    leaked = sorted(set(have) & banned)
+def names_readers(chunk: Chunk) -> bool:
+    """True when the chunk says who may read it: a list of group names, not empty. An upload without
+    one is refused; in the index, a chunk with no list would be open to everybody."""
+    readers = chunk.meta.get("readers")
+    return isinstance(readers, list) and bool(readers) and all(isinstance(r, str) and r for r in readers)
+
+
+def check_wanted(wanted: list[Chunk], banned: set[str]) -> None:
+    """The gate before writing. Raises ``IndexRejected`` with the reason."""
+    twice = sorted(chunk_id for chunk_id, count in Counter(c.id for c in wanted).items() if count > 1)
+    if twice:
+        raise IndexRejected(f"duplicate chunk ids: {twice[:5]}")
+    leaked = sorted({chunk.id for chunk in wanted} & banned)
     if leaked:
-        raise IndexRejected(f"quarantined chunks in the index: {leaked[:5]}")
+        raise IndexRejected(f"quarantined chunks among the ones to index: {leaked[:5]}")
+    unnamed = [chunk.id for chunk in wanted if not names_readers(chunk)]
+    if unnamed:
+        raise IndexRejected(f"chunks that do not say who may read them: {unnamed[:5]}")
 
 
-def rebuild(store: Store, *, db: str | Path | None, embedder: Any,
-            workdir: str | Path | None = None, tries: int = TRIES) -> dict[str, Any]:
-    """Make the published index hold exactly the wanted chunks. Returns what it did."""
-    from agentic_reporting.doc_index import DocIndex
-    t0 = time.perf_counter()
-    last: dict[str, Any] = {}
-    if workdir is not None:
-        Path(workdir).mkdir(parents=True, exist_ok=True)
+def same(held: list[Chunk], wanted: list[Chunk]) -> bool:
+    """The gate after writing: the same ids, texts and stamps."""
+    def content(chunks: list[Chunk]) -> set[tuple[str, str, str]]:
+        return {(chunk.id, chunk.hash, stamp_of(chunk)) for chunk in chunks}
+    return content(held) == content(wanted)
+
+
+def publish(store: Store, index: Any, doc_id: str, tries: int = TRIES) -> dict[str, Any]:
+    """Bring the document's part of the index in step with its chunk file. Returns what it did."""
+    key = chunks_key(doc_id)
     for attempt in range(1, tries + 1):
-        current = store.get_with_tag(INDEX_KEY)          # before the listing: see "Two runs at once"
-        wanted, per_doc, banned = wanted_chunks(store, db)
-        wanted = [c for c in wanted if c.id not in banned]
-        with tempfile.TemporaryDirectory(dir=workdir, prefix="index-",
-                                         ignore_cleanup_errors=True) as tmp:
-            path = Path(tmp) / "docs_index.sqlite"
-            if current is not None:
-                path.write_bytes(current[0])
-            index = DocIndex(path, embedder)
-            try:
-                stats = index.sync(wanted)
-                verify(index, wanted, banned)
-                manifest = {"chunks": len(wanted), "documents": per_doc,
-                            "embed_model": stats["embed_model"],
-                            "own_sources": len(wanted) - sum(per_doc.values()),
-                            "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-                with index.conn:
-                    index.conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)",
-                                       (MANIFEST, json.dumps(manifest, sort_keys=True)))
-            finally:
-                index.close()
-            data = path.read_bytes()
-        last = {**stats, "chunks": len(wanted), "documents": per_doc, "attempt": attempt,
-                "bytes": len(data), "seconds": round(time.perf_counter() - t0, 2)}
-        if store.put_if(INDEX_KEY, data, SQLITE, tag=current[1] if current else None):
-            return last
-    raise IndexBusy(f"the index was replaced by other runs {tries} times; last: {json.dumps(last)}")
-
-
-def read_manifest(store: Store, workdir: str | Path | None = None) -> dict[str, Any] | None:
-    """What the published index holds, read from the index itself; None before the first build."""
-    import sqlite3
-    current = store.get(INDEX_KEY)
-    if current is None:
-        return None
-    if workdir is not None:
-        Path(workdir).mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=workdir, prefix="manifest-",
-                                     ignore_cleanup_errors=True) as tmp:
-        path = Path(tmp) / "docs_index.sqlite"
-        path.write_bytes(current)
-        conn = sqlite3.connect(path)
-        try:
-            row = conn.execute("SELECT value FROM meta WHERE key = ?", (MANIFEST,)).fetchone()
-        finally:
-            conn.close()
-    return None if row is None else {**json.loads(row[0]), "bytes": len(current)}
+        before = store.get(key)
+        wanted = get_chunks(store, key)
+        check_wanted(wanted, {q.id for q in get_quarantine(store, quarantine_key(doc_id))})
+        stats = index.sync(wanted, part=part_of(doc_id))
+        if same(index.chunks(part_of(doc_id)), wanted) and store.get(key) == before:
+            return {**stats, "chunks": len(wanted), "attempt": attempt}
+    raise IndexBusy(f"{doc_id}: other runs changed it {tries} times while it was being indexed")

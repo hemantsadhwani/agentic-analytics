@@ -1,8 +1,9 @@
-"""One contract, both document indexes (ADR-0040): SQLite and Postgres with pgvector.
+"""One contract for the document index (ADR-0041), on both clients: the stand-in in memory, and the real
+Amazon S3 Vectors.
 
-The same tests run on each, so "the search can move to Postgres" is a tested claim. Postgres runs
-only when ``TEST_POSTGRES_URL`` names a throwaway database with pgvector (CI sets one up). Every
-test uses a fresh index name and drops its tables, so it never touches other rows.
+The offline tests stand on ``MemoryVectors``, so it must behave as the service does: the same tests run on
+both. The service runs only when ``TEST_VECTOR_BUCKET`` names a vector bucket made for tests; every test
+makes its own index there and deletes it.
 """
 
 from __future__ import annotations
@@ -11,19 +12,19 @@ import os
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex
-from agentic_reporting.doc_search import Retrieval, SearchScope
+from agentic_reporting.doc_index import CATALOGUE, SETTINGS, DocIndex, index_name, open_index
+from agentic_reporting.doc_search import Found, Retrieval, SearchScope
 from agentic_reporting.documents import Chunk
 from agentic_reporting.embeddings import FakeEmbedder
+from agentic_reporting.vectors_memory import MemoryVectors
 
 MODEL = "DimProduct.ModelName"
 QUESTION = "cable lock keys"
-OpenIndex = Callable[..., Any]
+Opener = Callable[..., DocIndex]
 
 
 class OtherModel(FakeEmbedder):
@@ -51,47 +52,68 @@ def uploaded(number: int, text: str = "a flyer row about zorbulax racks", **meta
     return Chunk(f"doc:flyer:{number}", "doc", f"Flyer row {number}", text, {}, {"page": 1, **meta})
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
-def open_index(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[OpenIndex]:
-    """Opens this test's one index; calling it again opens the same index a second time."""
-    opened: list[Any] = []
-    if request.param == "sqlite":
-        def opener(embedder: Any = None) -> Any:
-            opened.append(DocIndex(tmp_path / "docs.sqlite", embedder or FakeEmbedder()))
-            return opened[-1]
-    else:
-        url = os.environ.get("TEST_POSTGRES_URL")
-        if not url:
-            pytest.skip("TEST_POSTGRES_URL is not set: no throwaway Postgres with pgvector")
-        from agentic_reporting.doc_index_pg import PostgresDocIndex
-        name = f"t_{uuid.uuid4().hex[:12]}"
+class InMemory:
+    """One stand-in client per index name, as a bucket holds one index per name."""
 
-        def opener(embedder: Any = None) -> Any:
-            opened.append(PostgresDocIndex(url, name, embedder or FakeEmbedder()))
-            return opened[-1]
-    yield opener
-    for index in opened:
-        if hasattr(index, "drop"):
-            index.drop()
-        index.close()
+    bucket = "memory"
+
+    def __init__(self) -> None:
+        self.clients: dict[str, MemoryVectors] = {}
+
+    def client(self, name: str, dim: int) -> Any:
+        return self.clients.setdefault(name, MemoryVectors())
+
+    def clean(self) -> None:
+        self.clients.clear()
+
+
+class OnAws:
+    """The real service: an index is made when a test first opens it, and deleted after the test."""
+
+    def __init__(self, bucket: str) -> None:
+        from agentic_reporting.aws_clients import s3_vectors
+        self.bucket, self.aws, self.made = bucket, s3_vectors(), set()
+
+    def client(self, name: str, dim: int) -> Any:
+        if name not in self.made:
+            self.aws.create_index(vectorBucketName=self.bucket, indexName=name, dimension=dim, **SETTINGS)
+            self.made.add(name)
+        return self.aws
+
+    def clean(self) -> None:
+        for name in self.made:
+            self.aws.delete_index(vectorBucketName=self.bucket, indexName=name)
+
+
+@pytest.fixture(params=["memory", "aws"])
+def opener(request: pytest.FixtureRequest) -> Iterator[Opener]:
+    """Opens this test's index; calling it again opens the same index a second time."""
+    bucket = os.environ.get("TEST_VECTOR_BUCKET")
+    if request.param == "aws" and not bucket:
+        pytest.skip("TEST_VECTOR_BUCKET is not set: no vector bucket for tests")
+    place: Any = OnAws(bucket) if request.param == "aws" else InMemory()
+    test = f"t{uuid.uuid4().hex[:12]}"
+
+    def open_it(embedder: Any = None) -> DocIndex:
+        embedder = embedder or FakeEmbedder()
+        name = index_name(test, embedder)
+        return DocIndex(place.client(name, embedder.dim), place.bucket, name, embedder)
+    yield open_it
+    place.clean()
+
+
+def names(found: list[Found]) -> list[str]:
+    return [hit.chunk.id for hit in found]
 
 
 def ids(found: Retrieval) -> list[str]:
     return [hit.chunk.id for hit in found.hits]
 
 
-def build_file(path: Path, chunks: list[Chunk], embedder: Any = None) -> Path:
-    """An index file as the upload pipeline publishes it."""
-    index = DocIndex(path, embedder or FakeEmbedder())
-    index.sync(chunks)
-    index.close()
-    return path
-
-
 # --- keeping the index in step -----------------------------------------------------------
 
-def test_sync_adds_changes_and_deletes_and_pays_only_for_changed_text(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_sync_adds_changes_and_deletes_and_pays_only_for_changed_text(opener: Opener) -> None:
+    index = opener()
     first = index.sync(BIKES)
     assert first["added"] == 3 and first["embed_tokens"] > 0
     again = index.sync(BIKES)
@@ -103,8 +125,8 @@ def test_sync_adds_changes_and_deletes_and_pays_only_for_changed_text(open_index
     assert index.keyword("batteries") == []                     # nor is replaced text
 
 
-def test_a_changed_stamp_is_rewritten_without_embedding(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_a_changed_stamp_is_rewritten_without_embedding(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
     stamped = product("road-150", "Road-150", BIKES[1].text, page=3, readers=["sales"])
     stats = index.sync([BIKES[0], stamped, BIKES[2]])
@@ -112,70 +134,71 @@ def test_a_changed_stamp_is_rewritten_without_embedding(open_index: OpenIndex) -
     assert {c.id: c.meta for c in index.chunks()}["product:road-150"] == {"page": 3, "readers": ["sales"]}
 
 
-def test_a_chunk_comes_back_exactly_as_it_was_stored(open_index: OpenIndex) -> None:
+def test_a_chunk_comes_back_exactly_as_it_was_stored(opener: Opener) -> None:
     chunk = Chunk("note:1", "note", 'Größe "quoted"', "Preis 1.376,99 € 日本 100%\nsecond line",
                   {MODEL: "O'Neil; DROP TABLE x"}, {"page": 2, "share": 0.25, "readers": ["all"]})
-    index = open_index()
+    index = opener()
     index.sync([chunk])
     assert index.chunks() == [chunk]
     scope = SearchScope(entities={MODEL: ["O'Neil; DROP TABLE x"]})
     assert ids(index.retrieve("Preis", scope=scope)) == ["note:1"]
 
 
-def test_another_embedding_model_starts_with_an_empty_index(open_index: OpenIndex) -> None:
-    open_index().sync(BIKES)
-    other = open_index(OtherModel())
+def test_another_embedding_model_starts_with_an_empty_index(opener: Opener) -> None:
+    opener().sync(BIKES)
+    other = opener(OtherModel())
     assert other.chunks() == []                                 # vectors of two models never mix
     assert other.sync(BIKES)["added"] == 3
 
 
-def test_a_second_opening_finds_the_same_rows(open_index: OpenIndex) -> None:
-    open_index().sync(BIKES)
-    second = open_index()
+def test_a_second_opening_finds_the_same_rows(opener: Opener) -> None:
+    opener().sync(BIKES)
+    second = opener()
     assert second.sync(BIKES)["unchanged"] == 3
     assert ids(second.retrieve("Which light uses AAA batteries?", k=1)) == ["product:taillight"]
 
 
 # --- searching ---------------------------------------------------------------------------
 
-def test_an_exact_product_name_with_a_hyphen_is_found_by_keyword(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_an_exact_product_name_with_a_hyphen_is_found_by_keyword(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
-    assert index.keyword("mountain-200")[0] == "product:mountain-200"
-    assert index.keyword("Tell me about the Road-150")[0] == "product:road-150"
-    assert index.keyword("the 200") == ["product:mountain-200"]        # the number alone, not "-200"
+    assert names(index.keyword("mountain-200"))[0] == "product:mountain-200"
+    assert names(index.keyword("Tell me about the Road-150"))[0] == "product:road-150"
+    assert names(index.keyword("the 200")) == ["product:mountain-200"]        # the number alone, not "-200"
 
 
-def test_words_match_by_their_stem_and_questions_are_never_operators(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_words_match_by_their_stem_and_questions_are_never_operators(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
-    assert index.keyword("winner competitions") == ["product:road-150"]
+    assert names(index.keyword("winner competitions")) == ["product:road-150"]
     for text in ("", "the of", "AND OR NOT !", "a & b | (c", "'; DROP TABLE chunks; --"):
         assert isinstance(index.keyword(text), list)
     assert len(index.chunks()) == 3
 
 
-def test_both_searches_rank_the_right_chunk_first(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_both_searches_rank_the_right_chunk_first(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
     top = index.retrieve("Which light uses AAA batteries?", k=2).hits[0]
     assert (top.chunk.id, top.keyword_rank, top.vector_rank) == ("product:taillight", 1, 1)
     assert 0 < top.cosine <= 1
 
 
-def test_the_cosine_is_the_same_number_on_every_store(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_the_cosine_is_the_true_cosine(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
     embedder = FakeEmbedder()
     question = embedder.embed(["night riding light"], kind="query")[0]
     want = {}
     for chunk, vector in zip(BIKES, embedder.embed([c.body for c in BIKES], kind="document"), strict=True):
         want[chunk.id] = sum(a * b for a, b in zip(question, vector, strict=True))
-    assert dict(index.vector(question)) == pytest.approx(want, abs=1e-5)
+    got = {hit.chunk.id: hit.cosine for hit in index.vector(question)}
+    assert got == pytest.approx(want, abs=1e-3)      # the service's own distance is rounded
 
 
-def test_extra_queries_add_lists_and_keep_the_questions_own_ranks(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_extra_queries_add_lists_and_keep_the_questions_own_ranks(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
     plain = index.retrieve("race winners", k=10)
     more = index.retrieve("race winners", k=10, extra_queries=["night batteries AAA", "RACE WINNERS", " "])
@@ -193,16 +216,16 @@ def test_extra_queries_add_lists_and_keep_the_questions_own_ranks(open_index: Op
     ({"finance", "admin"}, {"open", "public", "finance", "hr"}),
     ({"legal"}, {"open", "public"}),
 ])
-def test_a_caller_sees_only_the_chunks_stamped_for_them(open_index: OpenIndex, readers: set[str] | None,
+def test_a_caller_sees_only_the_chunks_stamped_for_them(opener: Opener, readers: set[str] | None,
                                                         want: set[str]) -> None:
-    index = open_index()
+    index = opener()
     index.sync(LOCKS)
     found = index.retrieve(QUESTION, k=10, scope=SearchScope(readers=readers))
     assert {chunk_id.split(":")[1] for chunk_id in ids(found)} == want
 
 
-def test_an_unusual_reader_stamp_stays_closed_or_open_as_written(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_an_unusual_reader_stamp_stays_closed_or_open_as_written(opener: Opener) -> None:
+    index = opener()
     index.sync([product("nobody", "Nobody-1", "Cable lock keys.", readers=[]),
                 product("one", "One-1", "Cable lock keys.", readers="finance"),
                 product("null", "Null-1", "Cable lock keys.", readers=None)])
@@ -211,8 +234,8 @@ def test_an_unusual_reader_stamp_stays_closed_or_open_as_written(open_index: Ope
     assert set(ids(finance)) == {"product:null", "product:one"}
 
 
-def test_a_hidden_chunk_never_takes_a_rank(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_a_hidden_chunk_never_takes_a_rank(opener: Opener) -> None:
+    index = opener()
     index.sync([*LOCKS, product("secret", "Secret-1", "Cable lock keys.", readers=["board"])])
     hidden = index.retrieve(QUESTION, k=10, scope=SearchScope(readers={"finance"}))
     assert "product:secret" not in ids(hidden)
@@ -220,8 +243,8 @@ def test_a_hidden_chunk_never_takes_a_rank(open_index: OpenIndex) -> None:
     assert min(hit.vector_rank for hit in hidden.hits if hit.vector_rank) == 1
 
 
-def test_a_named_product_narrows_the_search(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_a_named_product_narrows_the_search(opener: Opener) -> None:
+    index = opener()
     flyer = uploaded(1, "Ten percent off this month.", mentions={MODEL: ["Mountain-200"]})
     index.sync([*BIKES, flyer])
     found = index.retrieve("How many gears?", k=5, scope=SearchScope(entities={MODEL: ["Mountain-200"]}))
@@ -229,8 +252,17 @@ def test_a_named_product_narrows_the_search(open_index: OpenIndex) -> None:
     assert found.filtered_by == {MODEL: ["Mountain-200"]} and not found.filter_dropped
 
 
-def test_a_product_filter_that_matches_nothing_is_dropped_but_readers_stay(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_a_text_that_names_very_many_products_is_still_indexed(opener: Opener) -> None:
+    index = opener()
+    named = [f"Mountain-{number}" for number in range(200, 500)]
+    index.sync([*BIKES, uploaded(1, "All mountain bikes.", mentions={MODEL: named})])
+    found = index.retrieve("bikes", k=5, scope=SearchScope(entities={MODEL: ["Mountain-201"]}))
+    assert ids(found) == ["doc:flyer:1"]
+    assert index.chunks()[0].meta["mentions"] == {MODEL: named}    # the chunk itself keeps them all
+
+
+def test_a_product_filter_that_matches_nothing_is_dropped_but_readers_stay(opener: Opener) -> None:
+    index = opener()
     index.sync(LOCKS)
     scope = SearchScope(entities={MODEL: ["Hr-1"]}, readers={"finance"})
     found = index.retrieve(QUESTION, k=10, scope=scope)
@@ -238,53 +270,67 @@ def test_a_product_filter_that_matches_nothing_is_dropped_but_readers_stay(open_
     assert set(ids(found)) == {"product:open", "product:public", "product:finance"}
 
 
-def test_only_is_strict_and_an_empty_scope_pays_nothing(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_only_is_strict_and_an_empty_scope_pays_nothing(opener: Opener) -> None:
+    index = opener()
     index.sync(LOCKS)
     scope = SearchScope(only={"product:hr", "product:open"}, readers={"finance"})
     assert ids(index.retrieve(QUESTION, k=10, scope=scope)) == ["product:open"]
-    for scope in (SearchScope(only=set()), SearchScope(only={"product:hr"}, readers={"finance"}),
+    for scope in (SearchScope(only={"product:hr"}, readers={"finance"}),
                   SearchScope(only={"product:open"}, entities={MODEL: ["Hr-1"]})):
-        before = index.embedder.tokens
         assert index.retrieve(QUESTION, k=10, scope=scope).hits == []
-        assert index.embedder.tokens == before
+    before = index.embedder.tokens
+    assert index.retrieve(QUESTION, k=10, scope=SearchScope(only=set())).hits == []
+    assert index.embedder.tokens == before
 
 
-# --- the uploaded documents' rows (ADR-0038) ----------------------------------------------
+# --- parts: the deploy and each uploaded document write their own -------------------------
 
-def test_adopt_copies_rows_and_pays_nothing(open_index: OpenIndex, tmp_path: Path) -> None:
-    index = open_index()
+def test_a_sync_touches_its_own_part_only(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
-    spent = index.embedder.tokens
-    published = build_file(tmp_path / "one.sqlite", [uploaded(1), uploaded(2)])
-    first = index.adopt(published, "doc")
-    assert first == {"source": "doc", "rows": 2, "deleted": 0, "added": 2, "changed": 0}
-    assert index.embedder.tokens == spent
-    assert set(index.keyword("zorbulax")) == {"doc:flyer:1", "doc:flyer:2"}
-    newer = [uploaded(1, "about quuxify racks"), uploaded(2, readers=["hr"])]
-    out = index.adopt(build_file(tmp_path / "two.sqlite", newer), "doc")
-    assert (out["changed"], out["added"], out["deleted"]) == (1, 0, 0)
-    assert index.keyword("quuxify") == ["doc:flyer:1"]
-    assert {c.id: c.meta for c in index.chunks()}["doc:flyer:2"]["readers"] == ["hr"]
-    assert index.adopt(build_file(tmp_path / "three.sqlite", [uploaded(1)]), "doc")["deleted"] == 1
-    assert index.drop_source("doc") == 1 and len(index.chunks()) == 3
+    index.sync([uploaded(1)], part="doc:flyer")
+    assert index.sync(BIKES)["deleted"] == 0                    # the next deploy keeps the upload
+    assert index.parts() == {CATALOGUE: 3, "doc:flyer": 1}
+    assert names(index.keyword("zorbulax")) == ["doc:flyer:1"]
+    assert index.sync([], part="doc:flyer")["deleted"] == 1     # a removed document
+    assert index.keyword("zorbulax") == [] and index.parts() == {CATALOGUE: 3}
 
 
-def test_adopt_refuses_another_model_and_a_taken_id(open_index: OpenIndex, tmp_path: Path) -> None:
-    index = open_index()
+def test_an_id_that_another_part_uses_is_refused(opener: Opener) -> None:
+    index = opener()
     index.sync(BIKES)
-    with pytest.raises(ValueError, match="fake-other"):
-        index.adopt(build_file(tmp_path / "other.sqlite", [uploaded(1)], OtherModel()), "doc")
-    taken = Chunk("product:taillight", "doc", "Flyer", "takes over a product's id")
+    taken = Chunk("product:taillight", "doc", "Flyer", "takes over a product's id", meta={"readers": ["all"]})
     with pytest.raises(ValueError, match="already used"):
-        index.adopt(build_file(tmp_path / "taken.sqlite", [taken]), "doc")
-    assert {chunk.id for chunk in index.chunks()} == {chunk.id for chunk in BIKES}
+        index.sync([taken], part="doc:flyer")
+    assert index.chunks() == sorted(BIKES, key=lambda chunk: chunk.id)
+
+
+def test_a_failed_sync_leaves_the_old_rows(opener: Opener) -> None:
+    class Broken(FakeEmbedder):
+        def embed(self, texts: list[str], kind: str) -> list[list[float]]:
+            raise RuntimeError("the model is down")
+
+    opener().sync(BIKES)
+    with pytest.raises(RuntimeError, match="the model is down"):
+        opener(Broken()).sync([product("new", "New-1", "A new text.")])
+    assert len(opener().chunks()) == 3
+
+
+def test_more_rows_than_one_call_takes(opener: Opener) -> None:
+    index = opener()
+    many = [uploaded(number, f"row {number} about zorbulax racks") for number in range(1050)]
+    assert index.sync(many, part="doc:flyer")["added"] == 1050
+    assert index.parts() == {"doc:flyer": 1050}
+    moved = [uploaded(number, f"row {number} about zorbulax racks", readers=["hr"]) for number in range(120)]
+    stats = index.sync(moved, part="doc:flyer")
+    assert (stats["restamped"], stats["deleted"], stats["embed_tokens"]) == (120, 930, 0)
+    assert index.keyword("zorbulax") == []                      # hr only now
 
 
 # --- several callers ---------------------------------------------------------------------
 
-def test_many_threads_get_the_same_answers_as_one(open_index: OpenIndex) -> None:
-    index = open_index()
+def test_many_threads_get_the_same_answers_as_one(opener: Opener) -> None:
+    index = opener()
     index.sync([*BIKES, *LOCKS])
     questions = ["race winners", "night batteries", QUESTION, "gears"] * 3
     want = [ids(index.retrieve(q, k=4)) for q in questions]
@@ -292,51 +338,34 @@ def test_many_threads_get_the_same_answers_as_one(open_index: OpenIndex) -> None
         assert list(pool.map(lambda q: ids(index.retrieve(q, k=4)), questions)) == want
 
 
-# --- what only a shared database has to get right ------------------------------------------
+# --- opening the shared index -------------------------------------------------------------
 
-@pytest.fixture
-def shared(open_index: OpenIndex) -> OpenIndex:
-    index = open_index()
-    if isinstance(index, DocIndex):
-        pytest.skip("a SQLite file belongs to one process")
-    return open_index
-
-
-def test_a_second_copy_starting_up_keeps_the_uploaded_rows(shared: OpenIndex, tmp_path: Path) -> None:
-    first = shared()
-    first.sync(BIKES)
-    first.adopt(build_file(tmp_path / "one.sqlite", [uploaded(1)]), "doc")
-    stats = shared().sync(BIKES)                          # a new copy of the service starts
-    assert stats["deleted"] == 0 and stats["unchanged"] == 3
-    assert first.keyword("zorbulax") == ["doc:flyer:1"]
-
-
-def test_copies_that_start_together_embed_the_text_once(shared: OpenIndex) -> None:
-    copies = [shared() for _ in range(4)]
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        stats = list(pool.map(lambda index: index.sync(BIKES), copies))
-    assert sorted(s["added"] for s in stats) == [0, 0, 0, 3]
-    assert sum(1 for s in stats if s["embed_tokens"]) == 1
-
-
-def test_a_failed_sync_leaves_the_old_index_in_place(shared: OpenIndex) -> None:
-    class Broken(FakeEmbedder):
-        def embed(self, texts: list[str], kind: str) -> list[list[float]]:
-            raise RuntimeError("the model is down")
-
-    shared().sync(BIKES)
-    with pytest.raises(RuntimeError, match="the model is down"):
-        shared(Broken()).sync([product("new", "New-1", "A new text.")])
-    assert len(shared().chunks()) == 3
-
-
-def test_going_back_to_the_old_model_finds_its_rows(shared: OpenIndex) -> None:
-    shared().sync(BIKES)
-    shared(OtherModel()).sync(LOCKS)
-    assert {c.id for c in shared().chunks()} == {c.id for c in BIKES}
-
-
-def test_an_index_name_is_a_plain_name_and_nothing_else() -> None:
-    from agentic_reporting.doc_index_pg import table_name
+def test_a_name_is_a_plain_name_and_each_model_has_its_own() -> None:
     with pytest.raises(ValueError, match="index name"):
-        table_name('docs"; DROP TABLE state; --', FakeEmbedder())
+        index_name("Docs/../x", FakeEmbedder())
+    assert index_name("aw", FakeEmbedder()) != index_name("aw", OtherModel())
+
+
+def test_a_real_embedder_without_a_bucket_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Real(FakeEmbedder):
+        model_id = "amazon.some-model"
+
+    monkeypatch.delenv("DOC_INDEX_BUCKET", raising=False)
+    with pytest.raises(RuntimeError, match="DOC_INDEX_BUCKET"):
+        open_index("aw", Real())
+    assert open_index("aw", FakeEmbedder()).in_memory
+
+
+def test_a_wrong_filter_still_shows_no_restricted_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agentic_reporting import doc_index
+    index = open_index("aw", FakeEmbedder())
+    index.sync(LOCKS)
+    everything = {"source": {"$in": ["product"]}}
+    monkeypatch.setattr(doc_index, "_filter", lambda scope: everything)
+    assert set(ids(index.retrieve(QUESTION, k=10))) == {"product:open", "product:public"}
+
+
+def test_a_filter_the_service_would_refuse_is_an_error_here() -> None:
+    index = open_index("aw", FakeEmbedder())
+    with pytest.raises(ValueError, match="at most"):
+        index.retrieve(QUESTION, scope=SearchScope(only={f"product:{number}" for number in range(200)}))

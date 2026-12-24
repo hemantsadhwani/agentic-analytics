@@ -247,26 +247,6 @@ import package_service_source  # noqa: E402
 import smoke  # noqa: E402
 
 
-def test_service_source_takes_the_index_from_the_chat_zip(tmp_path: Path) -> None:
-    import zipfile
-    chat = tmp_path / "chat_lambda.zip"
-    with zipfile.ZipFile(chat, "w") as z:
-        z.writestr(".agentic_reporting/", b"")
-        z.writestr(".agentic_reporting/docs_adventureworks_titan.sqlite", b"INDEX-BYTES")
-        z.writestr("agentic_reporting/__init__.py", b"")
-    app = tmp_path / "app"
-    app.mkdir()
-    names = package_service_source.index_from_zip(app, chat)
-    assert names == [".agentic_reporting/docs_adventureworks_titan.sqlite"]
-    assert (app / names[0]).read_bytes() == b"INDEX-BYTES"  # byte for byte: the zip's index
-    assert not (app / "agentic_reporting").exists()  # only the index, never the zip's packages
-    empty = tmp_path / "empty.zip"
-    with zipfile.ZipFile(empty, "w") as z:
-        z.writestr("x.py", b"")
-    with pytest.raises(SystemExit, match="no document index"):
-        package_service_source.index_from_zip(app, empty)
-
-
 def test_service_source_zip_entries_are_readable_by_any_user(tmp_path: Path) -> None:
     """Built on Linux in CI, a mode-0 entry unzips as unreadable; the image runs as non-root."""
     import zipfile
@@ -455,6 +435,25 @@ def test_guardrail_rights_are_tag_guarded_and_cannot_untag() -> None:
     assert 'policy_arn = aws_iam_policy.deploy_guardrails.arn' in oidc
 
 
+def test_the_deploy_role_fills_the_document_indexes_and_cannot_delete_one() -> None:
+    policy = render("document_index_policy.json.tftpl")["Statement"]
+    boundary = {st["Sid"]: st for st in render("boundary.json.tftpl")["Statement"]}["AppDocumentIndexes"]
+    for st in [*policy, boundary]:
+        assert all(a.startswith("s3vectors:") and "*" not in a for a in as_list(st["Action"]))
+        assert not {"s3vectors:DeleteIndex", "s3vectors:DeleteVectorBucket"} & set(st["Action"])
+        assert all(r.split(":bucket/")[1] in ("aref-dev-*", "aref-prod-*") for r in as_list(st["Resource"]))
+    assert not [a for a in boundary["Action"] if a.startswith("s3vectors:Create")]     # the deploy only
+    oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
+    assert "policy_arn = aws_iam_policy.deploy_document_index.arn" in oidc
+
+
+def test_both_workflows_fill_the_index_before_the_plan() -> None:
+    for name, env in (("deploy", "dev"), ("promote", "prod")):
+        text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+        fill = text.index(f"infra/document_index.py fill --env {env}")
+        assert fill < text.index(f"-chdir=infra/envs/{env} plan")
+
+
 def test_trust_is_exact_and_for_main_and_prod_only() -> None:
     oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
     assert "StringLike" not in oidc
@@ -526,7 +525,7 @@ def test_a_push_deploys_dev_only_and_keeps_a_release() -> None:
     # its tag reaches the dev plan, and the smoke test then demands FastAPI answered
     build = jobs["build"]
     service = next(st for st in build["steps"] if st.get("id") == "service")["run"]
-    assert "--index-from infra/build/chat_lambda.zip" in service and "find --missing-ok" in service
+    assert "infra/package_service_source.py |" in service and "find --missing-ok" in service
     assert "linux_deps.py service --check --write" in service
     assert build["outputs"]["service_tag"] == "${{ steps.service.outputs.tag }}"
     assert '-var "service_image_tag=$SVC_TAG"' in text

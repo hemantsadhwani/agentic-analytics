@@ -206,7 +206,7 @@ def test_the_q1_real_summary_passes(tmp_path) -> None:
                  DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
                  FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
                  Summary=[summary(text)])
-    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), indexed=True)))
     assert a.answer_mode == "model", a.check
     assert a.text.endswith(text)
     w = WireInvestigation.model_validate(a.investigation)

@@ -43,7 +43,7 @@ flowchart LR
 python -m eval.rag_eval --fake
 pytest -q tests/test_rag.py
 python -m agentic_reporting.chat --db samples/adventureworks.sqlite "Which road frame is the lightest?"
-python -m eval.rag_eval --fake --index-url postgresql://...     # the same search on Postgres with pgvector
+python -m eval.rag_eval --modes retrieve --index-bucket <bucket>     # real models, the deployed index (read only)
 ```
 
 ## Common mistakes
@@ -117,11 +117,11 @@ the sync embedded nothing (the content hash skipped every unchanged chunk).
 
 | # | Decision | Our choice | Why |
 |---|---|---|---|
-| 1 | Search | **Hybrid**: keyword (SQLite FTS5, BM25) plus vector, fused with **RRF** | product names like "Mountain-200" need exact keyword match; descriptions need meaning |
+| 1 | Search | **Hybrid**: keyword (BM25) plus vector, fused with **RRF** | product names like "Mountain-200" need exact keyword match; descriptions need meaning |
 | 1b | Reranker | **None** | none served in Mumbai; RRF is free; recall@5 was 14/14 without one |
 | 2 | Routing | **Rules**, using the linker that exists: a governed metric means SQL; no metric means documents | free, instant, explainable; a trained classifier only if routing accuracy falls below 95% |
 | 3 | Graph | **Yes, from the warehouse**: each chunk is tagged with its product model, subcategory and category; a named model or subcategory in the question narrows the search | the entities come from keys we already trust, at no model cost |
-| 4 | Vector store | **Live**: vectors in SQLite, exact (brute-force) search. **For larger sets**: Postgres with pgvector, built and tested on 23 Dec 2026, not deployed ([ADR-0040](../adr/0040-document-index-on-postgres-with-pgvector.md)) | at 118 chunks, exact search takes about 4 ms, and Postgres about 30 ms, mostly to connect; Postgres is faster from a few thousand chunks |
+| 4 | Vector store | **Amazon S3 Vectors**, one shared index ([ADR-0041](../adr/0041-document-index-on-s3-vectors.md)). Postgres with pgvector was built and measured too, and not kept | every copy of the service sees the same index; no server; about 100 ms a search from a laptop, and well under a dollar a month at this size |
 | 5 | Ingestion | **Idempotent sync**: a content hash skips unchanged text; changed chunks are re-embedded, deleted ones removed; instruction-like text is quarantined before indexing | small, steady growth; no nightly bulk job needed yet |
 | 6 | Embedding model | **Titan Text Embeddings V2** | in-region, cheapest, and good enough: recall@5 14/14. Cohere was dropped (below) |
 
@@ -184,8 +184,8 @@ $0.0005 per answer (got $0.000059).
 
 ### What it will look like in an enterprise
 
-The same design, with the swaps from chapter 11: Postgres with pgvector (the search is built and tested,
-not deployed: ADR-0040), and row-level security on chunks (not built); S3 as the landing bucket for documents; a parser that handles PDFs and scans; a personal-data
+The same design, with the swaps from chapter 11: the same shared index at a larger size, or Postgres with pgvector where the company
+already runs Postgres (ADR-0040), with row-level security on chunks (not built); S3 as the landing bucket for documents; a parser that handles PDFs and scans; a personal-data
 scan before indexing; the index rebuilt as a new version and switched only after the golden set
 passes; and the router's decisions logged so that the "not sure" rate shows where to improve.
 

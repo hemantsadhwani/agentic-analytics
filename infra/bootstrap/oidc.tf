@@ -97,3 +97,20 @@ resource "aws_iam_role_policy_attachment" "deploy_guardrails" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy_guardrails.arn
 }
+
+# The document index in Amazon S3 Vectors (ADR-0041): infra/document_index.py makes the bucket and the
+# index of each environment and fills them, before the deploy's plan. No delete rights: a deploy never
+# removes an index. A managed policy of its own, for the same length limit.
+resource "aws_iam_policy" "deploy_document_index" {
+  name        = "aref-deploy-document-index"
+  description = "aref-deploy: the S3 Vectors buckets aref-dev-* and aref-prod-* and their indexes (ADR-0041)."
+  policy = templatefile("${path.module}/document_index_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_document_index" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_document_index.arn
+}

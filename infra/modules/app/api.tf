@@ -95,6 +95,7 @@ locals {
     LLM_PROVIDER           = "bedrock-converse"
     LLM_MODEL              = var.chat_model
     EMBEDDER               = "titan"
+    DOC_INDEX_BUCKET       = local.doc_index_bucket # doc_index.tf
     BUDGET_TABLE           = aws_dynamodb_table.budget.name
     DAILY_CALL_CAP         = tostring(var.daily_call_cap)
     DAILY_USD_CAP          = tostring(var.daily_usd_cap)
@@ -127,11 +128,11 @@ resource "aws_lambda_function" "chat" {
   memory_size                    = var.chat_memory_mb
   timeout                        = 29 # API Gateway's own limit is 30 s
   reserved_concurrent_executions = var.lambda_concurrency
-  ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the index, the forecast store
+  ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the forecast store
   environment {
     variables = local.chat_env
   }
-  depends_on = [aws_cloudwatch_log_group.chat, aws_iam_role_policy.chat]
+  depends_on = [aws_cloudwatch_log_group.chat, aws_iam_role_policy.chat, aws_iam_role_policy.chat_docs_index]
 }
 
 resource "aws_apigatewayv2_api" "api" {

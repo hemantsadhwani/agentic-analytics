@@ -94,7 +94,7 @@ which the deployed chat does not call yet (it is in `eval/ingest_eval.py` only).
   the manifest could describe another run's index; second looks at pictures ran outside the cap;
   the run's state grew with the corpus; S3 conditional writes skipped the key check; and smaller
   ones. All 17 are fixed; their tests now pass (`tests/test_ingest_steps.py`,
-  `test_ingest_indexer.py`, `test_ingest_workspace.py`, `test_remote_index.py`).
+  `test_ingest_indexer.py`, `test_ingest_workspace.py`).
 - The stricter chart rule (refuse two values swapped between labels) came after the real runs.
   Re-run from the real run's cache with every model call refused ($0): the same 10 parts are
   confirmed and every document keeps and quarantines exactly what it did, so the numbers in

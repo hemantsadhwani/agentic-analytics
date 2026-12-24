@@ -17,6 +17,7 @@ Environment (set by Terraform, ``infra/modules/app/ingest.tf``):
     INGEST_SECOND_MODEL    the second reader of a scan        empty: the same model, larger picture
     INGEST_BDA_PROJECT_ARN / INGEST_BDA_PROFILE_ARN           only for INGEST_PARSER=bda
     EMBEDDER               titan                              must equal the chat's embedder
+    DOC_INDEX_BUCKET       the S3 Vectors bucket              the index the chat searches (ADR-0041)
 
 **Errors are names.** The state machine retries or stops by the exception's class name:
 ``Throttled`` and ``IndexBusy`` are retried with a pause; ``Rejected`` and ``ParseFailed`` go
@@ -75,6 +76,7 @@ def _warehouse(client: Any, work: Path) -> Path | None:
 
 
 def settings_from_env(client: Any = None) -> Any:
+    from agentic_reporting.doc_index import open_index
     from agentic_reporting.embeddings import get_embedder
     from agentic_reporting.ingest import steps
     from agentic_reporting.ingest.describe import BedrockVision
@@ -101,7 +103,8 @@ def settings_from_env(client: Any = None) -> Any:
 
     return steps.Settings(
         store=store, db=_warehouse(client, work),
-        embedder=get_embedder(os.environ.get("EMBEDDER") or "titan"),
+        index=open_index(Path(os.environ.get("DATA_KEY", "data/adventureworks.sqlite")).stem,
+                         get_embedder(os.environ.get("EMBEDDER") or "titan")),
         vision=BedrockVision(os.environ["INGEST_VISION_MODEL"]),
         second=BedrockVision(second) if second else None,
         parser=parser, parser_options=options, folders=folders, prefix=prefix,

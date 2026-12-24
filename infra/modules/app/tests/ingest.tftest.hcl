@@ -77,7 +77,7 @@ run "ingest_off_by_default_creates_nothing" {
       && length(aws_iam_role.ingest) == 0 && length(aws_iam_role.ingest_sfn) == 0 && length(aws_iam_role.ingest_events) == 0
       && length(aws_iam_role_policy.ingest) == 0 && length(aws_iam_role_policy.ingest_sfn) == 0
       && length(aws_iam_role_policy.ingest_events) == 0 && length(aws_iam_role_policy.ingest_pull_shared) == 0
-    && length(aws_iam_role_policy.chat_docs_index) == 0 && length(aws_cloudwatch_metric_alarm.ingest_failed) == 0)
+    && length(aws_cloudwatch_metric_alarm.ingest_failed) == 0)
     error_message = "switched off (the default), ingest.tf creates nothing: merging it changes no plan"
   }
   assert {
@@ -282,9 +282,17 @@ run "ingest_on_dev" {
     error_message = "reads uploads under incoming/ only, writes under docs/ only, reads the one warehouse file"
   }
   assert {
-    condition = (one([for s in jsondecode(aws_iam_role_policy.chat_docs_index[0].policy).Statement : s.Resource if s.Sid == "ReadTheDocumentsIndex"]) == ["arn:aws:s3:::mock/docs/index/*"]
+    condition = (jsondecode(aws_iam_role_policy.chat_docs_index[0].policy).Statement[0].Action == ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:GetIndex"]
+      && length(jsondecode(aws_iam_role_policy.chat_docs_index[0].policy).Statement) == 1
+      && jsondecode(aws_iam_role_policy.chat_docs_index[0].policy).Statement[0].Resource == ["arn:aws:s3vectors:ap-south-1:111122223333:bucket/aref-dev-vectors-111122223333/index/*"]
     && aws_iam_role_policy.chat_docs_index[0].role == aws_iam_role.chat.id)
-    error_message = "the chat role may read the documents' index, and nothing else under docs/"
+    error_message = "the chat role may read the document index of its own environment, and cannot write it"
+  }
+  assert {
+    condition = (one([for s in jsondecode(aws_iam_role_policy.ingest[0].policy).Statement : s.Resource if s.Sid == "WriteTheDocumentIndex"]) == ["arn:aws:s3vectors:ap-south-1:111122223333:bucket/aref-dev-vectors-111122223333/index/*"]
+      && aws_lambda_function.ingest[0].environment[0].variables["DOC_INDEX_BUCKET"] == "aref-dev-vectors-111122223333"
+    && aws_lambda_function.chat.environment[0].variables["DOC_INDEX_BUCKET"] == "aref-dev-vectors-111122223333")
+    error_message = "the upload pipeline writes the index the chat searches, and no other"
   }
   # No grant in this file is a wildcard action, and no S3 grant is on every resource.
   assert {
@@ -293,7 +301,7 @@ run "ingest_on_dev" {
       jsondecode(aws_iam_role_policy.ingest_sfn[0].policy).Statement,
       jsondecode(aws_iam_role_policy.ingest_events[0].policy).Statement,
       jsondecode(aws_iam_role_policy.chat_docs_index[0].policy).Statement) :
-      alltrue([for a in s.Action : !contains(["*", "s3:*", "bedrock:*", "states:*", "lambda:*", "logs:*"], a)])
+      alltrue([for a in s.Action : !contains(["*", "s3:*", "s3vectors:*", "bedrock:*", "states:*", "lambda:*", "logs:*"], a)])
     && (anytrue([for a in s.Action : startswith(a, "s3:")]) ? !contains(s.Resource, "*") : true)])
     error_message = "no Action * or service:*, and no S3 statement on Resource *"
   }

@@ -186,7 +186,7 @@ def test_q1_in_fallback_shows_the_promotions(tmp_path) -> None:
                  DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
                  FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
                  Summary=[summary(bad), summary(bad)])
-    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), indexed=True)))
     assert a.answer_mode == "code" and a.check["ok"] is True
     assert a.text.startswith("Reseller sales rose from 7,534,276 in Q4 2012 to 10,542,661 in "
                              "Q1 2013 (+3,008,385, +39.9%). By product category: Bikes ")
@@ -279,6 +279,6 @@ def test_q1_has_no_forecast_line(tmp_path) -> None:
                  DrillPicks=[drills(("product category: Bikes", "product_subcategory"))],
                  FollowUp=[follow(("documents", "Touring Bikes", "Any Touring promotions?"))],
                  Summary=[summary(text)])
-    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), indexed=True)))
     assert a.answer_mode == "model" and a.text.endswith(text)
     assert "Forecast check" not in a.text

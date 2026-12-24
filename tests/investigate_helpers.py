@@ -82,13 +82,12 @@ def rag(*ids: str, text: str = "These were recorded.") -> str:
     return j(found=bool(ids), text=text if ids else "", citations=list(ids))
 
 
-def documents(provider: Any = None, index_dir: Path | None = None) -> Any:
-    """The documents route over AdventureWorks: every chunk, the given provider; with
-    ``index_dir`` a fake-embedder index (so ``DocIndex.retrieve`` runs)."""
+def documents(provider: Any = None, indexed: bool = False) -> Any:
+    """The documents route over AdventureWorks: every chunk, the given provider; and with
+    ``indexed`` a fake-embedder index in memory (so ``DocIndex.retrieve`` runs)."""
     from agentic_reporting.chat import Documents, documents_for
-    if index_dir is not None:
-        d = documents_for(AW, "retrieve", provider, "fake", index_dir)
-        return d
+    if indexed:
+        return documents_for(AW, "retrieve", provider, "fake")
     from agentic_reporting.documents import load_chunks
     chunks, _ = load_chunks(AW)
     return Documents(chunks, provider)

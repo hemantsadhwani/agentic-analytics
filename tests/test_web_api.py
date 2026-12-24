@@ -126,8 +126,7 @@ def chat_app(tmp_path, monkeypatch):
     from agentic_reporting.cloud_api import CloudApp
     from agentic_reporting.demo_api import DemoSetup, MemoryBudget
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
-    app = CloudApp(DemoSetup(make_db(tmp_path), "fake", "fake", MemoryBudget(100, 1.0),
-                             workdir=tmp_path / "w"))
+    app = CloudApp(DemoSetup(make_db(tmp_path), "fake", "fake", MemoryBudget(100, 1.0)))
     app.sql_p, app.ans_p = book_sql(), FactsFakeProvider()
     return app
 

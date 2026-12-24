@@ -23,9 +23,12 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        metric | ontology roll-up from specs/entities.yaml broader links | time rule); describes
                        decisions already taken, never feeds back; a failed roll-up read drops the roll-ups, not the answer;
                        no metric in the question → documents route: documents (specs/documents.yaml, injection
-                       screen) + embeddings (fake | Titan V2) + doc_index (FTS5 + vectors, RRF) + rag (cited, checked));
-                       doc_search = the search flow both indexes share; doc_index_pg = the same index on Postgres + pgvector,
-                       opened by DOC_INDEX_URL (ADR-0040: built and tested, NOT deployed; one contract test for both)
+                       screen) + embeddings (fake | Titan V2) + doc_index (S3 Vectors: BM25 + vectors, RRF) + rag (cited, checked));
+                       doc_search = the steps, fusion and access rules; doc_index = the ONE document index, on Amazon S3 Vectors
+                       (ADR-0041; bucket in DOC_INDEX_BUCKET; parts: `catalogue` = the deploy, `doc:<id>` = one upload);
+                       vectors_memory = the stand-in for tests, offline evals and the fake provider only;
+                       infra/document_index.py makes and fills it before every plan (Terraform AWS 5 cannot);
+                       contract test on both: TEST_VECTOR_BUCKET=<a test bucket>. Regions: ADR-0042
 agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
                        error shape, OpenAPI at /docs); create_app only joins the routers in agentic_reporting/routes/
                        (ops, chat, me, reviews: top-level route functions; shared parts on app.state.edge); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
@@ -179,9 +182,8 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        and scan reads by a vision model; a number read from pixels needs a second source: the PDF's text
                        layer, or a second read by ANOTHER VENDOR's model; confirm() is the rule) -> chunk and stamp
                        (chunker.py) -> check (checks.py: injection, PII, unconfirmed numbers -> quarantine/) -> index
-                       (indexer.py: one SQLite file in S3, docs/index/, replaced by a conditional write). The chat copies
-                       those rows into its own index (agentic_reporting/remote_index.py, DocIndex.adopt; ETag check every
-                       5 min). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
+                       (indexer.py: the document's own part of the shared S3 Vectors index, ADR-0041; the chat sees it from
+                       the next question). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
                        Terraform infra/modules/app/ingest.tf (ingest_enabled; true in envs/dev and envs/prod since the
                        owner applied the bootstrap lines on 17 Dec 2026). LIVE ON PROD since 17 Dec 2026 (release-13ecfc0;
                        prod's first run: price list, 17 s, 81 chunks, chat cited it; dev since 452f630). The chat does NOT use the

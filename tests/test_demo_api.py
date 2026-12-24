@@ -27,8 +27,7 @@ def db(tmp_path: Path) -> Path:
 
 
 def make(db: Path, tmp_path: Path, enabled: bool = True, calls: int = 10) -> Demo:
-    return Demo(DemoSetup(db, "fake", "fake", MemoryBudget(calls, 1.0), enabled=enabled,
-                          workdir=tmp_path / "work"))
+    return Demo(DemoSetup(db, "fake", "fake", MemoryBudget(calls, 1.0), enabled=enabled))
 
 
 def test_input_is_checked_before_anything_is_spent(db: Path, tmp_path: Path) -> None:

@@ -13,7 +13,8 @@ import pytest
 from test_chat import NW_10, Q_NW, SCHEMA, Scripted  # noqa: F401  (same tiny warehouse)
 
 from agentic_reporting.chat import AskOptions, Documents, ask
-from agentic_reporting.doc_index import DocIndex, SearchScope, fts_query, rrf
+from agentic_reporting.doc_index import DocIndex, SearchScope, memory_index, rrf
+from agentic_reporting.doc_search import query_words
 from agentic_reporting.documents import Chunk, load_chunks, screen
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.providers.base import LLMResponse
@@ -41,11 +42,10 @@ CHUNKS = [
 
 
 @pytest.fixture
-def index(tmp_path: Path) -> DocIndex:
-    idx = DocIndex(tmp_path / "docs.sqlite", FakeEmbedder())
+def index() -> DocIndex:
+    idx = memory_index(FakeEmbedder())
     idx.sync(CHUNKS)
-    yield idx
-    idx.close()
+    return idx
 
 
 class ScriptedRag:
@@ -85,41 +85,10 @@ def test_instruction_like_text_is_quarantined(tmp_path: Path) -> None:
     assert quarantined[0]["id"] == "product:x"
 
 
-def test_sync_is_idempotent_and_propagates_changes_and_deletes(tmp_path: Path) -> None:
-    idx = DocIndex(tmp_path / "docs.sqlite", FakeEmbedder())
-    first = idx.sync(CHUNKS)
-    assert first["added"] == 4 and first["embed_tokens"] > 0
-    again = idx.sync(CHUNKS)
-    assert again["unchanged"] == 4 and again["embed_tokens"] == 0
-    changed = [*CHUNKS[:2], chunk("taillight", "Taillight", "Lights", "Uses 2 AA batteries.")]
-    after = idx.sync(changed)
-    assert (after["updated"], after["deleted"], after["added"]) == (1, 1, 0)
-    assert "product:cable-lock" not in idx.keyword("cable lock keys")
-    assert {c.id for c in idx.chunks()} == {c.id for c in changed}
-    idx.close()
-
-
-def test_a_different_embedding_model_rebuilds_the_index(tmp_path: Path) -> None:
-    path = tmp_path / "docs.sqlite"
-    idx = DocIndex(path, FakeEmbedder())
-    idx.sync(CHUNKS)
-    idx.close()
-
-    class Other(FakeEmbedder):
-        model_id = "fake-other"
-
-    idx = DocIndex(path, Other())
-    assert idx.chunks() == []                     # vectors from two models never mix
-    assert idx.sync(CHUNKS)["added"] == 4
-    idx.close()
-
-
 # --- retrieval ----------------------------------------------------------------------------
 
-def test_fts_query_and_rank_fusion() -> None:
-    # stop words dropped, every word quoted (so "AND"/"NOT" in a question are never operators)
-    assert fts_query("Which batteries does the Taillight use?") == \
-        '"batteries" OR "taillight" OR "use"'
+def test_query_words_and_rank_fusion() -> None:
+    assert query_words("Which batteries does the Taillight use?") == ["batteries", "taillight", "use"]
     s = rrf(["a", "b"], ["b", "c"])
     assert s["b"] > s["a"] > s["c"]               # in both lists beats first in one
     assert s["a"] == pytest.approx(1 / 61)

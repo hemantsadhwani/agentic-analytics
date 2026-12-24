@@ -1,7 +1,6 @@
-"""Build the chat Lambda zip: the package, the forecast read side, Linux wheels, data, index.
+"""Build the chat Lambda zip: the package, the forecast read side, Linux wheels, data.
 
-    python infra/build_chat_lambda.py --no-index          # offline: everything but the index
-    AWS_PROFILE=agentic python infra/build_chat_lambda.py # the real build (calls Titan once)
+    python infra/build_chat_lambda.py                     # offline: no AWS call
     -> infra/build/chat_lambda.zip
 
 Runs on Windows or macOS: the dependencies are Linux ARM64 wheels for Python 3.12,
@@ -17,19 +16,14 @@ What goes in, and why:
 * ``specs/`` and ``skills/``: the metrics, entities and document sources the chatbot reads.
 * ``samples/adventureworks.sqlite``: the warehouse, read-only. The build refuses a file
   without the ``FactSales`` view (ADR-0014): company totals would then fail in the cloud.
-* ``.agentic_reporting/docs_adventureworks_titan.sqlite``: the document index, built here
-  with Titan embeddings (``build_index``, about 3,400 tokens, under $0.0001) so a cold
-  start embeds nothing. This is the ONE step that calls AWS; ``--no-index`` skips it, and
-  the Lambda then embeds every chunk at its first cold start instead (slower, same cost).
-
 The forecast store is NOT packed: it changes every pipeline run, so it lives in S3 and the
-Lambda reads it at cold start (``forecasting/remote_store.py``).
+Lambda reads it at cold start (``forecasting/remote_store.py``). The document index is not packed
+either: it is in S3 Vectors, and the deploy fills it (``infra/document_index.py``, ADR-0041).
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import sqlite3
 import subprocess
@@ -89,24 +83,6 @@ def copy_code(pkg: Path) -> None:
     shutil.copy2(DB, pkg / "samples" / DB.name)
 
 
-def build_index(pkg: Path) -> None:
-    """The document index, embedded with Titan: the same embedder the Lambda uses.
-    CALLS AWS BEDROCK (credentials from the standard chain, e.g. AWS_PROFILE=agentic)."""
-    sys.path.insert(0, str(ROOT))
-    os.environ.setdefault("AWS_REGION", "ap-south-1")
-    from agentic_reporting.doc_index import DocIndex
-    from agentic_reporting.documents import load_chunks
-    from agentic_reporting.embeddings import get_embedder
-    chunks, quarantined = load_chunks(DB)
-    idx_dir = pkg / ".agentic_reporting"
-    idx_dir.mkdir(exist_ok=True)
-    index = DocIndex(idx_dir / f"docs_{DB.stem}_titan.sqlite", get_embedder("titan"))
-    stats = index.sync(chunks)
-    index.close()
-    print(f"index: {stats['added']} chunks, {stats['embed_tokens']} tokens, "
-          f"${stats['embed_cost_usd']:.6f}; quarantined {len(quarantined)}")
-
-
 def write_zip(pkg: Path, out: Path) -> tuple[float, float]:
     """Zip ``pkg``; returns (zipped MB, unzipped MB)."""
     raw = 0
@@ -120,9 +96,7 @@ def write_zip(pkg: Path, out: Path) -> tuple[float, float]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--no-index", action="store_true",
-                    help="skip the Titan index (no AWS call; for an offline size check)")
-    args = ap.parse_args(argv)
+    ap.parse_args(argv)
     check_db()
     shutil.rmtree(PKG, ignore_errors=True)
     ZIP.unlink(missing_ok=True)
@@ -132,10 +106,6 @@ def main(argv: list[str] | None = None) -> int:
           f"{', '.join(sorted(PROVIDED))}):")
     print("  " + " ".join(f"{n}=={v}" for n, v in pins.items()))
     copy_code(PKG)
-    if args.no_index:
-        print("index: SKIPPED (--no-index); the Lambda will embed the chunks at its first cold start")
-    else:
-        build_index(PKG)
     zipped, unzipped = write_zip(PKG, ZIP)
     print(f"wrote {ZIP} ({zipped:.1f} MB zipped, limit {ZIP_LIMIT_MB}; "
           f"{unzipped:.1f} MB unzipped, limit {UNZIPPED_LIMIT_MB})")

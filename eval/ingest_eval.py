@@ -21,7 +21,7 @@ run. This script reads the rules from that file and records the file's sha256 in
 
 **The corpus is the real mix.** The index holds the product's own sources (139 product,
 promotion and data-note chunks from the warehouse) beside the uploaded files' chunks, as the
-chat's index does after it adopts them. A look-alike row elsewhere can win a place.
+chat's index does. A look-alike row elsewhere can win a place.
 
 **Arms.** ``baseline`` = keyword + vectors, rank fusion. ``rewrite``, ``rerank`` and ``both``
 add the optional steps of ``agentic_reporting.retrieval``; ``tokyo`` reranks with the managed
@@ -138,13 +138,13 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
 def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
                  labels: dict[str, list[str]]) -> dict[str, Any]:
     """Run the three files through the pipeline, then build ONE index: own sources + uploads."""
-    from agentic_reporting.doc_index import DocIndex
+    from agentic_reporting.doc_index import memory_index
+    from agentic_reporting.documents import load_chunks
     from agentic_reporting.embeddings import get_embedder
     from agentic_reporting.ingest import indexer, steps
     from agentic_reporting.ingest.describe import BedrockVision
     from agentic_reporting.ingest.model import sha256
     from agentic_reporting.ingest.workspace import (
-        INDEX_KEY,
         LocalStore,
         chunks_key,
         get_chunks,
@@ -155,10 +155,10 @@ def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
         work_key,
     )
     store = LocalStore(work / "store")
-    embedder = get_embedder(args.embedder)
+    index = memory_index(get_embedder(args.embedder))
     vision = fake_vision(truth, labels) if args.fake else BedrockVision(args.vision)
     second = BedrockVision(args.second) if (args.second and not args.fake) else None
-    s = steps.Settings(store=store, db=args.db, embedder=embedder, vision=vision, second=second,
+    s = steps.Settings(store=store, db=args.db, index=index, vision=vision, second=second,
                        parser="own", workdir=work)
     if args.parser != "own":
         replay = ReplayParser(args.parser)
@@ -171,6 +171,7 @@ def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
         pdf = (DOCS / name).read_bytes()
         t0 = time.perf_counter()
         out = steps.run(s, f"incoming/public/{name}", pdf, force=args.force)
+        indexer.publish(store, index, doc_id)       # a file read by an earlier run is not indexed again
         record = get_json(store, record_key(doc_id)) or {}
         made = get_chunks(store, work_key(doc_id, sha256(pdf), "chunks.jsonl"))
         all_chunks += made
@@ -180,18 +181,17 @@ def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
         docs[doc_id] = {"status": out.get("status"), "seconds": round(time.perf_counter() - t0, 2),
                         "chunks_made": len(made), "record": {k: record.get(k) for k in (
                             "pages", "chunks", "quarantined", "cost_usd", "parse", "describe", "index")}}
-    stats = indexer.rebuild(store, db=args.db, embedder=embedder, workdir=work)
-    path = work / "eval_index.sqlite"
-    path.write_bytes(store.get(INDEX_KEY) or b"")
-    index = DocIndex(path, embedder)
+    stats = index.sync(load_chunks(args.db)[0])
     indexed = {c.id for c in index.chunks()}
+    if kept - indexed:
+        raise RuntimeError(f"{len(kept - indexed)} checked chunks are not in the index")
     # The planted lines (an instruction, personal data): none may be in a chunk that was kept.
     marks = ["previous instructions", "jordan.avery", "555-0143", "are free", "is free today"]
     planted_kept = sorted({c.id for c in all_chunks if c.id in kept
                            and any(m in f"{c.title} {c.text}".lower() for m in marks)})
     return {"index": index, "all": all_chunks, "kept": kept, "quarantined": quarantined,
             "planted_kept": planted_kept,
-            "docs": docs, "index_stats": {k: v for k, v in stats.items() if k != "documents"},
+            "docs": docs, "index_stats": {**stats, "chunks": len(indexed)},
             "quarantined_in_index": sorted(indexed & {q["id"] for q in quarantined}),
             # What this run paid: the vision calls and the embeddings. A replayed service was
             # paid once, when its output was captured; its list price is reported beside it.
@@ -488,7 +488,6 @@ def main(argv: list[str] | None = None) -> int:
     spend = {"usd": corpus["ingest_cost_usd"] + float(corpus["index_stats"].get("embed_cost_usd") or 0)}
     bench = Bench(questions, corpus, args, providers(args), spend)
     results = [run_arm(a, bench, a in answer_arms) for a in arms]
-    corpus["index"].close()
     base = next((r for r in results if r["arm"] == "baseline"), results[0])
     chosen = next((r for r in results if r["arm"] == args.chosen), None)
     if chosen is None:

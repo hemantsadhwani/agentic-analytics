@@ -105,7 +105,7 @@ def test_q1_story_touring_bikes_and_the_touring_promotions(tmp_path) -> None:
                                   "103.7% of Bikes' rise. At the same time two New Product "
                                   "promotions ran: Touring-1000 Promotion and Touring-3000 "
                                   "Promotion.")])
-    docs = documents(FakeRagProvider(), index_dir=tmp_path)
+    docs = documents(FakeRagProvider(), indexed=True)
     a = ask(Q1, investigator(p, docs=docs))
     assert a.answer_mode == "model", a.investigation and a.check
     w = WireInvestigation.model_validate(a.investigation)
@@ -472,7 +472,7 @@ def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp
     (Touring Bikes, from the drill-down inside Bikes) by promotion type, with no model call."""
     from agentic_reporting.rag import FakeRagProvider
     p = _q1_planner()
-    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     split = [t for t in w.tasks if t.round == 2 and t.agent == "sales"]
     assert len(split) == 1 and split[0].status == "done"
@@ -497,12 +497,12 @@ def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monk
     from agentic_reporting.investigate import planner
     from agentic_reporting.rag import FakeRagProvider
     monkeypatch.setattr(planner, "promotions_eligible", lambda run: False)
-    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
     monkeypatch.undo()
     monkeypatch.setattr(planner, "_drill_cuts", lambda run, cut, member: ["product_model"])
-    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), index_dir=tmp_path)))
+    a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
 

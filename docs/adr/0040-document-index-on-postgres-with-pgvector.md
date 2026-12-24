@@ -1,7 +1,8 @@
 # 40. Where does the document search live when one file is not enough?
 
-**Status:** built and tested, 23 Dec 2026. **Not deployed.** The live product searches a SQLite file, because
-its document set is small (139 chunks).
+**Status:** built and measured on 23 Dec 2026, never deployed. **Replaced by [0041](0041-document-index-on-s3-vectors.md)** the same day;
+the code is in the git history (commit 6e85d0f). The rest of this page is as it was written. At that time the live product
+searched a SQLite file, because its document set is small (139 chunks).
 
 **In one line:** The same document search now also runs on Postgres with pgvector, chosen by one setting, and one set of tests holds both to the same behaviour.
 

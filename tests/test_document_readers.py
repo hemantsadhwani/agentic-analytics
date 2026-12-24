@@ -9,7 +9,7 @@ pytest.importorskip("moto")
 
 from test_web_api import ASHA, BEA, RAVI, aws, call, chat_app, web  # noqa: F401
 
-from agentic_reporting.doc_index import DocIndex
+from agentic_reporting.doc_index import memory_index
 from agentic_reporting.documents import Chunk, Documents
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.identity import user_from_claims
@@ -24,15 +24,13 @@ FINANCE = {**RAVI, "cognito:groups": "[finance]"}
 
 
 @pytest.fixture(params=["index", "whole set in the prompt"])
-def app(request, chat_app, tmp_path):  # noqa: F811
+def app(request, chat_app):  # noqa: F811
     index = None
     if request.param == "index":
-        index = DocIndex(tmp_path / "docs.sqlite", FakeEmbedder())
+        index = memory_index(FakeEmbedder())
         index.sync([SECRET, OPEN])
     chat_app.docs = Documents([SECRET, OPEN], FakeRagProvider(), index)
-    yield chat_app
-    if index is not None:
-        index.close()
+    return chat_app
 
 
 def ask(web, app, who):  # noqa: F811
@@ -66,16 +64,11 @@ def test_a_document_group_is_never_a_role():
     assert user.groups == {"finance"} and user.roles == frozenset()
 
 
-def test_the_signed_in_chat_looks_for_new_uploads_on_every_question(web, chat_app):  # noqa: F811
-    class Remote:
-        baked = None
-        looks = 0
-
-        def current(self):
-            self.looks += 1
-            return None
-
-    chat_app.remote_docs = Remote()
-    for _ in range(3):
-        web.deps(chat_app)
-    assert chat_app.remote_docs.looks == 3
+def test_an_upload_and_a_removal_show_on_the_next_question(web, chat_app):  # noqa: F811
+    index = memory_index(FakeEmbedder())
+    chat_app.docs = Documents([], FakeRagProvider(), index)
+    assert "31 months" not in str(ask(web, chat_app, FINANCE))
+    index.sync([SECRET], part="doc:terms")                      # what the upload pipeline does
+    assert "31 months" in ask(web, chat_app, FINANCE)["text"]
+    index.sync([], part="doc:terms")
+    assert "31 months" not in str(ask(web, chat_app, FINANCE))

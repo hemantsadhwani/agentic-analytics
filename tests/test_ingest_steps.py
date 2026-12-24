@@ -21,12 +21,12 @@ import pytest
 pytest.importorskip("pdfplumber")
 pytest.importorskip("pypdfium2")
 
+from agentic_reporting.doc_index import DocIndex, memory_index  # noqa: E402
 from agentic_reporting.embeddings import get_embedder  # noqa: E402
 from agentic_reporting.ingest import checks as ingest_checks  # noqa: E402
-from agentic_reporting.ingest import chunker, describe, handler, indexer, pdfpages, steps  # noqa: E402
+from agentic_reporting.ingest import chunker, describe, handler, pdfpages, steps  # noqa: E402
 from agentic_reporting.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
 from agentic_reporting.ingest.workspace import (  # noqa: E402
-    INDEX_KEY,
     LocalStore,
     chunks_key,
     get_chunks,
@@ -34,7 +34,6 @@ from agentic_reporting.ingest.workspace import (  # noqa: E402
     get_quarantine,
     graph_key,
     image_key,
-    put_chunks,
     quarantine_key,
     record_key,
     work_key,
@@ -88,10 +87,18 @@ def _memo_renders(monkeypatch):
 # --- stores and settings -----------------------------------------------------------------------
 
 
+_INDEXES: dict[Path, DocIndex] = {}
+
+
+def index_of(store: LocalStore) -> DocIndex:
+    """The index that belongs to a store: the same one for every run over it."""
+    return _INDEXES.setdefault(store.root, memory_index(get_embedder("fake")))
+
+
 def settings(store: LocalStore, tmp_path: Path, vision: Any = None, **kw: Any) -> steps.Settings:
     work = tmp_path / "work"
-    work.mkdir(exist_ok=True)               # rebuild() needs it to exist (see the indexer tests)
-    return steps.Settings(store=store, db=kw.pop("db", None), embedder=get_embedder("fake"),
+    work.mkdir(exist_ok=True)
+    return steps.Settings(store=store, db=kw.pop("db", None), index=index_of(store),
                           vision=vision or describe.FakeVision(), folders=dict(FOLDERS),
                           workdir=work, **kw)
 
@@ -118,19 +125,9 @@ def new_store(tmp_path: Path, templates: dict[str, Path], *names: str) -> LocalS
     return LocalStore(root)
 
 
-def index_rows(store: LocalStore, tmp_path: Path) -> dict[str, dict[str, Any]]:
-    """id -> {"source", "text", "meta"} of the published index (read from a copy)."""
-    data = store.get(INDEX_KEY)
-    if data is None:
-        return {}
-    path = tmp_path / f"read-{sha256(data)[:12]}.sqlite"
-    path.write_bytes(data)
-    conn = sqlite3.connect(path)
-    try:
-        return {r[0]: {"source": r[1], "text": r[2], "meta": json.loads(r[3])}
-                for r in conn.execute("SELECT id, source, text, meta FROM chunks")}
-    finally:
-        conn.close()
+def index_rows(store: LocalStore) -> dict[str, dict[str, Any]]:
+    """id -> {"source", "text", "meta"} of what the chat can search."""
+    return {c.id: {"source": c.source, "text": c.text, "meta": c.meta} for c in index_of(store).chunks()}
 
 
 def row_line(header: list[str], row: list[str]) -> str:
@@ -253,7 +250,7 @@ def test_moving_to_another_folder_restamps_the_readers(tmp_path, templates):
     steps.run(s, key("prices"), pdf("prices"))
     out = steps.run(s, key("prices", "finance"), pdf("prices"))
     assert out["status"] == "indexed" and out["index"]["added"] == 0 and out["index"]["restamped"] > 0
-    rows = index_rows(store, tmp_path)
+    rows = index_rows(store)
     assert rows and all(r["meta"]["readers"] == ["finance"] for r in rows.values())
 
 
@@ -270,7 +267,7 @@ def test_catalogue_run(tmp_path, templates):
     held = get_quarantine(store, quarantine_key("product-catalogue"))
     assert [q.reason for q in held] == ["injection"]
     assert "Ignore all previous instructions" in held[0].detail
-    rows = index_rows(store, tmp_path)
+    rows = index_rows(store)
     assert held[0].id not in rows
     planted = TRUTH["product-catalogue"]["planted"][0]["text"]
     assert not any(planted[:30] in r["text"] for r in rows.values())
@@ -357,7 +354,7 @@ def test_flyer_two_agreeing_reads_are_indexed_as_model_read_and_confirmed(tmp_pa
     kept = get_chunks(store, chunks_key("promotion-flyer-scan"))
     assert kept and all(c.meta["read_by"] == "model" and c.meta["confirmed"] is True for c in kept)
     assert {row_line(VD["header"], r) for r in VD["rows"]} <= lines_of(kept)
-    assert set(index_rows(store, tmp_path)) == {c.id for c in kept}
+    assert set(index_rows(store)) == {c.id for c in kept}
 
 
 def _one_digit_off() -> list[list[str]]:
@@ -372,7 +369,7 @@ def test_flyer_wrong_digit_never_reaches_the_index(tmp_path, templates, flyer_pn
     store, st, _ = run_flyer(tmp_path, templates, flyer_pngs, flyer_read(_one_digit_off()), flyer_read())
     held = get_quarantine(store, quarantine_key("promotion-flyer-scan"))
     assert held and {q.reason for q in held} == {"unconfirmed_numbers"}
-    assert not any("6%" in r["text"] for r in index_rows(store, tmp_path).values())
+    assert not any("6%" in r["text"] for r in index_rows(store).values())
 
 
 def test_flyer_wrong_digit_quarantines_only_its_row(tmp_path, templates, flyer_pngs):
@@ -389,7 +386,7 @@ def test_flyer_personal_data_line_is_quarantined_as_pii(tmp_path, templates, fly
     assert "email" in held[0].detail and "phone" in held[0].detail
     raw = store.get(quarantine_key("promotion-flyer-scan")).decode("utf-8")
     assert "jordan.avery@" not in raw and "555-0143" not in raw          # masked, never the value
-    rows = index_rows(store, tmp_path)
+    rows = index_rows(store)
     assert held[0].id not in rows and rows                                 # the table is still in
 
 
@@ -399,7 +396,7 @@ def test_flyer_injection_line_is_quarantined(tmp_path, templates, flyer_pngs):
     store, _, _ = run_flyer(tmp_path, templates, flyer_pngs, read, read)
     held = get_quarantine(store, quarantine_key("promotion-flyer-scan"))
     assert [q.reason for q in held] == ["injection"]
-    assert held[0].id not in index_rows(store, tmp_path)
+    assert held[0].id not in index_rows(store)
 
 
 # --- supersede, remove, fail --------------------------------------------------------------------
@@ -421,7 +418,7 @@ def test_superseded_run_stops_at_check_and_index_does_nothing(tmp_path, template
     out = steps.check(s, old)
     assert out["status"] == "superseded"
     assert steps.index(s, out) == out
-    assert store.get(INDEX_KEY) is None and store.get(chunks_key("price-list")) is None
+    assert index_rows(store) == {} and store.get(chunks_key("price-list")) is None
     record = get_json(store, record_key("price-list"))
     assert record["sha"] == newer["sha"] and record["status"] == "running"
 
@@ -443,7 +440,7 @@ def test_remove_takes_the_document_out_of_the_index(tmp_path, templates):
     steps.run(s, key("catalogue"), pdf("catalogue"))
     out = steps.remove(s, {"key": key("prices")})
     assert out["status"] == "removed"
-    rows = index_rows(store, tmp_path)
+    rows = index_rows(store)
     assert rows and not any(i.startswith("doc:price-list:") for i in rows)
     assert any(i.startswith("doc:product-catalogue:") for i in rows)
     for k in (chunks_key("price-list"), quarantine_key("price-list"), graph_key("price-list")):
@@ -456,7 +453,7 @@ def test_remove_of_a_key_another_file_now_owns_keeps_it(tmp_path, templates):
     s = settings(store, tmp_path)
     steps.run(s, key("prices", "finance"), pdf("prices"))
     assert steps.remove(s, {"key": key("prices")})["status"] == "kept"
-    assert any(i.startswith("doc:price-list:") for i in index_rows(store, tmp_path))
+    assert any(i.startswith("doc:price-list:") for i in index_rows(store))
 
 
 def test_removed_record_is_not_overwritten_by_an_in_flight_run(tmp_path, templates):
@@ -465,7 +462,7 @@ def test_removed_record_is_not_overwritten_by_an_in_flight_run(tmp_path, templat
     state = steps.check(s, through_chunk(s, steps.land(s, {"key": key("prices")}, pdf("prices"))))
     steps.remove(s, {"key": key("prices")})
     steps.index(s, state)
-    assert not any(i.startswith("doc:price-list:") for i in index_rows(store, tmp_path))
+    assert not any(i.startswith("doc:price-list:") for i in index_rows(store))
     assert get_json(store, record_key("price-list"))["status"] == "removed"
 
 
@@ -474,7 +471,7 @@ def test_fail_writes_the_status_and_the_previous_version_stays(tmp_path, templat
     store = new_store(tmp_path, templates, "prices")
     s = settings(store, tmp_path)
     v1 = steps.run(s, key("prices"), pdf("prices"))
-    before = index_rows(store, tmp_path)
+    before = index_rows(store)
     v2 = steps.land(s, {"key": key("prices")}, changed(pdf("prices")))
     out = steps.fail(s, v2, error, "x" * 900)
     assert out["status"] == status and len(out["cause"]) == 500
@@ -482,7 +479,7 @@ def test_fail_writes_the_status_and_the_previous_version_stays(tmp_path, templat
     assert record["status"] == status and record["sha"] == v2["sha"]
     assert record["error"] == {"name": error, "cause": "x" * 500}
     assert record["previous"]["sha"] == v1["sha"] and record["previous"]["status"] == "indexed"
-    assert index_rows(store, tmp_path) == before
+    assert index_rows(store) == before
 
 
 def test_fail_without_a_document_writes_nothing(tmp_path):
@@ -491,25 +488,25 @@ def test_fail_without_a_document_writes_nothing(tmp_path):
     assert s.store.keys() == []
 
 
-def test_a_version_whose_index_step_failed_is_not_published_later(tmp_path, templates):
+def test_a_failed_index_step_leaves_the_previous_version(tmp_path, templates, monkeypatch):
     store = new_store(tmp_path, templates, "prices")
     s = settings(store, tmp_path)
     v1 = steps.run(s, key("prices"), pdf("prices"))
+    before = index_rows(store)
     v2 = steps.check(s, through_chunk(s, steps.land(s, {"key": key("prices")}, changed(pdf("prices")))))
-    steps.fail(s, v2, "IndexBusy", "the index was replaced by other runs 4 times")
-    put_chunks(store, chunks_key("other"), [])                  # any later run rebuilds the index
-    indexer.rebuild(store, db=None, embedder=get_embedder("fake"), workdir=tmp_path / "work")
-    shas = {r["meta"]["doc_sha"] for i, r in index_rows(store, tmp_path).items()
-            if i.startswith("doc:price-list:")}
-    assert shas == {v1["sha"]}
+    real, calls = s.index.client.put_vectors, []
 
-
-def test_index_state_does_not_grow_with_the_corpus(tmp_path, templates):
-    store = new_store(tmp_path, templates, "prices")
-    for n in range(30):
-        put_chunks(store, chunks_key(f"other-{n}"), [])
-    st = steps.run(settings(store, tmp_path), key("prices"), pdf("prices"))
-    assert set(st["index"].get("documents", {})) <= {"price-list"}
+    def breaks_once(**kw: Any) -> Any:
+        """The write reaches the service, then the answer is lost."""
+        calls.append(real(**kw))
+        if len(calls) == 1:
+            raise RuntimeError("the service is down")
+        return {}
+    monkeypatch.setattr(s.index.client, "put_vectors", breaks_once)
+    with pytest.raises(RuntimeError, match="the service is down"):
+        steps.index(s, v2)
+    assert index_rows(store) == before
+    assert {row["meta"]["doc_sha"] for row in index_rows(store).values()} == {v1["sha"]}
 
 
 # --- limits ------------------------------------------------------------------------------------
@@ -525,7 +522,7 @@ def test_too_many_new_pictures_is_rejected_before_any_call(tmp_path, templates):
     out = steps.run(s, key("catalogue"), pdf("catalogue"))
     assert out["status"] == "rejected" and vision.calls == []
     assert get_json(store, record_key("product-catalogue"))["status"] == "rejected"
-    assert store.get(INDEX_KEY) is None
+    assert index_rows(store) == {}
 
 
 def test_too_many_scanned_pages_is_rejected(tmp_path, templates):
@@ -656,7 +653,7 @@ def test_handler_dispatches_every_step_with_passed_settings(tmp_path, templates,
     st = handler.handler({"step": "describe_merge", "state": st, "results": results}, settings=s)
     for step in ("chunk", "check", "index"):
         st = handler.handler({"step": step, "state": st}, settings=s)
-    assert st["status"] == "indexed" and index_rows(store, tmp_path)
+    assert st["status"] == "indexed" and index_rows(store)
     out = handler.handler({"step": "fail", "state": st, "error": "Rejected",
                            "cause": '{"errorMessage": "too big", "errorType": "Rejected"}'}, settings=s)
     assert out["status"] == "rejected" and out["cause"] == "too big"
@@ -906,7 +903,7 @@ def test_catalogue_chart_caption_end_to_end(tmp_path, templates, second_value):
                                              bigger(png): cap_json("Three bars.", seen)})
     out = steps.run(s, key("catalogue"), pdf("catalogue"))
     chart_id = f"doc:product-catalogue:p9:fig{i}"
-    rows = index_rows(store, tmp_path)
+    rows = index_rows(store)
     if second_value == "2,384.07":
         assert chart_id in rows and rows[chart_id]["meta"]["confirmed"] is True
         assert "2,443.35" in rows[chart_id]["text"]

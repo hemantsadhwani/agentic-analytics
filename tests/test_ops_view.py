@@ -186,7 +186,7 @@ def test_the_public_ask_carries_its_trace_and_feeds_the_operations_view(monkeypa
     monkeypatch.setenv("STATE_STORE", "memory://")
     tracing.reset()
     from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
-    demo = Demo(DemoSetup(DB, "fake", "fake", MemoryBudget(10, 1.0), workdir=tmp_path / "work"))
+    demo = Demo(DemoSetup(DB, "fake", "fake", MemoryBudget(10, 1.0)))
     try:
         code, body = demo.ask({"question": "Sales by month, 2013"})
     finally:
