@@ -74,7 +74,7 @@ run "learning_off_by_default_changes_nothing" {
       && length(aws_iam_role.learning) == 0 && length(aws_iam_role.learning_sfn) == 0 && length(aws_iam_role.learning_schedule) == 0
       && length(aws_iam_role_policy.learning) == 0 && length(aws_iam_role_policy.learning_sfn) == 0
       && length(aws_iam_role_policy.learning_schedule) == 0 && length(aws_iam_role_policy.learning_pull_shared) == 0
-      && length(aws_iam_role_policy.chat_learning) == 0 && length(random_password.learning_person_key) == 0
+      && length(aws_iam_role_policy.chat_learning) == 0 && length(aws_secretsmanager_secret_version.learning_person_key) == 0
       && length(aws_secretsmanager_secret.learning_person_key) == 0
     && length(aws_cloudwatch_metric_alarm.learning_failed) == 0)
     error_message = "switched off (the default), learning.tf creates nothing: merging it changes no plan"
@@ -82,6 +82,10 @@ run "learning_off_by_default_changes_nothing" {
   assert {
     condition     = length(local.chat_learning_env) == 0
     error_message = "off, the app gets no new setting"
+  }
+  assert {
+    condition     = [for r in aws_s3_bucket_lifecycle_configuration.artifacts.rule : r.id] == ["expire-old-versions"]
+    error_message = "off, the bucket's rules are the ones it had"
   }
 }
 
@@ -101,10 +105,9 @@ run "learning_needs_sign_in_and_the_image" {
 run "learning_on" {
   command = apply
   variables {
-    name                    = "aref-dev"
-    learning_enabled        = true
-    auth_enabled            = true
-    secrets_manager_enabled = true
+    name             = "aref-dev"
+    learning_enabled = true
+    auth_enabled     = true
   }
   assert {
     condition = (aws_lambda_function.learning[0].image_config[0].command[0] == "agentic_reporting.learning.handler.handler"
@@ -142,8 +145,29 @@ run "learning_on" {
     error_message = "the app reads the learned names and can never write them"
   }
   assert {
-    condition     = contains(keys(local.chat_learning_env), "LEARNING_PERSON_KEY_ID") && !contains(keys(local.chat_learning_env), "LEARNING_PERSON_KEY")
-    error_message = "with Secrets Manager on, the app's settings hold the name of the key, not the key"
+    condition = (!var.secrets_manager_enabled && contains(keys(local.chat_learning_env), "LEARNING_PERSON_KEY_ID")
+    && !contains(keys(local.chat_learning_env), "LEARNING_PERSON_KEY"))
+    error_message = "the key is always in Secrets Manager: the app's settings hold its name, not the key"
+  }
+  assert {
+    condition = (aws_secretsmanager_secret_version.learning_person_key[0].secret_string_wo_version == 1
+    && nonsensitive(aws_secretsmanager_secret_version.learning_person_key[0].secret_string_wo) == null)
+    error_message = "the key is handed over write-only: it is in no state and no plan"
+  }
+  assert {
+    condition = one([for s in jsondecode(aws_iam_role_policy.learning[0].policy).Statement : s.Condition["ForAllValues:StringEquals"]["dynamodb:LeadingKeys"]
+    if s.Sid == "ReadTheRecordsPeopleMade"]) == ["org"]
+    error_message = "the job reads the shared part of the table only, never a person's own part"
+  }
+  assert {
+    condition = one([for r in aws_s3_bucket_lifecycle_configuration.artifacts.rule : r.expiration[0].days
+    if length(r.expiration) > 0 && r.filter[0].prefix == "learning/runs/"]) == 90
+    error_message = "a run's working files are deleted after 90 days, like the records they came from"
+  }
+  assert {
+    condition = (toset(flatten([for q in aws_cloudwatch_metric_alarm.learning_failed[0].metric_query : [for m in q.metric : m.metric_name]]))
+    == toset(["ExecutionsFailed", "ExecutionsTimedOut", "ExecutionsAborted"]))
+    error_message = "a run that ran out of time or was stopped rings the alarm too"
   }
   assert {
     condition     = jsondecode(aws_iam_role_policy.learning_schedule[0].policy).Statement[0].Action == ["states:StartExecution"]
@@ -161,7 +185,7 @@ run "paused_stops_everything_and_deletes_nothing" {
   }
   assert {
     condition = (nonsensitive(local.chat_learning_env["LEARNING_ENABLED"]) == "0" && aws_scheduler_schedule.learning[0].state == "DISABLED"
-    && length(aws_lambda_function.learning) == 1 && length(random_password.learning_person_key) == 1)
+    && length(aws_lambda_function.learning) == 1 && length(aws_secretsmanager_secret.learning_person_key) == 1)
     error_message = "paused: the app ignores the loop, the schedule is off, and every resource stays"
   }
 }

@@ -16,11 +16,13 @@
 # with sign-in on, because only signed-in people can teach.
 #
 # Off by default: this file then creates nothing and gives the app no new setting, so merging it
-# changes no plan. The deploy role and the workload boundary already allow everything here (state
-# machines came with ingest.tf, the schedule with pipeline.tf): no bootstrap change is needed.
+# changes no plan. Switched on, it needs the bootstrap rights for secrets first (secrets_policy and
+# the boundary's ReadAppSecrets, written for ADR-0044 and applied by the owner). The deploy role and
+# the boundary already allow the rest (state machines came with ingest.tf, the schedule with
+# pipeline.tf).
 #
-# Cost when idle: zero ($0.40 a month more if secrets_manager_enabled keeps the key). A run is five
-# short function calls and a few cents of model calls, capped in specs/learning.yaml (max_usd).
+# Cost when idle: $0.40 a month, for the secret with the person key. A run is five short function calls
+# and a few cents of model calls, capped in specs/learning.yaml (max_usd, max_share_of_day).
 
 variable "learning_enabled" {
   description = "Learn new names for known things from how people ask (ADR-0046). false: nothing in learning.tf exists and the app behaves as before. Needs the pipeline image and sign-in."
@@ -62,18 +64,16 @@ locals {
   learning_store   = "s3://${aws_s3_bucket.artifacts.id}/learning"
   learning_objects = "${aws_s3_bucket.artifacts.arn}/learning/*"
   learning_fn_arn  = local.learning_on ? aws_lambda_function.learning[0].arn : ""
-  learning_secret  = local.learning_on && var.secrets_manager_enabled
 
   learning_model_arns = [for m in distinct([var.learning_draft_model, var.chat_model, var.embed_model]) :
   "arn:aws:bedrock:${local.region}::foundation-model/${m}"]
 
   # What the app gets: nothing at all when the loop is off.
-  chat_learning_env = !local.learning_on ? {} : merge({
-    LEARNING_ENABLED                                    = var.learning_paused ? "0" : "1"
-    LEARNING_STORE                                      = local.learning_store
-    }, local.learning_secret ? { LEARNING_PERSON_KEY_ID = aws_secretsmanager_secret.learning_person_key[0].arn } : {
-    LEARNING_PERSON_KEY                                 = random_password.learning_person_key[0].result
-  })
+  chat_learning_env = !local.learning_on ? {} : {
+    LEARNING_ENABLED       = var.learning_paused ? "0" : "1"
+    LEARNING_STORE         = local.learning_store
+    LEARNING_PERSON_KEY_ID = aws_secretsmanager_secret.learning_person_key[0].arn # its name, never the key
+  }
 
   # --- the state machine's parts ---
   # The function raises named errors (agentic_reporting/learning/handler.py). The first retrier that
@@ -119,14 +119,18 @@ locals {
 
 # Whoever has the records and a list of user ids still cannot say who is who without this key. A new
 # key would count everybody as a new person, so it is made once and kept.
-resource "random_password" "learning_person_key" {
+#
+# It is always in Secrets Manager, whatever secrets_manager_enabled says, and nowhere else: "ephemeral"
+# and "_wo" (write-only) mean that Terraform makes the value, hands it over, and writes it neither in
+# its state nor in a plan. It is sent again only if secret_string_wo_version changes: leave that at 1.
+ephemeral "random_password" "learning_person_key" {
   count   = local.learning_on ? 1 : 0
   length  = 48
   special = false
 }
 
 resource "aws_secretsmanager_secret" "learning_person_key" {
-  count                   = local.learning_secret ? 1 : 0
+  count                   = local.learning_on ? 1 : 0
   name                    = "${local.name}-learning-person-key"
   description             = "The key that scrambles user ids in the learning loop's records."
   kms_key_id              = local.own_key_arn # null: the key AWS manages (capacity.tf)
@@ -134,9 +138,10 @@ resource "aws_secretsmanager_secret" "learning_person_key" {
 }
 
 resource "aws_secretsmanager_secret_version" "learning_person_key" {
-  count         = local.learning_secret ? 1 : 0
-  secret_id     = aws_secretsmanager_secret.learning_person_key[0].id
-  secret_string = random_password.learning_person_key[0].result
+  count                    = local.learning_on ? 1 : 0
+  secret_id                = aws_secretsmanager_secret.learning_person_key[0].id
+  secret_string_wo         = ephemeral.random_password.learning_person_key[0].result
+  secret_string_wo_version = 1
 }
 
 # --- what the app gains: it reads the live names, and never writes them ---------------------------
@@ -147,14 +152,13 @@ resource "aws_iam_role_policy" "chat_learning" {
   role  = aws_iam_role.chat.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat([
+    Statement = [
       { Sid = "ReadTheLearnedNames", Effect = "Allow", Action = ["s3:GetObject"],
         Resource = ["${aws_s3_bucket.artifacts.arn}/learning/live.json",
       "${aws_s3_bucket.artifacts.arn}/learning/versions/*"] },
-      ], local.learning_secret ? [
       { Sid = "ReadThePersonKey", Effect = "Allow", Action = ["secretsmanager:GetSecretValue"],
       Resource = [aws_secretsmanager_secret.learning_person_key[0].arn] },
-    ] : [])
+    ]
   })
 }
 
@@ -180,8 +184,10 @@ resource "aws_iam_role_policy" "learning" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      # Only the records every person's words are kept under, never a person's own threads: the
-      # partition key of the shared part is "org" (store/dynamodb.py).
+      # The shared part of the state table (its partition key is "org", store/dynamodb.py), and never a
+      # person's own threads or memory. DynamoDB can limit a grant to a partition, not to one kind of
+      # record in it: so this also covers the other shared records there, such as reports. The code asks
+      # only for its own kind (learning/signals.py).
       { Sid      = "ReadTheRecordsPeopleMade", Effect = "Allow", Action = ["dynamodb:Query"],
         Resource = [aws_dynamodb_table.state[0].arn],
       Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["org"] } } },
@@ -323,17 +329,33 @@ resource "aws_scheduler_schedule" "learning" {
 resource "aws_cloudwatch_metric_alarm" "learning_failed" {
   count               = local.learning_on ? 1 : 0
   alarm_name          = "${local.learning_name}-failed"
-  alarm_description   = "A learning run failed after its retries. The live names did not change (docs/runbooks/learning.md)."
-  namespace           = "AWS/States"
-  metric_name         = "ExecutionsFailed"
-  dimensions          = { StateMachineArn = aws_sfn_state_machine.learning[0].arn }
-  statistic           = "Sum"
-  period              = 300
+  alarm_description   = "A learning run failed after its retries, ran out of time or was stopped. Read docs/runbooks/learning.md."
   evaluation_periods  = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching" # no run is not a failure
   alarm_actions       = [aws_sns_topic.alarms.arn]
+
+  # Step Functions counts a run that failed, timed out or was stopped by hand in three different metrics.
+  dynamic "metric_query" {
+    for_each = { failed = "ExecutionsFailed", timed_out = "ExecutionsTimedOut", aborted = "ExecutionsAborted" }
+    content {
+      id = metric_query.key
+      metric {
+        namespace   = "AWS/States"
+        metric_name = metric_query.value
+        dimensions  = { StateMachineArn = aws_sfn_state_machine.learning[0].arn }
+        period      = 300
+        stat        = "Sum"
+      }
+    }
+  }
+  metric_query {
+    id          = "not_finished"
+    expression  = "FILL(failed, 0) + FILL(timed_out, 0) + FILL(aborted, 0)"
+    label       = "Learning runs that did not finish"
+    return_data = true
+  }
 }
 
 # --- outputs (the runbook reads them) ---------------------------------------------------------------
