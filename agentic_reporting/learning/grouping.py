@@ -1,15 +1,16 @@
-"""How many DIFFERENT people mean the same thing by a word, and which spellings are one word. No model but
-the embedder, which only says how near two words are.
+"""How many DIFFERENT people mean the same thing by a word, and which spellings are one word. No model.
 
     etail (5 people), e-tail (3 people), both explained as internet sales, Canada
         →  two items, "etail" and "e-tail", each with 8 people behind its meaning
 
 **One item for each spelling.** Spellings of one word share their people, and nothing else: each is
-drafted, judged, tested and released alone, so one can never pull another in or hold it back. A
-spelling shares only when enough of its OWN people explained it, in the same way.
+drafted, judged, tested and released alone, so one can never pull another in or hold it back.
 
-Always inside one country: the same word in France and in Brazil is two items. The embedder alone
-would join "sell-in" and "sell-out", so nearness is never enough: their people must agree too.
+**A spelling is the same letters** (``words.bare``): "etail", "e-tail", "E Tail". "till takings" is not
+a spelling of "takings", however near the two are in meaning: it needs people of its own. A spelling
+shares only when enough of its OWN people explained it, in the same way.
+
+Always inside one country: the same word in France and in Brazil is two items.
 
 An item holds counts, never the codes of the people: everything after this step works on numbers.
 """
@@ -19,13 +20,12 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from agentic_reporting.embeddings import cosine
 from agentic_reporting.learning.policy import Settings
 from agentic_reporting.learning.signals import Signal
+from agentic_reporting.learning.words import bare
 
 Place = tuple[str, str | None]             # (word, country)
 
@@ -123,36 +123,29 @@ def _may_share(use: WordUse, settings: Settings, plain: Callable[[str], bool]) -
     return enough and plain(use.word)
 
 
-def _one_word(use: WordUse, group: list[WordUse], vectors: dict[str, list[float]],
-              settings: Settings) -> bool:
-    """Same country, same meaning for its own people, and near the group's first spelling."""
-    first = group[0]
+def _one_word(use: WordUse, first: WordUse) -> bool:
+    """The same letters, in the same country, with the same meaning for its own people."""
     return (use.country == first.country and use.top[0] == first.top[0]
-            and cosine(vectors[use.spelling], vectors[first.spelling]) >= settings.same_meaning)
+            and bare(use.word) == bare(first.word))
 
 
-def group(uses: list[WordUse], embedder: Any, settings: Settings,
-          plain: Callable[[str], bool] = lambda word: True) -> tuple[list[Item], float]:
-    """An item for each spelling, the best explained first, and what the embedder cost. ``plain``: False
-    for a word that code already doubts; such a word shares nothing."""
-    if not uses:
-        return [], 0.0
-    spellings = sorted({use.spelling for use in uses})
-    vectors, cost = embedder.embed_with_cost(spellings, kind="document")
-    by_spelling = dict(zip(spellings, vectors, strict=True))
+def group(uses: list[WordUse], settings: Settings,
+          plain: Callable[[str], bool] = lambda word: True) -> list[Item]:
+    """An item for each spelling, the best explained first. ``plain``: False for a word that code
+    already doubts; such a word shares nothing."""
     groups: list[list[WordUse]] = []                 # words that may still take a spelling in
     alone: list[list[WordUse]] = []
     for use in sorted(uses, key=lambda u: (-len(u.meant), u.word, u.country or "")):
         if not _may_share(use, settings, plain):
             alone.append([use])
             continue
-        home = next((g for g in groups if _one_word(use, g, by_spelling, settings)), None)
+        home = next((members for members in groups if _one_word(use, members[0])), None)
         if home is None:
             groups.append([use])
         else:
             home.append(use)
     items = [_item(use, members) for members in [*groups, *alone] for use in members]
-    return sorted(items, key=lambda item: (-item.agreeing, item.id)), cost
+    return sorted(items, key=lambda item: (-item.agreeing, item.id))
 
 
 def _item(use: WordUse, family: list[WordUse]) -> Item:

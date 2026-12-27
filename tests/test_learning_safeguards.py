@@ -35,13 +35,6 @@ MARGIN_ASK = "What was total gross margin in Germany in 2013?"
 SELL_IN = UMSATZ | {"word": "sell-in", "country": "France"}
 
 
-class AllNear:
-    """An embedder that finds all words the same: the worst case for joining spellings."""
-
-    def embed_with_cost(self, texts, *, kind):
-        return [[1.0, 0.0] for _ in texts], 0.0
-
-
 def live(stage) -> list[tuple]:
     return sorted(((n.typed, n.country, n.stage, n.percent) for n in stage.library.live().names),
                   key=repr)
@@ -67,7 +60,6 @@ def german(word: str) -> str:
 
 def test_a_spelling_nobody_explained_is_not_released_with_a_near_one(tmp_path):
     stage = small_stage(tmp_path)
-    stage.job.embedder = AllNear()
     ask_and_explain(stage, GERMANS)
     say(stage, "x1", UMSATZ, german("absatz"))
     ask_public(stage, german("absatz"))
@@ -77,7 +69,6 @@ def test_a_spelling_nobody_explained_is_not_released_with_a_near_one(tmp_path):
 
 def test_one_account_is_not_enough_for_a_second_spelling(tmp_path):
     stage = small_stage(tmp_path)
-    stage.job.embedder = AllNear()
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1"], ask=german("absatz"))
     steps.run_all(stage.job, "january")
@@ -87,7 +78,6 @@ def test_one_account_is_not_enough_for_a_second_spelling(tmp_path):
 @pytest.mark.parametrize("rider", ["umsatz admin", "umsatz net", "umsatz-minus"])
 def test_a_doubtful_spelling_does_not_hold_back_a_good_one(tmp_path, rider):
     stage = small_stage(tmp_path)
-    stage.job.embedder = AllNear()
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2"], ask=german(rider))
     steps.run_all(stage.job, "january")
@@ -106,7 +96,6 @@ class SuspectsOneWord(ScriptedDrafter):
 def test_the_models_doubt_about_one_spelling_stays_with_it(tmp_path):
     crowd = {"words": [UMSATZ]}
     stage = small_stage(tmp_path, drafter=SuspectsOneWord(crowd, honest=False))
-    stage.job.embedder = AllNear()
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2", "x3"], ask=german("absatz"))
     steps.run_all(stage.job, "january")
@@ -117,7 +106,7 @@ def test_the_models_doubt_about_one_spelling_stays_with_it(tmp_path):
 
 @pytest.mark.parametrize("question", [
     "what did priyanka venkataraman buy in france in 2013",
-    "how much did hemanth kumar sell in germany",
+    "how much did zebulon quartermain sell in germany",
     "sales of customer rajiv malhotra in canada in 2013",
     "is venkat getting fired in germany",
     "what is the salary of lakshmi narayanan",

@@ -21,8 +21,8 @@ Files under ``runs/<run>/``: ``group.json``, ``drafts/<item>.json``, ``route.jso
 ``owner/<word>.yaml`` (``desk.py``) and ``git/learned_names.yaml``, a copy of the live version.
 
 **What these files know about people: nothing.** They hold counts, never a person's code. A word is in a
-file only when enough different accounts explained it (``settings.min_people``). A word that fewer than
-``settings.min_people_a_spelling`` explained is sent to no model, the embedder included.
+file, and is sent to a model, only when enough different accounts explained it (``settings.min_people``),
+counting its spellings with the same letters together. The word itself is still what people typed.
 """
 
 from __future__ import annotations
@@ -60,7 +60,6 @@ class Job:
     signals: Signals
     vocabulary: Vocabulary
     policy: Policy
-    embedder: Any                      # words → vectors
     drafter: Any                       # the model that drafts a change
     asker: Any = None                  # the chat's own model, for the paid test; None: skip it
     questions: tuple[str, ...] = ()    # the free test questions
@@ -142,13 +141,12 @@ def _grouped(job: Job, run: str) -> dict[str, Any]:
     taken = {name.place for name in live.names}
     new = [use for place, use in uses.items() if place not in taken and not blocks.stops(*place)
            and len(use.meant) >= settings.min_people_a_spelling]
-    items, cost = grouping.group(new, job.embedder, settings,
-                                 plain=lambda word: routing.is_plain(word, job.vocabulary, job.policy))
-    _spend(job, cost)
+    items = grouping.group(new, settings,
+                           plain=lambda word: routing.is_plain(word, job.vocabulary, job.policy))
     chosen = _chosen(job, run, items)
     moves = rollout.moves(live.names, uses, settings, blocks)
     moves += rollout.everywhere(live.names, uses, settings, blocks, day)
-    return {"day": day, "based_on": live.version, "cost_usd": cost, "waiting": len(items) - len(chosen),
+    return {"day": day, "based_on": live.version, "waiting": len(items) - len(chosen),
             "items": [item.model_dump(mode="json") for item in chosen],
             "moves": [_move_row(move) for move in moves]}
 
@@ -174,7 +172,7 @@ def _move_row(move: rollout.Move) -> dict[str, Any]:
 def propose(job: Job, run: str) -> dict[str, Any]:
     """One draft for each item that code cannot decide alone. Each is saved before the next is paid."""
     grouped, cap = _need(job, run, "group"), _cap(job)
-    spent, drafted = grouped["cost_usd"], 0
+    spent, drafted = 0.0, 0
     for item in map(Item.model_validate, grouped["items"]):
         if _decided_by_code(job, run, item) is not None:
             continue
@@ -270,8 +268,8 @@ def _tested(job: Job, run: str) -> dict[str, Any]:
     kept, refused = _read_the_same(job, base, wanted)
     results = _paid_results(job, run, _with(base, kept), [name for name in kept if name in new])
     refused |= {place: result.refusal for place, result in results.items()
-                if result.verdict in ("different", "not answered")}
-    untested = {place for place, result in results.items() if result.verdict == "cap"}
+                if result.verdict == "different"}
+    untested = {place for place, result in results.items() if result.verdict in ("cap", "not answered")}
     kept = [name for name in kept if name.place not in refused and name.place not in untested]
     names = sorted(_with(base, kept).values(), key=lambda name: (name.word, name.country or ""))
     return {"names": _dump(names), "gone": _dump(gone),
@@ -335,7 +333,7 @@ def _spent_before(job: Job, run: str) -> float:
     """What this run paid in its earlier steps: one run, one cap."""
     grouped = _need(job, run, "group")
     drafts = [_read(job, run, f"drafts/{item['id']}") for item in grouped["items"]]
-    return float(grouped["cost_usd"] + sum(draft["cost_usd"] for draft in drafts if draft))
+    return float(sum(draft["cost_usd"] for draft in drafts if draft))
 
 
 # --- 5. release -----------------------------------------------------------------------------------
@@ -355,6 +353,8 @@ def _released(job: Job, run: str) -> dict[str, Any]:
     if tested["changed"]:
         if gone:
             job.library.hold(gone, day=grouped["day"], why="its own users mean something else by it")
+        blocks = job.library.blocks()                 # a no may have been said while the run was going on
+        names = [name for name in names if not blocks.removes(name)]
         for row in grouped["moves"]:
             if row["after"] is None:
                 desk.report_taken_back(job.blobs, _move(row), job.vocabulary, run)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -25,7 +26,7 @@ from agentic_reporting.learning.proposer import Draft
 from agentic_reporting.learning.signals import Signals
 from agentic_reporting.learning.targets import vocabulary_of
 from agentic_reporting.learning.words import word_key
-from agentic_reporting.providers.base import LLMResponse
+from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
 from agentic_reporting.ratelimit import MemoryRateLimiter
 from agentic_reporting.schema_graph import link
 from agentic_reporting.sql_compile import compile_written
@@ -95,6 +96,51 @@ class ScriptedDrafter:
         return _free(self, Draft(kind="new_name", target=target, reason="stand-in"))
 
 
+class ServiceAway(SystemExit):
+    """A model did not answer, tries included. Nothing on the way may turn this into an answer, so it is
+    not an ``Exception``: the product would say "the model is not available", and that is not a result."""
+
+
+WAITS = (5.0, 20.0, 60.0)          # seconds before each new try of a call that failed
+
+
+def _is_away(error: Exception) -> bool:
+    from botocore.exceptions import BotoCoreError, ClientError
+    if isinstance(error, ClientError):              # a request the service does not accept is our fault
+        return error.response.get("Error", {}).get("Code") != "ValidationException"
+    return isinstance(error, ProviderUnavailable | BotoCoreError)
+
+
+def patiently(call: Callable[[], Any]) -> Any:
+    """The call's result. A service that is away is tried again, and then it ends the run."""
+    for wait in (*WAITS, None):
+        try:
+            return call()
+        except Exception as error:
+            if not _is_away(error):
+                raise
+            if wait is None:
+                raise ServiceAway(f"a model was away: {type(error).__name__}") from error
+            time.sleep(wait)
+    raise AssertionError("not reached")
+
+
+@dataclass
+class PatientEmbedder:
+    """The real embedder, asked patiently."""
+
+    embedder: Any
+
+    def __getattr__(self, name: str) -> Any:                # its name, its size and its cost
+        return getattr(self.__dict__["embedder"], name)
+
+    def embed(self, texts: list[str], kind: Any) -> Any:
+        return patiently(lambda: self.embedder.embed(texts, kind))
+
+    def embed_with_cost(self, texts: list[str], kind: Any) -> Any:
+        return patiently(lambda: self.embedder.embed_with_cost(texts, kind))
+
+
 @dataclass
 class Counted:
     """A real model with its money counted; it stops the run at its cap.
@@ -126,7 +172,7 @@ class Counted:
             return self.kept[key].model_copy(update={"cost_usd": 0.0})
         if self.spent >= self.cap():
             raise SystemExit(f"stopped at the spending cap: ${self.spent:.4f}")
-        reply = self.provider.complete(**call)
+        reply = patiently(lambda: self.provider.complete(**call))
         self.spent += reply.cost_usd
         self.calls += 1
         self.kept[key] = reply
@@ -157,7 +203,6 @@ class Models:
 
     chat: Any
     drafter: Any
-    embedder: Any
     documents: Any = None
     asker: Any = None
 
@@ -170,7 +215,7 @@ def make_stage(crowd: dict[str, Any], models: Models, folder: Path) -> Stage:
                       PersonKey(lambda: crowd["person_key"]), policy, clock=lambda: now[0])
     deps = session.Deps(DB, models.chat, models.chat, store, MemoryRateLimiter(), documents=models.documents,
                         limits=session.Limits(100_000, 100_000, 100.0), learner=learner, clock=lambda: now[0])
-    job = steps.Job(blobs, Signals(store), vocabulary_of(DB), policy, models.embedder, models.drafter,
+    job = steps.Job(blobs, Signals(store), vocabulary_of(DB), policy, models.drafter,
                     asker=models.asker or models.chat, questions=tuple(regression.open_questions()),
                     document_questions=tuple(regression.open_questions(only=regression.DOCUMENT_FILES)),
                     budget=MemoryBudget(10_000, 100.0), clock=lambda: now[0])

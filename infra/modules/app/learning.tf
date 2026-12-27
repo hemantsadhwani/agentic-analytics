@@ -33,7 +33,7 @@ variable "learning_enabled" {
 # The stop button. Turning learning_enabled off again would delete resources, and the deploy refuses
 # every plan that deletes (infra/plan_guard.py). Paused, everything stays and nothing runs.
 variable "learning_paused" {
-  description = "Stop the loop without deleting anything: the app saves no words and reads no learned names, and the schedule is off."
+  description = "Stop the loop without deleting anything: the app saves no words and reads no learned names, and the schedule is off. \"Forget everything\" still reaches the records."
   type        = bool
   default     = false
 }
@@ -65,12 +65,12 @@ locals {
   learning_objects = "${aws_s3_bucket.artifacts.arn}/learning/*"
   learning_fn_arn  = local.learning_on ? aws_lambda_function.learning[0].arn : ""
 
-  learning_model_arns = [for m in distinct([var.learning_draft_model, var.chat_model, var.embed_model]) :
+  learning_model_arns = [for m in distinct([var.learning_draft_model, var.chat_model]) :
   "arn:aws:bedrock:${local.region}::foundation-model/${m}"]
 
   # What the app gets: nothing at all when the loop is off.
   chat_learning_env = !local.learning_on ? {} : {
-    LEARNING_ENABLED       = var.learning_paused ? "0" : "1"
+    LEARNING_ENABLED       = var.learning_paused ? "paused" : "1" # paused: it only forgets
     LEARNING_STORE         = local.learning_store
     LEARNING_PERSON_KEY_ID = aws_secretsmanager_secret.learning_person_key[0].arn # its name, never the key
   }
@@ -198,7 +198,7 @@ resource "aws_iam_role_policy" "learning" {
       Resource = [aws_s3_bucket.artifacts.arn] },
       { Sid = "ReadWarehouse", Effect = "Allow", Action = ["s3:GetObject"],
       Resource = ["${aws_s3_bucket.artifacts.arn}/${var.data_key}"] },
-      { Sid = "DraftTestAndEmbeddingModels", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
+      { Sid = "DraftAndTestModels", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
       Resource = local.learning_model_arns },
       { Sid = "BudgetCounter", Effect = "Allow", Action = ["dynamodb:UpdateItem", "dynamodb:GetItem"],
       Resource = [aws_dynamodb_table.budget.arn] },
@@ -231,7 +231,6 @@ resource "aws_lambda_function" "learning" {
       DATA_KEY             = var.data_key
       LLM_PROVIDER         = "bedrock-converse"
       LLM_MODEL            = var.chat_model # the test asks the model the people get
-      EMBEDDER             = "titan"
       PYTHONIOENCODING     = "utf-8"
       ANTHROPIC_API_KEY    = "" # never the Anthropic API from here
     }

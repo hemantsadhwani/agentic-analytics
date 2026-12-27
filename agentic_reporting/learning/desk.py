@@ -44,11 +44,15 @@ def decided_before(blobs: BlobStore, item: Item, settings: Settings, run: str) -
 
 
 def hand_over(blobs: BlobStore, item: Item, decision: Decision, vocabulary: Vocabulary, run: str) -> None:
-    """Put a word on the owner's desk. A file the owner is working on stays as it is."""
-    text = papers.owner_paper(item, decision, vocabulary, run)
-    blobs.put_new(papers.owner_file(item.word, item.country), text.encode("utf-8"), papers.YAML)
+    """Put a word on the owner's desk. While its file lies there, the file and the memory stay as they
+    are: the first reason, and the number of people who had explained it then."""
+    file = papers.owner_file(item.word, item.country)
+    if blobs.exists(file):
+        return
     _remember(blobs, item.word, item.country,
               {"target": item.target, "people": item.agreeing, "why": decision.why, "run": run})
+    text = papers.owner_paper(item, decision, vocabulary, run)
+    blobs.put_new(file, text.encode("utf-8"), papers.YAML)
 
 
 def report_taken_back(blobs: BlobStore, move: Move, vocabulary: Vocabulary, run: str) -> None:

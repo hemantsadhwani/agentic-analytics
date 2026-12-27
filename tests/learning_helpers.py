@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.learning import steps
 from agentic_reporting.learning.names import LearnedName, NamesVersion
 from eval.learning_crowd import CodeSQL, Models, ScriptedDrafter, Stage, make_stage, say
@@ -36,7 +35,7 @@ class CountingDrafter(ScriptedDrafter):
 def small_stage(folder: Path, *words: dict[str, Any], drafter: Any = None) -> Stage:
     crowd = {"starts": "2027-01-01", "person_key": "a test key", "words": list(words or (UMSATZ,))}
     drafter = drafter or CountingDrafter(crowd, honest=False)
-    stage = make_stage(crowd, Models(CodeSQL(), drafter, FakeEmbedder()), folder)
+    stage = make_stage(crowd, Models(CodeSQL(), drafter), folder)
     stage.job.asker = None                             # the paid questions have their own tests
     return stage
 

@@ -11,7 +11,6 @@ Environment (set by Terraform, ``infra/modules/app/learning.tf``):
     LEARNING_TEST_QUESTIONS  the folder with the open golden questions, inside the image
     LEARNING_DRAFT_MODEL     the model that drafts a change     default deepseek.v3.2
     LLM_MODEL                the chat's own model, for the questions of the paid test
-    EMBEDDER                 titan                              says which words are near each other
     BUDGET_TABLE             the one dollar cap a day that everything shares
 
 **Errors are names.** The state machine retries or stops by the exception's class name: ``Rejected``
@@ -70,7 +69,6 @@ def _warehouse() -> Path:
 def job_from_env() -> Job:
     """Everything a run needs, from the environment."""
     from agentic_reporting.day_budget import budget_from_env
-    from agentic_reporting.embeddings import get_embedder
     from agentic_reporting.learning.learner import library_from_env
     from agentic_reporting.learning.policy import load_policy
     from agentic_reporting.learning.regression import DOCUMENT_FILES, open_questions
@@ -83,7 +81,6 @@ def job_from_env() -> Job:
     return Job(blobs=library_from_env().blobs,
                signals=Signals(open_store(f"dynamodb://{table}" if table else None)),
                vocabulary=vocabulary_of(_warehouse()), policy=load_policy(),
-               embedder=get_embedder(os.environ.get("EMBEDDER") or "titan"),
                drafter=get_provider("bedrock-converse", drafter),
                asker=get_provider("bedrock-converse", os.environ.get("LLM_MODEL") or None),
                questions=tuple(open_questions()),

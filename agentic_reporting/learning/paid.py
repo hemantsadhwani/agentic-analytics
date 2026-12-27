@@ -10,8 +10,9 @@ route, and brings the number the known words bring. It does not show that the mo
 and it does not need to.
 
 **A model may answer one question in two ways.** So a pair that differs is asked once more, both halves.
-If it differs again, that word is refused, and only that word. A question whose known half is not
-answered says nothing about the word; the next question is tried.
+Only a second difference refuses the word, and only that word. A pair says nothing when the model is
+away for one half, or has no answer to the known half. When no pair says anything, the word is not
+refused either: nothing is known about it, and it waits for the next run.
 """
 
 from __future__ import annotations
@@ -30,13 +31,15 @@ METRIC_QUESTIONS = ("What was {}{} in 2013?", "What was {}{} in 2012?", "Show me
                     "What was {}{} by product category in 2013?")
 VALUE_QUESTIONS = ("What were total sales of {}{} in 2013?", "How many units of {}{} in 2012?",
                    "What was total gross margin of {}{} in 2013?", "Total sales of {}{} by month in 2013")
-TRIES = 2
+DIFFERENCES = 2                    # so many differing pairs of one question refuse a word
+TRIES = 3                          # of one question: a pair that says nothing is asked again too
 
 Verdict = Literal["same", "different", "not answered", "cap"]
 
 
 class PaidResult(BaseModel):
-    """What one word's questions showed. ``cap``: the money ran out before they did, so nothing is known."""
+    """What one word's questions showed. ``not answered`` and ``cap`` (the money ran out): nothing is known,
+    so the word is not tested and waits."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     verdict: Verdict
@@ -45,9 +48,7 @@ class PaidResult(BaseModel):
 
     @property
     def refusal(self) -> str:
-        if self.verdict == "different":
-            return f"the real model gave another answer than with the known words, twice: {self.question}"
-        return f"no question with this word was answered by the real model, such as: {self.question}"
+        return f"the real model gave another answer than with the known words, two times: {self.question}"
 
 
 class _CapReached(Exception):
@@ -87,15 +88,17 @@ class PaidTest:
         return rows
 
     def _pair(self, with_word: str, known: str) -> Verdict:
-        verdict: Verdict = "not answered"
+        differences = 0
         for _ in range(TRIES):
             wanted, got = self._ask(known), self._ask(with_word)
-            if not _says_something(wanted):
+            if not _says_something(wanted) or got[0] == "unavailable":
                 continue
             if got == wanted:
                 return "same"
-            verdict = "different"
-        return verdict
+            differences += 1
+            if differences == DIFFERENCES:
+                return "different"
+        return "not answered"
 
     def word(self, name: LearnedName, count: int) -> PaidResult:
         """Up to ``count`` answered pairs; the first that differs decides."""

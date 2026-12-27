@@ -22,6 +22,7 @@ from agentic_reporting.learning.grouping import Item, Place, WordUse
 from agentic_reporting.learning.library import Blocks
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.policy import Settings
+from agentic_reporting.learning.words import bare
 
 
 @dataclass(frozen=True)
@@ -94,7 +95,17 @@ def moves(live: Iterable[LearnedName], uses: Mapping[Place, WordUse], settings: 
         if move is None and name.stage == "trial" and not blocks.stays_as_it_is(*name.place):
             move = _wider(name, use, _family(name, names, uses), settings)
         found.append(move)
-    return [move for move in found if move is not None]
+    taken = [move for move in found if move is not None]
+    return taken + _everywhere_too(names, taken)
+
+
+def _everywhere_too(names: list[LearnedName], taken: list[Move]) -> list[Move]:
+    """A word that one country's people took back does not hold for every country any more."""
+    gone = {bare(move.before.word): move.before for move in taken
+            if move.after is None and move.before is not None and move.before.country is not None}
+    return [Move(name, None, f"taken back with {gone[bare(name.word)].country}: it held for every country")
+            for name in names if name.stage == "everywhere" and bare(name.word) in gone
+            and all(move.before != name for move in taken)]
 
 
 def everywhere(live: Iterable[LearnedName], uses: Mapping[Place, WordUse], settings: Settings,

@@ -6,7 +6,8 @@ and a scrambled code for the person.
 
 **Three events.** ``meant``: a signed-in person used one word the product did not know, and their next
 question said what it means. ``used``: they used a learned word. ``corrected``: they said that a
-learned word means another thing. A word nobody explained is NOT stored: no decision needs it.
+learned word means another thing (an empty
+meaning: a thing the product does not know). A word nobody explained is NOT stored: no decision needs it.
 
 **Never here:** the question, an e-mail address, a user id, a conversation id. **Still possible:** the
 word itself is what a person typed. The screen (``words.py``) cannot know every name, so a word in

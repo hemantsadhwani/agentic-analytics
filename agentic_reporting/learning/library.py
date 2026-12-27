@@ -98,6 +98,11 @@ class Blocks:
         """May this live word not move up here?"""
         return (bare(word), country) in self.kept or self.stops(word, country)
 
+    def removes(self, name: LearnedName) -> bool:
+        """May this name not be live? A name for every country ends with a no in any one of them."""
+        return self.stops(name.word, name.country) or \
+            (name.stage == "everywhere" and self.anywhere(name.word))
+
     def anywhere(self, word: str) -> bool:
         """Is it held or refused in any place? Then it may not be released for every country."""
         return any(blocked == bare(word) for blocked, _ in self.kept | self.refused)
@@ -185,34 +190,42 @@ class Library:
             raise Superseded("the pointer moved while this version was being released")
 
     # --- going back ------------------------------------------------------------------------------
-    def roll_back(self, to: int, *, by: str, day: str, why: str) -> None:
+    def roll_back(self, to: int, *, by: str, day: str, why: str) -> int:
         """Make version ``to`` live again. What this takes away or makes smaller is held first, so the
-        next run does not undo it; what it brings back or makes wider is held no longer."""
+        next run does not undo it; what it brings back or makes wider is held no longer. A no is stronger
+        than a roll back: when ``to`` holds a word that may not be live now, a new version without that
+        word goes live instead. Returns the live version."""
         live, target = self.live(), self.version(to)
         if live.version == target.version:
-            return
+            return to
         smaller, wider = _differences(live, target, day, why)
         self._change(HELD, Held, add=smaller, remove=wider)
+        blocks = self.blocks()
+        if any(blocks.removes(name) for name in target.names):
+            allowed = tuple(name for name in target.names if not blocks.removes(name))
+            note = f"{why} (version {to} without the held or refused words)"
+            return self._release_by(by, live, allowed, day, note)
         self._move(Move(to=to, was=live.version, by=by, day=day, why=why))
+        return to
 
     def take_back(self, word: str, country: str | None, *, by: str, day: str, why: str) -> int:
-        """Take one word out in one place, in every spelling with the same letters: a new version
-        without it. Returns the live version."""
-        gone = [name for name in self.live().names
-                if bare(name.word) == bare(word) and name.country == country]
-        if not gone:
+        """Take one word out in one place, in every spelling with the same letters. A name for every
+        country goes too: it would still answer there. Returns the live version, without the word."""
+        same = [name for name in self.live().names if bare(name.word) == bare(word)]
+        gone = [name for name in same if name.country == country]
+        if not gone and not (country and any(name.stage == "everywhere" for name in same)):
             raise ValueError(f"'{word}' is not a learned name in {country or 'every country'}")
-        return self._without(gone, by=by, day=day, why=why)
+        holds = [_out(name, day, why) for name in gone] or \
+            [Held(word=word_key(word), country=country, day=day, why=why)]
+        self._change(HELD, Held, add=holds, remove=set())
+        return self._without_blocked(by, day, why)
 
     def refuse(self, word: str, country: str | None, *, day: str, why: str) -> None:
         """The owner's no, kept for good: the word is not drafted, tested or released again, in any
         spelling. If it is live, it is taken back. ``country`` None: in every country."""
         self._change(REFUSED, Refused, add=[Refused(word=word_key(word), country=country, day=day, why=why)],
                      remove=set())
-        blocks = Blocks([], self.refused())
-        gone = [name for name in self.live().names if blocks.stops(name.word, name.country)]
-        if gone:
-            self._without(gone, by="owner", day=day, why=why)
+        self._without_blocked("owner", day, why)
 
     def allow(self, word: str, country: str | None) -> None:
         """Take back a no or a hold: the loop may look at the word again."""
@@ -226,13 +239,17 @@ class Library:
     def hold(self, names: Iterable[LearnedName], *, day: str, why: str) -> None:
         self._change(HELD, Held, add=[_out(name, day, why) for name in names], remove=set())
 
-    def _without(self, gone: list[LearnedName], *, by: str, day: str, why: str) -> int:
-        """A new version without these names, live when this returns. Each call is a run of its own."""
-        live = self.live()
-        self.hold(gone, day=day, why=why)
-        rest = tuple(name for name in live.names if name not in gone)
+    def _without_blocked(self, by: str, day: str, why: str) -> int:
+        """The live names without those that a hold or a no ends. Returns the live version."""
+        live, blocks = self.live(), self.blocks()
+        rest = tuple(name for name in live.names if not blocks.removes(name))
+        return live.version if rest == live.names else self._release_by(by, live, rest, day, why)
+
+    def _release_by(self, by: str, live: NamesVersion, names: tuple[LearnedName, ...], day: str,
+                    why: str) -> int:
+        """A person's own version, live when this returns. Each call is a run of its own."""
         number = self.release(NamesVersion(version=0, run=f"{by}-{uuid.uuid4().hex[:12]}", day=day,
-                                           based_on=live.version, why=why, names=rest))
+                                           based_on=live.version, why=why, names=names))
         if self.pointer().version != number:
             raise Superseded(f"version {number} was released, but another one is live")
         return number

@@ -9,10 +9,11 @@ An anonymous visitor gets the learned names that are past their trial, and leave
 An answer is never worth a lesson: when something here fails, one log line says so and the answer
 goes out as it is.
 
-Settings (Terraform ``learning.tf``): ``LEARNING_ENABLED``; ``LEARNING_STORE``, where the versions are
-(default: a local folder); ``LEARNING_PERSON_KEY_ID``, the secret in Secrets Manager that holds the key of
-the scrambled person code (``LEARNING_PERSON_KEY``, the key itself, is for a laptop and the tests). The
-key is read when it is first needed. Without it nothing is collected and nobody is in a trial.
+Settings (Terraform ``learning.tf``): ``LEARNING_ENABLED`` ("1"; or "paused": it only forgets);
+``LEARNING_STORE``, where the versions are (default: a local folder); ``LEARNING_PERSON_KEY_ID``, the secret
+in Secrets Manager that holds the key of the scrambled person code (``LEARNING_PERSON_KEY``, the key itself,
+is for a laptop and the tests). The key is read when it is first needed. Without it nothing is collected and
+nobody is in a trial.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
 from agentic_reporting.learning.signals import Event, Signal, Signals, day_of, person_code
 from agentic_reporting.learning.targets import Vocabulary, countries_in, vocabulary_of
-from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases
+from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases, word_key
 
 log = logging.getLogger(__name__)
 PERSON_KEY = "LEARNING_PERSON_KEY"
@@ -77,19 +78,25 @@ class Learner:
     key: PersonKey
     policy: Policy = field(default_factory=load_policy)
     clock: Callable[[], float] = time.time
+    paused: bool = False             # it only forgets: no word is saved and no learned name is read
 
     def _code(self, user_id: str | None) -> str | None:
         secret = self.key.value() if user_id else ""
         return person_code(user_id, secret) if user_id and secret else None
 
-    def names_for(self, user_id: str | None) -> PersonalNames:
-        """The learned names this person sees; ``None``: an anonymous visitor."""
+    def names_for(self, user_id: str | None) -> PersonalNames | None:
+        """The learned names this person sees; ``user_id`` None: an anonymous visitor. Paused: no names,
+        as if the loop were off."""
+        if self.paused:
+            return None
         return PersonalNames.of(self.live.current(), self.policy, self._code(user_id))
 
     # --- what a turn teaches ------------------------------------------------------------------
     def watch_turn(self, user_id: str, turn: WatchedTurn) -> dict[str, Any]:
         """Save what this turn says about words. Returns what the thread must remember for the next
         turn (kept in the person's own turn, like the rest of the conversation)."""
+        if self.paused:
+            return {}
         code = self._code(user_id)
         if code is not None and self.signals is not None:
             try:
@@ -127,8 +134,8 @@ class Learner:
             return
         last = turn.last or {}
         if evidence.is_correction(turn.message) and last.get("learned"):
-            self._save_corrections(turn.message, last["learned"], code, vocabulary)
-        elif turn.answer.status == "answered" and last.get("unknown"):
+            self._save_corrections(turn.message, last, code, vocabulary)
+        elif turn.answer.status == "answered" and last.get("unknown") and not self._was_offered(turn, last):
             self._save_meaning(turn, last, code, vocabulary)
         if turn.answer.status == "answered":
             for used in turn.answer.learned or []:
@@ -146,10 +153,17 @@ class Learner:
             for country in self._countries(asked, vocabulary):
                 self._save("meant", word.text, code, country, meant)
 
-    def _save_corrections(self, message: str, learned: list[dict[str, Any]], code: str,
+    @staticmethod
+    def _was_offered(turn: WatchedTurn, last: dict[str, Any]) -> bool:
+        return any(evidence.was_offered(said, last.get("options")) for said in (turn.message, turn.asked))
+
+    def _save_corrections(self, message: str, last: dict[str, Any], code: str,
                           vocabulary: Vocabulary) -> None:
-        for used in learned:
+        for used in last["learned"]:
             meant = evidence.corrected_to(message, used["target"], vocabulary)
+            if meant is None and evidence.objects(message, word_key(used["typed"]), last["standalone"],
+                                                  vocabulary):
+                meant = evidence.NOTHING_KNOWN
             if meant is not None:
                 self._save("corrected", used["typed"], code, used["country"], meant)
 
@@ -174,8 +188,9 @@ class Learner:
         self.signals.save(Signal(event, typed, code, day_of(now), meaning, country), now)
 
 
-def enabled() -> bool:
-    return os.environ.get("LEARNING_ENABLED", "").strip() == "1"
+def switch() -> str:
+    """"1": on; "paused": it only forgets; anything else: off."""
+    return os.environ.get("LEARNING_ENABLED", "").strip()
 
 
 def library_from_env() -> Library:
@@ -186,7 +201,7 @@ def library_from_env() -> Library:
 def learner_from_env(db: str | Path, open_state: Callable[[], Any]) -> Learner | None:
     """The app's learner, or None when the feature is off. ``open_state`` gives the state store (or
     None: nothing is collected); it is not called when the feature is off."""
-    if not enabled():
+    if switch() not in ("1", "paused"):
         return None
     if not secret_store.is_set(PERSON_KEY):
         log.warning("%s is not set: no words are collected and nobody is in a trial", PERSON_KEY)
@@ -194,4 +209,5 @@ def learner_from_env(db: str | Path, open_state: Callable[[], Any]) -> Learner |
     store = open_state()
     signals = Signals(store) if store is not None else None
     key = PersonKey(lambda: secret_store.read(PERSON_KEY) if secret_store.is_set(PERSON_KEY) else "")
-    return Learner(Path(db), LiveNames(library_from_env(), keep), signals, key)
+    return Learner(Path(db), LiveNames(library_from_env(), keep), signals, key,
+                   paused=switch() == "paused")

@@ -83,7 +83,8 @@ def taken_back_paper(name: LearnedName, why: str, meant_instead: dict[str, int],
 
 
 def _people_by_label(meanings: dict[str, int], vocabulary: Vocabulary) -> dict[str, int]:
-    return {label(target, vocabulary): people for target, people in meanings.items()}
+    return {label(target, vocabulary) if target else "something the product does not know": people
+            for target, people in meanings.items()}
 
 
 def git_copy(version: NamesVersion, vocabulary: Vocabulary) -> str:

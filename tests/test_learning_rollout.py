@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.learning.grouping import group, uses_of
 from agentic_reporting.learning.library import Blocks
 from agentic_reporting.learning.names import LearnedName
@@ -34,16 +33,9 @@ def released(typed: str = "sell-out", **more) -> LearnedName:
 
 # --- grouping ---------------------------------------------------------------------------------------
 
-class SameForAll:
-    """An embedder that finds all words the same: only the people can keep two words apart."""
-
-    def embed_with_cost(self, texts, *, kind):
-        return [[1.0, 0.0] for _ in texts], 0.0
-
-
 def test_two_spellings_share_their_people_and_a_person_counts_once():
     signals = said("meant", "sell-out", people(5)) + said("meant", "sellout", people(3, start=4))
-    items, _ = group([*uses_of(signals).values()], SameForAll(), SETTINGS)
+    items = group([*uses_of(signals).values()], SETTINGS)
     assert [(item.typed, item.own_people, item.meanings, item.family) for item in items] == [
         ("sell-out", 5, {A: 7}, "sell out"), ("sellout", 3, {A: 7}, "sell out")]
 
@@ -51,21 +43,21 @@ def test_two_spellings_share_their_people_and_a_person_counts_once():
 def test_near_words_with_different_meanings_or_countries_stay_apart():
     signals = (said("meant", "sell-out", people(5)) + said("meant", "sell-in", people(5), B)
                + said("meant", "sell-out", people(5), country="Canada"))
-    items, _ = group([*uses_of(signals).values()], SameForAll(), SETTINGS)
+    items = group([*uses_of(signals).values()], SETTINGS)
     assert sorted((item.typed, item.country) for item in items) == [
         ("sell-in", "France"), ("sell-out", "Canada"), ("sell-out", "France")]
 
 
 def test_somebody_who_meant_two_things_counts_for_none():
     signals = said("meant", "sell-out", people(5)) + said("meant", "sellout", people(1), B)
-    items, _ = group([*uses_of(signals).values()], FakeEmbedder(), SETTINGS)
+    items = group([*uses_of(signals).values()], SETTINGS)
     assert {item.typed: item.meanings.get(A, 0) for item in items} == {"sell-out": 5, "sellout": 0}
 
 
 def test_somebody_who_meant_two_things_by_two_spellings_counts_for_none():
     signals = (said("meant", "sell-out", people(6)) + said("meant", "sellout", people(5, start=5))
                + said("meant", "sellout", people(1), B))
-    items, _ = group([*uses_of(signals).values()], SameForAll(), SETTINGS)
+    items = group([*uses_of(signals).values()], SETTINGS)
     assert [item.meanings for item in items] == [{A: 9}, {A: 9}]
 
 

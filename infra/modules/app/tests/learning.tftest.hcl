@@ -129,6 +129,11 @@ run "learning_on" {
     error_message = "a retried step belongs to the same run, and a lost race is not an error"
   }
   assert {
+    condition = one([for s in jsondecode(aws_iam_role_policy.learning[0].policy).Statement : length(s.Resource)
+    if s.Sid == "DraftAndTestModels"]) == 2
+    error_message = "the job may ask two models: the one that drafts and the one people get"
+  }
+  assert {
     condition     = aws_scheduler_schedule.learning[0].schedule_expression == "cron(0 3 1 * ? *)"
     error_message = "the job runs once a month unless the setting says otherwise"
   }
@@ -184,9 +189,9 @@ run "paused_stops_everything_and_deletes_nothing" {
     auth_enabled     = true
   }
   assert {
-    condition = (nonsensitive(local.chat_learning_env["LEARNING_ENABLED"]) == "0" && aws_scheduler_schedule.learning[0].state == "DISABLED"
+    condition = (nonsensitive(local.chat_learning_env["LEARNING_ENABLED"]) == "paused" && aws_scheduler_schedule.learning[0].state == "DISABLED"
     && length(aws_lambda_function.learning) == 1 && length(aws_secretsmanager_secret.learning_person_key) == 1)
-    error_message = "paused: the app ignores the loop, the schedule is off, and every resource stays"
+    error_message = "paused: the app only forgets, the schedule is off, and every resource stays"
   }
 }
 

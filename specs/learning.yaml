@@ -6,7 +6,7 @@
 settings:
   min_people: 4             # different people who meant the same thing, before a word is tried
   agreement: 0.8            # share of the people who gave a meaning that must give this one
-  min_people_a_spelling: 2  # different people who explained this very spelling ("etail", "e-tail")
+  min_people_a_spelling: 2  # of them for this very spelling; only the same letters ("etail", "e-tail") share
   trial_steps: [25, 50]     # percent of signed-in people who see a new word first, run by run
   trial_people: 2           # different people who used the word again, before it goes any wider
   country_people: 6         # different people in all, before everybody in the country gets it
@@ -14,9 +14,8 @@ settings:
   everywhere_people: 12     # different people in all those countries, before it holds in every country
   max_corrected: 0.2        # share of a word's users who mean something else; above it, it is taken back
   min_objectors: 2          # and never fewer different people than this
-  same_meaning: 0.45        # how near two words must be (cosine) to be counted as one item
   max_words: 40             # new words drafted in one run, the best explained first; the rest wait
-  paid_questions: 10        # questions with a new word asked on the real model; at least one for each word
+  paid_questions: 10        # questions with a new word asked on the real model, shared out; at least one for each
   max_usd: 0.25             # model dollars one run may spend, all steps together
   max_share_of_day: 0.5     # and at most this share of what everybody together may spend in a day
 
