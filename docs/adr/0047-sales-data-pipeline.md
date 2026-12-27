@@ -144,9 +144,10 @@ and nobody would know.
 decision keeps its time, its reason and the ones before it. A name nobody has is refused. So is withdrawing the only
 file of a table, because every later load would then wait without an alarm.
 
-**A yes to a version lasts.** The next day's file gives the version another name. The yes still counts when every file of
+**A yes to a version lasts until another version goes live.** The next day's file gives the version another name. The yes still counts when every file of
 the accepted version is in the new one, the rules are the same, no other live sale disappears, and the totals are
-within 25% of the accepted ones. Anything more is refused again.
+within 25% of the accepted ones. Anything more is refused again. Once another version is live, the yes covers only the
+exact version it was given for: by then sales are live that the person never saw.
 
 **Roll back stays rolled back.** It withdraws the files the bad version had and the good one had not. If the code or the
 contract changed between the two, it also holds this release: every run ends as failed until a new release, or until a

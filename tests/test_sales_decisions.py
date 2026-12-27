@@ -128,6 +128,36 @@ def test_a_yes_given_to_other_rules_does_not_count(pipeline, monkeypatch):
     assert run(pipeline, company.state_of(3))["status"] == "refused"
 
 
+def new_promotion_and_its_sale(pipeline) -> str:
+    """The next day: promotion 2, and sales, one of them under it. Returns the promotion file's id."""
+    company.send(pipeline.store, "DimPromotion", [promotion(1), promotion(2)], folder="c")
+    sales = [*good_sales(20), company.sale(9900, day=29, PromotionKey=2)]
+    company.send(pipeline.store, SALES, sales, folder="c")
+    run(pipeline, company.state_of(4))
+    assert "SO9900" in orders(pipeline)
+    return next(f.id for f in raw.raw_files(pipeline.store)
+                if f.source_table == "DimPromotion" and f.arrived_at.startswith("2026-12-28T04"))
+
+
+def test_a_yes_ends_when_another_version_has_gone_live(pipeline):
+    """The accepted version went live. Weeks later another live sale would disappear: ask again."""
+    without_product_2(pipeline)
+    run(pipeline, company.state_of(3))
+    promotions = new_promotion_and_its_sale(pipeline)
+    raw.decide(pipeline.store, promotions, "withdrawn", reason="its discount is wrong")
+    end = run(pipeline, company.state_of(5))
+    assert end["status"] == "refused" and "1 live row of fact_sales" in end["message"]
+    assert "SO9900" in orders(pipeline)
+
+
+def test_a_yes_to_the_version_that_is_live_allows_nothing_later(pipeline):
+    raw.decide(pipeline.store, company.live_version(pipeline.store), "accepted", reason="looks fine")
+    promotions = new_promotion_and_its_sale(pipeline)
+    raw.decide(pipeline.store, promotions, "withdrawn", reason="its discount is wrong")
+    assert run(pipeline, company.state_of(5))["status"] == "refused"
+    assert "SO9900" in orders(pipeline)
+
+
 # --- 2. the last file of a table -----------------------------------------------------------------
 
 def test_the_only_file_of_a_table_cannot_be_withdrawn(pipeline):

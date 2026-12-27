@@ -7,7 +7,8 @@ A decision is about one of three things:
                 (``extra_fields`` in the contract) is ignored, and its rows replace earlier rows with
                 the same id;
     a version   ``accepted``: the change the switch had refused is right. It also counts for a later
-                version with the same files and more, but only for that change (``publish.py``);
+                version with the same files and more, but only for that change (``publish.py``) and only
+                until another version goes live;
     the rules   ``withdrawn``: no run may publish with this release's code (``roll_back`` writes this).
 
 ``undecided`` takes a decision back.
@@ -23,6 +24,7 @@ from sales_pipeline.storage import Store, get_json, json_line
 
 DECISIONS = "ops/decisions/"
 DECISION_KINDS = ("withdrawn", "accepted", "undecided")
+POINTER = "gold/live.json"          # names the live version (``publish.py`` moves it)
 VERSIONS = "ops/versions/"          # one record for each version a run planned: files, decisions, rules
 _FILES = "ops/raw_files/"
 
@@ -55,6 +57,11 @@ def _check_target(store: Store, target: str, decision: str) -> None:
         _check_not_last(store, target, landed["source_table"])
 
 
+def live_name(store: Store) -> str:
+    """The live version's name; empty when nothing is live."""
+    return (get_json(store, POINTER) or {}).get("version", "")
+
+
 def decide(store: Store, target: str, decision: str, reason: str = "") -> dict[str, Any]:
     """Keep a person's decision about a file (its id) or a version."""
     _check_target(store, target, decision)
@@ -71,7 +78,7 @@ def write_decision(store: Store, target: str, decision: str, reason: str) -> dic
     history = before.pop("history", [])
     record = {"target": target, "decision": decision, "reason": reason,
               "decided_at": datetime.now(UTC).isoformat(timespec="milliseconds"),
-              "history": [*history, before] if before else []}
+              "live_then": live_name(store), "history": [*history, before] if before else []}
     if not store.swap(key, json_line(record), tag):
         raise RuntimeError(f"somebody decided about {target} at the same moment; look at it and try again")
     return record

@@ -15,14 +15,13 @@ from decimal import Decimal
 from typing import Any
 
 from sales_pipeline.contract import Contract
-from sales_pipeline.decisions import VERSIONS, decisions
+from sales_pipeline.decisions import DECISIONS, POINTER, VERSIONS, decisions
 from sales_pipeline.parquet import read_table, table_key
 from sales_pipeline.rollback import CannotRollBack, take_out_the_cause
 from sales_pipeline.storage import Store, get_json, json_line
 
 __all__ = ["CannotRollBack", "Change", "Live", "Pointer", "change_problem", "lost_rows", "read_pointer",
            "roll_back", "switch", "switch_problem", "totals"]
-POINTER = "gold/live.json"
 LostRow = tuple[Any, ...]           # the table and the row's id
 
 
@@ -124,7 +123,7 @@ def switch_problem(store: Store, contract: Contract, change: Change) -> str:
     problem = "; ".join(filter(None, [change_problem(change.live, new.rows, Decimal(new.money), limit),
                                       lost_problem(lost)]))
     for version in accepted if problem else ():
-        if not _same_and_more(store, version, change):
+        if not _still_counts(store, version, change):
             continue
         rows, money = totals(store, version)            # what the person saw: only the rest is judged
         seen = replace(new, version=version, rows=rows, money=str(money))
@@ -134,10 +133,16 @@ def switch_problem(store: Store, contract: Contract, change: Change) -> str:
     return problem
 
 
-def _same_and_more(store: Store, accepted: str, change: Change) -> bool:
-    """Is every file of the accepted version in the new one, read with the same rules?"""
+def _still_counts(store: Store, accepted: str, change: Change) -> bool:
+    """Does the yes to ``accepted`` also count for the new version?
+
+    Every accepted file is in it, read with the same rules, and what was live when the person said yes
+    still is. After that, sales are live which that person never saw.
+    """
     made_from = get_json(store, f"{VERSIONS}{accepted}.json")
+    said = get_json(store, f"{DECISIONS}{accepted}.json") or {}
     return (made_from is not None and made_from["rules"] == change.rules
+            and change.live is not None and said.get("live_then") == change.live.version
             and set(made_from["files"]) <= change.files
             and store.exists(table_key("gold", accepted, "fact_sales")))
 
