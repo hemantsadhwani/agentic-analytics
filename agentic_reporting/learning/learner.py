@@ -2,15 +2,17 @@
 
     learner = learner_from_env(db, open_state)   # None when LEARNING_ENABLED is not "1"
     options = AskOptions(..., learned=learner.names_for(user.user_id))
-    learner.watch_turn(user.user_id, turn)       # signed in: words, meanings, uses, corrections
-    learner.watch_public(answer)                 # anonymous: only that a word was not understood
+    learner.watch_turn(user.user_id, turn)       # signed in: meanings, uses, corrections
+
+An anonymous visitor gets the learned names that are past their trial, and leaves nothing behind.
 
 An answer is never worth a lesson: when something here fails, one log line says so and the answer
 goes out as it is.
 
 Settings (Terraform ``learning.tf``): ``LEARNING_ENABLED``; ``LEARNING_STORE``, where the versions are
-(default: a local folder); ``LEARNING_PERSON_KEY`` (or its ``_ID`` in Secrets Manager), the key of the
-scrambled person code. Without the key nothing is collected and nobody is in a trial.
+(default: a local folder); ``LEARNING_PERSON_KEY_ID``, the secret in Secrets Manager that holds the key of
+the scrambled person code (``LEARNING_PERSON_KEY``, the key itself, is for a laptop and the tests). The
+key is read when it is first needed. Without it nothing is collected and nobody is in a trial.
 """
 
 from __future__ import annotations
@@ -29,18 +31,13 @@ from agentic_reporting.learning import evidence
 from agentic_reporting.learning.library import Library, LiveNames
 from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
-from agentic_reporting.learning.signals import ANONYMOUS, Event, Signal, Signals, day_of, person_code
+from agentic_reporting.learning.signals import Event, Signal, Signals, day_of, person_code
 from agentic_reporting.learning.targets import Vocabulary, countries_in, vocabulary_of
-from agentic_reporting.learning.words import (
-    TypedWord,
-    find_word,
-    reason_not_to_save,
-    unknown_phrases,
-    word_key,
-)
+from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases
 
 log = logging.getLogger(__name__)
 PERSON_KEY = "LEARNING_PERSON_KEY"
+RETRY_SECONDS = 300.0              # after a failed read of the key
 DEFAULT_STORE = Path(".agentic_reporting") / "learning"
 
 
@@ -54,35 +51,52 @@ class WatchedTurn:
     last: dict[str, Any] | None = None   # the thread's previous turn, as stored
 
 
+class PersonKey:
+    """The key of the scrambled person code, read when it is first needed and then kept. A read that
+    fails stops nothing: nothing is collected until a later read works."""
+
+    def __init__(self, read: Callable[[], str], clock: Callable[[], float] = time.monotonic) -> None:
+        self.read, self.clock = read, clock
+        self._value, self._try_after = "", float("-inf")
+
+    def value(self) -> str:
+        if not self._value and self.clock() >= self._try_after:
+            self._try_after = self.clock() + RETRY_SECONDS
+            try:
+                self._value = self.read()
+            except Exception as error:  # noqa: BLE001  a lesson is never worth an answer
+                log.warning("learning: the person key was not read: %s", type(error).__name__)
+        return self._value
+
+
 @dataclass
 class Learner:
     db: Path
     live: LiveNames
     signals: Signals | None
-    secret: str = ""
+    key: PersonKey
     policy: Policy = field(default_factory=load_policy)
     clock: Callable[[], float] = time.time
 
     def _code(self, user_id: str | None) -> str | None:
-        return person_code(user_id, self.secret) if user_id and self.secret else None
+        secret = self.key.value() if user_id else ""
+        return person_code(user_id, secret) if user_id and secret else None
 
     def names_for(self, user_id: str | None) -> PersonalNames:
         """The learned names this person sees; ``None``: an anonymous visitor."""
         return PersonalNames.of(self.live.current(), self.policy, self._code(user_id))
 
     # --- what a turn teaches ------------------------------------------------------------------
-    def watch_public(self, answer: Any) -> None:
-        """An anonymous question can only say "this word is missing". All of them are one person."""
-        if self.signals is not None and answer.unknown:
-            self._safely(lambda: self._save_unknown(answer, ANONYMOUS))
-
     def watch_turn(self, user_id: str, turn: WatchedTurn) -> dict[str, Any]:
         """Save what this turn says about words. Returns what the thread must remember for the next
         turn (kept in the person's own turn, like the rest of the conversation)."""
         code = self._code(user_id)
         if code is not None and self.signals is not None:
-            self._safely(lambda: self._learn_from(turn, code))
-        remember = {}
+            try:
+                self._learn_from(turn, code)
+            except Exception as error:  # noqa: BLE001  a lesson is never worth an answer
+                log.warning("learning signal not saved: %s", type(error).__name__)
+        remember: dict[str, Any] = {}
         if turn.answer.unknown:
             words = unknown_phrases(turn.answer.question, turn.answer.unknown)
             remember["unknown"] = [word.text for word in words]
@@ -90,18 +104,20 @@ class Learner:
             remember["learned"] = turn.answer.learned
         return remember
 
-    def forget(self, user_id: str) -> None:
-        """"Forget everything": what this person taught goes too (what everybody learned stays)."""
+    def forget(self, user_id: str) -> bool:
+        """Delete what this person taught (what everybody learned stays). False: it did not work, and
+        the person must be told so."""
+        if self.signals is None:
+            return True                              # nothing is collected here
         code = self._code(user_id)
-        if code is not None and self.signals is not None:
-            signals = self.signals
-            self._safely(lambda: signals.forget(code))
-
-    def _safely(self, lesson: Callable[[], Any]) -> None:
+        if code is None:
+            return False
         try:
-            lesson()
-        except Exception as error:  # noqa: BLE001  a lesson is never worth an answer
-            log.warning("learning signal not saved: %s", type(error).__name__)
+            self.signals.forget(code)
+        except Exception as error:  # noqa: BLE001  the person is told; the reason is for the log
+            log.warning("learning records not deleted: %s", type(error).__name__)
+            return False
+        return True
 
     def _learn_from(self, turn: WatchedTurn, code: str) -> None:
         vocabulary = vocabulary_of(self.db)
@@ -117,25 +133,15 @@ class Learner:
         if turn.answer.status == "answered":
             for used in turn.answer.learned or []:
                 self._save("used", used["typed"], code, used["country"], used["target"])
-        if turn.answer.unknown:
-            self._save_unknown(turn.answer, code)
-
-    def _save_unknown(self, answer: Any, code: str) -> None:
-        countries = self._countries(answer.question, vocabulary_of(self.db))
-        for word in unknown_phrases(answer.question, answer.unknown):
-            if reason_not_to_save(word, answer.question, self.policy.first_names) is None:
-                for country in countries:
-                    self._save("unknown", word.text, code, country)
 
     def _save_meaning(self, turn: WatchedTurn, last: dict[str, Any], code: str,
                       vocabulary: Vocabulary) -> None:
         """The person said the last question again, in words the product knows."""
         asked = last["standalone"]
-        meant = evidence.what_was_meant(asked, last["unknown"], turn.asked, vocabulary)
-        place = find_word(asked, word_key(last["unknown"][0])) if meant else None
-        if meant is None or place is None:
+        found = evidence.explained(asked, last["unknown"], turn.asked, vocabulary)
+        if found is None:
             return
-        word = TypedWord(last["unknown"][0], place.start, place.end)
+        word, meant = found
         if reason_not_to_save(word, asked, self.policy.first_names) is None:
             for country in self._countries(asked, vocabulary):
                 self._save("meant", word.text, code, country, meant)
@@ -144,13 +150,14 @@ class Learner:
                           vocabulary: Vocabulary) -> None:
         for used in learned:
             meant = evidence.corrected_to(message, used["target"], vocabulary)
-            self._save("corrected", used["typed"], code, used["country"], meant)
+            if meant is not None:
+                self._save("corrected", used["typed"], code, used["country"], meant)
 
     def _save_taught(self, message: str, code: str, vocabulary: Vocabulary) -> None:
-        """"Remember that sell-out means internet sales", while everybody's sell-out means something
-        else, is a correction. A person's other saved words are their own business and stay private."""
+        """"Remember that umsatz means gross margin", while everybody's umsatz means something else, is a
+        correction. A person's other saved words are their own business and stay private."""
         taught = evidence.taught_by_command(message, vocabulary)
-        if taught is None:
+        if taught is None or taught[1] is None:
             return
         word, target = taught
         for name in self.live.current().names:
@@ -161,8 +168,7 @@ class Learner:
         """One record for each country a question names; one without a country when it names none."""
         return [*countries_in(question, vocabulary, self.policy.country_column)] or [None]
 
-    def _save(self, event: Event, typed: str, code: str, country: str | None,
-              meaning: str | None = None) -> None:
+    def _save(self, event: Event, typed: str, code: str, country: str | None, meaning: str) -> None:
         assert self.signals is not None
         now = self.clock()
         self.signals.save(Signal(event, typed, code, day_of(now), meaning, country), now)
@@ -182,10 +188,10 @@ def learner_from_env(db: str | Path, open_state: Callable[[], Any]) -> Learner |
     None: nothing is collected); it is not called when the feature is off."""
     if not enabled():
         return None
-    secret = secret_store.read(PERSON_KEY) if secret_store.is_set(PERSON_KEY) else ""
-    if not secret:
+    if not secret_store.is_set(PERSON_KEY):
         log.warning("%s is not set: no words are collected and nobody is in a trial", PERSON_KEY)
     keep = float(os.environ.get("LEARNING_CACHE_SECONDS") or 60)
     store = open_state()
     signals = Signals(store) if store is not None else None
-    return Learner(Path(db), LiveNames(library_from_env(), keep), signals, secret)
+    key = PersonKey(lambda: secret_store.read(PERSON_KEY) if secret_store.is_set(PERSON_KEY) else "")
+    return Learner(Path(db), LiveNames(library_from_env(), keep), signals, key)

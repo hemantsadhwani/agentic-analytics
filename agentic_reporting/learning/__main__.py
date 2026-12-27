@@ -1,12 +1,15 @@
 """The learned names by hand: look, run the job, go back.
 
     python -m agentic_reporting.learning show
-    python -m agentic_reporting.learning rollback --to 3 --why "sell-out was wrong in France"
-    python -m agentic_reporting.learning take-back "sell-out" --country France --why "..."
+    python -m agentic_reporting.learning rollback --to 3 --why "sell-in was wrong in France"
+    python -m agentic_reporting.learning take-back "sell-in" --country France --why "..."
+    python -m agentic_reporting.learning refuse "nopat" --why "..."          # the owner's no, kept for good
+    python -m agentic_reporting.learning allow "nopat"                       # look at the word again
     python -m agentic_reporting.learning run --name try-1          # the five steps; calls paid models
 
 ``LEARNING_STORE`` says whose names: ``s3://<artifacts bucket>/learning`` for a deployed product, a local
-folder without it. Going back is one small write; every running copy follows within a minute.
+folder without it. Going back is one small write; every running copy follows within a minute. A command
+about a word holds for all its spellings with the same letters: "no-pat", "nopat", "No Pat".
 """
 
 from __future__ import annotations
@@ -34,7 +37,10 @@ def show(library: Library) -> None:
     for name in live.names:
         print(_line(name))
     for held in library.held():
-        print(f"  held back: {held.word} ({held.country or 'every country'}): {held.why}")
+        how = "out" if held.percent is None else f"stays at {held.percent}%"
+        print(f"  held, {how}: {held.word} ({held.country or 'every country'}): {held.why}")
+    for refused in library.refused():
+        print(f"  refused: {refused.word} ({refused.country or 'every country'}): {refused.why}")
     for move in pointer.moves:
         print(f"  {move.day}: {move.was} -> {move.to} by {move.by}: {move.why}")
 
@@ -48,8 +54,15 @@ def _parser() -> argparse.ArgumentParser:
     take = commands.add_parser("take-back", help="take one word out in one country")
     take.add_argument("word")
     take.add_argument("--country", help="leave out for a word that holds in every country")
-    for command in (back, take):
+    no = commands.add_parser("refuse", help="say no to a word, live or not, for good")
+    no.add_argument("word")
+    no.add_argument("--country", help="leave out for every country")
+    again = commands.add_parser("allow", help="end a no or a hold: the loop may look at the word again")
+    again.add_argument("word")
+    again.add_argument("--country", help="leave out for every country")
+    for command in (back, take, no):
         command.add_argument("--why", required=True, help="kept in the history")
+    for command in (back, take):
         command.add_argument("--by", default="owner")
     run = commands.add_parser("run", help="the five steps of the job, here; calls paid models")
     run.add_argument("--name", required=True, help="the run's name; the same name never releases twice")
@@ -71,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
             library.roll_back(args.to, by=args.by, day=today, why=args.why)
         elif args.command == "take-back":
             library.take_back(word_key(args.word), args.country, by=args.by, day=today, why=args.why)
+        elif args.command == "refuse":
+            library.refuse(args.word, args.country, day=today, why=args.why)
+        elif args.command == "allow":
+            library.allow(args.word, args.country)
     except (Superseded, ValueError) as error:
         print(f"nothing changed: {error}", file=sys.stderr)
         return 1

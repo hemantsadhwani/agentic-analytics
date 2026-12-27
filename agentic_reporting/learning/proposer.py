@@ -25,7 +25,7 @@ SMALL_LIST = 60                    # a column with at most this many names is sh
 SYSTEM = """You help a sales assistant learn the words its users type.
 
 You get ONE JSON object:
-- "words": what users typed (one word or phrase, sometimes in several spellings), and the country;
+- "words": what users typed (one word or phrase), and the country;
 - "people_meant": what different users turned out to mean, by id, with how many of them;
 - "known_things": the only things that exist, by id.
 
@@ -77,9 +77,8 @@ def catalogue(item: Item, vocabulary: Vocabulary) -> dict[str, str]:
         if len(names) <= SMALL_LIST:
             for name in names:
                 _add_name(things, value_id(column, name), name, vocabulary)
-    for spelling in item.spellings:
-        for near in index.suggest(spelling.typed, n=3):
-            _add_name(things, value_id(near["column"], near["value"]), near["value"], vocabulary)
+    for near in index.suggest(item.typed, n=3):
+        _add_name(things, value_id(near["column"], near["value"]), near["value"], vocabulary)
     for target in item.meanings:
         things.setdefault(target, label(target, vocabulary))
     return things
@@ -94,7 +93,7 @@ def _add_name(things: dict[str, str], target: str, name: str, vocabulary: Vocabu
 def draft(item: Item, vocabulary: Vocabulary, provider: Any) -> Drafted:
     """One model call. No usable answer is ``draft=None``; a model that is away raises."""
     things = catalogue(item, vocabulary)
-    question = {"words": [spelling.typed for spelling in item.spellings], "country": item.country,
+    question = {"words": [item.typed], "country": item.country,
                 "people_meant": item.meanings, "known_things": things}
     content = json.dumps(question, ensure_ascii=False)
     model = str(getattr(provider, "model", "?"))

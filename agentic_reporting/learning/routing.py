@@ -7,6 +7,8 @@ owner    a business decision, or a doubt. A change file is written for the owner
 safe     a new name for a thing that exists, where the word had no meaning before
 ======== ==================================================================================
 
+One spelling is judged at a time, so a doubt about "umsatz net" says nothing about "umsatz".
+
 ``judge_item`` runs before the model is asked, so a doubtful word costs nothing. ``judge_draft`` runs
 after it: the model's draft must point to a thing that exists and to the same thing the people meant.
 Two independent "yes" are needed, one from different people and one from the model. A crowd alone is
@@ -60,16 +62,22 @@ def meaning_today(word: str, vocabulary: Vocabulary) -> str | None:
     return None
 
 
-def _listed(item: Item, words: frozenset[str]) -> str | None:
-    """The first of the item's words that is on a list of the policy."""
-    return next((part for s in item.spellings for part in s.word.split() if part in words), None)
+def _listed(word: str, listed: frozenset[str]) -> str | None:
+    """The first part of the word (its key) that is on a list of the policy."""
+    return next((part for part in word.split() if part in listed), None)
+
+
+def is_plain(word: str, vocabulary: Vocabulary, policy: Policy) -> bool:
+    """No list and no meaning speaks against the word itself."""
+    doubted = policy.never_words | policy.formula_words | policy.other_measures
+    return _listed(word, doubted) is None and meaning_today(word, vocabulary) is None
 
 
 def judge_item(item: Item, vocabulary: Vocabulary, policy: Policy) -> Decision | None:
     """What code can decide without a model; None: the model may draft a change."""
-    if (word := _listed(item, policy.never_words)) is not None:
+    if (word := _listed(item.word, policy.never_words)) is not None:
         return Decision(route="never", why=f"'{word}' is about access or safety")
-    told = sum(item.meanings.values())
+    told = item.people
     if told < policy.settings.min_people:
         return Decision(route="wait", why=f"{told} of the {policy.settings.min_people} different people "
                                           "needed have shown what they mean")
@@ -77,14 +85,12 @@ def judge_item(item: Item, vocabulary: Vocabulary, policy: Policy) -> Decision |
     if target is None or item.agreement < policy.settings.agreement:
         return Decision(route="owner", target=target,
                         why=f"people disagree: {item.agreeing} of {told} mean the same thing")
-    for spelling in item.spellings:
-        if (today := meaning_today(spelling.word, vocabulary)) is not None:
-            return Decision(route="owner", target=target,
-                            why=f"'{spelling.typed}' already has a meaning: {today}")
-    if (word := _listed(item, policy.formula_words)) is not None:
+    if (today := meaning_today(item.word, vocabulary)) is not None:
+        return Decision(route="owner", target=target, why=f"'{item.typed}' already has a meaning: {today}")
+    if (word := _listed(item.word, policy.formula_words)) is not None:
         return Decision(route="owner", target=target, why=f"'{word}' says how a number is worked out",
                         same_thing=False)
-    if (word := _listed(item, policy.other_measures)) is not None:
+    if (word := _listed(item.word, policy.other_measures)) is not None:
         return Decision(route="owner", target=target, why=f"'{word}' is another business measure",
                         same_thing=False)
     return _judge_target(item, target, vocabulary, policy)
@@ -95,11 +101,9 @@ def _judge_target(item: Item, target: str, vocabulary: Vocabulary, policy: Polic
     if phrase(target, vocabulary) is None:
         return Decision(route="owner", why="what people meant does not exist, or has no clear name")
     column, value = split_value(target)
-    if column in policy.owner_decides_names_of:
-        similar = next((s.typed for s in item.spellings if letters(s.typed) != letters(value)), None)
-        if similar is not None:
-            return Decision(route="owner", target=target,
-                            why=f"'{similar}' is only similar to {label(target, vocabulary)}")
+    if column in policy.owner_decides_names_of and letters(item.typed) != letters(value):
+        return Decision(route="owner", target=target,
+                        why=f"'{item.typed}' is only similar to {label(target, vocabulary)}")
     return None
 
 
@@ -133,4 +137,4 @@ def judge_draft(item: Item, draft: Draft | None, vocabulary: Vocabulary, policy:
                         why="the model and the people do not point to the same known thing")
     return Decision(route="safe", target=target,
                     why=f"a new name for {label(target, vocabulary)}: {item.agreeing} of "
-                        f"{sum(item.meanings.values())} people and the model agree")
+                        f"{item.people} people and the model agree")

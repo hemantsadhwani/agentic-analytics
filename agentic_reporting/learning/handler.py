@@ -73,7 +73,7 @@ def job_from_env() -> Job:
     from agentic_reporting.embeddings import get_embedder
     from agentic_reporting.learning.learner import library_from_env
     from agentic_reporting.learning.policy import load_policy
-    from agentic_reporting.learning.regression import open_questions
+    from agentic_reporting.learning.regression import DOCUMENT_FILES, open_questions
     from agentic_reporting.learning.signals import Signals
     from agentic_reporting.learning.targets import vocabulary_of
     from agentic_reporting.providers.router import get_provider
@@ -86,7 +86,9 @@ def job_from_env() -> Job:
                embedder=get_embedder(os.environ.get("EMBEDDER") or "titan"),
                drafter=get_provider("bedrock-converse", drafter),
                asker=get_provider("bedrock-converse", os.environ.get("LLM_MODEL") or None),
-               questions=tuple(open_questions()), budget=budget_from_env(), clock=time.time)
+               questions=tuple(open_questions()),
+               document_questions=tuple(open_questions(only=DOCUMENT_FILES)),
+               budget=budget_from_env(), clock=time.time)
 
 
 def _job(job: Job | None) -> Job:

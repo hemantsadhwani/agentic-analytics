@@ -1,9 +1,12 @@
 """Does the product still understand every test question in exactly the same way? Code only, free.
 
-``understanding`` writes down every decision code takes about a question before any model runs: which
-route it takes, the metric, the names, the dates, the groupings, the words left over. The test asks
-every free golden question twice, with today's learned names and with the new ones, and compares.
+``understanding`` writes down every decision code takes about a question before any model runs. The test
+asks every free golden question twice, with today's learned names and with the new ones, and compares.
 The new names are tested as if everybody everywhere already saw them, so a trial cannot hide a clash.
+
+The golden questions do not hold a new word, so three things are asked with the word put in: a sales
+question must read like the same question in known words, and a question about a document must stay
+one, in the open document questions and in a few of our own.
 
 The held-out and sealed question sets are not here: they are for measuring a release, once.
 """
@@ -14,19 +17,14 @@ import json
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
-from typing import Any
 
-from agentic_reporting import chat, forecast_chat, graph_chat
-from agentic_reporting.investigate.gate import is_why
+from agentic_reporting.learning import reading
+from agentic_reporting.learning.grouping import Place
 from agentic_reporting.learning.names import LearnedName, NamesVersion
 from agentic_reporting.learning.policy import Policy
-from agentic_reporting.learning.reading import PersonalNames
 from agentic_reporting.learning.targets import Vocabulary, phrase
-from agentic_reporting.schema_graph import link
-from agentic_reporting.timeframe import resolve, resolve_two, time_grain
-from agentic_reporting.values import filters_from
+from agentic_reporting.learning.understanding import fully_read, understanding
 
 DEFAULT_FOLDER = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "golden"
 # (file, the list in it, the question's field). Only free, open sets.
@@ -41,40 +39,28 @@ QUESTION_FILES = (
     ("investigate_hard_questions_adventureworks.json", "cases", "question"),
 )
 OPEN_SPLITS = (None, "dev", "dev_hard")            # a question of another split is held out
-_ANCHOR = date(2013, 11, 29)                       # any fixed day: the same one on both sides
+DOCUMENT_FILES = ("rag_questions_adventureworks.json", "ingest_questions_adventureworks.json")
+DOCUMENT_QUESTIONS = ("What does the price list say about {}{}?", "Which document explains {}{}?",
+                      "Which document explains how {} is counted{}?",
+                      "What do the data notes say about {}{}?", "Is there a policy on {}{}?",
+                      "Summarise the document about {}{}")
 
 
 def questions_folder() -> Path:
     return Path(os.environ.get("LEARNING_TEST_QUESTIONS") or DEFAULT_FOLDER)
 
 
-def open_questions(folder: Path | None = None) -> list[str]:
+def open_questions(folder: Path | None = None, only: tuple[str, ...] | None = None) -> list[str]:
     """Every open golden question, once. A missing file is an error: a smaller test is not a test."""
     found: dict[str, None] = {}
     for file, group, field in QUESTION_FILES:
+        if only is not None and file not in only:
+            continue
         data = json.loads(((folder or questions_folder()) / file).read_text(encoding="utf-8"))
         for case in data[group]:
             if case.get("split") in OPEN_SPLITS:
                 found[case[field]] = None
     return list(found)
-
-
-def understanding(question: str, vocabulary: Vocabulary) -> dict[str, Any]:
-    """What code decides about a question, as plain data that can be compared."""
-    matches = vocabulary.index.match(question)
-    rest = chat._without_spans(question, [(m.start, m.end) for m in matches])
-    explained = vocabulary.index.explained(matches) | chat._time_words(rest)
-    explained |= {m.group(1) for m in chat._TOP_N_RE.finditer(question)}
-    read = link(question, vocabulary.schema, filter_columns=[m.column for m in matches],
-                explained_words=explained)
-    period, periods, grain = resolve(rest, _ANCHOR), resolve_two(rest, _ANCHOR), time_grain(rest)
-    return {"text": question, "forecast": forecast_chat.is_forecast_question(question),
-            "graph": graph_chat.is_graph_question(question), "why": is_why(question),
-            "metrics": read.metrics, "ties": read.metric_ties, "clarify": read.clarify,
-            "tables": read.tables, "dimensions": read.dimensions, "unreachable": read.unreachable,
-            "filters": filters_from(matches), "left_over": read.unexplained,
-            "period": period.to_dict() if period else None, "grain": grain.phrase if grain else None,
-            "periods": [periods.primary.to_dict(), periods.second.to_dict()] if periods else None}
 
 
 def seen_by_all(names: Iterable[LearnedName]) -> tuple[LearnedName, ...]:
@@ -95,30 +81,49 @@ class Tester:
     vocabulary: Vocabulary
     policy: Policy
     questions: tuple[str, ...]
+    document_questions: tuple[str, ...] = ()
 
-    def _reader(self, names: Iterable[LearnedName]) -> PersonalNames:
-        return PersonalNames(as_version(names), self.policy)
+    def _reader(self, names: Iterable[LearnedName]) -> reading.PersonalNames:
+        return reading.PersonalNames(as_version(names), self.policy)
 
-    def changed(self, before: Iterable[LearnedName], after: Iterable[LearnedName]) -> dict[str, str]:
-        """word → the first test question that is read differently with ``after``."""
+    def changed(self, before: Iterable[LearnedName], after: Iterable[LearnedName]) -> dict[Place, str]:
+        """(word, country) → the first test question that is read differently with ``after``."""
+        before, after = list(before), list(after)
         old, new = self._reader(before), self._reader(after)
-        blamed: dict[str, str] = {}
+        blamed: dict[Place, str] = {}
         for question in self.questions:
             was, now = old.read(question, self.vocabulary), new.read(question, self.vocabulary)
             if understanding(was.question, self.vocabulary) == understanding(now.question, self.vocabulary) \
                     and (was.choice is None) == (now.choice is None):
                 continue
-            words = {used.word for used in now.used} - {used.word for used in was.used}
+            places = {(used.word, used.country) for used in now.used if used not in was.used}
             if now.choice is not None:             # this word makes the product ask back
-                words = {now.choice.word}
-            for word in words or {name.word for name in after}:
-                blamed.setdefault(word, question)
+                places = {name.place for name in after if name.word == now.choice.word and name not in before}
+            for place in places or {name.place for name in after if name not in before}:
+                blamed.setdefault(place, question)
         return blamed
+
+    def clash_with_documents(self, name: LearnedName) -> str | None:
+        """The first question about a document that the new word would turn into a sales question. Of the
+        golden ones, those count that hold a word the sales side does not know: such a word is what makes
+        them a document's question, whatever else they name."""
+        reader, place = self._reader([name]), f" in {name.country}" if name.country else ""
+        asked = [frame.format(name.typed, place) for frame in DOCUMENT_QUESTIONS]
+        asked += [f"{question.rstrip(' ?.')}, and what about {name.typed}{place}?" for question
+                  in self.document_questions if not fully_read(question, self.vocabulary)]
+        for question in asked:
+            read = reader.read(question, self.vocabulary).question
+            if self._metrics(read) != self._metrics(question):
+                return question
+        return None
+
+    def _metrics(self, question: str) -> list[str]:
+        return list(understanding(question, self.vocabulary)["metrics"])
 
     def reads_as_its_target(self, name: LearnedName) -> bool:
         """A question with the new word is understood exactly as the same question in known words."""
         place = f" in {name.country}" if name.country else ""
-        frames = ("What was {} in 2013{}?", "How much {} did we sell{} last month?")
+        frames = ("What was {} in 2013{}?", "Show me {}{} by month in 2012")
         if name.target.startswith("value:"):
             frames = ("What were total sales of {}{} in 2013?", "How many units of {}{} in 2012?")
         reader, said = self._reader([name]), phrase(name.target, self.vocabulary)
@@ -129,27 +134,6 @@ class Tester:
             wanted = understanding(frame.format(said, place), self.vocabulary)
             if len(read.used) != 1 or understanding(read.question, self.vocabulary) != wanted:
                 return False
-            if frame == frames[0] and wanted["left_over"]:
+            if wanted["left_over"]:
                 return False
         return True
-
-
-# --- a few questions on the real model ---------------------------------------------------------------
-
-def paid_questions(count: int, folder: Path | None = None) -> list[str]:
-    """``count`` golden chat questions with a number for an answer, spread over the whole set."""
-    file = (folder or questions_folder()) / QUESTION_FILES[0][0]
-    data = json.loads(file.read_text(encoding="utf-8"))["questions"]
-    answered = [case["question"] for case in data if case["expected_status"] == "answered"]
-    if count <= 0 or not answered:
-        return []
-    step = max(1, len(answered) // count)
-    return answered[::step][:count]
-
-
-def ask_for_rows(question: str, names: PersonalNames, vocabulary: Vocabulary,
-                 provider: Any) -> tuple[list[Any], float]:
-    """The answer's status and rows on the real model, and what it cost. The sentence is not compared:
-    a model may say the same number in other words."""
-    answer = chat.ask(question, vocabulary.db, provider, options=chat.AskOptions(learned=names))
-    return [answer.status, answer.rows], answer.cost_usd

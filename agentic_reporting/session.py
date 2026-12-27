@@ -68,6 +68,8 @@ NO_THREAD = ("There is no thread with that id among your threads. Leave out --th
              "use --new-thread) to start a new one.")
 FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
                   "all your other threads. Reply 'yes' to confirm.")
+FORGET_FAILED = ("Not finished: the records of the words you explained could not be deleted, so I deleted "
+                 "nothing. Please say 'forget everything' again in a few minutes.")
 
 
 @dataclass
@@ -213,6 +215,8 @@ def command(user: User, message: str, deps: Deps,
     g, idx = chat.knowledge(deps.db)
     last, at = context.last, context.at
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
+        if deps.learner is not None and not deps.learner.forget(user.user_id):
+            return _memory_answer("refused", message, FORGET_FAILED), {}
         text = forget_everything(deps.store, owner, context.thread)
         return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
@@ -328,8 +332,6 @@ def _teach(user: User, message: str, deps: Deps, last: dict[str, Any] | None, t:
     if deps.learner is None:
         return {}
     from agentic_reporting.learning.learner import WatchedTurn
-    if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
-        deps.learner.forget(user.user_id)
     return deps.learner.watch_turn(user.user_id, WatchedTurn(message, t.standalone, t.answer, last))
 
 

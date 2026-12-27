@@ -7,7 +7,7 @@ import json
 import pytest
 from session_helpers import AW, needs_aw
 
-from agentic_reporting.learning.grouping import Item, Spelling
+from agentic_reporting.learning.grouping import Item, slug
 from agentic_reporting.learning.policy import load_policy
 from agentic_reporting.learning.proposer import Draft, catalogue, draft
 from agentic_reporting.learning.routing import judge_draft, judge_item, meaning_today
@@ -33,8 +33,9 @@ def policy():
 
 def item(typed: str, meanings: dict[str, int] | None = None, country: str | None = "France") -> Item:
     meanings = {SALES: 8} if meanings is None else meanings
-    spelling = Spelling(word=word_key(typed), typed=typed, people=8)
-    return Item(id="x", country=country, spellings=(spelling,), people=8, meanings=meanings)
+    word = word_key(typed)
+    return Item(id=slug(word, country), word=word, typed=typed, country=country, family=word, own_people=8,
+                meanings=meanings)
 
 
 @pytest.mark.parametrize(("typed", "meanings", "route", "why"), [

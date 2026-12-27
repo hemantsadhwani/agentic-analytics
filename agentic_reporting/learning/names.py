@@ -4,6 +4,9 @@
     country      everybody who asks about that country
     everywhere   every question
 
+A word that people used without naming a country is a trial with no country: it is read only in
+questions that name none, and it never leaves the trial by itself.
+
 One version of the names is one file that never changes (``library.py`` keeps them).
 """
 
@@ -20,8 +23,8 @@ Stage = Literal["trial", "country", "everywhere"]
 
 
 class LearnedName(BaseModel):
-    """One learned name. ``country`` None: questions that name no country, and any country without
-    its own meaning for the word."""
+    """One learned name. ``country`` None: questions that name no country and, only at the stage
+    "everywhere", every country without its own meaning for the word."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     word: str                      # words.word_key

@@ -2,7 +2,7 @@
 
 A learned name is a visible rewrite of the question, like a person's own saved word (ADR-0022):
 
-    "What was sell-out in France in 2013?"  →  "What was reseller sales in France in 2013?"
+    "What was sell-in in France in 2013?"  →  "What was reseller sales in France in 2013?"
 
 **Who wins.** The governed vocabulary first: a word that means something today is never replaced,
 even if it was learned before somebody added it to the specs. Then a person's own saved words, which
@@ -10,7 +10,12 @@ even if it was learned before somebody added it to the specs. Then a person's ow
 
 **Which country.** The meaning belongs to the country, not to the word alone. A question about France
 gets France's meaning. A question about two countries that disagree, or about no country when only
-some countries know the word, is not guessed: the product asks.
+some countries know the word, is not guessed: the product asks. A word people used without naming a
+country counts only for questions that name none, until enough countries share it.
+
+**Which question.** Only one the product then understands in full. "What does the price list say about
+umsatz in Germany?" is about a document: with the known words put in it would become a sales question,
+so it is left as it is and goes to the documents, as before.
 """
 
 from __future__ import annotations
@@ -22,7 +27,8 @@ from typing import Any
 from agentic_reporting.learning.names import LearnedName, NamesVersion
 from agentic_reporting.learning.policy import Policy
 from agentic_reporting.learning.targets import Vocabulary, countries_in, label, phrase
-from agentic_reporting.learning.words import TypedWord, find_word, word_key
+from agentic_reporting.learning.understanding import fully_read as _fully_read
+from agentic_reporting.learning.words import TypedWord, find_word, typed_as_one, word_key
 from agentic_reporting.spec_digest import ontology_version
 
 SOURCE = "learned name"
@@ -73,13 +79,20 @@ class PersonalNames:
 
     def read(self, question: str, vocabulary: Vocabulary) -> Reading:
         """The question with every learned name replaced, or the choice to ask about."""
+        read = self._read(question, vocabulary)
+        said = read.choice.options[0]["rephrase"] if read.choice and read.choice.options else read.question
+        if said != question and not _fully_read(said, vocabulary):
+            return Reading(question)
+        return read
+
+    def _read(self, question: str, vocabulary: Vocabulary) -> Reading:
         by_word: dict[str, list[LearnedName]] = {}
         for name in self.names.names:
             if name.seen_by(self.person):
                 by_word.setdefault(name.word, []).append(name)
         used: list[Used] = []
         for word in sorted(by_word, key=lambda key: -len(key.split())):          # the longest first
-            as_one = all(" " not in name.typed for name in by_word[word])
+            as_one = all(typed_as_one(name.typed) for name in by_word[word])
             place = _replaceable(question, word, vocabulary, as_one)
             if place is None:
                 continue
@@ -112,7 +125,10 @@ def _meanings(names: list[LearnedName], countries: list[str]) -> list[LearnedNam
     """The different meanings that count for this question; none when a country it names has none."""
     here = {name.country: name for name in names}
     if countries:
-        found = [here.get(country) or here.get(None) for country in countries]
+        everywhere = here.get(None)
+        if everywhere is not None and everywhere.stage != "everywhere":
+            everywhere = None                        # taught without a country: not for this question
+        found = [here.get(country) or everywhere for country in countries]
         if any(name is None for name in found):
             return []
     else:

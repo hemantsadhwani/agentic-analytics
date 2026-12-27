@@ -1,25 +1,30 @@
-"""What the loop collects, and nothing more: a word, its meaning if the person gave one, the country,
-the day, and a scrambled code for the person.
+"""What the loop collects, and nothing more: a word, what the person meant by it, the country, the day,
+and a scrambled code for the person.
 
-    {"event": "unknown", "word": "sell out", "typed": "sell-out", "meaning": null,
-     "country": "France", "day": "2026-12-28", "person": "9f2c..."}
+    {"event": "meant", "word": "umsatz", "typed": "Umsatz", "meaning": "metric:total_sales",
+     "country": "Germany", "day": "2026-12-28", "person": "9f2c..."}
 
-**Never here:** the question, a name, an e-mail address, a user id, a conversation id.
+**Three events.** ``meant``: a signed-in person used one word the product did not know, and their next
+question said what it means. ``used``: they used a learned word. ``corrected``: they said that a
+learned word means another thing. A word nobody explained is NOT stored: no decision needs it.
+
+**Never here:** the question, an e-mail address, a user id, a conversation id. **Still possible:** the
+word itself is what a person typed. The screen (``words.py``) cannot know every name, so a word in
+small letters that is somebody's name is stored when the same person then "explains" it.
 
 **The scrambled code** is HMAC-SHA256 of the user id with a secret key (``LEARNING_PERSON_KEY``). A
 plain hash could be undone by hashing every user id and comparing. With a key that the table does not
 hold, somebody who reads the whole table cannot do that. The code is only used to count different
-people. No key: nothing is collected.
+people. It counts ACCOUNTS: one person with four accounts looks like four people. No key: nothing is
+collected.
 
-**Anonymous visitors** all share one code, ``anonymous``. So one visitor with a thousand browsers
-still counts as one person, and all of them together count as one too. That loses some honest
-counting, on purpose: nobody can vote twice without signing in twice.
+**Anonymous visitors** leave nothing here. Nobody can say who they are, so they could not be counted.
 
 **One record for each person, word, country and event.** Its key is made of exactly these, so a
 second click writes over the first. A person who changes their mind has one opinion: the last one.
 
-Records expire after ``KEEP_DAYS``. The job reads them and never deletes them, so a run that dies
-loses nothing.
+Records expire after ``KEEP_DAYS``, and "forget everything" deletes a person's own. The job reads them
+and never deletes them, so a run that dies loses nothing.
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ ANONYMOUS = "anonymous"
 CODE_LENGTH = 24
 ANY_COUNTRY = "*"                  # in a record's key: the question named no country
 
-Event = Literal["unknown", "meant", "used", "corrected"]
+Event = Literal["meant", "used", "corrected"]
 
 
 def person_code(user_id: str, secret: str) -> str:
@@ -56,7 +61,7 @@ class Signal:
 
     event: Event
     typed: str                     # the word as typed, already screened (words.reason_not_to_save)
-    person: str                    # person_code(...), or ANONYMOUS
+    person: str                    # person_code(...)
     day: str
     meaning: str | None = None     # a target's id ("metric:reseller_sales"): targets.py
     country: str | None = None

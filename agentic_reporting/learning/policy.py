@@ -26,10 +26,12 @@ class Settings(BaseModel):
     everywhere_countries: int = Field(ge=2)
     everywhere_people: int = Field(ge=2)
     max_corrected: float = Field(ge=0, le=1)
+    min_objectors: int = Field(ge=2)
     same_meaning: float = Field(gt=0, le=1)
     max_words: int = Field(ge=1)
     paid_questions: int = Field(ge=0)
     max_usd: float = Field(gt=0)
+    max_share_of_day: float = Field(gt=0, le=1)
 
 
 class Policy(BaseModel):

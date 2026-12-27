@@ -35,3 +35,14 @@ def test_one_word_is_taken_back_as_typed(library, capsys):
     assert main(["take-back", "sell-out", "--country", "France", "--why", "again"]) == 1
     assert main(["rollback", "--to", "9", "--why", "no such version"]) == 1
     assert "nothing changed" in capsys.readouterr().err
+
+
+def test_a_no_is_kept_for_every_spelling_until_it_is_allowed_again(library, capsys):
+    assert main(["refuse", "sellout", "--why", "another measure"]) == 0
+    assert library.live().names == ()
+    assert library.blocks().stops("sell out", "France") and library.blocks().stops("sellout", "Germany")
+    assert main(["show"]) == 0
+    assert "refused: sellout (every country): another measure" in capsys.readouterr().out
+    assert main(["allow", "Sell Out"]) == 0
+    assert not library.blocks().stops("sell out", "France")
+    assert main(["allow", "sell-out"]) == 1                          # there is nothing left to allow

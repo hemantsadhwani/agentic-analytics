@@ -18,7 +18,7 @@ from agentic_reporting.blobs import LocalBlobs
 from agentic_reporting.day_budget import MemoryBudget
 from agentic_reporting.identity import User
 from agentic_reporting.learning import regression, steps
-from agentic_reporting.learning.learner import Learner
+from agentic_reporting.learning.learner import Learner, PersonKey
 from agentic_reporting.learning.library import Library, LiveNames
 from agentic_reporting.learning.policy import load_policy
 from agentic_reporting.learning.proposer import Draft
@@ -96,12 +96,17 @@ class ScriptedDrafter:
 
 
 @dataclass
-class Remembering:
-    """The same prompt gets the same reply without a second paid call, and the money is counted. Eight
-    people who type the same question cost one answer. It stops the run at its cap."""
+class Counted:
+    """A real model with its money counted; it stops the run at its cap.
+
+    ``remember``: the same prompt gets the same reply without a second paid call. Eight invented people
+    who type the same question cost one answer. The price: a question that is asked before and after a
+    run gets the SAME reply when its prompt is the same, so for such a question only the product's own
+    code is compared, not two answers of the model. The monthly job never uses a remembering model."""
 
     provider: Any
     cap: Callable[[], float]
+    remember: bool = True
     spent: float = 0.0
     calls: int = 0
     kept: dict[str, LLMResponse] = field(default_factory=dict)
@@ -117,14 +122,15 @@ class Remembering:
     def complete(self, **call: Any) -> LLMResponse:
         prompt = repr([call["system"], call["messages"], str(call.get("schema"))])
         key = hashlib.sha256(prompt.encode()).hexdigest()
-        if key not in self.kept:
-            if self.spent >= self.cap():
-                raise SystemExit(f"stopped at the spending cap: ${self.spent:.4f}")
-            reply = self.provider.complete(**call)
-            self.spent += reply.cost_usd
-            self.calls += 1
-            self.kept[key] = reply
-        return self.kept[key].model_copy(update={"cost_usd": 0.0})
+        if self.remember and key in self.kept:
+            return self.kept[key].model_copy(update={"cost_usd": 0.0})
+        if self.spent >= self.cap():
+            raise SystemExit(f"stopped at the spending cap: ${self.spent:.4f}")
+        reply = self.provider.complete(**call)
+        self.spent += reply.cost_usd
+        self.calls += 1
+        self.kept[key] = reply
+        return reply
 
 
 # --- the stage --------------------------------------------------------------------------------------
@@ -147,22 +153,26 @@ class Stage:
 
 @dataclass(frozen=True)
 class Models:
+    """``asker``: the chat's model as the monthly job uses it (None: the same as ``chat``)."""
+
     chat: Any
     drafter: Any
     embedder: Any
     documents: Any = None
+    asker: Any = None
 
 
 def make_stage(crowd: dict[str, Any], models: Models, folder: Path) -> Stage:
     now = [datetime.fromisoformat(crowd["starts"]).replace(tzinfo=UTC).timestamp()]
     store, blobs, policy = MemoryStore(clock=lambda: now[0]), LocalBlobs(folder), load_policy()
     # keep_seconds=0: after a run everybody sees the new version at once, as after the app's wait
-    learner = Learner(DB, LiveNames(Library(blobs), keep_seconds=0), Signals(store), crowd["person_key"],
-                      policy, clock=lambda: now[0])
+    learner = Learner(DB, LiveNames(Library(blobs), keep_seconds=0), Signals(store),
+                      PersonKey(lambda: crowd["person_key"]), policy, clock=lambda: now[0])
     deps = session.Deps(DB, models.chat, models.chat, store, MemoryRateLimiter(), documents=models.documents,
                         limits=session.Limits(100_000, 100_000, 100.0), learner=learner, clock=lambda: now[0])
     job = steps.Job(blobs, Signals(store), vocabulary_of(DB), policy, models.embedder, models.drafter,
-                    asker=models.chat, questions=tuple(regression.open_questions()),
+                    asker=models.asker or models.chat, questions=tuple(regression.open_questions()),
+                    document_questions=tuple(regression.open_questions(only=regression.DOCUMENT_FILES)),
                     budget=MemoryBudget(10_000, 100.0), clock=lambda: now[0])
     return Stage(crowd, deps, learner, job, now)
 
@@ -183,9 +193,7 @@ def say(stage: Stage, person: str, word: dict[str, Any], message: str) -> Any:
 def ask_public(stage: Stage, message: str) -> Any:
     """The public page: no thread and no person."""
     options = chat.AskOptions(documents=stage.deps.documents, learned=stage.learner.names_for(None))
-    answer = chat.ask(message, DB, stage.deps.sql_provider, options=options)
-    stage.learner.watch_public(answer)
-    return answer
+    return chat.ask(message, DB, stage.deps.sql_provider, options=options)
 
 
 def talk(stage: Stage, word: dict[str, Any]) -> None:

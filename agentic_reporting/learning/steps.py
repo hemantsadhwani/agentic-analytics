@@ -12,12 +12,17 @@ The same functions run in the cloud (one Lambda call for each step, ``handler.py
 * **It loses nothing.** The records people made are only read. A run that fails is followed by one that
   reads them all again.
 * **It releases once.** ``library.release`` knows its own run, whoever repeats it.
-* **It stops at its cap.** ``settings.max_usd`` for the run, and the one dollar cap for the day.
+* **It stops at its cap.** One cap for all steps of a run (``settings.max_usd``), a share of the day's
+  dollars at most, and the one dollar cap for the day. A word that was not reached waits.
+* **One word never decides about another.** Each is drafted, judged, tested and paid for alone.
 
-Files under ``runs/<run>/``: ``group.json``, ``drafts/<item>.json``, ``route.json``, ``test.json``,
-``report.json``. A change for an owner is ``owner/<item>.yaml``; a copy of each version for Git is
-``git/learned_names.yaml``. None of them holds a person's code, and a word that only one person typed
-is in none of them and is sent to no model.
+Files under ``runs/<run>/``: ``group.json``, ``drafts/<item>.json``, ``route.json``, ``paid/<item>.json``,
+``test.json``, ``report.json``; the bucket deletes them after 90 days. For the owner:
+``owner/<word>.yaml`` (``desk.py``) and ``git/learned_names.yaml``, a copy of the live version.
+
+**What these files know about people: nothing.** They hold counts, never a person's code. A word is in a
+file only when enough different accounts explained it (``settings.min_people``). A word that fewer than
+``settings.min_people_a_spelling`` explained is sent to no model, the embedder included.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.blobs import BlobStore
-from agentic_reporting.learning import grouping, papers, proposer, regression, rollout, routing
+from agentic_reporting.learning import desk, grouping, paid, papers, proposer, regression, rollout, routing
 from agentic_reporting.learning.grouping import Item
 from agentic_reporting.learning.library import Library
 from agentic_reporting.learning.names import LearnedName, NamesVersion
@@ -57,8 +62,9 @@ class Job:
     policy: Policy
     embedder: Any                      # words → vectors
     drafter: Any                       # the model that drafts a change
-    asker: Any = None                  # the chat's own model, for the paid questions; None: skip them
+    asker: Any = None                  # the chat's own model, for the paid test; None: skip it
     questions: tuple[str, ...] = ()    # the free test questions
+    document_questions: tuple[str, ...] = ()       # those of them that are about a document
     budget: Any = None                 # day_budget: the one dollar cap everybody shares
     clock: Callable[[], float] = lambda: 0.0
 
@@ -98,8 +104,17 @@ def _spend(job: Job, usd: float) -> None:
         job.budget.spend(usd)
 
 
-def _may_spend(job: Job, spent: float) -> bool:
-    return spent < job.policy.settings.max_usd and (job.budget is None or job.budget.under_cap())
+def _cap(job: Job) -> float:
+    """What this run may spend in all: its own limit, and only a share of what everybody together may
+    spend today, so a run never leaves the people without answers."""
+    settings = job.policy.settings
+    if job.budget is None:
+        return settings.max_usd
+    return min(settings.max_usd, settings.max_share_of_day * job.budget.status()["usd_cap"])
+
+
+def _may_spend(job: Job, spent: float, cap: float) -> bool:
+    return spent < cap and (job.budget is None or job.budget.under_cap())
 
 
 def _dump(names: Iterable[LearnedName]) -> list[dict[str, Any]]:
@@ -116,40 +131,56 @@ def group(job: Job, run: str) -> dict[str, Any]:
     """New words as items with their people counted, and what the released names' own people did."""
     done = _read(job, run, "group")
     if done is None:
-        done = _write(job, run, "group", _grouped(job))
-    return {"run": run, "items": len(done["items"]), "moves": len(done["moves"])}
+        done = _write(job, run, "group", _grouped(job, run))
+    return {"run": run, "items": len(done["items"]), "waiting": done["waiting"], "moves": len(done["moves"])}
 
 
-def _grouped(job: Job) -> dict[str, Any]:
-    settings, live = job.policy.settings, job.library.live()
+def _grouped(job: Job, run: str) -> dict[str, Any]:
+    settings, live, blocks = job.policy.settings, job.library.live(), job.library.blocks()
     day = day_of(job.clock())
     uses = grouping.uses_of(job.signals.read_all())
-    taken = {name.place for name in live.names} | {(h.word, h.country) for h in job.library.held()}
-    new = [use for place, use in uses.items()
-           if place not in taken and len(use.asked) >= settings.min_people_a_spelling]
-    new.sort(key=lambda use: (-len(use.asked), use.word, use.country or ""))
-    items, cost = grouping.group(new[:settings.max_words], job.embedder, settings)
+    taken = {name.place for name in live.names}
+    new = [use for place, use in uses.items() if place not in taken and not blocks.stops(*place)
+           and len(use.meant) >= settings.min_people_a_spelling]
+    items, cost = grouping.group(new, job.embedder, settings,
+                                 plain=lambda word: routing.is_plain(word, job.vocabulary, job.policy))
     _spend(job, cost)
-    moves = rollout.moves(live.names, uses, settings)
-    moves += rollout.everywhere(live.names, uses, settings, day)
-    return {"day": day, "based_on": live.version, "cost_usd": cost,
-            "items": [item.model_dump(mode="json") for item in items],
-            "moves": [{"before": m.before and m.before.model_dump(mode="json"),
-                       "after": m.after and m.after.model_dump(mode="json"), "why": m.why} for m in moves]}
+    chosen = _chosen(job, run, items)
+    moves = rollout.moves(live.names, uses, settings, blocks)
+    moves += rollout.everywhere(live.names, uses, settings, blocks, day)
+    return {"day": day, "based_on": live.version, "cost_usd": cost, "waiting": len(items) - len(chosen),
+            "items": [item.model_dump(mode="json") for item in chosen],
+            "moves": [_move_row(move) for move in moves]}
+
+
+def _chosen(job: Job, run: str, items: list[Item]) -> list[Item]:
+    """The items this run looks at. A word with too few people is only counted: it is written to no file.
+    ``max_words`` limits the drafts, so a word that code decides alone takes no place from another."""
+    settings = job.policy.settings
+    enough = [item for item in items if item.people >= settings.min_people]
+    free = [item for item in enough if _decided_by_code(job, run, item) is not None]
+    drafted = [item for item in enough if item not in free]
+    return drafted[:settings.max_words] + free[:settings.max_words]
+
+
+def _move_row(move: rollout.Move) -> dict[str, Any]:
+    return {"before": move.before and move.before.model_dump(mode="json"),
+            "after": move.after and move.after.model_dump(mode="json"), "why": move.why,
+            "meant_instead": move.meant_instead}
 
 
 # --- 2. propose -----------------------------------------------------------------------------------
 
 def propose(job: Job, run: str) -> dict[str, Any]:
     """One draft for each item that code cannot decide alone. Each is saved before the next is paid."""
-    items = [Item.model_validate(row) for row in _need(job, run, "group")["items"]]
-    spent = drafted = 0.0
-    for item in items:
-        if _decided_by_code(job, item) is not None:
+    grouped, cap = _need(job, run, "group"), _cap(job)
+    spent, drafted = grouped["cost_usd"], 0
+    for item in map(Item.model_validate, grouped["items"]):
+        if _decided_by_code(job, run, item) is not None:
             continue
         kept = _read(job, run, f"drafts/{item.id}")
         if kept is None:
-            if not _may_spend(job, spent):
+            if not _may_spend(job, spent, cap):
                 break
             result = proposer.draft(item, job.vocabulary, job.drafter)
             _spend(job, result.cost_usd)
@@ -158,13 +189,13 @@ def propose(job: Job, run: str) -> dict[str, Any]:
                 "model": result.model, "cost_usd": result.cost_usd})
         spent += kept["cost_usd"]
         drafted += 1
-    return {"run": run, "drafts": int(drafted), "cost_usd": round(spent, 6)}
+    return {"run": run, "drafts": drafted, "cost_usd": round(spent, 6)}
 
 
-def _decided_by_code(job: Job, item: Item) -> routing.Decision | None:
-    if job.blobs.exists(papers.owner_file(item.id)):
-        return routing.Decision(route="owner", target=item.target, why="its change file is with the owner")
-    return routing.judge_item(item, job.vocabulary, job.policy)
+def _decided_by_code(job: Job, run: str, item: Item) -> routing.Decision | None:
+    """What needs no model: an earlier decision that still stands, then the rules."""
+    return (desk.decided_before(job.blobs, item, job.policy.settings, run)
+            or routing.judge_item(item, job.vocabulary, job.policy))
 
 
 # --- 3. route -------------------------------------------------------------------------------------
@@ -180,16 +211,15 @@ def route(job: Job, run: str) -> dict[str, Any]:
                                           for item, decision in judged])
     for row in done:
         item, decision = Item.model_validate(row["item"]), routing.Decision.model_validate(row["decision"])
-        if decision.route == "owner":           # put_new: a file the owner is working on stays as it is
-            text = papers.owner_paper(item, decision, job.vocabulary, run)
-            job.blobs.put_new(papers.owner_file(item.id), text.encode("utf-8"), papers.YAML)
+        if decision.route == "owner":
+            desk.hand_over(job.blobs, item, decision, job.vocabulary, run)
     counts = {name: sum(row["decision"]["route"] == name for row in done)
               for name in ("safe", "owner", "never", "wait")}
     return {"run": run, **counts}
 
 
 def _judge(job: Job, run: str, item: Item) -> routing.Decision:
-    decided = _decided_by_code(job, item)
+    decided = _decided_by_code(job, run, item)
     if decided is not None:
         return decided
     kept = _read(job, run, f"drafts/{item.id}")
@@ -202,10 +232,16 @@ def _judge(job: Job, run: str, item: Item) -> routing.Decision:
 # --- 4. test --------------------------------------------------------------------------------------
 
 def test(job: Job, run: str) -> dict[str, Any]:
-    """The names this run would release, after every test question was read the same way."""
+    """The names this run would release, after every test question was read the same way. A word that a
+    test refuses goes to the owner with the question that refused it."""
     done = _read(job, run, "test")
     if done is None:
         done = _write(job, run, "test", _tested(job, run))
+    for row in _need(job, run, "route"):
+        item = Item.model_validate(row["item"])
+        if item.id in done["refused"]:
+            doubt = routing.Decision(route="owner", target=item.target, why=done["refused"][item.id])
+            desk.hand_over(job.blobs, item, doubt, job.vocabulary, run)
     return {"run": run, "names": len(done["names"]), "refused": len(done["refused"]),
             "changed": done["changed"], "cost_usd": done["cost_usd"]}
 
@@ -214,14 +250,13 @@ test.__test__ = False                  # a step of the run, not a pytest test
 
 
 def _new_names(job: Job, run: str) -> list[LearnedName]:
-    """A first trial for each safe word, in each spelling that enough people typed."""
+    """A first trial for each safe word."""
     settings, day = job.policy.settings, _need(job, run, "group")["day"]
     names = []
     for row in _need(job, run, "route"):
         item, decision = Item.model_validate(row["item"]), routing.Decision.model_validate(row["decision"])
-        if decision.route != "safe" or decision.target is None:
-            continue
-        names += rollout.first_trial(item, decision.target, settings, day)
+        if decision.route == "safe" and decision.target is not None:
+            names.append(rollout.first_trial(item, decision.target, settings, day))
     return names
 
 
@@ -230,22 +265,19 @@ def _tested(job: Job, run: str) -> dict[str, Any]:
     live = {name.place: name for name in job.library.version(grouped["based_on"]).names}
     gone = [LearnedName.model_validate(m["before"]) for m in grouped["moves"] if m["after"] is None]
     base = {place: name for place, name in live.items() if place not in {name.place for name in gone}}
-    wanted = _names(m["after"] for m in grouped["moves"] if m["after"]) + _new_names(job, run)
-    tester = regression.Tester(job.vocabulary, job.policy, job.questions)
-    refused = {name.word: "it does not read as its own meaning in a question" for name in wanted
-               if not tester.reads_as_its_target(name)}
-    kept = [name for name in wanted if name.word not in refused]
-    while blamed := tester.changed(base.values(), _with(base, kept).values()):
-        refused |= {word: f"it changes how this test question is read: {q}" for word, q in blamed.items()}
-        kept = [name for name in kept if name.word not in refused]
-        if not kept:
-            break
-    cost, clash = _ask_the_real_model(job, base, kept)
-    if clash is not None:
-        refused |= {name.word: f"with the new words this answer changed: {clash}" for name in kept}
-        kept = []
+    new = _new_names(job, run)
+    wanted = _names(m["after"] for m in grouped["moves"] if m["after"]) + new
+    kept, refused = _read_the_same(job, base, wanted)
+    results = _paid_results(job, run, _with(base, kept), [name for name in kept if name in new])
+    refused |= {place: result.refusal for place, result in results.items()
+                if result.verdict in ("different", "not answered")}
+    untested = {place for place, result in results.items() if result.verdict == "cap"}
+    kept = [name for name in kept if name.place not in refused and name.place not in untested]
     names = sorted(_with(base, kept).values(), key=lambda name: (name.word, name.country or ""))
-    return {"names": _dump(names), "gone": _dump(gone), "refused": refused, "cost_usd": cost,
+    return {"names": _dump(names), "gone": _dump(gone),
+            "refused": {grouping.slug(*place): why for place, why in refused.items()},
+            "not_tested": sorted(grouping.slug(*place) for place in untested),
+            "cost_usd": sum(result.cost_usd for result in results.values()),
             "questions": len(job.questions), "changed": {n.place: n for n in names} != live}
 
 
@@ -253,48 +285,94 @@ def _with(base: dict[grouping.Place, LearnedName], more: Iterable[LearnedName]) 
     return {**base, **{name.place: name for name in more}}
 
 
-def _ask_the_real_model(job: Job, base: dict[grouping.Place, LearnedName],
-                        kept: list[LearnedName]) -> tuple[float, str | None]:
-    """A few golden questions, with today's names and with the new ones. (cost, the first question
-    whose rows changed). Not run when nothing new would be released."""
-    if job.asker is None or not kept:
-        return 0.0, None
-    before = PersonalNames(regression.as_version(base.values()), job.policy)
-    after = PersonalNames(regression.as_version(_with(base, kept).values()), job.policy)
-    spent = 0.0
-    for question in regression.paid_questions(job.policy.settings.paid_questions):
-        if not _may_spend(job, spent):
-            return spent, "the spending cap was reached before the test was complete"
-        was, cost_before = regression.ask_for_rows(question, before, job.vocabulary, job.asker)
-        now, cost_after = regression.ask_for_rows(question, after, job.vocabulary, job.asker)
-        _spend(job, cost_before + cost_after)
-        spent += cost_before + cost_after
-        if was != now:
-            return spent, question
-    return spent, None
+def _read_the_same(job: Job, base: dict[grouping.Place, LearnedName],
+                   wanted: list[LearnedName]) -> tuple[list[LearnedName], dict[grouping.Place, str]]:
+    """The free test: (the names that change nothing, why each of the others may not be released)."""
+    tester = regression.Tester(job.vocabulary, job.policy, job.questions, job.document_questions)
+    refused: dict[grouping.Place, str] = {}
+    for name in wanted:
+        if not tester.reads_as_its_target(name):
+            refused[name.place] = "it does not read as its own meaning in a question"
+        elif (question := tester.clash_with_documents(name)) is not None:
+            refused[name.place] = f"it turns a document question into a sales question: {question}"
+    kept = [name for name in wanted if name.place not in refused]
+    while blamed := tester.changed(base.values(), _with(base, kept).values()):
+        refused |= {place: f"it changes how this test question is read: {q}" for place, q in blamed.items()}
+        left = [name for name in kept if name.place not in refused]
+        if len(left) == len(kept):                    # nobody to blame: release nothing at all
+            refused |= {name.place: "the test questions read differently with it" for name in kept}
+            left = []
+        kept = left
+    return kept, refused
+
+
+def _paid_results(job: Job, run: str, names: dict[grouping.Place, LearnedName],
+                  new: list[LearnedName]) -> dict[grouping.Place, paid.PaidResult]:
+    """Each new word on the real model. Each result is saved before the next word is paid."""
+    if job.asker is None or not new:
+        return {}
+    settings, cap, earlier = job.policy.settings, _cap(job), _spent_before(job, run)
+    reader = PersonalNames(regression.as_version(names.values()), job.policy)
+    tester = paid.PaidTest(reader, job.vocabulary, job.asker,
+                           may_spend=lambda spent: _may_spend(job, earlier + spent, cap))
+    count, results = max(1, settings.paid_questions // len(new)), {}
+    for name in new:
+        file = f"paid/{grouping.slug(*name.place)}"
+        kept = _read(job, run, file)
+        if kept is None:
+            result = tester.word(name, count)
+            _spend(job, result.cost_usd)
+            kept = result.model_dump(mode="json")
+            if result.verdict != "cap":
+                _write(job, run, file, kept)
+        else:
+            earlier += kept["cost_usd"]
+        results[name.place] = paid.PaidResult.model_validate(kept)
+    return results
+
+
+def _spent_before(job: Job, run: str) -> float:
+    """What this run paid in its earlier steps: one run, one cap."""
+    grouped = _need(job, run, "group")
+    drafts = [_read(job, run, f"drafts/{item['id']}") for item in grouped["items"]]
+    return float(grouped["cost_usd"] + sum(draft["cost_usd"] for draft in drafts if draft))
 
 
 # --- 5. release -----------------------------------------------------------------------------------
 
 def release(job: Job, run: str) -> dict[str, Any]:
     """The tested names as a new version, live by one move of the pointer; a copy for Git; a report."""
+    done = _read(job, run, "report")
+    if done is None:
+        done = _write(job, run, "report", _released(job, run))
+    return {"run": run, "version": done["version"], "released": done["released"]}
+
+
+def _released(job: Job, run: str) -> dict[str, Any]:
     tested, grouped = _need(job, run, "test"), _need(job, run, "group")
     names, gone = _names(tested["names"]), _names(tested["gone"])
     number = grouped["based_on"]
     if tested["changed"]:
         if gone:
-            job.library.hold(gone, day=grouped["day"], why="its own users corrected it")
+            job.library.hold(gone, day=grouped["day"], why="its own users mean something else by it")
+        for row in grouped["moves"]:
+            if row["after"] is None:
+                desk.report_taken_back(job.blobs, _move(row), job.vocabulary, run)
         new = NamesVersion(version=0, run=run, day=grouped["day"], based_on=grouped["based_on"],
                            why=papers.summary(names, grouped["moves"], gone), names=tuple(names))
         number = job.library.release(new)
         text = papers.git_copy(job.library.version(number), job.vocabulary)
         job.blobs.put(papers.GIT_COPY, text.encode("utf-8"), papers.YAML)
-    report = {"run": run, "day": grouped["day"], "version": number, "released": bool(tested["changed"]),
-              "refused": tested["refused"], "taken_back": [name.word for name in gone],
-              "decisions": {row["item"]["id"]: row["decision"] for row in _need(job, run, "route")},
-              "moves": [move["why"] for move in grouped["moves"]]}
-    _write(job, run, "report", report)
-    return {"run": run, "version": number, "released": bool(tested["changed"])}
+    return {"run": run, "day": grouped["day"], "version": number, "released": bool(tested["changed"]),
+            "waiting": grouped["waiting"], "refused": tested["refused"], "not_tested": tested["not_tested"],
+            "taken_back": [name.word for name in gone],
+            "decisions": {row["item"]["id"]: row["decision"] for row in _need(job, run, "route")},
+            "moves": [move["why"] for move in grouped["moves"]]}
+
+
+def _move(row: dict[str, Any]) -> rollout.Move:
+    before, after = (name and LearnedName.model_validate(name) for name in (row["before"], row["after"]))
+    return rollout.Move(before, after, row["why"], row["meant_instead"])
 
 
 # --- all of them ----------------------------------------------------------------------------------

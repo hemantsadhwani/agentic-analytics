@@ -1,11 +1,15 @@
-"""Words with the same meaning become one item, with the count of DIFFERENT people. No model but the
-embedder, which only says how near two words are.
+"""How many DIFFERENT people mean the same thing by a word, and which spellings are one word. No model but
+the embedder, which only says how near two words are.
 
-    sell-out (5 people), sellout (2 people), both meant reseller sales, France  →  one item, 7 people
+    etail (5 people), e-tail (3 people), both explained as internet sales, Canada
+        →  two items, "etail" and "e-tail", each with 8 people behind its meaning
 
-Always inside one country: the same word in France and in Brazil is two items. Two words are joined
-when they are near for the embedder (``settings.same_meaning``) AND the people who used them did not
-mean different things. The embedder alone would join "sell-in" and "sell-out".
+**One item for each spelling.** Spellings of one word share their people, and nothing else: each is
+drafted, judged, tested and released alone, so one can never pull another in or hold it back. A
+spelling shares only when enough of its OWN people explained it, in the same way.
+
+Always inside one country: the same word in France and in Brazil is two items. The embedder alone
+would join "sell-in" and "sell-out", so nearness is never enough: their people must agree too.
 
 An item holds counts, never the codes of the people: everything after this step works on numbers.
 """
@@ -13,7 +17,7 @@ An item holds counts, never the codes of the people: everything after this step 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,20 +32,26 @@ Place = tuple[str, str | None]             # (word, country)
 
 @dataclass
 class WordUse:
-    """What different people did with one word in one country. Sets of scrambled codes."""
+    """What different people did with one word in one country, by their scrambled codes."""
 
     word: str
     country: str | None
     typed: Counter[str] = field(default_factory=Counter)
-    asked: set[str] = field(default_factory=set)
     meant: dict[str, str] = field(default_factory=dict)          # person → target
+    meant_on: dict[str, str] = field(default_factory=dict)       # person → the last day they explained it
     used: dict[str, str] = field(default_factory=dict)           # person → the last day they used it
-    corrected: dict[str, str | None] = field(default_factory=dict)      # person → what they meant
+    corrected: dict[str, str] = field(default_factory=dict)      # person → what they meant instead
 
     @property
     def spelling(self) -> str:
         """The way most people type it."""
         return min(self.typed, key=lambda text: (-self.typed[text], text))
+
+    @property
+    def top(self) -> tuple[str | None, int]:
+        """(what most of its own people meant, how many of them)."""
+        counts = Counter(self.meant.values()).most_common(1)
+        return counts[0] if counts else (None, 0)
 
 
 def uses_of(signals: Iterable[Signal]) -> dict[Place, WordUse]:
@@ -52,31 +62,32 @@ def uses_of(signals: Iterable[Signal]) -> dict[Place, WordUse]:
         use.typed[signal.typed] += 1
         if signal.event == "used":
             use.used[signal.person] = signal.day
+        elif signal.meaning is None:
+            continue
         elif signal.event == "corrected":
             use.corrected[signal.person] = signal.meaning
-        else:
-            use.asked.add(signal.person)
-            if signal.event == "meant" and signal.meaning:
-                use.meant[signal.person] = signal.meaning
+        elif signal.event == "meant":
+            use.meant[signal.person] = signal.meaning
+            use.meant_on[signal.person] = signal.day
     return uses
 
 
-class Spelling(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    word: str
-    typed: str
-    people: int
-
-
 class Item(BaseModel):
-    """One thing people say in one country, ready to be judged."""
+    """One spelling in one country, ready to be judged."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str
+    word: str
+    typed: str
     country: str | None
-    spellings: tuple[Spelling, ...]
-    people: int                                 # different people who used any of the spellings
-    meanings: dict[str, int]                    # target → different people who meant it
+    family: str                                 # the main spelling of the word it belongs to
+    own_people: int                             # different people who explained this very spelling
+    meanings: dict[str, int]                    # target → different people, all spellings of the word
+
+    @property
+    def people(self) -> int:
+        """Different people who gave one meaning."""
+        return sum(self.meanings.values())
 
     @property
     def target(self) -> str | None:
@@ -92,8 +103,7 @@ class Item(BaseModel):
 
     @property
     def agreement(self) -> float:
-        told = sum(self.meanings.values())
-        return self.agreeing / told if told else 0.0
+        return self.agreeing / self.people if self.people else 0.0
 
 
 def _meanings(uses: list[WordUse]) -> dict[str, int]:
@@ -106,46 +116,52 @@ def _meanings(uses: list[WordUse]) -> dict[str, int]:
     return dict(sorted(counts.items()))
 
 
-def _top(use: WordUse) -> str | None:
-    counts = Counter(use.meant.values()).most_common(1)
-    return counts[0][0] if counts else None
+def _may_share(use: WordUse, settings: Settings, plain: Callable[[str], bool]) -> bool:
+    """Has this spelling enough people of its own who agree, and is it a plain word?"""
+    _, agreeing = use.top
+    enough = agreeing >= settings.min_people_a_spelling and agreeing / len(use.meant) >= settings.agreement
+    return enough and plain(use.word)
 
 
-def _joins(use: WordUse, group: list[WordUse], vectors: dict[str, list[float]], settings: Settings) -> bool:
-    """Near the group's first word, and nobody meant something else by it."""
-    tops = {top for top in (_top(use), *(_top(other) for other in group)) if top is not None}
-    near = cosine(vectors[use.spelling], vectors[group[0].spelling]) >= settings.same_meaning
-    return len(tops) <= 1 and near
+def _one_word(use: WordUse, group: list[WordUse], vectors: dict[str, list[float]],
+              settings: Settings) -> bool:
+    """Same country, same meaning for its own people, and near the group's first spelling."""
+    first = group[0]
+    return (use.country == first.country and use.top[0] == first.top[0]
+            and cosine(vectors[use.spelling], vectors[first.spelling]) >= settings.same_meaning)
 
 
-def group(uses: list[WordUse], embedder: Any, settings: Settings) -> tuple[list[Item], float]:
-    """The items, the most used first, and what the embedder cost."""
+def group(uses: list[WordUse], embedder: Any, settings: Settings,
+          plain: Callable[[str], bool] = lambda word: True) -> tuple[list[Item], float]:
+    """An item for each spelling, the best explained first, and what the embedder cost. ``plain``: False
+    for a word that code already doubts; such a word shares nothing."""
     if not uses:
         return [], 0.0
     spellings = sorted({use.spelling for use in uses})
     vectors, cost = embedder.embed_with_cost(spellings, kind="document")
     by_spelling = dict(zip(spellings, vectors, strict=True))
-    groups: list[list[WordUse]] = []
-    for use in sorted(uses, key=lambda u: (-len(u.asked), u.word, u.country or "")):
-        home = next((g for g in groups if g[0].country == use.country
-                     and _joins(use, g, by_spelling, settings)), None)
+    groups: list[list[WordUse]] = []                 # words that may still take a spelling in
+    alone: list[list[WordUse]] = []
+    for use in sorted(uses, key=lambda u: (-len(u.meant), u.word, u.country or "")):
+        if not _may_share(use, settings, plain):
+            alone.append([use])
+            continue
+        home = next((g for g in groups if _one_word(use, g, by_spelling, settings)), None)
         if home is None:
             groups.append([use])
         else:
             home.append(use)
-    return [_item(members) for members in groups], cost
+    items = [_item(use, members) for members in [*groups, *alone] for use in members]
+    return sorted(items, key=lambda item: (-item.agreeing, item.id)), cost
 
 
-def _item(members: list[WordUse]) -> Item:
-    first = members[0]
-    people = set().union(*(use.asked for use in members))
-    spellings = tuple(Spelling(word=use.word, typed=use.spelling, people=len(use.asked)) for use in members)
-    return Item(id=slug(first.word, first.country), country=first.country, spellings=spellings,
-                people=len(people), meanings=_meanings(members))
+def _item(use: WordUse, family: list[WordUse]) -> Item:
+    return Item(id=slug(use.word, use.country), word=use.word, typed=use.spelling, country=use.country,
+                family=family[0].word, own_people=len(use.meant), meanings=_meanings(family))
 
 
 def slug(word: str, country: str | None) -> str:
-    """A safe file name for a word in a place: "sell-out.france". Letters outside a to z are coded."""
+    """A safe file name for a word in a place: "sell-in.france". Letters outside a to z are coded."""
     def safe(text: str) -> str:
         plain = "".join(ch if ch.isascii() and ch.isalnum() else "-" if ch == " " else f"_{ord(ch):x}_"
                         for ch in text.lower())

@@ -11,6 +11,7 @@ from typing import Any
 
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.learning import steps
+from agentic_reporting.learning.names import LearnedName, NamesVersion
 from eval.learning_crowd import CodeSQL, Models, ScriptedDrafter, Stage, make_stage, say
 
 MONTH = 31 * 86400
@@ -54,3 +55,10 @@ def learn_umsatz(stage: Stage) -> None:
         ask_and_explain(stage, GERMANS)
         steps.run_all(stage.job, f"month-{month}")
         stage.now[0] += MONTH
+
+
+def release(stage: Stage, *names: LearnedName) -> None:
+    """Put names live without a run."""
+    live = stage.library.pointer().version
+    stage.library.release(NamesVersion(version=0, run=f"test-{live}", day="2027-01-01", based_on=live,
+                                       why="a test", names=names))

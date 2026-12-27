@@ -204,8 +204,6 @@ class Demo:
             self.budget.spend(a.cost_usd)
         except Exception as e:  # noqa: BLE001  the answer is already paid for; log, don't fail
             log({"event": "budget_spend_failed", "error": type(e).__name__})
-        if self.learner is not None:
-            self.learner.watch_public(a)
         out = public(a)
         if m.get("trace"):
             out["trace"] = m["trace"]           # the answer's own trace, drawn under it

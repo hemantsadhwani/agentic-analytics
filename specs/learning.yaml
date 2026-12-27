@@ -6,17 +6,19 @@
 settings:
   min_people: 4             # different people who meant the same thing, before a word is tried
   agreement: 0.8            # share of the people who gave a meaning that must give this one
-  min_people_a_spelling: 2  # each spelling of a word needs its own people ("sellout", "sell-out")
+  min_people_a_spelling: 2  # different people who explained this very spelling ("etail", "e-tail")
   trial_steps: [25, 50]     # percent of signed-in people who see a new word first, run by run
-  trial_people: 2           # of them must have used it, without a correction, before it goes wider
+  trial_people: 2           # different people who used the word again, before it goes any wider
   country_people: 6         # different people in all, before everybody in the country gets it
   everywhere_countries: 2   # countries that already use the word the same way, and none another way
-  everywhere_people: 12     # different people in all, before it holds in every country
-  max_corrected: 0.2        # share of a word's users who corrected it; above this it is taken back
+  everywhere_people: 12     # different people in all those countries, before it holds in every country
+  max_corrected: 0.2        # share of a word's users who mean something else; above it, it is taken back
+  min_objectors: 2          # and never fewer different people than this
   same_meaning: 0.45        # how near two words must be (cosine) to be counted as one item
-  max_words: 40             # new words looked at in one run; the rest wait for the next one
-  paid_questions: 10        # questions asked on the real model before a release
-  max_usd: 0.25             # model dollars one run may spend
+  max_words: 40             # new words drafted in one run, the best explained first; the rest wait
+  paid_questions: 10        # questions with a new word asked on the real model; at least one for each word
+  max_usd: 0.25             # model dollars one run may spend, all steps together
+  max_share_of_day: 0.5     # and at most this share of what everybody together may spend in a day
 
 # The column that says which country a question is about. A place below it (a region, a state) counts
 # for its country.

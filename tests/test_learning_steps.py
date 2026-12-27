@@ -95,8 +95,9 @@ def test_two_runs_at_once_release_one_version(stage):
 
 def test_a_roll_back_during_a_run_wins(stage):
     steps.run_all(stage.job, "january")
+    stage.now[0] += 86400
     ask_and_explain(stage, GERMANS)
-    steps.run_step(stage.job, "group", "february")
+    assert steps.run_step(stage.job, "group", "february")["moves"] == 1
     stage.job.library.roll_back(0, by="owner", day="2027-02-01", why="wrong")
     for step in ("propose", "route", "test"):
         steps.run_step(stage.job, step, "february")
@@ -110,7 +111,7 @@ def test_a_word_that_changes_a_test_question_is_refused(stage):
     stage.job.questions = ("What was umsatz in Germany in 2013?",)
     assert steps.run_all(stage.job, "january")["released"] is False
     report = json.loads(stage.job.blobs.get("runs/january/report.json"))
-    assert "changes how this test question is read" in report["refused"]["umsatz"]
+    assert "changes how this test question is read" in report["refused"]["umsatz.germany"]
 
 
 def test_a_clashing_word_does_not_hold_back_the_others(tmp_path):
@@ -124,12 +125,13 @@ def test_a_clashing_word_does_not_hold_back_the_others(tmp_path):
     stage.job.questions = ("What was umsatz in 2013?",)
     assert steps.run_all(stage.job, "january")["released"] is True
     assert [n.word for n in stage.job.library.live().names] == ["casque"]
-    assert list(json.loads(stage.job.blobs.get("runs/january/report.json"))["refused"]) == ["umsatz"]
+    assert list(json.loads(stage.job.blobs.get("runs/january/report.json"))["refused"]) == ["umsatz.germany"]
 
 
 def test_a_changed_answer_of_the_real_model_refuses_the_new_words(stage, monkeypatch):
-    replies = iter([(["answered", [[1]]], 0.001), (["answered", [[2]]], 0.001)])
-    monkeypatch.setattr(steps.regression, "ask_for_rows", lambda *a: next(replies))
+    def replies(question, *args):
+        return ["answered", [[2 if "umsatz" in question else 1]]], 0.001
+    monkeypatch.setattr(steps.paid, "ask_for_rows", replies)
     stage.job.asker = object()
     assert steps.run_all(stage.job, "january")["released"] is False
     assert stage.job.library.numbers() == [0]

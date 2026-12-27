@@ -14,6 +14,7 @@ from learning_helpers import (
     UMSATZ,
     ask_and_explain,
     learn_umsatz,
+    release,
     small_stage,
 )
 from session_helpers import AW, needs_aw
@@ -23,7 +24,7 @@ from agentic_reporting.day_budget import MemoryBudget
 from agentic_reporting.demo_api import Demo, DemoSetup
 from agentic_reporting.identity import User
 from agentic_reporting.learning import evidence, learner, steps
-from agentic_reporting.learning.names import LearnedName, NamesVersion
+from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.targets import vocabulary_of
 from eval.learning_crowd import CodeSQL, ask_public, say
 
@@ -39,13 +40,6 @@ def learned(tmp_path_factory):
     stage = small_stage(tmp_path_factory.mktemp("learned"))
     learn_umsatz(stage)
     return stage
-
-
-def release(stage, *names: LearnedName) -> None:
-    """Put names live without a run."""
-    live = stage.library.pointer().version
-    stage.library.release(NamesVersion(version=0, run=f"test-{live}", day="2027-01-01", based_on=live,
-                                       why="a test", names=names))
 
 
 def name(word: str, target: str, country: str | None, **more) -> LearnedName:
@@ -132,7 +126,7 @@ def test_a_persons_own_word_wins_over_everybodys(learned):
 def test_the_next_question_says_what_the_word_meant(tmp_path):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS[:1])
-    assert events(stage) == [("meant", "umsatz", SALES, "Germany"), ("unknown", "umsatz", None, "Germany")]
+    assert events(stage) == [("meant", "umsatz", SALES, "Germany")]
     stored = json.dumps([body for _, body in stage.learner.signals._items(None)])
     assert GERMANS[0] not in stored and "2013" not in stored        # no person, not the question
 
@@ -143,15 +137,18 @@ def test_the_next_question_says_what_the_word_meant(tmp_path):
     "What were total sales of Helmets in Germany in 2013?",         # one thing more
 ])
 def test_a_different_question_says_nothing_about_the_word(then):
-    assert evidence.what_was_meant(ASK, ["umsatz"], then, vocabulary_of(AW)) is None
+    vocabulary = vocabulary_of(AW)
+    assert evidence.explained(ASK, ["umsatz"], then, vocabulary) is None
+    word, target = evidence.explained(ASK, ["umsatz"], KNOWN, vocabulary)
+    assert (word.text, target) == ("umsatz", SALES)
 
 
-def test_visitors_are_one_person_who_teaches_no_meaning(tmp_path):
+def test_visitors_leave_nothing_behind(tmp_path):
     stage = small_stage(tmp_path)
     for _ in range(12):
         ask_public(stage, ASK)
         ask_public(stage, KNOWN)
-    assert events(stage) == [("unknown", "umsatz", None, "Germany")]
+    assert events(stage) == []
 
 
 def test_an_objection_is_saved_and_takes_the_word_back(tmp_path):

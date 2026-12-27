@@ -2,7 +2,9 @@
 
     versions/000004.json    one version, written once and never changed
     live.json               the pointer: {"version": 4, "moves": [...]}. Going back is this one number.
-    held.json               words a person took back: the loop never releases them again by itself
+    held.json               words that were taken back, or rolled back to a smaller stage: the loop
+                            never releases or widens them again by itself
+    refused.json            words the owner said no to, in every spelling, for good
 
 A folder on a laptop, S3 in the cloud (``blobs.py``).
 
@@ -19,6 +21,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -26,9 +29,10 @@ from pydantic import BaseModel, ConfigDict
 
 from agentic_reporting.blobs import BlobStore
 from agentic_reporting.learning.names import NOTHING_LEARNED, LearnedName, NamesVersion
+from agentic_reporting.learning.words import bare, word_key
 
 log = logging.getLogger(__name__)
-LIVE, HELD, VERSIONS = "live.json", "held.json", "versions/"
+LIVE, HELD, REFUSED, VERSIONS = "live.json", "held.json", "refused.json", "versions/"
 JSON = "application/json"
 MAX_MOVES = 500                    # of the pointer's history, the newest are kept
 TRIES = 5
@@ -56,13 +60,47 @@ class Pointer(BaseModel):
 
 
 class Held(BaseModel):
-    """A word a person took back in one place."""
+    """A word that may not move up again in one place. ``percent`` None: it is out; else it stays in the
+    trial it was rolled back to."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     word: str
     country: str | None
     day: str
     why: str
+    percent: int | None = None
+
+
+class Refused(BaseModel):
+    """The owner's no. ``country`` None: in every country."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    word: str
+    country: str | None
+    day: str
+    why: str
+
+
+class Blocks:
+    """The held and the refused words. Each stops every spelling with the same letters."""
+
+    def __init__(self, held: Iterable[Held], refused: Iterable[Refused]) -> None:
+        self.out = {(bare(h.word), h.country) for h in held if h.percent is None}
+        self.kept = {(bare(h.word), h.country) for h in held}
+        self.refused = {(bare(r.word), r.country) for r in refused}
+
+    def stops(self, word: str, country: str | None) -> bool:
+        """May this word not be released here?"""
+        place = (bare(word), country)
+        return place in self.out or place in self.refused or (bare(word), None) in self.refused
+
+    def stays_as_it_is(self, word: str, country: str | None) -> bool:
+        """May this live word not move up here?"""
+        return (bare(word), country) in self.kept or self.stops(word, country)
+
+    def anywhere(self, word: str) -> bool:
+        """Is it held or refused in any place? Then it may not be released for every country."""
+        return any(blocked == bare(word) for blocked, _ in self.kept | self.refused)
 
 
 def _bytes(value: Any) -> bytes:
@@ -105,6 +143,13 @@ class Library:
         raw = self.blobs.get(HELD)
         return [Held.model_validate(item) for item in json.loads(raw)] if raw else []
 
+    def refused(self) -> list[Refused]:
+        raw = self.blobs.get(REFUSED)
+        return [Refused.model_validate(item) for item in json.loads(raw)] if raw else []
+
+    def blocks(self) -> Blocks:
+        return Blocks(self.held(), self.refused())
+
     # --- releasing -------------------------------------------------------------------------------
     def release(self, new: NamesVersion) -> int:
         """Store ``new`` under the next free number and make it live. Safe to repeat: the same
@@ -141,47 +186,100 @@ class Library:
 
     # --- going back ------------------------------------------------------------------------------
     def roll_back(self, to: int, *, by: str, day: str, why: str) -> None:
-        """Make version ``to`` live again. The names this takes away are held first, so the next run
-        does not bring them back; names it brings back are held no longer."""
+        """Make version ``to`` live again. What this takes away or makes smaller is held first, so the
+        next run does not undo it; what it brings back or makes wider is held no longer."""
         live, target = self.live(), self.version(to)
         if live.version == target.version:
             return
-        kept = {(name.place, name.target) for name in target.names}
-        gone = [name for name in live.names if (name.place, name.target) not in kept]
-        self._change_held(add=gone, remove=target.names, day=day, why=why)
+        smaller, wider = _differences(live, target, day, why)
+        self._change(HELD, Held, add=smaller, remove=wider)
         self._move(Move(to=to, was=live.version, by=by, day=day, why=why))
 
     def take_back(self, word: str, country: str | None, *, by: str, day: str, why: str) -> int:
-        """Take one word out in one place: a new version without it. Returns the live version."""
-        live = self.live()
-        name = live.at(word, country)
-        if name is None:
+        """Take one word out in one place, in every spelling with the same letters: a new version
+        without it. Returns the live version."""
+        gone = [name for name in self.live().names
+                if bare(name.word) == bare(word) and name.country == country]
+        if not gone:
             raise ValueError(f"'{word}' is not a learned name in {country or 'every country'}")
-        self._change_held(add=[name], remove=[], day=day, why=why)
-        rest = tuple(other for other in live.names if other != name)
-        run = f"{by}-{live.version}-{word.replace(' ', '_')}"
-        return self.release(NamesVersion(version=0, run=run, day=day, based_on=live.version, why=why,
-                                         names=rest))
+        return self._without(gone, by=by, day=day, why=why)
+
+    def refuse(self, word: str, country: str | None, *, day: str, why: str) -> None:
+        """The owner's no, kept for good: the word is not drafted, tested or released again, in any
+        spelling. If it is live, it is taken back. ``country`` None: in every country."""
+        self._change(REFUSED, Refused, add=[Refused(word=word_key(word), country=country, day=day, why=why)],
+                     remove=set())
+        blocks = Blocks([], self.refused())
+        gone = [name for name in self.live().names if blocks.stops(name.word, name.country)]
+        if gone:
+            self._without(gone, by="owner", day=day, why=why)
+
+    def allow(self, word: str, country: str | None) -> None:
+        """Take back a no or a hold: the loop may look at the word again."""
+        def same(item: Held | Refused) -> bool:
+            return bare(item.word) == bare(word) and (country is None or item.country == country)
+        if not any(map(same, [*self.held(), *self.refused()])):
+            raise ValueError(f"'{word}' is neither held nor refused in {country or 'any country'}")
+        for file, kind, items in ((HELD, Held, self.held()), (REFUSED, Refused, self.refused())):
+            self._change(file, kind, add=[], remove={(i.word, i.country) for i in items if same(i)})
 
     def hold(self, names: Iterable[LearnedName], *, day: str, why: str) -> None:
-        self._change_held(add=names, remove=[], day=day, why=why)
+        self._change(HELD, Held, add=[_out(name, day, why) for name in names], remove=set())
 
-    def _change_held(self, *, add: Iterable[LearnedName], remove: Iterable[LearnedName], day: str,
-                     why: str) -> None:
-        added = {name.place: Held(word=name.word, country=name.country, day=day, why=why) for name in add}
-        removed = {name.place for name in remove}
-        if not added and not removed:
+    def _without(self, gone: list[LearnedName], *, by: str, day: str, why: str) -> int:
+        """A new version without these names, live when this returns. Each call is a run of its own."""
+        live = self.live()
+        self.hold(gone, day=day, why=why)
+        rest = tuple(name for name in live.names if name not in gone)
+        number = self.release(NamesVersion(version=0, run=f"{by}-{uuid.uuid4().hex[:12]}", day=day,
+                                           based_on=live.version, why=why, names=rest))
+        if self.pointer().version != number:
+            raise Superseded(f"version {number} was released, but another one is live")
+        return number
+
+    def _change(self, file: str, kind: type[Held] | type[Refused], *, add: Iterable[Held | Refused],
+                remove: set[tuple[str, str | None]]) -> None:
+        """Rewrite one of the two lists. The newest entry for a word in a place wins."""
+        added = {(item.word, item.country): item for item in add}
+        if not added and not remove:
             return
         for _ in range(TRIES):
-            raw = self.blobs.get(HELD)
-            held = {(item.word, item.country): item for item in self.held()}
-            wanted = {place: item for place, item in {**added, **held}.items() if place not in removed}
-            if wanted == held:
+            raw = self.blobs.get(file)
+            now = {(item.word, item.country): item
+                   for item in map(kind.model_validate, json.loads(raw) if raw else [])}
+            wanted = {place: item for place, item in {**now, **added}.items() if place not in remove}
+            if wanted == now:
                 return
             items = sorted(wanted.values(), key=lambda item: (item.word, item.country or ""))
-            if self.blobs.replace(HELD, _bytes([i.model_dump(mode="json") for i in items]), JSON, raw):
+            if self.blobs.replace(file, _bytes([i.model_dump(mode="json") for i in items]), JSON, raw):
                 return
-        raise Superseded("the list of held words keeps changing")
+        raise Superseded(f"{file} keeps changing")
+
+
+def _out(name: LearnedName, day: str, why: str) -> Held:
+    return Held(word=name.word, country=name.country, day=day, why=why)
+
+
+def _breadth(name: LearnedName) -> tuple[int, int]:
+    return ("trial", "country", "everywhere").index(name.stage), name.percent
+
+
+def _differences(live: NamesVersion, target: NamesVersion, day: str,
+                 why: str) -> tuple[list[Held], set[tuple[str, str | None]]]:
+    """(what going to ``target`` takes away or makes smaller, as holds; the places it opens again)."""
+    now, then = {name.place: name for name in live.names}, {name.place: name for name in target.names}
+    smaller, wider = [], set()
+    for place, name in now.items():
+        kept = then.get(place)
+        if kept is None or kept.target != name.target:
+            smaller.append(_out(name, day, why))
+        elif _breadth(kept) < _breadth(name):
+            smaller.append(_out(name, day, why).model_copy(update={"percent": kept.percent}))
+    for place, name in then.items():
+        before = now.get(place)
+        if before is None or (before.target == name.target and _breadth(before) < _breadth(name)):
+            wider.add(place)
+    return smaller, wider
 
 
 class LiveNames:
