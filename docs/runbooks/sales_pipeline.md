@@ -19,7 +19,8 @@ The workload boundary does not change. Apply the bootstrap by hand, never from a
 **2 to add, 0 to change, 0 to destroy**.
 
 The deploy role has these rights as soon as this is applied, also while the pipeline is off. And even with the pipeline
-off, the next deploy builds a new pipeline image, because the code is in it. The forecasting functions share that image.
+off, the next deploy builds a new pipeline image, because the code is in it. The forecasting,
+document and demand functions share that image.
 
 Then set `sales_pipeline_enabled = true` for `dev` in `infra/envs/dev/variables.tf` and release as usual.
 
@@ -90,16 +91,17 @@ The record's `status` and `message` say why. Only with `published` did the live 
 | Status | Meaning | What to do |
 |---|---|---|
 | `published`, with a message | The good rows are live. New rows wait, or a file was refused | Read the quarantine, or `ops/refused_files/`. Then the table below |
-| `unchanged` or `waiting`, with a message | A file was refused, and there was nothing else to load | The sender sends the file again, as UTF-8 text |
+| `unchanged` or `waiting`, with a message | A file was refused, and there was nothing else to load | The sender sends the file again, as UTF-8 text. If "a person withdrew this file": was that right? If not, `decide <file id> undecided` |
 | `stopped` | More than 5% of one file's rows are bad | Read the quarantine. Wrong file: withdraw it. True but unusual values: accept it. Then run again |
 | `unbalanced` | Rows or money do not add up | It is a fault in the code or a lost file. Do not force it. Fix, release, run again: it rebuilds from raw |
-| `refused` | Totals moved more than 25%, or live sales would disappear | Look at the new files. A product missing in a new product file does this. If it is true, accept the **version** |
+| `refused` | Totals moved more than 25%, or live sales would disappear | Look at the new files. A product missing in a new product file does this. If it is true, accept the **version** and run again. The yes still counts when the next day's file is in by then, but not for other sales that would disappear |
 | `held` | This release was rolled back | Fix and release. If the release was right: `decide <rules-...> undecided`, with the name from the message |
 | `superseded` | Other runs kept publishing first | Run again |
 | `failed` | A step broke after its retries | The message and the function's log. Run again when fixed |
 
 No record at all, and the run ended in `Waiting`: one of the 14 files never arrived. Nothing rings for this.
-The alarm rings once for each new problem, not every day. What still waits is always in the quarantine table.
+The alarm rings **once** for new waiting rows and for a refused file. What still waits is always in the quarantine table.
+It rings on **every run** while the load is blocked: `stopped`, `unbalanced`, `refused` or `held`.
 
 The decisions. `<file id>` is `<Table>-<sha256>`, the name of its record in `ops/raw_files/`:
 
@@ -116,16 +118,20 @@ What to do with a row that waits:
 | Its case | What to do |
 |---|---|
 | It never loaded: a bad value, an unknown code | The sender sends the right row in a new file. No decision is needed. The bad row stays in the quarantine and counts nowhere |
-| It corrects a row that is live (`id_conflict`) | The live row stays until a person says yes. Is every row of the new file right? Accept the **file**, then run again. Its rows take the place of the old ones. To accept only some, ask for a file with only those |
+| It corrects a row that is live (`id_conflict`) | The live row stays until a person says yes. Is every row of the new file right? Does `detail` say `odd_price`? Then ask the sender first. If all is right, accept the **file** and run again. Its rows take the place of the old ones. To accept only some, ask for a file with only those |
 | The value is unusual but true (`odd_price`, `odd_market_day`) | Accept the file |
-| The whole file has one more column at the end (`bad_shape`) | Accept the file: the extra column is ignored. A column in the middle or at the start: never accept, the values would shift. Ask for the old layout, or change the contract and release |
+| The whole file has one more column at the end (`bad_shape`) | Accept the file: the extra column is ignored. Only one is allowed; with more, the contract must change. A column in the middle or at the start: never accept, the values would shift. Ask for the old layout, or change the contract and release |
 
 An accepted file is no longer judged for unusual values. So read all its waiting rows first.
 
 ## 6. A wrong number went live
 
-**One wrong file.** Find it with `trace`, or `raw_file` in the gold row. Withdraw it and start a run. A sales reasons file
-that belongs to it must be withdrawn too.
+**One wrong file.** Find it with `trace`, or `raw_file` in the gold row. Withdraw it and start a run. The only file of
+a table cannot be withdrawn: the sender sends the right one first.
+
+Did the wrong file hold internet sales? Then their sales reasons belong to nothing any more, and the run can end as
+`stopped` or `refused`. If the reasons came in a file of their own, withdraw that file too. If their file also holds the
+reasons of other sales, the sender first sends a new reasons file without the wrong ones, then withdraw the old one.
 
 **Right now, or the cause is not clear.** Put the last good version back (`published` in `gold/live.json` lists them):
 

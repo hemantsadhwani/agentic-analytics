@@ -83,6 +83,11 @@ of its bytes are zeros, as in UTF-16 text.
 After these changes: all tests in five groups, 3,446 passed, 108 skipped, 0 failed. `terraform test`: 61 passed. The proof on
 the real files gave the same result as before: 27 of 27, no different cell, nothing in quarantine.
 
+**After the second review (28 Dec 2026).** A yes to a version lasts when the next file arrives. The only file of a table
+cannot be withdrawn. Rows that wait for their parent do not count against the 5%. An accepted file may have one extra
+column, never more. A correction with an odd price says so before the yes. A withdrawn file that is sent again calls a person.
+The 29 gold and silver files of the real data are the same, byte for byte, as before this round.
+
 ## 8. Not now
 - One role for each sender. Today a sender is only a folder name.
 - An alarm when a file is late.

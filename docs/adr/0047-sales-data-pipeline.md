@@ -50,6 +50,11 @@ flowchart LR
 - The month check allows half a cent for each row, about $33 in all on the sample. A smaller fault in `monthly_sales`
   alone would pass. Money in `fact_sales` is checked to the last digit.
 - The order of a file's columns is in the sample's loader (`samples/load_adventureworks.py`), not in the contract.
+- The word `NULL` in a field, also written `Null`, is read as empty. A product with that name would have no name.
+- Spaces at the start and the end of a field are cut off. Raw keeps them.
+- A decision keeps its time and reason, not who made it. Only the AWS log of the call could say that.
+- A new column at the end of a file waits for a person. The first design said it would be ignored; then a column in
+  the middle would have shifted every value and nobody would have known.
 
 ## Try it
 ```
@@ -83,7 +88,8 @@ machine calls them once a day. Every step can be repeated.
 
 **The door.** A file enters raw only from a source in the contract, as a file name the contract knows, as UTF-8 text,
 under 100 MB, and not blank. The sample's files must also have the pinned sha256. A refused file is written down in
-`ops/refused_files/`, and the run that first sees it ends as failed. The same sales file twice is skipped. A full table is
+`ops/refused_files/`, and the run that first sees it ends as failed. A file that a person withdrew and that is sent again is
+refused the same way. The same sales file twice is skipped. A full table is
 different: the newest file **is** the table. So if A is sent, then B, then A again, the last A counts as new. There is no virus scan: the files are text, and nothing opens them as a program.
 
 **Where each raw row goes: exactly one place**
@@ -92,7 +98,7 @@ different: the newest file **is** the table. So if A is sent, then B, then A aga
 |---|---|
 | Silver | The row is good |
 | Repeats | Same id and same values as an earlier row |
-| Quarantine `bad_shape` | Not the known number of fields. More fields pass only in a file a person accepted; the extra ones at the end are then ignored |
+| Quarantine `bad_shape` | Not the known number of fields. One field more (`extra_fields` in the contract) passes only in a file a person accepted; it is then ignored. Two rows on one line are never taken for a row with new columns |
 | Quarantine `bad_value` | A required value is missing, or not written the way the source writes its type: `1_0`, `1e3` and `2026-01-31x` are bad |
 | Quarantine `unknown_code` | The product, store, customer, date, territory, promotion or currency is not known; or a sales reason belongs to no internet order line |
 | Quarantine `id_conflict` | Same id as an earlier row, other values |
@@ -100,7 +106,12 @@ different: the newest file **is** the table. So if A is sent, then B, then A aga
 | Quarantine `odd_price` | The price, or money for one unit, is 10 times above or below the usual; or the quantity is not above zero |
 | Quarantine `odd_market_day` | A day of one territory in one channel is more than twice its best day so far (after 20 days of history) |
 
-The quarantine says which column is wrong and what was expected. It never shows the value: that could be personal.
+The quarantine says which column is wrong and what was expected. It does not show the value: that could be personal. The
+two history checks are the exception: they show the price, the quantity or the day's sales, beside the usual one. A row that
+waits as `id_conflict` also says when its price is odd, so a person knows it before accepting the correction.
+
+**The 5% limit.** A row that waits only because the row it belongs to waits is not counted: a sales reason of a
+waiting sale, a sale of a waiting product. A row whose parent is nowhere is counted.
 
 History means the good rows of files that arrived earlier. So the same files and the same decisions always judge a row
 the same way, however often a version is rebuilt. The first file has no history: its prices are compared with the products' list prices, and its market
@@ -119,8 +130,9 @@ days are not judged. The sample's files are pinned by hash instead.
 A version goes live only if this run's own record says `balanced` and gold still has the same rows and money. Then it is
 compared with the live one. Total sales or rows moving more than 25%, or a live sale that is missing, wait for a person.
 
-**When a person is called.** The run ends as failed, and the alarm rings once, when: rows wait that did not wait in the
-live version; a file is refused for the first time; the load stopped; the version was refused; the rules are held.
+**When a person is called.** The run ends as failed and the alarm rings. **Once** for rows that did not wait in the live
+version, and for a file the door refuses. **On every run**, until somebody acts, when nothing can go live: the load stopped,
+the version was refused, it does not balance, or the rules are held.
 
 **A correction to a row that is already loaded.** Same id, other values: a correction or a mistake, and code cannot tell
 which. So the new row waits and the old one stays live. When a person accepts the file, its rows take the place of the old
@@ -129,7 +141,12 @@ wait, also when the file is accepted. Not chosen: "the last row wins". A sender'
 and nobody would know.
 
 **A person can decide** (runbook): accept or withdraw a file, accept a version, take a decision back, roll back. A
-decision keeps its time, its reason and the ones before it. A name nobody has is refused.
+decision keeps its time, its reason and the ones before it. A name nobody has is refused. So is withdrawing the only
+file of a table, because every later load would then wait without an alarm.
+
+**A yes to a version lasts.** The next day's file gives the version another name. The yes still counts when every file of
+the accepted version is in the new one, the rules are the same, no other live sale disappears, and the totals are
+within 25% of the accepted ones. Anything more is refused again.
 
 **Roll back stays rolled back.** It withdraws the files the bad version had and the good one had not. If the code or the
 contract changed between the two, it also holds this release: every run ends as failed until a new release, or until a
@@ -166,7 +183,7 @@ needs all tables of one moment reads `gold/live.json` and that version's folder.
 never read those columns. No Glue table points at raw.
 
 **What reaches AWS while it is off.** Two things. The next deploy builds a new pipeline image, because this package is in
-it, and the forecasting and document functions share that image. And when the owner applies the bootstrap lines, the
+it, and the forecasting, document and demand functions share that image. And when the owner applies the bootstrap lines, the
 deploy role has the Glue and Athena rights from that moment, switched on or not.
 
 **Lake Formation is not built.** It is the AWS service that decides who may read which rows and columns. It would add: a
