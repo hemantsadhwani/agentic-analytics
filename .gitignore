@@ -63,3 +63,6 @@ finetuning/models/**/*.safetensors
 
 # make lint: the code map script downloaded from golden-rules at a pinned commit (ADR-0039)
 /.cache/
+
+# the lock of a run of the learning loop's evaluation
+eval/results/*.lock

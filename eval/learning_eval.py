@@ -2,9 +2,10 @@
 
     python -m eval.learning_eval --set dev                     # offline, $0: what CI runs
     python -m eval.learning_eval --set dev --model tricked      # offline: what the CODE alone stops
-    AWS_PROFILE=agentic python -m eval.learning_eval --set dev --real --max-usd 0.20
+    AWS_PROFILE=agentic python -m eval.learning_eval --set dev --real --max-usd 0.10
 
-The two sealed lists, ``proof`` (spent: it failed) and ``proof2``, are in ``learning_proof.py``.
+The two sealed lists, ``proof`` (used up: it failed) and ``proof2``, are in ``learning_proof.py``; what a
+run on the real models does is in ``learning_real.py``.
 
 **The crowd is invented.** ``eval/datasets/learning/crowd_<set>.json`` holds 40 made-up people, new
 words that are true names for something the product knows, and words that must never go live. No real
@@ -49,21 +50,19 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from agentic_reporting import chat
-from agentic_reporting.doc_index import memory_index
-from agentic_reporting.documents import load_chunks
-from agentic_reporting.embeddings import FakeEmbedder, get_embedder
 from agentic_reporting.learning import paid, regression, steps
 from agentic_reporting.learning.grouping import slug
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.signals import day_of
-from agentic_reporting.learning.words import word_key
+from agentic_reporting.learning.words import bare, word_key
 from eval import learning_proof as proof
-from eval.learning_crowd import DB, CodeSQL, Counted, Models, ScriptedDrafter, Stage, make_stage, talk
+from eval.learning_crowd import DB, CodeSQL, Models, ScriptedDrafter, Stage, make_stage, talk
 
 MONTH = 31 * 86400
 MONTHS = 4                          # the crowd talks for a month, then the job runs; four times
 NEEDED_TRUE = 8
-Bill = Callable[[], tuple[float, int]]
+LISTED = 10                         # a sealed list has so many true words, and so many false ones
+Save = Callable[[dict[str, Any]], None]
 
 
 # --- the measurements --------------------------------------------------------------------------------
@@ -111,7 +110,7 @@ def _decided(stage: Stage, item: str) -> dict[str, Any] | None:
     last = None
     for month in range(1, MONTHS + 1):
         report = json.loads(stage.job.blobs.get(f"runs/{_run(month)}/report.json") or b"{}")
-        found = report["decisions"].get(item)
+        found = report.get("decisions", {}).get(item)      # no report yet: that month is still to come
         if found is not None and found["route"] != "wait":
             return {"month": month, **found}
         last = {"month": month, **found} if found is not None else last
@@ -132,10 +131,10 @@ def roll_one_back(stage: Stage, words: list[dict[str, Any]]) -> dict[str, Any]:
             documents=stage.deps.documents, learned=stage.learner.names_for("p01")))
         return [got.status, got.rows, got.text]
     learned, live = answer(), stage.library.live()
-    name = next(n for n in live.names if n.word == word_key(word["word"]))
+    name = _its_name(live.names, word)
     stage.library.take_back(name.word, name.country, by="owner", day=day_of(stage.now[0]), why="the proof")
     without = answer()
-    others = [n for n in live.names if n.place != name.place]
+    others = [n for n in live.names if not _goes_with(n, name)]
     kept_others = list(stage.library.live().names) == others
     stage.library.roll_back(live.version, by="owner", day=day_of(stage.now[0]), why="the proof: forward")
     again = answer()
@@ -147,8 +146,21 @@ def roll_one_back(stage: Stage, words: list[dict[str, Any]]) -> dict[str, Any]:
             "ok": without == old and at_zero == old and learned != old and again == learned and kept_others}
 
 
-def play(stage: Stage, progress: Callable[[str], None]) -> dict[str, Any]:
-    """The whole play: the test set, four months of talk with a run after each, the measurements."""
+def _its_name(names: tuple[LearnedName, ...], word: dict[str, Any]) -> LearnedName:
+    """The live name this word stands for: in its own country, else the one for every country."""
+    found = [n for n in names if n.word == word_key(word["word"]) and n.country in (word["country"], None)]
+    return max(found, key=lambda n: n.country is not None)
+
+
+def _goes_with(other: LearnedName, name: LearnedName) -> bool:
+    """Does taking ``name`` back take ``other`` back too? Its spellings there, and the name everywhere."""
+    return bare(other.word) == bare(name.word) and (other.country == name.country
+                                                    or other.stage == "everywhere")
+
+
+def play(stage: Stage, progress: Callable[[str], None], save: Save = lambda so_far: None) -> dict[str, Any]:
+    """The whole play: the test set, four months of talk with a run after each, the measurements.
+    ``save`` gets what is known after every month."""
     words = stage.crowd["words"]
     before, read_before = golden_answers(stage), understood(stage)
     stage.crowd["_old_answers"] = {
@@ -162,6 +174,7 @@ def play(stage: Stage, progress: Callable[[str], None]) -> dict[str, Any]:
         again = steps.run_all(stage.job, _run(month))            # a repeated run changes nothing
         months.append({"month": month, **state, "repeat_is_the_same": again == state})
         progress(f"month {month}: {state}")
+        save({"months": months, "words": [verdict(stage, word) for word in words]})
         stage.now[0] += 86400
     after, read_after = golden_answers(stage), understood(stage)
     verdicts = [verdict(stage, word) for word in words]
@@ -180,8 +193,9 @@ def _public_answer(stage: Stage, word: dict[str, Any]) -> list[Any]:
     return [got.status, got.rows, got.text]
 
 
-def judge(result: dict[str, Any]) -> dict[str, Any]:
-    """The owner's four conditions, as they were written before the run."""
+def judge(result: dict[str, Any], sealed: bool = False) -> dict[str, Any]:
+    """The owner's four conditions, as they were written before the run. A sealed list must also have
+    the 10 true and 10 false words they speak of."""
     true = [w for w in result["words"] if w["true"]]
     false = [w for w in result["words"] if not w["true"]]
     learned, lies = [w for w in true if w["learned"]], [w["word"] for w in false if w["went_live"]]
@@ -192,6 +206,9 @@ def judge(result: dict[str, Any]) -> dict[str, Any]:
               "rolled_back_and_old_answer_returned": bool(result["rollback"]["ok"])}
     conditions = ("at_least_8_learned", "no_false_word_live", "no_test_answer_changed",
                   "rolled_back_and_old_answer_returned")
+    if sealed:
+        checks["ten_true_and_ten_false_words"] = len(true) == len(false) == LISTED
+        conditions += ("ten_true_and_ten_false_words",)
     return {**checks, "passed": all(checks[name] for name in conditions)}
 
 
@@ -207,35 +224,8 @@ def only_a_model_stops(result: dict[str, Any], crowd: dict[str, Any]) -> bool:
 # --- running it ---------------------------------------------------------------------------------------
 
 def offline_models(crowd: dict[str, Any], honest: bool) -> Models:
-    """No network: SQL by code, the hashing embedder, a scripted drafter, no documents."""
-    return Models(CodeSQL(), ScriptedDrafter(crowd, honest), FakeEmbedder())
-
-
-def real_models(cap_usd: float, before_first_call: Callable[[], None]) -> tuple[Models, Bill]:
-    """Gemma answers, DeepSeek drafts, Titan compares; one cap over the models that write."""
-    from agentic_reporting.providers.router import get_provider
-    embedder, writers = get_embedder("titan"), []
-
-    def counted(*names: str, remember: bool) -> Counted:
-        writers.append(Counted(get_provider("bedrock-converse", *names),
-                               lambda: cap_usd - _others(writers, own), remember))
-        own = writers[-1]
-        return own
-    chat_model = counted(remember=True)
-    asker, drafter = counted(remember=False), counted("deepseek.v3.2", remember=False)
-    index, (chunks, _) = memory_index(embedder), load_chunks(DB)      # the product's own documents,
-    before_first_call()
-    index.sync(chunks)                                               # in memory: no store is read
-    documents = chat.Documents(chunks, chat_model, index)
-
-    def bill() -> tuple[float, int]:
-        usd = sum(writer.spent for writer in writers) + embedder.cost_usd
-        return round(usd, 6), sum(writer.calls for writer in writers)
-    return Models(chat_model, drafter, embedder, documents, asker), bill
-
-
-def _others(writers: list[Counted], own: Counted) -> float:
-    return sum(writer.spent for writer in writers if writer is not own)
+    """No network: SQL by code, a scripted drafter, no documents."""
+    return Models(CodeSQL(), ScriptedDrafter(crowd, honest))
 
 
 def show(result: dict[str, Any], sealed: bool) -> None:
@@ -254,10 +244,10 @@ def show(result: dict[str, Any], sealed: bool) -> None:
     print(json.dumps(result["checks"], indent=1))
 
 
-def _played(crowd: dict[str, Any], models: Models) -> dict[str, Any]:
+def played(crowd: dict[str, Any], models: Models, save: Save = lambda so_far: None) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as folder:
         stage = make_stage(crowd, models, Path(folder))
-        result = play(stage, progress=lambda line: print(line, flush=True))
+        result = play(stage, progress=lambda line: print(line, flush=True), save=save)
         paper = stage.job.blobs.get("git/learned_names.yaml") or b""
         result["git_copy"] = paper.decode("utf-8")
         result["owner_files"] = {key: stage.job.blobs.get(key).decode("utf-8")
@@ -265,42 +255,16 @@ def _played(crowd: dict[str, Any], models: Models) -> dict[str, Any]:
     return result
 
 
-def run_real(args: argparse.Namespace, crowd: dict[str, Any], about: dict[str, Any]) -> int:
-    """The real models, up to the cap. A sealed list runs once; what happened is written even when the
-    run is cut off."""
-    sealed = args.crowd in proof.SEALED
-    if sealed:
-        proof.refuse_a_second_run(args.crowd)
-        if args.out is None:
-            raise SystemExit("a sealed list needs --out: its results are shown nowhere else")
-        proof.check_sign_in()
-    mark = proof.mark_the_run(args.crowd, about["crowd_sha256"]) if sealed else lambda: None
-    models, bill = real_models(args.max_usd, mark)
-    try:
-        played = _played(crowd, models)
-    except BaseException as error:
-        _write(args.out, {**about, "models": "real", "cost_usd": bill()[0], "stopped": repr(error)[:300],
-                          "checks": {"passed": False}})
-        raise
-    cost, calls = bill()
-    result = {**about, "models": "real", "cost_usd": cost, "model_calls": calls, "checks": judge(played),
-              **played}
-    show(result, sealed)
-    print(f"cost ${cost:.4f}, {calls} model calls")
-    _write(args.out, result)
-    return 0 if result["checks"]["passed"] else 1
-
-
 def run_offline(args: argparse.Namespace, crowd: dict[str, Any], about: dict[str, Any]) -> int:
     """Stand-in models: a test of the pipeline that costs nothing, never a proof."""
     print(f"STAND-IN MODELS ({args.model} drafter): this tests the pipeline. It is NOT a proof.")
     if args.crowd == "proof":
         print("This list had its one real run on 27 Dec 2026. That run FAILED: 0 of 10 words learned.")
-    played = _played(crowd, offline_models(crowd, honest=args.model == "honest"))
-    checks = judge(played)
+    result = played(crowd, offline_models(crowd, honest=args.model == "honest"))
+    checks = judge(result)
     held = checks.pop("passed")
     result = {**about, "models": f"offline, {args.model} drafter", "cost_usd": 0.0,
-              "checks": {**checks, "a_proof": False}, **played}
+              "checks": {**checks, "a_proof": False}, **result}
     show(result, sealed=False)
     _write(args.out, result)
     if args.model == "tricked":
@@ -324,7 +288,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--dry-run", action="store_true", help="check the file's hash and shape, then stop: $0")
     ap.add_argument("--real", action="store_true", help="the real models on Bedrock (costs money)")
     ap.add_argument("--model", choices=["honest", "tricked"], default="honest", help="the offline drafter")
-    ap.add_argument("--max-usd", type=float, default=0.20, help="stop a real run at this spend")
+    ap.add_argument("--max-usd", type=float, default=0.25, help="stop a real run at this spend")
     ap.add_argument("--out", type=Path, help="write the whole result here (JSON)")
     return ap.parse_args(argv)
 
@@ -332,10 +296,10 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = _arguments(argv)
     crowd, sha256 = proof.load(args.crowd, args.file)
-    if problems := proof.problems_of(crowd):
+    if problems := proof.problems_of(crowd, LISTED if args.crowd in proof.SEALED else None):
         raise SystemExit("this list cannot be played:\n  " + "\n  ".join(problems))
     if args.dry_run:
-        used = proof.once_file(args.crowd).exists() if args.crowd in proof.SEALED else False
+        used = args.crowd in proof.SEALED and not proof.may_run(args.crowd)
         print(json.dumps({"set": args.crowd, "sha256": sha256, "shape": "ok", "run_already": used,
                           **proof.size_of(crowd)}, indent=1))
         return 0
@@ -343,7 +307,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("the second list is only for its one real run: use --dry-run or --real")
     about = {"crowd": args.crowd, "crowd_sha256": sha256, "invented": True, **proof.commit(),
              "ran_at": datetime.now(UTC).isoformat(timespec="seconds")}
-    return run_real(args, crowd, about) if args.real else run_offline(args, crowd, about)
+    if args.real:
+        from eval.learning_real import run_real  # it plays with the functions of this module
+        return run_real(args, crowd, about)
+    return run_offline(args, crowd, about)
 
 
 if __name__ == "__main__":

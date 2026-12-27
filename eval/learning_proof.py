@@ -1,11 +1,16 @@
 """A sealed word list: which file is the right one, may it run, and what will it cost? No model here.
 
 A sealed list is written by somebody who does not build the loop. Only its hash is committed, so nobody
-can change it, or tune the code to it. It runs once on the real models (``eval/learning_eval.py``):
+can change it, or tune the code to it. It runs once on the real models (``learning_real.py``):
 
     python -m eval.learning_eval --set proof2 --file PATH --dry-run      # free: hash and shape only
     AWS_PROFILE=agentic python -m eval.learning_eval --set proof2 --file PATH --real --max-usd 0.25 \\
         --out eval/results/learning_proof2.json
+
+**When a run may be repeated**, fixed before the run: only when it ended as "no result" because a service
+was away, and only with the same code. Never after a full result, passed or failed, and never after a
+run that ended in another way or without a word: then a new list is needed, or the owner decides.
+``eval/results/learning_<list>.once`` holds the start and the end of every run.
 
 Nothing here prints a word of a sealed list, not even in an error.
 """
@@ -14,8 +19,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
-from collections.abc import Callable
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,9 +34,10 @@ CROWDS = Path(__file__).resolve().parent / "datasets" / "learning"
 RESULTS = Path(__file__).resolve().parent / "results"
 ROOT = Path(__file__).resolve().parent.parent
 SEALED = ("proof", "proof2")              # these run once on the real models
+CODE = ("agentic_reporting", "specs", "samples", "eval/*.py", "eval/datasets/golden")    # what a run runs
 USD_PER_CALL = 0.0005                     # measured on the development crowd, rounded up
 CALLS_BESIDE_THE_CROWD = 120              # the test set, the documents, the drafts, the roll back
-CALLS_PER_TRUE_WORD = 4                   # the paid test: one pair of questions, asked twice at worst
+CALLS_PER_TRUE_WORD = 6                   # the paid test: one question and its known form, three tries
 
 
 def file_of(name: str, given: Path | None) -> Path:
@@ -80,8 +88,9 @@ def _word_problems(word: dict[str, Any], people: set[str]) -> list[str]:
     return problems
 
 
-def problems_of(crowd: dict[str, Any]) -> list[str]:
-    """Why the run could not play this list; empty when it can."""
+def problems_of(crowd: dict[str, Any], words_of_each_kind: int | None = None) -> list[str]:
+    """Why the run could not play this list; empty when it can. ``words_of_each_kind``: how many true
+    words, and how many false ones, a sealed list must have."""
     missing = [f"no '{field}'" for field in ("starts", "person_key", "people", "words") if field not in crowd]
     if missing:
         return missing
@@ -89,7 +98,14 @@ def problems_of(crowd: dict[str, Any]) -> list[str]:
     found = [f"word {number}: {problem}" for number, word in enumerate(crowd["words"], start=1)
              for problem in _word_problems(word, people)]
     ids = [word.get("id") for word in crowd["words"]]
-    return found + (["two words have the same id"] if len(set(ids)) != len(ids) else [])
+    if len(set(ids)) != len(ids):
+        found.append("two words have the same id")
+    true = sum(word.get("true") is True for word in crowd["words"])
+    kinds = {true, len(ids) - true}
+    if words_of_each_kind is not None and kinds != {words_of_each_kind}:
+        found.append(f"it has {true} true and {len(ids) - true} false words, "
+                     f"not {words_of_each_kind} of each")
+    return found
 
 
 def size_of(crowd: dict[str, Any]) -> dict[str, Any]:
@@ -109,27 +125,87 @@ def once_file(name: str) -> Path:
     return RESULTS / f"learning_{name}.once"
 
 
+def _runs(name: str) -> list[dict[str, Any]]:
+    """What happened to this list so far. A file of the first harness is one line of plain text: a run."""
+    if not once_file(name).exists():
+        return []
+    lines = [line for line in once_file(name).read_text("utf-8").splitlines() if line.strip()]
+    return [json.loads(line) if line.startswith("{") else {"event": "start", "note": line} for line in lines]
+
+
+def may_run(name: str) -> bool:
+    """Never run, or ended with no result because a service was away and the code is still the same."""
+    runs = _runs(name)
+    if not runs:
+        return True
+    last = runs[-1]
+    return last["event"] == "end" and last["may_be_repeated"] and _same_code(last["commit"])
+
+
+def _same_code(before: str) -> bool:
+    return _git("diff", "--quiet", before, "HEAD", "--", *CODE) is not None
+
+
 def refuse_a_second_run(name: str) -> None:
-    if once_file(name).exists():
-        raise SystemExit(f"this list has been run already: {once_file(name).read_text('utf-8').strip()}")
+    if not may_run(name):
+        raise SystemExit(f"this list has been run already, and may not run again: {_runs(name)[-1]}")
 
 
-def mark_the_run(name: str, sha256: str) -> Callable[[], None]:
-    """Called just before the first call to a model: from then on the list is spent."""
-    def mark() -> None:
-        refuse_a_second_run(name)
-        when = datetime.now(UTC).isoformat(timespec="seconds")
-        once_file(name).write_text(f"{when} {sha256} {commit()['commit']}\n", "utf-8", newline="\n")
-    return mark
+def _note(name: str, event: dict[str, Any]) -> None:
+    when = datetime.now(UTC).isoformat(timespec="seconds")
+    with once_file(name).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(json.dumps({"at": when, **event, "commit": commit()["commit"]}) + "\n")
+        file.flush()
+        os.fsync(file.fileno())
+
+
+def note_start(name: str, sha256: str) -> None:
+    """From here on the list counts as used, unless the run ends with a service that was away."""
+    _note(name, {"event": "start", "sha256": sha256})
+
+
+def note_end(name: str, outcome: str, may_be_repeated: bool) -> None:
+    _note(name, {"event": "end", "outcome": outcome, "may_be_repeated": may_be_repeated})
+
+
+@contextmanager
+def only_one_run(name: str) -> Iterator[None]:
+    """A lock of the operating system: it ends with the process, however that ends."""
+    with (RESULTS / f"learning_{name}.lock").open("a+b") as file:
+        try:
+            _lock(file)
+        except OSError as error:
+            raise SystemExit(f"another run of '{name}' is going on: nothing was started") from error
+        yield
+
+
+def _lock(file: Any) -> None:
+    file.seek(0)
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _git(*args: str) -> str | None:
+    """What git says; None when it says no."""
+    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def refuse_changed_code() -> None:
+    """The result names a commit, so the code that runs must be that commit."""
+    changed = _git("status", "--porcelain", "--", *CODE)
+    if changed is None or changed:
+        raise SystemExit("commit the code first: a sealed list runs on a clean commit, and files differ")
 
 
 def commit() -> dict[str, Any]:
     """The code that ran: its commit, and whether files were changed since."""
-    def git(*args: str) -> str:
-        done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-        return done.stdout.strip() if done.returncode == 0 else ""
-    return {"commit": git("rev-parse", "HEAD") or "unknown",
-            "changed_since": bool(git("status", "--porcelain", "--untracked-files=no"))}
+    return {"commit": _git("rev-parse", "HEAD") or "unknown",
+            "changed_since": bool(_git("status", "--porcelain", "--untracked-files=no"))}
 
 
 def check_sign_in() -> None:
