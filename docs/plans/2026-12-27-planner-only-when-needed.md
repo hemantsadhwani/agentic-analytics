@@ -2,7 +2,7 @@
 
 **Size:** risky (it changes a live, public behaviour: how an investigation is planned)
 **Date:** 2026-12-27
-**Status:** steps 1 and 2 done. Steps 3 to 7 not built: step 2 showed the planned rule cannot work (see the record). Waiting for the owner's decision.
+**Status:** built with a changed rule, approved by the owner on 27 Dec 2026, after step 2 showed the planned one cannot work (see the record). Not deployed: step 7 is open.
 
 ## Goal
 A standard "why did it change?" question is answered by the fixed plan, with no planning call to a model. The planner runs only when the fixed plan's own result does not locate the change. A new set of harder questions proves both halves.
@@ -68,8 +68,9 @@ Set the Terraform variable `planner_mode = "always"` and apply through the pipel
 ---
 
 ## Record (filled in at the end)
-- **What changed:** 14 harder questions (7 development, 7 held out; the search found 14, not 16), and the eval reads them. The product itself is unchanged.
-- **Result:** on the 7 development questions, three times each: the product 13 of 21, the fixed plan 1 of 21. Cost $0.18. The held-out 7 have not been run.
-- **Why the build stopped:** the plan's rule reads the standard splits to decide "located". In all 7 harder questions one part of a standard split holds the whole change or more, so the rule would skip the planner exactly where it helps. And code that measures every split holds the driver in all 7, in 0.1 to 0.5 s, with no model call. With that, the planner is again unproven on every question we can write, which is this plan's own reason to stop and ask.
-- **Recommended next:** code measures every split the question allows and shows only those where one part stands out. Then the planner runs only when no split does. On the questions we have, that is rare.
+- **What changed:** 14 harder questions (7 development, 7 held out; the search found 14, not 16), and the eval reads them. Then code first: `code_first.py`, three modes, the line on the run board, the Terraform variable, eval arm E.
+- **Result of step 2:** on the 7 development questions, three times each: the product 13 of 21, the fixed plan 1 of 21. Cost $0.18.
+- **Why the rule changed:** the plan's rule reads the standard splits to decide "located". In all 7 harder questions one part of a standard split holds the whole change or more, so the rule would skip the planner exactly where it helps. And code that measures every split holds the driver in all 7, in 0.1 to 0.5 s, with no model call. The owner approved that: code measures every split and shows those where one part stands out; the planner runs only when none does.
+- **Result of step 6:** the pass rule held. Standard development 48 of 48 (fixed plan 48) at 1.28 times its cost; harder development 21 of 21 (planner always 13); harder held out, once, 21 of 21 (planner always 15); nothing answered that should be refused. Cost $0.44.
+- **Left open:** the planner's own round has almost no test questions; the answer's words name the driver in 10 of 21 held-out answers (the tables always show it).
 - **Proof:** `python -m eval.investigate_eval --split dev_hard --arms CD --repeats 3`, result in `eval/results/investigate_eval_2026-12-27_hard_dev_cd_e4a265a.json`; `tests/test_investigate_eval.py`.

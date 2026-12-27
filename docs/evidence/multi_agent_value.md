@@ -27,7 +27,7 @@ the development questions. A third part (27 Dec) measures the product on harder 
 
 - **A, off.** The product with investigations switched off: what a visitor got before.
 - **B, one agent.** One model loop with all four tools, the same playbook text and the same caps.
-- **C, the product.** Planner, four specialists in parallel, code checker, checked writer.
+- **C, the product until 27 Dec 2026.** Planner, four specialists in parallel, code checker, checked writer.
 - **D, fixed plan.** The product with the standard plan only: no planner, no model picks, no model follow-up. The same writer.
 
 From commit `3ed2117` both C and D also hold the code minimum: one sales task, added by code to every plan, that runs the standard splits with no model call.
@@ -134,11 +134,11 @@ The runs at `805d2df` and `0377bfa` also carry three wording fixes that change n
 
 In these questions the part that holds most of the change sits in a split the fixed plan never runs: country, region,
 product model or colour. A search with rules fixed before any model run picked 14 of them
-(`eval/datasets/golden/make_investigate_hard.py`): 7 for development and 7 held out. **The held-out 7 have not been run.**
+(`eval/datasets/golden/make_investigate_hard.py`): 7 for development and 7 held out. The held-out 7 ran once, after the change below.
 
-7 development questions, three times each, on Bedrock from a laptop, code at commit `e4a265a`:
+First, the product as it was. 7 development questions, three times each, on Bedrock from a laptop, code at commit `e4a265a`:
 
-| | C, the product | D, the fixed plan |
+| | C, the planner on every question | D, the fixed plan |
 |---|---|---|
 | Right | **13 of 21** | **1 of 21** |
 | Missed the driver | 8 | 20 |
@@ -160,6 +160,40 @@ What it says:
 
 The product was slow in this run: 32.2 s against 7.7 s on 16 Dec. No call was throttled, and the cause was not looked into.
 Results: `eval/results/investigate_eval_2026-12-27_hard_dev_cd_e4a265a.json`.
+
+### After the change: code first (arm E)
+
+Code now measures every split, and the planner plans round 2 only when no part stands out (ADR-0035). Product code at commit
+`6807697`, three repeats, same models. The pass rule was written before the build:
+[the plan](../plans/2026-12-27-planner-only-when-needed.md), step 6. The held-out questions ran once, with the code frozen.
+
+| Questions | | C, planner on every question | D, fixed plan | **E, code first** |
+|---|---|---|---|---|
+| Harder, development | Right | 13 of 21 | 1 of 21 | **21 of 21** |
+| | Cost, p50 | $0.0071, 32.2 s | $0.0015, 3.8 s | $0.0016, 2.9 s |
+| **Harder, held out** | Right | 15 of 21 | not run | **21 of 21** |
+| | Cost, p50 | $0.0076, 19.3 s | | $0.0016, 4.7 s |
+| Standard, development | Right | not run again | 48 of 48 | **48 of 48** |
+| | Cost, p50 | | $0.0018, 5.7 s | $0.0024, 7.2 s |
+| Standard, held out | Right | not run again | 21 of 24 | **21 of 24** |
+| | Cost, p50 | | $0.0014, 2.8 s | $0.0016, 5.4 s |
+
+The rule passed: as often right as D on standard questions at 1.28 times its cost (limit 1.5), at least as often right as C
+on harder ones, and nothing answered that should be refused. The three standard held-out misses are one question the gate
+declines in both arms (h05).
+
+**How to read it.**
+- **21 of 21 on harder questions is close to true by design.** The questions were chosen by the same rule code now uses to
+  pick the splits it shows. It proves the build does what it says. It does not prove skill on another kind of question.
+- **The planner's own round is hardly tested.** It ran in 3 of these answers, all on one percent question. Over 1,209 changes
+  in the sample data, no part stands out in 44 (4%). No question set covers those yet.
+- **The answer's words often name another part.** "Right" means the driver is in the text or in a table on the page. On the
+  harder questions the text itself named it in 6 of 21 (development) and 10 of 21 (held out). Several parts can each hold
+  about the whole change (Road Bikes, France), and the summary picks one.
+- **The standard held-out questions had been run before** (15 Dec), so that row is a second look, not a fresh test.
+- **Times are from a laptop, with runs side by side,** so compare within a row only.
+
+Results: `eval/results/investigate_eval_2026-12-27_*_6807697.json`. Cost of these runs: $0.44.
 
 ## What arm B was given
 
@@ -198,9 +232,9 @@ for one case are stored in the results file.
 ## Run it again
 
 ```bash
-export AWS_PROFILE=agentic AWS_REGION=ap-south-1 NEPTUNE_GRAPH_ID=<graph id>
+export AWS_PROFILE=agentic AWS_REGION=ap-south-1 NEPTUNE_GRAPH_ID=<graph id> DOC_INDEX_BUCKET=<vectors bucket>
 python -m eval.investigate_eval --split dev --arms A --repeats 1 --forecast-store <store> --out out.json --append
-python -m eval.investigate_eval --split dev --arms BCD --repeats 3 --forecast-store <store> --out out.json --append
+python -m eval.investigate_eval --split dev --arms BCDE --repeats 3 --forecast-store <store> --out out.json --append
 python -m eval.investigate_eval --fake      # offline, the CI gate
 ```
 

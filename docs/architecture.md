@@ -29,7 +29,7 @@ flowchart LR
 - `check.py` checks every number, with no model.
 - `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
 - `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
-- `investigate/` answers "why did it change?" with a planner and four agents at the same time (see "More detail").
+- `investigate/` answers "why did it change?" with code first, four agents, and a planner when no part stands out (see "More detail").
 - `demand_agent/` is a second agent, deployed on its own. The sales assistant asks it for a forecast review over A2A (see "More detail").
 
 ## Try it
@@ -130,17 +130,17 @@ buffered routes drop it. Without both, a "why" question gets the answer it got b
 flowchart LR
     Q[Question] --> G[Gate: code]
     G --> M[Measure: code]
-    M --> P[Planner: model, typed plan]
-    P --> S[Sales analyst]
-    P --> F[Forecast check]
-    P --> D[Documents]
-    P --> R[Relationships]
+    M --> S[Sales analyst: every split, by code]
+    M --> F[Forecast check]
+    M --> D[Documents]
     S --> C[Checker: code]
     F --> C
     D --> C
-    R --> C
-    C -->|one more round, at most| P
-    C --> W[Writer: code lines + checked summary]
+    C --> O{A part stands out?}
+    O -->|yes: code picks| R2[One more round: drill, documents, relationships]
+    O -->|no| P[Planner: model] --> R2
+    R2 --> C2[Checker: code]
+    C2 --> W[Writer: code lines + checked summary]
     W --> A[Answer + run record]
 ```
 
@@ -154,13 +154,14 @@ straight on. The tasks of one round run in parallel, up to 6 at once.
 |---|---|---|
 | Gate (`gate.py`) | all of it: why-word, one governed metric, two periods; refuse a target question; ask about a tie | none |
 | Measure (`investigator.prepare`, `completeness.py`, `cuts.py`) | both totals, the change, each period's completeness, a like-for-like figure when a source is missing | none |
-| Plan (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
+| Code first (`code_first.py`) | measures every split; keeps the standard ones and those where a part stands out; plans round 2 itself when one does | none |
+| Plan, in mode `always` only (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
 | Sales analyst (`agents.py`, `cuts.py`) | runs the standard splits; checks the picks; skips a repeat; compiles and runs the SQL for each period; every share | which further cuts and drill-downs, from a typed list |
 | Forecast check | an MCP tool call; inside or outside the band | none |
 | Documents | finds the promotions and data notes that match the dates and channel | which passages to cite (the documents route, on the chat model) |
 | Relationships | the graph route's guard; a template answer | the Cypher query (the graph route) |
 | Checker (`checker.py`) | every finding against its own rows; one retry for a failed pick | none |
-| Second round (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
+| Second round, when no part stands out (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
 | Writer (`writer.py`) | the lines, the headline, the data-gap lines, the forecast verdict when it can be compared; checks the summary's numbers, cause words and names | a summary of at most 3 sentences, from the lines only |
 
 The planner, the cut picks, the second round and the summary use `PLANNER_MODEL`

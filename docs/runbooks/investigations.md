@@ -58,6 +58,22 @@ The deploy and promote workflows do not pass this variable, so each run applies 
 `api_enabled=false` (the product's own kill switch) stops investigations too: the chat core then
 refuses every question with no model call.
 
+## 2a. Put the planner back on every question
+
+The Terraform variable `planner_mode` in `infra/envs/<env>/variables.tf` says when an
+investigation asks the planner model. It becomes `INVESTIGATE_PLANNER` on the functions.
+
+| Value | What happens |
+|---|---|
+| `when_needed` (default) | Code measures every split first. The planner plans round 2 only when no part stands out |
+| `always` | The planner plans both rounds, as before 27 Dec 2026. **This is the rollback** |
+| `never` | Code only |
+
+Set the default, commit and deploy as usual. Only a function setting changes. To see what a run
+did, read the line on the run board ("Planner not needed: ...", "Planner called: ...") or
+`plan_note` in the answer. An unknown value stops every investigation with an error, so the
+Terraform variable refuses it.
+
 ## 3. Change the planner model
 
 `PLANNER_MODEL` (default `deepseek.v3.2`) is used for the planner, the analyst's cut and drill

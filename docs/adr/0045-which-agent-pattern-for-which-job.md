@@ -24,8 +24,8 @@ flowchart TD
 
 - **Start at the simplest pattern.** Climb only when a measurement pays for the step.
 - **Chat and reports are workflows.** Code fixes their path; a model works inside some steps.
-- **"Why did it change?" is plan-and-execute.** A planner, four specialists at the same time, one more round at most.
-- **ReAct runs only inside the sales specialist**, capped at two turns: pick the splits, read the results, pick the drill-downs.
+- **"Why did it change?" is a parallel workflow that climbs to plan-and-execute when it must.** Code measures every split. A planner plans the second round only when no part stands out.
+- **ReAct runs only inside the sales specialist**, in the planner's round, capped at two turns: pick the splits, read the results, pick the drill-downs.
 - **Every pattern ends in a code check with one repair.** The checker is code, because a number has one right answer.
 
 ## Why not another way
@@ -38,18 +38,18 @@ flowchart TD
 | A2A between the four specialists | One owner, one deployment, one trust boundary. A protocol there adds cost and no value (ADR-0036). |
 
 ## What it cannot do yet
-- **The planner helps on harder questions, but it is not reliable.** It found the driver in 13 of 21 answers; the fixed plan in 1 of 21 (27 Dec 2026, development questions). Code that measures every split would find all of them, so what a planner adds beyond that is not shown. [The numbers](../evidence/multi_agent_value.md).
+- **The planner's own round is hardly tested.** It runs when no part stands out, about 4% of the changes in the sample data, and no question set covers those yet. On held-out harder questions code first got 21 of 21 and a planner on every question 15 of 21. [The numbers and their limits](../evidence/multi_agent_value.md).
 - **The long investigation is designed, not built.** It is the one job that needs a loop with its own stop rules.
 - **The demand agent runs on Lambda.** Hosting it on AgentCore Runtime is a planned trial: not run yet.
 
 ## Try it
 ```
-python -m eval.investigate_eval --split dev --arms BCD --repeats 3
+python -m eval.investigate_eval --split dev --arms BCDE --repeats 3
 ```
-Arm B is the ReAct agent, C is the product, D is the fixed plan.
+Arm B is the ReAct agent, C the planner on every question, D the fixed plan, E the product.
 
 ## In short
-> I do not start with an agent. I start with the simplest pattern and climb only when a test pays for it. I measured three patterns on the same questions: one ReAct agent got 35 of 48 right, specialists under a planner got 48 at under half the cost, and a fixed plan also got 48 at a tenth of the cost. So code runs the standard work, the model adds where it helps, and a job another team owns is a separate agent over A2A.
+> I do not start with an agent. I start with the simplest pattern and climb only when a test pays for it. I measured three patterns on the same questions: one ReAct agent got 35 of 48 right, specialists under a planner got 48 at under half the cost, and a fixed plan also got 48 at a tenth of the cost. Then I found questions the fixed plan could not answer. The planner got 15 of 21, and code that measures every split got all 21. So code goes first, the planner steps in when no part stands out, and a job another team owns is a separate agent over A2A.
 
 ## New words
 | Word | Meaning |
@@ -71,9 +71,9 @@ Arm B is the ReAct agent, C is the product, D is the fixed plan.
 |---|---|---|---|
 | 1 | Code or a template | No model call | Routing; an answer that is one number (`chat.py`) |
 | 2 | Routing and a prompt chain | Fixed steps, a model inside some | Chat (`chat.py`); reports, one section per step (`graph.py`) |
-| 3 | Parallel workflow | A fixed plan; independent steps at the same time | The standard splits of an investigation (`investigate/planner.py`, `round1_minimum`) |
+| 3 | Parallel workflow | A fixed plan; independent steps at the same time | Every investigation starts here: all splits, the forecast check, the documents (`investigate/code_first.py`) |
 | 4 | Evaluator and repair | A checker sends bad work back, once | Every flow (`check.py`, `investigate/checker.py`, `demand_agent/note.py`) |
-| 5 | Plan-and-execute | A model writes the plan; workers run it; one more round | The investigation team (`investigate/graph.py`) |
+| 5 | Plan-and-execute | A model writes the plan; workers run it; one more round | The investigation team, when no part stands out (`investigate/planner.py`) |
 | 6 | ReAct | One model loops: think, act, read the result | Capped at two turns in the sales specialist (`investigate/agents.py`); uncapped only as the eval's control (`eval/investigate_single_agent.py`) |
 | 7 | Autonomous agent | It loops until its own stop rule | Not built |
 
@@ -82,7 +82,7 @@ Arm B is the ReAct agent, C is the product, D is the fixed plan.
 | Part | Pattern | Why this one |
 |---|---|---|
 | Chat ("sales agent") | Workflow: routing, then a prompt chain; code checker, one repair | The path is known. Code routes it and tests can cover it. |
-| Investigation team | Plan-and-execute with parallel specialists; at most 2 rounds, 6 tasks a round, 16 model calls, $0.02, 75 seconds | The sub-questions are independent, and each specialist sees only its own tools. |
+| Investigation team | A parallel workflow first, plan-and-execute when no part stands out; at most 2 rounds, 6 tasks a round, 16 model calls, $0.02, 75 seconds | The sub-questions are independent, and each specialist sees only its own tools. |
 | Report ("report agent") | Workflow: a prompt chain, one section per step; code checker, one repair; a person approves | The sections are known before the run starts. |
 | Demand agent | A separate agent over A2A; inside it, a fixed pipeline where code gives the verdict and a model writes only the note | Another team owns forecasts. It has its own data and sign-in, and any agent that reads its card can call it (ADR-0036). |
 
@@ -93,7 +93,7 @@ The product's names stay "sales agent" and "report agent". In strict terms both 
 | Pattern | Right, of 48 | Cost per answer | Input tokens | Model calls | Time, p50 |
 |---|---|---|---|---|---|
 | ReAct: one agent with all four tools | 35 | $0.0204 | 27,464 | 8.0 | 7.5 s |
-| Plan-and-execute with four specialists (the product) | 48 | $0.0084 | 11,901 | 9.8 | 7.7 s |
+| Plan-and-execute with four specialists (the product until 27 Dec) | 48 | $0.0084 | 11,901 | 9.8 | 7.7 s |
 | Parallel workflow: the fixed plan, no planner | 48 | $0.0019 | 4,285 | 4.0 | 3.4 s |
 
 This is the development set, not a sealed test. On the 8 held-out questions, run once before the last change, the three were right in 14, 18 and 18 of 24 answers.

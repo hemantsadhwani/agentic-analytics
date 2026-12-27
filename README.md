@@ -36,7 +36,7 @@ company data is used.
 | Sign-in and approval | Each person signs in with Google (a test account remains, reached at `?test-account`, for the four-eyes demo) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
-| Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
+| Investigations | "Why did it change?" between two periods: code measures every split, four specialist agents gather the evidence, and a planner steps in when no part stands out; then a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
@@ -50,12 +50,12 @@ at once. Code in `agentic_reporting/investigate/` runs it in six parts:
 1. **Gate (code, no model).** A why-word, one governed metric and two periods start an
    investigation. A target question is refused; a word with two meanings is asked about.
 2. **Measure (code).** Both period totals, the change, and how complete each period's data is.
-3. **Standard splits (code) and a planner (a model).** Code always adds one task that splits the
-   change the standard ways (channel, product category, sales territory), with no model call. The
-   planner writes a typed plan on top: tasks, each naming one agent and one ask. Code validates it,
-   repairs it once, and falls back to a standard plan.
+3. **Every split (code), and a planner (a model) when needed.** Code splits the change every way
+   the question allows, one SQL query each. The page keeps the standard splits and those where one
+   part stands out: at least half of the change, and well ahead of the next part. If a part stands
+   out, code picks the next steps. If none does, the planner does. The run board says which.
 4. **Four specialist agents, at the same time** (a LangGraph `StateGraph` with `Send`): a sales
-   analyst (the model picks further cuts from a typed list; code writes the SQL), a forecast check (an MCP
+   analyst (code writes the SQL; in the planner's round a model picks cuts from a typed list), a forecast check (an MCP
    tool call, no model), documents (promotions and data notes, cited), and relationships (the
    knowledge graph, when one is set up).
 5. **Checker (code).** Every finding is read against its rows. One more round, at most, may
@@ -82,8 +82,9 @@ Measured on 16 development questions, three repeats, real models
 ([evidence](docs/evidence/multi_agent_value.md)): one agent holding every tool was right in 35 of
 48 answers at $0.0204 each; the product was right in 47 of 48 at $0.0073. The same run showed no
 gain from the model planner over a fixed plan (48 of 48 at $0.0019), which the ADR says plainly.
-So code now runs the standard splits itself and the planner only adds to them: 48 of 48 at $0.0084
-on the same development questions (not a fresh test; the held-out questions were not run again).
+On 7 held-out harder questions, three repeats, a planner on every question was right in 15 of 21 at
+$0.0076. Code that measures every split was right in 21 of 21 at $0.0016, so code now goes first.
+Those questions were chosen by the rule code uses, so that score is close to true by design.
 
 ### A second agent, reached over A2A
 

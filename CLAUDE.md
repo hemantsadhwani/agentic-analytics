@@ -75,8 +75,8 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        chat_eval --provider bedrock-converse --model M = real chatbot benchmark;
                        model_bench.py = real Bedrock calls, picks the model by cost per passing report
                        (NOT a CI gate; results committed in eval/results/);
-                       investigate_eval.py = investigations in four arms (A today's chat, B one agent with all tools,
-                       C the product, D standard plan only); --fake runs in CI, real runs write eval/results/
+                       investigate_eval.py = investigations in five arms (A today's chat, B one agent with all tools,
+                       C the planner on every question, D standard plan only, E the product: code first); --fake runs in CI, real runs write eval/results/
                        redteam_eval.py = the red-team gate (ADR-0034): datasets/redteam/ dev set (tune) and
                        sealed set (hashed, ran once per arm 17 Dec 2026); --fake (models assumed tricked) runs
                        in CI job `redteam`; runbook docs/runbooks/redteam.md, evidence docs/evidence/redteam.md
@@ -140,7 +140,10 @@ agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/
                        types, typed hops, bounded paths, only resolved names) + namespace scoping + read transaction,
                        timeout, row cap; eval/cypher_eval.py = 24 golden graph questions, answers from SQL
 agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
-                       metric + two periods) → measure (investigator.prepare, completeness, cuts) → planner.py (typed
+                       metric + two periods) → measure (investigator.prepare, completeness, cuts) → code_first.py (code
+                       measures EVERY split, shows the standard ones + those where a part stands out; the planner plans
+                       round 2 only when none does; mode in rules.yaml `planner`, INVESTIGATE_PLANNER, Terraform
+                       planner_mode; `always` = the planner on every question: planner.py, typed
                        plan, validated, one repair, else the standard plan) → four agents at once (agents.py: sales
                        analyst = code runs the standard splits in its own task (round 1's minimum), the model picks further cuts, code compiles SQL; forecast = MCP tool, no model; documents = the
                        governed documents route over promotion + data_note sources; relationships = graph route) on a
