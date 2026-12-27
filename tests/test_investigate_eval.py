@@ -67,6 +67,32 @@ def test_hard_cases_name_a_split_the_fixed_plan_never_runs(golden: dict) -> None
             assert m["rank"] == 1 and 50 <= m["share_pct"] <= 120
 
 
+@needs_aw
+def test_hard_drivers_hide_from_the_standard_splits_but_not_from_their_own(golden: dict) -> None:
+    """Why no rule on the standard splits can say "not located": one of their parts already
+    holds the whole change. The driver's own split, run by the product's code, puts it first."""
+    from agentic_reporting.investigate.cuts import run_cut
+    from agentic_reporting.investigate.dims import allowed, catalogue, filters_in, scope
+    from agentic_reporting.investigate.plan import Period, Periods
+    from agentic_reporting.investigate.playbook import load
+    names = {d.label: d.name for d in catalogue()}
+
+    def top(case: dict, cut: str) -> tuple[str, float]:
+        ref = case["reference"]
+        s = scope(AW, case["metric"], filters_in(case["question"], AW))
+        pair = Periods(a=Period(**ref["period_a"], grain="month"), b=Period(**ref["period_b"], grain="month"))
+        members = run_cut(s, cut, pair, AW).members
+        best = max(members, key=lambda m: (m.change or 0) / ref["change"])
+        return best.label, (best.change or 0) / ref["change"]
+
+    for c in (c for c in golden.values() if c["split"] == "dev_hard"):
+        options = allowed(scope(AW, c["metric"], filters_in(c["question"], AW)), AW)
+        standard = [x for x in load().agents.standard_cuts if x in options][:3]
+        assert max(top(c, x)[1] for x in standard) > 0.99
+        want = c["label_rules"]["must_name"][0]
+        assert top(c, names[want["dimension"]])[0] == want["member"]
+
+
 def test_golden_shape(golden: dict) -> None:
     assert len(golden) == 38
     assert sum(c["split"] == "heldout" for c in golden.values()) == 8

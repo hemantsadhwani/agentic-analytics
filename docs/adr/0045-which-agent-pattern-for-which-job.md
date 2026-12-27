@@ -38,7 +38,7 @@ flowchart TD
 | A2A between the four specialists | One owner, one deployment, one trust boundary. A protocol there adds cost and no value (ADR-0036). |
 
 ## What it cannot do yet
-- **The planner is unproven on harder questions.** A fixed plan scores the same on standard ones. The harder set is not run yet.
+- **The planner helps on harder questions, but it is not reliable.** It found the driver in 13 of 21 answers; the fixed plan in 1 of 21 (27 Dec 2026, development questions). Code that measures every split would find all of them, so what a planner adds beyond that is not shown. [The numbers](../evidence/multi_agent_value.md).
 - **The long investigation is designed, not built.** It is the one job that needs a loop with its own stop rules.
 - **The demand agent runs on Lambda.** Hosting it on AgentCore Runtime is a planned trial: not run yet.
 

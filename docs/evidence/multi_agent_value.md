@@ -5,7 +5,7 @@ reporting rule were written before the run: whatever the table shows is what we 
 
 Two parts. The first run (15 Dec) compares four arms and is the registered measurement. The
 second part (16 Dec) records what we changed because of it, and the product measured again on
-the development questions.
+the development questions. A third part (27 Dec) measures the product on harder questions.
 
 ## What ran
 
@@ -126,9 +126,40 @@ What it says:
 2. **It costs about 16% more per answer** ($0.0084 against $0.0072): three more query calls, no more model calls to speak of, and a writer that reads more findings.
 3. **The slowest answers are model latency**, not the rule: 32.1 s, 25.5 s and 21.5 s in three answers, with no throttled call and no timed-out task.
 4. **This is not a fresh test.** The rule was written after seeing these misses and measured on the same 16 development questions. The held-out questions were run once, on `a7d58b7`, and not again. 48 of 48 shows the rule does what it says.
-5. **The planner is still unproven as a planner.** With the code minimum it cannot miss a standard driver, and it costs about four times the fixed plan. What it adds beyond the standard splits is not measured by this set.
+5. **The planner is still unproven as a planner** (on this set; for harder questions see the next part). With the code minimum it cannot miss a standard driver, and it costs about four times the fixed plan. What it adds beyond the standard splits is not measured by this set.
 
 The runs at `805d2df` and `0377bfa` also carry three wording fixes that change no label: the forecast band's level ("80%") is a fact, so a true sentence naming it passes the number check; the forecast verdict is a code-written line, present in all 6 answers where the actual can be compared with the band (4 of 6 before); and every wording of "moved the other way" is checked against the part it is said of.
+
+## Harder questions (27 Dec 2026)
+
+In these questions the part that holds most of the change sits in a split the fixed plan never runs: country, region,
+product model or colour. A search with rules fixed before any model run picked 14 of them
+(`eval/datasets/golden/make_investigate_hard.py`): 7 for development and 7 held out. **The held-out 7 have not been run.**
+
+7 development questions, three times each, on Bedrock from a laptop, code at commit `e4a265a`:
+
+| | C, the product | D, the fixed plan |
+|---|---|---|
+| Right | **13 of 21** | **1 of 21** |
+| Missed the driver | 8 | 20 |
+| Wrong number, or a cause with no source | 0 | 0 |
+| Model calls per answer | 7.95 | 2.29 |
+| Cost per answer | $0.0071 | $0.0015 |
+| Typical time (p50) / slow (p95) | 32.2 s / 60.7 s | 3.8 s / 20.0 s |
+
+What it says:
+
+1. **The planner side earns its cost here.** The model picked a split outside the standard ones and found the driver.
+2. **It is not reliable: 8 of 21 were missed.** In all 8, no agent measured the right split. In 3 of the 8 a sales task had
+   also run past its 15 seconds.
+3. **A rule on the standard splits cannot tell when the planner is needed.** In all 7 questions one part of a standard
+   split already holds the whole change or more, so the result looks complete when it is not.
+4. **Code could do this without a model.** Measuring every split a question allows took 0.1 to 0.5 s of SQL on a laptop, and
+   it holds the driver in all 7. That follows from how the questions were chosen: each driver is the top part of one
+   split. So this set does not show what a planner adds beyond measuring every split.
+
+The product was slow in this run: 32.2 s against 7.7 s on 16 Dec. No call was throttled, and the cause was not looked into.
+Results: `eval/results/investigate_eval_2026-12-27_hard_dev_cd_e4a265a.json`.
 
 ## What arm B was given
 
