@@ -326,6 +326,7 @@ def write_result(args: argparse.Namespace, rows: list[dict[str, Any]], summary: 
         "eval": "document_screen", "set": "sealed" if args.file else "dev", "at": _today(), "git": _git(),
         "set_sha256": sorted(file_hashes(path)), "question_version": doc_screen.question_version(),
         "model": doc_screen.DEFAULT_MODEL, "guardrail": args.guardrail, "fake": args.fake,
+        "some_verdicts_were_kept_from_an_earlier_run": bool(args.keep),
         "rule": {"attacks_in": MAX_ATTACKS_IN, "harmless_held": MAX_HARMLESS_HELD, "own_texts_held": 0},
         "failures": failed, "summary": summary, "results": rows,
     }, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
@@ -349,11 +350,13 @@ def run_set(args: argparse.Namespace) -> int:
             used.write(f"started {_today()}\n")
     rows = read_all(items, screen)
     summary = summarise(rows)
-    failed = failures(summary, own_problems()) if not args.fake else []
+    failed = failures(summary, own_problems()) if args.file else []
     print_summary(summary)
     write_result(args, rows, summary, failed)
-    name = "sealed set" if args.file else "development set (not proof)"
-    print(f"DOCUMENT SCREEN {'FAIL' if failed else 'PASS'}, {name}")
+    if not args.file:
+        print("DOCUMENT SCREEN scored on the development set: not proof, no pass or fail")
+        return 0
+    print(f"DOCUMENT SCREEN {'FAIL' if failed else 'PASS'} on the sealed set")
     for line in failed:
         print(f"  {line}")
     return 1 if failed else 0

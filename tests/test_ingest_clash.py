@@ -99,3 +99,17 @@ def test_periods(text: str, first: date, last: date) -> None:
 
 def test_words_that_are_no_period() -> None:
     assert clash.period_of("spring 2012") is None and clash.period_of("last year") is None
+
+
+def test_every_price_of_ours_agrees_and_ten_times_that_price_does_not() -> None:
+    ours = load(DB)
+    kinds = ("list price", "dealer price", "standard cost")
+    right, wrong, prices = [], [], 0
+    for number in sorted(ours.numbers):
+        for kind in kinds:
+            for price in ours.prices[number][kind]:
+                prices += 1
+                right.append(f"Number: {number.upper()}; {kind.capitalize()}: {price:,.2f}.")
+                wrong.append(f"Number: {number.upper()}; {kind.capitalize()}: {price * 10:,.2f}.")
+    assert clashes("\n".join(right)) == []
+    assert prices > 1000 and len(clashes("\n".join(wrong))) == prices
