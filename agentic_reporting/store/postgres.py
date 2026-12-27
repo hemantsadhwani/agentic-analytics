@@ -103,15 +103,16 @@ class PostgresStore:
         return None if row is None else json.loads(row[0])
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]:
+              limit: int = 50, after: str | None = None) -> list[Item]:
         check_names(owner, kind)
         limit = check_limit(limit)
-        order = "DESC" if newest_first else "ASC"     # one of two literals, never user text
+        order, behind = ("DESC", "<") if newest_first else ("ASC", ">")   # literals, never user text
         # COLLATE "C": byte order, the same order SQLite, DynamoDB and Python use.
         with self._connect() as conn:
             rows = conn.execute(f"SELECT key, body FROM state WHERE owner = %s AND kind = %s AND {_LIVE} "
+                                f'AND (%s::text IS NULL OR key COLLATE "C" {behind} %s) '
                                 f'ORDER BY key COLLATE "C" {order} LIMIT %s',
-                                (owner, kind, self.clock(), limit)).fetchall()
+                                (owner, kind, self.clock(), after, after, limit)).fetchall()
         return [(k, json.loads(b)) for k, b in rows]
 
     def delete(self, owner: str, kind: str, key: str) -> bool:

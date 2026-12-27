@@ -68,6 +68,9 @@ NO_THREAD = ("There is no thread with that id among your threads. Leave out --th
              "use --new-thread) to start a new one.")
 FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
                   "all your other threads. Reply 'yes' to confirm.")
+NOT_REACHED = ("One part is not finished: I could not reach the words you explained to me, if there are any. "
+               "They are kept with a scrambled code, not your name, and end by themselves after 90 days. "
+               "To delete them sooner, say 'forget everything' again later.")
 
 
 @dataclass
@@ -83,6 +86,7 @@ class Deps:
     graph: Any = None             # graph_chat.Graph: the knowledge graph route (ADR-0030)
     reader: Any = None            # reader.Reader: the tuned question reader (ADR-0032), or off
     investigator: Any = None      # investigate.Investigator (ADR-0035): set per turn, or off
+    learner: Any = None           # learning.learner.Learner (ADR-0046), or off
     embedder: Any = None          # for "you asked before"; None switches it off
     cases: Any = None             # long_investigation.cases.Cases (ADR-0049), or off
     audit: Path | None = None
@@ -218,6 +222,8 @@ def command(user: User, message: str, deps: Deps,
     last, at = context.last, context.at
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
         text = forget_everything(deps.store, owner, context.thread, deps.cases)
+        if deps.learner is not None and not deps.learner.forget(user.user_id):
+            text = f"{text.removeprefix('Done. ')} {NOT_REACHED}"
         return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
         kind, what, value = pc
@@ -298,6 +304,43 @@ def _turn_body(t: Turn, message: str, at: str, extra: dict[str, Any]) -> dict[st
             **extra}
 
 
+def _ask_turn(user: User, message: str, deps: Deps, context: TurnContext, n: int) -> Turn:
+    """Steps 4 and 5: the message as one standalone question, asked like anybody's."""
+    owner, extra = owner_of(user), _audit_extra(user, context.thread, n, message)
+    with progress.stage("rewrite"):
+        fu, notes, used = rewrite(user, message, deps, context.last)
+    standalone = message
+    if fu.clarify is not None:
+        ans = fu.clarify
+        chat._Audit(deps.audit).write(ans, extra)
+    else:
+        learned = deps.learner.names_for(user.user_id) if deps.learner is not None else None
+        options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
+                                  forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
+                                  investigator=deps.investigator, readers=user.groups,
+                                  audit_extra=extra, learned=learned)
+        ans = (answer_cache if fu.standalone == message else chat).ask(
+            fu.standalone, deps.db, deps.sql_provider, deps.answer_provider, options=options)
+        # With a learned name the question that was really asked is the one with the name put in.
+        standalone = ans.question if ans.learned else fu.standalone
+    lead = [f'Read as: "{standalone}"'] if standalone != message else []
+    ans.assumptions = lead + notes + ans.assumptions
+    if deps.embedder is not None and ans.status == "not_understood":
+        ans.options += asked_before(deps, owner, message)
+    if deps.embedder is not None and ans.status == "answered":
+        remember_asked(deps, owner, standalone, context.at)
+    return Turn(ans, context.thread, n, standalone, notes, used, fu.metric)
+
+
+def _teach(user: User, message: str, deps: Deps, last: dict[str, Any] | None, t: Turn) -> dict[str, Any]:
+    """What this turn says about words goes to the learning loop (ADR-0046); off: nothing. Returns
+    what the next turn needs to know, kept in this person's own turn."""
+    if deps.learner is None:
+        return {}
+    from agentic_reporting.learning.learner import WatchedTurn
+    return deps.learner.watch_turn(user.user_id, WatchedTurn(message, t.standalone, t.answer, last))
+
+
 def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -> Turn:
     """One turn for ``user`` (steps in the module docstring)."""
     owner = owner_of(user)
@@ -334,27 +377,8 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         t = Turn(ans, thread, n, message)
         audit.write(ans, _audit_extra(user, thread, n, message))
     else:
-        # 4. rewrite, 5. ask
-        with progress.stage("rewrite"):
-            fu, notes, used = rewrite(user, message, deps, last)
-        if fu.clarify is not None:
-            ans = fu.clarify
-            audit.write(ans, _audit_extra(user, thread, n, message))
-        else:
-            options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
-                                      forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
-                                      investigator=deps.investigator, readers=user.groups,
-                                      audit_extra=_audit_extra(user, thread, n, message))
-            ans = (answer_cache if fu.standalone == message else chat).ask(
-                fu.standalone, deps.db, deps.sql_provider, deps.answer_provider, options=options)
-        standalone = fu.standalone if fu.clarify is None else message
-        lead = [f'Read as: "{standalone}"'] if standalone != message else []
-        ans.assumptions = lead + notes + ans.assumptions
-        if deps.embedder is not None and ans.status == "not_understood":
-            ans.options += asked_before(deps, owner, message)
-        t = Turn(ans, thread, n, standalone, notes, used, fu.metric)
-        if deps.embedder is not None and ans.status == "answered":
-            remember_asked(deps, owner, standalone, at)
+        t = _ask_turn(user, message, deps, TurnContext(thread, last, at), n)     # 4. rewrite, 5. ask
+    extra_body = {**extra_body, **_teach(user, message, deps, last, t)}
     charge(owner, deps, now, t.answer.cost_usd)
     # 6. save the turn and the thread
     deps.store.put(owner, "turn", turn_key(thread, n), _turn_body(t, message, at, extra_body), _keep(now))

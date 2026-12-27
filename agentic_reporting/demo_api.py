@@ -89,6 +89,9 @@ class Demo:
         # SQL, answers and forecast picks). Off unless READER_MODEL_ID is set.
         from agentic_reporting.reader import reader_from_env
         self.reader = reader_from_env()
+        # The learning loop (ADR-0046): None unless LEARNING_ENABLED is "1".
+        from agentic_reporting.learning.learner import learner_from_env
+        self.learner = learner_from_env(self.db, self.investigation_store)
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no
@@ -193,7 +196,8 @@ class Demo:
         with metrics.answering() as m:      # one metrics line per answer; a raise is an error
             options = AskOptions(metric=metric, documents=self.docs,
                                  forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
-                                 reader=self.reader, investigator=self.investigator(body))
+                                 reader=self.reader, investigator=self.investigator(body),
+                                 learned=self.learner.names_for(None) if self.learner else None)
             a = answer_cache.ask(q, self.db, self.sql_p, self.ans_p, options=options)
             m.update(route=a.route, status=a.status, cost_usd=a.cost_usd)
         try:
@@ -207,7 +211,7 @@ class Demo:
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,
-             **reader.audit_fields(a.reader)})
+             **reader.audit_fields(a.reader), **({"versions": a.versions} if a.versions else {})})
         return 200, out
 
 

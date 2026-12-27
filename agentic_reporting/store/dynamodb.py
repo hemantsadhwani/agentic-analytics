@@ -156,7 +156,7 @@ class DynamoStore(BruteForceNearest):
         return self._body(item)
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]:
+              limit: int = 50, after: str | None = None) -> list[Item]:
         check_names(owner, kind)
         limit = check_limit(limit)
         now = self.clock()
@@ -166,6 +166,8 @@ class DynamoStore(BruteForceNearest):
             "KeyConditionExpression": "pk = :o AND begins_with(sk, :p)",
             "ExpressionAttributeValues": {":o": {"S": owner}, ":p": {"S": f"{kind}#"}},
         }
+        if after is not None:
+            args["ExclusiveStartKey"] = self._key(owner, kind, after)
         # Expired items still in the table are skipped, so a page may come back short: keep
         # reading pages until we have ``limit`` live items or the partition ends.
         while len(out) < limit:
