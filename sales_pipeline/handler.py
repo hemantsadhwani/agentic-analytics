@@ -1,12 +1,12 @@
 """The pipeline's one Lambda function: one step per call. The state machine picks the step.
 
-    {"step": "land" | "plan" | "silver" | "gold" | "balance" | "publish" | "catalogue", "state": {...}}
+    {"step": "land" | "plan" | "silver" | "gold" | "balance" | "publish" | "refresh", "state": {...}}
     {"step": "fail", "state": {...}, "error": "...", "cause": "..."}
     {"step": "decide", "target": "<file id or version>", "decision": "withdrawn" | "accepted", "reason": ""}
     {"step": "roll_back", "version": "v0123..."}        a person puts an earlier version back
     {"check": "imports"}                                load everything, touch nothing
 
-Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET`` and ``SALES_ENVIRONMENT`` (aref-dev).
+Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET``.
 """
 
 from __future__ import annotations
@@ -17,20 +17,15 @@ from typing import Any
 
 from agentic_reporting import jsonlines
 from sales_pipeline import publish, raw
-from sales_pipeline.catalogue import Catalogue
 from sales_pipeline.contract import load_contract
 from sales_pipeline.run import new_run
-from sales_pipeline.steps import STEPS, Settings, State, fail
-from sales_pipeline.steps import catalogue as follow_live
+from sales_pipeline.steps import STEPS, Settings, State, fail, refresh
 from sales_pipeline.storage import open_store
 
 
 @lru_cache(maxsize=1)
 def _settings_from_env() -> Settings:
-    import boto3
-    url = f"s3://{os.environ['SALES_BUCKET']}"
-    catalogue = Catalogue(boto3.client("glue"), os.environ["SALES_ENVIRONMENT"], url)
-    return Settings(open_store(url), load_contract(), catalogue)
+    return Settings(open_store(f"s3://{os.environ['SALES_BUCKET']}"), load_contract())
 
 
 def _by_a_person(settings: Settings, event: dict[str, Any]) -> State:
@@ -39,7 +34,7 @@ def _by_a_person(settings: Settings, event: dict[str, Any]) -> State:
         return raw.decide(settings.store, event["target"], event["decision"], reason=event.get("reason", ""))
     state = new_run()
     live = publish.roll_back(settings.store, event["version"], state["started_at"], state["run_id"])
-    return follow_live(settings, {**state, "version": live.version})
+    return refresh(settings, {**state, "version": live.version})
 
 
 def _run_step(settings: Settings, event: dict[str, Any]) -> State:

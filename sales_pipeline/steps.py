@@ -15,9 +15,9 @@ from typing import Any
 from sales_pipeline import balance as balancing
 from sales_pipeline import publish as publishing
 from sales_pipeline import raw
-from sales_pipeline.catalogue import Catalogue
 from sales_pipeline.contract import CONTRACT_FILE, ROOT, Contract
 from sales_pipeline.gold import write_gold
+from sales_pipeline.live_copy import refresh as refresh_live_copy
 from sales_pipeline.silver import SilverBuilder, write_silver
 from sales_pipeline.storage import Store
 
@@ -26,15 +26,15 @@ MAX_ATTEMPTS = 5            # times one run may start again because another run 
 # step -> {status: next step}. Any other status ends the run; see ENDS.
 NEXT: dict[str, dict[str, str]] = {
     "land": {"landed": "plan"},
-    "plan": {"new_version": "silver", "unchanged": "catalogue"},
+    "plan": {"new_version": "silver", "unchanged": "refresh"},
     "silver": {"cleaned": "gold"},
     "gold": {"agreed": "balance"},
     "balance": {"balanced": "publish"},
-    "publish": {"published": "catalogue", "moved": "plan"},
-    "catalogue": {},
+    "publish": {"published": "refresh", "moved": "plan"},
+    "refresh": {},
 }
 # How a run can end. False: a person must look, so the state machine fails and the alarm rings.
-ENDS = {"catalogued": True, "waiting": True, "stopped": False, "unbalanced": False, "refused": False,
+ENDS = {"refreshed": True, "waiting": True, "stopped": False, "unbalanced": False, "refused": False,
         "superseded": False}
 
 
@@ -42,7 +42,6 @@ ENDS = {"catalogued": True, "waiting": True, "stopped": False, "unbalanced": Fal
 class Settings:
     store: Store
     contract: Contract
-    catalogue: Catalogue | None = None      # None on a folder: there is no Glue there
 
 
 def rules_hash() -> str:
@@ -145,10 +144,10 @@ def publish(settings: Settings, state: State) -> State:
     return {**state, "status": "published"}
 
 
-def catalogue(settings: Settings, state: State) -> State:
-    """Let the Glue tables follow the pointer. Also runs when nothing is new, to repair a dead run."""
-    moved = settings.catalogue.follow(settings.store, settings.contract) if settings.catalogue else 0
-    return {**state, "status": "catalogued", "tables_moved": moved}
+def refresh(settings: Settings, state: State) -> State:
+    """Copy the live version to the folder Athena reads. With nothing new it repairs a dead run."""
+    changed = refresh_live_copy(settings.store, settings.contract)
+    return {**state, "status": "refreshed", "tables_changed": changed}
 
 
 def fail(settings: Settings, state: State, error: str) -> State:
@@ -158,4 +157,4 @@ def fail(settings: Settings, state: State, error: str) -> State:
 
 
 STEPS = {"land": land, "plan": plan, "silver": silver, "gold": gold, "balance": balance,
-         "publish": publish, "catalogue": catalogue}
+         "publish": publish, "refresh": refresh}

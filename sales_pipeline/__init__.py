@@ -7,7 +7,7 @@
       gold       the agreed tables, month totals from the governed formulas -> gold/<version>/
       balance    count and add again from the stored files; not equal: stop
       publish    compare with the live version, then move one pointer       -> gold/live.json
-      catalogue  the Glue tables follow the pointer (Athena reads them)
+      refresh    copy the live version to the folder the Glue tables read    -> live/
 
     python -m sales_pipeline run --store .sales                 # on a folder, offline
     python -m sales_pipeline trace --store .sales --order SO43697 --line 1

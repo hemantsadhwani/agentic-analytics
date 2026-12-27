@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AppSalesCatalogue",
+      "Effect": "Allow",
+      "Action": [
+        "glue:CreateDatabase", "glue:GetDatabase", "glue:UpdateDatabase", "glue:DeleteDatabase",
+        "glue:CreateTable", "glue:GetTable", "glue:GetTables", "glue:UpdateTable", "glue:DeleteTable",
+        "glue:GetPartitionIndexes", "glue:GetTags", "glue:TagResource", "glue:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:glue:${region}:${account_id}:catalog",
+        "arn:aws:glue:${region}:${account_id}:database/aref_dev_sales_*",
+        "arn:aws:glue:${region}:${account_id}:database/aref_prod_sales_*",
+        "arn:aws:glue:${region}:${account_id}:table/aref_dev_sales_*/*",
+        "arn:aws:glue:${region}:${account_id}:table/aref_prod_sales_*/*"
+      ]
+    },
+    {
+      "Sid": "AppSalesWorkgroups",
+      "Effect": "Allow",
+      "Action": [
+        "athena:CreateWorkGroup", "athena:GetWorkGroup", "athena:UpdateWorkGroup", "athena:DeleteWorkGroup",
+        "athena:ListTagsForResource", "athena:TagResource", "athena:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:athena:${region}:${account_id}:workgroup/aref-dev-*",
+        "arn:aws:athena:${region}:${account_id}:workgroup/aref-prod-*"
+      ]
+    }
+  ]
+}

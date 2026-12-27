@@ -1,0 +1,163 @@
+"""The sales pipeline as it is deployed, offline: the Lambda handler on moto's S3, the image,
+the owner's bootstrap lines, and the state machine beside the code. No call leaves the computer."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+import sales_helpers as company
+
+from sales_pipeline import raw, steps
+from sales_pipeline.handler import handler
+from sales_pipeline.publish import read_pointer
+from sales_pipeline.storage import BucketStore
+
+ROOT = Path(__file__).resolve().parent.parent
+SALES_TF = (ROOT / "infra" / "modules" / "app" / "sales.tf").read_text(encoding="utf-8")
+sys.path.insert(0, str(ROOT / "infra"))
+
+import package_pipeline_source  # noqa: E402
+
+BUCKET = "aref-dev-sales-test"
+
+
+@pytest.fixture
+def aws(monkeypatch):
+    """The pipeline on moto's S3, with fake credentials."""
+    moto = pytest.importorskip("moto")
+    import boto3
+    for var in ("AWS_PROFILE", "AWS_SESSION_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    with moto.mock_aws():
+        s3 = boto3.client("s3")
+        s3.create_bucket(Bucket=BUCKET)
+        store = BucketStore(BUCKET, client=s3)
+        for table, lines in company.company().items():
+            company.send(store, table, lines)
+        yield steps.Settings(store, company.open_contract())
+
+
+def drive(settings: steps.Settings, number: int) -> dict:
+    """What the state machine does: one handler call for each step, the state passed as JSON."""
+    state = {"run_id": f"run-{number}", "started_at": f"2026-12-28T0{number}:00:00Z"}
+    step: str | None = "land"
+    while step:
+        event = json.loads(json.dumps({"step": step, "state": state}))
+        state = handler(event, settings=settings)
+        step = steps.NEXT[step].get(state["status"])
+    return state
+
+
+def live_equals(store, version: str) -> bool:
+    """``live/`` holds exactly the files of this version."""
+    copies = [key for key in store.keys("live/") if key]
+    return len(copies) == 29 and all(
+        store.get(key) == store.get(key.replace("live/gold/", f"gold/{version}/")
+                                       .replace("live/silver/", f"silver/{version}/")) for key in copies)
+
+
+def test_the_handler_publishes_and_the_folder_athena_reads_follows(aws):
+    end = drive(aws, 1)
+    assert end["status"] == "refreshed" and end["tables_changed"] == 29
+    assert live_equals(aws.store, end["version"])
+    assert drive(aws, 2)["tables_changed"] == 0          # nothing new, nothing written
+
+
+def test_a_run_that_died_before_the_refresh_is_repaired_by_the_next(aws):
+    version = drive(aws, 1)["version"]
+    aws.store.put("live/gold/dim_store/data.parquet", b"half a copy")
+    assert drive(aws, 2)["tables_changed"] == 1 and live_equals(aws.store, version)
+
+
+def test_a_person_can_withdraw_a_file_and_roll_back(aws):
+    first = drive(aws, 1)["version"]
+    company.send(aws.store, "FactInternetSales", [company.sale(9000, day=30)], folder="b")
+    second = drive(aws, 2)["version"]
+    back = handler({"step": "roll_back", "version": first}, settings=aws)
+    assert back["status"] == "refreshed" and first != second and live_equals(aws.store, first)
+    file_id = raw.raw_files(aws.store)[-1].id
+    handler({"step": "decide", "target": file_id, "decision": "withdrawn"}, settings=aws)
+    assert drive(aws, 3)["version"] == first == read_pointer(aws.store).live.version
+
+
+def test_a_broken_step_is_written_down(aws):
+    state = {"run_id": "run-9", "started_at": "2026-12-28T09:00:00Z"}
+    handler({"step": "fail", "state": state, "error": "MemoryError", "cause": "too big"}, settings=aws)
+    record = json.loads(aws.store.get("ops/run_balance/run-9.json"))
+    assert record["status"] == "failed" and "MemoryError" in record["message"]
+
+
+def test_s3_refuses_a_second_raw_copy_and_a_late_switch(aws):
+    store = aws.store
+    assert store.write_new("raw/x", b"1") and not store.write_new("raw/x", b"2")
+    assert store.get("raw/x") == b"1"
+    assert store.swap("gold/live.json", b"1", "") and not store.swap("gold/live.json", b"2", "")
+    _, tag = store.read_tagged("gold/live.json")
+    assert store.swap("gold/live.json", b"3", tag) and not store.swap("gold/live.json", b"4", tag)
+
+
+def test_an_unknown_step_is_an_error(aws):
+    with pytest.raises(ValueError, match="unknown step"):
+        handler({"step": "drop_everything"}, settings=aws)
+
+
+# --- Terraform and the code agree ----------------------------------------------------------------
+
+def _pairs(text: str) -> dict[str, str]:
+    return dict(re.findall(r'(\w+)\s*=\s*"(\w+)"', text))
+
+
+def test_the_state_machine_has_the_order_the_code_has():
+    after = _pairs(re.search(r"sales_steps\s+= \{(.*?)\}", SALES_TF).group(1))
+    block = re.search(r"sales_choices = \{\n(.*?)\n  \}", SALES_TF, re.S).group(1)
+    choices = {name: _pairs(body) for name, body in re.findall(r"^    (\w+)\s+= \{ (.*?) \}$", block, re.M)}
+    assert len(choices) == 4
+    assert {step.lower() for step in after} == set(steps.STEPS)
+    for step, ways in steps.NEXT.items():
+        following = after[step.capitalize()]
+        if following in choices:
+            on_aws = {status: next_.lower() for status, next_ in choices[following].items()
+                      if next_ != "Waiting"}
+            assert on_aws == ways, step
+        else:       # one way on: whatever the status, and the code knows only one
+            assert set(ways.values()) in ({following.lower()}, set()), step
+
+
+def test_the_image_holds_the_pipeline_and_the_source_columns_but_no_data(tmp_path):
+    package_pipeline_source.build(tmp_path / "s.zip", "abc1234")
+    names = zipfile.ZipFile(tmp_path / "s.zip").namelist()
+    assert {"sales_pipeline/handler.py", "specs/sales_tables.yaml", "samples/__init__.py",
+            "samples/load_adventureworks.py"} <= set(names)
+    assert [n for n in names if n.startswith("samples/")] == ["samples/__init__.py",
+                                                              "samples/load_adventureworks.py"]
+    docker = (ROOT / "forecasting" / "Dockerfile.lambda").read_text(encoding="utf-8")
+    assert "COPY sales_pipeline ${LAMBDA_TASK_ROOT}/sales_pipeline" in docker
+    assert re.search(r"^pyarrow==", (ROOT / "forecasting" / "requirements-lambda.txt").read_text(), re.M)
+
+
+def test_off_by_default_in_the_module_and_in_both_environments():
+    for path in ("modules/app/sales.tf", "envs/dev/variables.tf", "envs/prod/variables.tf"):
+        text = (ROOT / "infra" / path).read_text(encoding="utf-8")
+        block = re.search(r'variable "sales_pipeline_enabled" \{(.*?)\n\}', text, re.S).group(1)
+        assert re.search(r"default\s+= false", block), path
+
+
+def test_the_owners_bootstrap_lines_name_only_this_products_tables():
+    values = {"account_id": "111122223333", "region": "ap-south-1"}
+    text = (ROOT / "infra" / "bootstrap" / "sales_policy.json.tftpl").read_text(encoding="utf-8")
+    policy = json.loads(re.sub(r"\$\{(\w+)\}", lambda m: values[m.group(1)], text))
+    for statement in policy["Statement"]:
+        assert not [a for a in statement["Action"] if "*" in a or a.startswith("athena:StartQuery")]
+        for resource in statement["Resource"]:
+            assert resource.endswith(":catalog") or re.search(
+                r":(database|table)/aref_(dev|prod)_sales_\*|:workgroup/aref-(dev|prod)-\*$", resource)
+    oidc = (ROOT / "infra" / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
+    assert "policy_arn = aws_iam_policy.deploy_sales.arn" in oidc

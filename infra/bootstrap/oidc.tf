@@ -130,3 +130,19 @@ resource "aws_iam_role_policy_attachment" "deploy_secrets" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy_secrets.arn
 }
+
+# The sales tables (infra/modules/app/sales.tf): Glue databases aref_dev_sales_* and aref_prod_sales_*,
+# Athena workgroups aref-dev-* and aref-prod-*. Making the tables only: no right to run a query.
+resource "aws_iam_policy" "deploy_sales" {
+  name        = "aref-deploy-sales"
+  description = "aref-deploy: the sales databases and tables in Glue, and their Athena workgroups (ADR-0047)."
+  policy = templatefile("${path.module}/sales_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_sales" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_sales.arn
+}

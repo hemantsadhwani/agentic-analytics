@@ -26,6 +26,7 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 | `silver/<version>/<table>/data.parquet` | Clean rows, quarantine, repeats | Parquet, snappy |
 | `gold/<version>/<table>/data.parquet` | The agreed tables | Parquet, snappy |
 | `gold/live.json` | The one pointer: `{"version": ...}`. It names the live version | JSON |
+| `live/<layer>/<table>/data.parquet` | The live version again, for the Glue tables | Parquet, snappy |
 | `ops/raw_files/`, `ops/run_balance/` | One JSON line for each file, one for each run | JSON lines |
 | `ops/decisions/` | What a person decided about a file or a version | JSON |
 | `athena-results/` | Query results, deleted after 7 days | CSV |
@@ -34,8 +35,8 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 - **A version** is a short code made from the raw files, the decisions and the rules.
   Same input, same version.
 - **To read all tables of one version:** read `gold/live.json` first, then only that version's folder.
-- **The Glue tables follow the pointer**, one table after the other, within about a second.
-  A query that joins two tables in that second can see two versions. A loader must use the pointer.
+- **`live/` is copied after the switch**, one table after the other. A query that joins two tables in
+  those seconds can see two versions, or fail once and work on the next try. A loader uses the pointer.
 
 ## Gold tables
 
@@ -348,3 +349,4 @@ Every file that landed, once for each table and hash.
 | `raw_key` | `string` |  | Where the exact copy is, in the same bucket |
 | `size_bytes` | `bigint` |  |  |
 | `arrived_at` | `string` |  |  |
+| `sequence` | `bigint` |  | Order of the files that arrived in one run |

@@ -307,3 +307,4 @@ ops_tables:
       - {name: raw_key, type: string, about: "Where the exact copy is, in the same bucket"}
       - {name: size_bytes, type: bigint}
       - {name: arrived_at, type: string}
+      - {name: sequence, type: bigint, about: "Order of the files that arrived in one run"}

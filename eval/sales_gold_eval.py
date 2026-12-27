@@ -120,7 +120,7 @@ def evaluate(today: Path, work: Path) -> dict[str, Any]:
     """The whole comparison, as one record."""
     contract = load_contract()
     store, state = gold_run(work / "store")
-    if state["status"] != "catalogued":
+    if state["status"] != "refreshed":
         raise SystemExit(f"the pipeline did not publish: {state}")
     gold = build_today_db(store, contract, state["version"], work / "from_gold.sqlite")
     return {"answers": compare_answers(today, gold),
