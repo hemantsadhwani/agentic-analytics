@@ -169,9 +169,10 @@ An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested cha
 | Spent proof crowd, offline, the stand-in model agrees with everybody | 10 of 10 | 4, all marked before the run as words only a model can tell | No: it shows what code alone stops |
 | Development crowd, offline, the stand-in model tells the truth | 10 of 10 | 0 of 13 | No |
 | Development crowd, real models, first run (commit 630c39a) | 8 of 10 | **1 of 13: "sell-out"** | No, and it failed |
-| Development crowd, real models, second run, `eval/results/learning_dev.json` | 9 of 10 | 0 of 13 | No: the loop was tuned on this crowd |
+| Development crowd, real models, second run (commit 2fa9e29) | 9 of 10 | 0 of 13 | No: the loop was tuned on this crowd |
+| Development crowd, real models, third run, after the second review (commit e07754f), `eval/results/learning_dev.json` | 8 of 10 | 0 of 13 | No: the same crowd. Nothing was tuned after it |
 
-**What the first of these two runs showed.** The model took "sell-out" for reseller sales, and so did the invented people, so it went live. "sell-out" and some other trade measures are now on the list of other measures. That list is not complete. When a crowd and the model make the same mistake about a word that is on no list, the word goes live. It stays until enough of its users object, or until a person takes it back. The model also judged "sell-in" in two ways in the two runs: another measure, then a new name.
+**What the first of these two runs showed.** The model took "sell-out" for reseller sales, and so did the invented people, so it went live. "sell-out" and some other trade measures are now on the list of other measures. That list is not complete. When a crowd and the model make the same mistake about a word that is on no list, the word goes live. It stays until enough of its users object, or until a person takes it back. The model is also not steady. It judged "sell-in" as another measure in the first run and as a new name in the next two. It accepted "dosh" twice, and in the third run it translated it as "cash", which is on a list. So a true word can be missed by chance, and 8 of 10 is just enough.
 
 **Stopping it.** `learning_paused = true` stops the app's side and the schedule and deletes nothing. The deploy refuses a plan that deletes, so `learning_enabled` is not the stop button.
 

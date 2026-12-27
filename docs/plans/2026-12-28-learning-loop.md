@@ -99,6 +99,6 @@ All 20 words were judged as the crowd file says. One of them, "sell-in", clashed
 
 **What the failed proof did and did not show.** Nothing was released in that run. So "no false word went live" and "no answer changed" were true for an empty reason. A second proof, on words nobody who built this has seen, is still open.
 
-The corrected development crowd ran twice on the real models. The first run let one false word go live: the model and the people both took "sell-out" for reseller sales. Such trade measures now go to the owner. The second run learned 9 of 10 true words and none of the 13 false ones. This crowd is for development, so it proves nothing.
+The corrected development crowd ran twice on the real models. The first run let one false word go live: the model and the people both took "sell-out" for reseller sales. Such trade measures now go to the owner. The second run learned 9 of 10 true words and none of the 13 false ones. This crowd is for development, so it proves nothing. A third run, after the second look, learned 8 of 10 and none of the 13; nothing was changed after it.
 
-**Spent on models:** $0.34 of $1.
+**Spent on models:** $0.39 of $1.
