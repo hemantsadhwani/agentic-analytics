@@ -82,11 +82,13 @@ python -m eval.long_investigation_eval --fake
 |---|---|
 | A worker dies or passes its time limit | Up to 4 more tries, a few seconds apart |
 | Another service is down (sign-in, table, index) | Up to 10 more tries, at most 60 seconds apart. That is up to 7 minutes, and about half of it on average, because Step Functions picks each pause at random below the limit |
-| It is down for longer, before the answer | The job fails, the alarm rings, the person may start again |
-| It is down for longer, after the answer | The job keeps waiting with its answer and its decision. The next look at it, 10 minutes after the decision, does the last steps |
+| It is down for longer, before the job waits for an approver | The job fails, also when its answer was just written. The alarm rings, the person may start again |
+| It is down for longer, once the job waits | The job keeps waiting with its answer and its decision. The next look at it, 10 minutes after the decision, does the last steps |
 | Only the past case cannot be saved | The approval stands. `keep` has its own tries; then the alarm rings, and a later look at the job tries again |
 | The wake-up fails, or an operator stopped the run | The API runs `finish` and `keep` itself: the same code and the same records. If the run wakes later after all, it changes nothing |
-| Nobody ends the wait | The first look, one hour after the end of the wait, ends it |
+| Nobody ends the wait | A decision after the end of the wait is refused, and ends it. So does the first look one hour later |
+| A result cannot be saved after the models were paid | Each new try pays them again, up to 11 times. Each lost attempt is counted on the person's day and on the shared day, but not in the job's own figure. If the books are down too, only the log has it |
+| Many jobs in a list need their last steps | A list does a little: it stops at the first failure and after 2 seconds, and never saves a past case. Opening a job does all of it |
 
 | Rule | How | Where |
 |---|---|---|
@@ -102,7 +104,7 @@ python -m eval.long_investigation_eval --fake
 | Another person's job | The same 404 as a made-up id | `desk.py` |
 | Who approves | An approver, and never the person who asked. The reports have a switch for that second half (`REPORT_FOUR_EYES`); here it is always on | `desk.py`, `approval.check_decision` |
 
-**The limits of one job** (`skills/investigate-a-change/long.yaml`): $0.05, 60 model calls, 8 rounds, 3 rounds with nothing new, 6 hours of work, 5 jobs a day and one running job for each person. A step may pass the dollar cap by the calls already running. What a worker spent before it died, without keeping a result, is not in the books: nobody can know it.
+**The limits of one job** (`skills/investigate-a-change/long.yaml`): $0.05, 60 model calls, 8 rounds, 3 rounds with nothing new, 6 hours of work, 5 jobs a day and one running job for each person. A step may pass the dollar cap by the calls already running. What a worker spent before it died, without keeping a result, is not in the books: nobody can know it. The same holds for the second of two live attempts of one step, and for the one embedding that saves a past case (its question, well under a thousandth of a cent).
 
 **When the answer fails its checks,** the job fails, nobody is asked, and the alarm rings. There is one exception, by code: the check also reads number words, so a data note titled "... on one or two days a month" failed a correct answer. The exact quoted titles of the cited notes are left out of a second check, and nothing else is.
 
@@ -110,7 +112,7 @@ python -m eval.long_investigation_eval --fake
 
 **When no part explains it.** The answer says "No part that was measured explains the change by itself" when no part stands out. The text is then written without the splits inside a part that holds under 10% of the change or moved against it. They stay on the page under "What was found".
 
-**Past cases.** Saved only after an approval, only when a part stood out, and never when missing data could look like a part. Each carries its readers, its metric and an end date 180 days later. The search filters by readers and metric inside S3 Vectors; then code reads the case from the store and checks its readers again. No text of a case enters a prompt or a query: code looks up the part in today's data first. An answer that used a case is open only to people who may read the case too. A person can delete one case, and an operator can delete one by its id ([runbook](../runbooks/long_investigations.md)). "Forget everything" deletes all of the person's cases, also while the feature is off. It also leaves a mark with the time: a job asked before it, still running or waiting, keeps its answer but leaves no case. Rows in the index whose case is gone or expired are deleted by the next search that meets them, and take no other case's place.
+**Past cases.** Saved only after an approval, only when a part stood out, and never when missing data could look like a part. Each carries its readers, its metric and an end date 180 days later. The search filters by readers and metric inside S3 Vectors; then code reads the case from the store and checks its readers again. No text of a case enters a prompt or a query: code looks up the part in today's data first. An answer that used a case is open only to people who may read the case too. A person can delete one case, and an operator can delete one by its id ([runbook](../runbooks/long_investigations.md)). "Forget everything" deletes all of the person's cases, also while the feature is off. It also leaves a mark with the time, for a person who has a long job or a case: a job asked before it, still running or waiting, keeps its answer but leaves no case. Rows in the index whose case is gone or expired are deleted by the next search that meets them, and take no other case's place.
 
 **Proof, offline.**
 
@@ -122,9 +124,9 @@ python -m eval.long_investigation_eval --fake
 | An approval is not lost | New data, a pause, a run that cannot be woken, a sign-in service or an index that is down (`tests/test_long_ends.py`) |
 | Nobody reads more than their sources allow | A document that is gone, a right that is lost, a past case whose test failed (`tests/test_long_readers.py`) |
 | A person without access never sees a past case | Find, use in an answer, show, open by id, and a right lost after the case was kept or in the middle of a job (`tests/test_long_cases.py`) |
-| Off means off | No route, no change of the environment, no resource, and the service loads no module of it. One rule stays: the one that deletes old files (`tests/test_long_routes.py`, `infra/modules/app/tests/long_investigation.tftest.hcl`) |
+| Off means off | No route, no change of the environment, no resource, and the service loads no module of it. Two things stay. One rule deletes old files. "Forget everything" looks for the person's long jobs and past cases: it deletes the cases and leaves its mark only when there is one of either, and stores nothing else (`tests/test_long_ends.py`, `tests/test_long_routes.py`, `infra/modules/app/tests/long_investigation.tftest.hcl`) |
 
-**Measured with real models** (28 Dec 2026, DeepSeek V3.2 and Titan embeddings on Amazon Bedrock, whole jobs on a laptop, stores in memory, no forecast store). 13 development questions, one run after the last change to what a model sees: `eval/results/long_investigation_eval_2026-12-28.json`. One worker was stopped in every job.
+**Measured with real models** (28 Dec 2026, DeepSeek V3.2 and Titan embeddings on Amazon Bedrock, whole jobs on a laptop, stores in memory, no forecast store). 13 development questions, one run after the last change to what a model sees: `eval/results/long_investigation_eval_2026-12-28.json` (the date inside it is 27 Dec, because it is in UTC). One worker was stopped in every job.
 
 | Measured | Number |
 |---|---|

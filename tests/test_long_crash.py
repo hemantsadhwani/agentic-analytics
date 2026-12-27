@@ -74,7 +74,8 @@ class _Watched:
 def _ident(name: str, method: str, args: tuple[Any, ...], named: dict[str, Any]) -> tuple[Any, ...]:
     """Which write it is: the same for the same write of another run."""
     if name == "store":
-        return (name, method, *args[:3], args[3].get("rank") if args[1] == "long_progress" else None)
+        inside = {"long_progress": "rank", "long_keep": "done"}.get(args[1])      # written more than once
+        return (name, method, *args[:3], args[3].get(inside) if inside and method == "put" else None)
     if name in ("blobs", "budget"):
         return (name, method, args[0].split("-")[0] if name == "blobs" else args[0])
     return (name, method)

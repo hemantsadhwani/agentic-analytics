@@ -6,8 +6,9 @@ A step can run again: its worker died, or Step Functions tried twice. The first 
 result; a second worker that finished later reads the first one's. The dollars are charged after
 the result is kept, with the step's id as a mark in the same write as the dollars
 (``day_budget.spend_once``, and a limited counter in the state store). So a repeat charges what a
-dead worker did not, and never charges twice. What a worker spent before it died and kept nothing
-is not in the books: nobody can know it.
+dead worker did not, and never charges twice. An attempt that ended without keeping its result is
+charged by itself (``charge_lost``): the next attempt pays the models again. What a worker spent before
+it died is not in the books: nobody can know it.
 
 A result above ``INLINE_BYTES`` goes to the blob store (S3), under its own hash, and the record
 points at it.
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -27,6 +29,7 @@ from agentic_reporting.day_budget import step_mark
 from agentic_reporting.long_investigation.records import Job, iso, seconds_of
 from agentic_reporting.store.base import AddOptions, PutOptions, StateStore
 
+LOG = logging.getLogger(__name__)
 STEP = "long_step"
 INLINE_BYTES = 200_000          # a DynamoDB item holds 400 KB, the key and the rest included
 BLOB_FOLDER = "long"
@@ -53,7 +56,12 @@ class Ledger:
         """The step's kept result; ``work`` makes it when there is none."""
         record = self._record(job, step)
         if record is None:
-            record = self._keep(job, step, work())
+            done = work()
+            try:
+                record = self._keep(job, step, done)
+            except Exception:
+                self.charge_lost(job, done)
+                raise
         self._charge(job, step, record)
         return self._done(record)
 
@@ -93,6 +101,21 @@ class Ledger:
         if self.store.put(job.owner, STEP, self._key(job, step), record, options):
             return record
         return self._record(job, step) or record
+
+    def charge_lost(self, job: Job, done: Done) -> None:
+        """The dollars of an attempt whose result is lost, on both books. It is no part of the job's own
+        figure. The books may be down too: that must not hide why the result was lost."""
+        if done.usd <= 0:
+            return
+        day = iso(self.clock())[:10]
+        expires = int(seconds_of(f"{day}T00:00:00+00:00")) + 3 * 86400
+        for charge in (lambda: self.store.add(job.owner, DAY_KIND, day, {"usd": done.usd},
+                                              AddOptions(expires_at=expires)),
+                       lambda: self.budget is not None and self.budget.spend(done.usd)):
+            try:
+                charge()
+            except Exception as e:  # noqa: BLE001  whatever did not answer
+                LOG.warning("$%.6f of %s is in no book: %s", done.usd, job.id, type(e).__name__)
 
     def _charge(self, job: Job, step: str, record: dict[str, Any]) -> None:
         """The person's day and everybody's day, each once, on the day the result was kept."""

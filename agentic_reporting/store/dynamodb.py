@@ -46,6 +46,7 @@ from agentic_reporting.store.base import (
 
 TTL_ATTRIBUTE = "expires"
 RISING_ATTRIBUTE = "rising"
+RISING_TRIES = 10
 _NAMES = {"#b": "body", "#e": TTL_ATTRIBUTE}
 
 
@@ -104,21 +105,47 @@ class DynamoStore(BruteForceNearest):
         args: dict[str, Any] = {"TableName": self.table, "Item": item}
         number = rising_number(body, options)
         if number is not None:
-            # The number is an attribute of its own too: a condition cannot look inside the body's text.
-            item[RISING_ATTRIBUTE] = {"N": str(number)}
-            args["ConditionExpression"] = "attribute_not_exists(#r) OR #r < :n OR #e <= :now"
-            args["ExpressionAttributeNames"] = {"#r": RISING_ATTRIBUTE, "#e": TTL_ATTRIBUTE}
-            args["ExpressionAttributeValues"] = {":n": {"N": str(number)}, ":now": {"N": _num(self.clock())}}
-        elif options.create_only:
+            return self._put_rising(item, str(options.rising), number)
+        if options.create_only:
             # Atomic: write only if no item, or the old one has expired but TTL has not removed it.
             args["ConditionExpression"] = "attribute_not_exists(pk) OR #e <= :now"
             args["ExpressionAttributeNames"] = {"#e": TTL_ATTRIBUTE}
             args["ExpressionAttributeValues"] = {":now": {"N": _num(self.clock())}}
+        return self._put_if(args)
+
+    def _put_if(self, args: dict[str, Any]) -> bool:
         try:
             self.client.put_item(**args)
             return True
         except self.client.exceptions.ConditionalCheckFailedException:
             return False
+
+    def _put_rising(self, item: dict[str, Any], name: str, number: int) -> bool:
+        """The number is an attribute of its own too: a condition cannot look inside the body's text. An
+        item that a plain ``put`` wrote has no such attribute: then its body is read, and the write holds
+        only while that very body is still there."""
+        item[RISING_ATTRIBUTE] = {"N": str(number)}
+        first = {"TableName": self.table, "Item": item,
+                 "ConditionExpression": "attribute_not_exists(pk) OR #r < :n OR #e <= :now",
+                 "ExpressionAttributeNames": {"#r": RISING_ATTRIBUTE, "#e": TTL_ATTRIBUTE},
+                 "ExpressionAttributeValues": {":n": {"N": str(number)}, ":now": {"N": _num(self.clock())}}}
+        for _ in range(RISING_TRIES):
+            if self._put_if(first):
+                return True
+            live = self.client.get_item(TableName=self.table, Key={"pk": item["pk"], "sk": item["sk"]},
+                                        ConsistentRead=True).get("Item")
+            if live is None:
+                continue
+            held = self._body(live).get(name)
+            if held is not None and held >= number:
+                return False
+            if RISING_ATTRIBUTE not in live and self._put_if(
+                    {"TableName": self.table, "Item": item,
+                     "ConditionExpression": "attribute_not_exists(#r) AND #b = :seen",
+                     "ExpressionAttributeNames": {"#r": RISING_ATTRIBUTE, "#b": "body"},
+                     "ExpressionAttributeValues": {":seen": live["body"]}}):
+                return True
+        raise RuntimeError(f"the item changed {RISING_TRIES} times while it was written")
 
     def get(self, owner: str, kind: str, key: str) -> dict[str, Any] | None:
         check_names(owner, kind, key)

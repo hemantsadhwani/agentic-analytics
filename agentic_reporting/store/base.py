@@ -44,7 +44,8 @@ class PutOptions:
     """How ``put`` writes: ``create_only`` refuses to replace a live item (``put`` returns
     False); ``expires_at`` (unix seconds) is when the item is gone, None = never. ``rising`` names
     a whole number in the body that may only go up: a write whose number is not higher than the one
-    the live item was last given this way is refused (False), so a late writer cannot undo a newer one."""
+    in the live item's body is refused (False), so a late writer cannot undo a newer one. A plain ``put``
+    may set any number; the next rising write is compared with that one."""
     create_only: bool = False
     expires_at: int | None = None
     rising: str | None = None

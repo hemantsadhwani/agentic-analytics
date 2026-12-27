@@ -2,6 +2,8 @@
 
     forget.everything(store, "u:<person>")          # -> how many cases were deleted
 
+Nothing is written for a person who has no long job and no case.
+
 **The mark.** A job that still runs or waits has no case yet: its case is made after the approval,
 perhaps days after the person said "forget everything". So forgetting writes the time, and
 ``answer.keep`` keeps no case of a job that was asked before it. The mark is written BEFORE the
@@ -19,6 +21,7 @@ from datetime import UTC, datetime
 from agentic_reporting.store.base import ORG, PutOptions, StateStore
 
 KIND, MINE = "past_case", "my_case"        # the case, and the pointer under the person it came from
+JOB = "long_job"                           # a job as it was asked (``records``)
 MARK, MARK_KEY = "long_forgot", "everything"
 MARK_DAYS = 400                            # longer than any record of a job is kept (long.yaml: keep_days)
 
@@ -47,8 +50,11 @@ def delete_rows(store: StateStore, case_id: str, owner: str) -> bool:
 
 
 def everything(store: StateStore, owner: str, now: float | None = None) -> int:
-    """Mark the time and delete every case that came from ``owner``. A row left in the search index
+    """Mark the time and delete every case that came from ``owner``; without a job or a case there is
+    nothing to forget, now or later. A row left in the search index
     names no case any more: it shows nothing, and the next search that meets it deletes it."""
+    if not store.query(owner, JOB, limit=1) and not mine(store, owner):
+        return 0
     mark(store, owner, time.time() if now is None else now)
     count = 0
     while found := mine(store, owner):

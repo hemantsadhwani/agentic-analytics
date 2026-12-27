@@ -10,6 +10,8 @@ from investigate_helpers import AW
 from long_helpers import FALL, WAIT, World, remember_queries
 
 from agentic_reporting.long_investigation import bench as benches
+from agentic_reporting.long_investigation import here, steps
+from agentic_reporting.long_investigation.desk import Refused
 from agentic_reporting.long_investigation.forget import MARK, everything
 from agentic_reporting.long_investigation.here import LATE_SECONDS, WOKEN_SECONDS
 from agentic_reporting.long_investigation.records import AT_THE_WAIT, SAVED, rank
@@ -136,6 +138,15 @@ def test_forget_everything_works_while_the_feature_is_off() -> None:
     assert set(world.vectors._rows) == {other}                          # the next search took it out
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_forget_everything_stores_nothing_for_who_never_used_the_feature(on: bool) -> None:
+    world = World()
+    world.start("ben")
+    before_it = dict(world.raw_store._items)
+    forget_everything(world.raw_store, "u:asha", "", world.cases if on else None)
+    assert world.raw_store._items == before_it
+
+
 def test_the_search_index_may_be_down_while_a_person_forgets() -> None:
     world = World()
     world.finished("asha")
@@ -194,6 +205,81 @@ def test_a_wait_that_nobody_ends_is_ended_at_the_next_look() -> None:
     world.now += 2
     listed = world.desk.list(world.caller("ben"))
     assert listed.to_decide == [] and world.view("asha", job).status == "expired"
+
+
+@pytest.mark.parametrize("what", ["approve", "reject"])
+def test_a_decision_after_the_end_of_the_wait_comes_too_late(what: str) -> None:
+    """Its execution was stopped, so nobody ended the wait; the first click after it must not count."""
+    world = World()
+    job = waiting(world)
+    world.machine.stop(job)
+    world.now += WAIT - 1
+    assert world.view("ben", job).can_decide
+    world.now += 1
+    assert not world.view("ben", job).can_decide
+    with pytest.raises(Refused, match="The wait is over"):
+        world.desk.decide(world.caller("ben"), job, what)
+    assert world.view("asha", job).status == "expired" and world.cases.mine("u:asha") == []
+
+
+def test_a_decision_in_time_may_be_sent_again_after_the_end_of_the_wait() -> None:
+    world = World()
+    job = waiting(world)
+    world.bench.records.say(world.job(job), "approve", "ben", "Ben")
+    world.now += WAIT
+    assert world.desk.decide(world.caller("ben"), job, "approve").status == "waiting"     # woken now
+    world.run(job)
+    assert world.progress(job)["status"] == "approved"
+
+
+# --- what a list may do ----------------------------------------------------------------------------------
+
+def decided_but_not_done(world: World, how_many: int = 3) -> list[str]:
+    jobs = [waiting(world) for _ in range(how_many)]
+    for job in jobs:
+        world.bench.records.say(world.job(job), "approve", "ben", "Ben")
+    world.now += WOKEN_SECONDS + 1
+    return jobs
+
+
+def test_a_list_never_waits_for_the_search_index() -> None:
+    world = World()
+    jobs = decided_but_not_done(world)
+    asked: list[str] = []
+    real, world.vectors.put_vectors = world.vectors.put_vectors, lambda **_: asked.append("put") or 1 / 0
+    listed = world.desk.list(world.caller("asha"))
+    assert [job.status for job in listed.jobs] == ["approved"] * 3 and asked == []
+    world.vectors.put_vectors = real
+    world.now += WOKEN_SECONDS + 1
+    world.desk.list(world.caller("asha"))
+    assert world.vectors._rows == {}
+    world.view("asha", jobs[0])                          # the view of one job keeps that job's case
+    assert set(world.vectors._rows) == {jobs[0]}
+
+
+def test_a_list_stops_settling_at_the_first_failure() -> None:
+    world = World()
+    decided_but_not_done(world)
+    real, asked = world.directory.groups, []
+
+    def groups(person: Any) -> Any:
+        if person.user_id == "asha":
+            asked.append(1)
+            raise ConnectionError("TooManyRequestsException")
+        return real(person)
+
+    world.directory.groups = groups
+    assert len(world.desk.list(world.caller("ben")).to_decide) == 3
+    assert len(asked) == 1
+
+
+def test_a_list_stops_settling_after_a_short_time(monkeypatch: Any) -> None:
+    world = World()
+    decided_but_not_done(world)
+    seconds = iter(range(0, 1_000, 2))                   # each look at the watch is 2 seconds later
+    monkeypatch.setattr(here, "monotonic", lambda: next(seconds))
+    listed = world.desk.list(world.caller("asha"))
+    assert sorted(job.status for job in listed.jobs) == ["approved", "waiting", "waiting"]
 
 
 def test_a_cancel_stands_when_step_functions_does_not_answer() -> None:
@@ -291,6 +377,69 @@ def test_the_case_is_tried_again_on_its_own() -> None:
     world.vectors.put_vectors = put
     ended = world.decide("ben", job, "approve")
     assert ended.status == "SUCCEEDED" and failed == ["approved"] * 3 and set(world.vectors._rows) == {job}
+
+
+def test_a_deleted_case_does_not_come_back_with_a_second_finish(monkeypatch: Any) -> None:
+    """The API finishes the job and keeps its case while a step ``finish`` is at work; the case is deleted
+    before that step goes on."""
+    world = World()
+    job = waiting(world)
+    real = steps.STEPS["finish"]
+
+    def slow_finish(step: Any, number: int, event: dict[str, Any]) -> dict[str, Any]:
+        monkeypatch.setitem(steps.STEPS, "finish", real)
+        here.finish(world.desk.bench, world.job(job))
+        assert world.cases.mine("u:asha") == [job]
+        world.desk.delete_case(world.caller("asha"), job)
+        return real(step, number, event)
+
+    monkeypatch.setitem(steps.STEPS, "finish", slow_finish)
+    ended = world.decide("ben", job, "approve")
+    assert ended.status == "SUCCEEDED" and world.progress(job)["status"] == "approved"
+    assert world.cases.mine("u:asha") == [] and world.vectors._rows == {}
+
+
+# --- money of an attempt that left no result --------------------------------------------------------------
+
+def test_the_money_of_an_attempt_whose_result_could_not_be_kept_is_in_the_books(monkeypatch: Any) -> None:
+    world = World()
+    job = world.start()
+    before(world, "write", lambda: monkeypatch.setattr(
+        world.raw_store, "put", failing_put(world.raw_store.put, times=3)))
+    world.run(job)
+    assert world.progress(job)["status"] == "waiting"
+    paid = 0.0004 * len(world.planner.asked)
+    day = world.raw_store.get("u:asha", "budget", "2027-01-15")
+    everybody = sum(counts["spent_usd"] for counts in world.budget.days.values())
+    assert day["usd"] == pytest.approx(paid) and everybody == pytest.approx(paid)
+    assert world.answer(job)["investigation"]["cost_usd"] == pytest.approx(paid - 3 * 0.0004)
+
+
+def test_the_money_of_an_attempt_that_the_data_overtook_is_in_the_books(monkeypatch: Any) -> None:
+    world = World()
+    job = world.start()
+    old, looks = world.bench.version(), []
+
+    def version(self: Any) -> dict[str, str]:            # the same when "write" begins, another when it ends
+        looks.append(1)
+        return old if len(looks) == 1 else {**old, "warehouse": "another"}
+
+    before(world, "write", lambda: monkeypatch.setattr(benches.Bench, "version", version))
+    world.run(job)
+    assert world.progress(job)["status"] == "stopped" and world.planner.asked == ["Summary"]
+    assert world.raw_store.get("u:asha", "budget", "2027-01-15")["usd"] == pytest.approx(0.0004)
+    assert sum(counts["spent_usd"] for counts in world.budget.days.values()) == pytest.approx(0.0004)
+
+
+def failing_put(real: Any, times: int) -> Any:
+    failed: list[int] = []
+
+    def put(owner: str, kind: str, *rest: Any) -> bool:
+        if kind == "long_step" and len(failed) < times:
+            failed.append(1)
+            raise ConnectionError("the table did not answer")
+        return real(owner, kind, *rest)
+    return put
 
 
 # --- forward only -

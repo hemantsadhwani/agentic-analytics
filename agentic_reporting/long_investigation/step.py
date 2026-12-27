@@ -51,7 +51,11 @@ class Step:
         nothing read while the data changed is ever kept."""
         def work_on_one_version() -> Done:
             done = work()
-            self.same_data()
+            try:
+                self.same_data()
+            except Stopped:
+                self.bench.ledger.charge_lost(self.job, done)
+                raise
             return done
         return self.bench.ledger.once(self.job, name, work_on_one_version).out
 

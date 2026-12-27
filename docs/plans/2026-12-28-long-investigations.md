@@ -62,7 +62,7 @@ Set `long_investigations_enabled = false` and deploy. The quick path never depen
 
 - Two jobs make 69 writes in their steps. A worker was stopped before and after each one: 138 runs, the same stored result every time.
 - A person without access was refused on every way to a past case: find, use, show, open by id, and after a right was lost.
-- `terraform test`: 63 passed; off adds one rule that deletes old files, and nothing else. `vitest`: 187 passed.
+- `terraform test`: 63 passed; off adds one rule that deletes old files, and nothing else. `vitest`: 188 passed.
 - Real models, 13 development questions, one worker stopped in every job: 13 reached a checked answer, $0.0021 on average. The test program approved them all itself. The label called 12 of 12 right. $0.15 spent in all.
 
 **Different from the plan.**

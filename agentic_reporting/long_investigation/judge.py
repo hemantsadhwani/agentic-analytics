@@ -74,6 +74,13 @@ def a_part_can_lead(run: Run) -> bool:
     return run.scope.additive and bool(run.total.change)
 
 
+def why_no_part_leads(run: Run) -> str:
+    """Why more rounds would pay for nothing, or "" when a part can still lead."""
+    if a_part_can_lead(run):
+        return ""
+    return "no_change" if run.scope.additive else "no_parts"
+
+
 def worth_telling(run: Run, found: list[Found]) -> list[Found]:
     """What the answer's text is written from: without the splits INSIDE a part that holds next to
     nothing of the change, or moves against it. They stay on the page as findings; a sentence about

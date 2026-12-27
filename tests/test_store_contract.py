@@ -162,6 +162,30 @@ def test_a_rising_number_never_goes_back(store, owners, clock):
     assert store.put(a, "doc", "plain", {"rank": 1}, PutOptions(rising="rank")) is True
 
 
+def test_a_rising_write_looks_at_the_number_that_is_there_however_it_was_written(store, owners):
+    """A plain ``put`` in between changes nothing about the rule: every store compares the live body."""
+    a, _ = owners
+
+    def rise(number):
+        return store.put(a, "doc", "r", {"rank": number, "v": "rising"}, PutOptions(rising="rank"))
+    assert store.put(a, "doc", "r", {"rank": 5, "v": "plain"}) is True
+    assert rise(3) is False and rise(5) is False
+    assert store.get(a, "doc", "r") == {"rank": 5, "v": "plain"}
+    assert rise(6) is True
+    assert store.put(a, "doc", "r", {"rank": 2, "v": "plain"}) is True      # a plain put may lower it
+    assert rise(2) is False and rise(3) is True
+    assert store.get(a, "doc", "r") == {"rank": 3, "v": "rising"}
+
+
+def test_many_rising_writers_leave_the_highest_after_a_plain_put(store, owners):
+    a, _ = owners
+    store.put(a, "doc", "r", {"rank": 7})
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda n: store.put(a, "doc", "r", {"rank": n}, PutOptions(rising="rank")),
+                      [3, 17, 5, 40, 2, 39, 11, 40, 1, 8]))
+    assert store.get(a, "doc", "r") == {"rank": 40}
+
+
 def test_many_rising_writers_leave_the_highest(store, owners):
     a, _ = owners
     with ThreadPoolExecutor(max_workers=8) as pool:

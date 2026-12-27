@@ -4,6 +4,7 @@ Everything runs through the deployed definition (``long_helpers.World``). Offlin
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -88,6 +89,16 @@ def test_three_rounds_with_nothing_new_end_it_and_leave_no_past_case() -> None:
     text = world.answer(job)["text"]
     assert "clearest part" not in text and text.endswith(
         "No part that was measured explains the change by itself.")
+
+
+def test_a_number_that_did_not_change_is_not_said_to_have_no_parts() -> None:
+    from agentic_reporting.long_investigation import judge
+
+    def why(additive: bool, change: float) -> str:
+        return judge.why_no_part_leads(SimpleNamespace(scope=SimpleNamespace(additive=additive),
+                                                       total=SimpleNamespace(change=change)))
+    assert [why(True, 0), why(False, 0.0), why(False, 2.5), why(True, 5)] == [
+        "no_change", "no_parts", "no_parts", ""]
 
 
 def test_a_part_that_is_small_or_moves_against_the_change_is_not_told_as_an_explanation() -> None:

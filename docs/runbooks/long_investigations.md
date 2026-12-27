@@ -122,7 +122,7 @@ This rings the alarm. What the page shows depends on where the job was:
 - **It was running:** it shows as running for up to an hour, then as failed. The person can start again.
 - **It waited for an approver:** it still waits, and nothing is lost. An approver can still approve or
   reject it; the API then does the last steps. With no decision it ends as "nobody decided in time", at the
-  first look one hour after the end of its wait.
+  first look one hour after the end of its wait, or at a decision that comes too late.
 
 **Stop all model work at once:** `api_enabled = false` pauses the whole product. Running jobs stop at their
 next step.
@@ -138,8 +138,9 @@ next step.
   python infra/document_index.py forget-case --env <env> --id <case id>     # "deleted the past case ..."
   ```
 - A case ends by itself 180 days after its approval.
-- A person who leaves a group stops seeing that group's cases and answers within 30 seconds. They can start,
-  stop or decide nothing from that moment on, and their running job ends at its next step. Nothing must be run.
+- A person who leaves a group stops seeing that group's cases and answers within 30 seconds. From that
+  moment on they can start or decide nothing. They can still stop their own job, and a running one ends by
+  itself at its next step. Nothing must be run.
 
 ## 6. Switch it off
 

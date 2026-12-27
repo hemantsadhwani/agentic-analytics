@@ -136,9 +136,7 @@ def save(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
                "stale": 0 if news - known else before["stale"] + 1,
                "spent": before["spent"] + usd, "calls": before["calls"] + calls}
         why = "goal" if judge.goal_reached(run, found) else _enough(step, number, out)
-        if not judge.a_part_can_lead(run):          # more rounds would pay for nothing
-            why = "no_parts"
-        return Done({**out, "why": why})
+        return Done({**out, "why": judge.why_no_part_leads(run) or why})
 
     out = step.once(f"save.{number}", work)
     step.bench.records.advance(step.job, rank(number, SAVED), round=number,

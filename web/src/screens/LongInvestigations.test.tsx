@@ -198,6 +198,13 @@ describe("Long investigations", () => {
     expect(await screen.findByText("1 round; then the parts of this number do not add up, so no part can explain it alone.")).toBeInTheDocument();
   });
 
+  it("a number that did not change says that, not that its parts do not add up", async () => {
+    const still: LongJob = { ...waiting, round: 1, rounds_ended: "no_change" };
+    serve({ ...ON, ...LIST([still]), "GET /api/me/long/long-1": () => json(still) });
+    mount("/long/long-1");
+    expect(await screen.findByText("1 round; then the number did not change between the two periods.")).toBeInTheDocument();
+  });
+
   it("an id that is not yours says so in the server's words", async () => {
     serve({ ...ON, ...LIST([]) });
     mount("/long/somebody-elses");

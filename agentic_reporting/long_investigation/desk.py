@@ -226,8 +226,7 @@ class Desk:
         waiting = self.records.waiting() if "approver" in groups else []
         others = [job for job in waiting if job.owner != caller.owner and self._for_approver(groups, job)]
         mine = self.records.jobs(caller.owner)
-        for job in [*mine, *others]:
-            here.settle(self.bench, job)
+        here.settle_some(self.bench, [*mine, *others])
         to_decide = [self._shown(caller, groups, job, short=True) for job in others]
         return LongJobs(jobs=[self._shown(caller, groups, job, short=True) for job in mine],
                         to_decide=[job for job in to_decide if job.status == "waiting"])
@@ -248,7 +247,7 @@ class Desk:
             budget_usd=job.usd, model_calls=progress.get("model_calls", 0),
             mine=job.owner == caller.owner,
             can_decide=(progress["status"] == "waiting" and not decided and readable
-                        and self._may_approve(caller, groups, job)),
+                        and not self._too_late(progress) and self._may_approve(caller, groups, job)),
             decision=LongDecision(**{k: said[k] for k in ("what", "name", "note", "at")}) if said else None,
             tasks=self._tasks(job, progress["round"]) if readable and not short else [],
             answer=self._answer(job, groups) if readable and not short
@@ -296,6 +295,10 @@ class Desk:
                 here.wakes(self.bench, job, token)
         return self._shown(caller, groups, job)
 
+    def _too_late(self, progress: dict[str, Any]) -> bool:
+        """The wait is over, whether or not Step Functions has said so yet."""
+        return self.clock() >= seconds_of(progress["waits_until"])
+
     def _may_approve(self, caller: Caller, groups: frozenset[str], job: Job) -> bool:
         try:
             self._check(caller, groups, job, "approve")
@@ -317,8 +320,12 @@ class Desk:
         if not may_read(self._readers(job), groups):
             raise NotFound(job_id)
         self._check(caller, groups, job, decision)
-        if self.records.progress(job)["status"] != "waiting":
+        progress = self.records.progress(job)
+        if progress["status"] != "waiting":
             raise Refused(409, "not_waiting", "This investigation is not waiting for a decision.")
+        if self.records.said(job) is None and self._too_late(progress):
+            here.finish(self.bench, job, expired=True)
+            raise Refused(409, "not_waiting", "The wait is over: nobody decided in time.")
         said = self.records.say(job, decision, caller.user.user_id, caller.user.name,
                                 note.strip()[:NOTE_CHARS])
         if said["what"] != decision:

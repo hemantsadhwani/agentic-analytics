@@ -28,6 +28,7 @@ const ENDED: Record<string, string> = {
   nothing_left: "there was nothing left to measure",
   rounds: "the most rounds were run",
   time: "the longest running time was reached",
+  no_change: "the number did not change between the two periods",
   no_parts: "the parts of this number do not add up, so no part can explain it alone",
 };
 

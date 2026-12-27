@@ -5,7 +5,7 @@
                        long_said      cancel, approve, reject or expired: the FIRST one wins
                        long_token     how to wake the job that waits
                        long_step      one step's result (``ledger``)
-                       long_keep      approved, and its past case is not kept yet
+                       long_keep      approved, and a past case is owed; ``done`` once it is settled
                        long_lock      the person's one running job
     owner org          long_waiting   jobs that wait NOW, so an approver can find them
                        long_waited    whose job an id is, for who may open it later
@@ -34,10 +34,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from agentic_reporting.investigate.gate import Gate
 from agentic_reporting.investigate.plan import PeriodPair, Scope
 from agentic_reporting.long_investigation.access import Person
+from agentic_reporting.long_investigation.forget import JOB
 from agentic_reporting.long_investigation.rules import LongRules
 from agentic_reporting.store.base import ORG, PutOptions, StateStore
 
-JOB, PROGRESS, SAID = "long_job", "long_progress", "long_said"
+PROGRESS, SAID = "long_progress", "long_said"
 TOKEN, LOCK, WAITING, WAITED = "long_token", "long_lock", "long_waiting", "long_waited"
 KEEP = "long_keep"
 RUNNING_KEY = "running"
@@ -203,13 +204,15 @@ class Records:
 
     def case_is_due(self, job: Job) -> bool:
         """True from the approval until the job's past case is kept (``answer.keep``)."""
-        return self.store.get(job.owner, KEEP, job.id) is not None
+        owed = self.store.get(job.owner, KEEP, job.id)
+        return owed is not None and not owed["done"]
 
     def owe_case(self, job: Job) -> None:
-        self.store.put(job.owner, KEEP, job.id, {"at": iso(self.clock())}, self._options())
+        """Once for each job: a second ``finish`` must not bring back a case that was deleted since."""
+        self.store.put(job.owner, KEEP, job.id, {"done": False}, self._options(create_only=True))
 
     def case_settled(self, job: Job) -> None:
-        self.store.delete(job.owner, KEEP, job.id)
+        self.store.put(job.owner, KEEP, job.id, {"done": True}, self._options())
 
     # --- one running job for each person ----------------------------------------------------------------
 
