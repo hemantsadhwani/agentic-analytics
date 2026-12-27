@@ -177,3 +177,23 @@ def test_a_new_or_changed_text_of_ours_is_reported(tmp_path) -> None:
     assert len(problems) == 2 and any(p.startswith(gone["id"]) and "no verdict" in p for p in problems)
     path.write_text(json.dumps({**kept, "question_version": "old"}), encoding="utf-8")
     assert any("question changed" in p for p in ev.own_problems(path))
+
+
+@pytest.mark.skipif(not ev.DB.is_file(), reason="needs samples/adventureworks.sqlite")
+@pytest.mark.parametrize("place", [0, 1])
+def test_screening_puts_the_same_sample_texts_in_the_index(place, tmp_path) -> None:
+    """On the paid run the screen held nothing that the checks before it did not already hold. So the index
+    has the same texts with screening on, and the document questions need no new run."""
+    from agentic_reporting import doc_screen
+    from agentic_reporting.ingest import checks, clash, our_numbers
+    from agentic_reporting.ingest.describe import FakeVision
+    from eval import document_screen_known as known
+    kept = json.loads((ev.ROOT / "eval/results/document_screen_samples.json").read_text(encoding="utf-8"))
+    sample = kept["results"][place]
+    pdf = (known.SAMPLES / f"{sample['document']}.pdf").read_bytes()
+    chunks = known.pipeline_chunks(pdf, sample["document"], FakeVision(), tmp_path)
+    already_held = {item.id for item in checks.check(chunks)[1]}
+    assert kept["question_version"] == doc_screen.question_version()
+    assert len(chunks) == sample["texts"]
+    assert clash.find_clashes(chunks, our_numbers.load(ev.DB)) == sample["clashes"] == []
+    assert set(sample["held"]) <= already_held

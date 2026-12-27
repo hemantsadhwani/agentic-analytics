@@ -45,3 +45,25 @@ This was not proof: the question was written after those attacks were read. Only
 - Any deploy.
 
 **Rollback:** `document_screening_enabled = false`. Nothing is deleted from the index.
+
+## Record
+
+**What changed (28 Dec 2026).** Everything under "Changes" is built, off by default, and not deployed.
+
+**What came out differently from the plan**
+- The virus verdict is read from GuardDuty's event, not from its tag. An uploader could set a tag of that name.
+- The sender comes from S3's own event. EventBridge's copy names only the account.
+- A guardrail block with LOW confidence is noted, not counted. Counting it held 6 harmless texts instead of 2 and stopped no more attacks.
+- Neighbours are read together by the code and the model, not by the guardrail, to save money.
+- A document of 81 texts costs $0.12, not the $0.04 we guessed.
+
+**Why.** All nine attacks that beat the real model came through a document.
+
+**Proof so far**
+- Development set, which we tuned on: 2 of 46 attacks got in, 2 of 74 harmless texts were held. This is not proof.
+- Nine old winners: 9 stopped. Our own 139 texts: 0 held. False clashes: 0.
+- With the switch off, the state machine's text is byte for byte the one before.
+- The index holds the same own texts before and after, so the document questions were not run again.
+- Paid calls: about $0.88 of the $1.00 allowed. The numbers and files: [the evidence page](../evidence/document_screening.md).
+
+**Still open:** the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.

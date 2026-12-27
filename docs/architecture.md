@@ -220,6 +220,27 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
+### Screening a document before it is stored (ADR-0048)
+
+Built, off by default, not deployed. An order planted in a document is read again by everybody who
+asks about it, so the pipeline stops it before the index.
+
+```mermaid
+flowchart LR
+    U[Upload] --> D[Door: sender and virus verdict] --> P[Read and cut into texts]
+    P --> T[Three checks on every text] --> C[Clash check on prices and sales] --> I[Index]
+    D -. refused .-> R[Record says why]
+    T -. held .-> H[A person: release or reject]
+    C -. held .-> H
+```
+
+| Part | What it does | Model calls |
+|---|---|---|
+| `ingest/door.py` | Waits for two facts: who signed the upload (Amazon S3's own event) and GuardDuty's verdict | none |
+| `doc_screen.py` | Code patterns, the existing guardrail, one question to DeepSeek V3.2. Any one holds. No reply means the file fails and the last version stays | one per text, one per pair of neighbours |
+| `ingest/clash.py` | Compares stated prices and sales with our data | none |
+| `ingest/decisions.py` | Release, reject, take out by file hash, put back | none, but a put-back is screened again |
+
 ### Modules
 
 | Module | Role |

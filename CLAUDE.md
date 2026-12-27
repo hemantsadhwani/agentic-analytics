@@ -200,6 +200,12 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
+                       Document screening (ADR-0048; NOT deployed, OFF: Terraform document_screening_enabled = false):
+                       ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py = three checks
+                       (code, guardrail, DeepSeek V3.2), any one holds, FAIL CLOSED; ingest/clash.py = prices and sales
+                       against our data, code only; ingest/decisions.py = a person's release, reject, take-out, put-back.
+                       Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`).
+                       Eval eval/document_screen_eval.py; the sealed set runs ONCE. Runbook docs/runbooks/document_screening.md
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
