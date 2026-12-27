@@ -289,6 +289,9 @@ TITAN_ARN = f"arn:aws:bedrock:ap-south-1::foundation-model/{TEMPLATE_VARS['embed
 READ_PREFIXES = ("Get", "List", "Describe")
 GRAPH_QUERY_ACTIONS = {f"neptune-graph:{a}" for a in (
     "StartGraph", "ReadDataViaQuery", "WriteDataViaQuery", "DeleteDataViaQuery", "GetQuery", "CancelQuery")}
+GUARDDUTY_SERVICE = "malware-protection-plan.guardduty.amazonaws.com"
+GUARDDUTY_RULE = (f"arn:aws:events:ap-south-1:{ACCOUNT}:rule/"
+                  "DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*")
 # Writes that may name "*": AWS gives these actions no resource to name. Each is listed by hand.
 NO_RESOURCE_WRITES = {"ecr:GetAuthorizationToken"}  # returns a login token; every push is checked per repo
 # Writes on a resource that has no name or tag to scope by. Each is listed by hand, with why.
@@ -332,7 +335,7 @@ def tag_guarded(st: dict[str, Any]) -> bool:
 
 
 @pytest.fixture(params=["deploy_policy.json.tftpl", "boundary.json.tftpl",
-                        "guardrail_policy.json.tftpl"])
+                        "guardrail_policy.json.tftpl", "malware_scan_policy.json.tftpl"])
 def policy(request: pytest.FixtureRequest) -> dict[str, Any]:
     return render(request.param)
 
@@ -370,7 +373,13 @@ def test_policy_allows_only_this_product(policy: dict[str, Any]) -> None:
                           and all(a.startswith("bedrock:Invoke") for a in actions)
                           and st.get("Condition", {}).get("StringLike", {}).get("bedrock:InferenceProfileArn")
                           == f"arn:aws:bedrock:ap-south-1:{ACCOUNT}:inference-profile/apac.*")
-            ok = (named or tag_guarded(st) or graph_queries or apac_route or all(is_read(a) for a in actions)
+            # GuardDuty keeps one EventBridge rule of its own for the upload scan (ADR-0048). It has
+            # GuardDuty's name, not the product's, so the write is held to rules GuardDuty manages.
+            managed_by = st.get("Condition", {}).get("StringLike", {}).get("events:ManagedBy")
+            guardduty_rule = (st["Sid"] == "KeepGuardDutysOwnRule" and res == GUARDDUTY_RULE
+                              and managed_by == GUARDDUTY_SERVICE)
+            ok = (named or tag_guarded(st) or graph_queries or apac_route or guardduty_rule
+                  or all(is_read(a) for a in actions)
                   or set(actions) <= NO_RESOURCE_WRITES | UNSCOPED_WRITES
                   or (st["Sid"] in ("Models", "MlflowApps") and "Condition" not in st and all(
                       a.startswith(("bedrock:Invoke", "sagemaker:CallMlflowAppApi")) for a in actions)))
@@ -412,8 +421,8 @@ def test_boundary_covers_what_the_live_roles_use() -> None:
         return any(action == a or (a.endswith(":*") and action.startswith(a[:-1])) for a in allowed)
 
     hcl = "\n".join(p.read_text(encoding="utf-8") for p in (INFRA / "modules" / "app").glob("*.tf"))
-    used = set(re.findall(r'"((?:s3|dynamodb|logs|bedrock|lambda|ecr|sagemaker):[A-Za-z]+)"', hcl))
-    used -= {"lambda:FunctionUrlAuthType", "s3:prefix"}  # condition keys, not actions
+    used = set(re.findall(r'"((?:s3|dynamodb|logs|bedrock|lambda|ecr|sagemaker|events):[A-Za-z]+)"', hcl))
+    used -= {"lambda:FunctionUrlAuthType", "s3:prefix", "events:ManagedBy"}  # condition keys, not actions
     missing = sorted(a for a in used if not covered(a))
     assert not missing, f"the boundary misses {missing}"
 
@@ -433,6 +442,40 @@ def test_guardrail_rights_are_tag_guarded_and_cannot_untag() -> None:
     assert tag_guarded(b["ApplyAppGuardrails"])
     oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
     assert 'policy_arn = aws_iam_policy.deploy_guardrails.arn' in oidc
+
+
+def test_the_upload_scan_rights_are_tag_guarded_and_pass_only_the_scan_roles() -> None:
+    """ADR-0048. The deploy role makes a scan only with the product's tag, never removes a tag, and
+    hands GuardDuty the two scan roles and no other. Both policies stay under IAM's length limit."""
+    p = {st["Sid"]: st for st in render("malware_scan_policy.json.tftpl")["Statement"]}
+    passing = p.pop("PassTheScanRolesToGuardDutyOnly")
+    roles = f"arn:aws:iam::{ACCOUNT}:role/"
+    assert passing["Resource"] == [f"{roles}aref-dev-ingest-scan", f"{roles}aref-prod-ingest-scan"]
+    assert passing["Condition"] == {"StringEquals": {"iam:PassedToService": GUARDDUTY_SERVICE}}
+    for st in p.values():
+        assert tag_guarded(st), f"{st['Sid']} is not tag-guarded"
+        assert not [a for a in as_list(st["Action"]) if "Untag" in a or a.endswith("*")]
+    oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
+    assert "policy_arn = aws_iam_policy.deploy_malware_scan.arn" in oidc
+    for name in ("malware_scan_policy.json.tftpl", "boundary.json.tftpl"):
+        assert len(json.dumps(render(name), separators=(",", ":"))) < 6144, f"{name}: over IAM's limit"
+
+
+@pytest.mark.parametrize("name, env", [("deploy.yml", "DEV"), ("promote.yml", "PROD")])
+def test_the_sender_list_reaches_every_plan_from_a_secret(name: str, env: str) -> None:
+    """ADR-0048: deploy logs are public, so the list is a secret. A plan without it would stop."""
+    steps = [s for job in load(name)["jobs"].values() for s in job["steps"]]
+    plans = [s for s in steps if "plan -out=" in str(s.get("run", ""))]
+    assert len(plans) == 2
+    want = f"${{{{ secrets.INGEST_APPROVED_SENDERS_{env} }}}}"
+    assert all(step["env"]["TF_VAR_ingest_approved_senders"] == want for step in plans)
+
+
+def test_document_screening_is_off_in_both_environments() -> None:
+    for env in ("dev", "prod"):
+        text = (INFRA / "envs" / env / "variables.tf").read_text(encoding="utf-8")
+        switch = text.split('variable "document_screening_enabled"')[1].split("\n}")[0]
+        assert re.search(r"default\s+= false", switch)
 
 
 def test_the_deploy_role_fills_the_document_indexes_and_cannot_delete_one() -> None:

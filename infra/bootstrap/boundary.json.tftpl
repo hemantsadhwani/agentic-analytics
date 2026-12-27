@@ -147,6 +147,30 @@
       ]
     },
     {
+      "Sid": "UploadScanBucketEvents",
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketNotification", "s3:PutBucketNotification"],
+      "Resource": [
+        "arn:aws:s3:::aref-dev-docs-*",
+        "arn:aws:s3:::aref-prod-docs-*"
+      ]
+    },
+    {
+      "Sid": "KeepGuardDutysOwnRule",
+      "Effect": "Allow",
+      "Action": ["events:PutRule", "events:DeleteRule", "events:PutTargets", "events:RemoveTargets"],
+      "Resource": "arn:aws:events:${region}:${account_id}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*",
+      "Condition": {
+        "StringLike": {"events:ManagedBy": "malware-protection-plan.guardduty.amazonaws.com"}
+      }
+    },
+    {
+      "Sid": "ReadGuardDutysOwnRule",
+      "Effect": "Allow",
+      "Action": ["events:DescribeRule", "events:ListTargetsByRule"],
+      "Resource": "arn:aws:events:${region}:${account_id}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
+    },
+    {
       "Sid": "MlflowApps",
       "Effect": "Allow",
       "Action": "sagemaker:CallMlflowAppApi",

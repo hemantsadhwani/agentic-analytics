@@ -79,6 +79,9 @@ module "app" {
   ingest_enabled = var.ingest_enabled
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
+  # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists
+  document_screening_enabled = var.document_screening_enabled
+  ingest_approved_senders    = var.ingest_approved_senders
   # ADR-0044: dev spends at most $0.20 a day on models, prod $0.30, so $0.50 together
   daily_usd_cap           = 0.2
   secrets_manager_enabled = var.secrets_manager_enabled
