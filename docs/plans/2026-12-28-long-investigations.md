@@ -1,0 +1,54 @@
+# Plan: long investigations on Step Functions, and recall of past cases
+
+**Size:** risky (sign-in, money, personal records, infrastructure)
+**Date:** 2026-12-28
+**Status:** approved by the owner as release 7. Decision page: [ADR-0049](../adr/0049-long-investigations-and-past-cases.md).
+
+## Goal
+A signed-in person starts a long investigation, closes the page, and comes back to a checked answer that waits for an approver. A worker that dies loses one step. A finished case helps the next question, and only people who may read its data can ever see it.
+
+## Assumptions
+- "Existing image" means the files the service image and the chat zip both hold. The steps run from the zip, as the report Lambda does: a step is an event, and the image has no Lambda runtime for events.
+- "Sends twice" covers the two things sent: the start of the job and the reply to its task token. The product sends no e-mail.
+- A job that waits for an approver is not a running job. The person may start another one.
+- Sales data is open to everybody signed in today. The rule is a setting, so a narrower one needs no code.
+
+## Changes
+| Where | What |
+|---|---|
+| `agentic_reporting/long_investigation/` | The job: records, step ledger, access check, data version, the steps, the handler, the desk behind the API, past cases |
+| `skills/investigate-a-change/long.yaml` | The limits of one long job |
+| `agentic_reporting/investigate/graph.py`, `investigator.py` | One function split out, one optional field. The quick path answers the same |
+| `agentic_reporting/day_budget.py` | A charge that counts once for each step id |
+| `agentic_reporting/routes/long.py`, `session.py`, `web_api.py`, `service.py` | The routes; "forget everything" deletes the person's cases |
+| `infra/modules/app/long_investigation.tf`, `long_investigation.asl.json.tftpl` | State machine, function, roles, log group, alarm, routes. Off by default |
+| `infra/bootstrap/boundary.json.tftpl`, `infra/document_index.py` | Rights the owner applies; the case index |
+| `web/src/screens/LongInvestigations.tsx` | Start, progress, approve. Hidden when off |
+| `eval/state_machine.py`, `eval/long_investigation_eval.py` | A local interpreter of the deployed definition; the real-model run |
+
+## Reuse
+- `investigate.prepare`, `code_first`, `planner`, `agents`, `checker` and `writer` do the work. The long job only decides when.
+- `store` keeps every record. `approval.check_decision` is the sign-off rule. `blobs` holds large results.
+- `doc_search.EVERYONE` and the S3 Vectors call shapes of `doc_index` and `vectors_memory`.
+
+## Proof
+- `pytest tests/test_long_*.py`: a kill before and after every write and at every step boundary gives the same job, once.
+- The same tests drive `infra/modules/app/long_investigation.asl.json.tftpl`, the file Terraform deploys.
+- `terraform -chdir=infra/modules/app test`: off creates nothing; on, no right is wider than listed.
+- `python -m eval.long_investigation_eval` on development questions, under $1.20.
+
+## Out of scope
+- A deploy, and any AWS resource.
+- The quick investigation, its limits and its public page.
+- Feedback buttons and the learning loop.
+
+## Not now
+- An e-mail to approvers.
+- Restricted documents as evidence in an investigation.
+
+## Rollback
+Set `long_investigations_enabled = false` and deploy. The quick path never depended on it. The plan guard refuses to delete the resources, so the runbook gives the order.
+
+---
+
+## Record (filled in at the end)

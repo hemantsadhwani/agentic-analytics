@@ -91,6 +91,7 @@ class Investigator:
     charge_calls: Callable[[int], None] | None = None  # model calls past the first one
     playbook_path: str | None = None
     planner_mode: str = ""            # "": the environment's or the playbook's (code_first.mode_of)
+    run_caps: Any = None              # playbook.Caps of this run; None: the playbook's (limits.caps)
 
     def __call__(self, question: str, g: Any, idx: Any, lr: Any, *,
                  metric: str | None = None) -> Any:
@@ -135,7 +136,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
     s, pp = gate.scope, gate.periods
     assert s is not None and pp is not None
     pb = playbook.load(inv.playbook_path)
-    meter = Meter(caps(pb))
+    meter = Meter(inv.run_caps or caps(pb))
     inv_id = record.new_id()
     board = Board(inv_id, question)
     planner, docs, graph = _metered(inv, meter)
