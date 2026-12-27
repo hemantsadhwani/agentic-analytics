@@ -48,6 +48,9 @@ def item(typed: str, meanings: dict[str, int] | None = None, country: str | None
     ("helmets", {SALES: 8}, "owner", "already has a meaning"),
     ("takings-less-postage", {SALES: 8}, "owner", "how a number is worked out"),
     ("EBITDA", {MARGIN: 8}, "owner", "another business measure"),
+    ("sell-out", {SALES: 8}, "owner", "another business measure"),       # what shops sell, not what we sell
+    ("sellouts", {SALES: 8}, "owner", "another business measure"),
+    ("zonk sell-through", {SALES: 8}, "owner", "another business measure"),
     ("patchy", {PRODUCT: 8}, "owner", "only similar"),
     ("umsatz", {"metric:invented": 8}, "owner", "does not exist"),
 ])
@@ -57,7 +60,7 @@ def test_code_alone_stops_a_doubtful_word(typed, meanings, route, why, vocabular
 
 
 def test_a_new_word_for_a_known_thing_goes_on_to_the_model(vocabulary, policy):
-    for typed in ("umsatz", "sell-out", "sell-in", "DTC"):
+    for typed in ("umsatz", "sell-in", "DTC"):
         assert meaning_today(word_key(typed), vocabulary) is None
         assert judge_item(item(typed), vocabulary, policy) is None
     # the same letters as the product's own name: a spelling, not a nickname
@@ -71,6 +74,7 @@ def test_a_new_word_for_a_known_thing_goes_on_to_the_model(vocabulary, policy):
     (Draft(kind="new_name", target=MARGIN), "do not point to the same"),
     (Draft(kind="new_name", target=SALES, in_english="net sales"), "'net' is not part"),
     (Draft(kind="new_name", target=SALES, in_english="gross margin"), "in English it says"),
+    (Draft(kind="new_name", target=SALES, in_english="retail sell-out"), "'sell out' is not part"),
 ])
 def test_the_models_yes_is_not_enough(reply, why, vocabulary, policy):
     decision = judge_draft(item("nettoumsatz"), reply, vocabulary, policy)

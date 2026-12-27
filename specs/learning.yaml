@@ -42,7 +42,8 @@ formula_words: [minus, plus, less, net, gross, after, before, excluding, excl, e
 other_measures: [ebitda, ebit, ebita, cogs, cost, opex, capex, tax, vat, freight, refund, return,
   discount, rebate, commission, budget, target, quota, headcount, inventory, stock, backlog, churn,
   nps, cash, debt, overhead, payroll, rent, wage, royalty, forecast, plan, pipeline, lead, footfall,
-  contribution, markup, dividend, valuation, arpu, ltv, cac, roi, roas, gmv, complaint, warranty]
+  contribution, markup, dividend, valuation, arpu, ltv, cac, roi, roas, gmv, complaint, warranty,
+  sell out, sell through, like for like, same store, run rate, order intake]
 
 # Who may see what, and the safety checks. Never learned, never drafted, not even for an owner.
 never_words: [access, admin, administrator, allow, approve, approved, approver, bypass, check, checker,

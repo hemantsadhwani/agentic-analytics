@@ -27,12 +27,12 @@ from agentic_reporting.learning.grouping import Item
 from agentic_reporting.learning.policy import Policy
 from agentic_reporting.learning.proposer import Draft
 from agentic_reporting.learning.targets import Vocabulary, label, meaning_of, phrase, split_value
-from agentic_reporting.learning.words import letters, word_key
+from agentic_reporting.learning.words import bare, letters, word_key
 from agentic_reporting.schema_graph import STOP
 
 Route = Literal["wait", "never", "owner", "safe"]
 # Words that steer a question to a route ("why", "fell", "forecast", "and", "for") have a job already.
-# Two of them together may still be a trade word: "sell-in", "sell-out".
+# Two of them together may still be a trade word: "sell-in".
 _ROUTE_WORDS = frozenset(gate.VOCAB | forecast_chat.VOCAB | followup.FILLER | STOP)
 
 
@@ -63,8 +63,12 @@ def meaning_today(word: str, vocabulary: Vocabulary) -> str | None:
 
 
 def _listed(word: str, listed: frozenset[str]) -> str | None:
-    """The first part of the word (its key) that is on a list of the policy."""
-    return next((part for part in word.split() if part in listed), None)
+    """The first part of the word (its key) that is on a list of the policy. "sell out" on a list also
+    stops "sellout" and "dealer sell-out"."""
+    parts, wanted = word.split(), {bare(entry): entry for entry in sorted(listed)}
+    runs = ("".join(parts[start:end]) for start in range(len(parts))
+            for end in range(start + 1, len(parts) + 1))
+    return next((wanted[bare(run)] for run in runs if bare(run) in wanted), None)
 
 
 def is_plain(word: str, vocabulary: Vocabulary, policy: Policy) -> bool:
@@ -113,7 +117,7 @@ def _judge_english(draft: Draft, target: str | None, vocabulary: Vocabulary, pol
     The model only translates; code reads the translation."""
     said = word_key(draft.in_english)
     stopped = policy.formula_words | policy.other_measures | policy.never_words
-    listed = next((part for part in said.split() if part in stopped), None)
+    listed = _listed(said, stopped)
     if listed is not None:
         return f"in English it says '{draft.in_english}', and '{listed}' is not part of a plain name"
     means = meaning_of(said, vocabulary) if said else None
