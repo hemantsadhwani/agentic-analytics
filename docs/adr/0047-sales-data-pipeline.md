@@ -1,6 +1,6 @@
 # 47. How does sales data become a number we can trust, and trace?
 
-**Status:** chosen 28 Dec 2026. Built and tested offline. Not deployed, and off by default.
+**Status:** chosen 27 Dec 2026. Built and tested offline. Not deployed, and off by default.
 
 **In one line:** Keep the original, clean it once, count that nothing was lost, then switch.
 
@@ -19,10 +19,13 @@ flowchart LR
     G --> B{Do rows and money add up?}
     B -- yes --> L[Move one pointer: live]
     B -- no --> O[Old version stays, alarm]
+    Q --> P[Alarm: a person looks]
 ```
 
 - **Raw is never edited.** Each later layer can be made again from it.
-- **Bad rows wait with a reason.** More than 5% bad rows in one file stops the load.
+- **Bad rows wait with a reason, and somebody is told.** The good rows go live. The run still ends as failed, so the
+  alarm rings. More than 5% bad rows in one file stops the load.
+- **A live sale never disappears by itself.** If a new version lacks one, it does not go live until a person says yes.
 - **Money is exact.** Decimals, never floating-point numbers. Silver and gold must match to the last digit.
 - **One pointer names the live version.** A run writes beside it, checks, then moves it.
 - **Every gold row keeps its raw file and row number.**
@@ -38,6 +41,15 @@ flowchart LR
 - It has never run on AWS. The runbook lists the checks for the first run on dev.
 - There is one source system. A second one, with its own product codes, needs a table that maps codes to ids.
 - A file that is late waits quietly: the old version stays, but no alarm rings.
+- **An approved sender is only a folder name.** Whoever may write to `incoming/` can write to every sender's folder. What
+  closes it: one role for each sender, which may write only below `incoming/<its name>/`. No sender has access yet.
+- It does not compare `order_date` with `order_date_key`. A row where the two disagree is loaded.
+- `incoming/` only grows. The function has no delete right, so somebody must empty it.
+- A file's arrival time is the start of the run that found it, not the moment it was sent. Inside one run the order is
+  the order of the names.
+- The month check allows half a cent for each row, about $33 in all on the sample. A smaller fault in `monthly_sales`
+  alone would pass. Money in `fact_sales` is checked to the last digit.
+- The order of a file's columns is in the sample's loader (`samples/load_adventureworks.py`), not in the contract.
 
 ## Try it
 ```
@@ -70,8 +82,9 @@ python -m sales_pipeline trace --store .sales --order SO43697
 machine calls them once a day. Every step can be repeated.
 
 **The door.** A file enters raw only from a source in the contract, as a file name the contract knows, as UTF-8 text,
-under 100 MB. The sample's files must also have the pinned sha256. A refused file is written down in `ops/refused_files/`.
-The same table and hash twice is skipped. There is no virus scan: the files are text, and nothing opens them as a program.
+under 100 MB, and not blank. The sample's files must also have the pinned sha256. A refused file is written down in
+`ops/refused_files/`, and the run that first sees it ends as failed. The same sales file twice is skipped. A full table is
+different: the newest file **is** the table. So if A is sent, then B, then A again, the last A counts as new. There is no virus scan: the files are text, and nothing opens them as a program.
 
 **Where each raw row goes: exactly one place**
 
@@ -79,30 +92,48 @@ The same table and hash twice is skipped. There is no virus scan: the files are 
 |---|---|
 | Silver | The row is good |
 | Repeats | Same id and same values as an earlier row |
-| Quarantine `bad_shape` | Not the file's number of fields |
-| Quarantine `bad_value` | A required value is missing or not of its type |
-| Quarantine `unknown_code` | The product, store, customer, date, territory, promotion or currency is not known |
+| Quarantine `bad_shape` | Not the known number of fields. More fields pass only in a file a person accepted; the extra ones at the end are then ignored |
+| Quarantine `bad_value` | A required value is missing, or not written the way the source writes its type: `1_0`, `1e3` and `2026-01-31x` are bad |
+| Quarantine `unknown_code` | The product, store, customer, date, territory, promotion or currency is not known; or a sales reason belongs to no internet order line |
 | Quarantine `id_conflict` | Same id as an earlier row, other values |
+| Quarantine `replaced` | It was live until a person accepted a correction. It asks nothing of anybody |
 | Quarantine `odd_price` | The price, or money for one unit, is 10 times above or below the usual; or the quantity is not above zero |
 | Quarantine `odd_market_day` | A day of one territory in one channel is more than twice its best day so far (after 20 days of history) |
 
-History means the good rows of files that arrived earlier. A file is so always judged in the same way, however often
-a version is rebuilt. The first file has no history: its prices are compared with the products' list prices, and its market
+The quarantine says which column is wrong and what was expected. It never shows the value: that could be personal.
+
+History means the good rows of files that arrived earlier. So the same files and the same decisions always judge a row
+the same way, however often a version is rebuilt. The first file has no history: its prices are compared with the products' list prices, and its market
 days are not judged. The sample's files are pinned by hash instead.
 
 **The balance, for each run** (`ops/run_balance/`)
 
 | Check | Rule |
 |---|---|
-| Rows, for each file | raw = silver + quarantine + repeats |
+| Rows, for each file | raw = silver + quarantine + repeats. The lines are counted by other code than the parser's |
+| Separators, for each file | the number of `\|` characters is right for that many rows, so two rows read as one are found |
 | Rows, for each table | silver = gold |
 | Money | silver = gold, exactly |
 | Month totals | their sum differs from gold by at most half a cent for each row; units are equal |
 
-Then the new version is compared with the live one. Total sales or rows moving more than 25% wait for a person.
+A version goes live only if this run's own record says `balanced` and gold still has the same rows and money. Then it is
+compared with the live one. Total sales or rows moving more than 25%, or a live sale that is missing, wait for a person.
 
-**A person can decide** (runbook): accept a file's unusual values, withdraw a file, accept a version, roll back.
-A version taken back is never published again by a run.
+**When a person is called.** The run ends as failed, and the alarm rings once, when: rows wait that did not wait in the
+live version; a file is refused for the first time; the load stopped; the version was refused; the rules are held.
+
+**A correction to a row that is already loaded.** Same id, other values: a correction or a mistake, and code cannot tell
+which. So the new row waits and the old one stays live. When a person accepts the file, its rows take the place of the old
+ones, and each old row moves to the quarantine as `replaced`. Two different rows for one id inside one file still
+wait, also when the file is accepted. Not chosen: "the last row wins". A sender's mistake would then change live sales
+and nobody would know.
+
+**A person can decide** (runbook): accept or withdraw a file, accept a version, take a decision back, roll back. A
+decision keeps its time, its reason and the ones before it. A name nobody has is refused.
+
+**Roll back stays rolled back.** It withdraws the files the bad version had and the good one had not. If the code or the
+contract changed between the two, it also holds this release: every run ends as failed until a new release, or until a
+person lifts the hold. A run that is under way looks at the decisions again before it switches.
 
 **Two runs at once.** Both write the same version, because a version is named after its files, decisions and rules.
 The pointer moves only if nobody moved it since the run read it (S3 `If-Match`). A run that loses starts again from
@@ -111,7 +142,7 @@ The pointer moves only if nobody moved it since the run read it (S3 `If-Match`).
 **One formula for each number.** `monthly_sales` runs the governed SQL of `specs/metrics.yaml` as written. Money
 goes in as whole ten-thousandths of a dollar, so sums are exact.
 
-**Measured on the pinned files, 28 Dec 2026** (`python -m eval.sales_gold_eval`, `eval/results/sales_gold_same_answers.json`)
+**Measured on the pinned files, 27 Dec 2026** (`python -m eval.sales_gold_eval`, `eval/results/sales_gold_same_answers.json`)
 
 | What | Result |
 |---|---|
@@ -124,7 +155,7 @@ goes in as whole ten-thousandths of a dollar, so sums are exact.
 | Whole run, laptop | 6 s; 516 MB of memory at the peak |
 
 The one-cent differences are exact half cents. Today's database adds floating-point numbers, so a half cent can round
-either way there. Gold rounds it up. The live site does not use `monthly_sales`.
+either way there. Gold rounds it away from zero. The live site does not use `monthly_sales`.
 
 **Why the Glue tables read a copy.** The tables point at `live/`, a copy of the live version, and never move. So the
 function needs no right to change the catalogue, and Terraform owns the tables alone. The price: the copy is made one
@@ -133,6 +164,10 @@ needs all tables of one moment reads `gold/live.json` and that version's folder.
 
 **Personal data.** Raw keeps the customer file as it came, with invented names, e-mails and addresses. Silver and gold
 never read those columns. No Glue table points at raw.
+
+**What reaches AWS while it is off.** Two things. The next deploy builds a new pipeline image, because this package is in
+it, and the forecasting and document functions share that image. And when the owner applies the bootstrap lines, the
+deploy role has the Glue and Athena rights from that moment, switched on or not.
 
 **Lake Formation is not built.** It is the AWS service that decides who may read which rows and columns. It would add: a
 country manager sees only their country, a column can be hidden, and one rule covers Athena and every other tool. Today

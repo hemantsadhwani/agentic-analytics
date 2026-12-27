@@ -40,9 +40,9 @@ The live site does not change: it reads its SQLite file until release 4.
 
 ## 6. Rollback
 The switch is `sales_pipeline_enabled = false`. The product does not read these tables, so nothing else moves.
-A bad version is taken back with one step: `rollback`.
+A bad version is taken back with one step: `roll_back`. It also withdraws the files that made it bad.
 
-## 7. Record, 28 Dec 2026
+## 7. Record, 27 Dec 2026
 
 **What changed.** Steps 1 to 8 are built. Nothing was deployed and no AWS call was made. Model cost: $0.
 
@@ -60,7 +60,31 @@ A bad version is taken back with one step: `rollback`.
 - All tests, in six groups: 3,379 passed, 108 skipped, 0 failed. One more was added after: the comparison can fail.
 - `terraform test` in `infra/modules/app`: 61 passed, six of them for `sales.tf`. `validate`: dev, prod and bootstrap.
 
+**After an independent review (27 Dec 2026).** The review ran the pipeline on broken files. Every finding was
+reproduced first, then a failing test was written, then the code was changed.
+
+| Found | Now |
+|---|---|
+| The image that installs the project missed this package | Copied, and a test compares every such Dockerfile with `pyproject.toml` |
+| A file with other line ends or a new column lost or shifted rows, and the balance agreed | Only the known width passes; the balance counts in its own way |
+| A blank file broke every later run | Refused at the door |
+| Live sales could disappear, or a correction wait, in a green run | The run ends as failed and the alarm rings; a live sale cannot disappear without a yes |
+| Nobody could apply a correction | Accepting the file applies it |
+| A roll back lasted until the next file | It withdraws the files, or holds the release |
+| A full table sent again after a newer one was skipped | It counts as new |
+| The quarantine could show a personal value | It shows the column and the type only |
+| Publish did not ask for the balance | It needs the run's own balanced record |
+| `customer_key` and `store_key` were called required | They can be empty in the table; each file must fill its own |
+
+Two unused columns of the real product file hold a zero character for "blank". A first version of the new door
+refused that file. The proof on the real files found it. The rule now refuses a file only when more than a quarter
+of its bytes are zeros, as in UTF-16 text.
+
+After these changes: all tests in five groups, 3,446 passed, 108 skipped, 0 failed. `terraform test`: 61 passed. The proof on
+the real files gave the same result as before: 27 of 27, no different cell, nothing in quarantine.
+
 ## 8. Not now
+- One role for each sender. Today a sender is only a folder name.
 - An alarm when a file is late.
 - A map from a second system's product codes to ours.
 - Building only the new days, and deleting old versions.
