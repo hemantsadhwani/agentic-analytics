@@ -39,6 +39,7 @@ company data is used.
 | Investigations | "Why did it change?" between two periods: code measures every split, four specialist agents gather the evidence, and a planner steps in when no part stands out; then a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
+| Learning new names (off, not deployed) | When enough different people use a new word for a known thing, a monthly job learns it: a model drafts, code decides, every test question must read as before, a few people get it first, and one number takes it back. Its one proof run on real models failed; the fault is fixed, a new proof is not run yet. | [ADR-0046](docs/adr/0046-learning-new-names.md), [runbook](docs/runbooks/learning.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
 | Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
@@ -306,13 +307,14 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 44 pages, each with a diagram first (numbered 0001 to 0045; there is no 0043) |
+| [docs/adr](docs/adr/) | One page per decision, 45 pages, each with a diagram first (numbered 0001 to 0046; there is no 0043) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
 
 - The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
+- The learning loop is built and tested offline, and switched off. It has not learned from real users, and it has no passed proof on the real models ([ADR-0046](docs/adr/0046-learning-new-names.md)).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
 - The first graph question after an idle spell waits a few seconds (6 to 13 s measured) while the Neptune graph session starts; the answer says so.
 - The checker proves each number came from the data. It cannot prove a sentence made of true numbers is true; the reviewer must read it.
@@ -438,7 +440,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0041 the document search on Amazon S3 Vectors](docs/adr/0041-document-index-on-s3-vectors.md) ·
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
 [0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
-[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md)
+[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
+[0046 how the product learns new names](docs/adr/0046-learning-new-names.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

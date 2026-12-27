@@ -2,7 +2,7 @@
 
 **Size:** risky (it changes how a live question is read, stores a trace of what people type, and adds a scheduled job)
 **Date:** 2026-12-28
-**Status:** approved by the owner on 27 Dec 2026 as release 2 of the build plan. Built on branch `r2-learning`. Not deployed.
+**Status:** approved by the owner on 27 Dec 2026 as release 2 of the build plan. Built on branch `r2-learning`. Not deployed. The proof run failed (see Record).
 
 ## Goal
 When enough different people use a new word for something the product already knows, the product learns that word by itself, in that country, tested and with a way back.
@@ -28,7 +28,7 @@ When enough different people use a new word for something the product already kn
 ## Reuse
 - `memory.resolve_target` and `memory.shared_meaning` already decide what a word means today. The router uses them.
 - `followup.parse` already reads a question into its parts. Two such readings, compared, say what a person meant.
-- `ingest/handler.py` and `ingest.tf` are the pattern for the function and the state machine. `scheduler.tf`'s pattern in `pipeline.tf` gives the monthly start.
+- `ingest/handler.py` and `ingest.tf` are the pattern for the function and the state machine. The schedule in `pipeline.tf` gives the monthly start.
 - `embeddings.py`, `providers/`, `day_budget.py`, `ingest/checks.find_pii` and `prompt_guard` are used as they are.
 
 ## Steps
@@ -60,7 +60,27 @@ At most $1 of model calls for the whole build. One monthly run: a few cents.
 
 ## Rollback
 - One word or one version: `python -m agentic_reporting.learning rollback --to N` (one number; no release).
-- The feature: `learning_enabled = false`, the default.
+- The feature: `learning_paused = true`. It is off by default (`learning_enabled = false`); once on, turning that back would delete resources, which the deploy refuses.
 
 ## Record
-To be filled in at the end.
+**What changed.** The app can save words it does not know (`agentic_reporting/learning/`), a monthly job can learn them, and answers can use them. All of it is off by default: nothing was deployed, and no AWS store was written.
+
+**Why.** People use their own words, and adding each one by hand does not keep up.
+
+**Proof: failed.** One run on the real models, 27 Dec 2026, `eval/results/learning_proof.json`:
+
+- 0 of 10 true words were learned (8 were needed).
+- No false word went live, and no answer on the test set changed.
+- There was no learned word to roll back, so that part failed too.
+
+All 20 words were judged as the crowd file says. One of them, "sell-in", clashed with the ordinary words "sell in" in a test question. The code blamed all ten words for it and released none.
+
+**After the run.** The fault is fixed, with tests that failed first. The proof crowd then passed offline with a stand-in model that knows the answers, and the development crowd passed on the real models (10 of 11 true, 0 of 12 false). Neither is a proof. A new proof needs a new crowd, written before its run. That is the owner's decision.
+
+**Different from the plan.**
+
+- The offline proof runs twice: with a drafter that tells the truth, and with one that agrees with everybody. Four of the ten false words can only be stopped by a model; the crowd file marked them before any run.
+- A pause switch was added.
+- A person who objects to a word of the shared vocabulary ("no, by turnover I meant margin") is not recorded. The word keeps its meaning, but the owner gets no file about it.
+
+**Spent on models:** $0.23 of $1.

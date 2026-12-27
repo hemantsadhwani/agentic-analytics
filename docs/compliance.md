@@ -23,7 +23,7 @@ Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2
 
 **Audit.** Report decisions: one row per decision, create-only, on the state store
 (`audit.py`). Chat answers in the cloud: one JSON log line per answer, no hash chain. On the command
-line: a local file where each line carries the hash of the line before it (`chat._Audit`).
+line: a local file where each line carries the hash of the line before it (`chat_audit.py`).
 Investigations: a run record per investigation, 90 days
 (`investigate/record.py`). Demand reviews: a task table whose states only move forward
 (`demand_agent/taskstore.py`). Every answer and review: one trace (ADR-0037), no text and no
@@ -59,6 +59,6 @@ user ids in spans unless switched on.
 |---|---|---|
 | Purpose and minimum data | demo data is synthetic or the public AdventureWorks sample; no customer data; sign-in keeps the Cognito user id | |
 | Security safeguards (s. 8(5)) | per-user isolation; least-privilege roles inside a boundary; encrypted state and buckets; error text redacted; PII in ingested files quarantined (`ingest/checks.py`), masked by the managed guardrail when on | |
-| Retention and erasure (s. 8(7)) | investigation records expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions and other threads | an expiry for chat threads and report rows; erasing investigation records on request |
+| Retention and erasure (s. 8(7)) | investigation records and the learning loop's records (off by default) expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions, learning records and other threads | an expiry for chat threads and report rows; erasing investigation records on request |
 | Breach notice (s. 8(6)) | alarms on errors; logs and traces in the account | a breach-notice runbook |
 | Notice and consent (ss. 5, 6) | | a notice and consent screen |

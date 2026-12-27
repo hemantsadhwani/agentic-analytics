@@ -185,6 +185,14 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
+agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, learned monthly. OFF
+                       (LEARNING_ENABLED unset; Terraform learning_enabled = false), NOT deployed. learner.py = the
+                       app's side; steps.py = group, propose, route, test, release (each writes one file once);
+                       routing.py = code decides, never the model; library.py = versions + pointer; lists and limits in
+                       specs/learning.yaml. `python -m agentic_reporting.learning show|rollback|take-back`.
+                       eval/learning_eval.py = an INVENTED crowd; the one proof run on real models FAILED (27 Dec 2026,
+                       eval/results/learning_proof.json); never say it learned from real users or that it passed.
+                       chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
                        specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN

@@ -220,6 +220,31 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
+### Learning new names (ADR-0046; off by default, not deployed)
+
+People ask with their own words. The app saves only a word it did not understand, what the person
+then meant, the country, the day and a scrambled person code. Once a month a job turns words that
+enough different people share into names the product knows.
+
+```
+a question  ->  learning/learner.py   saves the word and what it meant (state table, 90 days)
+                                              |
+Step Functions, monthly (learning.tf):  group -> propose -> route -> test -> release
+                                              |                         |
+                     owner/<word>.yaml  <- a doubt             versions/<n>.json + live.json
+                                                                        |
+the next question  <-  learning/reading.py   puts the known words in, below the vocabulary and
+                                             below the person's own saved words
+```
+
+| Step (`learning/`) | What it does | Model |
+|---|---|---|
+| Group (`grouping.py`, `rollout.py`) | Joins spellings, counts different people for each country, moves live words wider or takes them back | Titan (how near two words are) |
+| Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
+| Route (`routing.py`) | Safe, the owner's, never, or wait | none |
+| Test (`regression.py`) | Every open golden question must read as before; then 10 on the chat model | the chat model |
+| Release (`library.py`) | A new version that never changes, and one move of the pointer | none |
+
 ### Modules
 
 | Module | Role |
@@ -244,6 +269,8 @@ copy of the typed parts, and a test proves it equals the agent's.
 | Property | Enforced by | Proven by |
 |---|---|---|
 | Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
+| Learned names cannot change a known word | `learning/reading.py` (`_replaceable`), `learning/routing.py` | `tests/test_learning_in_use.py`, `tests/test_learning_routing.py` |
+| A learning run releases once, whatever stops it | `learning/library.py`, one file per step | `tests/test_learning_steps.py` |
 | SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
 | No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |
 | Human publish gate | `gate_node` → `interrupt()` | `tests/test_graph.py`, `tests/test_cli.py` |
