@@ -16,13 +16,15 @@
 # Why the switch defaults to false. The workload boundary does not yet let a role answer a task token
 # or ask the user pool for a person's groups. The owner applies that bootstrap change first
 # (docs/runbooks/long_investigations.md), then sets long_investigations_enabled = true. Off, this file
-# creates nothing and changes no environment, so merging it changes no plan.
+# creates nothing and changes no environment. One rule in artifacts.tf is always there: it deletes old
+# files under reports/long/, so nothing is left lying when the switch goes back.
 #
 # While a job waits for its approver nothing runs: Step Functions holds the token and bills nothing for
-# waiting (Standard bills per state transition). Cost when idle: the one alarm, $0.10 a month.
+# waiting (Standard bills per state transition). Cost when idle: the one alarm reads three
+# metrics, $0.30 a month.
 
 variable "long_investigations_enabled" {
-  description = "Long investigations (ADR-0049): the state machine, its function, the routes and the page part. false: nothing in long_investigation.tf exists. Needs auth_enabled."
+  description = "Long investigations (ADR-0049): the state machine, its function, the routes and the page part. false: nothing in long_investigation.tf exists. Needs auth_enabled and the service image: its routes answer there only."
   type        = bool
   default     = false
 }
@@ -68,7 +70,8 @@ variable "sales_data_readers" {
 }
 
 locals {
-  long_on       = var.long_investigations_enabled && local.auth_on
+  # The zip chat function has no such routes: without the service image the page would find nothing.
+  long_on       = var.long_investigations_enabled && local.auth_on && local.service_on
   long_name     = "${local.name}-long"
   long_timeout  = 300      # seconds of one step; long.yaml stops the models at 240
   long_running  = 8 * 3600 # seconds a job may run before it waits: long.yaml's 6 hours, and room to finish
@@ -147,7 +150,9 @@ resource "aws_iam_role_policy" "long" {
       Resource = [aws_s3_bucket.artifacts.arn] },
       { Sid = "SearchDocumentsAndCases", Effect = "Allow", Action = local.doc_index_read,
       Resource = [local.doc_index_arn] },
-      { Sid = "KeepAPastCase", Effect = "Allow", Action = ["s3vectors:PutVectors"], Resource = [local.long_cases] },
+      # DeleteVectors: a case that expired or was forgotten leaves the index when a search meets it
+      { Sid = "KeepAndDropPastCases", Effect = "Allow", Action = ["s3vectors:PutVectors", "s3vectors:DeleteVectors"],
+      Resource = [local.long_cases] },
       local.long_people,
       local.long_token,
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -266,7 +271,9 @@ resource "aws_iam_role_policy" "chat_long" {
       Resource = [local.long_sfn_arn] },
       local.long_token,
       local.long_people,
-      { Sid = "ForgetAPastCase", Effect = "Allow", Action = ["s3vectors:DeleteVectors"], Resource = [local.long_cases] },
+      # PutVectors: when Step Functions does not wake a job, the API does its last steps itself
+      { Sid = "KeepAndDropPastCases", Effect = "Allow", Action = ["s3vectors:PutVectors", "s3vectors:DeleteVectors"],
+      Resource = [local.long_cases] },
     ]
   })
 }
@@ -282,12 +289,12 @@ resource "aws_apigatewayv2_route" "long" {
 
 # --- the alarm ---------------------------------------------------------------------------------
 
-# A job that failed, ran out of time or was aborted. A job that ended itself (cancelled, no right to the
+# A job that failed, ran out of time or was aborted, or an approved one whose past case could not be kept. A job that ended itself (cancelled, no right to the
 # data any more, the data changed) or was rejected is a success here: it rings nobody.
 resource "aws_cloudwatch_metric_alarm" "long_failed" {
   count               = local.long_on ? 1 : 0
   alarm_name          = "${local.long_name}-failed"
-  alarm_description   = "A long investigation failed after its retries. The runbook docs/runbooks/long_investigations.md says where to look."
+  alarm_description   = "A long investigation failed after its retries, or its past case could not be kept. The runbook docs/runbooks/long_investigations.md says where to look."
   evaluation_periods  = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"

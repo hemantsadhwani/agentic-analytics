@@ -3,6 +3,7 @@
     python infra/document_index.py bucket --env dev                  # prints the bucket's name
     python infra/document_index.py fill --env dev                    # the deploy, before the new code
     python infra/document_index.py cases --env dev                   # the index of past cases (ADR-0049)
+    python infra/document_index.py forget-case --env dev --id <case>  # an operator deletes one past case
     python infra/document_index.py show --env dev                    # how many chunks each part holds
     python infra/document_index.py delete --bucket <name>            # only when asked (a test bucket)
 
@@ -114,16 +115,38 @@ def run_fill(env: str) -> int:
     return 1 if lost else 0
 
 
+def _open_cases(env: str) -> tuple[Any, str]:
+    from agentic_reporting.aws_clients import s3_vectors
+    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.long_investigation.cases import CaseIndex, index_name
+    bucket, embedder = bucket_name(env), get_embedder("titan")
+    return CaseIndex(s3_vectors(), bucket, index_name(DB.stem, embedder), embedder), bucket
+
+
 def run_cases(env: str) -> int:
     """The empty index of the past cases, made once before long investigations are switched on. The
     product fills it; deleting a case empties it. Nothing is embedded here."""
-    from agentic_reporting.aws_clients import s3_vectors
-    from agentic_reporting.embeddings import get_embedder
-    from agentic_reporting.long_investigation.cases import INDEX_SETTINGS, CaseIndex, index_name
-    client, bucket, embedder = s3_vectors(), bucket_name(env), get_embedder("titan")
-    index = CaseIndex(client, bucket, index_name(DB.stem, embedder), embedder)
-    made = ensure(client, bucket, index, {**TAGS, "env": env}, INDEX_SETTINGS)
+    from agentic_reporting.long_investigation.cases import INDEX_SETTINGS
+    index, bucket = _open_cases(env)
+    made = ensure(index.client, bucket, index, {**TAGS, "env": env}, INDEX_SETTINGS)
     print(f"created {', '.join(made)}" if made else f"index {index.name} is there")
+    return 0
+
+
+def run_forget_case(env: str, case_id: str) -> int:
+    """Deletes one past case by its id: the row, its owner's pointer and its vector. For an operator
+    who must take a case away that is not theirs. The id is on the page: ``/long``, or a case's link."""
+    from agentic_reporting.long_investigation import forget
+    from agentic_reporting.store.base import ORG
+    from agentic_reporting.store.dynamodb import DynamoStore
+    store = DynamoStore(f"aref-{env}-state")
+    row = store.get(ORG, forget.KIND, case_id)
+    _open_cases(env)[0].delete([case_id])                # also a vector whose row is gone already
+    if row is None:
+        print(f"no past case {case_id}: nothing but its vector could be left, and that is deleted")
+        return 1
+    forget.delete_rows(store, case_id, row["owner"])
+    print(f"deleted the past case {case_id}")
     return 0
 
 
@@ -140,9 +163,10 @@ def delete(bucket: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=("bucket", "fill", "cases", "show", "delete"))
+    parser.add_argument("action", choices=("bucket", "fill", "cases", "forget-case", "show", "delete"))
     parser.add_argument("--env", choices=("dev", "prod"))
     parser.add_argument("--bucket", help="for delete: the bucket's full name")
+    parser.add_argument("--id", help="for forget-case: the case's id")
     args = parser.parse_args(argv)
     os.environ.setdefault("AWS_REGION", "ap-south-1")
     if args.action == "delete":
@@ -155,6 +179,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "bucket":
         print(bucket_name(args.env))
         return 0
+    if args.action == "forget-case":
+        if not args.id:
+            parser.error("forget-case needs --id")
+        return run_forget_case(args.env, args.id)
     if args.action in ("fill", "cases"):
         return (run_fill if args.action == "fill" else run_cases)(args.env)
     print(json.dumps(_open(args.env)[0].parts(), indent=1))

@@ -1,7 +1,7 @@
 # Offline checks of long investigations (long_investigation.tf, ADR-0049): mock AWS, no account, no cost.
 #   terraform -chdir=infra/modules/app init -backend=false && terraform -chdir=infra/modules/app test
-# What they prove: off by default (nothing created and no environment changed, so merging changes no
-# plan); on, the function, the state machine, the routes and every grant are the design's and no wider.
+# What they prove: off by default (nothing created and no environment changed; only the rule that deletes
+# old files is there); on, the function, the state machine, the routes and every grant are the design's and no wider.
 
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
@@ -75,8 +75,10 @@ run "off_by_default_creates_nothing" {
     error_message = "switched off (the default), long_investigation.tf creates nothing"
   }
   assert {
-    condition     = length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 1
-    error_message = "off, the artifacts bucket keeps its one lifecycle rule"
+    condition = (length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 2
+      && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
+    && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].expiration[0].days == 90)
+    error_message = "off too, files from when it was on are deleted after 90 days"
   }
   assert {
     condition     = output.long_state_machine_arn == null && output.long_function == null
@@ -102,6 +104,7 @@ run "it_needs_the_sign_in" {
   variables {
     long_investigations_enabled = true
     auth_enabled                = false
+    service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
   }
   assert {
     condition     = length(aws_lambda_function.long) == 0 && length(aws_sfn_state_machine.long) == 0
@@ -109,9 +112,20 @@ run "it_needs_the_sign_in" {
   }
 }
 
+run "it_needs_the_service_image" {
+  command = apply
+  variables { long_investigations_enabled = true }
+  assert {
+    condition = (length(aws_lambda_function.long) == 0 && length(aws_sfn_state_machine.long) == 0
+    && length(aws_apigatewayv2_route.long) == 0 && !can(jsondecode(aws_s3_object.site_config.content).long_investigations))
+    error_message = "the zip chat function has no such routes: nothing is created and the page shows nothing"
+  }
+}
+
 run "on" {
   command = apply
   variables {
+    service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
     long_investigations_enabled = true
     permissions_boundary        = "aref-workload-boundary"
     sales_data_readers          = ["sales", "board"]
@@ -163,7 +177,10 @@ run "on" {
 
 run "the_routes_need_a_token" {
   command = apply
-  variables { long_investigations_enabled = true }
+  variables {
+    long_investigations_enabled = true
+    service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  }
   assert {
     condition     = length(aws_apigatewayv2_route.long) == 8 && alltrue([for route in aws_apigatewayv2_route.long : route.authorization_type == "JWT"])
     error_message = "eight routes, each behind the JWT authorizer"
@@ -172,12 +189,15 @@ run "the_routes_need_a_token" {
 
 run "the_grants_are_no_wider" {
   command = apply
-  variables { long_investigations_enabled = true }
+  variables {
+    long_investigations_enabled = true
+    service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  }
   assert {
     condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.long[0].policy).Statement : s.Action])) == toset([
       "bedrock:InvokeModel", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query",
       "dynamodb:DeleteItem", "s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3vectors:QueryVectors",
-      "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:GetIndex", "s3vectors:PutVectors",
+      "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:GetIndex", "s3vectors:PutVectors", "s3vectors:DeleteVectors",
       "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser", "states:SendTaskSuccess",
     "logs:CreateLogStream", "logs:PutLogEvents"])
     error_message = "the steps may do these things and nothing else"
@@ -195,8 +215,8 @@ run "the_grants_are_no_wider" {
   assert {
     condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.chat_long[0].policy).Statement : s.Action])) == toset([
       "states:StartExecution", "states:SendTaskSuccess", "cognito-idp:AdminGetUser",
-    "cognito-idp:AdminListGroupsForUser", "s3vectors:DeleteVectors"])
-    error_message = "the chat gains these five actions and no other"
+    "cognito-idp:AdminListGroupsForUser", "s3vectors:PutVectors", "s3vectors:DeleteVectors"])
+    error_message = "the chat gains these six actions and no other"
   }
   assert {
     condition     = jsondecode(aws_iam_role_policy.long_sfn[0].policy).Statement[0].Resource == [aws_lambda_function.long[0].arn]

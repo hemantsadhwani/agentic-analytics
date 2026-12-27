@@ -7,12 +7,15 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from long_helpers import DEFINITION
 from test_document_index_script import Account
 
+from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.long_investigation import rules
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,11 +40,10 @@ def test_terraform_fills_every_place_of_the_definition() -> None:
     assert set(re.findall(r"(?m)^    (\w+) +=", call)) == places
 
 
-def test_the_gateway_and_the_service_have_the_same_routes(monkeypatch: Any) -> None:
+def test_the_gateway_and_the_service_have_the_same_routes() -> None:
     from agentic_reporting.routes import long
-    monkeypatch.setenv("LONG_INVESTIGATIONS", "1")
-    served = {f"{method} {re.sub('{.*?}', '{id}', route.path)}" for router in long.routers()
-              for route in router.routes for method in route.methods}
+    served = {f"{method} {re.sub('{.*?}', '{id}', route.path)}" for route in long.router.routes
+              for method in route.methods}
     block = TF.split("long_routes = ", 1)[1].split("])", 1)[0]
     assert set(re.findall(r'"([A-Z]+ /api[^"]+)"', block)) == served
 
@@ -69,6 +71,31 @@ def test_the_boundary_allows_all_but_the_one_line_the_owner_must_accept() -> Non
     assert wanted - allowed == {"states:SendTaskSuccess"}
     runbook = (ROOT / "docs" / "runbooks" / "long_investigations.md").read_text(encoding="utf-8")
     assert '"Action": "states:SendTaskSuccess"' in runbook and "NO_RESOURCE_WRITES" in runbook
+
+
+def test_an_operator_deletes_one_case_by_its_id(monkeypatch: Any, capsys: Any) -> None:
+    from test_long_cases import a_case
+
+    from agentic_reporting.long_investigation import cases
+    from agentic_reporting.long_investigation.records import iso
+    from agentic_reporting.store import dynamodb
+    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.vectors_memory import MemoryVectors
+    store, vectors, tables = MemoryStore(), MemoryVectors(), []
+    index = cases.CaseIndex(vectors, "bucket", "cases-test", FakeEmbedder())
+    monkeypatch.setattr(dynamodb, "DynamoStore", lambda table: tables.append(table) or store)
+    monkeypatch.setattr(document_index, "_open_cases", lambda env: (index, "bucket"))
+    kept = cases.Cases(store, index, rules.load())
+    later = iso(time.time() + 86400)
+    for name in ("long-1", "long-2"):
+        kept.save(a_case(name, expires_at=later))
+    assert document_index.main(["forget-case", "--env", "dev", "--id", "long-1"]) == 0
+    assert tables == ["aref-dev-state"] and set(vectors._rows) == {"long-2"}
+    assert kept.read("long-1", {"sales"}) is None and kept.mine("u:zoe") == ["long-2"]
+    assert document_index.main(["forget-case", "--env", "dev", "--id", "long-1"]) == 1      # it says so
+    assert "deleted the past case long-1" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        document_index.main(["forget-case", "--env", "dev"])
 
 
 def test_the_script_makes_the_cases_index_once(monkeypatch: Any, capsys: Any) -> None:

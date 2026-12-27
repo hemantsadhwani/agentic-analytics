@@ -47,14 +47,13 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     noncurrent_version_expiration { noncurrent_days = var.noncurrent_version_days }
     abort_incomplete_multipart_upload { days_after_initiation = 7 }
   }
-  dynamic "rule" { # a step's large result goes with its record (long.yaml keep_days)
-    for_each = local.long_on ? [1] : []
-    content {
-      id     = "expire-long-investigations"
-      status = "Enabled"
-      filter { prefix = local.long_files }
-      expiration { days = 90 }
-    }
+  # A long investigation's large results go with its record (long.yaml keep_days). Always here, also while
+  # the feature is off: files written before it was switched off must still end (ADR-0049).
+  rule {
+    id     = "expire-long-investigations"
+    status = "Enabled"
+    filter { prefix = local.long_files }
+    expiration { days = 90 }
   }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }
