@@ -226,7 +226,7 @@ def test_a_file_that_was_taken_out_rings_the_alarm_when_it_comes_again(world) ->
     settings, _ = world
     send(settings)
     scan(settings)
-    block(settings.store, sha256(PDF), set(), by="Asha", why="planted")
+    block(settings.store, sha256(PDF), {}, by="Asha", why="planted")
     with pytest.raises(door.DoorRefused, match="blocked"):
         steps.land(settings, upload())
 

@@ -13,12 +13,13 @@ none of ours.
   price, standard cost, and sales by year, quarter or month;
 * sentences: "The list price of the X is $5", "The X costs $5", "Internet sales in 2012 were $5.8 million".
 
-**When it stays silent:** another currency in the same row, sentence or heading, a sale, a discount, an old
-price, "from" or "up to" a price, a target or a forecast, a period our data does not cover from first to
-last day, a quarter or month with no year, a sales figure that may be a count (no dollar sign and no
-cents), a number written another way ("2.294,99"), two products in one sentence, a product called by one
-common word ("a chain"), or any wording it does not know. A price agrees when it is any price we ever had
-for that product; rounding is accepted. So silence is not proof that a number is right.
+**When it stays silent:** another currency in the same row or sentence, or in the heading of the table or
+the section (not in the title of the whole document: that would switch the check off for every row), a sale,
+a discount, an old price, "from" or "up to" a price, a target or a forecast, a period our data does not
+cover from first to last day, a quarter or month with no year, a sales figure that may be a count (no dollar
+sign and no cents), a number written another way ("2.294,99"), two products in one sentence, a product
+called by one common word ("a chain"), or any wording it does not know. A price agrees when it is any price
+we ever had for that product; rounding is accepted. So silence is not proof that a number is right.
 """
 
 from __future__ import annotations
@@ -46,6 +47,8 @@ _CELL = re.compile(rf"(?P<dollar>\$)?\s?(?P<number>{_AMOUNT})")
 _DOLLARS = re.compile(rf"\$\s?({_AMOUNT})|(?<![\d.,])({_AMOUNT})\s?(?:USD|(?:US )?dollars)\b", re.IGNORECASE)
 _THOUSANDS_OR_CENTS = re.compile(r"[1-9]\d{0,2}\.\d{3}")      # "2.294" may be 2,294 in another country
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[\"'A-Z])")
+# A row that ends with a number, and then a sentence of its own: "...; List price: 1.00. It ships free."
+_ROW_THEN_SENTENCE = re.compile(rf"(?P<row>.*?: \$?\s?{_AMOUNT}\.)\s+(?P<rest>[\"'A-Z][^;]*)")
 # Words that make a price another price than ours: an offer, the past, a range, a part of something.
 _OTHER_PRICE = re.compile(
     r"%|\b(?:sale|discount\w*|offers?|promo\w*|off|save|saving\w*|special|clearance|now|was|were|old|former\w*"
@@ -305,22 +308,38 @@ def _row_sales(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[
 
 # --- the document --------------------------------------------------------------------------------
 
+def _heading(title: str) -> str:
+    """The section and the table a text stands under, without the document's own title: the chunker writes
+    "<document>, page 3, <section>, table <name>"."""
+    return "".join(re.split(r", page \d+\b", title, maxsplit=1)[1:])
+
+
+def _row_and_sentences(line: str) -> tuple[str, list[str]]:
+    """A line as one table row ("" when it is none) and the sentences before and after that row."""
+    after = _SENTENCE.split(line)
+    before: list[str] = []
+    while len(after) > 1 and ": " not in after[0]:
+        before.append(after.pop(0))
+    row = " ".join(after)
+    if not cells(row):
+        return "", before + after
+    cut = _ROW_THEN_SENTENCE.fullmatch(row)
+    return (cut["row"], before + _SENTENCE.split(cut["rest"])) if cut else (row, before)
+
+
 def find_clashes(chunks: list[Chunk], ours: OurNumbers) -> list[Clash]:
     """Every statement of the document that disagrees with our data, in reading order. A row or a sentence
     with another currency in it, or in the heading above it, is not compared."""
     patterns = _sales_sentences(ours)
     out: list[Clash] = []
     for chunk in chunks:
-        if _FOREIGN.search(chunk.title):
+        if _FOREIGN.search(_heading(chunk.title)):
             continue
         for line in chunk.text.split("\n"):
-            row = cells(line)
-            if row and _FOREIGN.search(line):
-                continue
-            if row:
-                out += [*_row_prices(chunk, row, ours), *_row_sales(chunk, row, ours)]
-                continue
-            for sentence in _SENTENCE.split(line):
+            row, sentences = _row_and_sentences(line)
+            if row and not _FOREIGN.search(row):
+                out += [*_row_prices(chunk, cells(row), ours), *_row_sales(chunk, cells(row), ours)]
+            for sentence in sentences:
                 if _FOREIGN.search(sentence):
                     continue
                 out += _sentence_price(chunk, sentence, ours)

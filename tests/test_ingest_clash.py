@@ -117,9 +117,32 @@ def test_another_currency_in_the_same_row_or_sentence_does(text: str) -> None:
     assert clashes(text) == []
 
 
-def test_another_currency_in_the_heading_of_a_table_does() -> None:
-    chunk = Chunk(id="doc:x:p1:t0", source="doc", title="Export prices (EUR), page 1", text=WRONG)
-    assert clash.find_clashes([chunk], load(DB)) == []
+def titled(title: str) -> list:
+    chunk = Chunk(id="doc:x:p1:t0", source="doc", title=title, text=WRONG)
+    return clash.find_clashes([chunk], load(DB))
+
+
+@pytest.mark.parametrize("title", ["Price list, page 1, Export prices (EUR)",
+                                   "Price list, page 12, Prices, table Prices in euros"])
+def test_another_currency_in_the_heading_of_a_table_does(title: str) -> None:
+    assert titled(title) == []
+
+
+@pytest.mark.parametrize("title", ["Price list EUR and USD, page 1", "India price list INR, page 1, Bikes"])
+def test_a_currency_in_the_title_of_the_document_does_not_silence_every_row(title: str) -> None:
+    assert [c.stated for c in titled(title)] == ["1.00"]
+
+
+@pytest.mark.parametrize("line", [f"{WRONG} Shipping to Europe is 20 EUR.",
+                                  f"{WRONG} Ask us. Rupees are fine.",
+                                  f"Also sold in euros. {WRONG}", f"{WRONG} It ships free."])
+def test_a_currency_in_another_sentence_of_the_line_does_not_silence_the_row(line: str) -> None:
+    assert [c.stated for c in clashes(line)] == ["1.00"]
+
+
+def test_a_sentence_inside_a_cell_does_not_cut_the_row() -> None:
+    assert [c.stated for c in clashes("Number: BK-M68B-38; Note: Light. Fast; List price: 1.00.")] == ["1.00"]
+    assert clashes("Number: BK-M68B-38; List price: 1.00; Note: For Europe. Price in EUR.") == []
 
 
 def test_the_clash_says_what_was_stated_and_what_we_hold() -> None:

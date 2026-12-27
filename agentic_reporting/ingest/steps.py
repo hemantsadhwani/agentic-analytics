@@ -17,7 +17,7 @@ Rules every step keeps:
 * **A failed document changes nothing.** ``check`` leaves its result in the version's work
   folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the index
   cannot be written. Until then the document's previous version is still what the chat reads.
-* **A version with nothing to show never replaces a live one.** ``index`` stops with
+* **A version with nothing to show never replaces another live one.** ``index`` stops with
   ``NothingToPublish``, the record says ``not published``, and the run fails so that a person looks.
 * **Limits are checked first.** Size, page count and picture count are capped before any paid
   call (``Limits``). A file over a cap is refused with the reason; it is not half-read.
@@ -123,6 +123,8 @@ def _pdf(s: Settings, state: dict[str, Any]) -> bytes:
 
 
 def _superseded(s: Settings, state: dict[str, Any]) -> bool:
+    if state.get("beside"):        # an earlier version, live again while a newer upload owns the record
+        return False
     record = get_json(s.store, record_key(state["doc_id"])) or {}
     return record.get("sha") != state["sha"]
 
@@ -383,7 +385,9 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
         _record(s, state, status="held", clashes=state["clashes"], **_done(state), error=None)
         return state
     doc_id, sha = state["doc_id"], state["sha"]
-    stats = publishing.swap_in(s.store, s.index, doc_id, sha)
+    from agentic_reporting.ingest.versions import bring_back  # it runs these very steps
+    stats = publishing.swap_in(s.store, s.index, publishing.Swap(
+        doc_id, sha, by_person=bool(state.get("by_person")), last_good=lambda: bring_back(s, doc_id)))
     if stats is None:                      # a person took this very file out in the meantime
         return {**state, "status": "superseded"}
     paid = [state.get("parse", {}), state.get("describe", {}), state.get("check", {}).get("screen", {})]

@@ -206,7 +206,7 @@ def test_a_poisoned_file_is_taken_out_and_the_last_good_version_returns(settings
     out = person(settings, "take-out", sha=bad["sha"])
     assert live(settings) == {GOOD}
     assert out["documents"] == [{"doc_id": DOC, "key": f"incoming/public/{DOC}.pdf", "bad_version": "v2",
-                                 "status": "indexed", "live_now": good["sha"]}]
+                                 "status": "indexed", "live_now": good["sha"], "live_texts": 1}]
     assert person(settings, "take-out", sha=bad["sha"])["documents"] == []
     assert live(settings) == {GOOD}
 

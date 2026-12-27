@@ -8,7 +8,7 @@
     {"step": "fail", "state": {...}, "error": "Rejected", "cause": "..."}
     {"step": "door", "state": {...}}             has the sender and the virus verdict arrived? (ADR-0048)
     {"step": "note_scan", "bucket": "...", "key": "...", "version": "...", "verdict": "NO_THREATS_FOUND"}
-    {"step": "person", "action": "held" | "release" | "reject" | "take-out" | "put-back", ...}
+    {"step": "person", "action": "held" | "release" | "take-out" ... (decisions.ACTIONS)}
     {"Records": [...]}                           S3's own event: who signed an upload (ADR-0048)
     {"check": "imports"}                         every deploy: load everything, run nothing
 

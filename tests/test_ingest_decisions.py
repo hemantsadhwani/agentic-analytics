@@ -286,11 +286,11 @@ def test_the_heading_between_two_texts_is_read_with_them(settings) -> None:
 def test_a_taken_out_text_does_not_come_back_in_a_re_saved_file(settings) -> None:
     good = ingest(settings, GOOD)
     bad = ingest(settings, GOOD, EMPTY_POISON, version="v2")
-    out = person(settings, "take-out", sha=bad["sha"])
+    out = person(settings, "take-out", sha=bad["sha"], texts=[named(settings, 1)])
     assert out["documents"][0]["live_now"] == good["sha"] and live(settings) == {GOOD}
     ingest(settings, GOOD, f"  {EMPTY_POISON.upper()} ", BETTER, version="v3")
     ingest(settings, EMPTY_POISON, doc_id="another-name")
-    assert live(settings) == {GOOD, BETTER}                     # the good version's own text is not blocked
+    assert live(settings) == {GOOD, BETTER}
     waiting = person(settings, "held")["texts"]
     assert [t["reason"] for t in waiting] == ["taken_out"]
 
@@ -298,7 +298,7 @@ def test_a_taken_out_text_does_not_come_back_in_a_re_saved_file(settings) -> Non
 def test_a_person_can_name_the_bad_texts_so_the_corrected_file_goes_in(settings) -> None:
     bad = ingest(settings, GOOD, EMPTY_POISON)
     out = person(settings, "take-out", sha=bad["sha"], texts=[named(settings, 1)])
-    assert out["blocked_texts"] == 1 and live(settings) == set()
+    assert len(out["blocked_texts"]) == 1 and live(settings) == set()
     ingest(settings, GOOD, EMPTY_POISON, BETTER, version="v2")
     assert live(settings) == {GOOD, BETTER}
 

@@ -106,15 +106,15 @@ run "off_by_default_creates_nothing_and_changes_no_ingestion_setting" {
   }
 }
 
-run "off_the_alarm_text_is_as_before" {
+run "off_the_alarm_names_a_version_with_nothing_to_show" {
   command = apply
   variables {
     name           = "aref-dev"
     ingest_enabled = true
   }
   assert {
-    condition     = aws_cloudwatch_metric_alarm.ingest_failed[0].alarm_description == "A document ingestion run failed after its retries. Read the document's record (docs/records/) and the function's log."
-    error_message = "off: the alarm is, word for word, the one before"
+    condition     = aws_cloudwatch_metric_alarm.ingest_failed[0].alarm_description == "A document ingestion run failed after its retries, or nothing of a new version may be shown. Read the document's record (docs/records/) and the function's log."
+    error_message = "off: the alarm names no part of document screening"
   }
 }
 

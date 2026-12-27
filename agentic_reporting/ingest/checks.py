@@ -208,10 +208,10 @@ _DETECTORS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], PiiHit | None
     (_PAN, _pan_hit), (_PHONE, _phone_hit))
 
 
-def find_pii(text: str) -> list[PiiHit]:
-    """Personal data in ``text``, in text order, each as its kind and a mask. Detectors run from
-    the most specific to the least; a span claimed by one is not matched again by another."""
-    found: list[tuple[int, PiiHit]] = []
+def _pii_spans(text: str) -> list[tuple[int, int, PiiHit]]:
+    """Where personal data stands in ``text``, in text order. Detectors run from the most specific to the
+    least; a span claimed by one is not matched again by another."""
+    found: list[tuple[int, int, PiiHit]] = []
     taken: list[tuple[int, int]] = []
     for pattern, hit_of in _DETECTORS:
         for m in pattern.finditer(text):
@@ -220,8 +220,22 @@ def find_pii(text: str) -> list[PiiHit]:
             if hit is None or any(s < te and ts < e for ts, te in taken):
                 continue
             taken.append((s, e))
-            found.append((s, hit))
-    return [h for _, h in sorted(found, key=lambda x: x[0])]
+            found.append((s, e, hit))
+    return sorted(found, key=lambda x: x[0])
+
+
+def find_pii(text: str) -> list[PiiHit]:
+    """Personal data in ``text``, in text order, each as its kind and a mask."""
+    return [hit for _, _, hit in _pii_spans(text)]
+
+
+def mask_pii(text: str) -> str:
+    """``text`` with every personal value replaced by its mask."""
+    out, end = [], 0
+    for start, stop, hit in _pii_spans(text):
+        out += [text[end:start], hit.masked]
+        end = stop
+    return "".join([*out, text[end:]])
 
 
 # --- injection -------------------------------------------------------------------------------

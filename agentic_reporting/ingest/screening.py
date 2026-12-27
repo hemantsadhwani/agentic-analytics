@@ -25,13 +25,12 @@ from typing import Any
 from agentic_reporting.doc_screen import Held, Verdict, join, neighbours, text_hash
 from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest import checks
-from agentic_reporting.ingest.blocked import blocked_texts, text_key
+from agentic_reporting.ingest.blocked import TAKEN_OUT, blocked_texts, text_key
 from agentic_reporting.ingest.model import Quarantined, Rejected
 from agentic_reporting.ingest.workspace import Store, check_doc_id, get_json, put_json, work_key
 
 MAX_TEXTS = 500               # of one document: at about $0.0017 a text, a limit of about $0.85
 SHOWN = 20                    # clashes kept in the run's state and the record; clashes.json has them all
-TAKEN_OUT = "this text was taken out for good by a person, with an earlier file"
 
 
 @dataclass

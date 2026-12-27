@@ -3,13 +3,16 @@
     D="python -m agentic_reporting.ingest.decisions --function aref-dev-ingest"
     $D held price-list
     $D release price-list --text doc:price-list:p1:t6@<sha256> --by "Your name" --why "An example in a manual"
-    $D take-out --sha <sha256> --by "Your name" --why "It carries a planted order"
+    $D texts --sha <sha256>                       # every text of a file, with the name to use
+    $D take-out --sha <sha256> --text <name> --by "Your name" --why "It carries a planted order"
 
 The command only calls the ingestion function; the function does the work with its own rights, so the
 person needs no right on the store or the index. The actions:
 
 * ``held``: what waits, every reason, every clash, and the uploads the door refused. It also takes a file
-  name. Each text is printed the way a decision names it: ``id@sha256``.
+  name. Each text is printed the way a decision names it, ``id@sha256``, **with the words the pipeline
+  read** (``shown.py``): the page itself may hide them.
+* ``texts``: every text of a document's newest version, or of a file (``--sha``): name, words, live or held.
 * ``release`` / ``reject``: one or more texts, or (``--document --sha``) a document that waits because of a
   clash. **A decision names what was seen**: a text by its sha256, a document by its file's sha256. A place
   alone is refused, because another version may have another text there. A text that was not held is
@@ -17,7 +20,9 @@ person needs no right on the store or the index. The actions:
   personal data and unconfirmed numbers, so the answer repeats the reasons. ``held_again`` in the answer:
   the text was then read together with its neighbour, and that was held. Release it again to accept that
   too. A document release accepts the clashes that ``held`` shows and no later one.
-* ``take-out``: a poisoned file that went live (``removal.py``). ``--text`` names its bad texts.
+* ``take-out``: a poisoned file that went live (``removal.py``). ``--text`` names its bad texts: these are
+  blocked everywhere. ``--all-texts`` blocks every text of the file. Without either no text is blocked.
+* ``unblock``: frees a blocked text, named in the document that waits for it or in the file (``--sha``).
 * ``put-back``: one earlier version, named by the first 12 letters of its hash (``versions.py``).
 
 Every decision is kept, with who and why. ``--by`` is typed by the person: a note, not proof.
@@ -29,13 +34,15 @@ import argparse
 import json
 from typing import Any
 
+from agentic_reporting.doc_screen import join, text_hash
+from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest import door, screening
 from agentic_reporting.ingest.model import Rejected, doc_id_of
-from agentic_reporting.ingest.removal import take_out
+from agentic_reporting.ingest.removal import holders, pick, take_out, texts_of, unblock
+from agentic_reporting.ingest.shown import all_texts, as_shown, name_of, version_chunks, words
 from agentic_reporting.ingest.versions import keep_in_history, now, put_back, run_again
 from agentic_reporting.ingest.workspace import (
     check_doc_id,
-    get_chunks,
     get_json,
     get_quarantine,
     put_json,
@@ -43,7 +50,7 @@ from agentic_reporting.ingest.workspace import (
     work_key,
 )
 
-ACTIONS = ("held", "release", "reject", "take-out", "put-back")
+ACTIONS = ("held", "texts", "release", "reject", "take-out", "unblock", "put-back")
 
 
 def _record_of(s: Any, doc_id: str) -> dict[str, Any]:
@@ -53,24 +60,42 @@ def _record_of(s: Any, doc_id: str) -> dict[str, Any]:
     return record
 
 
-def _hashes(s: Any, record: dict[str, Any]) -> dict[str, str]:
-    """The sha256 of each text of this version, by the text's id."""
-    made = get_chunks(s.store, work_key(record["doc_id"], record["sha"], "chunks.jsonl"))
-    return {chunk.id: chunk.hash for chunk in made}
+def _texts(s: Any, record: dict[str, Any]) -> dict[str, Chunk]:
+    """The texts of this version, by the text's id."""
+    return {chunk.id: chunk for chunk in version_chunks(s, record["doc_id"], record["sha"])}
+
+
+def _read_with(made: list[Chunk], joins: dict[str, list[str]]) -> dict[str, list[str]]:
+    """For each text that was held together with a neighbour: that neighbour's words, by the text's id."""
+    out: dict[str, list[str]] = {}
+    for one, two in zip(made, made[1:], strict=False):
+        both = text_hash(join(one.text, two.text, (one.title, two.title)))
+        for text, other in ((one, two), (two, one)):
+            if both in joins.get(text.id, []):
+                out.setdefault(text.id, []).append(words(other.text))
+    return out
 
 
 # --- what waits ----------------------------------------------------------------------------------
 
 def _waiting(s: Any, record: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The held texts of this version by name (``id@sha256``), each with every reason."""
-    hashes = _hashes(s, record)
-    items = get_quarantine(s.store, work_key(record["doc_id"], record["sha"], "quarantine.jsonl"))
-    return {f"{q.id}@{hashes[q.id]}": {"text": f"{q.id}@{hashes[q.id]}", "reason": q.reason,
-                                       "detail": q.detail, "title": q.title, "joins": q.meta.get("joins", [])}
-            for q in items if q.id in hashes}
+    """The held texts of this version by name (``id@sha256``), each with every reason and its words."""
+    made = _texts(s, record)
+    items = [item for item in get_quarantine(s.store, work_key(record["doc_id"], record["sha"],
+                                                               "quarantine.jsonl")) if item.id in made]
+    beside = _read_with(list(made.values()), {q.id: q.meta.get("joins", []) for q in items})
+    return {name_of(made[q.id]): {
+        **as_shown(made[q.id]), "reason": q.reason, "detail": q.detail, "joins": q.meta.get("joins", []),
+        **({"read_together_with": beside[q.id]} if q.id in beside else {})} for q in items}
 
 
 def _public(item: dict[str, Any]) -> dict[str, Any]:
+    """What a person is shown."""
+    return {key: value for key, value in item.items() if key not in ("joins", "sha")}
+
+
+def _noted(item: dict[str, Any]) -> dict[str, Any]:
+    """What the history keeps: never the words."""
     return {key: item[key] for key in ("text", "reason", "detail", "title") if key in item}
 
 
@@ -95,7 +120,8 @@ def held(s: Any, doc_id: str) -> dict[str, Any]:
 def _chosen_texts(s: Any, record: dict[str, Any], names: list[str]) -> list[dict[str, Any]]:
     """The named texts with their reasons. Only a text that is held in this very version, or one that a
     person already decided on in it (so a decision can be given again, or changed)."""
-    waiting, hashes = _waiting(s, record), _hashes(s, record)
+    waiting = _waiting(s, record)
+    hashes = {text_id: chunk.hash for text_id, chunk in _texts(s, record).items()}
     texts = screening.decided(s.store, record["doc_id"], record["sha"]).get("texts") or {}
     out = []
     for name in names:
@@ -119,9 +145,9 @@ def _decide_texts(s: Any, record: dict[str, Any], event: dict[str, Any]) -> list
     for item in chosen:
         texts[item["sha"]] = {"decision": event["action"], **said, "joins": item["joins"],
                               **{key: item[key] for key in ("reason", "detail") if key in item}}
-    notes = [{"action": event["action"], **said, **_public(item)} for item in chosen]
+    notes = [{"action": event["action"], **said, **_noted(item)} for item in chosen]
     keep_in_history(s, record["doc_id"], record["sha"], notes, texts=texts)
-    return [_public(item) for item in chosen]
+    return [_noted(item) for item in chosen]
 
 
 def _decide_document(s: Any, record: dict[str, Any], event: dict[str, Any]) -> None:
@@ -165,6 +191,38 @@ def decide(s: Any, event: dict[str, Any]) -> dict[str, Any]:
             **{key: out[key] for key in ("status", "note", "check", "clashes") if key in out}}
 
 
+# --- by document or by file ---------------------------------------------------------------------------
+
+def list_texts(s: Any, event: dict[str, Any]) -> dict[str, Any]:
+    """Every text of a file (``sha``) or of a document's newest version."""
+    if not event.get("doc_id"):
+        sha = str(event.get("sha") or "")
+        texts = [text for doc_id in holders(s, sha) for text in all_texts(s, doc_id, sha)]
+        if not texts:
+            raise Rejected("no text of such a file is kept. Give its whole sha256")
+        return {"sha": sha, "texts": texts}
+    record = _record_of(s, _document(event))
+    return {"doc_id": record["doc_id"], "sha": record["sha"], "status": record["status"],
+            "texts": all_texts(s, record["doc_id"], record["sha"])}
+
+
+def free_texts(s: Any, event: dict[str, Any]) -> dict[str, Any]:
+    """Unblock texts. Named in a document: its last two steps then run again, so they can go in at once."""
+    said = {"by": str(event.get("by") or ""), "why": str(event.get("why") or "")}
+    names = list(event.get("texts") or [])
+    if not event.get("doc_id"):
+        freed = unblock(s, pick(texts_of(s, str(event.get("sha") or "")), names), **said)
+        return {"status": "unblocked", "unblocked": freed, "note": "upload the document again to show them"}
+    record = _record_of(s, _document(event))
+    made = {name_of(chunk): chunk for chunk in _texts(s, record).values()}
+    freed = unblock(s, pick(made, names), **said)
+    if record["status"] == "running":
+        return {"doc_id": record["doc_id"], "status": "unblocked", "unblocked": freed}
+    out = run_again(s, record)
+    return {"doc_id": record["doc_id"], "status": out["status"], "unblocked": freed,
+            "still_held": [_public(item) for item in _waiting(s, record).values() if item["text"] in names]}
+
+
 # --- one door for all of them ------------------------------------------------------------------------
 
 def _document(event: dict[str, Any]) -> str:
@@ -178,6 +236,10 @@ def act(s: Any, event: dict[str, Any]) -> dict[str, Any]:
     action = event.get("action")
     if action == "held":
         return held(s, _document(event))
+    if action == "texts":
+        return list_texts(s, event)
+    if action == "unblock":
+        return free_texts(s, event)
     if action in ("release", "reject"):
         return decide(s, {**event, "doc_id": _document(event)})
     if action == "take-out":
@@ -198,12 +260,15 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--text", action="append", default=[],
                     help="a text as held prints it: id@sha256 (repeat for more)")
     ap.add_argument("--document", action="store_true", help="the whole document, held because of a clash")
+    ap.add_argument("--all-texts", action="store_true",
+                    help="take-out: block every text of the file, for every document, not only named ones")
     ap.add_argument("--sha", help="the whole sha256 of the file: needed for take-out and --document")
     ap.add_argument("--version", help="put-back: the first 12 letters of the version's sha256")
     ap.add_argument("--by", default="", help="your name")
     ap.add_argument("--why", default="", help="one sentence")
     args = ap.parse_args(argv)
-    if args.action != "take-out" and not args.doc_id:
+    by_file = args.action == "take-out" or (args.action in ("texts", "unblock") and args.sha)
+    if not by_file and not args.doc_id:
         ap.error(f"{args.action} needs the document's id")
     if args.action == "put-back" and not args.version:
         ap.error("put-back needs --version")
