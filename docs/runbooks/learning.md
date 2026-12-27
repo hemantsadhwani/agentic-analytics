@@ -67,6 +67,8 @@ names, the schedule is off, and nothing is deleted. Do not set `learning_enabled
 this: that deletes resources, and the deploy refuses such a plan (`infra/plan_guard.py`). It would also
 delete the person key, so everybody would get a new code and be counted twice until the old records expire.
 
+While it is paused, "forget everything" does not reach the learning records. They end by themselves after 90 days.
+
 ## 5. The owner's files
 
 Each file in `owner/` says why the loop did not decide, how many people used the word and what they meant.
