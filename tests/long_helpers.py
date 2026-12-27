@@ -90,6 +90,7 @@ class World:
     wrap: Callable[[str, Any], Any] = lambda name, thing: thing  # noqa: E731  (a default, not a name)
     docs: Any = None
     budget: Any = None
+    store: Any = None                      # another back end than memory
     inline_bytes: int = 200_000            # results above this go to the files, as to S3
 
     def __post_init__(self) -> None:
@@ -97,7 +98,8 @@ class World:
         self.limits = self.limits or rules.load()
         self.planner = self.planner or steady()
         self.budget = self.budget or MemoryBudget(10_000, 100.0)
-        self.raw_store, self.raw_blobs, self.vectors = MemoryStore(self.clock), MemoryBlobs(), MemoryVectors()
+        self.raw_store = self.store or MemoryStore(self.clock)
+        self.raw_blobs, self.vectors = MemoryBlobs(), MemoryVectors()
         store, blobs = self.wrap("store", self.raw_store), self.wrap("blobs", self.raw_blobs)
         index = past.CaseIndex(self.wrap("vectors", self.vectors), "bucket", "cases-test", FakeEmbedder())
         self.directory = StaticDirectory({name: set(groups) for name, groups in PEOPLE.items()})

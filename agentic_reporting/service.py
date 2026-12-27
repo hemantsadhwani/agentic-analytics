@@ -646,7 +646,7 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     """Build the service. The arguments exist for tests; in a deployment they default to the
     cloud chat app (``cloud_api``), the web gate (``web_api``), the env verifier and the
     forecast reviews from the environment (``demand_review.from_env``: None while it is off)."""
-    from agentic_reporting.routes import chat, me, ops, reviews  # they import this module
+    from agentic_reporting.routes import chat, long, me, ops, reviews  # they import this module
     api = FastAPI(title="agentic-analytics agent service", version="1.0",
                   summary="A sales assistant: checked answers, forecasts, reports with a human gate.",
                   description=__doc__.split("\n\n", 1)[1] if __doc__ else None,
@@ -660,10 +660,10 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     api.add_exception_handler(RequestValidationError, bad_input)
     api.add_exception_handler(StarletteHTTPException, http_error)
     # In the order of the table at the top: it is the order /docs lists them.
-    api.include_router(ops.router)
-    api.include_router(chat.router(agui_installed=RunAgentInput is not None))
-    api.include_router(me.router)
-    api.include_router(reviews.router)
+    # ``long.routers()``: none unless LONG_INVESTIGATIONS=1 (ADR-0049).
+    for router in (ops.router, chat.router(agui_installed=RunAgentInput is not None), me.router,
+                   reviews.router, *long.routers()):
+        api.include_router(router)
     return api
 
 

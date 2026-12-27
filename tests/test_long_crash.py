@@ -187,3 +187,25 @@ def test_every_step_may_come_twice_and_late(reference: Any, ids: Any) -> None:
                 world.invoked.pop()
 
     assert play(Hand(), ids, repeat) == reference[1]
+
+
+def test_the_same_on_the_real_store_interface(ids: Any, monkeypatch: Any) -> None:
+    """DynamoDB and S3 (``moto``): real number types, real item sizes, real conditional writes."""
+    boto3, moto = pytest.importorskip("boto3"), pytest.importorskip("moto")
+    from agentic_reporting.blobs import open_blobs
+    from agentic_reporting.store.dynamodb import DynamoStore, table_definition
+    for name, value in (("AWS_DEFAULT_REGION", "ap-south-1"), ("AWS_ACCESS_KEY_ID", "test"),
+                        ("AWS_SECRET_ACCESS_KEY", "test")):
+        monkeypatch.setenv(name, value)
+    with moto.mock_aws():
+        boto3.client("dynamodb").create_table(**table_definition("state"))
+        boto3.client("s3").create_bucket(
+            Bucket="files", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+        world = World(store=DynamoStore("state"), inline_bytes=8_000)
+        world.bench.ledger.blobs = world.desk.ledger.blobs = open_blobs("s3://files/reports")
+        job = world.finished()
+        assert world.view("asha", job).status == "approved"
+        assert world.desk.case(world.caller("ben"), job).place.startswith("United Kingdom")
+        assert boto3.client("s3").list_objects_v2(Bucket="files", Prefix="reports/long/")["KeyCount"] > 0
+        world.desk.delete_case(world.caller("asha"), job)
+        assert world.desk.my_cases(world.caller("asha")).cases == []

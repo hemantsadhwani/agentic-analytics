@@ -24,7 +24,6 @@ from agentic_reporting.approval import NOTE_CHARS, check_decision
 from agentic_reporting.chat_limits import KIND as DAY_KIND
 from agentic_reporting.chat_limits import Limits
 from agentic_reporting.identity import ROLES, User, owner_of
-from agentic_reporting.investigate.dims import by_name
 from agentic_reporting.investigate.gate import Gate
 from agentic_reporting.long_investigation.access import Directory, Person, may_read, narrowest
 from agentic_reporting.long_investigation.cases import Case, Cases
@@ -334,9 +333,6 @@ def _agent_label(agent: str) -> str:
 
 
 def _case_view(caller: Caller, case: Case) -> PastCase:
-    place = f"{case.place.part}, by {by_name(case.place.cut).label}"
-    if case.place.within_part:
-        place += f", inside {case.place.within_part}"
     return PastCase(id=case.id, question=case.question, metric=case.metric_label, filters=case.filters,
-                    periods=case.periods, direction=case.direction, place=place, found_at=case.found_at,
-                    expires_at=case.expires_at, mine=case.owner == caller.owner)
+                    periods=case.periods, direction=case.direction, place=case.place.words(),
+                    found_at=case.found_at, expires_at=case.expires_at, mine=case.owner == caller.owner)

@@ -165,6 +165,7 @@ class Web:
         self.clock = clock
         self._graph: Any = None
         self._deps: Any = None
+        self._desk: Any = None
 
     # --- shared helpers ---------------------------------------------------------------------
     def graph(self) -> Any:
@@ -178,6 +179,14 @@ class Web:
         from agentic_reporting.skills import skill_folders
         return [p.name for p in skill_folders(self.skills_root)]
 
+    def desk(self) -> Any:
+        """The desk of the long investigations (ADR-0049), or None while they are off."""
+        from agentic_reporting.long_investigation import rules
+        if self._desk is None and rules.enabled():
+            from agentic_reporting.long_investigation.wiring import desk_from_web
+            self._desk = desk_from_web(self)
+        return self._desk
+
     def deps(self, app: Any) -> Any:
         """``session.Deps`` from the chat app: the same database, models and documents as the
         public page, plus this user's state store and limiter. ``embedder=None``: the "you
@@ -190,6 +199,8 @@ class Web:
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
+        desk = self.desk()
+        self._deps.cases = desk.cases if desk is not None else None     # for "forget everything"
         return self._deps
 
     # --- chat ---------------------------------------------------------------------------------

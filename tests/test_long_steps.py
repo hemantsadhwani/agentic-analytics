@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from investigate_helpers import AW, follow
+from investigate_helpers import AW, RoleFake, follow
 from long_helpers import NOW, SPREAD, WAIT, World, remember_queries, steady
 
 from agentic_reporting.long_investigation import bench as benches
@@ -61,6 +61,8 @@ def test_the_goal_ends_the_rounds_once_the_place_was_looked_into() -> None:
     assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("waiting", "goal", 2)
     assert world.answer(job)["place"] == {"cut": "sales_territory_country", "part": "United Kingdom",
                                           "within_cut": None, "within_part": None}
+    assert world.answer(job)["text"].endswith(
+        "The clearest part of the change: United Kingdom, by sales territory country.")
     inside = [t for t in world.answer(job)["investigation"]["tasks"] if t["round"] == 2]
     assert "inside United Kingdom" in inside[0]["steps"][0]
 
@@ -70,6 +72,7 @@ def test_three_rounds_with_nothing_new_end_it_and_leave_no_past_case() -> None:
     job = world.finished(question=SPREAD)
     assert (world.progress(job)["rounds_ended"], world.progress(job)["round"]) == ("nothing_new", 3)
     assert world.answer(job)["place"] is None and world.cases.mine("u:asha") == []
+    assert "clearest part" not in world.answer(job)["text"]
 
 
 def test_no_split_is_measured_twice_in_all_the_rounds() -> None:
@@ -239,6 +242,18 @@ def test_an_answer_that_fails_its_checks_asks_nobody(monkeypatch: Any) -> None:
     assert ended.status == "FAILED" and world.progress(job)["status"] == "failed"
     assert steps_done(world).count("write") == 1 and "ask" not in steps_done(world)     # not tried again
     assert world.view("asha", job).answer is None
+
+
+def test_a_number_word_inside_a_quoted_note_is_not_a_figure() -> None:
+    """The sample has a data note titled "... booked on one or two days a month"."""
+    from agentic_reporting.chat import documents_for
+    planner = RoleFake()                                         # no summary: code writes the answer
+    world = World(planner=planner, docs=documents_for(AW, "retrieve", planner, "fake"))
+    job = world.start(question="Why did total sales fall in December 2013?")
+    world.run(job)
+    answer = world.answer(job)
+    assert '"Reseller orders are booked on one or two days a month"' in answer["text"]
+    assert answer["check"]["ok"] and world.progress(job)["status"] == "waiting"
 
 
 # --- the wait -------------------------------------------------------------------------------------------

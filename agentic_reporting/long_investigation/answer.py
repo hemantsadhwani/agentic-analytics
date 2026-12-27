@@ -8,6 +8,7 @@ from typing import Any
 
 from agentic_reporting.doc_search import readers_of
 from agentic_reporting.investigate import writer
+from agentic_reporting.investigate.checker import KnownFacts, check_text, summary_of
 from agentic_reporting.investigate.dims import by_name
 from agentic_reporting.investigate.lines import direction
 from agentic_reporting.investigate.run import Run
@@ -45,6 +46,8 @@ def write(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
 
     out = step.once("write", work)
     if not out["check"].get("ok"):
+        LOG.warning("long investigation %s: the answer did not pass its checks: %s", step.job.id,
+                    out["check"].get("problems"))
         raise CheckFailed("the written answer did not pass its checks")
     step.bench.records.advance(step.job, (number, 3), doing="ask", spent_usd=out["investigation"]["cost_usd"],
                                model_calls=out["investigation"]["model_calls"], rounds_ended=out["why"])
@@ -64,12 +67,30 @@ def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
         "cost_usd": round(before["spent"] + run.meter.cost_usd, 6),
         "model_calls": before["calls"] + run.meter.calls,
         "ms": int(1000 * (step.bench.clock() - seconds_of(step.job.asked_at)))})
-    return {"text": " ".join([written.text, *_past_case_lines(past, similar)]),
-            "answer_mode": written.answer_mode, "check": written.check, "similar": similar,
+    where = [f"The clearest part of the change: {place.words()}."] if place else []
+    return {"text": " ".join([written.text, *where, *_past_case_lines(past, similar)]),
+            "answer_mode": written.answer_mode, "check": _check(run, found, written), "similar": similar,
             "place": place.model_dump() if place else None, "direction": direction(run.total.change),
             "readers": narrowest(step.job.readers, *_cited_readers(run, found),
                                  *(case.readers for case in past)),
             "data_as_of": run.anchor, "investigation": wire.model_dump()}
+
+
+def _check(run: Run, found: list[Found], written: writer.Written) -> dict[str, Any]:
+    """The writer's own check of its text. The number check also reads the words of a data note's
+    title ("... on one or two days a month"), which the answer quotes. So an answer that failed is
+    checked again with the exact titles this run cites left out, and with nothing else left out."""
+    if written.check.get("ok"):
+        return written.check
+    text = written.text
+    for source in [source for one in found for source in one.wire.sources]:
+        if source.id.startswith("data_note:"):
+            text = text.replace(f'"{source.title.split(", ", 1)[-1]}"', "a data note")
+    if text == written.text:
+        return written.check
+    lines, _ = writer.build_lines(run, found)
+    known = KnownFacts(lines.facts, writer._years(run, lines), sorted(lines.names))
+    return summary_of(*check_text(text, known, run, lines=lines))
 
 
 def _past_case_lines(past: list[Case], similar: list[dict[str, Any]]) -> list[str]:

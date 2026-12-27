@@ -276,12 +276,13 @@ resource "aws_s3_object" "site_config" {
   key           = "config.json"
   content_type  = "application/json"
   cache_control = "no-cache"
-  content = jsonencode({
+  # "long_investigations": true only when they are on; the page then shows their screen (ADR-0049).
+  content = jsonencode(merge({
     env = reverse(split("-", var.name))[0] # "dev" or "prod": the page shows it
     auth = local.auth_on ? merge({
       domain    = local.auth_page_url
       client_id = local.auth_client
       scope     = join(" ", local.auth_scopes)
     }, local.google_on ? { google = true } : {}) : null
-  })
+  }, local.long_on ? { long_investigations = true } : {}))
 }

@@ -2,6 +2,7 @@
 
     python infra/document_index.py bucket --env dev                  # prints the bucket's name
     python infra/document_index.py fill --env dev                    # the deploy, before the new code
+    python infra/document_index.py cases --env dev                   # the index of past cases (ADR-0049)
     python infra/document_index.py show --env dev                    # how many chunks each part holds
     python infra/document_index.py delete --bucket <name>            # only when asked (a test bucket)
 
@@ -41,8 +42,10 @@ def bucket_name(env: str) -> str:
     return f"aref-{env}-vectors-{boto3.client('sts').get_caller_identity()['Account']}"
 
 
-def ensure(client: Any, bucket: str, index: Any, tags: dict[str, str]) -> list[str]:
-    """Creates the bucket and the index where they are missing. Returns what it made."""
+def ensure(client: Any, bucket: str, index: Any, tags: dict[str, str],
+           settings: dict[str, Any] | None = None) -> list[str]:
+    """Creates the bucket and the index where they are missing. Returns what it made. ``settings``:
+    the index's own; None: the documents'."""
     from agentic_reporting.doc_index import SETTINGS
     made = []
     try:
@@ -54,7 +57,7 @@ def ensure(client: Any, bucket: str, index: Any, tags: dict[str, str]) -> list[s
         client.get_index(vectorBucketName=bucket, indexName=index.name)
     except client.exceptions.NotFoundException:
         client.create_index(vectorBucketName=bucket, indexName=index.name, dimension=index.embedder.dim,
-                            **SETTINGS)
+                            **(settings or SETTINGS))
         made.append(f"index {index.name}")
     return made
 
@@ -111,6 +114,19 @@ def run_fill(env: str) -> int:
     return 1 if lost else 0
 
 
+def run_cases(env: str) -> int:
+    """The empty index of the past cases, made once before long investigations are switched on. The
+    product fills it; deleting a case empties it. Nothing is embedded here."""
+    from agentic_reporting.aws_clients import s3_vectors
+    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.long_investigation.cases import INDEX_SETTINGS, CaseIndex, index_name
+    client, bucket, embedder = s3_vectors(), bucket_name(env), get_embedder("titan")
+    index = CaseIndex(client, bucket, index_name(DB.stem, embedder), embedder)
+    made = ensure(client, bucket, index, {**TAGS, "env": env}, INDEX_SETTINGS)
+    print(f"created {', '.join(made)}" if made else f"index {index.name} is there")
+    return 0
+
+
 def delete(bucket: str) -> None:
     """Deletes every index of a bucket, then the bucket."""
     from agentic_reporting.aws_clients import s3_vectors
@@ -124,7 +140,7 @@ def delete(bucket: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=("bucket", "fill", "show", "delete"))
+    parser.add_argument("action", choices=("bucket", "fill", "cases", "show", "delete"))
     parser.add_argument("--env", choices=("dev", "prod"))
     parser.add_argument("--bucket", help="for delete: the bucket's full name")
     args = parser.parse_args(argv)
@@ -139,8 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "bucket":
         print(bucket_name(args.env))
         return 0
-    if args.action == "fill":
-        return run_fill(args.env)
+    if args.action in ("fill", "cases"):
+        return (run_fill if args.action == "fill" else run_cases)(args.env)
     print(json.dumps(_open(args.env)[0].parts(), indent=1))
     return 0
 

@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_reporting.doc_search import EVERYONE, NOBODY
 from agentic_reporting.embeddings import Embedder
+from agentic_reporting.investigate.dims import by_name
 from agentic_reporting.long_investigation.access import may_read
 from agentic_reporting.long_investigation.records import seconds_of
 from agentic_reporting.long_investigation.rules import LongRules
@@ -52,6 +53,11 @@ class Place(BaseModel):
     part: str
     within_cut: str | None = None
     within_part: str | None = None
+
+    def words(self) -> str:
+        """"United Kingdom, by sales territory country"."""
+        inside = f", inside {self.within_part}" if self.within_part else ""
+        return f"{self.part}, by {by_name(self.cut).label}{inside}"
 
 
 class Case(BaseModel):
