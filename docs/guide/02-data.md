@@ -129,7 +129,8 @@ you did not need and now must protect.
 signed or checksummed ingestion, a "curated" or "gold" layer that drops personal data before
 analytics, and data-quality tests (for example dbt tests or Great Expectations) on every load.
 
-**Where.** `samples/load_adventureworks.py`, `docs/data/README.md`.
+**Where.** `samples/load_adventureworks.py`, `docs/data/README.md`. A layered version of the same load, with a
+quarantine and a balance check, is built and not deployed: `sales_pipeline/`, ADR-0047.
 
 **Proof.** The CI job `chat-eval` downloads the files, checks every checksum, and loads them
 on every push.

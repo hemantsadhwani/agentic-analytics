@@ -16,7 +16,7 @@ The live site does not change: it reads its SQLite file until release 4.
 | 3. Silver | Types, one id, repeats, quarantine, checks against history, the limit | `clean.py`, `history.py`, `silver.py` |
 | 4. Gold | The agreed tables, and month totals from the governed formulas | `gold.py`, `monthly.py` |
 | 5. Balance and switch | Recount from the stored files, compare, one pointer, roll back | `balance.py`, `publish.py` |
-| 6. Catalogue | The Glue tables follow the pointer | `catalogue.py` |
+| 6. Refresh | The live version is copied to the folder the Glue tables read | `live_copy.py` |
 | 7. Runner | The same steps on a folder and in one Lambda | `steps.py`, `run.py`, `handler.py` |
 | 8. AWS | Bucket, catalogue, workgroup, state machine, schedule, roles, alarm. Off by default | `infra/modules/app/sales.tf`, `infra/bootstrap/` |
 
@@ -41,3 +41,26 @@ The live site does not change: it reads its SQLite file until release 4.
 ## 6. Rollback
 The switch is `sales_pipeline_enabled = false`. The product does not read these tables, so nothing else moves.
 A bad version is taken back with one step: `rollback`.
+
+## 7. Record, 28 Dec 2026
+
+**What changed.** Steps 1 to 8 are built. Nothing was deployed and no AWS call was made. Model cost: $0.
+
+**Changed on the way.**
+- The first design moved each Glue table's address at every switch. The function then needed a right on the whole
+  catalogue, which the boundary's test does not allow. Now the tables have one fixed address, and the last step copies
+  the live version there. The function has no Glue right and the boundary is unchanged.
+- `tests/test_sales_real_data.py` was asked for by release 4: the real counts, and an empty quarantine.
+
+**Why.** The live site reads one ready-made file. Releases 4 and 6 need tables that are checked and can be traced.
+
+**Proof.**
+- `python -m eval.sales_gold_eval`: 27 answered questions, 35 queries, 0 different answers. 0 different cells in 14 tables.
+- `python -m eval.chat_eval --fake` pointed at the database made from gold: 34 of 34, 27 of 27 (run once by hand).
+- `pytest tests/test_sales_*.py`, and `terraform test` in `infra/modules/app`: numbers in the hand-over.
+
+## 8. Not now
+- An alarm when a file is late.
+- A map from a second system's product codes to ours.
+- Building only the new days, and deleting old versions.
+- Lake Formation.

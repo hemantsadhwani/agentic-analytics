@@ -238,6 +238,7 @@ copy of the typed parts, and a test proves it equals the agent's.
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `ask.py` | CLI: question → linked subset → SQL → rows. |
+| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). Off by default, not deployed. Nothing in `agentic_reporting` reads its tables yet. |
 
 ### Properties and where each one is enforced
 

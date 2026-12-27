@@ -40,6 +40,7 @@ company data is used.
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
+| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. Built and tested offline; off by default and not deployed. The live site still reads its SQLite file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
 | Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
 ### "Why did it change?" investigations
@@ -306,7 +307,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 44 pages, each with a diagram first (numbered 0001 to 0045; there is no 0043) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0047; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -438,7 +439,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0041 the document search on Amazon S3 Vectors](docs/adr/0041-document-index-on-s3-vectors.md) ·
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
 [0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
-[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md)
+[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
+[0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

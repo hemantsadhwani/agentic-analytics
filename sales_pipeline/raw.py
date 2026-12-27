@@ -105,7 +105,8 @@ def _land_one(store: Store, contract: Contract, key: str, arrived_at: str, seque
 def land(store: Store, contract: Contract, arrived_at: str) -> Landing:
     """Take in everything under ``incoming/``. Safe to repeat: each file lands once."""
     landing = Landing([], [], [])
-    for sequence, key in enumerate(store.keys(INCOMING)):
+    files = [key for key in store.keys(INCOMING) if not key.endswith("/")]      # "x/" is an empty folder
+    for sequence, key in enumerate(files):
         try:
             is_new = _land_one(store, contract, key, arrived_at, sequence)
         except ValueError as error:          # Refused, or a key with characters no key may have

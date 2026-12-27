@@ -17,8 +17,8 @@
 # Off by default. The deploy role may not touch Glue or Athena yet: the owner applies one bootstrap policy
 # first (docs/runbooks/sales_pipeline.md). The function itself needs neither.
 #
-# Cost when idle: about 10 MB in S3 and one empty run a day, under one cent a month. No cluster, no
-# crawler. Glue's first million tables and requests are free; Athena bills per query, at least 10 MB each.
+# Cost when idle: about 100 MB in S3, one short run a day and two alarms, about $0.21 a month. No
+# cluster, no crawler. Glue's first million tables are free; Athena bills per query, at least 10 MB each.
 
 variable "sales_pipeline_enabled" {
   description = "The sales data pipeline (raw, silver, gold on S3 and Glue; ADR-0047). false: nothing in sales.tf exists."
@@ -33,7 +33,7 @@ variable "sales_schedule" {
 }
 
 variable "sales_memory_mb" {
-  description = "Sales function memory. A whole run on the sample peaked under 1 GB on a laptop."
+  description = "Sales function memory. A whole run on the sample peaked at 516 MB on a laptop; more memory also means more CPU."
   type        = number
   default     = 3008
 }
