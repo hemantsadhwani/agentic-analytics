@@ -9,11 +9,13 @@
 It is a small interpreter for the tests and the offline eval, not a copy of the service. It knows
 Task (``lambda:invoke``, with and without ``waitForTaskToken``), Map (inline), Choice (on one
 string), Pass, Succeed and Fail; Retry, Catch, Parameters, ItemSelector, ResultPath, OutputPath.
-Anything else in a definition raises, so a definition can never pass here because a part of it
-was not looked at. Waiting times are added up, not waited. ``start_execution`` and
+Anything else in a definition raises (``eval/state_machine_rules.py``), so a definition can never pass
+here because a part of it was not looked at. Waiting times are added up, not waited. ``start_execution`` and
 ``send_task_success`` have the names, arguments and errors of the AWS client.
 
 ``Died`` stands for a worker that stopped without a word: AWS then reports ``Lambda.Unknown``.
+``TookTooLong`` stands for a step that passed its time limit: AWS reports ``States.Timeout``. Its worker
+may still be running then, next to the one of the next try.
 """
 
 from __future__ import annotations
@@ -29,17 +31,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-INVOKE = "arn:aws:states:::lambda:invoke"
-WAIT = f"{INVOKE}.waitForTaskToken"
-KNOWN = {
-    "Task": {"Resource", "Parameters", "TimeoutSeconds", "ResultPath", "OutputPath", "Retry", "Catch"},
-    "Map": {"ItemsPath", "MaxConcurrency", "ItemSelector", "ItemProcessor", "ResultPath", "Retry", "Catch"},
-    "Choice": {"Choices", "Default"}, "Pass": set(), "Succeed": set(), "Fail": {"Error", "Cause"}}
-EVERYWHERE = {"Type", "Comment", "Next", "End"}
+from eval.state_machine_rules import WAIT, check
 
 
 class Died(BaseException):
     """The worker stopped in the middle: no answer, no error of its own."""
+
+
+class TookTooLong(BaseException):
+    """The time limit passed before the worker answered. It may still be at work."""
 
 
 class ExecutionAlreadyExists(Exception):  # noqa: N818  (AWS's own name)
@@ -90,7 +90,7 @@ class Execution:
     input: str
     state: str
     data: Any
-    status: str = "RUNNING"             # RUNNING | SUCCEEDED | FAILED
+    status: str = "RUNNING"             # RUNNING | SUCCEEDED | FAILED | ABORTED
     error: str = ""
     token: str = ""                     # what the state that waits is answered with
     answer: str | None = None
@@ -107,7 +107,7 @@ class StateMachine:
         self.spec, self.invoke = spec, invoke
         self.executions: dict[str, Execution] = {}
         self._lock = threading.Lock()
-        _look_over(spec["States"])
+        check(spec)
 
     # --- the AWS client's calls ---------------------------------------------------------------------
 
@@ -148,6 +148,11 @@ class StateMachine:
         """The time limit of the state that waits has passed."""
         self.executions[name].timed_out = True
 
+    def stop(self, name: str) -> None:
+        """An operator's StopExecution: it ends at once, and no step of the job hears of it."""
+        execution = self.executions[name]
+        execution.status, execution.token = "ABORTED", ""
+
     def _one(self, execution: Execution, states: dict[str, Any]) -> None:
         """Run the current state once, and move."""
         state = states[execution.state]
@@ -182,6 +187,9 @@ class StateMachine:
             out = self.invoke(json.loads(json.dumps(payload)))
         except Died as died:
             raise _Failure("Lambda.Unknown", "the worker stopped") from died
+        except TookTooLong as late:
+            # The state that waits has days: there it is the function's own time limit that passes.
+            raise _Failure("Sandbox.Timedout" if state["Resource"] == WAIT else "States.Timeout") from late
         except Exception as e:  # noqa: BLE001  AWS reports the class name of what the function raised
             raise _Failure(type(e).__name__, str(e)) from e
         return json.loads(json.dumps(out))
@@ -241,22 +249,6 @@ class StateMachine:
 
 # --- the small language of a definition ---------------------------------------------------------------
 
-def _look_over(states: dict[str, Any]) -> None:
-    """Refuse what this interpreter does not do, and a name that leads nowhere."""
-    for name, state in states.items():
-        strange = set(state) - EVERYWHERE - KNOWN[state["Type"]]
-        if strange:
-            raise ValueError(f"state {name}: not supported here: {sorted(strange)}")
-        if state["Type"] == "Task" and state["Resource"] not in (INVOKE, WAIT):
-            raise ValueError(f"state {name}: resource {state['Resource']}")
-        leads = [state[key] for key in ("Next", "Default") if key in state]
-        leads += [rule["Next"] for rule in [*state.get("Choices", []), *state.get("Catch", [])]]
-        if missing := set(leads) - set(states):
-            raise ValueError(f"state {name} leads to {sorted(missing)}")
-        if state["Type"] == "Map":
-            _look_over(state["ItemProcessor"]["States"])
-
-
 def _names(patterns: list[str], error: str) -> bool:
     return "States.ALL" in patterns or error in patterns
 
@@ -272,8 +264,6 @@ def _move(execution: Execution, to: str | None, data: Any) -> None:
 
 def _chosen(state: dict[str, Any], data: Any) -> str:
     for rule in state["Choices"]:
-        if set(rule) != {"Variable", "StringEquals", "Next"}:
-            raise ValueError(f"a choice this interpreter does not know: {sorted(rule)}")
         if _get(rule["Variable"], data) == rule["StringEquals"]:
             return rule["Next"]
     return state["Default"]
