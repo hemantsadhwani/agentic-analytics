@@ -52,3 +52,21 @@ Set `long_investigations_enabled = false` and deploy. The quick path never depen
 ---
 
 ## Record (filled in at the end)
+
+**What changed.** A long investigation is a job of short steps with fixed ids, driven by one state machine definition that the tests run too. Approved findings become past cases, open only to readers of their data. The page, the routes and the infrastructure exist and are off.
+
+**Why.** The quick investigation is lost with its request, and the product forgot what it found.
+
+**Proof.** All offline, except the last line.
+
+- Two jobs make 57 writes in their steps. A worker was stopped before and after each one: 114 runs, the same stored result every time.
+- A person without access was refused on every way to a past case: find, use, show, open by id, and after a right was lost.
+- `terraform test`: 62 passed; off adds nothing. `vitest`: 184 passed.
+- Real models, 13 development questions, one worker stopped in every job: 13 ended and were approved, $0.0023 on average. The label called 11 of 12 right; the twelfth figure is right by a check with SQL. $0.09 spent in all.
+
+**Different from the plan.**
+
+- `states:SendTaskSuccess` can only be allowed on `*`. A guard test refuses that until a person accepts it, and this work does not change that test. So the line is in the runbook, not in the boundary file.
+- The real-model run found two faults, both fixed: a number word in a quoted note title failed a right answer, and an answer written by code did not name the part it had found.
+
+**Not run.** Nothing ran on AWS except the model calls. The interpreter is not Step Functions. The rights were checked against the policy files, not against IAM.

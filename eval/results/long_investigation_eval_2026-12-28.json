@@ -1,20 +1,20 @@
 {
  "what": "long investigations, whole jobs in one process (ADR-0049); nothing written to AWS",
  "date": "2026-12-27",
- "commit": "0439a71",
+ "commit": "0659faa",
  "models": "deepseek.v3.2; amazon.titan-embed-text-v2:0",
- "spent_usd": 0.038747,
+ "spent_usd": 0.03037,
  "summary": {
   "jobs": 13,
   "approved": 13,
-  "right": "12/12",
+  "right": "11/12",
   "books_match_the_models": true,
   "a_repeated_step_paid_again": false,
-  "mean_usd": 0.002971,
-  "highest_usd": 0.013595,
-  "middle_seconds": 4.4,
-  "longest_seconds": 19.2,
-  "most_rounds": 6,
+  "mean_usd": 0.002327,
+  "highest_usd": 0.00611,
+  "middle_seconds": 5.1,
+  "longest_seconds": 22.0,
+  "most_rounds": 3,
   "stopped": ""
  },
  "similarity": {
@@ -23,6 +23,12 @@
    0.965,
    0.975,
    0.98
+  ],
+  "another_place_or_month": [
+   0.467,
+   0.722,
+   0.819,
+   0.864
   ],
   "another_question": [
    0.21,
@@ -42,17 +48,17 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 5.9,
+   "seconds": 5.1,
    "model_calls": 2,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total sales fell from 338,023 in May 2012 to 262,737 in June 2012 (-75,287, -22.3%). By channel: Reseller -144,229 (191.6% of the fall); Internet +68,942 (moved the other way). The clearest part of the change: United Kingdom, by sales territory country.",
+   "text": "Total sales fell from 338,023 in May 2012 to 262,737 in June 2012 (-75,287, -22.3%). The fall in Bikes sales in Europe was largest in the United Kingdom, which accounted for 114.0% of the total fall. Inside the United Kingdom, Mountain Bikes accounted for 87.1% of the fall, and No Discount sales accounted for 95.8% of the fall. At the same time, France moved the other way with +11,434, and Internet sales moved the other way with +68,942. The clearest part of the change: United Kingdom, by sales territory country.",
    "similar": [],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.002536,
-   "measured_usd": 0.002537
+   "books_usd": 0.002418,
+   "measured_usd": 0.002418
   },
   {
    "case": "x02",
@@ -63,17 +69,17 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 1.9,
+   "seconds": 1.6,
    "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Internet sales rose from 130,005 in October 2011 to 144,318 in November 2011 (+14,313, +11.0%). Internet sales grew by 14,313, entirely from Bikes and Road Bikes. France accounted for 102.0% of the rise, Germany moved the other way, and United Kingdom accounted for 8.7% of the rise. The rise in Red accounted for 104.9% of the total rise, Black moved the other way, and all of Red's rise was from Road Bikes sold at No Discount. The clearest part of the change: Road Bikes, by product subcategory.",
+   "text": "Internet sales rose from 130,005 in October 2011 to 144,318 in November 2011 (+14,313, +11.0%). The rise came entirely from Bikes, specifically Road Bikes, sold at No Discount. France accounted for 102.0% of the rise, while Germany moved the other way. Red accounted for 104.9% of the rise, while Black moved the other way. The clearest part of the change: Road Bikes, by product subcategory.",
    "similar": [],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.001172,
-   "measured_usd": 0.001173
+   "books_usd": 0.001106,
+   "measured_usd": 0.001106
   },
   {
    "case": "x03",
@@ -84,22 +90,22 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 7,
-   "seconds": 1.4,
+   "seconds": 1.7,
    "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Internet sales rose from 159,616 in February 2011 to 182,192 in March 2011 (+22,575, +14.1%). Road Bikes accounted for 129.9% of the rise, while Mountain Bikes moved the other way. United States accounted for 133.0% of the rise, while Canada moved the other way. All sales were at No Discount. The clearest part of the change: Southwest, by sales territory region. A similar past case pointed at Road Bikes too: it was tested first, and today's numbers say the same.",
+   "text": "Internet sales rose from 159,616 in February 2011 to 182,192 in March 2011 (+22,575, +14.1%). Internet sales growth came from Road Bikes +29,325 and Road-150 +28,626, while Mountain Bikes -6,750 and Mountain-100 -6,750 moved the other way. The United States +30,024 accounted for most of the change, with Canada -7,449 moving the other way. The Southwest +23,745 and Northwest +6,279 regions also contributed, with all sales at No Discount 100.0% of the rise. The clearest part of the change: Southwest, by sales territory region. A similar past case pointed at Road Bikes too: it was tested first, and today's numbers say the same.",
    "similar": [
     {
-     "id": "long-20261227T192154Z-f248e03712ce",
+     "id": "long-20261227T192334Z-c128c42a267b",
      "holds": true
     }
    ],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.001118,
-   "measured_usd": 0.001119
+   "books_usd": 0.001225,
+   "measured_usd": 0.001225
   },
   {
    "case": "x04",
@@ -110,18 +116,18 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 8,
-   "seconds": 1.5,
+   "seconds": 1.4,
    "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
    "text": "Internet sales rose from 113,620 in July 2011 to 136,641 in August 2011 (+23,021, +20.3%). Road Bikes accounted for 114.9% of the rise, while Mountain Bikes moved the other way. Germany accounted for 183.4% of the rise, while United Kingdom moved the other way. The change coincided with No Discount sales accounting for 100.0% of the rise. The clearest part of the change: Road-150, by product model. A similar past case pointed at Road Bikes too: it was tested first, and today's numbers say the same. A similar past case pointed at one part by sales territory region: it was tested first, and today's numbers do not say the same.",
    "similar": [
     {
-     "id": "long-20261227T192154Z-f248e03712ce",
+     "id": "long-20261227T192334Z-c128c42a267b",
      "holds": true
     },
     {
-     "id": "long-20261227T192156Z-3eb60da52e23",
+     "id": "long-20261227T192335Z-3fe6b01ba64d",
      "holds": false
     }
    ],
@@ -140,17 +146,17 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 5.7,
-   "model_calls": 2,
+   "seconds": 13.6,
+   "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total sales fell from 1,193,482 in July 2013 to 1,059,979 in August 2013 (-133,503, -11.2%). The fall in total sales was accounted for by Reseller channel (-228,717) and France (-329,308). Internet (+95,214), Mountain Bikes (+55,219), Road Bikes (+48,432), Mountain-200 (+43,261), Road-350-W (+27,645), United Kingdom (+214,712) and Black (+54,130) moved the other way. Blue colour accounted for 98.6% of the fall, with Touring Bikes accounting for 136.2% of the fall. The clearest part of the change: Blue, by colour.",
+   "text": "Total sales fell from 1,193,482 in July 2013 to 1,059,979 in August 2013 (-133,503, -11.2%). Reseller sales fell 228,717, accounting for 171.3% of the fall, while Internet sales moved the other way. Bikes fell 78,234, accounting for 58.6% of the fall, and France fell 329,308, accounting for 246.7% of the fall, while United Kingdom sales moved the other way. The clearest part of the change: Blue, by colour.",
    "similar": [],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.002798,
-   "measured_usd": 0.002799
+   "books_usd": 0.001319,
+   "measured_usd": 0.001319
   },
   {
    "case": "x06",
@@ -161,30 +167,30 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 9,
-   "seconds": 1.5,
+   "seconds": 2.4,
    "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Internet sales rose from 300,503 in November 2011 to 348,811 in December 2011 (+48,307, +16.1%). Northwest and Canada accounted for most of the rise, while Southwest moved the other way. Road Bikes accounted for most of the rise, while Mountain Bikes moved the other way. At the same time, No Discount sales accounted for 84.8% of the rise and Volume Discount accounted for 15.2%. The clearest part of the change: Road-150, by product model. A similar past case pointed at one part by sales territory region: it was tested first, and today's numbers do not say the same. A similar past case pointed at Road Bikes too: it was tested first, and today's numbers say the same. A similar past case pointed at Road-150 too: it was tested first, and today's numbers say the same.",
+   "text": "Internet sales rose from 300,503 in November 2011 to 348,811 in December 2011 (+48,307, +16.1%). The rise in internet sales was led by Northwest and Canada, which accounted for 74.0% and 48.3% of the rise respectively, while Southwest moved the other way. Road Bikes accounted for 130.8% of the rise, with Road-150 and Road-250 accounting for 88.9% and 43.4% respectively, while Mountain Bikes moved the other way. The rise coincided with No Discount sales accounting for 84.8% of the rise and Volume Discount accounting for 15.2%. The clearest part of the change: Road-150, by product model. A similar past case pointed at one part by sales territory region: it was tested first, and today's numbers do not say the same. A similar past case pointed at Road Bikes too: it was tested first, and today's numbers say the same. A similar past case pointed at Road-150 too: it was tested first, and today's numbers say the same.",
    "similar": [
     {
-     "id": "long-20261227T192156Z-3eb60da52e23",
+     "id": "long-20261227T192335Z-3fe6b01ba64d",
      "holds": false
     },
     {
-     "id": "long-20261227T192154Z-f248e03712ce",
+     "id": "long-20261227T192334Z-c128c42a267b",
      "holds": true
     },
     {
-     "id": "long-20261227T192158Z-69a9969309e1",
+     "id": "long-20261227T192337Z-f621801b9887",
      "holds": true
     }
    ],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.001122,
-   "measured_usd": 0.001123
+   "books_usd": 0.001228,
+   "measured_usd": 0.001229
   },
   {
    "case": "x07",
@@ -195,7 +201,7 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 2.7,
+   "seconds": 3.2,
    "model_calls": 2,
    "worker_died": true,
    "repeat_usd": 0.0,
@@ -216,17 +222,17 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 6.6,
+   "seconds": 20.4,
    "model_calls": 5,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing). The periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013 (-3,322,795, -63.9%). Reseller accounts for 102.8% of the fall, while Internet moved the other way. Bikes account for 79.0% of the fall, Components 17.4%, Clothing 2.4%. At the same time, the data note \"Reseller data ends on 29 November 2013\" was recorded.",
+   "text": "Data gap: December 2013 has no reseller data: reseller data ends on 29 November 2013 (31 of 31 days missing). The periods are not like for like. Like for like (Internet only, the sources complete in both periods): 1,780,920 in November 2013 to 1,874,360 in December 2013, change +93,440 (+5.2%). Total sales fell from 5,197,155 in November 2013 to 1,874,360 in December 2013 (-3,322,795, -63.9%). Total sales fell by 3,322,795, with Reseller accounting for 102.8% of the fall and Internet moving the other way. Bikes accounted for 79.0% of the fall, Components 17.4%, and Clothing 2.4%. At the same time, a data note recorded that reseller data ends on 29 November 2013.",
    "similar": [],
    "label": "right",
    "evidence": {},
    "case_saved": false,
-   "books_usd": 0.001794,
-   "measured_usd": 0.001794
+   "books_usd": 0.001816,
+   "measured_usd": 0.001816
   },
   {
    "case": "i04",
@@ -237,17 +243,17 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 6,
-   "seconds": 4.4,
-   "model_calls": 2,
+   "seconds": 4.2,
+   "model_calls": 3,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total sales fell from 9,664,545 in Q1 2012 to 7,870,945 in Q2 2012 (-1,793,600, -18.6%). The fall was in Reseller, which accounted for 96.6% of the change, and in North America, which accounted for 92.7% of the change. Pacific moved the other way. Inside Reseller, 81.3% of the fall was sold under No Discount, 17.1% under Volume Discount, and 1.6% under Excess Inventory. The clearest part of the change: Reseller, by channel.",
+   "text": "Total sales fell from 9,664,545 in Q1 2012 to 7,870,945 in Q2 2012 (-1,793,600, -18.6%). By channel: Reseller -1,732,133 (96.6% of the fall); Internet -61,468 (3.4% of the fall). The clearest part of the change: Reseller, by channel.",
    "similar": [],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.001214,
-   "measured_usd": 0.001215
+   "books_usd": 0.002483,
+   "measured_usd": 0.002484
   },
   {
    "case": "i09",
@@ -258,22 +264,22 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 7,
-   "seconds": 3.1,
+   "seconds": 9.8,
    "model_calls": 1,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total sales fell from 2,859,880 in Q2 2013 to 2,736,688 in Q3 2013 (-123,192, -4.3%). France accounted for 111.9% of the fall, Germany moved the other way, and United Kingdom accounted for 70.9% of the fall. Reseller accounted for 201.8% of the fall, Internet moved the other way. Volume Discount accounted for 98.9% of the fall, No Discount accounted for 1.1% of the fall. The clearest part of the change: Volume Discount, by promotion type. A similar past case pointed at one part by sales territory country: it was tested first, and today's numbers do not say the same.",
+   "text": "Total sales fell from 2,859,880 in Q2 2013 to 2,736,688 in Q3 2013 (-123,192, -4.3%). The fall in Bikes sales in Europe was accounted for by France and the United Kingdom, while Germany moved the other way. Reseller channel accounted for 201.8% of the fall, while Internet moved the other way. At the same time, Volume Discount accounted for 98.9% of the fall, with Reseller accounting for 96.8% of Volume Discount's fall and Internet accounting for 3.2%. The clearest part of the change: Volume Discount, by promotion type. A similar past case pointed at one part by sales territory country: it was tested first, and today's numbers do not say the same.",
    "similar": [
     {
-     "id": "long-20261227T192149Z-a9a45b504935",
+     "id": "long-20261227T192328Z-39601abc60d4",
      "holds": false
     }
    ],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.001262,
-   "measured_usd": 0.001263
+   "books_usd": 0.001289,
+   "measured_usd": 0.00129
   },
   {
    "case": "i12",
@@ -283,18 +289,37 @@
    "why": "",
    "rounds_ended": "nothing_new",
    "rounds": 3,
-   "tasks": 8,
-   "seconds": 11.1,
+   "tasks": 9,
+   "seconds": 13.3,
    "model_calls": 5,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Gross margin fell from 8.1% in Q4 2012 to 4.4% in Q1 2013 (-3.7 points). Pacific fell 18.6 points and Reseller fell 5.4 points. At the same time, Clothing fell 5.2 points and Bikes fell 4.7 points.",
+   "text": "Gross margin fell from 8.1% in Q4 2012 to 4.4% in Q1 2013 (-3.7 points). Pacific -18.6 points, Europe -9.2 points, North America -2.0 points. Caps' change +4.7 points was sold under Volume Discount -9.1 points and No Discount +3.8 points.",
    "similar": [],
-   "label": "right",
-   "evidence": {},
+   "label": "wrong number",
+   "evidence": {
+    "unsupported": [
+     {
+      "in": "text",
+      "token": "+4.7",
+      "context": "Europe -9.2 points, North America -2.0 points. Caps' change +4.7 points was sold under Volume Discount -9.1 points and No Di"
+     },
+     {
+      "in": "line",
+      "token": "-15.8%",
+      "context": "Inside Caps: -15.8% to -11.1%, change +4.7 points"
+     },
+     {
+      "in": "line",
+      "token": "+4.7",
+      "context": "Inside Caps: -15.8% to -11.1%, change +4.7 points"
+     }
+    ],
+    "pass_if_sign_ignored": false
+   },
    "case_saved": false,
-   "books_usd": 0.005767,
-   "measured_usd": 0.005767
+   "books_usd": 0.00611,
+   "measured_usd": 0.006111
   },
   {
    "case": "spread",
@@ -303,17 +328,17 @@
    "status": "approved",
    "why": "",
    "rounds_ended": "nothing_new",
-   "rounds": 6,
-   "tasks": 15,
-   "seconds": 19.2,
-   "model_calls": 10,
+   "rounds": 3,
+   "tasks": 7,
+   "seconds": 22.0,
+   "model_calls": 6,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total units sold rose from 2,584 in December 2012 to 4,100 in January 2013 (+1,516, +58.7%). The rise in total units sold was entirely in Reseller channel. Europe accounted for 54.6% of the rise and North America accounted for 42.0%. Mountain Frames accounted for 22.2% of the rise, Pedals accounted for 15.4% and Touring Frames accounted for 15.2%.",
+   "text": "Total units sold rose from 2,584 in December 2012 to 4,100 in January 2013 (+1,516, +58.7%). The Reseller channel accounts for all of the rise. Inside Reseller, No Discount accounts for 96.3% of Reseller's rise and Volume Discount 3.7%.",
    "similar": [],
    "case_saved": false,
-   "books_usd": 0.013595,
-   "measured_usd": 0.013595
+   "books_usd": 0.005098,
+   "measured_usd": 0.005098
   },
   {
    "case": "x01-again",
@@ -324,26 +349,26 @@
    "rounds_ended": "goal",
    "rounds": 2,
    "tasks": 8,
-   "seconds": 4.6,
+   "seconds": 7.9,
    "model_calls": 2,
    "worker_died": true,
    "repeat_usd": 0.0,
-   "text": "Total sales fell from 338,023 in May 2012 to 262,737 in June 2012 (-75,287, -22.3%). The drop in Bikes sales in Europe in June 2012 sits in United Kingdom sales of -85,806, which accounts for 114.0% of the fall, while France moved the other way with +11,434. Within United Kingdom, Reseller sales fell by 103,261 (120.3% of United Kingdom's fall) while Internet sales moved the other way inside United Kingdom with +17,455. At the same time, No Discount sales accounted for 95.8% of United Kingdom's fall and Volume Discount accounted for 4.2%. The clearest part of the change: United Kingdom, by sales territory country. A similar past case pointed at United Kingdom too: it was tested first, and today's numbers say the same. A similar past case pointed at one part by promotion type: it was tested first, and today's numbers do not say the same.",
+   "text": "Total sales fell from 338,023 in May 2012 to 262,737 in June 2012 (-75,287, -22.3%). The United Kingdom accounts for 114.0% of the fall, with France +11,434 moved the other way. No Discount accounts for 109.8% of the fall, with Volume Discount +7,408 moved the other way. Reseller accounts for 191.6% of the fall, with Internet +68,942 moved the other way. The clearest part of the change: United Kingdom, by sales territory country. A similar past case pointed at United Kingdom too: it was tested first, and today's numbers say the same. A similar past case pointed at one part by promotion type: it was tested first, and today's numbers do not say the same.",
    "similar": [
     {
-     "id": "long-20261227T192149Z-a9a45b504935",
+     "id": "long-20261227T192328Z-39601abc60d4",
      "holds": true
     },
     {
-     "id": "long-20261227T192221Z-3cded27fd2fd",
+     "id": "long-20261227T192423Z-67a84c1b2429",
      "holds": false
     }
    ],
    "label": "right",
    "evidence": {},
    "case_saved": true,
-   "books_usd": 0.002645,
-   "measured_usd": 0.002646
+   "books_usd": 0.002553,
+   "measured_usd": 0.002554
   }
  ]
 }

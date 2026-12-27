@@ -96,6 +96,13 @@ agentic_reporting/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (pu
                        (ANSWER_CACHE unset). secret_store.py = a secret by value or from Secrets Manager. Terraform:
                        capacity.tf (demo | full; full is designed, never applied), backup.tf, secrets.tf.
                        Threads and paused runs are deleted 90 days after their last use
+agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Functions job, and past cases (S3 Vectors).
+                       OFF (Terraform long_investigations_enabled = false), not deployed; the owner applies a boundary
+                       change first (docs/runbooks/long_investigations.md). desk.py = the API's rules, steps.py = one
+                       step (rights + data version asked again each time), ledger.py = a result once, dollars once,
+                       cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
+                       eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
+                       eval/long_investigation_eval.py --fake runs in CI. The quick path does not import it
 agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
                        span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both
