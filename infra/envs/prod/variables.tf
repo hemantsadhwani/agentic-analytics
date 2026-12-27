@@ -117,6 +117,12 @@ variable "ingest_enabled" {
   default     = true
 }
 
+variable "sales_pipeline_enabled" {
+  description = "The sales data pipeline (ADR-0047) in this environment. false: nothing of it exists. The owner applies its bootstrap lines first."
+  type        = bool
+  default     = false
+}
+
 variable "guardrail_enabled" {
   description = "Bedrock Guardrails on the chat, after the code guards (ADR-0034). False deletes the guardrail; the code guards carry on."
   type        = bool

@@ -63,3 +63,6 @@ finetuning/models/**/*.safetensors
 
 # make lint: the code map script downloaded from golden-rules at a pinned commit (ADR-0039)
 /.cache/
+
+# the sales pipeline's local folder (python -m sales_pipeline run)
+.sales/

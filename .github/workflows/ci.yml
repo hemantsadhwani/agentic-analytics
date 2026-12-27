@@ -69,7 +69,8 @@ jobs:
       # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
       # [a2a] = the official A2A SDK the demand-planning agent serves with (tests/test_demand_*.py, ADR-0036).
-      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a]"
+      # [sales] = pyarrow, for tests/test_sales_*.py (ADR-0047).
+      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a,sales]"
       - run: make samples PY=python
       - run: pytest -q
 
@@ -111,9 +112,13 @@ jobs:
       # [mcp]: forecast questions read the fixture forecast store over in-process MCP (ADR-0018).
       # [api]: the investigation hook test posts to the service's /api/ask (FastAPI TestClient).
       # [observe]: the OpenTelemetry SDK; without it tests/test_investigate_tracing.py would skip.
-      - run: pip install -e ".[dev,mcp,api,observe]"
+      # [sales]: pyarrow, for the sales data pipeline's Parquet files (ADR-0047).
+      - run: pip install -e ".[dev,mcp,api,observe,sales]"
       - run: python samples/load_adventureworks.py
       - run: python -m eval.chat_eval --fake
+      # Sales data through raw, silver and gold: the golden answers must not change, no real row may wait.
+      - run: python -m eval.sales_gold_eval
+      - run: pytest -q tests/test_sales_real_data.py
       - run: python -m eval.rag_eval --fake
       - run: python -m eval.forecast_chat_eval
       # Investigations (ADR-0035): every investigation test needs AdventureWorks, which the test

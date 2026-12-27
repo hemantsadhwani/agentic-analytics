@@ -9,7 +9,9 @@ It prints the image tag to use and the two commands that upload the zip and star
 What goes in: ``forecasting/`` (the code, its SQL, ``Dockerfile.lambda`` and the pinned
 ``requirements-lambda.txt``; never ``forecasting/out/``), ``agentic_reporting/``, ``specs/``,
 ``demand_agent/`` (the demand-planning agent, ADR-0036: two more functions run this same image
-with their own command), ``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the
+with their own command), ``sales_pipeline/`` (ADR-0047, one more command) with the file that knows the
+pinned source files' columns (``samples/load_adventureworks.py``; its data is not packed),
+``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the
 files and a content hash). No data: the pipeline reads the warehouse from S3 when it runs.
 
 The zip is **reproducible**: files in a fixed order with a fixed date, so the same code gives
@@ -30,7 +32,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "build" / "pipeline_source.zip"
-FOLDERS = ("forecasting", "agentic_reporting", "specs", "demand_agent")
+FOLDERS = ("forecasting", "agentic_reporting", "specs", "demand_agent", "sales_pipeline")
+SAMPLE_CODE = ("samples/__init__.py", "samples/load_adventureworks.py")
 # Every file is packed as rw-r--r--. Left unset, Python packs it as rw------- when the zip is made
 # on Linux (CI). CodeBuild and Docker keep that mode, the image's files belong to root, and Lambda
 # runs the function as another user: every import fails with "Permission denied". Found on
@@ -55,6 +58,7 @@ def source_files() -> list[str]:
     files = [p.relative_to(ROOT).as_posix() for folder in FOLDERS for p in (ROOT / folder).rglob("*")
              if p.is_file() and not SKIP_PARTS & set(p.relative_to(ROOT).parts)
              and p.suffix != ".pyc"]
+    files += [name for name in SAMPLE_CODE if (ROOT / name).is_file()]
     return sorted(files + list(EXTRA))
 
 
