@@ -441,7 +441,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
 [0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
 [0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
-[0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md)
+[0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md) ·
 [0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md)
 
 Also: [the one-page map of business words](docs/spine.md),
