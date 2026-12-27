@@ -100,9 +100,12 @@ agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Fun
                        OFF (Terraform long_investigations_enabled = false), not deployed; the owner applies a boundary
                        change first (docs/runbooks/long_investigations.md). desk.py = the API's rules, steps.py = one
                        step (rights + data version asked again each time), ledger.py = a result once, dollars once,
+                       here.py = the API ends a job that Step Functions does not wake, forget.py = "forget everything",
                        cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
                        eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
-                       eval/long_investigation_eval.py --fake runs in CI. The quick path does not import it
+                       eval/long_investigation_eval.py --fake runs in CI. Off (switches.py), the service loads none of its
+                       modules and no langgraph (tests/test_long_routes.py); on, create_app loads routes/long.py, which
+                       loads it. "Forget everything" loads forget.py alone, also while off
 agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
                        span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both

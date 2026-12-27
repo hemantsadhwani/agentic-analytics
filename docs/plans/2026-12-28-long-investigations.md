@@ -44,7 +44,8 @@ A signed-in person starts a long investigation, closes the page, and comes back 
 
 ## Not now
 - An e-mail to approvers.
-- Restricted documents as evidence in an investigation.
+- Uploaded documents as evidence. Agents read the product's own promotions and data notes. When one of those
+  is restricted, it is used for a person who may read it, and the answer is then open to its readers only.
 
 ## Rollback
 Set `long_investigations_enabled = false` and deploy. The quick path never depended on it. The plan guard refuses to delete the resources, so the runbook gives the order.
@@ -59,14 +60,25 @@ Set `long_investigations_enabled = false` and deploy. The quick path never depen
 
 **Proof.** All offline, except the last line.
 
-- Two jobs make 57 writes in their steps. A worker was stopped before and after each one: 114 runs, the same stored result every time.
+- Two jobs make 69 writes in their steps. A worker was stopped before and after each one: 138 runs, the same stored result every time.
 - A person without access was refused on every way to a past case: find, use, show, open by id, and after a right was lost.
-- `terraform test`: 62 passed; off adds nothing. `vitest`: 184 passed.
-- Real models, 13 development questions, one worker stopped in every job: 13 ended and were approved, $0.0023 on average. The label called 11 of 12 right; the twelfth figure is right by a check with SQL. $0.09 spent in all.
+- `terraform test`: 63 passed; off adds one rule that deletes old files, and nothing else. `vitest`: 187 passed.
+- Real models, 13 development questions, one worker stopped in every job: 13 reached a checked answer, $0.0021 on average. The test program approved them all itself. The label called 12 of 12 right. $0.15 spent in all.
 
 **Different from the plan.**
 
 - `states:SendTaskSuccess` can only be allowed on `*`. A guard test refuses that until a person accepts it, and this work does not change that test. So the line is in the runbook, not in the boundary file.
 - The real-model run found two faults, both fixed: a number word in a quoted note title failed a right answer, and an answer written by code did not name the part it had found.
+
+**After an independent review (28 Dec 2026).** The design against crashes held. These were real mistakes, now fixed, each with a test:
+
+- An approved answer was thrown away when the data changed or the product was paused during the wait.
+- "Forget everything" missed a job that was not done yet, and did nothing while the feature was off.
+- The service loaded the whole feature at every cold start, also when it was off.
+- A job whose wake-up failed waited to its end, and a short outage failed a job for good, even an approved one.
+- The readers of an answer could widen when a source was gone. A late step could move a job back.
+- The version of the data did not cover the promotions and data notes.
+
+Three choices are left to the owner, in the decision page.
 
 **Not run.** Nothing ran on AWS except the model calls. The interpreter is not Step Functions. The rights were checked against the policy files, not against IAM.

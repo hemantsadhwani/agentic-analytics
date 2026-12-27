@@ -198,6 +198,8 @@ The steps reuse the parts of the quick route: `prepare`, `code_first`, the plann
 checker and the writer. What is new is around them, in `agentic_reporting/long_investigation/`:
 
 - `steps.py` asks at every step: is the job wanted, may this person read the data, is it the same data?
+  Once the answer is written it stands: new data or a pause takes no approval away.
+- `here.py` lets the API do a job's last steps when Step Functions cannot be woken.
 - `ledger.py` keeps each step's result once, and counts its dollars once.
 - `rounds.py` and `judge.py` hold the stop rule. No model decides when to stop.
 - `desk.py` is everything the API may do, with the owner from the token.

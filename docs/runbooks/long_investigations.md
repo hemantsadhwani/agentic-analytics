@@ -12,8 +12,8 @@ TF=terraform          # 1.9+
 
 ## 1. Before switching on: the owner applies
 
-`long_investigations_enabled` defaults to `false`, so merging the code changes no deploy. Four steps
-come first, in this order. Only the owner does them, never a workflow.
+`long_investigations_enabled` defaults to `false`. Merging the code then changes one thing in a deploy: a
+rule on the artifacts bucket that deletes files under `reports/long/` after 90 days. Four steps come first, in this order. Only the owner does them, never a workflow.
 
 **1. Accept one right that has no resource to name.** A paused job waits for a task token: a long secret
 that Step Functions gives to one waiting step. The code answers it when an approver clicks. AWS gives that
@@ -40,8 +40,9 @@ What it allows: a role of this product may finish a waiting step when it holds t
 tokens are only in the product's own state table. What it does not allow: starting, stopping or reading any
 state machine.
 
-Without this line an approval is stored but the job cannot be woken. It is then approved only when its
-waiting time ends.
+Without this line the job cannot be woken by a click. The API then does the last steps itself, so the
+approval still counts. But the run of the state machine stays open until its waiting time ends, and each
+approval writes a warning in the log. So apply it before the switch.
 
 **2. Apply the bootstrap.** The file also has a new statement, `AskWhoAPersonIs`: the step function and the
 chat may ask the product's own user pool for a person's groups (`cognito-idp:AdminGetUser`,
@@ -59,14 +60,15 @@ python infra/document_index.py cases --env <env>        # "created index cases-.
 ```
 
 **4. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
-Sign-in must be on. Then release as usual. The plan should add about 18 resources and delete none.
+Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
 
 ## 2. Check it after the deploy
 
 1. Sign in and open `/long`. Ask `Why did Bikes sales in Europe fall in June 2012?`.
 2. Close the page. Open it again after a minute: the rounds are there.
 3. When it says "Waits for an approver", sign in as an approver and approve it.
-   The page says "Approved" a few seconds later. **If it stays, step 1 above is missing.**
+   The page says "Approved" a few seconds later. An open page of the person who asked shows it within 20 seconds.
+   Then look for `could not be woken` in the log of the chat service. **If it is there, step 1 above is missing.**
 4. Ask the same question again. The answer says a similar past case was used.
 
 ## 3. What exists when it is on
@@ -103,6 +105,9 @@ Each step writes one log line, `long_step`: the job, the step, the round, the ti
 | `CheckFailed` | The written answer had a number the checker could not match. Nobody was asked to approve it. The line before it names the number. | Read the line. It is a bug or a new kind of wording. |
 | `stopped`, "The data changed" | A new data version came while the job ran. It never mixes two versions. | The person asks again. |
 | `stopped`, rights lost | The person may no longer read the data. | Nothing. This is the rule working. |
+| The run `FAILED` with `PastCaseNotKept` | The answer is approved. Only its past case could not be saved, after 7 minutes of tries. | Look at S3 Vectors. The next look at the job, 10 minutes later, tries again by itself. |
+| The run `FAILED`, but the page still says "Waiting" | A service was down for longer than the tries. The answer and a decision are kept. | Nothing. Opening the job on the page finishes it, 10 minutes after the decision. |
+| `could not be woken` in the chat service's log | Step Functions did not take the wake-up. The API finished the job itself. | If it repeats: is step 1 applied, is the state machine there? |
 | `failed`, "It stopped and never came back" | No progress for an hour. | The person starts it again; that also frees the lock. |
 | 409 when starting | The person already has a running job. | Open it or stop it. |
 
@@ -112,7 +117,12 @@ Each step writes one log line, `long_step`: the job, the step, the round, the ti
 aws stepfunctions stop-execution --execution-arn "${ARN/stateMachine/execution}:<job id>"
 ```
 
-This rings the alarm. The page shows the job as running for up to an hour, then as failed.
+This rings the alarm. What the page shows depends on where the job was:
+
+- **It was running:** it shows as running for up to an hour, then as failed. The person can start again.
+- **It waited for an approver:** it still waits, and nothing is lost. An approver can still approve or
+  reject it; the API then does the last steps. With no decision it ends as "nobody decided in time", at the
+  first look one hour after the end of its wait.
 
 **Stop all model work at once:** `api_enabled = false` pauses the whole product. Running jobs stop at their
 next step.
@@ -120,9 +130,16 @@ next step.
 ## 5. Past cases
 
 - A person sees and deletes their own cases on `/long`, or with `DELETE /api/me/cases/<id>`.
-- Saying "forget everything" in the signed-in chat deletes all cases that came from that person.
+- Saying "forget everything" in the signed-in chat deletes all cases that came from that person. It works
+  while long investigations are off too. A job asked before it, still running or waiting, leaves no case.
+- **Delete a case that is not yours** (an operator, when it must go now). The id is the id of its job:
+
+  ```bash
+  python infra/document_index.py forget-case --env <env> --id <case id>     # "deleted the past case ..."
+  ```
 - A case ends by itself 180 days after its approval.
-- A person who leaves a group stops seeing that group's cases at the next request. Nothing must be run.
+- A person who leaves a group stops seeing that group's cases and answers within 30 seconds. They can start,
+  stop or decide nothing from that moment on, and their running job ends at its next step. Nothing must be run.
 
 ## 6. Switch it off
 
@@ -133,14 +150,15 @@ refuses deletes in a deploy. So go in two steps:
    --reserved-concurrent-executions 0`. Running jobs fail after their retries. Undo it with
    `delete-function-concurrency`.
 2. **For good:** the owner runs the plan and the apply for that environment by hand, and reads the list of
-   deletes first. It holds only `long` resources. The state table, the files and the case index stay.
+   deletes first. It holds only `long` resources. The state table and the case index stay. The files in
+   `reports/long/` still end after 90 days: that rule is always there.
 
 The quick investigation, the chat and the reports do not depend on any of this.
 
 ## 7. Cost
 
-- **Idle: about $0.10 a month.** That is the one alarm. The state machine, the function, the routes and an
+- **Idle: about $0.30 a month.** That is the one alarm: it reads three metrics, $0.10 each. The state machine, the function, the routes and an
   almost empty index cost nothing while nobody uses them. A job that waits costs nothing: no machine runs.
 - **One job:** the measured model cost is in [ADR-0049](../adr/0049-long-investigations-and-past-cases.md).
   The hard limit is $0.05, and calls already running when it is reached can go a little over.
-- Each person has $0.50 a day, and everybody shares the one daily cap of the product.
+- Each person has $0.10 a day for everything they ask (`web_daily_usd_per_user`), and everybody shares the one daily cap of the product.

@@ -25,7 +25,7 @@ export function JobView({ id }: { id: string }) {
           {whereItIs(job)}
         </p>
         <p className="text-sm text-muted-foreground">
-          Asked {when(job.asked_at)} UTC · ${(job.spent_usd ?? 0).toFixed(4)} of ${job.budget_usd.toFixed(2)} · {job.model_calls ?? 0} model calls
+          Asked {when(job.asked_at)} UTC · ${(job.spent_usd ?? 0).toFixed(4)} of ${job.budget_usd.toFixed(2)} · {job.model_calls ?? 0} model {job.model_calls === 1 ? "call" : "calls"}
           {job.status === "waiting" && job.waits_until ? ` · waits until ${when(job.waits_until)} UTC` : ""}
         </p>
       </header>
