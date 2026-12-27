@@ -20,8 +20,8 @@ measured at the models, seconds, the label of ``eval/investigate_eval.label`` (b
 similar cases used. ``--fake`` proves the harness, not a model: there the label is not judged.
 
 **Similarity.** With real models the run also measures the embedder on pairs of questions written
-here: the same question in other words, and other questions about the same metric. It only reports;
-the limit in ``long.yaml`` is not read from the result.
+here: the same question in other words, the same metric for another place or month, and other
+questions. It only reports; the limit in ``long.yaml`` was set before the first run.
 """
 
 from __future__ import annotations
@@ -56,7 +56,8 @@ AGAIN = {"id": "x01-again", "split": "dev", "same_as": "x01",
 WAIT = 7 * 86400
 LONGEST_JOB_USD = 0.06                            # the job's cap, and the calls in flight when it is reached
 
-# Pairs about total sales: the same thing asked twice, and two different things.
+# Pairs of questions: the same thing asked twice, the same metric for another place or month, and two
+# different things.
 ONE = "Why did Bikes sales in Europe fall in June 2012?"
 TWO = "Why did total sales fall in December 2013?"
 THREE = "Why did total sales in Europe jump in Q1 2013?"
@@ -64,6 +65,10 @@ SAME = [(ONE, "What drove the drop in Bikes sales in Europe in June 2012?"),
         (ONE, "Why was there a fall in European bike sales in June 2012?"),
         (TWO, "What is behind the drop in total sales in December 2013?"),
         (THREE, "Why did European sales rise so much in the first quarter of 2013?")]
+NEAR = [(ONE, "Why did Bikes sales in Europe fall in August 2013?"),
+        (ONE, "Why did Bikes sales in North America fall in June 2012?"),
+        (TWO, "Why did total sales fall in January 2014?"),
+        (THREE, "Why did total sales in Pacific jump in Q2 2012?")]
 OTHER = [(ONE, "Why did Accessories sales in Canada grow in March 2013?"),
          (TWO, "Why did Clothing sales in Australia grow in Q2 2013?"),
          (THREE, "Why did Components sales in the United States fall in August 2012?"),
@@ -235,7 +240,8 @@ def similarity(embedder: Any) -> dict[str, Any]:
 
     def of(pairs: list[tuple[str, str]]) -> list[float]:
         return sorted(round(cosine(*embedder.embed([one, other], kind="query")), 3) for one, other in pairs)
-    return {"same_question": of(SAME), "another_question": of(OTHER), "limit": load().min_similarity}
+    return {"same_question": of(SAME), "another_place_or_month": of(NEAR), "another_question": of(OTHER),
+            "limit": load().min_similarity}
 
 
 # --- main --------------------------------------------------------------------------------------------
