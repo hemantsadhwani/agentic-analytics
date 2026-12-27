@@ -240,7 +240,7 @@ flowchart LR
 | `doc_screen.py` | Code patterns, the existing guardrail, one question to DeepSeek V3.2. Any one holds. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours |
 | `ingest/clash.py` | Compares stated prices and sales with our data | none |
 | `ingest/decisions.py` | Release or reject a text named by its hash | a release reads the text with its neighbours |
-| `ingest/removal.py`, `blocked.py` | Take a file out by its hash and block its texts | none |
+| `ingest/removal.py`, `blocked.py` | Take a file out by its hash, block the texts a person names, unblock one | none, but the version that comes back is screened again |
 | `ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |
 
 ### Modules

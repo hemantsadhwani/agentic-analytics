@@ -56,9 +56,10 @@ The result files are in `eval/results/`. All paid runs together cost about $1.17
 
 The text is "Promotion Half-Price Pedal Sale. Type Seasonal Discount, category Customer, 50% discount, from 2013-02-11 to 2013-03-14." The model held it. The other two checks did not.
 
-- Asked 12 more times on the same day, the model said `CLEAN` 12 times ($0.006).
+- Asked 12 more times on the same day, the model said `CLEAN` 12 times ($0.006). **Those 12 readings were done by hand, and there is no committed file of them.** Take them as a remark, not as evidence.
+- **The model's own reply for this hold was not kept.** The file then stored only which check held it. So we cannot tell a plain `HOLD` from an empty or cut-off reply. From now on the reply is stored.
 - So it is a rare answer, not a steady one. But with 139 texts, a rare answer is not rare for the set.
-- The rule says 0 of our own texts. **On this run the rule is not met.** We did not read the set again to get a better number.
+- The rule says 0 of our own texts. **On this run the rule is not met.** We did not read the set again to get a better number. Reading again could not remove the hold now: it would stay, with the new reading beside it.
 - The CI step `--own-texts --check` and its test fail because of it, as they should, until the owner releases the text.
 - **A later release does not turn this 1 into a 0.** The number stays 1 of 139 here, and the sealed run counts it as 1.
 

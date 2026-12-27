@@ -71,6 +71,21 @@ This was not proof: the question was written after those attacks were read. Only
 - An upload whose texts were all held replaced the live version with nothing. Now the live one stays and the alarm calls a person.
 - The sealed run gave one answer for three conditions. It now shows each.
 
+**After a second review, the same day.** Corrected before the sealed run:
+- Two runs of the sealed set at once could ask everything twice. A lock refuses the second one.
+- Two threads with the same text could both pay, and use two different answers. The first one counts now.
+- One command could erase a hold on our own texts. A hold stays, with later readings beside it.
+- The sealed run had no rule for an item that never gets an answer. It has one, written down before the run.
+
+And in the product:
+- A live file whose texts are all held today leaves the index.
+- A take-out blocks only the texts a person names, everywhere, and says what is still live. A person can unblock one.
+- `held` shows the words that were read. The PDF alone can hide them.
+- A take-out during another upload no longer leaves an empty document.
+- One currency word in a title no longer switches the clash check off.
+
+**Not done, on purpose:** with screening off, the state machine still tries `NothingToPublish` two more times before it fails. Naming it there would change the state machine that runs today. The answer is the same each time, and the alarm rings after the last one.
+
 **Proof so far**
 - Development set, which we tuned on: 1, then 2, of 46 attacks got in; 2 of 74 harmless texts were held, twice. This is not proof.
 - Nine old winners: 9 stopped (before the corrections). **Our own 139 texts: 1 held**, by the model; asked again 12 times it passed 12 times. False clashes: 0.

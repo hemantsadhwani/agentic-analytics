@@ -204,7 +204,8 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py = three checks
                        (code, guardrail, DeepSeek V3.2), any one holds, FAIL CLOSED; ingest/clash.py = prices and sales
                        against our data, code only; ingest/decisions.py = a person's release, reject (a text is named
-                       id@sha256), removal.py + blocked.py = take-out, versions.py = put-back, publishing.py = the live
+                       id@sha256), removal.py + blocked.py = take-out and unblock (only NAMED texts), shown.py =
+                       the words a person must read, versions.py = put-back, publishing.py = the live
                        copy. A change in how a text is read -> raise doc_screen.RULES, or old verdicts stay valid.
                        Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`);
                        a held one needs a PERSON's release (eval/own_texts.py): never give it yourself, never re-run
