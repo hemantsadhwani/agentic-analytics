@@ -196,6 +196,8 @@ need new rights first. To switch it on:
 
 1. An admin applies `infra/bootstrap` once. Expect two things to add (the policy
    `aref-deploy-secrets` and its attachment) and one to change (the boundary: read one secret).
+   The same plan may also show the sales pipeline's two and the long investigations' boundary line: at most
+   4 to add, 1 to change, 0 to destroy.
 2. Set `secrets_manager_enabled` to `true` in `infra/envs/<env>/variables.tf` and deploy.
 3. Open a forecast review on the site. If the secret cannot be read, reviews show as not available
    and the log has a `secret_unreadable` line; nothing else stops.

@@ -38,8 +38,9 @@ Three things to read first:
   on prod. The next design needs a proof of its own first.
 - The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
   them. `docs/compliance.md` says that a notice and consent screen is not built.
-- The page "My memory" says "Only what you asked it to keep" (`web/src/screens/Chat.tsx`). With the loop on that is
-  no longer the whole truth. Change the sentence in the same release.
+- The page "My memory" says "Only what you asked it to keep" (`web/src/screens/Chat.tsx`),
+  and "what do you remember?" answers "I remember only what you told me to" (`agentic_reporting/session.py`). With the
+  loop on that is no longer the whole truth. Change both in the same release.
 
 **Monthly cost once it is on:** $0.40 for the secret, a few cents of model calls for the run.
 

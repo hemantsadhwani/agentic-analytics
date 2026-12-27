@@ -69,6 +69,9 @@ python infra/document_index.py cases --env <env>        # "created index cases-.
 **4. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
 Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
 
+The answer to "what do you remember?" (`agentic_reporting/session.py`) does not mention past cases. Change it in
+the same release.
+
 ## 2. Check it after the deploy
 
 1. Sign in and open `/long`. Ask `Why did Bikes sales in Europe fall in June 2012?`.
