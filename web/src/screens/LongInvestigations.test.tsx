@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json } from "@/agui/mock";
-import type { LongJob } from "@/api/long";
+import { type LongJob, MOST_LOOKS, WAIT_POLL_MS, pace } from "@/api/long";
+import { POLL_MS } from "@/api/queries";
 import { setSession } from "@/api/client";
 import { AppRoutes } from "@/App";
 import { AuthContext, type Auth } from "@/auth/AuthProvider";
@@ -156,6 +157,45 @@ describe("Long investigations", () => {
     const view = await screen.findByRole("article", { name: QUESTION });
     expect(within(view).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(within(view).getByRole("button", { name: "Stop this investigation" })).toBeInTheDocument();
+  });
+
+  it("an open page shows the decision when it comes, and then stops asking", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let job = waiting;
+      serve({ ...ON, "GET /api/me/long": () => json({ jobs: [job], to_decide: [] }), "GET /api/me/cases": () => json({ cases: [] }), "GET /api/me/long/long-1": () => json(job) });
+      mount("/long/long-1");
+      const view = await screen.findByRole("article", { name: QUESTION });
+      const looks = () => calls.filter((c) => c.what === "GET /api/me/long/long-1").length;
+      const lists = () => calls.filter((c) => c.what === "GET /api/me/long").length;
+      expect(view).toHaveTextContent("looks again every 20 seconds");
+      const before = looks();
+      await vi.advanceTimersByTimeAsync(WAIT_POLL_MS * 0.9);
+      expect(looks()).toBe(before); // calm: nothing yet
+      job = { ...waiting, status: "approved", decision: { what: "approve", name: "Ben", note: "", at: base.updated_at } };
+      await vi.advanceTimersByTimeAsync(WAIT_POLL_MS * 0.2);
+      expect(await within(view).findByText("Approved")).toBeInTheDocument();
+      expect(view).not.toHaveTextContent("looks again");
+      const [ended, listed] = [looks(), lists()];
+      await vi.advanceTimersByTimeAsync(WAIT_POLL_MS * 30);
+      expect([looks(), lists()]).toEqual([ended, listed]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks quickly while something works, calmly for a person, and never for ever", () => {
+    const decided: LongJob = { ...waiting, decision: { what: "approve", name: "Ben", note: "", at: base.updated_at } };
+    const over: LongJob = { ...waiting, status: "approved" };
+    expect([pace([base], 1), pace([decided], 1), pace([waiting, over], 1), pace([over], 1), pace([], 1)]).toEqual([POLL_MS, POLL_MS, WAIT_POLL_MS, false, false]);
+    expect([pace([base], MOST_LOOKS), pace([waiting], MOST_LOOKS)]).toEqual([false, false]);
+  });
+
+  it("a percentage that no part can explain says so", async () => {
+    const percent: LongJob = { ...waiting, round: 1, rounds_ended: "no_parts" };
+    serve({ ...ON, ...LIST([percent]), "GET /api/me/long/long-1": () => json(percent) });
+    mount("/long/long-1");
+    expect(await screen.findByText("1 round; then the parts of this number do not add up, so no part can explain it alone.")).toBeInTheDocument();
   });
 
   it("an id that is not yours says so in the server's words", async () => {

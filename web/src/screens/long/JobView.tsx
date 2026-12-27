@@ -8,7 +8,7 @@ import { STATUS, whereItIs } from "./words";
 const TASK_TONE: Record<string, Tone> = { done: "good", failed: "bad", skipped: "neutral", waiting: "neutral" };
 const OVER = new Set(["approved", "rejected", "cancelled", "expired", "stopped", "failed"]);
 
-/** One long investigation as the server says it is now; checked again every 5 seconds while it moves. */
+/** One long investigation as the server says it is now; asked again while it can still change (``pace``). */
 export function JobView({ id }: { id: string }) {
   const q = useLongJob(id);
   if (q.isPending) return <p className="mt-6 text-sm text-muted-foreground">Loading the investigation…</p>;
@@ -33,7 +33,11 @@ export function JobView({ id }: { id: string }) {
       {job.can_decide ? <Gate id={job.id} /> : null}
       <Tasks job={job} />
       {job.mine && !OVER.has(job.status) && !job.decision ? <Stop id={job.id} /> : null}
-      {moves(job) ? <p className="text-sm text-muted-foreground">You can close this page and come back. Checking again in 5 seconds…</p> : null}
+      {OVER.has(job.status) ? null : (
+        <p className="text-sm text-muted-foreground">
+          You can close this page and come back. While it is open it looks again every {moves(job) ? "5" : "20"} seconds.
+        </p>
+      )}
     </article>
   );
 }

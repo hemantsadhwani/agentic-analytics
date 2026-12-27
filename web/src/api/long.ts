@@ -40,14 +40,26 @@ export async function said<T>(call: () => Promise<Reply<T>>): Promise<Said<T>> {
   }
 }
 
-/** Something may still change: it runs, or a decision was made that the job has not done yet. */
+/** It works right now: it runs, or a decision was made that the job has not done yet. */
 export const moves = (job: LongJob) => job.status === "queued" || job.status === "running" || (job.status === "waiting" && !!job.decision);
+
+/** A job that waits for a person changes when the person decides: a calm look is enough. */
+export const WAIT_POLL_MS = 20_000;
+/** After so many looks an open page stops asking by itself: an hour for a job that runs, four for one that waits. */
+export const MOST_LOOKS = 720;
+
+/** When to ask again: soon while something works, calmly while a person is awaited, never once all ended. */
+export function pace(jobs: LongJob[], looks: number): number | false {
+  if (looks >= MOST_LOOKS) return false;
+  if (jobs.some(moves)) return POLL_MS;
+  return jobs.some((job) => job.status === "waiting") ? WAIT_POLL_MS : false;
+}
 
 export function useLongJobs() {
   return useQuery({
     queryKey: longKeys.all,
     queryFn: () => said(() => api.GET("/api/me/long")),
-    refetchInterval: (q) => (q.state.data?.ok && (q.state.data.body.jobs ?? []).some(moves) ? POLL_MS : false),
+    refetchInterval: (q) => (q.state.data?.ok ? pace([...(q.state.data.body.jobs ?? []), ...(q.state.data.body.to_decide ?? [])], q.state.dataUpdateCount) : false),
   });
 }
 
@@ -55,7 +67,7 @@ export function useLongJob(id: string) {
   return useQuery({
     queryKey: longKeys.job(id),
     queryFn: () => said(() => api.GET("/api/me/long/{job}", { params: { path: { job: id } } })),
-    refetchInterval: (q) => (q.state.data?.ok && moves(q.state.data.body) ? POLL_MS : false),
+    refetchInterval: (q) => (q.state.data?.ok ? pace([q.state.data.body], q.state.dataUpdateCount) : false),
   });
 }
 

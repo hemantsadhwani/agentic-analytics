@@ -28,6 +28,7 @@ const ENDED: Record<string, string> = {
   nothing_left: "there was nothing left to measure",
   rounds: "the most rounds were run",
   time: "the longest running time was reached",
+  no_parts: "the parts of this number do not add up, so no part can explain it alone",
 };
 
 /** One line on where the job is, or why its rounds ended. */
@@ -37,5 +38,5 @@ export function whereItIs(job: LongJob): string {
   if (job.decision && job.status === "waiting") return "Decided. It finishes in a moment.";
   if (job.why) return job.why;
   const why = ENDED[job.rounds_ended ?? ""];
-  return why ? `${job.round} rounds; then ${why}.` : "";
+  return why ? `${job.round} ${job.round === 1 ? "round" : "rounds"}; then ${why}.` : "";
 }
