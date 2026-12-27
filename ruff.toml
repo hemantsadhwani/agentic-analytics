@@ -60,4 +60,4 @@ max-statements = 50
 "forecasting/pipeline.py" = ["T20"]
 
 [lint.isort]
-known-first-party = ["agentic_reporting", "forecasting", "finetuning", "samples", "eval", "conftest"]
+known-first-party = ["agentic_reporting", "forecasting", "sales_pipeline", "finetuning", "samples", "eval", "conftest"]

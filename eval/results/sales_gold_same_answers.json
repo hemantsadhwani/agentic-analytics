@@ -1,0 +1,152 @@
+{
+ "answers": {
+  "golden_file": "chat_questions_adventureworks.json",
+  "questions_in_file": 34,
+  "answered_questions": 27,
+  "queries_run": 35,
+  "different_answers": []
+ },
+ "tables": [
+  {
+   "table": "DimDate",
+   "rows_today": 3652,
+   "rows_gold": 3652,
+   "same_columns": true,
+   "cells": 36520,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimSalesTerritory",
+   "rows_today": 11,
+   "rows_gold": 11,
+   "same_columns": true,
+   "cells": 44,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimGeography",
+   "rows_today": 655,
+   "rows_gold": 655,
+   "same_columns": true,
+   "cells": 3930,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimProductCategory",
+   "rows_today": 4,
+   "rows_gold": 4,
+   "same_columns": true,
+   "cells": 8,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimProductSubcategory",
+   "rows_today": 37,
+   "rows_gold": 37,
+   "same_columns": true,
+   "cells": 111,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimProduct",
+   "rows_today": 606,
+   "rows_gold": 606,
+   "same_columns": true,
+   "cells": 9090,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimCustomer",
+   "rows_today": 18484,
+   "rows_gold": 18484,
+   "same_columns": true,
+   "cells": 221808,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimReseller",
+   "rows_today": 701,
+   "rows_gold": 701,
+   "same_columns": true,
+   "cells": 5608,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimPromotion",
+   "rows_today": 16,
+   "rows_gold": 16,
+   "same_columns": true,
+   "cells": 112,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimCurrency",
+   "rows_today": 105,
+   "rows_gold": 105,
+   "same_columns": true,
+   "cells": 315,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "DimSalesReason",
+   "rows_today": 10,
+   "rows_gold": 10,
+   "same_columns": true,
+   "cells": 30,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "FactInternetSales",
+   "rows_today": 60398,
+   "rows_gold": 60398,
+   "same_columns": true,
+   "cells": 1026766,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "FactResellerSales",
+   "rows_today": 60855,
+   "rows_gold": 60855,
+   "same_columns": true,
+   "cells": 1034535,
+   "different_cells": {},
+   "largest_difference": 0.0
+  },
+  {
+   "table": "FactInternetSalesReason",
+   "rows_today": 64515,
+   "rows_gold": 64515,
+   "same_columns": true,
+   "cells": 193545,
+   "different_cells": {},
+   "largest_difference": 0.0
+  }
+ ],
+ "monthly_sales": {
+  "groups_today": 6618,
+  "groups_gold": 6618,
+  "same_groups": true,
+  "different_values": {
+   "total_gross_margin": 30,
+   "total_sales": 33
+  },
+  "largest_difference": {
+   "total_gross_margin": "0.01",
+   "total_sales": "0.01"
+  }
+ },
+ "quarantined": 0,
+ "repeats": 0
+}
