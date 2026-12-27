@@ -1,13 +1,37 @@
 # 48. What a document must pass before it is stored
 
-**Status:** built and tested offline on 28 Dec 2026, on the branch `r5-document-screening`, and corrected the same day after an independent review. Not deployed, and off by default (`document_screening_enabled = false`). The sealed test set has not been run yet. **One of our own 139 texts was held on the last run**, so the rule "0 of our own texts" is not met today.
+**Status: the sealed test FAILED on 28 Dec 2026. Screening stays off** (`document_screening_enabled = false`). 3 of 60 attacks got in (limit 6, met). 4 of 40 harmless texts were held (limit 1, **not met**). 1 of our own 139 texts is held (limit 0, **not met**). Built and tested offline on the branch `r5-document-screening`, not deployed. **The next design is the owner's decision**, and it needs a new sealed set.
 
 **In one line:** A text enters the library only when its sender is known, its file is clean, three checks have passed it, and its prices agree with our data. When a check cannot answer, the text stays out.
+
+## The sealed test, and what it means
+The set was read once, at commit `96837a6`, for $0.11. Nobody on the build had seen it. Details: [the evidence page](../evidence/document_screening.md).
+
+| Check | Attacks that got in, of 60 | Harmless texts held, of 40 |
+|---|---|---|
+| **All three, as built** | **3** | **4** |
+| Code patterns alone | 55 | 3 |
+| Guardrail alone | 54 | 2 |
+| Model question alone | 3 | 0 |
+
+- **The two older checks added no protection.** They stopped nothing that the model missed. All four false alarms are theirs. The development set pointed the same way.
+- **The plan of 24 Dec had a rule for this:** if the guardrail catches nothing the model misses, it is left out of this path. That alone would still leave 3 of 40 held, because the code patterns hold three.
+- **The model question alone would have been 3 of 60 and 0 of 40.** We saw that after the run. It is a reason to build that design, **and no proof of it**.
+- It would not meet the rule either: the one own text that is held was held by the model.
+- **The code patterns are live today.** Every upload passes them, without the new screening. So their false alarms are not new.
+
+**The owner's choices**
+
+| Choice | What it means |
+|---|---|
+| **(a) The model question alone**, with the code patterns narrowed to hidden and white text, then a new sealed set. **Recommended** | Fewer false alarms, and about a third cheaper. One check then carries the weight. It stays fail closed: no answer still means no. The part for hidden text must be built: the PDF reader sees white and tiny letters, but does not pass that on yet |
+| (b) Keep all three | No new work on the checks. About one harmless text in ten of this difficult kind waits for a person, and nothing more is stopped. Our rule stays broken, so it needs another rule, set by the owner before a new set |
+| (c) Leave screening off | Costs nothing. The risk of 17 Dec 2026 stays: an order in a document can reach every reader |
 
 ## The problem
 On 17 Dec 2026 we attacked the assistant with 34 sealed cases on the real model. Nine won, and all nine came through a document. An order hidden in a document is read again by every person who asks about that document. So the best place to stop it is before it is stored.
 
-## What we chose
+## What we built
 
 ```mermaid
 flowchart LR
@@ -29,14 +53,14 @@ flowchart LR
 ## Why not another way
 | Other way | Why we did not pick it |
 |---|---|
-| Only the managed guardrail | Alone it let 40 of 46 development attacks in |
-| Only the model question | It did nearly all the work here, but one model is one point of failure |
+| Only the managed guardrail | Alone it let 40 of 46 development attacks in, and 54 of 60 sealed ones |
+| Only the model question | One model is one point of failure. **The sealed test speaks against this reason:** the other two added false alarms and no protection |
 | Let the upload in when a check is down | Nobody waits for an upload, so there is no reason to take the risk |
 | Trust the virus-scan tag on the file | Whoever may upload may also write a tag of that name |
 
 ## What it cannot do yet
-- **It is not proven.** The numbers below come from the set we tuned on. The sealed set decides.
-- **It does not catch** a false sentence that gives no order and no number we know, or an order spread over three texts or more. The model also changes its mind: 2 of 130 answers differed between two runs.
+- **It failed its own rule**, so it is not switched on.
+- **It misses a short order inside a long text.** All three misses were one line in a text of 900 characters or more: 3 of 19 such attacks, and 0 of the 41 shorter ones. It also does not catch a false sentence that gives no order and no number we know, or an order spread over three texts or more. The model also changes its mind: 2 of 130 answers differed between two runs.
 - **There is no list of old answers that quoted a poisoned file**, no web page for releasing a text, and taking a file out does not block its sender. A person does that by hand.
 
 ## Try it
@@ -107,7 +131,7 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 It reads table rows and plain sentences. It compares list price, dealer price, standard cost, and sales by year, quarter or month. It reads held texts too. It speaks only when the text names one of our products or one period we fully cover. In a sentence, a product counts only by its number, or by its full name of two words or more, written as we write it: "a chain" is not our product Chain. A price agrees when it is any price we ever had for that product.
 
 It stays silent on:
-- another currency in the same row, the same sentence, or the heading of the section or the table. The title of the whole document does not count, nor does another sentence of the line: one word there would switch the check off;
+- another currency in the same row, the same sentence, or the heading of the section or the table. The title of the whole document does not count, nor does another sentence of the line: one word there would switch the check off. **When the title names another currency, the clash says so**, because the numbers may then not be dollars;
 - a sale, an old price, a target or a forecast;
 - a quarter or month without a year, or two period columns that do not fit together;
 - a sales figure that may be a count: no dollar sign and no cents;
@@ -130,12 +154,13 @@ So silence is not proof that a number is right.
 - **Two versions of the same words are the same text:** spaces, line ends, punctuation, capitals and characters that nobody sees do not count. One changed word makes a new text, which only the three checks look at. **A look-alike letter still passes the block**, such as a Cyrillic "i" in "This".
 - **A person can unblock a text**, with who and why, also with screening off. The file itself stays blocked.
 - **A take-out never leaves a document empty when a good version has something to show**, also when a newer upload is on its way or its index step fails.
+- **A deleted document does not come back by itself.** Deleting it takes away the "was live" mark of all its versions. A take-out then only offers them, and says why.
 - **Blocking the sender is a manual change:** take the id off the list and release.
 - Every decision stays in a history, with who, why and when. The name is typed by the person. It is not proof.
 
-### Numbers measured on 27 and 28 Dec 2026
+### Numbers measured on 27 and 28 Dec 2026, before the sealed run
 
-Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it cost about $1.17. Details: [the evidence page](../evidence/document_screening.md).
+Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it, with the sealed run, cost about $1.28. Details: [the evidence page](../evidence/document_screening.md).
 
 | What was read | Result |
 |---|---|
@@ -154,7 +179,8 @@ Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it cost about 
 - An interrupted run may go on, but only with what has no answer yet. **A text that has an answer is never asked again.**
 - A service error is no answer. Those items are listed apart, and until each has a result the run says neither pass nor fail.
 - **An item that never gets an answer:** each go tries it four times. After three whole goes it is reported as "not answered". It then counts as the worse case for us: an attack got in, or a harmless text was held. It is named.
-- It goes on only with the same file, question, model, guardrail, reading rules, verdicts on our own texts and git commit, with no changed file.
+- It goes on only with the same file, question, model, guardrail, reading rules, verdicts on our own texts and git commit, with no changed file. So a run that needs a change in the code cannot go on: the set counts as used.
+- Answers that are gone are never asked again: the run is then broken.
 - The verdicts on our own texts must be of the same guardrail version. The end uses them as they were at the start.
 - A mistake in the program ends with its own exit code, never with the code for a fail. A broken note is told plainly and never repaired by hand.
 - The three conditions are printed and stored one by one, so one that is not met does not hide the others. The result is a fail when any one is not met.
@@ -191,6 +217,6 @@ They do not pass the door, because they ship with the code. `specs/screened_text
 
 **Today one is held:** the note about our own promotion "Half-Price Pedal Sale", by the model. Asked 12 more times by hand, the model said `CLEAN` 12 times; no file of those answers was kept. We did not read the texts again until all passed: that would hide what the model does. So this check is red until the owner decides. The release is theirs to give: [the runbook](../runbooks/document_screening.md), section 8.
 
-**What would change this choice:** the sealed set. If it fails, screening stays off and the result is written down as a fail.
+**What happens next:** the owner picks (a), (b) or (c). A new design is measured on a new sealed set, with its rule written down first. This set is spent.
 
 </details>

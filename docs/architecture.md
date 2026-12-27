@@ -222,7 +222,7 @@ copy of the typed parts, and a test proves it equals the agent's.
 
 ### Screening a document before it is stored (ADR-0048)
 
-Built, off by default, not deployed. An order planted in a document is read again by everybody who
+Built, not deployed. **It failed its sealed test on 28 Dec 2026 and stays off** (ADR-0048). An order planted in a document is read again by everybody who
 asks about it, so the pipeline stops it before the index.
 
 ```mermaid

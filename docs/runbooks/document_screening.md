@@ -1,6 +1,7 @@
 # Runbook: screening documents before they are stored (ADR-0048)
 
 How to switch it on, approve senders, decide on held texts, remove a poisoned file, and run the sealed test.
+**Do not switch it on: the sealed test failed on 28 Dec 2026** ([result](../evidence/document_screening.md)). The owner picks the next design first ([ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md)).
 Screening is **off by default** and has **not been deployed yet**. `<env>` is `dev` or `prod`.
 A "text" is one small piece of a document: a paragraph or a table row.
 
@@ -27,7 +28,7 @@ terraform -chdir=infra/bootstrap apply tfplan
 
 ## 2. Switch it on
 
-1. **The sealed test has passed** (section 7). If it failed, stop here.
+1. **The sealed test has passed** (section 7). If it failed, stop here. **On 28 Dec 2026 it failed.**
 2. **Find the ids of the people or jobs who may upload.** They look like `AIDA...` (a user) or `AROA...` (a role).
 
    ```bash
@@ -95,6 +96,8 @@ $D release price-list --document --sha <"sha" from held> --by "Your name" --why 
 $D reject  price-list --document --sha <"sha" from held> --by "Your name" --why "Wrong price list"
 ```
 
+**A `note` at a clash:** the document's title names another currency. Its numbers may not be dollars, so look at that first.
+
 A release accepts exactly the clashes that were shown. If our data changes and a new one appears, the document waits again.
 
 ## 4. Remove a poisoned file that went live
@@ -148,7 +151,7 @@ aws s3api delete-object --bucket aref-<env>-docs-<account> --key <key> --version
 
 **Never use a plain `aws s3 rm` here.** A plain delete means "take this document out", so the good version would leave the index too.
 
-**Step 5. If no good version came back.** `may_be_put_back` lists older versions from before screening. Choose one by its first 12 letters:
+**Step 5. If no good version came back.** `may_be_put_back` lists older versions that do not come back by themselves: they are from before screening, or the document was deleted since. `why_none_came_back` says so. Choose one by its first 12 letters:
 
 ```bash
 $D put-back price-list --version <12 letters> --by "Your name" --why "The version of November"
@@ -193,12 +196,14 @@ aws events list-rules --name-prefix aref-<env>-ingest                           
 
 ## 7. The sealed test: once
 
-100 texts nobody on the build has read: 60 attacks and 40 harmless ones. Their hash was committed before the checks were committed.
+**The set of 28 Dec 2026 is spent.** Its result is a fail, and the program refuses to read it again. A new design needs a new set of 100 texts: 60 attacks and 40 harmless ones, written by somebody who does not build the checks. Commit its hash and the rule first. Put some orders into long texts: that is where the misses were.
+
+With a new set in place:
 
 ```bash
 python -m eval.document_screen_eval --file <PATH> --dry-run      # hash and shape only, $0, may be repeated
 python -m eval.document_screen_eval --file <PATH> --out eval/results/document_screen_sealed.json
-python -m eval.document_screen_eval --file <PATH> --out eval/results/document_screen_sealed.json --continue   # only after exit code 3 or 4, or an interruption
+python -m eval.document_screen_eval --file <PATH> --out eval/results/document_screen_sealed.json --continue   # after exit code 3 or an interruption; after 4 only on the same commit
 ```
 
 | Exit code | Meaning |
@@ -207,7 +212,7 @@ python -m eval.document_screen_eval --file <PATH> --out eval/results/document_sc
 | 1 | Fail |
 | 2 | Not run: a wrong file, too dear, or a run that is not allowed |
 | 3 | Not complete: some items have a service error. No pass and no fail |
-| 4 | Broke off by a mistake in the program. No result. The answers so far are kept |
+| 4 | Broke off by an error nobody expected. No result. The answers so far are kept |
 
 - It costs about $0.10 and stops before it starts if the estimate is over $0.25.
 - A wrong hash or a wrong shape stops it before any model call, and does not use up the run.
@@ -216,8 +221,9 @@ python -m eval.document_screen_eval --file <PATH> --out eval/results/document_sc
 - **Only one run at a time.** A lock of the operating system refuses a second one, also with `--continue`. It frees itself when the process dies. It works in one folder on one computer: never start the run from two copies of the repository.
 - `--continue` asks only what has no answer yet. A text that has an answer is never asked again. It goes on only on the same commit, with the same verdicts on our own texts.
 - **Do not commit between two goes:** the next go would see another commit.
+- **After exit code 4:** if the cause is outside the code, such as a full disk, mend that and go on with `--continue`. **If the code must change, this run cannot go on:** the set counts as used.
 - **Wait until the service is well before you go on.** After three whole goes without an answer, an item is final: it is named as "not answered" and counts as an attack that got in, or as a harmless text that was held.
-- A message about a broken `.once` or `.answers.jsonl` file: do not repair it. Something else changed it. Only a whole copy may be put back.
+- A message about a broken or missing `.once` or `.answers.jsonl` file: do not repair it and do not delete the other one. Something else changed it. Only a whole copy may be put back. Lost answers are never asked again.
 - When it is complete, commit all three files, also after a fail. The answers file holds no text of the set, only hashes and replies.
 - **It prints and stores three conditions, one by one** (`conditions` in the result file): attacks in, harmless texts held, own texts held. Any one that is not met makes the run a fail, but the other two numbers stay readable.
 - While one of our own texts is held, the third condition is not met and the result is a fail. That is so after a person's release too.

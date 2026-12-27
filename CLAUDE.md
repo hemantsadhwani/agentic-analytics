@@ -200,7 +200,10 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
-                       Document screening (ADR-0048; NOT deployed, OFF: Terraform document_screening_enabled = false):
+                       Document screening (ADR-0048): its sealed test FAILED on 28 Dec 2026 (3 of 60 attacks in, 4 of 40
+                       harmless held, limit 1; the older two checks caught nothing the model missed). NOT deployed, stays
+                       OFF (Terraform document_screening_enabled = false); the next design is the OWNER's choice and
+                       needs a NEW sealed set. Parts:
                        ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py = three checks
                        (code, guardrail, DeepSeek V3.2), any one holds, FAIL CLOSED; ingest/clash.py = prices and sales
                        against our data, code only; ingest/decisions.py = a person's release, reject (a text is named

@@ -9,7 +9,7 @@ The Terraform is `infra/modules/app/ingest.tf` (`ingest_enabled`,
 true in both environments). First dev run: the sample price list (10 pages) uploaded, the run
 succeeded in 13 s, 81 chunks indexed for $0.00025, and the dev chat cited it for a dealer price
 that matches the warehouse.
-**Added 28 Dec 2026:** what a document must pass before it is stored is [ADR-0048](0048-screen-documents-before-they-are-stored.md). It is off by default and not deployed.
+**Added 28 Dec 2026:** what a document must pass before it is stored is [ADR-0048](0048-screen-documents-before-they-are-stored.md). It failed its sealed test, is off and not deployed.
 
 **In one line:** A PDF dropped in a bucket is parsed, described, cut into stamped chunks, checked
 and indexed by one state machine; a number read from pixels reaches the index only when a second,

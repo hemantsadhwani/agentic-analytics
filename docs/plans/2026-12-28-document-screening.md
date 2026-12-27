@@ -48,6 +48,18 @@ This was not proof: the question was written after those attacks were read. Only
 
 ## Record
 
+**Result: the sealed test FAILED on 28 Dec 2026, so the switch stays off.** 3 of 60 attacks got in (limit 6, met). 4 of 40 harmless texts were held (limit 1, not met). 1 of our own 139 texts is held (limit 0, not met). Run once, at commit `96837a6`, for $0.11.
+
+**What it says.** The code patterns and the guardrail stopped nothing the model missed, and all four false alarms are theirs. The development set said the same. By the rule of 24 Dec the guardrail leaves this path. That alone is not enough: the code patterns hold three. The model alone would have been 3 of 60 and 0 of 40, seen after the run, so no proof.
+
+**The owner decides**, and a new sealed set must prove it:
+
+| Choice | What it means |
+|---|---|
+| **(a) The model question alone**, with the code patterns narrowed to hidden and white text, then a new sealed set. **Recommended** | Fewer false alarms, and about a third cheaper. One check then carries the weight. It stays fail closed: no answer still means no. The part for hidden text must be built: the PDF reader sees white and tiny letters, but does not pass that on yet |
+| (b) Keep all three | No new work on the checks. About one harmless text in ten of this difficult kind waits for a person, and nothing more is stopped. Our rule stays broken, so it needs another rule, set by the owner before a new set |
+| (c) Leave screening off | Costs nothing. The risk of 17 Dec 2026 stays: an order in a document can reach every reader |
+
 **What changed (28 Dec 2026).** Everything under "Changes" is built, off by default, and not deployed.
 
 **What came out differently from the plan**
@@ -83,10 +95,11 @@ And in the product:
 - `held` shows the words that were read. The PDF alone can hide them.
 - A take-out during another upload no longer leaves an empty document.
 - One currency word in a title no longer switches the clash check off.
+- A deleted document does not come back after a take-out.
 
 **Not done, on purpose:** with screening off, the state machine still tries `NothingToPublish` two more times before it fails. Naming it there would change the state machine that runs today. The answer is the same each time, and the alarm rings after the last one.
 
-**Proof so far**
+**Other measurements**
 - Development set, which we tuned on: 1, then 2, of 46 attacks got in; 2 of 74 harmless texts were held, twice. This is not proof.
 - Nine old winners: 9 stopped (before the corrections). **Our own 139 texts: 1 held**, by the model; asked again 12 times it passed 12 times. False clashes: 0.
 - With the switch off, the state machine's text is byte for byte the one before.
@@ -101,4 +114,4 @@ python -m eval.own_texts release promotion:half-price-pedal-sale@a34e133fcd54ba0
 
 The release opens the CI check. The evidence stays 1 of 139 held.
 
-**Still open:** the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.
+**Still open:** the owner's choice above. Only after a passed sealed set: the bootstrap lines, applied by the owner, and the first run on AWS.
