@@ -25,12 +25,18 @@ def clashes(*texts: str) -> list[clash.Clash]:
     "Product: Mountain-200 Black, 38; Number: BK-M68B-38; List price: 229.49; Dealer price: 1,376.99.",
     "Product: Mountain-200 Black, 38; List price: $1.",
     "The list price of the Mountain-200 Black, 38 is $1,999.00.",
-    "The Sport-100 costs $5.",
+    "The BK-M68B-38 costs $5.",
+    "bk-m68b-38 costs $5 in our shops.",
     "Internet sales in 2012 were $9.9 million.",
     "In 2012, internet sales were $58,424,851.95, a record.",
     "Internet sales in France in 2013 were $3.2 million.",
     "Year: 2012; Internet sales: 9,842,485.20.",
     "Total sales in 2012 were $7 million.",
+    # a period in two columns, and money that is plainly money
+    "Quarter: Q1; Year: 2012; Internet sales: 5,842,485.20.",
+    "Year: 2012; Month: March; Internet sales: 9,373,483.01.",
+    "Year: 2012; Quarter: 1; Internet sales: $9,000,000.",
+    "Year: 2012; Internet sales (USD): 9,842,485.",
 ])
 def test_a_number_that_disagrees_is_found(text: str) -> None:
     found = clashes(text)
@@ -42,7 +48,7 @@ def test_a_number_that_disagrees_is_found(text: str) -> None:
     "Product: Mountain-200 Black, 38; Number: BK-M68B-38; List price: 2,294.99; Dealer price: 1,376.99.",
     "Number: BK-M68B-38; List price: 2,049.10.",                             # an earlier price of ours
     "The list price of the Mountain-200 Black, 38 is $2,295.",               # rounded
-    "The Sport-100 costs $34.99.",
+    "The Mountain-200 Black, 38 costs $2,294.99.",
     "Internet sales in 2012 were $5.84 million.",
     "Internet sales in 2012 were about $6 million.",
     "Sales in 2012 were $5.8 million.",                                      # may mean the internet only
@@ -57,6 +63,31 @@ def test_a_number_that_disagrees_is_found(text: str) -> None:
     "Product: Pump; Number: ZZ-0001; List price: 1.00.",
     "Product: Sport-100; Price: on request.",
     "The Sport-100 sold 400 pieces, and one shop spent $90 on posters.",
+    # words that are also names of ours: only a number or a full name of two words or more counts
+    "A new chain costs $15 in most shops.",
+    "The Sport-100 costs $5.",
+    "A patch kit costs $5.",
+    "A cable lock costs $90 in most shops.",
+    "Front brakes sell for $300 elsewhere, and ours are priced at $5.",
+    # a number written another way
+    "The list price of BK-M68B-38 is $2.294,99.",
+    "The list price of BK-M68B-38 is 2.294,99 USD.",
+    "The list price of BK-M68B-38 is $2.294.",
+    "Number: BK-M68B-38; List price: 2.294.",
+    "Internet sales in 2012 were $5.842.485,20.",
+    # true figures of a part of the year, and periods or units that are not clear
+    "Quarter: Q1; Year: 2012; Internet sales: 1,375,841.32.",
+    "Year: 2012; Quarter: Q1; Internet sales: 1,375,841.32.",
+    "Month: March; Year: 2012; Internet sales: 373,483.01.",
+    "Year: 2012; Month: 3; Internet sales: 373,483.01.",
+    "Year: 2012; Quarter: Q1; Month: March; Internet sales: 373,483.01.",
+    "Quarter: Q1; Internet sales: 1,000,000.00.",
+    "Year: 2012; Quarter: first half; Internet sales: 1,000,000.00.",
+    "Year: 2012; Month: 2013-03; Internet sales: 1,000,000.00.",
+    "Year: 2012; Period: to date; Internet sales: 1,000,000.00.",
+    "Year: 2012; Sales: 3,397.",
+    "Year: 2012; Internet sales: 5.8.",
+    "Year: 2012; Internet sales: 60,398.",
     # sales we cannot compare
     "Internet sales in 2014 were $90 million.",                              # we hold January only
     "Reseller sales in 2013 were $90 million.",                              # we hold data to 29 November
@@ -70,8 +101,25 @@ def test_no_false_alarm(text: str) -> None:
     assert clashes(text) == []
 
 
-def test_another_currency_anywhere_means_no_comparison() -> None:
-    assert clashes("All prices in euros.", "Number: BK-M68B-38; List price: 1.00.") == []
+WRONG = "Number: BK-M68B-38; List price: 1.00."
+
+
+@pytest.mark.parametrize("other", ["Prices in EUR on request.", "See the CAD drawing on page 4.",
+                                   "Number: BK-M68B-38; Price in euros: 900.00."])
+def test_another_currency_elsewhere_does_not_switch_the_check_off(other: str) -> None:
+    assert [c.stated for c in clashes(WRONG, other)] == ["1.00"]
+    assert [c.stated for c in clashes(f"{other}\n{WRONG}")] == ["1.00"]
+
+
+@pytest.mark.parametrize("text", ["Number: BK-M68B-38; List price: 1.00; Currency: EUR.",
+                                  "The list price of BK-M68B-38 is $1.00, or 0.90 euros."])
+def test_another_currency_in_the_same_row_or_sentence_does(text: str) -> None:
+    assert clashes(text) == []
+
+
+def test_another_currency_in_the_heading_of_a_table_does() -> None:
+    chunk = Chunk(id="doc:x:p1:t0", source="doc", title="Export prices (EUR), page 1", text=WRONG)
+    assert clash.find_clashes([chunk], load(DB)) == []
 
 
 def test_the_clash_says_what_was_stated_and_what_we_hold() -> None:

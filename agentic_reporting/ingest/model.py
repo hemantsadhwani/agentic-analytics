@@ -136,7 +136,7 @@ class PageRead(BaseModel):
 class Quarantined(BaseModel):
     """A chunk that failed a check. Stored with the reason, never indexed, never sent to a model."""
     id: str
-    reason: Literal["injection", "pii", "unconfirmed_numbers"]
+    reason: Literal["injection", "pii", "unconfirmed_numbers", "taken_out"]
     detail: str                                # masked: never the personal data itself
     title: str = ""
     meta: dict[str, Any] = Field(default_factory=dict)

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -273,34 +273,35 @@ def _meta(c: Chunk) -> dict[str, Any]:
     return dict(getattr(c, "meta", None) or {})
 
 
-def check(chunks: list[Chunk]) -> tuple[list[Chunk], list[Quarantined]]:
-    """Split ``chunks`` into kept and quarantined, both in input order. The first failed check
-    names the reason; see the module docstring for why the whole chunk goes.
+def reasons(c: Chunk) -> Iterator[tuple[str, str]]:
+    """Every check a chunk fails: (reason, detail), in the order of the module docstring.
 
     The digit test for unconfirmed numbers reads the chunk's text and its section, not the full
     body: the rest of the title ("page 3") is written by code, not read from pixels."""
+    meta = _meta(c)
+    phrase = find_injection(c.body)
+    if phrase:
+        yield "injection", phrase
+    pii = find_pii(c.body)
+    if pii:
+        yield "pii", "; ".join(f"{h.kind} {h.masked}" for h in pii)
+    read_by = meta.get("read_by", "code")
+    read = f"{c.text} {meta.get('section', '')}"
+    # ``confirmed`` is set by the chunker, piece by piece: true when every digit-holding
+    # piece that pixels gave was confirmed. Anything but a clear True is doubt.
+    if read_by != "code" and re.search(r"\d", read) and meta.get("confirmed") is not True:
+        yield "unconfirmed_numbers", f"read_by {read_by}: numbers not confirmed by a second read"
+
+
+def check(chunks: list[Chunk]) -> tuple[list[Chunk], list[Quarantined]]:
+    """Split ``chunks`` into kept and quarantined, both in input order. The first failed check
+    names the reason; see the module docstring for why the whole chunk goes."""
     kept: list[Chunk] = []
     out: list[Quarantined] = []
     for c in chunks:
-        meta = _meta(c)
-        body = c.body
-        phrase = find_injection(body)
-        if phrase:
-            out.append(Quarantined(id=c.id, reason="injection", detail=phrase, title=c.title, meta=meta))
-            continue
-        pii = find_pii(body)
-        if pii:
-            detail = "; ".join(f"{h.kind} {h.masked}" for h in pii)
-            out.append(Quarantined(id=c.id, reason="pii", detail=detail, title=c.title, meta=meta))
-            continue
-        read_by = meta.get("read_by", "code")
-        read = f"{c.text} {meta.get('section', '')}"
-        # ``confirmed`` is set by the chunker, piece by piece: true when every digit-holding
-        # piece that pixels gave was confirmed. Anything but a clear True is doubt.
-        if read_by != "code" and re.search(r"\d", read) and meta.get("confirmed") is not True:
-            out.append(Quarantined(
-                id=c.id, reason="unconfirmed_numbers", title=c.title, meta=meta,
-                detail=f"read_by {read_by}: numbers not confirmed by a second read"))
-            continue
-        kept.append(c)
+        first = next(reasons(c), None)
+        if first is None:
+            kept.append(c)
+        else:
+            out.append(Quarantined(id=c.id, reason=first[0], detail=first[1], title=c.title, meta=_meta(c)))
     return kept, out

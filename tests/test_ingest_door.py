@@ -110,7 +110,7 @@ def test_no_verdict_in_time_is_not_clean(world) -> None:
 def test_a_sender_not_on_the_list_is_refused_at_once(world, principal) -> None:
     settings, _ = world
     send(settings, principal)
-    with pytest.raises(Rejected, match="approved list"):
+    with pytest.raises(door.DoorRefused, match="approved list"):
         at_door(settings, upload())
 
 
@@ -131,7 +131,7 @@ def test_an_empty_list_approves_nobody(world) -> None:
 
 
 @pytest.mark.parametrize(("verdict", "error"), [
-    ("THREATS_FOUND", Rejected), ("UNSUPPORTED", Rejected), ("ACCESS_DENIED", door.ScanFailed),
+    ("THREATS_FOUND", door.DoorRefused), ("UNSUPPORTED", Rejected), ("ACCESS_DENIED", door.ScanFailed),
     ("FAILED", door.ScanFailed), ("SOMETHING_NEW", door.ScanFailed)])
 def test_only_a_clean_verdict_opens_the_door(world, verdict, error) -> None:
     settings, _ = world
@@ -194,6 +194,41 @@ def test_a_refused_file_leaves_a_trail(world) -> None:
     assert trail["sender.json"]["principal"] == "AIDASOMEBODYELSE00001"
     assert trail["outcome.json"]["outcome"] == "rejected"
     assert "approved list" in trail["outcome.json"]["cause"]
+
+
+def refuse(settings, cause: str, event: dict | None = None) -> dict:
+    """The state machine's fail step, as it calls it with the name of the error."""
+    return handler.handler({"step": "fail", "state": event or upload(), "error": "DoorRefused",
+                            "cause": json.dumps({"errorMessage": cause})}, settings=settings)
+
+
+def test_a_virus_or_an_unknown_sender_is_not_a_quiet_success(world) -> None:
+    """The state machine ends well only for ``rejected``; any other status ends in Failed: the alarm."""
+    settings, _ = world
+    assert refuse(settings, "the virus scan said THREATS_FOUND")["status"] == "refused"
+    assert handler.handler({"step": "fail", "state": upload(), "error": "Rejected", "cause": ""},
+                           settings=settings)["status"] == "rejected"
+
+
+@pytest.mark.parametrize("name", ["price-list", "price list.pdf", "Price List.PDF", KEY])
+def test_a_refused_upload_is_found_by_the_name_of_the_document_or_the_file(world, name) -> None:
+    settings, _ = world
+    send(settings, "AWS:AIDASOMEBODYELSE00001")
+    refuse(settings, "the sender is not on the approved list")
+    out = handler.handler({"step": "person", "action": "held", "doc_id": name}, settings=settings)
+    found = out["refused_uploads"][0]
+    assert (found["key"], found["version"], found["principal"]) == (KEY, "v1", "AIDASOMEBODYELSE00001")
+    assert "approved list" in found["cause"] and len(out["refused_uploads"]) == 1
+
+
+def test_a_file_that_was_taken_out_rings_the_alarm_when_it_comes_again(world) -> None:
+    from agentic_reporting.ingest.blocked import block
+    settings, _ = world
+    send(settings)
+    scan(settings)
+    block(settings.store, sha256(PDF), set(), by="Asha", why="planted")
+    with pytest.raises(door.DoorRefused, match="blocked"):
+        steps.land(settings, upload())
 
 
 def test_s3s_test_event_is_ignored(world) -> None:

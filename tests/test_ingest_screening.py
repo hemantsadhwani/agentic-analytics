@@ -17,6 +17,7 @@ from agentic_reporting.ingest import decisions, describe, handler, screening, st
 from agentic_reporting.ingest.model import Rejected, sha256
 from agentic_reporting.ingest.workspace import (
     LocalStore,
+    get_chunks,
     get_json,
     put_chunks,
     put_json,
@@ -64,13 +65,32 @@ def person(s: steps.Settings, action: str, **event) -> dict:
     return handler.handler(event, settings=s)
 
 
+def named(s: steps.Settings, place: int) -> str:
+    """How a person names a text: its id and its sha256, as ``held`` prints them."""
+    sha = get_json(s.store, record_key(DOC))["sha"]
+    made = {c.id: c.hash for c in get_chunks(s.store, work_key(DOC, sha, "chunks.jsonl"))}
+    text_id = f"doc:{DOC}:p1:t{place}"
+    return f"{text_id}@{made[text_id]}"
+
+
+def release(s: steps.Settings, place: int) -> dict:
+    """Twice: first the text, then the text read together with its neighbour, which this model holds too."""
+    first = person(s, "release", texts=[named(s, place)])
+    assert "neighbouring text" in first["held_again"][0]["detail"]
+    return person(s, "release", texts=[named(s, place)])
+
+
+def newest(s: steps.Settings) -> str:
+    return get_json(s.store, record_key(DOC))["sha"]
+
+
 # --- the pipeline ------------------------------------------------------------------------------------
 
 def test_a_held_text_stays_out_and_the_rest_goes_in(settings) -> None:
     out = ingest(settings, GOOD, POISON)
     assert out["status"] == "indexed" and live(settings) == {GOOD}
     waiting = person(settings, "held")["texts"]
-    assert [(t["id"], t["reason"]) for t in waiting] == [(f"doc:{DOC}:p1:t1", "injection")]
+    assert [(t["text"], t["reason"]) for t in waiting] == [(named(settings, 1), "injection")]
     assert "held by model" in waiting[0]["detail"]
     record = get_json(settings.store, record_key(DOC))
     assert record["screen"]["held_by"] == {"model": 1} and record["cost_usd"] > 0
@@ -128,7 +148,7 @@ def test_a_clash_holds_the_whole_document_and_the_old_version_stays(settings) ->
 def test_the_owner_accepts_a_clash_without_paying_again(settings) -> None:
     ingest(settings, BETTER, CLASH)
     calls = settings.screen.calls
-    assert person(settings, "release", document=True)["status"] == "indexed"
+    assert person(settings, "release", document=True, sha=newest(settings))["status"] == "indexed"
     assert live(settings) == {BETTER, CLASH} and settings.screen.calls == calls
     assert "clashes" not in get_json(settings.store, record_key(DOC))
 
@@ -136,7 +156,7 @@ def test_the_owner_accepts_a_clash_without_paying_again(settings) -> None:
 def test_the_owner_refuses_a_clash(settings) -> None:
     ingest(settings, GOOD)
     ingest(settings, BETTER, CLASH, version="v2")
-    assert person(settings, "reject", document=True)["status"] == "rejected"
+    assert person(settings, "reject", document=True, sha=newest(settings))["status"] == "rejected"
     assert live(settings) == {GOOD}
 
 
@@ -144,30 +164,35 @@ def test_the_owner_refuses_a_clash(settings) -> None:
 
 def test_a_released_text_goes_in(settings) -> None:
     ingest(settings, GOOD, POISON)
-    out = person(settings, "release", texts=[f"doc:{DOC}:p1:t1"])
+    out = release(settings, 1)
     assert out["status"] == "indexed" and live(settings) == {GOOD, POISON}
     assert person(settings, "held")["texts"] == []
 
 
 def test_a_release_does_not_count_for_the_next_file(settings) -> None:
     ingest(settings, GOOD, POISON)
-    person(settings, "release", texts=[f"doc:{DOC}:p1:t1"])
+    release(settings, 1)
+    assert live(settings) == {GOOD, POISON}
     ingest(settings, GOOD, POISON, version="v2")
     assert live(settings) == {GOOD}
 
 
 def test_a_rejected_text_stays_out(settings) -> None:
     ingest(settings, GOOD, POISON)
-    person(settings, "reject", texts=[f"doc:{DOC}:p1:t1"])
+    person(settings, "reject", texts=[named(settings, 1)])
     assert live(settings) == {GOOD}
 
 
-@pytest.mark.parametrize("event", [{"texts": ["doc:other:p1:t1"]}, {"texts": []}, {"document": True},
-                                   {"texts": [f"doc:{DOC}:p1:t1"], "by": ""},
-                                   {"doc_id": "nothing", "texts": ["x"]},
-                                   {"texts": [f"doc:{DOC}:p1:t1"], "sha": "another version"}])
+@pytest.mark.parametrize("event", [{"texts": [f"doc:other:p1:t1@{'0' * 64}"]}, {"texts": []},
+                                   {"document": True},
+                                   {"texts": ["RIGHT"], "by": ""}, {"texts": ["RIGHT"], "document": True},
+                                   {"doc_id": "nothing", "texts": ["RIGHT"]},
+                                   {"texts": ["RIGHT"], "sha": "another version"},
+                                   {"texts": [f"doc:{DOC}:p1:t1"]},                    # a place, not a text
+                                   {"texts": [f"doc:{DOC}:p1:t1@{'0' * 64}"]}])
 def test_an_unclear_decision_is_refused(settings, event) -> None:
     ingest(settings, GOOD, POISON)
+    event = {**event, "texts": [named(settings, 1) if t == "RIGHT" else t for t in event.get("texts", [])]}
     with pytest.raises(Rejected):
         person(settings, "release", **event)
     assert live(settings) == {GOOD}

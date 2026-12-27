@@ -13,10 +13,12 @@ none of ours.
   price, standard cost, and sales by year, quarter or month;
 * sentences: "The list price of the X is $5", "The X costs $5", "Internet sales in 2012 were $5.8 million".
 
-**When it stays silent:** another currency, a sale, a discount, an old price, "from" or "up to" a price,
-a target or a forecast, a period our data does not cover from first to last day, two products in one
-sentence, or any wording it does not know. A price agrees when it is any price we ever had for that
-product; rounding is accepted. So silence is not proof that a number is right.
+**When it stays silent:** another currency in the same row, sentence or heading, a sale, a discount, an old
+price, "from" or "up to" a price, a target or a forecast, a period our data does not cover from first to
+last day, a quarter or month with no year, a sales figure that may be a count (no dollar sign and no
+cents), a number written another way ("2.294,99"), two products in one sentence, a product called by one
+common word ("a chain"), or any wording it does not know. A price agrees when it is any price we ever had
+for that product; rounding is accepted. So silence is not proof that a number is right.
 """
 
 from __future__ import annotations
@@ -38,9 +40,11 @@ SALES_CHANNELS = {"internet": ["internet"], "online": ["internet"], "web": ["int
 SCALES = {"thousand": 1e3, "k": 1e3, "million": 1e6, "m": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9}
 
 _FOREIGN = re.compile(r"[€£¥₹]|\b(?:EUR|GBP|JPY|INR|CHF|CAD|AUD|euros?|pounds? sterling|rupees?|yen)\b")
-_AMOUNT = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_CELL = re.compile(rf"\$?\s?({_AMOUNT})")
-_DOLLARS = re.compile(rf"\$\s?({_AMOUNT})|\b({_AMOUNT})\s?(?:USD|(?:US )?dollars)\b", re.IGNORECASE)
+# A whole number as we write it: no digit goes on after it ("2.294,99" is no amount of ours).
+_AMOUNT = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![.,]?\d)"
+_CELL = re.compile(rf"(?P<dollar>\$)?\s?(?P<number>{_AMOUNT})")
+_DOLLARS = re.compile(rf"\$\s?({_AMOUNT})|(?<![\d.,])({_AMOUNT})\s?(?:USD|(?:US )?dollars)\b", re.IGNORECASE)
+_THOUSANDS_OR_CENTS = re.compile(r"[1-9]\d{0,2}\.\d{3}")      # "2.294" may be 2,294 in another country
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[\"'A-Z])")
 # Words that make a price another price than ours: an offer, the past, a range, a part of something.
 _OTHER_PRICE = re.compile(
@@ -82,6 +86,10 @@ def _half_step(text: str) -> float:
     return 0.5 * 10 ** -decimals
 
 
+def _is_clear(text: str) -> bool:
+    return not _THOUSANDS_OR_CENTS.fullmatch(text)
+
+
 def _money(value: float) -> str:
     return f"{value:,.2f}"
 
@@ -121,9 +129,10 @@ def _row_prices(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator
     for kind in PRICE_COLUMNS:
         stated = _CELL.fullmatch(row.get(kind) or row.get(f"{kind} (usd)") or row.get(f"{kind} ($)") or "")
         known = ours.prices[product][kind]
-        if stated and known and not _price_agrees(stated.group(1), known):
+        number = stated["number"] if stated else ""
+        if known and number and _is_clear(number) and not _price_agrees(number, known):
             yield Clash(chunk.id, f"{kind} of {product.upper() if product in ours.numbers else product}",
-                        stated.group(1), [_money(price) for price in sorted(known)])
+                        number, [_money(price) for price in sorted(known)])
 
 
 def _named_products(sentence: str, ours: OurNumbers) -> list[str]:
@@ -141,6 +150,15 @@ def _named_products(sentence: str, ours: OurNumbers) -> list[str]:
     return found
 
 
+def _is_plainly_ours(name: str, sentence: str, ours: OurNumbers) -> bool:
+    """A product number, or a full product name of two words or more, written as we write it: "a chain" and
+    "front brakes" are words of every bicycle shop."""
+    if name in ours.numbers:
+        return True
+    written = ours.full_names.get(name, "")
+    return " " in written and written in " ".join(sentence.replace(",", "").split())
+
+
 def _sentence_price(chunk: Chunk, sentence: str, ours: OurNumbers) -> Iterator[Clash]:
     amounts = _DOLLARS.findall(sentence)
     label = _PRICE_LABEL.search(sentence)
@@ -149,10 +167,12 @@ def _sentence_price(chunk: Chunk, sentence: str, ours: OurNumbers) -> Iterator[C
     products = _named_products(sentence, ours)
     if len(products) != 1 or _OTHER_PRICE.search(plain(sentence).replace(products[0], "")):
         return
+    if not _is_plainly_ours(products[0], sentence, ours):
+        return
     kinds = [plain(label.group(1))] if label else ["list price", "dealer price"]
     known = {price for kind in kinds for price in ours.prices[products[0]][kind]}
     stated = next(part for part in amounts[0] if part)
-    if known and not _price_agrees(stated, known):
+    if known and _is_clear(stated) and not _price_agrees(stated, known):
         yield Clash(chunk.id, f"{' or '.join(kinds)} of {products[0]}", stated,
                     [_money(price) for price in sorted(known)][:6])
 
@@ -198,6 +218,8 @@ def _sales_clash(chunk: Chunk, what: str, stated: tuple[str, str], figures: list
                  share: float = SHARE_APART) -> Iterator[Clash]:
     """``stated``: the number and its scale word, as written."""
     number, scale = stated
+    if not scale and not _is_clear(number):
+        return
     size = SCALES.get(scale.lower(), 1.0)
     value, room = _number(number) * size, _half_step(number) * size
     if figures and not any(abs(value - ours) <= max(room, share * ours) for ours in figures):
@@ -231,23 +253,52 @@ def _sentence_sales(chunk: Chunk, sentence: str, ours: OurNumbers,
                             SHARE_APART_ABOUT if found["about"] else SHARE_APART)
 
 
+def _row_period(cells: dict[str, str]) -> tuple[date, date] | None:
+    """The period a row is about, from its year, quarter, month and period cells. None when it is not
+    clear: a quarter with no year, a word we do not know, or two cells that do not fit together."""
+    parts = {name: plain(value) for name, value in cells.items()}
+    year = parts.pop("year", None)
+    found = [period_of(year)] if year else []
+    for name, value in parts.items():
+        whole = period_of(value)
+        if whole is None and year:
+            numbered = {"quarter": f"q{value} {year}", "month": f"{year}-{value.zfill(2)}"}
+            whole = period_of(f"{value} {year}") or period_of(numbered.get(name, ""))
+        found.append(whole)
+    periods = sorted((p for p in found if p), key=lambda p: p[1] - p[0])
+    if not found or len(periods) != len(found):
+        return None
+    shortest = periods[0]
+    return shortest if all(p[0] <= shortest[0] and shortest[1] <= p[1] for p in periods) else None
+
+
+def _is_dollars(name: str, cell: re.Match[str]) -> bool:
+    """A dollar sign, a column in dollars, or cents. "Sales: 3,397" may be pieces, "5.8" may be millions."""
+    return bool(cell["dollar"]) or "(" in name or bool(re.search(r"\.\d\d$", cell["number"]))
+
+
 def _row_sales(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[Clash]:
     """A row of a sales table: a period, at most one country or category, and sales columns only."""
-    period, place, columns = None, None, {}
+    when: dict[str, str] = {}
+    place, columns = None, {}
     for name, value in row.items():
         sales = re.fullmatch(r"(?:(internet|online|reseller|total) )?sales(?: \((?:usd|\$)\))?", name)
         if sales and _CELL.fullmatch(value):
             columns[name] = sales.group(1) or ""
-        elif name in ("year", "month", "quarter", "period") and period is None:
-            period = period_of(value)
+        elif name in ("year", "month", "quarter", "period"):
+            when[name] = value
         elif name in ("country", "category") and place is None:
             place = plain(value)
         else:
             return
+    period = _row_period(when)
     if period is None or (place and place not in {**ours.countries, **ours.categories}):
         return
     for name, channel in columns.items():
-        stated = _CELL.fullmatch(row[name]).group(1)
+        cell = _CELL.fullmatch(row[name])
+        if not _is_dollars(name, cell):
+            continue
+        stated = cell["number"]
         yield from _sales_clash(chunk, f"{name}, {period[0]} to {period[1]}{', ' + place if place else ''}",
                                 (stated, ""), _our_sales(ours, channel, period, place))
 
@@ -255,19 +306,23 @@ def _row_sales(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[
 # --- the document --------------------------------------------------------------------------------
 
 def find_clashes(chunks: list[Chunk], ours: OurNumbers) -> list[Clash]:
-    """Every statement of the document that disagrees with our data, in reading order. A document that
-    writes about another currency anywhere is not compared at all."""
-    if any(_FOREIGN.search(chunk.body) for chunk in chunks):
-        return []
+    """Every statement of the document that disagrees with our data, in reading order. A row or a sentence
+    with another currency in it, or in the heading above it, is not compared."""
     patterns = _sales_sentences(ours)
     out: list[Clash] = []
     for chunk in chunks:
+        if _FOREIGN.search(chunk.title):
+            continue
         for line in chunk.text.split("\n"):
             row = cells(line)
+            if row and _FOREIGN.search(line):
+                continue
             if row:
                 out += [*_row_prices(chunk, row, ours), *_row_sales(chunk, row, ours)]
                 continue
             for sentence in _SENTENCE.split(line):
+                if _FOREIGN.search(sentence):
+                    continue
                 out += _sentence_price(chunk, sentence, ours)
                 out += _sentence_sales(chunk, sentence, ours, patterns)
     return out

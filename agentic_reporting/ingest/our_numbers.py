@@ -33,12 +33,15 @@ class OurNumbers:
     numbers: set[str] = field(default_factory=set)                              # product numbers
     prices: dict[str, dict[str, set[float]]] = field(default_factory=dict)      # number, name or model
     spoken: dict[str, str] = field(default_factory=dict)                        # name without commas -> name
+    full_names: dict[str, str] = field(default_factory=dict)                    # name -> as written, no comma
     countries: dict[str, str] = field(default_factory=dict)                     # plain name -> our name
     categories: dict[str, str] = field(default_factory=dict)
     dates: dict[str, tuple[str, str]] = field(default_factory=dict)             # channel -> first, last day
 
     def add_product(self, row: dict[str, Any]) -> None:
         self.numbers.add(plain(row["ProductAlternateKey"]))
+        full = row["EnglishProductName"]
+        self.full_names[plain(full)] = " ".join(full.replace(",", "").split())
         for name in (row["ProductAlternateKey"], row["EnglishProductName"], row["ModelName"]):
             if not name:
                 continue

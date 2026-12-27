@@ -20,6 +20,10 @@ each is kept as a small file named after the exact upload (bucket, key and S3 ve
 ``NO_THREATS_FOUND``, means the file is not opened. The sender must be on the approved list, letter for
 letter. An empty list approves nobody.
 
+**A refusal that somebody must see** (an unknown sender, a virus, a file that was taken out before) is a
+``DoorRefused``: the run ends as failed and the alarm rings. Every refusal is also kept under the document's
+name, ``refused/<document>/``, with the sender's id, so nobody has to know a hash to find it.
+
 **The bytes are the ones that were scanned.** If a newer upload has replaced the file in the meantime, this
 run stops as ``superseded``: the newer upload has a run, a sender and a verdict of its own.
 """
@@ -35,12 +39,16 @@ from typing import Any
 from urllib.parse import unquote_plus
 
 from agentic_reporting.ingest.model import Rejected, doc_id_of
-from agentic_reporting.ingest.workspace import Store, check_doc_id, get_json, put_json
+from agentic_reporting.ingest.workspace import Store, check_doc_id, get_json, put_json, refused_key
 
 CLEAN_VERDICT = "NO_THREATS_FOUND"
 REFUSED_VERDICTS = ("THREATS_FOUND", "UNSUPPORTED")       # an answer about the file
 #                    anything else (ACCESS_DENIED, FAILED) is a scan that did not work: an outage
 POLLS = 60                   # the state machine asks every 10 seconds: ten minutes in all
+
+
+class DoorRefused(Rejected):
+    """Refused, and a person should know today: the alarm rings."""
 
 
 class NotYet(RuntimeError):
@@ -116,9 +124,13 @@ def page_count(key: str, data: bytes, limit: int) -> int:
 
 # --- the two facts, as they arrive -----------------------------------------------------------
 
+def _upload(bucket: str, key: str, version: str) -> str:
+    """The name of one exact upload: a hash of its bucket, key and S3 version."""
+    return hashlib.sha256(json.dumps([bucket, key, version]).encode("utf-8")).hexdigest()
+
+
 def _fact_key(bucket: str, key: str, version: str, name: str) -> str:
-    upload = hashlib.sha256(json.dumps([bucket, key, version]).encode("utf-8")).hexdigest()
-    return f"door/{upload}/{name}.json"
+    return f"door/{_upload(bucket, key, version)}/{name}.json"
 
 
 def _now() -> str:
@@ -161,7 +173,7 @@ def _check_sender(door: Door, key: str, sender: dict[str, Any] | None) -> str | 
         return None
     name = door.approved.get(sender["principal"]) if sender["principal"] else None
     if name is None:
-        raise Rejected(f"{key!r}: the sender is not on the approved list")
+        raise DoorRefused(f"{key!r}: the sender is not on the approved list")
     return name
 
 
@@ -170,7 +182,8 @@ def _check_scan(key: str, scan: dict[str, Any] | None) -> bool:
     if scan is None:
         return False
     if scan["verdict"] in REFUSED_VERDICTS:
-        raise Rejected(f"{key!r}: the virus scan said {scan['verdict']}")
+        kind = DoorRefused if scan["verdict"] == "THREATS_FOUND" else Rejected
+        raise kind(f"{key!r}: the virus scan said {scan['verdict']}")
     if scan["verdict"] != CLEAN_VERDICT:
         raise ScanFailed(f"{key!r}: the virus scan did not work ({scan['verdict']})")
     return True
@@ -231,7 +244,28 @@ def receive(s: Any, event: dict[str, Any], data: bytes | None) -> Entry | None:
 
 
 def record_outcome(store: Store, event: dict[str, Any], outcome: dict[str, Any]) -> None:
-    """What the door decided about this upload, beside the two facts: the trail of a refused file."""
-    if event.get("key") and event.get("version"):
-        where = _fact_key(str(event.get("bucket", "")), str(event["key"]), str(event["version"]), "outcome")
-        put_json(store, where, {"key": event["key"], "version": event["version"], "at": _now(), **outcome})
+    """What the door decided about this upload, beside the two facts. A refusal is kept a second time
+    under the document's name."""
+    if not event.get("key") or not event.get("version"):
+        return
+    where = (str(event.get("bucket", "")), str(event["key"]), str(event["version"]))
+    note = {"key": event["key"], "version": event["version"], "at": _now(), **outcome}
+    put_json(store, _fact_key(*where, "outcome"), note)
+    if "error" in outcome:
+        sender = get_json(store, _fact_key(*where, "sender")) or {}
+        put_json(store, refused_key(_name_of(where[1]), _upload(*where)),
+                 {**note, "principal": sender.get("principal")})
+
+
+def _name_of(key: str) -> str:
+    """The document's name a key would have, also when the key is refused for its name."""
+    try:
+        return check_doc_id(doc_id_of(key))
+    except ValueError:
+        return "unnamed"
+
+
+def refusals(store: Store, doc_id: str) -> list[dict[str, Any]]:
+    """Every refused upload of this document, the newest first."""
+    notes = [get_json(store, key) or {} for key in store.keys(refused_key(doc_id))]
+    return sorted(notes, key=lambda note: note.get("at", ""), reverse=True)

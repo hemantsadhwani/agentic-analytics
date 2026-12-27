@@ -23,7 +23,6 @@ Rules every step keeps:
 
 from __future__ import annotations
 
-import contextlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,13 +31,13 @@ from typing import Any
 
 import yaml
 
-from agentic_reporting.ingest import chunker, describe, door, indexer, screening
+from agentic_reporting.ingest import chunker, describe, door, indexer, publishing, screening
+from agentic_reporting.ingest.blocked import is_blocked
 from agentic_reporting.ingest.model import EVERYONE, SOURCE, ParseResult, Rejected, doc_id_of, sha256
 from agentic_reporting.ingest.parsers import ParseFailed, Parser, Source, get_parser
 from agentic_reporting.ingest.workspace import (
     JSON,
     Store,
-    blocked_key,
     chunks_key,
     get_chunks,
     get_json,
@@ -196,8 +195,8 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
     door.check_type(key, data)
     pages = door.page_count(key, data, s.limits.max_pages)
     sha = sha256(data)
-    if s.store.exists(blocked_key(sha)):
-        raise Rejected(f"{key!r}: this very file was taken out before and is blocked")
+    if is_blocked(s.store, sha):
+        raise door.DoorRefused(f"{key!r}: this very file was taken out before and is blocked")
     parser = s.get_parser().name
     state = {"doc_id": doc_id, "sha": sha, "key": key, "bucket": event.get("bucket", ""),
              "folder": folder, "readers": s.folders[folder], "pages": pages, "parser": parser,
@@ -331,13 +330,6 @@ def chunk(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     return {**state, "chunk": {"title": title, "chunks": len(made), "by_kind": kinds}}
 
 
-STAGED = ("kept.jsonl", "quarantine.jsonl", "graph.jsonl")     # check's output, in the work folder
-
-
-def _published(doc_id: str) -> tuple[str, str, str]:
-    return chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)
-
-
 def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     """The gate. What passes is kept; what fails is quarantined with its reason. Both stay in
     the version's work folder: ``index`` publishes them, so a failed build publishes nothing."""
@@ -377,8 +369,8 @@ def _done(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
-    """Publish the checked version and bring the index in step with it. If that fails, the document's
-    previous files are put back, and the index is brought back in step with those."""
+    """Publish the checked version and bring the index in step with it (``publishing.swap_in``). If that
+    fails, the document's previous files are put back, and the index follows those."""
     if state.get("status") == "superseded":
         return state
     if _superseded(s, state):              # a newer upload landed, or the file was deleted
@@ -387,23 +379,9 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
         _record(s, state, status="held", clashes=state["clashes"], **_done(state), error=None)
         return state
     doc_id, sha = state["doc_id"], state["sha"]
-    staged = [s.store.get(work_key(doc_id, sha, name)) for name in STAGED]
-    if staged[0] is None:
-        raise RuntimeError(f"{doc_id}: nothing checked; the check step did not finish")
-    before = [s.store.get(k) for k in _published(doc_id)]
-    for k, data in zip(_published(doc_id), staged, strict=True):
-        s.store.put(k, data or b"", "application/x-ndjson")
-    try:
-        stats = indexer.publish(s.store, s.index, doc_id)
-    except Exception:
-        for k, data in zip(_published(doc_id), before, strict=True):
-            if data is None:
-                s.store.delete(k)
-            else:
-                s.store.put(k, data, "application/x-ndjson")
-        with contextlib.suppress(Exception):           # the first error is the one to report
-            indexer.publish(s.store, s.index, doc_id)
-        raise
+    stats = publishing.swap_in(s.store, s.index, doc_id, sha)
+    if stats is None:                      # a person took this very file out in the meantime
+        return {**state, "status": "superseded"}
     paid = [state.get("parse", {}), state.get("describe", {}), state.get("check", {}).get("screen", {})]
     cost = round(sum(float(p.get("cost_usd", 0)) for p in paid) + float(stats.get("embed_cost_usd", 0)), 6)
     if s.screen is not None:               # what "the last good version" means later (decisions.py)
@@ -434,7 +412,7 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
 
 def fail(s: Settings, state: dict[str, Any], error: str, cause: str = "") -> dict[str, Any]:
     """A step gave up. Say so on the record; the previous version stays in the index."""
-    status = "rejected" if error == "Rejected" else "failed"
+    status = {"Rejected": "rejected", door.DoorRefused.__name__: "refused"}.get(error, "failed")
     if state.get("doc_id") and state.get("sha"):
         _record(s, state, status=status, error={"name": error, "cause": cause[:500]})
     elif s.door is not None:               # refused before it had a record: the door keeps the trail
@@ -449,7 +427,7 @@ def run(s: Settings, key: str, data: bytes, *, force: bool = False) -> dict[str,
     try:
         state = land(s, {"key": key, "bucket": "", "force": force}, data)
     except Rejected as e:
-        return {"key": key, "status": "rejected", "error": "Rejected", "cause": str(e)}
+        return {"key": key, "status": "rejected", "error": type(e).__name__, "cause": str(e)}
     if state["status"] in ("unchanged", "superseded"):
         return state
     try:
