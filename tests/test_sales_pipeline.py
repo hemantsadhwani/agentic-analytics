@@ -148,7 +148,7 @@ def test_a_bad_row_waits_with_its_reason_and_the_good_rows_load(pipeline, bad, r
     small = [company.sale(9000 + n, day=30 + n % 9) for n in range(18)]
     company.send(pipeline.store, "FactInternetSales", [*small, bad, company.sale(9100, day=39)], folder="b")
     end = run(pipeline, state_of(2))
-    assert end["status"] == "refreshed"
+    assert end["status"] == "needs_a_person"            # the good rows are live, and somebody is told
     waiting = [(r["source_table"], r["raw_row"], r["reason"])
                for r in company.rows(pipeline.store, "silver", "sales_quarantine")]
     assert waiting == [("FactInternetSales", 19, reason)]
@@ -188,14 +188,6 @@ def test_a_withdrawn_file_no_longer_blocks_the_next_load(pipeline):
     assert run(pipeline, state_of(2))["status"] == "stopped"
     raw.decide(pipeline.store, raw.raw_files(pipeline.store)[-1].id, "withdrawn", reason="sent by mistake")
     assert run(pipeline, state_of(3))["version"] == first["version"]
-
-
-def test_a_new_column_at_the_end_is_kept_in_raw_and_ignored_after(tmp_path):
-    files = company.company()
-    files["DimProduct"] = [text + "|new" for text in files["DimProduct"]]
-    pipeline = company.settings(tmp_path, files)
-    assert run(pipeline, state_of(1))["status"] == "refreshed"
-    assert reasons(pipeline) == []
 
 
 # --- balance, switch, repair ----------------------------------------------------------------

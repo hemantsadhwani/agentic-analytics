@@ -10,7 +10,9 @@
    as written, through the product's read-only query function. The results are compared exactly.
 5. ``monthly_sales`` is compared with the governed formulas run on today's database.
 
-A difference is listed, never hidden. The exit code is 1 when a golden answer differs.
+A difference is listed, never hidden. The exit code is 1 for any difference: an answer, a cell, the
+number of rows, a column, a month group, or a row that waits in quarantine. One is allowed and still
+printed: a month total one cent away, because today's floating-point sums cannot hold half a cent.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from samples.load_adventureworks import DEFAULT_DB, SCHEMA
 GOLDEN = Path(__file__).resolve().parent / "datasets" / "golden" / "chat_questions_adventureworks.json"
 SQL_FIELDS = ("reference_sql", "reference_sql_earlier")
 MOST_SHOWN = 5
+ONE_CENT = Decimal("0.01")
 
 
 def gold_run(folder: Path) -> tuple[Store, State]:
@@ -106,7 +109,7 @@ def compare_monthly(today: Path, store: Store, contract: Contract, version: str)
     new = {tuple(r[k] for k in key): r for r in read_rows(store, table_key("gold", version, "monthly_sales"))}
     different: dict[str, int] = {}
     largest: dict[str, Decimal] = {}
-    for group in old.keys() & new.keys():
+    for group in sorted(old.keys() & new.keys(), key=str):
         for value, column in zip(old[group], columns, strict=True):
             gap = abs(Decimal(repr(value)) - Decimal(new[group][column.name]))
             if gap:
@@ -129,6 +132,32 @@ def evaluate(today: Path, work: Path) -> dict[str, Any]:
             "quarantined": state["quarantined"], "repeats": state["repeats"]}
 
 
+def _table_problems(table: dict[str, Any]) -> list[str]:
+    found = []
+    if table["rows_today"] != table["rows_gold"]:
+        found.append(f"{table['table']}: {table['rows_today']} rows today, {table['rows_gold']} in gold")
+    if not table["same_columns"]:
+        found.append(f"{table['table']}: other columns")
+    if table["different_cells"]:
+        found.append(f"{table['table']}: different cells {table['different_cells']}")
+    return found
+
+
+def problems(report: dict[str, Any]) -> list[str]:
+    """Every difference that makes the comparison fail."""
+    found = [f"different answer: {d['question']}" for d in report["answers"]["different_answers"]]
+    for table in report["tables"]:
+        found += _table_problems(table)
+    monthly = report["monthly_sales"]
+    if not monthly["same_groups"]:
+        found.append("monthly_sales: other groups than today")
+    if too_far := {k: v for k, v in monthly["largest_difference"].items() if Decimal(v) > ONE_CENT}:
+        found.append(f"monthly_sales: more than one cent away {too_far}")
+    if report["quarantined"] or report["repeats"]:
+        found.append(f"{report['quarantined']} rows in quarantine, {report['repeats']} repeats")
+    return found
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
@@ -147,7 +176,9 @@ def main() -> int:
         args.out.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8", newline="\n")
     for difference in answers["different_answers"][:MOST_SHOWN]:
         print(difference)
-    return 1 if answers["different_answers"] else 0
+    found = problems(report)
+    print("no difference that counts" if not found else "\n".join(found))
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

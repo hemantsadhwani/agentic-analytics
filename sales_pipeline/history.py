@@ -1,8 +1,9 @@
 """Values far from history: a price ten times higher, a market that doubles in one day.
 
-History is every good sales row of the files that arrived earlier. So a file is always judged
-against the same rows, however often the version is rebuilt. The first file has no history;
-its prices are judged against the products' list prices.
+History is every good sales row of the files that arrived earlier, as those files stand now: without
+the withdrawn ones and with the corrections a person accepted. The same files and decisions always
+judge a row the same way. The first file has no history; its prices are judged against the products'
+list prices.
 """
 
 from __future__ import annotations
@@ -35,6 +36,13 @@ class SalesHistory:
         for (market, day), total in _day_totals(rows).items():
             days = self.market_days[market]
             days[day] = days.get(day, Decimal(0)) + total
+
+    def forget(self, rows: list[Row]) -> None:
+        """Take out rows that an accepted correction replaced."""
+        for row in rows:
+            self.prices[row["product_key"]].remove(row["unit_price"])
+        for (market, day), total in _day_totals(rows).items():
+            self.market_days[market][day] -= total
 
     def odd_rows(self, rows: list[Row]) -> dict[int, BadRow]:
         """The rows of one new file that must wait: position in ``rows`` -> why."""

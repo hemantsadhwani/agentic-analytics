@@ -2,10 +2,15 @@
 
 Files are read in the order they arrived. Each line ends in exactly one of three places:
 the silver table, the quarantine or the repeats. The balance step counts that this is so.
+
+A row with a known id and other values is a correction or a mistake, and code cannot tell which. It
+waits. When a person accepts its file, the file's row takes the place of the earlier one, and the
+earlier row moves to the quarantine with the reason ``replaced``.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +22,18 @@ from sales_pipeline.raw import RawFile
 from sales_pipeline.storage import Store
 
 Rows = dict[tuple[Any, ...], Row]       # key values -> row
+REPLACED = "replaced"                   # the one quarantine reason that asks nothing of a person
+
+
+@dataclass
+class FileRows:
+    """One file while it is read. ``seen``: rows of earlier files. ``ids``: every id met in this file."""
+    raw_file: RawFile
+    accepted: bool
+    seen: Rows
+    new: Rows = field(default_factory=dict)
+    ids: Rows = field(default_factory=dict)
+    replaced: list[Row] = field(default_factory=list)
 
 
 @dataclass
@@ -34,7 +51,7 @@ class SilverBuilder:
     def __init__(self, store: Store, contract: Contract, accepted: set[str]) -> None:
         self.store = store
         self.contract = contract
-        self.accepted = accepted            # file ids whose unusual values a person called true
+        self.accepted = accepted            # file ids a person looked at and called true
         self.silver = Silver()
         self.ids: dict[str, set[Any]] = {}
 
@@ -42,8 +59,10 @@ class SilverBuilder:
         for table in self.contract.tables:
             seen: Rows = {}
             history = self._history(table)
+            parents = self._parents(table)
             for raw_file in (f for f in files if f.source_table in table.files):
-                self._add_file(table, raw_file, seen, history)
+                file = FileRows(raw_file, raw_file.id in self.accepted, seen)
+                self._add_file(table, file, parents, history)
             self.silver.tables[table.silver] = list(seen.values())
             self.ids[table.silver] = {key[0] for key in seen}
         return self.silver
@@ -53,63 +72,107 @@ class SilverBuilder:
             return None
         return SalesHistory(self.contract.limits, self.silver.tables["product"])
 
-    def _add_file(self, table: Table, raw_file: RawFile, seen: Rows,
+    def _parents(self, table: Table) -> set[tuple[Any, ...]]:
+        """The ids this table's rows must belong to; empty when it belongs to nothing."""
+        parent = table.belongs_to
+        if parent is None:
+            return set()
+        return {tuple(row[c] for c in parent.columns) for row in self.silver.tables[parent.table]
+                if all(row[name] == value for name, value in parent.where.items())}
+
+    def _add_file(self, table: Table, file: FileRows, parents: set[tuple[Any, ...]],
                   history: SalesHistory | None) -> None:
         """Put each line of one file in its place, then check the share of bad rows."""
         lines, waiting = 0, len(self.silver.quarantine)
-        new: Rows = {}
-        data = self.store.get(raw_file.raw_key) or b""
-        reader = RowReader(table, raw_file.source_table, line_width(data))
+        data = self.store.get(file.raw_file.raw_key) or b""
+        reader = RowReader(table, file.raw_file.source_table, line_width(data) if file.accepted else 0)
         for line in raw_lines(data):
             lines += 1
             try:
                 row = reader.read(line)
-                self._check_codes(table, row)
-                row |= {"raw_file": raw_file.sha256, "raw_row": line.number}
-                self._place(table, row, raw_file, [seen, new])
+                self._check_codes(table, row, parents)
+                self._place(table, row | {"raw_file": file.raw_file.sha256, "raw_row": line.number}, file)
             except BadRow as bad:
-                self._set_aside(raw_file, line.number, bad)
+                self._set_aside(file.raw_file, line.number, bad)
         if history is not None:
-            self._check_history(raw_file, new, history)
-        seen |= new
-        self._check_share(raw_file, len(self.silver.quarantine) - waiting, lines)
+            self._check_history(file, history)
+        self._check_share(file.raw_file, len(self.silver.quarantine) - waiting, lines)
+        for old in file.replaced:       # after the share: a correction is not a bad row
+            self._replace(file, old)
+        file.seen |= file.new
 
-    def _check_codes(self, table: Table, row: Row) -> None:
+    def _check_codes(self, table: Table, row: Row, parents: set[tuple[Any, ...]]) -> None:
         for column, parent in table.refs.items():
             if row[column] is not None and row[column] not in self.ids[parent]:
-                raise BadRow("unknown_code", f"{column} {row[column]} is not in {parent}")
+                raise BadRow("unknown_code", f"{column} is not in {parent}")
+        belongs = table.belongs_to
+        if belongs and tuple(row[c] for c in belongs.columns) not in parents:
+            raise BadRow("unknown_code", f"{' and '.join(belongs.columns)} are not in {belongs.table}")
 
-    def _place(self, table: Table, row: Row, raw_file: RawFile, earlier: list[Rows]) -> None:
-        """A new id is kept; the same row again is a repeat; the same id with other values waits."""
+    def _place(self, table: Table, row: Row, file: FileRows) -> None:
+        """A new id is kept; the same row again is a repeat; the same id with other values waits,
+        or, from an accepted file, takes the place of the earlier file's row."""
         key = tuple(row[name] for name in table.key)
-        first = next((rows[key] for rows in earlier if key in rows), None)
+        in_this_file = file.ids.get(key)
+        first = in_this_file or file.seen.get(key)
         if first is None:
-            earlier[-1][key] = row
+            file.new[key] = file.ids[key] = row
             return
         different = [c.name for c in table.columns if row[c.name] != first[c.name]]
-        if different:
+        if not different:
+            file.ids[key] = first
+            self.silver.repeats.append({
+                "source_table": file.raw_file.source_table, "raw_file": row["raw_file"],
+                "raw_row": row["raw_row"], "first_raw_file": first["raw_file"],
+                "first_raw_row": first["raw_row"]})
+        elif file.accepted and in_this_file is None:
+            file.new[key] = file.ids[key] = row
+            file.replaced.append(first)
+        else:
             raise BadRow("id_conflict", f"same id as an earlier row, different {', '.join(different[:3])}")
-        self.silver.repeats.append({
-            "source_table": raw_file.source_table, "raw_file": raw_file.sha256, "raw_row": row["raw_row"],
-            "first_raw_file": first["raw_file"], "first_raw_row": first["raw_row"]})
 
-    def _check_history(self, raw_file: RawFile, new: Rows, history: SalesHistory) -> None:
-        keys, rows = list(new), list(new.values())
-        if raw_file.id not in self.accepted:
+    def _replace(self, file: FileRows, old: Row) -> None:
+        bad = BadRow(REPLACED, "a later file corrected this row and a person accepted it")
+        self.silver.quarantine.append(self._waiting(file.raw_file.source_table, old["raw_file"],
+                                                    old["raw_row"], bad))
+
+    def _check_history(self, file: FileRows, history: SalesHistory) -> None:
+        keys, rows = list(file.new), list(file.new.values())
+        if not file.accepted:
             for position, bad in history.odd_rows(rows).items():
-                self._set_aside(raw_file, rows[position]["raw_row"], bad)
-                del new[keys[position]]
-        history.add(list(new.values()))
+                self._set_aside(file.raw_file, rows[position]["raw_row"], bad)
+                del file.new[keys[position]]
+        history.forget(file.replaced)
+        history.add(list(file.new.values()))
+
+    @staticmethod
+    def _waiting(source_table: str, sha256: str, raw_row: int, bad: BadRow) -> Row:
+        return {"source_table": source_table, "raw_file": sha256, "raw_row": raw_row,
+                "reason": bad.reason, "detail": bad.detail}
 
     def _set_aside(self, raw_file: RawFile, raw_row: int, bad: BadRow) -> None:
-        self.silver.quarantine.append({"source_table": raw_file.source_table, "raw_file": raw_file.sha256,
-                                       "raw_row": raw_row, "reason": bad.reason, "detail": bad.detail})
+        self.silver.quarantine.append(self._waiting(raw_file.source_table, raw_file.sha256, raw_row, bad))
 
     def _check_share(self, raw_file: RawFile, bad: int, lines: int) -> None:
         limit = self.contract.limits.bad_row_share
         if bad > limit * lines:
             self.silver.over_limit.append(
                 f"{raw_file.id}: {bad} of {lines} rows are bad ({bad / lines:.1%}, limit {limit:.0%})")
+
+
+def newly_waiting(rows: list[Row], live_rows: list[Row]) -> str:
+    """The rows in quarantine that the live version does not have there, counted; empty when none."""
+    def place(row: Row) -> tuple[Any, ...]:
+        return (row["source_table"], row["raw_file"], row["raw_row"])
+
+    known = {place(row) for row in live_rows}
+    new = Counter(f"{row['source_table']} {row['reason']}" for row in rows
+                  if row["reason"] != REPLACED and place(row) not in known)
+    if not new:
+        return ""
+    count = sum(new.values())
+    kinds = ", ".join(f"{kind}: {times}" for kind, times in new.most_common(5))
+    return f"{count} more row{'s wait' if count > 1 else ' waits'} in quarantine ({kinds})"
 
 
 def write_silver(store: Store, contract: Contract, version: str, silver: Silver) -> None:

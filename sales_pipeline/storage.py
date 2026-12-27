@@ -28,6 +28,7 @@ class Store(Protocol):
     def exists(self, key: str) -> bool: ...
     def keys(self, prefix: str = "") -> list[str]: ...
     def size(self, key: str) -> int: ...
+    def stamp(self, key: str) -> str: ...
     def write_new(self, key: str, data: bytes) -> bool: ...
     def read_tagged(self, key: str) -> tuple[bytes | None, str]: ...
     def swap(self, key: str, data: bytes, tag: str) -> bool: ...
@@ -46,6 +47,11 @@ class FolderStore(LocalBlobs):
 
     def size(self, key: str) -> int:
         return self._path(key).stat().st_size
+
+    def stamp(self, key: str) -> str:
+        """Changes each time the file is written, also with the same bytes."""
+        found = self._path(key).stat()
+        return f"{found.st_mtime_ns}-{found.st_size}"
 
     def write_new(self, key: str, data: bytes) -> bool:
         with _FOLDER_LOCK:
@@ -75,6 +81,12 @@ class BucketStore(S3Blobs):
     def size(self, key: str) -> int:
         head = self.client.head_object(Bucket=self.bucket, Key=self.prefix + check_key(key))
         return int(head["ContentLength"])
+
+    def stamp(self, key: str) -> str:
+        """Changes each time the object is written, also with the same bytes. The product's bucket keeps
+        versions, so S3 gives each write its own id; without versions the time counts, in whole seconds."""
+        head = self.client.head_object(Bucket=self.bucket, Key=self.prefix + check_key(key))
+        return str(head.get("VersionId") or f"{head['ETag']}-{head['LastModified'].isoformat()}")
 
     def _put_if(self, key: str, data: bytes, condition: dict[str, str]) -> bool:
         from botocore.exceptions import ClientError

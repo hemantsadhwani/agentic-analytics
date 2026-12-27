@@ -139,12 +139,12 @@
   "groups_gold": 6618,
   "same_groups": true,
   "different_values": {
-   "total_gross_margin": 30,
-   "total_sales": 33
+   "total_sales": 33,
+   "total_gross_margin": 30
   },
   "largest_difference": {
-   "total_gross_margin": "0.01",
-   "total_sales": "0.01"
+   "total_sales": "0.01",
+   "total_gross_margin": "0.01"
   }
  },
  "quarantined": 0,

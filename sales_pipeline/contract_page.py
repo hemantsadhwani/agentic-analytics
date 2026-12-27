@@ -40,7 +40,9 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 | `gold/live.json` | The one pointer: `{"version": ...}`. It names the live version | JSON |
 | `live/<layer>/<table>/data.parquet` | The live version again, for the Glue tables | Parquet, snappy |
 | `ops/raw_files/`, `ops/run_balance/` | One JSON line for each file, one for each run | JSON lines |
-| `ops/decisions/` | What a person decided about a file or a version | JSON |
+| `ops/decisions/` | What a person decided about a file or a version, when, and every decision before | JSON |
+| `ops/versions/` | What each version was made from: files, decisions, rules | JSON |
+| `ops/arrivals/`, `ops/refused_files/` | Full-table files already taken in; files the door refused | JSON |
 | `athena-results/` | Query results, deleted after 7 days | CSV |
 
 - **No partitions.** The largest table is about 3 MB; many small files would make it slower.
@@ -49,6 +51,19 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 - **To read all tables of one version:** read `gold/live.json` first, then only that version's folder.
 - **`live/` is copied after the switch**, one table after the other. A query that joins two tables in
   those seconds can see two versions, or fail once and work on the next try. A loader uses the pointer.
+
+## For release 4: the same answers as today's database
+
+Today's database stores money as floating-point numbers and dates as text. These tables do not.
+
+- **Money.** A view that must give today's answers casts it: `CAST(sales_amount AS double precision)`.
+  The golden questions were compared that way, in SQLite: gold's money went into floating-point columns.
+- **Without the cast** the sums are exact, and a rounded total can differ by one cent from today's. It
+  happens when the true sum ends in exactly half a cent: 33 sales and 30 margin values of `monthly_sales`.
+- **Dates.** Today they are text, `YYYY-MM-DD`. A view gives `to_char(order_date, 'YYYY-MM-DD')`.
+- **An empty part of a key.** `subcategory_key` belongs to the key of `monthly_sales` and can be empty,
+  because a product may have no subcategory. A primary key does not allow that: use a unique index, or a
+  value such as 0 for "none".
 """
 
 

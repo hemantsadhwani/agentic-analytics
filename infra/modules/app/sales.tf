@@ -5,7 +5,7 @@
 #   EventBridge Scheduler  aref-<env>-sales-daily              once a day
 #        v
 #   state machine  aref-<env>-sales   land -> plan -> silver -> gold -> balance -> publish -> refresh
-#        |                            nothing new: straight to the end; not balanced: Failed, alarm
+#        |                            nothing new: straight to the end; a person must look: Failed, alarm
 #        v
 #   aref-<env>-sales   the pipeline image with its own command (sales_pipeline.handler), one step per call
 #        v
@@ -69,12 +69,13 @@ locals {
     { ErrorEquals = ["States.ALL"], IntervalSeconds = 5, MaxAttempts = 2, BackoffRate = 2 }, # every step can be repeated
   ]
   # step -> the state after it. A step with choices goes to its "<Step>ed?" state first.
-  sales_steps = { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched", Refresh = "Done" }
+  sales_steps = { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched", Refresh = "Refreshed" }
   sales_choices = {
-    Planned  = { new_version = "Silver", unchanged = "Refresh", waiting = "Waiting" }
-    Cleaned  = { cleaned = "Gold" }
-    Balanced = { balanced = "Publish" }
-    Switched = { published = "Refresh", moved = "Plan" }
+    Planned   = { new_version = "Silver", unchanged = "Refresh", waiting = "Waiting" }
+    Cleaned   = { cleaned = "Gold" }
+    Balanced  = { balanced = "Publish" }
+    Switched  = { published = "Refresh", moved = "Plan" }
+    Refreshed = { refreshed = "Done" }
   }
   sales_definition = {
     Comment        = "Sales data: files to raw, silver and gold, balanced, then one pointer moves (ADR-0047)."
@@ -92,7 +93,8 @@ locals {
         Catch      = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.failure", Next = "Fail" }]
         Next       = next
       } },
-      # Any status not named here means a person must look: stopped, unbalanced, refused, superseded.
+      # Any status not named here means a person must look: stopped, unbalanced, refused, held, superseded,
+      # and needs_a_person after Refresh: the good rows are live, but new rows wait or a file was refused.
       { for name, choices in local.sales_choices : name => {
         Type    = "Choice"
         Choices = [for status, next in choices : { Variable = "$.status", StringEquals = status, Next = next }]
@@ -111,7 +113,7 @@ locals {
           Next  = "Failed"
         }
         Failed       = { Type = "Fail", Error = "SalesStepFailed", Cause = "A step failed after its retries. The run's record in ops/run_balance says which and why." }
-        NeedsAPerson = { Type = "Fail", Error = "SalesNotPublished", Cause = "The new data was not published and the live version stays. The run's record in ops/run_balance says why." }
+        NeedsAPerson = { Type = "Fail", Error = "SalesNeedsAPerson", Cause = "A person must look: a file was refused, rows wait in quarantine, or nothing was published. The run's record in ops/run_balance says which and why." }
     })
   }
 }
@@ -282,7 +284,7 @@ resource "aws_iam_role_policy" "sales" {
       { Sid = "ReadTheLayers", Effect = "Allow", Action = ["s3:GetObject"],
       Resource = [for p in ["incoming", "raw", "silver", "gold", "live", "ops"] : "${aws_s3_bucket.sales[0].arn}/${p}/*"] },
       { Sid      = "AddToRawNeverReplace", Effect = "Allow", Action = ["s3:PutObject"],
-        Resource = [for p in ["raw", "ops/raw_files", "ops/refused_files"] : "${aws_s3_bucket.sales[0].arn}/${p}/*"]
+        Resource = [for p in ["raw", "ops/raw_files", "ops/refused_files", "ops/arrivals", "ops/versions"] : "${aws_s3_bucket.sales[0].arn}/${p}/*"]
       Condition = { Null = { "s3:if-none-match" = "false" } } },
       { Sid = "WriteVersionsAndRecords", Effect = "Allow", Action = ["s3:PutObject"],
       Resource = [for p in ["silver", "gold", "live", "ops/run_balance", "ops/decisions"] : "${aws_s3_bucket.sales[0].arn}/${p}/*"] },
@@ -383,12 +385,12 @@ resource "aws_scheduler_schedule" "sales" {
 
 # --- the alarms ----------------------------------------------------------------------------------
 
-# A failed step, a stopped load, a run that does not balance: all end the run as failed. A run that
+# A failed step, a stopped load, new rows in quarantine, a refused file: all end the run as failed. A run that
 # hits the 30-minute limit is counted by AWS under its own name, so it has its own alarm.
 resource "aws_cloudwatch_metric_alarm" "sales" {
   for_each            = local.sales_on ? { failed = "ExecutionsFailed", timed-out = "ExecutionsTimedOut" } : {}
   alarm_name          = "${local.sales_name}-${each.key}"
-  alarm_description   = "A sales data run did not publish; the live version stays. Read ops/run_balance/ (docs/runbooks/sales_pipeline.md)."
+  alarm_description   = "A sales data run needs a person: it failed, published nothing, or left rows or a file waiting. Read ops/run_balance/ (docs/runbooks/sales_pipeline.md)."
   namespace           = "AWS/States"
   metric_name         = each.value
   dimensions          = { StateMachineArn = local.sales_sfn_arn }

@@ -5,6 +5,7 @@
 #
 # Types are Glue/Athena types. Money is decimal(19,4), never a floating-point number.
 # A column is required unless it says `optional: true`: a row without a required value is a bad row.
+# `required` under a file: columns that are optional in the table, but not in the rows of this file.
 # `source` is the column's name in the source file, which is also its name in today's database.
 
 # Only these senders may land a file. `pinned: true`: the file must also be one of the fixed files
@@ -29,6 +30,7 @@ lineage:
 
 # load: whole = the newest file is the full table; add = every file adds rows.
 # refs: the value must exist in that table, or the row waits in quarantine ("unknown product_key").
+# belongs_to: these columns together must be a row of that table, or the row waits the same way.
 tables:
   - silver: calendar
     gold: dim_date
@@ -201,8 +203,8 @@ tables:
     # `set` gives a column the file does not have. A column whose source is missing from one of
     # the files is empty for that file (an internet order has no store).
     files:
-      FactInternetSales: {set: {channel: Internet}}
-      FactResellerSales: {set: {channel: Reseller}}
+      FactInternetSales: {set: {channel: Internet}, required: [customer_key]}
+      FactResellerSales: {set: {channel: Reseller}, required: [store_key]}
     load: add
     key: [channel, order_number, order_line]
     refs: {product_key: product, order_date_key: calendar, customer_key: customer, store_key: store,
@@ -216,8 +218,8 @@ tables:
       - {name: order_date_key, source: OrderDateKey, type: bigint}
       - {name: ship_date, source: ShipDate, type: date}
       - {name: product_key, source: ProductKey, type: bigint}
-      - {name: customer_key, source: CustomerKey, type: bigint, about: "Internet orders only"}
-      - {name: store_key, source: ResellerKey, type: bigint, about: "Reseller orders only"}
+      - {name: customer_key, source: CustomerKey, type: bigint, optional: true, about: "Every internet order has one, no reseller order"}
+      - {name: store_key, source: ResellerKey, type: bigint, optional: true, about: "Every reseller order has one, no internet order"}
       - {name: territory_key, source: SalesTerritoryKey, type: bigint}
       - {name: promotion_key, source: PromotionKey, type: bigint}
       - {name: currency_key, source: CurrencyKey, type: bigint}
@@ -235,6 +237,7 @@ tables:
     load: add
     key: [order_number, order_line, sales_reason_key]
     refs: {sales_reason_key: sales_reason}
+    belongs_to: {table: sales, columns: [order_number, order_line], where: {channel: Internet}}
     about: Why a customer bought, one row for each reason of an internet order line.
     columns:
       - {name: order_number, source: SalesOrderNumber, type: string}
@@ -268,8 +271,8 @@ side_tables:
       - {name: source_table, type: string, about: "The source file's table, such as FactResellerSales"}
       - {name: raw_file, type: string}
       - {name: raw_row, type: bigint}
-      - {name: reason, type: string, about: "Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day"}
-      - {name: detail, type: string}
+      - {name: reason, type: string, about: "Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day. replaced = a correction a person accepted took its place"}
+      - {name: detail, type: string, about: "Which column and what was expected. Never the text of the row"}
   sales_repeats:
     about: Rows that say again what an earlier row said. Counted, kept out of every total.
     columns:
@@ -282,11 +285,11 @@ side_tables:
 # One JSON line per file. Money is text here, so no reader can turn it into a rounded number.
 ops_tables:
   run_balance:
-    about: One row for each run that found new data, published or not.
+    about: One row for each run that found new data or called a person, published or not.
     columns:
       - {name: run_id, type: string}
       - {name: version, type: string}
-      - {name: status, type: string, about: "published, stopped, unbalanced, refused, superseded or failed; balanced = not switched yet"}
+      - {name: status, type: string, about: "published, stopped, unbalanced, refused, held, superseded or failed; unchanged or waiting = nothing to build, a person was called; balanced = not switched yet"}
       - {name: started_at, type: string}
       - {name: rows_raw, type: bigint}
       - {name: rows_silver, type: bigint}
@@ -296,9 +299,9 @@ ops_tables:
       - {name: money_silver, type: string, about: "Sum of sales_amount, exact"}
       - {name: money_gold, type: string, about: "Sum of sales_amount, exact"}
       - {name: money_monthly, type: string, about: "Sum of monthly_sales.total_sales, each row rounded to the cent"}
-      - {name: message, type: string, about: "What went wrong, empty when nothing did"}
+      - {name: message, type: string, about: "What a person must look at, empty when there is nothing"}
   raw_files:
-    about: Every file that landed, once for each table and hash.
+    about: Every file that landed. A full table that is sent again after a newer one is listed again.
     columns:
       - {name: source_table, type: string}
       - {name: sha256, type: string}

@@ -14,7 +14,7 @@ from decimal import Decimal
 import pytest
 import sales_helpers as company
 
-from eval.sales_gold_eval import compare_answers, compare_monthly, compare_table, gold_run
+from eval.sales_gold_eval import compare_answers, compare_monthly, compare_table, gold_run, problems
 from sales_pipeline.contract import load_contract
 from sales_pipeline.contract_page import PAGE, render
 from sales_pipeline.monthly import load_metrics
@@ -123,3 +123,22 @@ def test_run_records_have_exactly_the_contracts_columns(tmp_path):
     for name, table in pipeline.contract.ops_tables.items():
         key = pipeline.store.keys(f"ops/{name}/")[0]
         assert set(get_json(pipeline.store, key)) == {c.name for c in table.columns}
+
+
+def _clean_report() -> dict:
+    return {"answers": {"different_answers": []}, "quarantined": 0, "repeats": 0,
+            "tables": [{"table": "DimDate", "rows_today": 2, "rows_gold": 2, "same_columns": True,
+                        "different_cells": {}}],
+            "monthly_sales": {"same_groups": True, "largest_difference": {"total_sales": "0.01"}}}
+
+
+def test_the_comparison_fails_for_every_kind_of_difference():
+    assert problems(_clean_report()) == []
+    for part, change in (("answers", {"different_answers": [{"question": "q"}]}),
+                         ("tables", {"different_cells": {"DateKey": 1}}), ("tables", {"rows_gold": 1}),
+                         ("tables", {"same_columns": False}), ("monthly_sales", {"same_groups": False}),
+                         ("monthly_sales", {"largest_difference": {"total_sales": "0.02"}})):
+        report = _clean_report()
+        (report["tables"][0] if part == "tables" else report[part]).update(change)
+        assert len(problems(report)) == 1, change
+    assert len(problems({**_clean_report(), "quarantined": 1})) == 1

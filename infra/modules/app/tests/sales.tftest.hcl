@@ -166,7 +166,7 @@ run "sales_state_machine" {
     condition = (jsondecode(aws_sfn_state_machine.sales[0].definition).StartAt == "Start"
       && { for n, s in jsondecode(aws_sfn_state_machine.sales[0].definition).States : n => s.Next if s.Type == "Task" }
       == { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched",
-    Refresh = "Done", Fail = "Failed" })
+    Refresh = "Refreshed", Fail = "Failed" })
     error_message = "the steps in the design's order"
   }
   assert {
@@ -177,9 +177,11 @@ run "sales_state_machine" {
   assert {
     condition = (jsondecode(aws_sfn_state_machine.sales[0].definition).States.Balanced.Choices
       == [{ Variable = "$.status", StringEquals = "balanced", Next = "Publish" }]
+      && jsondecode(aws_sfn_state_machine.sales[0].definition).States.Refreshed.Choices
+      == [{ Variable = "$.status", StringEquals = "refreshed", Next = "Done" }]
       && jsondecode(aws_sfn_state_machine.sales[0].definition).States.NeedsAPerson.Type == "Fail"
     && jsondecode(aws_sfn_state_machine.sales[0].definition).States.Failed.Type == "Fail")
-    error_message = "only a balanced version reaches Publish"
+    error_message = "only a balanced version reaches Publish, and a run that left something for a person fails after Refresh"
   }
   assert {
     condition = alltrue([for n, s in jsondecode(aws_sfn_state_machine.sales[0].definition).States :
@@ -205,7 +207,7 @@ run "sales_function_rights" {
     condition = (one([for s in jsondecode(aws_iam_role_policy.sales[0].policy).Statement : s if s.Sid == "AddToRawNeverReplace"]).Condition
       == { Null = { "s3:if-none-match" = "false" } }
       && !anytrue([for s in jsondecode(aws_iam_role_policy.sales[0].policy).Statement :
-    anytrue([for r in s.Resource : endswith(r, "/raw/*") || endswith(r, "/ops/*")]) if s.Sid == "WriteVersionsAndRecords"]))
+    anytrue([for r in s.Resource : endswith(r, "/raw/*") || endswith(r, "/ops/*") || endswith(r, "/ops/versions/*")]) if s.Sid == "WriteVersionsAndRecords"]))
     error_message = "raw can be added to and never replaced"
   }
   assert {

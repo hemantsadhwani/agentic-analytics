@@ -28,7 +28,9 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 | `gold/live.json` | The one pointer: `{"version": ...}`. It names the live version | JSON |
 | `live/<layer>/<table>/data.parquet` | The live version again, for the Glue tables | Parquet, snappy |
 | `ops/raw_files/`, `ops/run_balance/` | One JSON line for each file, one for each run | JSON lines |
-| `ops/decisions/` | What a person decided about a file or a version | JSON |
+| `ops/decisions/` | What a person decided about a file or a version, when, and every decision before | JSON |
+| `ops/versions/` | What each version was made from: files, decisions, rules | JSON |
+| `ops/arrivals/`, `ops/refused_files/` | Full-table files already taken in; files the door refused | JSON |
 | `athena-results/` | Query results, deleted after 7 days | CSV |
 
 - **No partitions.** The largest table is about 3 MB; many small files would make it slower.
@@ -37,6 +39,19 @@ One private bucket for each environment: `aref-<env>-sales-<account>`.
 - **To read all tables of one version:** read `gold/live.json` first, then only that version's folder.
 - **`live/` is copied after the switch**, one table after the other. A query that joins two tables in
   those seconds can see two versions, or fail once and work on the next try. A loader uses the pointer.
+
+## For release 4: the same answers as today's database
+
+Today's database stores money as floating-point numbers and dates as text. These tables do not.
+
+- **Money.** A view that must give today's answers casts it: `CAST(sales_amount AS double precision)`.
+  The golden questions were compared that way, in SQLite: gold's money went into floating-point columns.
+- **Without the cast** the sums are exact, and a rounded total can differ by one cent from today's. It
+  happens when the true sum ends in exactly half a cent: 33 sales and 30 margin values of `monthly_sales`.
+- **Dates.** Today they are text, `YYYY-MM-DD`. A view gives `to_char(order_date, 'YYYY-MM-DD')`.
+- **An empty part of a key.** `subcategory_key` belongs to the key of `monthly_sales` and can be empty,
+  because a product may have no subcategory. A primary key does not allow that: use a unique index, or a
+  value such as 0 for "none".
 
 ## Gold tables
 
@@ -227,8 +242,8 @@ One row for each order line, internet and reseller together. Key: `channel`, `or
 | `order_date_key` | `bigint` | `OrderDateKey` |  |
 | `ship_date` | `date` | `ShipDate` |  |
 | `product_key` | `bigint` | `ProductKey` |  |
-| `customer_key` | `bigint` | `CustomerKey` | Internet orders only |
-| `store_key` | `bigint` | `ResellerKey` | Reseller orders only |
+| `customer_key` | `bigint` | `CustomerKey` | Every internet order has one, no reseller order; can be empty |
+| `store_key` | `bigint` | `ResellerKey` | Every reseller order has one, no internet order; can be empty |
 | `territory_key` | `bigint` | `SalesTerritoryKey` |  |
 | `promotion_key` | `bigint` | `PromotionKey` |  |
 | `currency_key` | `bigint` | `CurrencyKey` |  |
@@ -299,8 +314,8 @@ Bad and suspicious rows, waiting for a person. They are in no total.
 | `source_table` | `string` |  | The source file's table, such as FactResellerSales |
 | `raw_file` | `string` |  |  |
 | `raw_row` | `bigint` |  |  |
-| `reason` | `string` |  | Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day |
-| `detail` | `string` |  |  |
+| `reason` | `string` |  | Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day. replaced = a correction a person accepted took its place |
+| `detail` | `string` |  | Which column and what was expected. Never the text of the row |
 
 ### `sales_repeats`
 
@@ -318,13 +333,13 @@ Rows that say again what an earlier row said. Counted, kept out of every total.
 
 ### `run_balance`
 
-One row for each run that found new data, published or not.
+One row for each run that found new data or called a person, published or not.
 
 | Column | Type | Name in today's database | Note |
 |---|---|---|---|
 | `run_id` | `string` |  |  |
 | `version` | `string` |  |  |
-| `status` | `string` |  | published, stopped, unbalanced, refused, superseded or failed; balanced = not switched yet |
+| `status` | `string` |  | published, stopped, unbalanced, refused, held, superseded or failed; unchanged or waiting = nothing to build, a person was called; balanced = not switched yet |
 | `started_at` | `string` |  |  |
 | `rows_raw` | `bigint` |  |  |
 | `rows_silver` | `bigint` |  |  |
@@ -334,11 +349,11 @@ One row for each run that found new data, published or not.
 | `money_silver` | `string` |  | Sum of sales_amount, exact |
 | `money_gold` | `string` |  | Sum of sales_amount, exact |
 | `money_monthly` | `string` |  | Sum of monthly_sales.total_sales, each row rounded to the cent |
-| `message` | `string` |  | What went wrong, empty when nothing did |
+| `message` | `string` |  | What a person must look at, empty when there is nothing |
 
 ### `raw_files`
 
-Every file that landed, once for each table and hash.
+Every file that landed. A full table that is sent again after a newer one is listed again.
 
 | Column | Type | Name in today's database | Note |
 |---|---|---|---|

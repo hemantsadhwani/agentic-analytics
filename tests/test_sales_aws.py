@@ -88,6 +88,42 @@ def test_a_person_can_withdraw_a_file_and_roll_back(aws):
     assert drive(aws, 3)["version"] == first == read_pointer(aws.store).live.version
 
 
+def test_a_returned_table_counts_as_new_on_s3_even_at_the_same_key(aws):
+    aws.store.client.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
+    first = company.company()["DimProduct"]
+    company.send(aws.store, "DimProduct", first)            # written again: the bucket keeps versions now
+    drive(aws, 1)
+    for number, price in ((2, "150.0000"), (3, "100.0000"), (4, "150.0000")):
+        company.send(aws.store, "DimProduct", [company.product(1, "Red Helmet", price=price), first[1]])
+        assert drive(aws, number)["landed"] == 1
+        assert str(company.rows(aws.store, "gold", "dim_product")[0]["list_price"]) == price
+
+
+def test_the_handler_keeps_a_decision_and_refuses_a_name_nobody_has(aws):
+    drive(aws, 1)
+    target = raw.raw_files(aws.store)[-1].id
+    kept = handler({"step": "decide", "target": target, "decision": "accepted", "reason": "ok"}, settings=aws)
+    assert (kept["decision"], kept["reason"]) == ("accepted", "ok")
+    with pytest.raises(raw.UnknownTarget):
+        handler({"step": "decide", "target": "v-typo", "decision": "accepted"}, settings=aws)
+
+
+def test_the_function_may_write_every_place_the_code_writes_and_only_add_where_nothing_changes(aws):
+    """The folders of a real run beside the two write grants in sales.tf."""
+    first = drive(aws, 1)["version"]
+    company.send(aws.store, "FactInternetSales", [company.sale(9000, day=30)], folder="b")
+    aws.store.put("incoming/stranger/x.csv", b"1")
+    drive(aws, 2)
+    handler({"step": "roll_back", "version": first}, settings=aws)
+    grants = {sid: set(re.findall(r'"([a-z_/]+)"', body)) for sid, body in re.findall(
+        r'Sid\s+= "(AddToRawNeverReplace|WriteVersionsAndRecords)".*?for p in \[(.*?)\]', SALES_TF, re.S)}
+    assert grants["AddToRawNeverReplace"] == {"raw", "ops/raw_files", "ops/refused_files", "ops/arrivals",
+                                              "ops/versions"}
+    written = {"/".join(k.split("/")[:2]) if k.startswith("ops/") else k.split("/")[0]
+               for k in aws.store.keys("") if not k.startswith("incoming/")}
+    assert written == grants["AddToRawNeverReplace"] | grants["WriteVersionsAndRecords"]
+
+
 def test_a_broken_step_is_written_down(aws):
     state = {"run_id": "run-9", "started_at": "2026-12-28T09:00:00Z"}
     handler({"step": "fail", "state": state, "error": "MemoryError", "cause": "too big"}, settings=aws)
@@ -119,14 +155,16 @@ def test_the_state_machine_has_the_order_the_code_has():
     after = _pairs(re.search(r"sales_steps\s+= \{(.*?)\}", SALES_TF).group(1))
     block = re.search(r"sales_choices = \{\n(.*?)\n  \}", SALES_TF, re.S).group(1)
     choices = {name: _pairs(body) for name, body in re.findall(r"^    (\w+)\s+= \{ (.*?) \}$", block, re.M)}
-    assert len(choices) == 4
+    assert len(choices) == 5
     assert {step.lower() for step in after} == set(steps.STEPS)
     for step, ways in steps.NEXT.items():
         following = after[step.capitalize()]
         if following in choices:
             on_aws = {status: next_.lower() for status, next_ in choices[following].items()
-                      if next_ != "Waiting"}
+                      if next_ not in ("Waiting", "Done")}
             assert on_aws == ways, step
+            ends = {status for status, next_ in choices[following].items() if next_ in ("Waiting", "Done")}
+            assert all(steps.ENDS[status] for status in ends), step
         else:       # one way on: whatever the status, and the code knows only one
             assert set(ways.values()) in ({following.lower()}, set()), step
 
@@ -173,6 +211,6 @@ def test_the_owners_bootstrap_lines_name_only_this_products_tables():
         assert not [a for a in statement["Action"] if "*" in a or a.startswith("athena:StartQuery")]
         for resource in statement["Resource"]:
             assert resource.endswith(":catalog") or re.search(
-                r":(database|table)/aref_(dev|prod)_sales_\*|:workgroup/aref-(dev|prod)-\*$", resource)
+                r":(database|table)/aref_(dev|prod)_sales_\*|:workgroup/aref-(dev|prod)-sales$", resource)
     oidc = (ROOT / "infra" / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
     assert "policy_arn = aws_iam_policy.deploy_sales.arn" in oidc

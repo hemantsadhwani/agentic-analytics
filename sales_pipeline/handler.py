@@ -2,8 +2,10 @@
 
     {"step": "land" | "plan" | "silver" | "gold" | "balance" | "publish" | "refresh", "state": {...}}
     {"step": "fail", "state": {...}, "error": "...", "cause": "..."}
-    {"step": "decide", "target": "<file id or version>", "decision": "withdrawn" | "accepted", "reason": ""}
-    {"step": "roll_back", "version": "v0123..."}        a person puts an earlier version back
+    {"step": "decide", "target": "<file id or version>", "decision": "...", "reason": ""}
+                                                        withdrawn, accepted or undecided
+    {"step": "roll_back", "version": "v0123..."}        a person puts an earlier version back; the files
+                                                        that made the live one different are withdrawn
     {"check": "imports"}                                load everything, touch nothing
 
 Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET``.
@@ -31,7 +33,7 @@ def _settings_from_env() -> Settings:
 def _by_a_person(settings: Settings, event: dict[str, Any]) -> State:
     """The two steps no schedule starts."""
     if event["step"] == "decide":
-        return raw.decide(settings.store, event["target"], event["decision"], reason=event.get("reason", ""))
+        return raw.decide(settings.store, event["target"], event["decision"], event.get("reason", ""))
     state = new_run()
     live = publish.roll_back(settings.store, event["version"], state["started_at"], state["run_id"])
     return refresh(settings, {**state, "version": live.version})

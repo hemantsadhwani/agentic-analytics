@@ -15,6 +15,12 @@ from samples.load_adventureworks import SOURCE_COLUMNS
 
 Row = dict[str, Any]
 _DECIMAL = re.compile(r"decimal\((\d+),(\d+)\)")
+# The only forms the source writes. ASCII digits, so "1_0", "1e3" and digits of other scripts are bad values.
+_WHOLE = re.compile(r"-?[0-9]{1,18}")
+_NUMBER = re.compile(r"-?([0-9]+(\.[0-9]+)?|\.[0-9]+)(E-[0-9]{1,3})?")
+_DAY = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})( 00:00:00(\.0+)?)?")
+_LINE_END = re.compile(r"\r\n|\n|\r")
+BLANK = " \t\r\n\v\f"         # a line of only these is blank; the balance has the same meaning
 # Two source columns are floating-point numbers (0.05 is written 5.0000000000000003E-2). Noise this
 # small is rounded away; a value that really has more decimals is a bad value.
 FLOAT_NOISE = Decimal("0.000000001")
@@ -38,21 +44,25 @@ class BadRow(ValueError):
 
 def raw_lines(data: bytes) -> Iterator[RawLine]:
     """The lines of a ``|``-separated file without quotes or a header; blank lines are left out."""
-    for number, line in enumerate(data.decode("utf-8-sig").split("\n"), start=1):
-        if line.strip():
-            yield RawLine(number, line.rstrip("\r").split("|"))
+    for number, line in enumerate(_LINE_END.split(data.decode("utf-8-sig")), start=1):
+        if line.strip(BLANK):
+            yield RawLine(number, line.split("|"))
 
 
 def line_width(data: bytes) -> int:
-    """How many fields most lines have. A new column at the end makes every line wider."""
-    widths = Counter(line.count("|") + 1 for line in data.decode("utf-8-sig").split("\n") if line.strip())
-    return widths.most_common(1)[0][0]
+    """How many fields most lines have. Asked only for a file a person accepted."""
+    return Counter(len(line.fields) for line in raw_lines(data)).most_common(1)[0][0]
+
+
+def _matched(form: re.Pattern[str], text: str) -> re.Match[str]:
+    found = form.fullmatch(text)
+    if found is None:
+        raise ValueError("not in the form the source writes")
+    return found
 
 
 def _decimal(text: str, precision: int, scale: int) -> Decimal:
-    number = Decimal(text)
-    if not number.is_finite():
-        raise ValueError("not a number")
+    number = Decimal(_matched(_NUMBER, text)[0])
     rounded = number.quantize(Decimal(1).scaleb(-scale))
     if abs(rounded - number) > FLOAT_NOISE:
         raise ValueError(f"more than {scale} decimals")
@@ -66,9 +76,9 @@ def typed_value(text: str, glue_type: str) -> Any:
     if glue_type == "string":
         return text
     if glue_type == "bigint":
-        return int(text)
+        return int(_matched(_WHOLE, text)[0])
     if glue_type == "date":
-        return date.fromisoformat(text[:10])
+        return date.fromisoformat(_matched(_DAY, text)[1])
     parts = _DECIMAL.fullmatch(glue_type)
     if parts is None:
         raise TypeError(f"the contract has a type nobody reads: {glue_type}")
@@ -76,30 +86,39 @@ def typed_value(text: str, glue_type: str) -> Any:
 
 
 class RowReader:
-    """Reads the lines of one source file into rows of its silver table."""
+    """Reads the lines of one source file into rows of its silver table.
+
+    ``width`` is how many fields a line must have: the known number, or more in a file a person accepted
+    after looking at it. The fields after the known ones are then ignored.
+    """
 
     def __init__(self, table: Table, source_table: str, width: int) -> None:
-        self.width = width
-        self.known = len(SOURCE_COLUMNS[source_table])
+        self.width = max(width, len(SOURCE_COLUMNS[source_table]))
         self.constants = table.files[source_table].set
+        self.required = {c.name for c in table.columns if not c.optional}
+        self.required |= set(table.files[source_table].required)
         positions = {name: i for i, name in enumerate(SOURCE_COLUMNS[source_table])}
         self.columns = [(c, positions.get(c.source or "")) for c in table.columns]
 
     def read(self, line: RawLine) -> Row:
-        """The typed row, or ``BadRow``. Extra columns at the end of every line are ignored."""
-        if len(line.fields) != self.width or self.width < self.known:
-            raise BadRow("bad_shape", f"{len(line.fields)} fields, expected {max(self.width, self.known)}")
+        """The typed row, or ``BadRow``. No message holds a value of the row: it could be personal."""
+        if len(line.fields) != self.width:
+            raise BadRow("bad_shape", f"{len(line.fields)} fields, expected {self.width}")
         return {column.name: self._value(column, position, line) for column, position in self.columns}
 
     def _value(self, column: Column, position: int | None, line: RawLine) -> Any:
+        if column.name in self.constants:
+            return self.constants[column.name]
         if position is None:
-            return self.constants.get(column.name)      # not in this file: a constant, or empty
+            if column.name in self.required:
+                raise BadRow("bad_value", f"{column.name} is not in this file")
+            return None                 # an internet file has no store
         text = line.fields[position].strip()
         if text == "" or text.upper() == "NULL":
-            if column.optional:
-                return None
-            raise BadRow("bad_value", f"{column.name} is empty")
+            if column.name in self.required:
+                raise BadRow("bad_value", f"{column.name} is empty")
+            return None
         try:
             return typed_value(text, column.type)
         except (ValueError, InvalidOperation):
-            raise BadRow("bad_value", f"{column.name} is not a {column.type}: {text[:40]!r}") from None
+            raise BadRow("bad_value", f"{column.name} is not a {column.type}") from None

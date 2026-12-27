@@ -35,7 +35,16 @@ class Column(_Strict):
 
 
 class SourceFile(_Strict):
+    """``set``: values the file does not have. ``required``: optional columns this file must fill."""
     set: dict[str, str] = Field(default_factory=dict)
+    required: list[str] = Field(default_factory=list)
+
+
+class Parent(_Strict):
+    """Rows of ``table`` that a row must belong to: the same ``columns``, among the rows with ``where``."""
+    table: str
+    columns: list[str]
+    where: dict[str, str] = Field(default_factory=dict)
 
 
 class Table(_Strict):
@@ -45,6 +54,7 @@ class Table(_Strict):
     load: Literal["whole", "add"]
     key: list[str]
     refs: dict[str, str] = Field(default_factory=dict)
+    belongs_to: Parent | None = None
     about: str
     columns: list[Column]
 
@@ -89,10 +99,13 @@ class Contract(_Strict):
         """A reference may only point at a table listed before it, so parents are cleaned first."""
         seen: set[str] = set()
         for table in self.tables:
-            names = {c.name for c in table.columns}
-            if unknown := (set(table.key) | set(table.refs)) - names:
+            named = {*table.key, *table.refs, *(table.belongs_to.columns if table.belongs_to else [])}
+            for file in table.files.values():
+                named |= {*file.set, *file.required}
+            if unknown := named - {c.name for c in table.columns}:
                 raise ValueError(f"{table.silver}: no such column {sorted(unknown)}")
-            if late := set(table.refs.values()) - seen:
+            parents = {*table.refs.values(), *([table.belongs_to.table] if table.belongs_to else [])}
+            if late := parents - seen:
                 raise ValueError(f"{table.silver}: refers to {sorted(late)}, which must come before it")
             seen.add(table.silver)
         return self

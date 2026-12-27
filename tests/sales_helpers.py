@@ -9,8 +9,9 @@ from typing import Any
 from sales_pipeline.contract import Contract, Source, load_contract
 from sales_pipeline.parquet import read_rows, table_key
 from sales_pipeline.publish import read_pointer
+from sales_pipeline.raw import raw_files
 from sales_pipeline.steps import Settings
-from sales_pipeline.storage import FolderStore, Store
+from sales_pipeline.storage import FolderStore, Store, get_json
 from samples.load_adventureworks import SOURCE_COLUMNS
 
 FIRST_DAY = date(2026, 1, 1)
@@ -121,3 +122,20 @@ def live_version(store: Store) -> str:
 
 def rows(store: Store, layer: str, table: str, version: str | None = None) -> list[dict[str, Any]]:
     return read_rows(store, table_key(layer, version or live_version(store), table))
+
+
+def state_of(number: int) -> dict[str, Any]:
+    return {"run_id": f"run-{number}", "started_at": f"2026-12-28T0{number}:00:00.000+00:00"}
+
+
+def record(pipeline: Settings, number: int) -> dict[str, Any]:
+    """The run's row in ``run_balance``."""
+    return get_json(pipeline.store, f"ops/run_balance/run-{number}.json") or {}
+
+
+def newest_file_id(store: Store) -> str:
+    return raw_files(store)[-1].id
+
+
+def file_id(store: Store, table: str) -> str:
+    return next(f.id for f in raw_files(store) if f.source_table == table)
