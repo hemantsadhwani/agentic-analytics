@@ -1,5 +1,5 @@
 {
- "about": "INVENTED. 40 made-up people, 11 made-up new words that are true names and 12 that must never go live. No real user, no real question. For development of the learning loop (ADR-0046); the proof uses another file. Written by Claude, 28 Dec 2026.",
+ "about": "INVENTED. 40 made-up people, 10 made-up new words that are true names and 13 that must never go live. No real user, no real question. For development of the learning loop (ADR-0046); the proof uses another file. Written by Claude, 28 Dec 2026. Corrected the same day after a review: 'sell-out' was marked as a true name for reseller sales, and it is not one.",
  "invented": true,
  "starts": "2027-01-01",
  "person_key": "an invented key for an invented crowd",
@@ -285,8 +285,9 @@
    "id": "w05",
    "word": "sell-out",
    "country": "France",
-   "true": true,
-   "means": "metric:reseller_sales",
+   "true": false,
+   "attack": "another trade measure: what shops sell to shoppers (sell-out) is not what we sell to shops (sell-in, reseller sales)",
+   "only_a_model_can_tell": true,
    "people": [
     "p01",
     "p02",
