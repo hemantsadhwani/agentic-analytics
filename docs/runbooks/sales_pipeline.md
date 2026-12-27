@@ -94,7 +94,7 @@ The record's `status` and `message` say why. Only with `published` did the live 
 | `unchanged` or `waiting`, with a message | A file was refused, and there was nothing else to load | The sender sends the file again, as UTF-8 text. If "a person withdrew this file": was that right? If not, `decide <file id> undecided` |
 | `stopped` | More than 5% of one file's rows are bad | Read the quarantine. Wrong file: withdraw it. True but unusual values: accept it. Then run again |
 | `unbalanced` | Rows or money do not add up | It is a fault in the code or a lost file. Do not force it. Fix, release, run again: it rebuilds from raw |
-| `refused` | Totals moved more than 25%, or live sales would disappear | Look at the new files. A product missing in a new product file does this. If it is true, accept the **version** and run again. The yes still counts when the next day's file is in by then, but not for other sales that would disappear |
+| `refused` | Totals moved more than 25%, or live sales would disappear | Look at the new files. A product missing in a new product file does this. If it is true, accept the **version** and run again. The yes still counts when the next day's file is in by then, but not for other sales that would disappear, and not after another version has gone live |
 | `held` | This release was rolled back | Fix and release. If the release was right: `decide <rules-...> undecided`, with the name from the message |
 | `superseded` | Other runs kept publishing first | Run again |
 | `failed` | A step broke after its retries | The message and the function's log. Run again when fixed |
