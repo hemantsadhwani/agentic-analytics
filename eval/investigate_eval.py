@@ -78,14 +78,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from eval.investigate_arms import investigator_for
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
 GOLDEN = ROOT / "eval" / "datasets" / "golden" / "investigate_questions_adventureworks.json"
+HARD = GOLDEN.with_name("investigate_hard_questions_adventureworks.json")
 PROMO_DATES: dict[str, tuple[str, str]] = {}
 THROTTLES = [0]                 # Bedrock / Neptune throttling responses seen (retried by boto3)
+SPLITS = ("dev", "heldout", "dev_hard", "heldout_hard")   # *_hard: the harder cases
 
 
 def watch_throttling() -> None:
@@ -115,7 +119,11 @@ BAND = 80.0                 # the forecast's band is the 80% interval (p10 to p9
 # --- golden -----------------------------------------------------------------------------------------
 
 def load_golden(path: Path = GOLDEN) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    """The first set; read from its own file, the harder cases come with it (``HARD``)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if path == GOLDEN:
+        data["cases"] += json.loads(HARD.read_text(encoding="utf-8"))["cases"]
+    return data
 
 
 def _num(v: Any) -> bool:
@@ -552,35 +560,6 @@ def forecast_agrees(seen: str, ref: str) -> bool:
 
 # --- arm D: the product with the standard plan only --------------------------------------------------
 
-class StandardOnlyRefusal(RuntimeError):
-    """Raised instead of a planning call in arm D: the code rule takes over (no model call)."""
-
-
-class StandardOnly:
-    """The planner provider with every PLANNING decision refused (the plan, the analyst's cut
-    and drill-down picks, the follow-up), so the product's code rules make them. Every other
-    call (the writer's summary) goes through unchanged. A refused call costs nothing: it is
-    raised before the meter charges anything."""
-
-    REFUSED = ("Plan", "CutPicks", "DrillPicks", "FollowUp", "NoFollowUp")
-
-    def __init__(self, inner: Any) -> None:
-        self.inner = inner
-        self.name = getattr(inner, "name", "?")
-        self.model = getattr(inner, "model", "?")
-        self.refused = 0
-
-    def complete(self, **kw: Any) -> Any:
-        schema = kw.get("schema")
-        if schema is not None and schema.__name__ in self.REFUSED:
-            self.refused += 1
-            raise StandardOnlyRefusal(f"arm D: {schema.__name__} is made by the code rule")
-        return self.inner.complete(**kw)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.inner, name)
-
-
 # --- the run's log lines (fallbacks), captured from record.log ---------------------------------------
 
 class Events:
@@ -723,19 +702,6 @@ def build_env(fake: bool, store: str | None) -> Env:
     return env
 
 
-def investigator_for(env: Env, arm: str) -> Any:
-    from agentic_reporting.investigate.investigator import Investigator
-    from eval.investigate_single_agent import SingleAgent
-    if arm == "A":
-        return None
-    if arm == "B":
-        return SingleAgent(env.db, env.planner, docs=env.docs, forecasts=env.forecasts,
-                           graph=env.graph, client=env.agent_client)
-    planner = StandardOnly(env.planner) if arm == "D" else env.planner
-    return Investigator(env.db, planner, docs=env.docs, forecasts=env.forecasts, graph=env.graph,
-                        store=None)
-
-
 @dataclass(frozen=True)
 class Scoring:
     """What every answer of a run is scored with: the captured log, the playbook's cause words,
@@ -818,7 +784,7 @@ def pct(xs: list[float], p: float) -> float | None:
 
 def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for split in ("dev", "heldout"):
+    for split in SPLITS:
         for arm in "ABCD":
             rs = [r for r in results if r["split"] == split and r["arm"] == arm]
             if not rs:
@@ -933,7 +899,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", help="offline: scripted providers, $0")
-    ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"])
+    ap.add_argument("--split", default="dev", choices=[*SPLITS, "all"])
     ap.add_argument("--arms", default="ABCD")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--cases", default="", help="comma-separated case ids (default: the split)")
@@ -961,8 +927,8 @@ def previous_file(args: argparse.Namespace, cases: list[dict[str, Any]]) -> dict
     if not (args.out and args.append and Path(args.out).is_file()):
         return {}
     prev = json.loads(Path(args.out).read_text(encoding="utf-8"))
-    if not args.fake and any(c["split"] == "heldout" for c in cases) and any(
-            r["split"] == "heldout" for r in prev.get("results", [])):
+    if not args.fake and any(c["split"].startswith("heldout") for c in cases) and any(
+            r["split"].startswith("heldout") for r in prev.get("results", [])):
         return None
     return prev
 

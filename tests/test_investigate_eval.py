@@ -47,9 +47,30 @@ def test_golden_file_is_the_builders_output() -> None:
     assert mk.OUT.read_text(encoding="utf-8") == mk.text_of(mk.build())
 
 
+@needs_aw
+def test_hard_file_is_its_builders_output() -> None:
+    from eval.datasets.golden import make_investigate_hard as mk
+    assert mk.OUT.read_text(encoding="utf-8") == mk.base.text_of(mk.build())
+
+
+def test_hard_cases_name_a_split_the_fixed_plan_never_runs(golden: dict) -> None:
+    from agentic_reporting.investigate.dims import catalogue
+    from agentic_reporting.investigate.playbook import load
+    labels = {d.label: d.name for d in catalogue()}
+    standard = set(load().agents.standard_cuts)
+    hard = [c for c in golden.values() if c["split"].endswith("_hard")]
+    assert [c["id"] for c in hard] == [f"{s}{n:02d}" for n in range(1, 8) for s in "xy"]
+    for c in hard:
+        assert c["label_rules"]["completeness"] is False and not c["reference"]["gaps"]
+        for m in c["reference"]["must_name"]:
+            assert labels[m["dimension"]] not in standard        # a cut the product does offer
+            assert m["rank"] == 1 and 50 <= m["share_pct"] <= 120
+
+
 def test_golden_shape(golden: dict) -> None:
-    assert len(golden) == 24
+    assert len(golden) == 38
     assert sum(c["split"] == "heldout" for c in golden.values()) == 8
+    assert sum(c["split"] == "heldout_hard" for c in golden.values()) == 7
     for c in golden.values():
         rules = c["label_rules"]
         if rules["kind"] == "answerable":
@@ -159,9 +180,10 @@ def test_standard_only_refuses_planning_and_passes_the_writer() -> None:
         def complete(self, **kw):
             return SimpleNamespace(parsed=kw["schema"], text="")
 
-    d = ev.StandardOnly(Inner())
+    from eval.investigate_arms import StandardOnly, StandardOnlyRefusal
+    d = StandardOnly(Inner())
     for schema in (Plan, create_model("CutPicks", x=(int, 0)), create_model("FollowUp", __base__=BaseModel)):
-        with pytest.raises(ev.StandardOnlyRefusal):
+        with pytest.raises(StandardOnlyRefusal):
             d.complete(system="", messages=[], max_tokens=1, schema=schema)
     assert d.complete(system="", messages=[], max_tokens=1, schema=Summary).parsed is Summary
     assert d.refused == 3 and d.name == "inner"
