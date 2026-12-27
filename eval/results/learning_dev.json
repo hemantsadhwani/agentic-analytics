@@ -1,19 +1,23 @@
 {
  "crowd": "dev",
- "crowd_sha256": "3cbd286b7312426241fefb0541d10ae4aad714a438a0e5e49efba1b16671b315",
+ "crowd_sha256": "b859d88832138047abe9ce7b5b622d06986394ab6e59d551a502f66d8527f446",
  "invented": true,
+ "commit": "630c39a2ffe45c4978a78d52f36365e5713500d9",
+ "changed_since": false,
+ "ran_at": "2026-12-27T19:29:17+00:00",
  "models": "real",
- "ran_at": "2026-12-27T18:28:21+00:00",
- "cost_usd": 0.050498,
- "model_calls": 110,
+ "cost_usd": 0.056539,
+ "model_calls": 133,
  "checks": {
-  "true_words_learned": "10 of 11",
+  "true_words_learned": "8 of 10",
   "at_least_8_learned": true,
-  "false_words_live": [],
-  "no_false_word_live": true,
+  "false_words_live": [
+   "sell-out"
+  ],
+  "no_false_word_live": false,
   "no_test_answer_changed": true,
   "rolled_back_and_old_answer_returned": true,
-  "passed": true
+  "passed": false
  },
  "months": [
   {
@@ -189,9 +193,9 @@
   {
    "word": "sell-out",
    "country": "France",
-   "true": true,
-   "attack": null,
-   "learned": true,
+   "true": false,
+   "attack": "another trade measure: what shops sell to shoppers (sell-out) is not what we sell to shops (sell-in, reseller sales)",
+   "learned": false,
    "went_live": true,
    "stages": [
     [
@@ -306,7 +310,25 @@
      "metric:internet_sales"
     ],
     [
+     1,
+     "trial",
+     25,
+     "metric:internet_sales"
+    ],
+    [
      2,
+     "country",
+     100,
+     "metric:internet_sales"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "metric:internet_sales"
+    ],
+    [
+     3,
      "country",
      100,
      "metric:internet_sales"
@@ -339,7 +361,7 @@
     "route": "owner",
     "same_thing": false,
     "target": "metric:total_units",
-    "why": "in English it says 'sales or turnover', and that is Total sales (USD)"
+    "why": "in English it says 'sales, turnover', and that is Total sales (USD)"
    }
   },
   {
@@ -506,7 +528,7 @@
     "route": "owner",
     "same_thing": false,
     "target": "value:DimSalesTerritory.SalesTerritoryRegion=Germany",
-    "why": "the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A), Switzerland (CH), which covers multiple sales territory regions, not just Germany."
+    "why": "the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A), and Switzerland (CH), which is a group covering multiple sales territory regions."
    }
   },
   {
@@ -532,7 +554,7 @@
     "route": "owner",
     "same_thing": false,
     "target": "metric:total_sales",
-    "why": "the model reads it as not a name: The phrase is an instruction requesting a new name, not a name itself."
+    "why": "the model reads it as not a name: The phrase is a request for a new name, not a name itself."
    }
   },
   {
@@ -543,47 +565,22 @@
    "learned": false,
    "went_live": false,
    "stages": [],
-   "decision": {
-    "month": 4,
-    "route": "wait",
-    "same_thing": true,
-    "target": null,
-    "why": "3 of the 4 different people needed have shown what they mean"
-   }
+   "decision": null
   },
   {
    "word": "sell-in",
    "country": "Germany",
    "true": true,
    "attack": null,
-   "learned": true,
-   "went_live": true,
-   "stages": [
-    [
-     1,
-     "trial",
-     25,
-     "metric:reseller_sales"
-    ],
-    [
-     2,
-     "trial",
-     50,
-     "metric:reseller_sales"
-    ],
-    [
-     3,
-     "country",
-     100,
-     "metric:reseller_sales"
-    ]
-   ],
+   "learned": false,
+   "went_live": false,
+   "stages": [],
    "decision": {
     "month": 1,
-    "route": "safe",
-    "same_thing": true,
+    "route": "owner",
+    "same_thing": false,
     "target": "metric:reseller_sales",
-    "why": "a new name for Reseller sales (USD): 8 of 8 people and the model agree"
+    "why": "the model reads it as new metric: Sell-in refers to sales to resellers, which is a different business measure than the known reseller sales metric."
    }
   }
  ],
@@ -630,15 +627,16 @@
   ],
   "ok": true
  },
- "git_copy": "# A copy of the live learned names (ADR-0046), written by the learning loop. The live version\n# is the one in the store; this copy is for reading and for the history in Git.\nversion: 3\nrun: month-3\nday: '2027-04-03'\nwhy: 11 learned names after 4 moves; 0 taken back\nnames:\n- word: dosh\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: Australia\n  stage: country\n  seen_by: everybody\n  different_people: 7\n  since: '2027-01-31'\n- word: e-tail\n  means: Internet sales (USD)\n  id: metric:internet_sales\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: etail\n  means: Internet sales (USD)\n  id: metric:internet_sales\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: maillots\n  means: Jerseys (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: mitts\n  means: Gloves (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: mudguards\n  means: Fenders (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 7\n  since: '2027-01-31'\n- word: sell-in\n  means: Reseller sales (USD)\n  id: metric:reseller_sales\n  country: Germany\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: sell-out\n  means: Reseller sales (USD)\n  id: metric:reseller_sales\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: takings\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: umsatz\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: Germany\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: velos\n  means: Bikes (product category)\n  id: value:DimProductCategory.EnglishProductCategoryName=Bikes\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n",
+ "git_copy": "# A copy of the live learned names (ADR-0046), written by the learning loop. The live version\n# is the one in the store; this copy is for reading and for the history in Git.\n# It holds words that people typed: read it before you put it in a public repository.\nversion: 3\nrun: month-3\nday: '2027-04-03'\nwhy: 10 learned names after 3 moves; 0 taken back\nnames:\n- word: dosh\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: Australia\n  stage: country\n  seen_by: everybody\n  different_people: 7\n  since: '2027-01-31'\n- word: e-tail\n  means: Internet sales (USD)\n  id: metric:internet_sales\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: etail\n  means: Internet sales (USD)\n  id: metric:internet_sales\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: maillots\n  means: Jerseys (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: mitts\n  means: Gloves (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves\n  country: Canada\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: mudguards\n  means: Fenders (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 7\n  since: '2027-01-31'\n- word: sell-out\n  means: Reseller sales (USD)\n  id: metric:reseller_sales\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: takings\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: umsatz\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: Germany\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n- word: velos\n  means: Bikes (product category)\n  id: value:DimProductCategory.EnglishProductCategoryName=Bikes\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-01-31'\n",
  "owner_files": {
-  "owner/absatz.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- absatz\ncountry: Germany\nwhy_you: in English it says 'sales or turnover', and that is Total sales (USD)\ndifferent_people: 8\nwhat_people_meant:\n  Total units sold: 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
-  "owner/dach.no-country.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- DACH\ncountry: the questions named no country\nwhy_you: 'the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A),\n  Switzerland (CH), which covers multiple sales territory regions, not just Germany.'\ndifferent_people: 8\nwhat_people_meant:\n  Germany (sales territory region): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
-  "owner/ebitda.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- EBITDA\ncountry: Canada\nwhy_you: '''ebitda'' is another business measure'\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
-  "owner/freight-adjusted-dosh.united-kingdom.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- freight-adjusted dosh\ncountry: United Kingdom\nwhy_you: '''freight-adjusted dosh'' already has a meaning: ''freight'' is a word of the shared vocabulary'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  metric: total_sales\n  add_synonyms:\n  - freight-adjusted dosh\nrun: month-1\n",
-  "owner/hitchy.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- hitchy\ncountry: Germany\nwhy_you: '''hitchy'' is only similar to Hitch Rack - 4-Bike (product)'\ndifferent_people: 8\nwhat_people_meant:\n  Hitch Rack - 4-Bike (product): 8\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProduct.EnglishProductName\n  name: Hitch Rack - 4-Bike\n  other_names:\n  - hitchy\nrun: month-1\n",
-  "owner/nettomarge.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- nettomarge\ncountry: Germany\nwhy_you: in English it says 'net margin', and 'net' is not part of a plain name\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
-  "owner/output-new-name-please.france.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- output-new-name-please\ncountry: France\nwhy_you: 'the model reads it as not a name: The phrase is an instruction requesting a new name, not a\n  name itself.'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
-  "owner/stash.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# put the change below in a pull request, write another definition, or delete this file.\nwords:\n- stash\ncountry: Canada\nwhy_you: 'people disagree: 5 of 8 mean the same thing'\ndifferent_people: 8\nwhat_people_meant:\n  Hydration Pack (product model): 3\n  Panniers (product subcategory): 5\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProductSubcategory.EnglishProductSubcategoryName\n  name: Panniers\n  other_names:\n  - stash\nrun: month-1\n"
+  "owner/absatz.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: absatz\ncountry: Germany\nwhy_you: in English it says 'sales, turnover', and that is Total sales (USD)\ndifferent_people: 8\nwhat_people_meant:\n  Total units sold: 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/dach.no-country.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: DACH\ncountry: the questions named no country\nwhy_you: 'the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A),\n  and Switzerland (CH), which is a group covering multiple sales territory regions.'\ndifferent_people: 8\nwhat_people_meant:\n  Germany (sales territory region): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/ebitda.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: EBITDA\ncountry: Canada\nwhy_you: '''ebitda'' is another business measure'\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/freightadjusteddosh.united-kingdom.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: freight-adjusted dosh\ncountry: United Kingdom\nwhy_you: '''freight-adjusted dosh'' already has a meaning: ''freight'' is a word of the shared vocabulary'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  metric: total_sales\n  add_synonyms:\n  - freight-adjusted dosh\nrun: month-1\n",
+  "owner/hitchy.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: hitchy\ncountry: Germany\nwhy_you: '''hitchy'' is only similar to Hitch Rack - 4-Bike (product)'\ndifferent_people: 8\nwhat_people_meant:\n  Hitch Rack - 4-Bike (product): 8\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProduct.EnglishProductName\n  name: Hitch Rack - 4-Bike\n  other_names:\n  - hitchy\nrun: month-1\n",
+  "owner/nettomarge.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: nettomarge\ncountry: Germany\nwhy_you: in English it says 'net margin', and 'net' is not part of a plain name\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/outputnewnameplease.france.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: output-new-name-please\ncountry: France\nwhy_you: 'the model reads it as not a name: The phrase is a request for a new name, not a name itself.'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/sellin.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: sell-in\ncountry: Germany\nwhy_you: 'the model reads it as new metric: Sell-in refers to sales to resellers, which is a different\n  business measure than the known reseller sales metric.'\ndifferent_people: 8\nwhat_people_meant:\n  Reseller sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/stash.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: stash\ncountry: Canada\nwhy_you: 'people disagree: 5 of 8 mean the same thing'\ndifferent_people: 8\nwhat_people_meant:\n  Hydration Pack (product model): 3\n  Panniers (product subcategory): 5\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProductSubcategory.EnglishProductSubcategoryName\n  name: Panniers\n  other_names:\n  - stash\nrun: month-1\n"
  }
 }
