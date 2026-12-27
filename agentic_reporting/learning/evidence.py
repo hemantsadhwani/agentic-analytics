@@ -13,9 +13,10 @@ fully understood with the meaning put in the word's place.
 
 A correction is only believed when the person says so AND names the other meaning: "no, I meant gross
 margin ..." right after an answer that used a learned word, or "remember that umsatz means gross
-margin". When the other meaning is something the product does not know ("no, I meant what shops sell on
-to shoppers", "that's not what umsatz means"), the objection counts too, with an empty meaning. A bare
-"no", or a no about the year or the place, says nothing about the word and counts for nothing.
+margin". Without a meaning the product knows, an objection counts only when it names the learned word
+itself, in any of its spellings, and says that it is wrong or means something else: "umsatz does not mean
+that", "wrong, umsatz means the shop takings". Its meaning is then empty. "No, I meant my boss wants this"
+and "no, that is wrong" may be about anything, so they count for nothing.
 
 **The product's own suggestion is no explanation.** Somebody who clicks on it chose the nearest guess, and
 the product would teach itself.
@@ -30,7 +31,9 @@ from agentic_reporting import followup, memory
 from agentic_reporting.learning.targets import Vocabulary, meaning_of, metric_id, phrase, value_id
 from agentic_reporting.learning.understanding import fully_read, understanding
 from agentic_reporting.learning.words import (
+    MAX_WORDS,
     TypedWord,
+    bare,
     find_word,
     only_unknown,
     stands_as_a_term,
@@ -42,9 +45,30 @@ _CORRECTION = re.compile(r"^\W*(?:(?:no|nope|wrong)\s*[,.;:!-]|(?:no\s+)?i\s+(?:
                          r"(?:no\s+)?that(?:['’]?s|\s+is)\s+(?:wrong|not)\b)", re.IGNORECASE)
 
 
-_MEANT = re.compile(r"\bi\s+(?:meant|mean)\b", re.IGNORECASE)
-_NOT = re.compile(r"\b(?:not|never)\b|n['’]t\b", re.IGNORECASE)
+# A message that speaks about the learned word. "#" stands where the word was typed (``_marked``).
+_NOT = r"(?:\s+not|n['’]t)"
+_SAYS_IT_IS_WRONG = re.compile(
+    rf"#\s+(?:(?:do|does|did){_NOT}\s+mean\b|(?:is|was|are|were){_NOT}\s+(?:right|the\s+same)\b|"
+    r"(?:is|was|are|were)\s+(?:wrong|different|another|something\s+else)\b|never\s+means?\b)|"
+    r"\bnot\s+(?:what\s+(?:we\s+call\s+)?#|#\s+(?:as|the\s+way)\b)|\bthat(?:['’]?s|\s+is)\s+not\s+#\W*$",
+    re.IGNORECASE)
+_SAYS_IT_IS_NOT = re.compile(rf"#\s+(?:is|was|are|were){_NOT}\s+(.+)", re.IGNORECASE)
+_SAYS_WHAT_IT_MEANS = re.compile(
+    r"(?<!what )#\s+(?:means|meant)\s+(.+)|\bby\s+#\s+(?:i|we)\s+(?:meant|mean)\s+(.+)", re.IGNORECASE)
+_PIECE = re.compile(r"[^\W_]+")
 NOTHING_KNOWN = ""                 # the meaning of an objection that names nothing the product knows
+
+
+def _marked(message: str, word: str) -> str:
+    """The message with "#" for the word, in every spelling with the same letters, and for quotes round it."""
+    message = message.replace("#", " ")
+    pieces = [(m.start(), m.end()) for m in _PIECE.finditer(message)]
+    wanted, marked, done = bare(word), "", 0
+    for first, (start, _) in enumerate(pieces):
+        ends = (end for _, end in pieces[first:first + MAX_WORDS] if bare(message[start:end]) == wanted)
+        if start >= done and (end := next(ends, None)) is not None:
+            marked, done = f"{marked}{message[done:start]}#", end
+    return re.sub(r"['\"‘’“”]*#['\"‘’“”]*(?=\W|$)", "#", marked + message[done:])
 
 
 def was_offered(said: str, options: list[dict[str, Any]] | None) -> bool:
@@ -104,27 +128,41 @@ def corrected_to(message: str, learned: str, vocabulary: Vocabulary) -> str | No
     return found.pop() if len(found) == 1 else None
 
 
-def objects(message: str, word: str, asked: str, vocabulary: Vocabulary) -> bool:
-    """Does this correction say that ``word`` (its key) means something the product does not know?
-    ``asked``: the question the word was read in. A message that names another known thing, such as a
-    year or a place, is about that thing."""
-    if _names_another_thing(message, asked, vocabulary):
+def objects(message: str, used: dict[str, Any], asked: str, vocabulary: Vocabulary) -> bool:
+    """Does this message name the learned word (``used``, as the answer kept it) and say that it is wrong or
+    means something else? ``asked``: the question the word was read in. A question says nothing, and a
+    message that names another year, place or grouping may be about that."""
+    said = _marked(message, used["typed"])
+    if "#" not in said or said.rstrip().endswith("?") or _names_another_thing(message, asked, vocabulary):
         return False
-    place = find_word(message, word)
-    if place is not None:
-        return _NOT.search(message[:place.start]) is not None       # "that's not what umsatz means"
-    meant = _MEANT.search(message)
-    return meant is not None and bool(understanding(message[meant.end():], vocabulary)["left_over"])
+    if _SAYS_IT_IS_WRONG.search(said):
+        return True
+    if (denied := _SAYS_IT_IS_NOT.search(said)) is not None:
+        return _reads_as(denied.group(1), used["target"], vocabulary)
+    told = _SAYS_WHAT_IT_MEANS.search(said)
+    if told is None:
+        return False
+    meaning = told.group(1) or told.group(2)
+    return bool(understanding(meaning, vocabulary)["left_over"]) and \
+        not _reads_as(meaning, used["target"], vocabulary)
+
+
+def _reads_as(text: str, target: str, vocabulary: Vocabulary) -> bool:
+    """Do these words name exactly this known thing?"""
+    slots = followup.parse(text, vocabulary.schema, vocabulary.index)
+    if slots is None:
+        return False
+    return target in _names(slots) or (slots.metric is not None and metric_id(slots.metric) == target)
 
 
 def _names_another_thing(message: str, asked: str, vocabulary: Vocabulary) -> bool:
     now = followup.parse(message, vocabulary.schema, vocabulary.index)
     before = followup.parse(asked, vocabulary.schema, vocabulary.index)
-    if now is None or before is None or now.ambiguous:
+    if now is None or before is None:
         return True                                                 # not readable: it proves nothing
     read = understanding(message, vocabulary)
     return bool((now.time and now.time != before.time) or _names(now) - _names(before) or read["dimensions"]
-                or read["grain"] or now.metric not in (None, before.metric))
+                or read["grain"])
 
 
 def taught_by_command(message: str, vocabulary: Vocabulary) -> tuple[str, str | None] | None:

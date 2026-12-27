@@ -34,7 +34,7 @@ from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
 from agentic_reporting.learning.signals import Event, Signal, Signals, day_of, person_code
 from agentic_reporting.learning.targets import Vocabulary, countries_in, vocabulary_of
-from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases, word_key
+from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases
 
 log = logging.getLogger(__name__)
 PERSON_KEY = "LEARNING_PERSON_KEY"
@@ -133,9 +133,12 @@ class Learner:
                 self._save_taught(turn.message, code, vocabulary)
             return
         last = turn.last or {}
-        if evidence.is_correction(turn.message) and last.get("learned"):
+        learned = last.get("learned")
+        if learned:
             self._save_corrections(turn.message, last, code, vocabulary)
-        elif turn.answer.status == "answered" and last.get("unknown") and not self._was_offered(turn, last):
+        says_no = learned and evidence.is_correction(turn.message)      # that never explains another word
+        if turn.answer.status == "answered" and last.get("unknown") and not says_no \
+                and not self._was_offered(turn, last):
             self._save_meaning(turn, last, code, vocabulary)
         if turn.answer.status == "answered":
             for used in turn.answer.learned or []:
@@ -160,9 +163,10 @@ class Learner:
     def _save_corrections(self, message: str, last: dict[str, Any], code: str,
                           vocabulary: Vocabulary) -> None:
         for used in last["learned"]:
-            meant = evidence.corrected_to(message, used["target"], vocabulary)
-            if meant is None and evidence.objects(message, word_key(used["typed"]), last["standalone"],
-                                                  vocabulary):
+            meant = None
+            if evidence.is_correction(message):
+                meant = evidence.corrected_to(message, used["target"], vocabulary)
+            if meant is None and evidence.objects(message, used, last["standalone"], vocabulary):
                 meant = evidence.NOTHING_KNOWN
             if meant is not None:
                 self._save("corrected", used["typed"], code, used["country"], meant)

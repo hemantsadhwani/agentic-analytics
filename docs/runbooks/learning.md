@@ -98,6 +98,11 @@ While it is paused, "forget everything" still deletes a person's learning record
 personal, refuse it: that takes it out of the live names and out of every later version. Old files under
 `runs/` end after 90 days; `versions/`, `owner/` and `judged/` stay, so delete those by hand if you must.
 
+**How a word is taken back by its users.** At least two different people, and more than 20% of its users,
+must object. An objection names another meaning the product knows ("no, I meant gross margin"), or names
+the word and says that it is wrong ("umsatz does not mean that"). The answer tells people both ways. A
+"no" that does neither is not counted. So when people complain to you, take the word back by hand.
+
 ## 5. The owner's files
 
 Each file in `owner/` says why the loop did not decide, how many people explained the word and what they

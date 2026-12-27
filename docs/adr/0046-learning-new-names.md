@@ -78,7 +78,7 @@ A record holds the word as typed, what it meant, the country the question names,
 - The code is HMAC-SHA256 of the user id with a secret key, cut to 24 letters. Without the key nothing is saved.
 - One record for each person, event, word and country. Clicking a hundred times makes one record.
 - What a person meant comes from their next question (`learning/evidence.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
-- An objection counts when it names another meaning. It also counts, with an empty meaning, when it says that the word means something the product does not know. "No, that is wrong" alone may be about the number, so it counts for nothing.
+- An objection counts when it names another meaning that the product knows: "no, I meant gross margin". Without such a meaning it counts only when it names the learned word itself, in any spelling, and says that it is wrong or means something else: "umsatz does not mean that". "No, that is wrong" and "no, I meant my boss wants this" may be about anything, so they count for nothing. The answer tells people both ways.
 - The country is the one the question names. The product does not know where a person is.
 - Only Latin letters. The product reads no other script, so it cannot say what is unknown in one.
 
@@ -156,6 +156,7 @@ An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested cha
 - It ends as "passed", "failed" or "no result". "No result" means that the run was cut off before everything was measured.
 - **When it may run again**, fixed before the run: only after a "no result" because a service was away, and only on the same code. Never after a full result.
 - The list must have 10 true and 10 false words, and the code must be committed.
+- **What chance alone can do**, written before the run: the three development runs missed 5 of 30 true words. At that rate the proof misses its 8 of 10 about one time in four or five, even when the loop works. A full "failed" is still a failed proof, and it is not repeated.
 
 **What no run here can show:**
 

@@ -203,6 +203,21 @@ def test_every_month_is_saved_when_it_is_known(sealed, tmp_path, stand_ins, monk
         run("--file", sealed, "--real", "--out", tmp_path / "again.json")
 
 
+def test_a_full_run_never_stays_at_running(sealed, tmp_path, stand_ins, monkeypatch):
+    out, real_write, tried = tmp_path / "result.json", learning_real.Path.write_text, []
+
+    def held_once(path, text, *args, **more):
+        if path == out and json.loads(text)["outcome"] == "failed" and not tried:
+            tried.append(1)
+            raise PermissionError("another program has the file open")
+        return real_write(path, text, *args, **more)
+    monkeypatch.setattr(learning_real.Path, "write_text", held_once)
+    assert run("--file", sealed, "--real", "--out", out) == 2 and tried
+    result = json.loads(out.read_text("utf-8"))
+    assert result["outcome"] == "failed" and result["checks"]["true_words_learned"] == "1 of 10"
+    assert once()[-1]["outcome"] == "failed"
+
+
 def test_two_runs_at_once_are_one_run(sealed, tmp_path, stand_ins):
     code = ("import sys; from pathlib import Path; from eval import learning_proof as p;"
             "p.RESULTS = Path(sys.argv[1])\n"

@@ -6,7 +6,9 @@ The numbers N2 to N12 are that review's own (28 Dec 2026). N1 and N3 are about t
 
 from __future__ import annotations
 
+import itertools
 import json
+from collections import Counter
 
 import pytest
 from learning_helpers import ASK, GERMANS, KNOWN, UMSATZ, ask_and_explain, learn_umsatz, release, small_stage
@@ -158,10 +160,7 @@ def test_a_word_refused_during_a_run_is_not_released_by_it(tmp_path):
     assert live(stage) == []
 
 
-# --- N6. an objection counts when the product does not know what was meant ---------------------------------
-
-UNKNOWN_MEANING = "No, I meant what shops sell on to shoppers, not our sales"
-
+# --- N6 and S1. an objection without a known meaning must be about the word itself --------------------------
 
 def objecting(tmp_path, people: list[str], message: str):
     stage = small_stage(tmp_path)
@@ -174,30 +173,84 @@ def objecting(tmp_path, people: list[str], message: str):
     return stage
 
 
-def test_an_objection_to_something_the_product_lacks_takes_the_word_back(tmp_path):
-    stage = objecting(tmp_path, GERMANS[:2], UNKNOWN_MEANING)
+def test_an_objection_to_the_word_takes_it_back_and_tells_the_owner(tmp_path):
+    stage = objecting(tmp_path, GERMANS[:2], "No, umsatz is not total sales")
     assert stored(stage, "corrected") == [("umsatz", "")] * 2
     assert live(stage) == []
     assert "does not know" in stage.job.blobs.get("owner/umsatz.germany.yaml").decode()
 
 
-@pytest.mark.parametrize("message", ["That's not what umsatz means", "No, not umsatz as we use it"])
-def test_an_objection_may_name_the_word_itself(tmp_path, message):
-    assert live(objecting(tmp_path, GERMANS[:3], message)) == []
+@pytest.fixture(scope="module")
+def after_an_answer(tmp_path_factory):
+    """Says one message, as a new person, right after an answer that read "umsatz" as total sales. Returns
+    what was kept about it: the other meaning, "" for one the product does not know, or None."""
+    stage = small_stage(tmp_path_factory.mktemp("objections"))
+    learn_umsatz(stage)
+    number = itertools.count()
 
-
-def test_one_person_alone_still_takes_nothing_back(tmp_path):
-    assert live(objecting(tmp_path, GERMANS[:1], UNKNOWN_MEANING)) == [("umsatz", "Germany", "country")]
+    def said(message: str) -> str | None:
+        person = f"o{next(number)}"
+        before = Counter(stored(stage, "corrected"))
+        assert say(stage, person, UMSATZ, ASK).answer.learned
+        say(stage, person, UMSATZ, message)
+        new = list((Counter(stored(stage, "corrected")) - before).elements())
+        assert len(new) <= 1
+        return new[0][1] if new else None
+    yield said
 
 
 @pytest.mark.parametrize("message", [
-    "No, that is wrong",                                   # the number, the year or the word?
-    "No, I meant 2012", "No, I meant in France", "No, I meant by month", "No, I meant for Helmets",
-    "No, I meant umsatz in Germany in 2012", "No, I meant total sales",
+    "No, umsatz is not total sales",
+    "umsatz does not mean total sales",
+    "wrong, umsatz means the shop takings",
+    "no that's not what umsatz means",
+    "That's not what umsatz means here",
+    "No, not umsatz as we use it",
+    "No, that is not umsatz",
+    "Um-Satz isn't total sales!",                                  # in any of its spellings
+    "No, 'um satz' doesn't mean that",
+    "No, by umsatz I mean the shop takings",
+    "umsatz is something else",
+    "umsatz is wrong",
 ])
-def test_a_no_about_another_part_of_the_question_is_not_about_the_word(tmp_path, message):
-    stage = objecting(tmp_path, GERMANS[:4], message)
-    assert stored(stage, "corrected") == [] and live(stage) == [("umsatz", "Germany", "country")]
+def test_an_objection_that_names_the_word_counts(after_an_answer, message):
+    assert after_an_answer(message) == ""
+
+
+@pytest.mark.parametrize("message", [
+    "No, I meant it as a chart",
+    "I mean, great answer, thank you",
+    "Not that again. I meant can you show it faster",
+    "No, I meant my boss wants this",
+    "No, I meant what shops sell on to shoppers, not our sales",   # the word is not named: say it
+    "No, I meant sell-through",
+    "No, that is wrong", "No.", "No, thanks, that is all",
+    "No, I meant 2012", "No, I meant in France", "No, I meant by month", "No, I meant for Helmets",
+    "No, I meant umsatz in Germany in 2012", "No, I meant umsatz, exactly that",
+    "I don't want umsatz by month, not now",
+    "No, I meant total sales", "No, umsatz means total sales",      # that is what it was read as
+    "What does umsatz mean?", "Tell me what umsatz means for our shops",
+    "umsatz is not loading", "umsatz is not total sales in France",
+])
+def test_a_remark_about_something_else_counts_for_nothing(after_an_answer, message):
+    assert after_an_answer(message) is None
+
+
+def test_an_objection_with_a_known_meaning_stays_as_it_was(after_an_answer):
+    assert after_an_answer("No, I meant total gross margin in Germany in 2013") == "metric:total_gross_margin"
+
+
+def test_one_person_alone_still_takes_nothing_back(tmp_path):
+    stage = objecting(tmp_path, GERMANS[:1], "No, umsatz is not total sales")
+    assert stored(stage, "corrected") and live(stage) == [("umsatz", "Germany", "country")]
+
+
+def test_the_answer_says_how_to_object_and_that_way_counts(tmp_path, after_an_answer):
+    stage = small_stage(tmp_path)
+    learn_umsatz(stage)
+    told = ask_public(stage, ASK).assumptions[0]
+    assert "'umsatz does not mean that'" in told and "a name I know" in told
+    assert after_an_answer("umsatz does not mean that") == ""
 
 
 # --- N7. only spellings with the same letters share people --------------------------------------------------

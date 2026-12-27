@@ -162,7 +162,8 @@ def _where(used: Used) -> str:
 def note(used: Used) -> str:
     """The assumption a person reads first, with the way to object."""
     return (f"'{used.typed}' read as {used.label}: a name learned from how {used.people} people "
-            f"{_where(used)} used it. Not what you mean? Say 'no, I meant ...'")
+            f"{_where(used)} used it. Not what you mean? Say 'no, I meant' and a name I know, "
+            f"or '{used.typed} does not mean that'")
 
 
 def understood_line(used: Used, version: int) -> dict[str, str]:

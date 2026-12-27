@@ -124,7 +124,7 @@ def _ready_models(cap_usd: float) -> RealModels:
 
 def _measured(crowd: dict[str, Any], real: RealModels, journal: Journal, sealed: bool) -> str:
     """Play, judge and save. Returns the outcome; whatever stops the play is "no result", never "failed"."""
-    calls_before = real.bill()[1]
+    calls_before, outcome = real.bill()[1], ""
 
     def money() -> dict[str, Any]:
         return {"cost_usd": real.bill()[0], "model_calls": real.bill()[1]}
@@ -135,14 +135,22 @@ def _measured(crowd: dict[str, Any], real: RealModels, journal: Journal, sealed:
         if real.bill()[1] == calls_before:
             raise RuntimeError("no model was asked a single question")
         checks = learning_eval.judge(played, sealed)
+        outcome = "passed" if checks["passed"] else "failed"
+        journal.write(outcome, **money(), checks=checks, **played)
     except BaseException as error:  # noqa: BLE001  every way to stop leaves its reason and what was measured
+        if outcome:                             # all was measured, only the file failed: write it again
+            journal.write(outcome)
+            return _shown(outcome, journal, sealed)
         journal.write("no result", **money(), stopped=repr(error)[:300],
                       may_be_repeated=isinstance(error, ServiceAway))
         print(f"NO RESULT ({type(error).__name__}): this says nothing about the loop. What was measured "
               f"until then is in {journal.out}")
         return "no result"
-    outcome = "passed" if checks["passed"] else "failed"
-    journal.write(outcome, **money(), checks=checks, **played)
+    return _shown(outcome, journal, sealed)
+
+
+def _shown(outcome: str, journal: Journal, sealed: bool) -> str:
     learning_eval.show(journal.body, sealed)
-    print(f"{outcome.upper()}. cost ${money()['cost_usd']:.4f}, {money()['model_calls']} model calls")
+    cost, calls = journal.body["cost_usd"], journal.body["model_calls"]
+    print(f"{outcome.upper()}. cost ${cost:.4f}, {calls} model calls")
     return outcome
