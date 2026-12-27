@@ -57,7 +57,8 @@ A bad version is taken back with one step: `rollback`.
 **Proof.**
 - `python -m eval.sales_gold_eval`: 27 answered questions, 35 queries, 0 different answers. 0 different cells in 14 tables.
 - `python -m eval.chat_eval --fake` pointed at the database made from gold: 34 of 34, 27 of 27 (run once by hand).
-- `pytest tests/test_sales_*.py`, and `terraform test` in `infra/modules/app`: numbers in the hand-over.
+- All tests, in six groups: 3,379 passed, 108 skipped, 0 failed. One more was added after: the comparison can fail.
+- `terraform test` in `infra/modules/app`: 61 passed, six of them for `sales.tf`. `validate`: dev, prod and bootstrap.
 
 ## 8. Not now
 - An alarm when a file is late.

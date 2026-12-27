@@ -7,6 +7,7 @@ row in quarantine would change the live totals, and that is the owner's decision
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 from decimal import Decimal
 
@@ -61,6 +62,20 @@ def test_the_golden_questions_get_the_same_answers_from_gold(real):
     found = compare_answers(DEFAULT_DB, real[2])
     assert (found["answered_questions"], found["queries_run"]) == (27, 35)
     assert found["different_answers"] == []
+
+
+@needs_the_files
+def test_the_comparison_can_fail(real, tmp_path):
+    """One sale of 2013 made a hundred dollars larger must change golden answers."""
+    wrong = tmp_path / "wrong.sqlite"
+    shutil.copy(real[2], wrong)
+    con = sqlite3.connect(wrong)
+    con.execute("UPDATE FactInternetSales SET SalesAmount = SalesAmount + 100 WHERE rowid = "
+                "(SELECT MIN(rowid) FROM FactInternetSales WHERE OrderDate = '2013-06-15')")
+    con.commit()
+    con.close()
+    assert compare_answers(DEFAULT_DB, wrong)["different_answers"]
+    assert compare_table(DEFAULT_DB, wrong, "FactInternetSales")["different_cells"] == {"SalesAmount": 1}
 
 
 @needs_the_files
