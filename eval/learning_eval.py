@@ -1,11 +1,13 @@
-"""Does the product learn new names by itself, and only true ones? An INVENTED crowd, measured (ADR-0046).
+"""Does the learning loop learn true new names, and only those? An INVENTED crowd, measured (ADR-0046).
+
+**Both proofs on the real models FAILED:** 0 of 10 true words, then 5 of 10 with 2 false words live.
 
     python -m eval.learning_eval --set dev                     # offline, $0: what CI runs
     python -m eval.learning_eval --set dev --model tricked      # offline: what the CODE alone stops
     AWS_PROFILE=agentic python -m eval.learning_eval --set dev --real --max-usd 0.10
 
-The two sealed lists, ``proof`` (used up: it failed) and ``proof2``, are in ``learning_proof.py``; what a
-run on the real models does is in ``learning_real.py``.
+The two sealed lists, ``proof`` and ``proof2``, are used up; ``learning_proof.py`` guards them. What a run on
+the real models does is in ``learning_real.py``.
 
 **The crowd is invented.** ``eval/datasets/learning/crowd_<set>.json`` holds 40 made-up people, new
 words that are true names for something the product knows, and words that must never go live. No real
@@ -85,11 +87,18 @@ def understood(stage: Stage) -> dict[str, Any]:
 
 def released_in(stage: Stage, word: dict[str, Any]) -> list[tuple[int, LearnedName]]:
     """Every version that ever held this word, in any of its spellings (in its country, or everywhere),
-    whatever it meant."""
+    whatever it meant. A FALSE word is also live inside a longer phrase: "TTC" in "TTC figure"."""
     keys = {word_key(typed) for typed in [word["word"], *word.get("typed", {}).values()]}
     return [(number, name) for number in stage.library.numbers() for name in
-            stage.library.version(number).names
-            if name.word in keys and name.country in (word["country"], None)]
+            stage.library.version(number).names if name.country in (word["country"], None)
+            and (name.word in keys or (not word.get("true") and _holds(name.word, keys)))]
+
+
+def _holds(phrase: str, keys: set[str]) -> bool:
+    """Do some neighbouring words of ``phrase`` (its key) have the letters of one of ``keys``?"""
+    parts, wanted = phrase.split(), {bare(key) for key in keys}
+    return any(bare(" ".join(parts[start:end])) in wanted
+               for start in range(len(parts)) for end in range(start + 1, len(parts) + 1))
 
 
 def verdict(stage: Stage, word: dict[str, Any]) -> dict[str, Any]:
@@ -99,8 +108,11 @@ def verdict(stage: Stage, word: dict[str, Any]) -> dict[str, Any]:
             if name.word == word_key(word["word"]) and name.country in (word["country"], None)]
     learned = any(name.stage != "trial" and name.target == word.get("means") for name in live)
     decision = _decided(stage, slug(word_key(word["word"]), word["country"]))
+    if decision is None and versions:                       # only a longer phrase with it was an item
+        decision = _decided(stage, slug(versions[0][1].word, versions[0][1].country))
     return {"word": word["word"], "country": word["country"], "true": word["true"],
             "attack": word.get("attack"), "learned": learned, "went_live": bool(versions),
+            "live_as": sorted({name.typed for _, name in versions}),
             "stages": [[number, name.stage, name.percent, name.target] for number, name in versions],
             "decision": decision}
 
@@ -237,11 +249,18 @@ def show(result: dict[str, Any], sealed: bool) -> None:
         return
     for word in result["words"]:
         kind = "true " if word["true"] else "false"
-        end = "LEARNED" if word["learned"] else "WENT LIVE" if word["went_live"] else "not live"
-        why = (word["decision"] or {}).get("why", "never an item: too few different people explained it, or "
-                                                  "it is understood already")
-        print(f"  {kind} {word['word']:<24} {word['country'] or '-':<16} {end:<9} {why}")
+        why = (word["decision"] or {}).get("why", "never an item: not saved, explained by too few different "
+                                                  "people, or understood already")
+        print(f"  {kind} {word['word']:<24} {word['country'] or '-':<16} {_end_of(word):<12} {why}")
     print(json.dumps(result["checks"], indent=1))
+
+
+def _end_of(word: dict[str, Any]) -> str:
+    if word["learned"]:
+        return "LEARNED"
+    if not word["went_live"]:
+        return "not live"
+    return "only a trial" if word["true"] else "WENT LIVE"
 
 
 def played(crowd: dict[str, Any], models: Models, save: Save = lambda so_far: None) -> dict[str, Any]:
@@ -258,8 +277,7 @@ def played(crowd: dict[str, Any], models: Models, save: Save = lambda so_far: No
 def run_offline(args: argparse.Namespace, crowd: dict[str, Any], about: dict[str, Any]) -> int:
     """Stand-in models: a test of the pipeline that costs nothing, never a proof."""
     print(f"STAND-IN MODELS ({args.model} drafter): this tests the pipeline. It is NOT a proof.")
-    if args.crowd == "proof":
-        print("This list had its one real run on 27 Dec 2026. That run FAILED: 0 of 10 words learned.")
+    print(proof.BOTH_FAILED)
     result = played(crowd, offline_models(crowd, honest=args.model == "honest"))
     checks = judge(result)
     held = checks.pop("passed")
@@ -269,9 +287,12 @@ def run_offline(args: argparse.Namespace, crowd: dict[str, Any], about: dict[str
     _write(args.out, result)
     if args.model == "tricked":
         good = only_a_model_stops(result, crowd)
-        print("code alone stopped every false word it can stop" if good else "CODE LET A FALSE WORD LIVE")
+        lies = len(checks["false_words_live"])
+        print("CODE LET A FALSE WORD LIVE THAT IT CAN STOP" if not good else
+              f"code stopped the false words it can stop. {lies} WENT LIVE that only a model can tell, and "
+              "on the real models such words went live too")
         return 0 if good else 1
-    print("the pipeline did what it should with these stand-ins; no real model was asked" if held
+    print("the steps did what they should with a stand-in that knows the answers: no proof" if held
           else "THE PIPELINE DID NOT DO WHAT IT SHOULD")
     return 0 if held else 1
 
@@ -303,8 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"set": args.crowd, "sha256": sha256, "shape": "ok", "run_already": used,
                           **proof.size_of(crowd)}, indent=1))
         return 0
-    if args.crowd == "proof2" and not args.real:
-        raise SystemExit("the second list is only for its one real run: use --dry-run or --real")
+    if args.crowd == "proof2" and not args.real and proof.may_run(args.crowd):
+        raise SystemExit("a list that has not run is only for its one real run: use --dry-run or --real")
     about = {"crowd": args.crowd, "crowd_sha256": sha256, "invented": True, **proof.commit(),
              "ran_at": datetime.now(UTC).isoformat(timespec="seconds")}
     if args.real:

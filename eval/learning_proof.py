@@ -13,6 +13,9 @@ run that ended in another way or without a word: then a new list is needed, or t
 ``eval/results/learning_<list>.once`` holds the start and the end of every run.
 
 Nothing here prints a word of a sealed list, not even in an error.
+
+**Both lists are used up, and both runs FAILED** (ADR-0046). They are in the repository now and may be played
+offline. A new proof needs a new list, a new name here, and conditions fixed before its run.
 """
 
 from __future__ import annotations
@@ -33,7 +36,9 @@ from eval.learning_crowd import DB
 CROWDS = Path(__file__).resolve().parent / "datasets" / "learning"
 RESULTS = Path(__file__).resolve().parent / "results"
 ROOT = Path(__file__).resolve().parent.parent
-SEALED = ("proof", "proof2")              # these run once on the real models
+SEALED = ("proof", "proof2")              # these run once on the real models; both have run
+BOTH_FAILED = ("On the real models both proofs FAILED: 0 of 10 true words learned (27 Dec 2026), and\n"
+               "FAILED: 5 of 10 true words learned, with 2 false words live (28 Dec 2026).")
 CODE = ("agentic_reporting", "specs", "samples", "eval/*.py", "eval/datasets/golden")    # what a run runs
 USD_PER_CALL = 0.0005                     # measured on the development crowd, rounded up
 CALLS_BESIDE_THE_CROWD = 120              # the test set, the documents, the drafts, the roll back
@@ -41,9 +46,10 @@ CALLS_PER_TRUE_WORD = 6                   # the paid test: one question and its 
 
 
 def file_of(name: str, given: Path | None) -> Path:
-    if name == "proof2" and given is None:
-        raise SystemExit("--set proof2 needs --file: that list is not in the repository before its run")
-    return given or CROWDS / f"crowd_{name}.json"
+    file = given or CROWDS / f"crowd_{name}.json"
+    if given is None and not file.exists():
+        raise SystemExit(f"--set {name} needs --file: that list is not in the repository before its run")
+    return file
 
 
 def load(name: str, given: Path | None = None) -> tuple[dict[str, Any], str]:

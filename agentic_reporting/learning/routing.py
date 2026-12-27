@@ -11,8 +11,9 @@ One spelling is judged at a time, so a doubt about "umsatz net" says nothing abo
 
 ``judge_item`` runs before the model is asked, so a doubtful word costs nothing. ``judge_draft`` runs
 after it: the model's draft must point to a thing that exists and to the same thing the people meant.
-Two independent "yes" are needed, one from different people and one from the model. A crowd alone is
-not enough (popular is not the same as correct), and a model alone is not enough either.
+Two "yes" are needed, one from different people and one from the model. They are not independent: the
+model is shown what the people meant. Both can be wrong together, and in the second proof they were
+(ADR-0046).
 """
 
 from __future__ import annotations
