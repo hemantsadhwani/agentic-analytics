@@ -41,6 +41,7 @@ from typing import Any
 
 from agentic_reporting import progress
 from agentic_reporting.doc_index import SearchScope
+from agentic_reporting.investigate import code_first
 from agentic_reporting.investigate import cuts as cutmod
 from agentic_reporting.investigate.dims import allowed, by_name
 from agentic_reporting.investigate.lines import Lines, nice, plain_label, stops, table_value
@@ -242,7 +243,7 @@ def sales(run: Run, task: Task) -> Result:
     if task.id != run.minimum_task:
         return _sales(run, task)
     try:                                       # round 1's minimum: its findings, then the event
-        res = _sales(run, task)
+        res = code_first.keep_what_stands_out(run, _sales(run, task))
         run.minimum_found = list(res.found)
         return res
     finally:
@@ -268,8 +269,7 @@ def _sales(run: Run, task: Task) -> Result:
         return Result(task.id, "failed", note="no cut can split this scope")
     picks, source = _choose_cuts(run, task, options)
     if task.cuts and not picks:
-        return Result(task.id, "failed", note=f"the preset cuts {task.cuts} cannot split "
-                                              "this scope")
+        return Result(task.id, "failed", note=f"the preset cuts {task.cuts} cannot split this scope")
     if source == "standard":
         run.board.step(task, "standard cuts (the model's picks failed)" if picks else
                        "no added splits (the model's picks failed; the standard splits stand)")

@@ -93,6 +93,14 @@ def test_hard_drivers_hide_from_the_standard_splits_but_not_from_their_own(golde
         assert top(c, names[want["dimension"]])[0] == want["member"]
 
 
+@needs_aw
+def test_code_first_finds_every_harder_development_driver_with_no_model(tmp_path: Path) -> None:
+    path = tmp_path / "hard.json"
+    assert ev.main(["--fake", "--split", "dev_hard", "--arms", "DE", "--out", str(path)]) == 0
+    s = json.loads(path.read_text(encoding="utf-8"))["summary"]["dev_hard"]
+    assert (s["D"]["right"], s["E"]["right"]) == (0, 7)
+
+
 def test_golden_shape(golden: dict) -> None:
     assert len(golden) == 38
     assert sum(c["split"] == "heldout" for c in golden.values()) == 8
@@ -223,13 +231,15 @@ def test_fake_run_writes_labels_for_every_arm(tmp_path: Path) -> None:
     assert ev.main(["--fake", "--cases", "i01,i03,i13,i16", "--out", str(path)]) == 0
     body = json.loads(path.read_text(encoding="utf-8"))
     got = {(r["case"], r["arm"]): r for r in body["results"]}
-    assert len(got) == 16
+    assert len(got) == 20
     assert got[("i01", "A")]["label"] == "did not answer"
     assert got[("i01", "C")]["label"] == "right"
     assert got[("i01", "C")]["plan_source"] == "standard"         # the fake planner falls back
+    assert got[("i01", "E")]["label"] == "right"
+    assert not any(x.startswith("plan") for x in got[("i01", "E")]["fallbacks"])   # by design
     assert got[("i01", "B")]["label"] == "right"
     assert got[("i01", "B")]["tool_calls"] >= 3
-    assert all(got[(c, a)]["label"] == "right" for c in ("i13", "i16") for a in "ABCD")
+    assert all(got[(c, a)]["label"] == "right" for c in ("i13", "i16") for a in "ABCDE")
     assert got[("i01", "C")]["forecast"] == {"seen": "not_comparable",
                                               "reference": "not_comparable", "agrees": True}
     assert body["summary"]["dev"]["C"]["right"] >= 3

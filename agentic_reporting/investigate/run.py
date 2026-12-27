@@ -72,6 +72,8 @@ class Run:
     _measured_lock: Any = field(default_factory=threading.Lock, repr=False)
     # round 1's minimum (planner.round1_minimum): its task, its cuts, its findings, and an event
     # set when it ends, so the analyst's drill-downs choose among ALL round-1 cuts
+    planner_mode: str = "always"                         # code_first.MODES
+    kept_cuts: list[str] = field(default_factory=list)   # the scan's splits that are always shown
     minimum_task: str | None = None
     minimum_cuts: list[str] = field(default_factory=list)
     minimum_found: list[Found] = field(default_factory=list)
@@ -104,6 +106,7 @@ class Board:
         self.id, self.question = inv_id, question
         self.status = "planning"
         self.plan_source = "planner"
+        self.plan_note = ""
         self.understood: list[str] = []
         self.tasks: dict[str, Task] = {}
         self.found: dict[str, list[Found]] = {}       # task id -> its findings (latest attempt)
@@ -153,6 +156,7 @@ class Board:
             return WireInvestigation(
                 id=self.id, status=self.status, question=self.question,  # type: ignore[arg-type]
                 understood=list(self.understood), plan_source=self.plan_source,  # type: ignore[arg-type]
+                plan_note=self.plan_note,
                 tasks=[t.wire() for t in self.tasks.values()],
                 findings=[f.wire.model_copy(deep=True) for f in self.findings()],
                 data_notes=list(self.data_notes), unfinished=list(self.unfinished),

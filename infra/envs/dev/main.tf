@@ -72,6 +72,7 @@ module "app" {
   reader_model_arn = var.reader_model_arn
   # ADR-0035: investigations on the AG-UI routes; false = the kill switch (env only, no resource)
   investigate_enabled = var.investigate_enabled
+  planner_mode        = var.planner_mode # always = the planner on every question, as before 27 Dec 2026
   # ADR-0036: the demand-planning agent over A2A; false = the kill switch (env only, no resource)
   demand_enabled = var.demand_enabled
   # ADR-0038: document ingestion (uploads bucket, Step Functions, EventBridge); false = nothing in ingest.tf exists

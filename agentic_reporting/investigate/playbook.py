@@ -123,8 +123,20 @@ class DataGap(_Strict):
     material_share: float = Field(gt=0, lt=1)
 
 
+PlannerMode = Literal["when_needed", "always", "never"]
+
+
+class PlannerRule(_Strict):
+    """When the planner is asked, and when a part of a split stands out (``code_first``)."""
+    mode: PlannerMode
+    min_share: float = Field(gt=0, le=1)
+    lead: float = Field(ge=0, le=1)
+    baseline_parts: list[str] = Field(default_factory=list)
+
+
 class Rules(_Strict):
     caps: Caps
+    planner: PlannerRule
     per_agent: dict[AgentName, int]
     cause_words: list[str] = Field(min_length=1)
     link_words: list[str] = Field(default_factory=list)

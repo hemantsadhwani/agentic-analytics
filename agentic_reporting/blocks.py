@@ -260,11 +260,11 @@ class PlanTask(_Block):
 
 
 class Plan(_Block):
-    """Who made the plan (the planner model, or the code's standard plan when the model's
-    plan did not pass), its tasks, the run's status and its totals."""
+    """Who made the plan and why, its tasks, the run's status and its totals."""
     type: Literal["plan"] = "plan"
     status: Literal["planning", "running", "writing", "done", "partial"]
     plan_by: Literal["planner", "standard"]
+    plan_note: str = ""               # why the planner was or was not asked, in plain words
     understood: list[str] = []
     tasks: list[PlanTask] = []
     model_calls: int = 0
@@ -1000,11 +1000,11 @@ def _investigation(dump: Any) -> Any:
 
 
 def _plan(inv: Any) -> Plan:
-    return Plan(status=inv.status, plan_by=inv.plan_source, understood=list(inv.understood),
+    return Plan(status=inv.status, plan_by=inv.plan_source, plan_note=inv.plan_note, ms=inv.ms,
+                understood=list(inv.understood), model_calls=inv.model_calls, cost_usd=inv.cost_usd,
                 tasks=[PlanTask(id=t.id, agent=t.agent, label=t.label, ask=t.ask, round=t.round,
                                 status=t.status, steps=list(t.steps), ms=t.ms, note=t.note)
-                       for t in inv.tasks],
-                model_calls=inv.model_calls, cost_usd=inv.cost_usd, ms=inv.ms)
+                       for t in inv.tasks])
 
 
 def _findings(inv: Any) -> list[Finding]:

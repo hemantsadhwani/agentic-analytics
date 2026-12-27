@@ -39,6 +39,12 @@ variable "investigate_enabled" {
   default     = true
 }
 
+variable "planner_mode" {
+  description = "When an investigation asks the planner model (ADR-0035): when_needed, always (the way back) or never."
+  type        = string
+  default     = "when_needed"
+}
+
 variable "demand_enabled" {
   description = "Kill switch for the demand-planning agent (ADR-0036) in this environment. false: the sales assistant hides reviews and calls nothing; every resource stays."
   type        = bool

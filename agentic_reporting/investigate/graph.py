@@ -27,7 +27,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.runnables import RunnableConfig
 
 from agentic_reporting import progress, tracing
-from agentic_reporting.investigate import agents, checker, planner, record, writer
+from agentic_reporting.investigate import agents, checker, code_first, record, writer
 from agentic_reporting.investigate.limits import CapReached, bounded
 from agentic_reporting.investigate.run import Gap, Run
 from agentic_reporting.investigate.tasks import Found, Result, Task
@@ -118,7 +118,7 @@ def run_one(run: Run, task: Task) -> Result:
 def plan_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run = _run(config)
     with tracing.observation("planner", as_type="agent", metadata={"round": 1}):
-        tasks, source, notes = planner.plan(run)
+        tasks, source, notes = code_first.round1(run)
         tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes
     run.board.plan_source = source
@@ -171,9 +171,11 @@ def follow_up_node(state: State, config: RunnableConfig) -> dict[str, Any]:
         return {"round": 2, "tasks": []}
     found = _found(run, state.get("results", []))
     with tracing.observation("planner", as_type="agent", metadata={"round": 2}):
-        tasks, source, notes = planner.follow_up(run, found)
+        tasks, source, notes = code_first.follow_up(run, found)
         tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes + [f"round 2: {source}"]
+    if run.planner_mode == "when_needed" and source in ("model", "repaired"):
+        run.board.plan_source = "planner"
     live = tasks[:run.caps.tasks_per_round]
     run.board.add(live)
     record.log(run.id, "follow_up", source=source, tasks=[(t.id, t.agent, t.mover) for t in live])

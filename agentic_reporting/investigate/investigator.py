@@ -90,6 +90,7 @@ class Investigator:
     admit: Callable[[], str | None] | None = None      # None: go ahead; else the limit text
     charge_calls: Callable[[int], None] | None = None  # model calls past the first one
     playbook_path: str | None = None
+    planner_mode: str = ""            # "": the environment's or the playbook's (code_first.mode_of)
 
     def __call__(self, question: str, g: Any, idx: Any, lr: Any, *,
                  metric: str | None = None) -> Any:
@@ -124,7 +125,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
     caches, completeness, the totals, the data gaps. Returns ``(run or None, the answer's
     common fields, why there is no run)``."""
     from agentic_reporting.chat import knowledge
-    from agentic_reporting.investigate import completeness, cuts, playbook
+    from agentic_reporting.investigate import code_first, completeness, cuts, playbook
     from agentic_reporting.investigate.graph import gaps
     from agentic_reporting.investigate.limits import Meter, caps
     from agentic_reporting.investigate.lines import gap_notes, nice
@@ -164,7 +165,7 @@ def prepare(inv: Investigator, gate: Gate, question: str) -> tuple[Any, dict[str
                   board=board, docs=docs, forecasts=inv.forecasts, graph=graph,
                   gaps=gaps(s, pp, inv.db), named_cuts=gate.named_cuts,
                   understood=gate.understood, anchor=anchor.isoformat() if anchor else None,
-                  owner=inv.owner)
+                  owner=inv.owner, planner_mode=code_first.mode_of(pb, inv.planner_mode))
         if run.material_gaps():
             run.like = cuts.like_for_like(s, None, pp, inv.db, comp)
     board.understood = list(gate.understood)

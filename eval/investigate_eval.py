@@ -111,7 +111,8 @@ LABELS = ["right", "missed a driver", "wrong number", "stated a cause with no so
           "missed a data note", "did not answer", "answered, should refuse"]
 WRONG = ("missed a driver", "wrong number", "stated a cause with no source",
          "missed a data note", "answered, should refuse")
-ARMS = {"A": "A today (off)", "B": "B one agent", "C": "C product", "D": "D standard plan"}
+ARMS = {"A": "A today (off)", "B": "B one agent", "C": "C planner always", "D": "D standard plan",
+        "E": "E code first"}
 MAX_USD = 4.0
 BAND = 80.0                 # the forecast's band is the 80% interval (p10 to p90)
 
@@ -617,7 +618,7 @@ def fallbacks(arm: str, ans: Any, events: list[dict[str, Any]]) -> list[str]:
     if arm == "B":
         return single_agent_fallbacks(inv)
     out = []
-    if inv.get("plan_source") == "standard":
+    if inv.get("plan_source") == "standard" and not inv.get("plan_note"):   # E: code's by design
         out.append("plan: standard")
     out += event_fallbacks(events)
     for t in inv.get("tasks", []):
@@ -758,7 +759,7 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int,
                          "agrees": forecast_agrees(seen, (forecast or {}).get("status", ""))}
     if inv_d:
         r["investigation"] = {k: inv_d.get(k) for k in (
-            "id", "status", "plan_source", "data_notes", "unfinished", "stop", "tool_calls")
+            "id", "status", "plan_source", "plan_note", "data_notes", "unfinished", "stop", "tool_calls")
             if k in inv_d}
         r["investigation"]["tasks"] = [
             {k: t.get(k) for k in ("id", "agent", "ask", "round", "status", "steps", "ms", "note")}
@@ -785,7 +786,7 @@ def pct(xs: list[float], p: float) -> float | None:
 def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for split in SPLITS:
-        for arm in "ABCD":
+        for arm in ARMS:
             rs = [r for r in results if r["split"] == split and r["arm"] == arm]
             if not rs:
                 continue
@@ -900,7 +901,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fake", action="store_true", help="offline: scripted providers, $0")
     ap.add_argument("--split", default="dev", choices=[*SPLITS, "all"])
-    ap.add_argument("--arms", default="ABCD")
+    ap.add_argument("--arms", default="ABCDE")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--cases", default="", help="comma-separated case ids (default: the split)")
     ap.add_argument("--forecast-store", default=os.environ.get("FORECAST_STORE"))

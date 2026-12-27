@@ -94,7 +94,10 @@ def documents(provider: Any = None, indexed: bool = False) -> Any:
 
 
 def investigator(planner: Any, **kw: Any) -> Any:
+    """In mode ``always`` unless a test says otherwise: most tests script the planner's own path
+    (the product's mode, ``when_needed``, is in test_investigate_code_first.py)."""
     from agentic_reporting.investigate.investigator import Investigator
+    kw.setdefault("planner_mode", "always")
     return Investigator(AW, planner, **kw)
 
 

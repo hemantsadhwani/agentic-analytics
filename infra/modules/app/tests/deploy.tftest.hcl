@@ -606,6 +606,27 @@ run "investigate_planner_model_granted_once_with_the_graph" {
   }
 }
 
+run "investigate_planner_mode_can_go_back" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    planner_mode = "always"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["INVESTIGATE_PLANNER"] == "always"
+    error_message = "planner_mode reaches the functions as INVESTIGATE_PLANNER"
+  }
+}
+
+run "investigate_planner_mode_must_be_known" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    planner_mode = "sometimes"
+  }
+  expect_failures = [var.planner_mode]
+}
+
 run "investigate_kill_switch" {
   command = plan
   variables {

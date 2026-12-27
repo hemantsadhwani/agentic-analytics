@@ -1,7 +1,9 @@
 """The arms of the investigation eval that run the product (``eval/investigate_eval.py``).
 
-B = one agent with every tool; C = the product as deployed; D = the product with every planning
-decision made by its own code rules (the fixed plan). Arm A (today's chat) has no investigator.
+B = one agent with every tool; C = the planner on every question (the product until 27 Dec 2026);
+D = C with every planning decision made by its own code rules (the fixed plan); E = the product:
+code measures every split, the planner only when no part stands out (``code_first``). Arm A (the
+chat without investigations) has no investigator.
 """
 
 from __future__ import annotations
@@ -48,4 +50,4 @@ def investigator_for(env: Any, arm: str) -> Any:
                            graph=env.graph, client=env.agent_client)
     planner = StandardOnly(env.planner) if arm == "D" else env.planner
     return Investigator(env.db, planner, docs=env.docs, forecasts=env.forecasts, graph=env.graph,
-                        store=None)
+                        store=None, planner_mode="when_needed" if arm == "E" else "always")

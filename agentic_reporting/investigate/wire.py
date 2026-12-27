@@ -69,6 +69,10 @@ def _absent(v: Any) -> bool:
     return v is None
 
 
+def _empty(v: Any) -> bool:
+    return not v
+
+
 class WireFinding(_Wire):
     """What one task found. ``lines`` are written by code from the rows. ``checked``: the code
     checker's verdict on this finding against its own rows (None: nothing to check).
@@ -97,6 +101,8 @@ class WireInvestigation(_Wire):
     question: str
     understood: list[str] = Field(default_factory=list)   # metric, filters, the two periods
     plan_source: Literal["planner", "standard"] = "planner"
+    # why the planner was or was not asked (code_first); left out of the dump when there is none
+    plan_note: str = Field(default="", exclude_if=_empty)
     tasks: list[WireTask] = Field(default_factory=list)
     findings: list[WireFinding] = Field(default_factory=list)
     data_notes: list[str] = Field(default_factory=list)

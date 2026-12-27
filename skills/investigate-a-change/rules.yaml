@@ -18,6 +18,20 @@ caps:
   drills_per_task: 2
   summary_sentences: 3
 
+# When the planner model is asked (agentic_reporting/investigate/code_first.py):
+#   when_needed  code measures every split first; the planner plans round 2 only when no part of
+#                any split stands out
+#   always       the planner plans both rounds, as before 27 Dec 2026 (the way back)
+#   never        code plans both rounds
+# INVESTIGATE_PLANNER overrides it (Terraform: planner_mode). A part stands out when it holds at
+# least min_share of the whole change and leads the next part by lead (a share of the change). A
+# baseline part is never a place where a change happened: "No Discount" is every normal sale.
+planner:
+  mode: when_needed
+  min_share: 0.5
+  lead: 0.25
+  baseline_parts: [No Discount]
+
 # The most tasks of one agent in one round (the planner may not ask the forecast twice).
 per_agent:
   sales: 2

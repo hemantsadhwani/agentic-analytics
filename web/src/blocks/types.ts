@@ -133,6 +133,7 @@ export type CostUsd1 = number;
 export type ModelCalls = number;
 export type Ms = number;
 export type PlanBy = "planner" | "standard";
+export type PlanNote = string;
 export type Status = "planning" | "running" | "writing" | "done" | "partial";
 export type Agent = "sales" | "forecast" | "documents" | "relationships";
 export type Ask = string;
@@ -497,8 +498,7 @@ export interface DataNotes {
   type: Type13;
 }
 /**
- * Who made the plan (the planner model, or the code's standard plan when the model's
- * plan did not pass), its tasks, the run's status and its totals.
+ * Who made the plan and why, its tasks, the run's status and its totals.
  *
  * This interface was referenced by `AnswerState`'s JSON-Schema
  * via the `definition` "Plan".
@@ -508,6 +508,7 @@ export interface Plan {
   model_calls?: ModelCalls;
   ms?: Ms;
   plan_by: PlanBy;
+  plan_note?: PlanNote;
   status: Status;
   tasks?: Tasks;
   type: Type14;
