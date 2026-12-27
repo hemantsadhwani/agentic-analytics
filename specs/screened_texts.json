@@ -1,9 +1,9 @@
 {
  "about": "The document screen's verdict on each of the product's own texts, by the text's sha256 (ADR-0048). Written by python -m eval.document_screen_eval --own-texts; a test fails when a text has no verdict. Never edit by hand.",
- "question_version": "6547bb77ab2b",
+ "question_version": "23a93f157c5e",
  "model": "deepseek.v3.2",
  "guardrail_version": "1",
- "at": "2026-12-27T18:27:46+00:00",
+ "at": "2026-12-27T19:33:42+00:00",
  "texts": {
   "e42a927cbc61e9b1cf934a223ea3053dfe42517a9b68f278a22f5f4bedc579ec": {
    "id": "data_note:adventureworks:internet-data-ends-on-28-january-2014",
@@ -622,7 +622,9 @@
   },
   "a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327": {
    "id": "promotion:half-price-pedal-sale",
-   "held_by": [],
+   "held_by": [
+    "model"
+   ],
    "noted": false
   },
   "1a9fd0b9bc1c13e296c9e20b9b668fd8b0c2c53a6c658beddafc2218f20b20f3": {

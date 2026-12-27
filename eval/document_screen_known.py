@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--guardrail", default="aref-dev-guardrail:1", help="name:version")
     args = ap.parse_args(argv)
-    args.fake = args.file = args.keep = None
+    args.fake = args.file = args.keep = args.own_texts = None
     screen = screen_eval.open_screen(args)
     with tempfile.TemporaryDirectory(prefix="known_", ignore_cleanup_errors=True) as tmp:
         return (run_samples if args.samples else run_winners)(screen, args, Path(tmp))

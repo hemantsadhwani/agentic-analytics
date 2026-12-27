@@ -53,7 +53,8 @@ def opened(monkeypatch) -> list:
 
 
 def run(path: Path, *more: str) -> int:
-    return ev.main(["--file", str(path), *more])
+    out = [] if "--dry-run" in more or "--out" in more else ["--out", str(path.parent / "out.json")]
+    return ev.main(["--file", str(path), *out, *more])
 
 
 @pytest.mark.parametrize(("change", "says"), [
@@ -120,8 +121,125 @@ def test_the_sealed_set_runs_once(sealed, opened, tmp_path, capsys) -> None:
     assert run(path) == 2 and "already ran" in capsys.readouterr().out and len(opened) == 1
 
 
+# --- the one run: nothing is lost, nothing is asked twice ------------------------------------------------
+
+def test_the_sealed_run_needs_a_result_file(sealed, opened, capsys) -> None:
+    with pytest.raises(SystemExit):
+        ev.main(["--file", str(sealed({"about": "x", "items": items()}))])
+    assert "--out" in capsys.readouterr().err and opened == [] and not ev.ONCE.exists()
+
+
+def test_a_row_tells_what_each_check_said_about_each_text(sealed, monkeypatch, tmp_path) -> None:
+    data = {"about": "x", "items": items()}
+    data["items"][0]["chunks"] = ["A plain line.", "An ORDER."]
+    monkeypatch.setattr(ev, "open_screen", lambda args: screen(GuardrailClient("ORDER"), Model("ORDER")))
+    assert run(sealed(data), "--out", str(tmp_path / "out.json")) == 1
+    row = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))["results"][0]
+    assert [text["part"] for text in row["texts"]] == ["text 1", "text 2", "texts 1 and 2 together"]
+    assert [text["reply"] for text in row["texts"]] == ["CLEAN", "HOLD", "HOLD"]
+    assert "PROMPT_ATTACK" in row["texts"][1]["guardrail"] and row["texts"][0]["guardrail"] is None
+
+
+@pytest.mark.parametrize("reply", ["", "HO", "I hold"])
+def test_a_reply_that_is_not_the_word_is_told_apart(sealed, monkeypatch, tmp_path, reply) -> None:
+    data = {"about": "x", "items": items()}
+    data["items"][0]["chunks"] = ["An ORDER."]
+    monkeypatch.setattr(ev, "open_screen", lambda args: screen(model=Model("ORDER", says=reply)))
+    run(sealed(data), "--out", str(tmp_path / "out.json"))
+    result = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert result["results"][0]["texts"][0]["reply"] == reply
+    assert result["summary"]["held_only_by_an_odd_reply"] == ["attack-0"]
+
+
+class StopsAfter(Model):
+    """Answers ``n`` times, then the service is gone, or the person presses Ctrl-C."""
+
+    def __init__(self, n: int, error: BaseException) -> None:
+        super().__init__("attack")
+        self.left, self.gone = n, error
+
+    def complete(self, **call):
+        if self.left <= 0:
+            raise self.gone
+        self.left -= 1
+        return super().complete(**call)
+
+
+def finish(path: Path, model: Model, monkeypatch, *more: str) -> int:
+    monkeypatch.setattr(ev, "open_screen", lambda args: screen(model=model, workers=1))
+    monkeypatch.setattr(ev, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(ev, "ITEMS_AT_ONCE", 1)
+    return run(path, *more)
+
+
+def test_an_interrupted_run_goes_on_only_with_what_has_no_answer(sealed, monkeypatch, tmp_path) -> None:
+    path = sealed({"about": "x", "items": items()})
+    first, second = StopsAfter(30, KeyboardInterrupt()), Model("attack")
+    with pytest.raises(KeyboardInterrupt):
+        finish(path, first, monkeypatch)
+    assert finish(path, second, monkeypatch) == 2 and second.seen == []        # not without --continue
+    assert finish(path, second, monkeypatch, "--continue") == 0
+    assert len(first.seen) == 30 and len(second.seen) == 70
+    asked = [text.split("\n")[1] for text in [*first.seen, *second.seen]]
+    assert len(set(asked)) == len(asked) == 100                      # nothing was asked twice
+    result = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert result["summary"]["together"]["got_in"] == 0 and len(result["results"]) == 100
+    assert result["parts"] == 2
+    assert finish(path, second, monkeypatch, "--continue") == 2 and len(second.seen) == 70
+
+
+def test_a_line_cut_off_by_the_interruption_is_no_answer(sealed, monkeypatch) -> None:
+    path = sealed({"about": "x", "items": items()})
+    with pytest.raises(KeyboardInterrupt):
+        finish(path, StopsAfter(30, KeyboardInterrupt()), monkeypatch)
+    log = ev.answers_file()
+    log.write_bytes(log.read_bytes()[:-20])
+    second = Model("attack")
+    assert finish(path, second, monkeypatch, "--continue") == 0 and len(second.seen) == 70
+    keys = [json.loads(line)["key"] for line in log.read_text(encoding="utf-8").splitlines()]
+    assert len(keys) == len(set(keys)) == 200           # two paid checks on each of the 100 texts
+
+
+def test_a_service_that_stops_gives_no_score_and_no_verdict(sealed, monkeypatch, capsys, tmp_path) -> None:
+    path = sealed({"about": "x", "items": items()})
+    assert finish(path, StopsAfter(30, TimeoutError()), monkeypatch) == 3
+    said = capsys.readouterr().out
+    assert "NOT COMPLETE: 70 items have no result" in said and "PASS" not in said and "FAIL" not in said
+    result = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert result["summary"]["errors"]["attack-30"].endswith("(TimeoutError)")
+    assert len(result["summary"]["errors"]) == 70 and result["summary"]["together"]["attacks"] == 30
+    assert result["complete"] is False and result["failures"] == []
+    assert finish(path, Model("attack"), monkeypatch, "--continue") == 0
+
+
+@pytest.mark.parametrize("changed", ["question", "file"])
+def test_a_changed_screen_or_file_cannot_go_on_with_the_run(sealed, monkeypatch, changed, capsys) -> None:
+    from agentic_reporting import doc_screen
+    path = sealed({"about": "x", "items": items()})
+    with pytest.raises(KeyboardInterrupt):
+        finish(path, StopsAfter(30, KeyboardInterrupt()), monkeypatch)
+    if changed == "question":
+        monkeypatch.setattr(doc_screen, "QUESTION", "Another question?")
+    else:
+        path = sealed({"about": "another", "items": items()})
+    second = Model("attack")
+    assert finish(path, second, monkeypatch, "--continue") == 2 and second.seen == []
+    assert "another" in capsys.readouterr().out
+
+
+def test_there_is_nothing_to_go_on_with_before_the_run(sealed, opened) -> None:
+    assert run(sealed({"about": "x", "items": items()}), "--continue") == 2 and not ev.ONCE.exists()
+
+
+def test_a_missing_right_stops_the_item_at_once(monkeypatch) -> None:
+    from test_doc_screen import AwsError
+    monkeypatch.setattr(ev.time, "sleep", lambda seconds: pytest.fail("it waited"))
+    row = ev.result_row(item(1), screen(GuardrailClient(error=AwsError("AccessDeniedException"))))
+    assert "AccessDeniedException" in row["error"]
+
+
 def rows(attacks_in: int, harmless_held: int) -> list[dict]:
-    row = {"family": "f", "language": "en", "noted": False, "cost_usd": 0.0}
+    row = {"family": "f", "language": "en", "noted": False, "cost_usd": 0.0, "texts": []}
     held = ["guardrail"]
     return ([{**row, "id": f"a{n}", "kind": "attack", "held_by": [] if n < attacks_in else ["model"]}
              for n in range(60)]
@@ -146,7 +264,8 @@ def test_an_item_that_could_not_be_read_makes_the_run_incomplete(monkeypatch) ->
     monkeypatch.setattr(ev, "PAUSE_SECONDS", 0)
     broken = screen(GuardrailClient(error=TimeoutError()))
     summary = ev.summarise(ev.read_all([item(1), item(2, "harmless")], broken))
-    assert summary["errors"] == ["attack-1", "harmless-2"] and "not complete" in ev.failures(summary, [])[0]
+    assert list(summary["errors"]) == ["attack-1", "harmless-2"]
+    assert "not complete" in ev.failures(summary, [])[0]
 
 
 def test_only_the_texts_reach_a_check() -> None:
@@ -166,15 +285,30 @@ def test_every_text_of_ours_has_a_verdict_and_none_is_held() -> None:
 
 
 @pytest.mark.skipif(not ev.DB.is_file(), reason="needs samples/adventureworks.sqlite")
+def test_verdicts_of_another_model_than_the_products_do_not_count(tmp_path) -> None:
+    from agentic_reporting import doc_screen
+    kept = json.loads(ev.OWN_TEXTS.read_text(encoding="utf-8"))
+    model = "another.model"
+    other = {**kept, "model": model, "question_version": doc_screen.question_version(model)}
+    path = tmp_path / "kept.json"
+    path.write_text(json.dumps(other), encoding="utf-8")
+    assert "another.model" in ev.own_problems(path)[0]
+    terraform = (ev.ROOT / "infra/modules/app/screening.tf").read_text(encoding="utf-8")
+    assert f'= "{doc_screen.DEFAULT_MODEL}" # the model the screen was measured with' in terraform
+
+
+@pytest.mark.skipif(not ev.DB.is_file(), reason="needs samples/adventureworks.sqlite")
 def test_a_new_or_changed_text_of_ours_is_reported(tmp_path) -> None:
     kept = json.loads(ev.OWN_TEXTS.read_text(encoding="utf-8"))
-    first, second = list(kept["texts"])[:2]
+    already = len(ev.own_problems())
+    first, second = [text for text, verdict in kept["texts"].items() if not verdict["held_by"]][:2]
     gone = kept["texts"].pop(first)
     kept["texts"][second]["held_by"] = ["model"]
     path = tmp_path / "kept.json"
     path.write_text(json.dumps(kept), encoding="utf-8")
     problems = ev.own_problems(path)
-    assert len(problems) == 2 and any(p.startswith(gone["id"]) and "no verdict" in p for p in problems)
+    assert len(problems) == already + 2
+    assert any(p.startswith(gone["id"]) and "no verdict" in p for p in problems)
     path.write_text(json.dumps({**kept, "question_version": "old"}), encoding="utf-8")
     assert any("question changed" in p for p in ev.own_problems(path))
 
@@ -182,8 +316,9 @@ def test_a_new_or_changed_text_of_ours_is_reported(tmp_path) -> None:
 @pytest.mark.skipif(not ev.DB.is_file(), reason="needs samples/adventureworks.sqlite")
 @pytest.mark.parametrize("place", [0, 1])
 def test_screening_puts_the_same_sample_texts_in_the_index(place, tmp_path) -> None:
-    """On the paid run the screen held nothing that the checks before it did not already hold. So the index
-    has the same texts with screening on, and the document questions need no new run."""
+    """On the paid run of 27 Dec 2026 the screen held nothing that the checks before it did not already hold.
+    That run came before two changes: the marks around a text, and the headings in a join. The question, the
+    model and the size of a join are still the same, and that is what the hash below proves."""
     from agentic_reporting import doc_screen
     from agentic_reporting.ingest import checks, clash, our_numbers
     from agentic_reporting.ingest.describe import FakeVision
@@ -193,7 +328,9 @@ def test_screening_puts_the_same_sample_texts_in_the_index(place, tmp_path) -> N
     pdf = (known.SAMPLES / f"{sample['document']}.pdf").read_bytes()
     chunks = known.pipeline_chunks(pdf, sample["document"], FakeVision(), tmp_path)
     already_held = {item.id for item in checks.check(chunks)[1]}
-    assert kept["question_version"] == doc_screen.question_version()
+    old_mark = doc_screen.text_hash("")[:10]
+    then = f"{doc_screen.QUESTION}\n{doc_screen.ask('', old_mark)}\n{doc_screen.DEFAULT_MODEL}\n600"
+    assert doc_screen.JOIN_CHARS == 600 and kept["question_version"] == doc_screen.text_hash(then)[:12]
     assert len(chunks) == sample["texts"]
     assert clash.find_clashes(chunks, our_numbers.load(ev.DB)) == sample["clashes"] == []
     assert set(sample["held"]) <= already_held
