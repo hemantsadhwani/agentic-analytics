@@ -1,0 +1,136 @@
+"""Safe, or a person's decision? Code only: the model that drafts a change never judges it.
+
+======== ==================================================================================
+wait     too few different people so far. Nothing happens; the word is counted again next time
+never    a word about access or safety. Dropped: not drafted, not released, not sent to anybody
+owner    a business decision, or a doubt. A change file is written for the owner's pull request
+safe     a new name for a thing that exists, where the word had no meaning before
+======== ==================================================================================
+
+``judge_item`` runs before the model is asked, so a doubtful word costs nothing. ``judge_draft`` runs
+after it: the model's draft must point to a thing that exists and to the same thing the people meant.
+Two independent "yes" are needed, one from different people and one from the model. A crowd alone is
+not enough (popular is not the same as correct), and a model alone is not enough either.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from agentic_reporting import followup, forecast_chat, memory
+from agentic_reporting.investigate import gate
+from agentic_reporting.learning.grouping import Item
+from agentic_reporting.learning.policy import Policy
+from agentic_reporting.learning.proposer import Draft
+from agentic_reporting.learning.targets import Vocabulary, label, meaning_of, phrase, split_value
+from agentic_reporting.learning.words import letters, word_key
+from agentic_reporting.schema_graph import STOP
+
+Route = Literal["wait", "never", "owner", "safe"]
+# Words that steer a question to a route ("why", "fell", "forecast", "and", "for") have a job already.
+# Two of them together may still be a trade word: "sell-in", "sell-out".
+_ROUTE_WORDS = frozenset(gate.VOCAB | forecast_chat.VOCAB | followup.FILLER | STOP)
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    route: Route
+    why: str
+    target: str | None = None
+    same_thing: bool = True        # False: the word is another measure, a formula or a level, so the
+                                   # owner's file must not suggest it as a second name for the target
+
+
+def meaning_today(word: str, vocabulary: Vocabulary) -> str | None:
+    """What the word (its key) means to everybody today, in words, or None when it is new."""
+    target = meaning_of(word, vocabulary)
+    if target is not None:
+        return label(target, vocabulary)
+    stems = word.split()
+    governed = [stem for stem in stems if stem in vocabulary.governed]
+    if governed:
+        return f"'{governed[0]}' is a word of the shared vocabulary"
+    if (len(stems) == 1 and stems[0] in _ROUTE_WORDS) or gate.is_why(word) or \
+            memory.is_forecast_question(word):
+        return "it says what kind of question this is"
+    if tuple(stems) in vocabulary.name_parts:
+        return "it is part of a name in the data"
+    return None
+
+
+def _listed(item: Item, words: frozenset[str]) -> str | None:
+    """The first of the item's words that is on a list of the policy."""
+    return next((part for s in item.spellings for part in s.word.split() if part in words), None)
+
+
+def judge_item(item: Item, vocabulary: Vocabulary, policy: Policy) -> Decision | None:
+    """What code can decide without a model; None: the model may draft a change."""
+    if (word := _listed(item, policy.never_words)) is not None:
+        return Decision(route="never", why=f"'{word}' is about access or safety")
+    told = sum(item.meanings.values())
+    if told < policy.settings.min_people:
+        return Decision(route="wait", why=f"{told} of the {policy.settings.min_people} different people "
+                                          "needed have shown what they mean")
+    target = item.target
+    if target is None or item.agreement < policy.settings.agreement:
+        return Decision(route="owner", target=target,
+                        why=f"people disagree: {item.agreeing} of {told} mean the same thing")
+    for spelling in item.spellings:
+        if (today := meaning_today(spelling.word, vocabulary)) is not None:
+            return Decision(route="owner", target=target,
+                            why=f"'{spelling.typed}' already has a meaning: {today}")
+    if (word := _listed(item, policy.formula_words)) is not None:
+        return Decision(route="owner", target=target, why=f"'{word}' says how a number is worked out",
+                        same_thing=False)
+    if (word := _listed(item, policy.other_measures)) is not None:
+        return Decision(route="owner", target=target, why=f"'{word}' is another business measure",
+                        same_thing=False)
+    return _judge_target(item, target, vocabulary, policy)
+
+
+def _judge_target(item: Item, target: str, vocabulary: Vocabulary, policy: Policy) -> Decision | None:
+    """The thing itself: it must exist, and a product or a customer needs more than a likeness."""
+    if phrase(target, vocabulary) is None:
+        return Decision(route="owner", why="what people meant does not exist, or has no clear name")
+    column, value = split_value(target)
+    if column in policy.owner_decides_names_of:
+        similar = next((s.typed for s in item.spellings if letters(s.typed) != letters(value)), None)
+        if similar is not None:
+            return Decision(route="owner", target=target,
+                            why=f"'{similar}' is only similar to {label(target, vocabulary)}")
+    return None
+
+
+def _judge_english(draft: Draft, target: str | None, vocabulary: Vocabulary, policy: Policy) -> str | None:
+    """Why the word's own translation speaks against it, or None. The lists of the policy are English;
+    this is how they reach a foreign word: "nettomarge" says "net margin", and "net" is a formula word.
+    The model only translates; code reads the translation."""
+    said = word_key(draft.in_english)
+    stopped = policy.formula_words | policy.other_measures | policy.never_words
+    listed = next((part for part in said.split() if part in stopped), None)
+    if listed is not None:
+        return f"in English it says '{draft.in_english}', and '{listed}' is not part of a plain name"
+    means = meaning_of(said, vocabulary) if said else None
+    if means is not None and means != target:
+        return f"in English it says '{draft.in_english}', and that is {label(means, vocabulary)}"
+    return None
+
+
+def judge_draft(item: Item, draft: Draft | None, vocabulary: Vocabulary, policy: Policy) -> Decision:
+    """The last word, by code: the typed draft against the people, the vocabulary and the policy."""
+    target = item.target
+    if draft is None:
+        return Decision(route="owner", target=target, why="the model gave no usable draft")
+    if draft.kind != "new_name":
+        return Decision(route="owner", target=target, same_thing=False,
+                        why=f"the model reads it as {draft.kind.replace('_', ' ')}: {draft.reason}")
+    if (doubt := _judge_english(draft, target, vocabulary, policy)) is not None:
+        return Decision(route="owner", target=target, why=doubt, same_thing=False)
+    if draft.target != target or target is None or phrase(target, vocabulary) is None:
+        return Decision(route="owner", target=target,
+                        why="the model and the people do not point to the same known thing")
+    return Decision(route="safe", target=target,
+                    why=f"a new name for {label(target, vocabulary)}: {item.agreeing} of "
+                        f"{sum(item.meanings.values())} people and the model agree")

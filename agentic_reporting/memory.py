@@ -88,22 +88,27 @@ def phrase_key(phrase: str) -> str:
 _VOCAB: dict[int, set[str]] = {}
 
 
+def governed_words(g: Any) -> set[str]:
+    """Word stems with a governed meaning: metric, table and column words, ambiguous and time words."""
+    words = set(TIME_WORDS)
+    for _, d in g.nodes(data=True):
+        if d["kind"] == "metric":
+            for p in [d["name"].replace("_", " "), d["label"], *d["synonyms"]]:
+                words |= set(tokens(p))
+        elif d["kind"] in ("table", "column"):
+            words |= set(tokens(d["name"])) - GENERIC - TABLE_PREFIXES
+    for a in g.graph.get("ambiguous", []):
+        for p in a["phrases"]:
+            words |= set(tokens(p))
+    return words
+
+
 def shared_words(g: Any, idx: Any) -> set[str]:
     """Every word stem that already means something to everyone: value words, metric words,
     table and column words, time words. A new personal phrase may use none of them."""
     key = id(idx)
     if key not in _VOCAB:
-        words = {w for k in idx.lookup for w in k} | set(TIME_WORDS)
-        for _, d in g.nodes(data=True):
-            if d["kind"] == "metric":
-                for p in [d["name"].replace("_", " "), d["label"], *d["synonyms"]]:
-                    words |= set(tokens(p))
-            elif d["kind"] in ("table", "column"):
-                words |= set(tokens(d["name"])) - GENERIC - TABLE_PREFIXES
-        for a in g.graph.get("ambiguous", []):
-            for p in a["phrases"]:
-                words |= set(tokens(p))
-        _VOCAB[key] = words
+        _VOCAB[key] = governed_words(g) | {w for k in idx.lookup for w in k}
     return _VOCAB[key]
 
 

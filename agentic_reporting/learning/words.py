@@ -1,0 +1,130 @@
+"""One word a person typed: how it is compared, and whether it may be saved at all. No model.
+
+A saved word is a trace of what somebody typed, so it is screened BEFORE it is stored. What fails
+is thrown away, not masked: an e-mail address, a number that could be a phone or an order, an order
+to the assistant, a long phrase, and anything that looks like a person's name. The last one is a
+rule of shape plus a list, so it also throws away some honest words written with a capital letter.
+Losing a word is cheap: somebody else will type it in lower case.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from agentic_reporting.prompt_guard import question_order
+from agentic_reporting.schema_graph import stem, tokens
+
+MAX_WORDS = 4
+MAX_CHARS = 40
+MAX_DIGITS = 3                    # "bike24" may be a word; "4711" may be somebody's order
+_PIECE = re.compile(r"[^\W_]+")
+_TYPED_WORD = re.compile(r"[^\W_]+(?:[-'’][^\W_]+)*")
+_POSSESSIVE = re.compile(r"['’]s$", re.IGNORECASE)
+_TITLES = frozenset({"mr", "mrs", "ms", "dr", "prof", "herr", "frau", "monsieur", "madame", "sir"})
+
+
+def word_key(phrase: str) -> str:
+    """What two spellings must share to be the same word: "Sell-Outs" and "sell out" → "sell out"."""
+    text = _POSSESSIVE.sub("", unicodedata.normalize("NFKC", phrase).strip()).lower()
+    return " ".join(stem(piece) for piece in _PIECE.findall(text))
+
+
+def letters(phrase: str) -> str:
+    """The phrase's letters and digits alone: "Road-250 Red" → "road250red"."""
+    return "".join(_PIECE.findall(unicodedata.normalize("NFKC", phrase).lower()))
+
+
+@dataclass(frozen=True)
+class TypedWord:
+    """One word as typed ("sell-out" is one), and where it stands in the message."""
+
+    text: str
+    start: int
+    end: int
+
+    @property
+    def key(self) -> str:
+        return word_key(self.text)
+
+
+def typed_words(message: str) -> list[TypedWord]:
+    return [TypedWord(m.group(0), m.start(), m.end()) for m in _TYPED_WORD.finditer(message)]
+
+
+def unknown_phrases(question: str, unexplained: Iterable[str]) -> list[TypedWord]:
+    """The words behind ``unexplained`` (the linker's word stems), in the person's own spelling.
+    Unknown words next to each other are one phrase."""
+    unknown = set(unexplained)
+    phrases: list[TypedWord] = []
+    previous_unknown = False
+    for word in typed_words(question):
+        is_unknown = bool(set(tokens(word.text)) & unknown)
+        if is_unknown and previous_unknown:
+            start = phrases[-1].start
+            phrases[-1] = TypedWord(question[start:word.end], start, word.end)
+        elif is_unknown:
+            phrases.append(word)
+        previous_unknown = is_unknown
+    return phrases
+
+
+def find_word(question: str, key: str) -> TypedWord | None:
+    """The first place where ``key``'s words stand together in ``question``, or None."""
+    wanted = key.split()
+    pieces = [(stem(m.group(0).lower()), m.start(), m.end()) for m in _PIECE.finditer(question)]
+    for first in range(len(pieces) - len(wanted) + 1):
+        run = pieces[first:first + len(wanted)]
+        if [piece[0] for piece in run] == wanted:
+            return TypedWord(question[run[0][1]:run[-1][2]], run[0][1], run[-1][2])
+    return None
+
+
+# --- the screen ---------------------------------------------------------------------------------
+
+def reason_not_to_save(word: TypedWord, question: str, first_names: frozenset[str]) -> str | None:
+    """Why this word must not be stored (one plain word), or None when it may."""
+    from agentic_reporting.ingest.checks import find_pii
+    pieces = _PIECE.findall(word.text)
+    if len(pieces) > MAX_WORDS or len(word.text) > MAX_CHARS:
+        return "long"
+    if not any(piece.isalpha() and len(piece) > 1 for piece in pieces):
+        return "not a word"
+    if sum(ch.isdigit() for ch in word.text) > MAX_DIGITS or _in_an_address(word, question):
+        return "number or address"
+    if find_pii(_around(word, question)):
+        return "personal data"
+    if question_order(word.text):
+        return "order"
+    if _looks_like_a_name(word, question, first_names):
+        return "name"
+    return None
+
+
+def _around(word: TypedWord, question: str) -> str:
+    """The word with the unbroken text it is part of: "jane" in "jane@example.org"."""
+    start = question.rfind(" ", 0, word.start) + 1
+    end = question.find(" ", word.end)
+    return question[start:end if end >= 0 else len(question)]
+
+
+def _in_an_address(word: TypedWord, question: str) -> bool:
+    around = _around(word, question)
+    return "@" in around or "://" in around or "www." in around.lower()
+
+
+def _looks_like_a_name(word: TypedWord, question: str, first_names: frozenset[str]) -> bool:
+    """A listed first name, a word after a title, a possessive, or a capital letter where a sentence
+    would not have one. Capitals only ("DTC") are an abbreviation, not a name."""
+    if any(piece in first_names for piece in word.key.split()):
+        return True
+    before = _PIECE.findall(question[:word.start])
+    if before and before[-1].lower() in _TITLES:
+        return True
+    if _POSSESSIVE.search(word.text) or _POSSESSIVE.match(question[word.end:word.end + 2]):
+        return True
+    starts_a_sentence = not before or question[:word.start].rstrip()[-1:] in ".?!:"
+    capitals = [piece for piece in _PIECE.findall(word.text) if piece[0].isupper() and not piece.isupper()]
+    return len(capitals) > 1 if starts_a_sentence else bool(capitals)

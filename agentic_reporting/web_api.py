@@ -190,6 +190,7 @@ class Web:
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
+        self._deps.learner = getattr(app, "learner", None)
         return self._deps
 
     # --- chat ---------------------------------------------------------------------------------
@@ -216,7 +217,8 @@ class Web:
             m.update(route=t.answer.route, status=t.status, cost_usd=t.answer.cost_usd)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
-             "latency_ms": int((time.perf_counter() - t0) * 1000)})
+             "latency_ms": int((time.perf_counter() - t0) * 1000),
+             **({"versions": t.answer.versions} if t.answer.versions else {})})
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
