@@ -29,6 +29,7 @@ import hmac
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from itertools import takewhile
 from typing import Any, Literal
 
 from agentic_reporting.learning.words import word_key
@@ -87,8 +88,9 @@ class Signals:
 
     def forget(self, person: str) -> int:
         """Delete everything about one person; how many records that was."""
-        mine = [key for key, _ in self._items(after=f"{person}.") if key.startswith(f"{person}.")]
-        return sum(self.store.delete(ORG, KIND, key) for key in mine)
+        theirs = takewhile(lambda key: key.startswith(f"{person}."),
+                           (key for key, _ in self._items(after=f"{person}.")))
+        return sum(self.store.delete(ORG, KIND, key) for key in list(theirs))
 
     def _items(self, after: str | None) -> Iterator[tuple[str, dict[str, Any]]]:
         while page := self.store.query(ORG, KIND, newest_first=False, limit=MAX_LIMIT, after=after):
