@@ -143,6 +143,21 @@ def test_the_image_holds_the_pipeline_and_the_source_columns_but_no_data(tmp_pat
     assert re.search(r"^pyarrow==", (ROOT / "forecasting" / "requirements-lambda.txt").read_text(), re.M)
 
 
+def test_every_image_that_installs_the_project_copies_every_package():
+    import tomllib
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    folders = {name.split(".")[0] for name in project["tool"]["setuptools"]["packages"]}
+    installs = re.compile(r"pip install[^\n]*[\s\"'](-e )?\.(\[|[\s\"']|$)", re.M)
+    skipped = {"node_modules", ".terraform"}
+    found = [path for path in ROOT.rglob("Dockerfile*") if not skipped & set(path.parts)
+             and installs.search(path.read_text(encoding="utf-8"))]
+    assert ROOT / "Dockerfile" in found
+    for path in found:
+        before_install = path.read_text(encoding="utf-8").split("pip install")[0]
+        copied = set(re.findall(r"^COPY (\w+) ", before_install, re.M))
+        assert folders <= copied, f"{path.name} does not copy {sorted(folders - copied)}"
+
+
 def test_off_by_default_in_the_module_and_in_both_environments():
     for path in ("modules/app/sales.tf", "envs/dev/variables.tf", "envs/prod/variables.tf"):
         text = (ROOT / "infra" / path).read_text(encoding="utf-8")
