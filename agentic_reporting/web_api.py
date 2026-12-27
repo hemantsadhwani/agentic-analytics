@@ -199,10 +199,19 @@ class Web:
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
-        desk = self.desk()
-        self._deps.cases = desk.cases if desk is not None else None     # for "forget everything"
+        self._deps.cases = self._past_cases()             # for "forget everything"
         self._deps.learner = getattr(app, "learner", None)
         return self._deps
+
+    def _past_cases(self) -> Any:
+        """The desk's past cases, or None. A desk that cannot be built stops the long investigations, never
+        the chat: with None, "forget everything" still deletes the cases, as while the feature is off."""
+        try:
+            desk = self.desk()
+        except Exception as error:  # noqa: BLE001  the chat answers without this feature
+            log({"event": "long_unavailable", "error": type(error).__name__})
+            return None
+        return desk.cases if desk is not None else None
 
     # --- chat ---------------------------------------------------------------------------------
     def ask(self, user: User, body: dict[str, Any], app: Any) -> tuple[int, dict[str, Any]]:

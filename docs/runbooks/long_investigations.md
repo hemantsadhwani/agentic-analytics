@@ -7,7 +7,7 @@ all off. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name s
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
-TF=terraform          # 1.9+
+TF=terraform          # 1.11+
 ```
 
 ## 1. Before switching on: the owner applies
@@ -49,9 +49,16 @@ chat may ask the product's own user pool for a person's groups (`cognito-idp:Adm
 `cognito-idp:AdminListGroupsForUser`, only on a pool tagged `project = agentic-ref`).
 
 ```bash
-$TF -chdir=infra/bootstrap plan -out=boot.tfplan        # expect: the boundary policy changes, nothing else
+$TF -chdir=infra/bootstrap plan -out=boot.tfplan        # expect: 1 to change (the boundary), and see below
 $TF -chdir=infra/bootstrap apply boot.tfplan
 ```
+
+**The bootstrap files carry the rights of three features at once** (sales pipeline, long investigations,
+secrets). One plan shows all that is not applied yet: at most **4 to add
+(`aref-deploy-sales` and `aref-deploy-secrets`, each with its attachment), 1 to change (the workload boundary), 0 to
+destroy**. It is 2 to add when the secrets policy is there already.
+Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
+Stop if it shows anything else.
 
 **3. Make the empty index of the past cases.** It lives in the same S3 Vectors bucket as the documents.
 
@@ -79,7 +86,7 @@ Sign-in and the service image must be on: without either, nothing is created. Th
 | Lambda | `aref-<env>-long` | Every step. The chat's own package with another handler. |
 | Routes | `/api/me/long*`, `/api/me/cases*` | Signed-in people only. |
 | State table | kinds `long_job`, `long_step`, `past_case`, `my_case` and a few small ones | The job, each step's result once, the cases. Rows end by themselves. |
-| S3 prefix | `s3://aref-<env>-artifacts-<account>/reports/long/` | Results above 200 KB. Deleted after 90 days. |
+| S3 prefix | `s3://aref-<env>-artifacts-<account>/reports/long/` | Results above 200 KB. Deleted after 90 days; the bucket keeps the old version 30 more days. |
 | Index | `cases-*` in `aref-<env>-vectors-<account>` | One vector for each past case, with its readers and its metric. |
 | Alarm | `aref-<env>-long-failed` | A job failed, ran out of time, or was aborted. |
 

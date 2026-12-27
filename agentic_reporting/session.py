@@ -66,11 +66,6 @@ ASKED_MIN_SIMILARITY = 0.6    # chosen for the fake embedder; no real model meas
 ASKED_MAX = 2
 NO_THREAD = ("There is no thread with that id among your threads. Leave out --thread (or "
              "use --new-thread) to start a new one.")
-FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
-                  "all your other threads. Reply 'yes' to confirm.")
-NOT_REACHED = ("One part is not finished: I could not reach the words you explained to me, if there are any. "
-               "They are kept with a scrambled code, not your name, and end by themselves after 90 days. "
-               "To delete them sooner, say 'forget everything' again later.")
 
 
 @dataclass
@@ -223,7 +218,7 @@ def command(user: User, message: str, deps: Deps,
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
         text = forget_everything(deps.store, owner, context.thread, deps.cases)
         if deps.learner is not None and not deps.learner.forget(user.user_id):
-            text = f"{text.removeprefix('Done. ')} {NOT_REACHED}"
+            text = f"{text.removeprefix('Done. ')} {memory.NOT_REACHED}"
         return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
         kind, what, value = pc
@@ -239,7 +234,8 @@ def command(user: User, message: str, deps: Deps,
         return _memory_answer("answered", message, remembered(deps.store, owner)), {}
     if c.kind == "forget_all":
         options = [{"label": "yes, forget everything", "rephrase": "yes"}]
-        return _memory_answer("clarify", message, FORGET_ALL_ASK, options), {"pending": "forget_all"}
+        asked = memory.forget_all_ask(words=deps.learner is not None, cases=deps.cases is not None)
+        return _memory_answer("clarify", message, asked, options), {"pending": "forget_all"}
     if c.kind == "forget":
         text = memory.forget_term(deps.store, owner, c.phrase)
         return _memory_answer("answered", message, text), {}

@@ -84,8 +84,9 @@ run "learning_off_by_default_changes_nothing" {
     error_message = "off, the app gets no new setting"
   }
   assert {
-    condition     = [for r in aws_s3_bucket_lifecycle_configuration.artifacts.rule : r.id] == ["expire-old-versions"]
-    error_message = "off, the bucket's rules are the ones it had"
+    # The second rule belongs to the long investigations and is always there (ADR-0049).
+    condition     = join(",", [for r in aws_s3_bucket_lifecycle_configuration.artifacts.rule : r.id]) == "expire-old-versions,expire-long-investigations"
+    error_message = "off, the learning loop adds no rule to the bucket"
   }
 }
 

@@ -181,6 +181,16 @@ def test_the_image_holds_the_pipeline_and_the_source_columns_but_no_data(tmp_pat
     assert re.search(r"^pyarrow==", (ROOT / "forecasting" / "requirements-lambda.txt").read_text(), re.M)
 
 
+def test_every_package_folder_is_listed_so_an_installed_copy_is_complete():
+    import tomllib
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    listed = set(project["tool"]["setuptools"]["packages"])
+    for top in {name.split(".")[0] for name in listed}:
+        for start in (ROOT / top).rglob("__init__.py"):
+            name = ".".join(start.parent.relative_to(ROOT).parts)
+            assert name in listed, f"{name} is missing from packages in pyproject.toml"
+
+
 def test_every_image_that_installs_the_project_copies_every_package():
     import tomllib
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))

@@ -20,17 +20,26 @@ must be on AWS first. They are in the files already and were **not applied** by 
 | `secrets_policy.json.tftpl` (policy `aref-deploy-secrets`, attached in `oidc.tf`) | The deploy role may make, read and change secrets named `aref-dev-*` and `aref-prod-*` |
 | `boundary.json.tftpl`, statement `ReadAppSecrets` | A function may read such a secret |
 
+**The bootstrap files carry the rights of three features at once** (sales pipeline, long investigations,
+secrets). One plan shows all that is not applied yet: at most **4 to add
+(`aref-deploy-sales` and `aref-deploy-secrets`, each with its attachment), 1 to change (the workload boundary), 0 to
+destroy**. It is 2 to add when the secrets policy is there already.
+Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
+Stop if it shows anything else.
+
 Apply them as `docs/runbooks/demand_agent.md` describes for the sales assistant's secret. If that was done
 already, nothing is left to do. The rest is allowed today: state machines and `states:StartExecution` came
 with document ingestion, `scheduler:*` with the forecasting job. This was read from the policy files, not
 tried on AWS.
 
-Two things to read first:
+Three things to read first:
 
 - Both proofs failed, and false words went live. As the loop is now, it must not be switched on, on dev or
   on prod. The next design needs a proof of its own first.
 - The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
   them. `docs/compliance.md` says that a notice and consent screen is not built.
+- The page "My memory" says "Only what you asked it to keep" (`web/src/screens/Chat.tsx`). With the loop on that is
+  no longer the whole truth. Change the sentence in the same release.
 
 **Monthly cost once it is on:** $0.40 for the secret, a few cents of model calls for the run.
 
@@ -68,7 +77,7 @@ reason.
 | `versions/000003.json` | One version. It never changes |
 | `held.json` | Words taken back, or rolled back to a smaller trial. The job does not move them up again |
 | `refused.json` | Words the owner said no to |
-| `runs/<run>/report.json` | What a run decided about each word, and why. Deleted after 90 days |
+| `runs/<run>/report.json` | What a run decided about each word, and why. Deleted after 90 days; the bucket keeps the old version 30 more days |
 | `owner/<word>.<country>.yaml` | A word that needs a person |
 | `judged/<word>.<country>.json` | The job's memory of a word it gave to the owner: when it may look again |
 | `git/learned_names.yaml` | A readable copy of the last released version, for a pull request |

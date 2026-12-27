@@ -25,7 +25,8 @@ Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2
 (`audit.py`). Chat answers in the cloud: one JSON log line per answer, no hash chain. On the command
 line: a local file where each line carries the hash of the line before it (`chat_audit.py`).
 Investigations: a run record per investigation, 90 days
-(`investigate/record.py`). Demand reviews: a task table whose states only move forward
+(`investigate/record.py`). Long investigations (off by default): the job, each step and each
+decision with the approver's name and note, 90 days (`long_investigation/records.py`). Demand reviews: a task table whose states only move forward
 (`demand_agent/taskstore.py`). Every answer and review: one trace (ADR-0037), no text and no
 user ids in spans unless switched on.
 
@@ -59,6 +60,6 @@ user ids in spans unless switched on.
 |---|---|---|
 | Purpose and minimum data | demo data is synthetic or the public AdventureWorks sample; no customer data; sign-in keeps the Cognito user id | |
 | Security safeguards (s. 8(5)) | per-user isolation; least-privilege roles inside a boundary; encrypted state and buckets; error text redacted; PII in ingested files quarantined (`ingest/checks.py`), masked by the managed guardrail when on | |
-| Retention and erasure (s. 8(7)) | investigation records and the learning loop's records (off by default) expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions, learning records and other threads. The learning loop saves one word a signed-in person explained, with a scrambled code, and nothing of an anonymous visitor; its run files hold such words with counts and no person's code, and expire after 90 days. A name in small letters can still be such a word ([ADR-0046](adr/0046-learning-new-names.md)) | an expiry for chat threads and report rows; erasing investigation records on request |
+| Retention and erasure (s. 8(7)) | investigation records and the learning loop's records (off by default) expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions, own past cases and other threads. It deletes their learning records only while the learning loop is on or paused; after it was switched off, those that are left end by themselves within 90 days. Long investigations (off by default) keep a job with the person's name, user id and question for 90 days, and "forget everything" does not delete it. A past case keeps the question and the part that explained the change for 180 days, for everybody who may read the same data; the mark of a "forget everything" stays 400 days ([ADR-0049](adr/0049-long-investigations-and-past-cases.md)). Files in the artifacts bucket keep an old version for 30 more days. The learning loop saves one word a signed-in person explained, with a scrambled code, and nothing of an anonymous visitor; its run files hold such words with counts and no person's code, and expire after 90 days. A name in small letters can still be such a word ([ADR-0046](adr/0046-learning-new-names.md)) | an expiry for chat threads and report rows; erasing investigation records, quick and long, on request |
 | Breach notice (s. 8(6)) | alarms on errors; logs and traces in the account | a breach-notice runbook |
 | Notice and consent (ss. 5, 6) | | a notice and consent screen |

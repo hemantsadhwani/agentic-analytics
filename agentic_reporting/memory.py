@@ -52,6 +52,12 @@ FORGET_RE = re.compile(r"^\s*forget\s+(?:about\s+|the\s+term\s+)?(?P<phrase>.+?)
 LIST_RE = re.compile(r"^\s*what\s+do\s+you\s+remember(?:\s+about\s+me)?\s*\??\s*$", re.I)
 YES_RE = re.compile(r"^\s*(?:yes|y|1|yes,?\s+forget\s+everything|confirm)\s*[.!]?\s*$", re.I)
 
+FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
+                  "all your other threads. {more}Reply 'yes' to confirm.")
+NOT_REACHED = ("One part is not finished: I could not reach the words you explained to me, if there are any. "
+               "They are kept with a scrambled code, not your name, and end by themselves after 90 days. "
+               "To delete them sooner, say 'forget everything' again later.")
+
 
 @dataclass
 class Command:
@@ -62,6 +68,14 @@ class Command:
 
 def _clean(s: str) -> str:
     return s.strip().strip(_QUOTES).strip()
+
+
+def forget_all_ask(*, words: bool, cases: bool) -> str:
+    """The question before "forget everything": it names learned words (ADR-0046) and past cases
+    (ADR-0049) only where this deployment keeps them."""
+    more = "It also deletes the words you explained to me. " if words else ""
+    more += "It also deletes your past cases. " if cases else ""
+    return FORGET_ALL_ASK.format(more=more)
 
 
 def parse_command(message: str) -> Command | None:

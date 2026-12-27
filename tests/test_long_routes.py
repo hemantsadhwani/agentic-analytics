@@ -180,3 +180,20 @@ def test_a_bad_question_a_paused_product_and_too_many_tries(on: Any, monkeypatch
     codes = [client.post("/api/me/long", headers=asha, json={"question": "Hello?"}).status_code
              for _ in range(21)]
     assert codes[-1] == 429 and world.machine.executions == {}
+
+
+def test_a_desk_that_cannot_be_built_does_not_stop_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agentic_reporting.long_investigation import wiring
+    from agentic_reporting.web_api import Web, WebStores
+
+    def broken(_web: Any) -> Any:
+        raise RuntimeError("a setting is missing")
+
+    monkeypatch.setenv("LONG_INVESTIGATIONS", "1")
+    monkeypatch.setattr(wiring, "desk_from_web", broken)
+    web = Web(WebStores(World().raw_store, None, None), lambda payload: None)
+    sql, answers = get_providers("fake", AW)
+    app = SimpleNamespace(db=AW, sql_p=sql, ans_p=answers, docs=None, current_forecasts=lambda: None)
+    assert web.deps(app).cases is None
+    with pytest.raises(RuntimeError):
+        web.desk()

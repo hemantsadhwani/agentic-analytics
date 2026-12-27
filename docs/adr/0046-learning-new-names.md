@@ -66,6 +66,8 @@ flowchart LR
 - **It cannot keep false words out.** Both proofs failed, and it has never learned from real users: the crowd is invented.
 - **It learns only from people who ask again in known words, and only in Latin letters.** Nobody has measured how often real people do that.
 - **It counts accounts, not people.** Six to eight accounts of one person can put a word live for a whole country (the numbers are below).
+- **Long investigations do not read learned words** ([ADR-0049](0049-long-investigations-and-past-cases.md)). Such a question is refused there and works in the chat.
+- **An objection can be misread.** "Thanks, umsatz is different in Austria" counts as one, though it may only be a remark.
 
 ## Try it
 ```

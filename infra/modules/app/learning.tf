@@ -186,7 +186,7 @@ resource "aws_iam_role_policy" "learning" {
     Statement = [
       # The shared part of the state table (its partition key is "org", store/dynamodb.py), and never a
       # person's own threads or memory. DynamoDB can limit a grant to a partition, not to one kind of
-      # record in it: so this also covers the other shared records there, such as reports. The code asks
+      # record in it: so this also covers the other shared records there, such as reports and past cases. The code asks
       # only for its own kind (learning/signals.py).
       { Sid      = "ReadTheRecordsPeopleMade", Effect = "Allow", Action = ["dynamodb:Query"],
         Resource = [aws_dynamodb_table.state[0].arn],

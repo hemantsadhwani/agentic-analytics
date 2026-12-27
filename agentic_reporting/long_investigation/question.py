@@ -1,4 +1,4 @@
-"""Read a "why did it change" question by code, exactly as the chat does, without answering it.
+"""Read a "why did it change" question by code, as the chat does, without answering it.
 
     question, gate = Reader(deps)("Why did total sales fall in December 2013?", None)
 
@@ -6,6 +6,9 @@ The chat's own front door is used (``chat.ask``): an order to the assistant insi
 dropped, the managed guardrail looks at it, spelling is corrected. Where the chat would start the
 quick investigation, ``_Catcher`` takes the gate's reading instead. Every other question is refused
 before the chat could answer it, so no answering model is asked.
+
+One difference from the chat: words the product learned from its users (ADR-0046) are not read here.
+A question with such a word is refused, as one with any unknown word.
 """
 
 from __future__ import annotations
