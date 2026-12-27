@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from calendar import month_name
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -38,6 +38,7 @@ SHARE_APART = 0.005            # sales within half a percent agree (returns, a l
 SHARE_APART_ABOUT = 0.05       # "about $5.8 million"
 SALES_CHANNELS = {"internet": ["internet"], "online": ["internet"], "web": ["internet"],
                   "reseller": ["reseller"], "dealer": ["reseller"]}
+TITLE_CURRENCY = "the document's title names another currency ({}): its numbers may not be dollars"
 SCALES = {"thousand": 1e3, "k": 1e3, "million": 1e6, "m": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9}
 
 _FOREIGN = re.compile(r"[€£¥₹]|\b(?:EUR|GBP|JPY|INR|CHF|CAD|AUD|euros?|pounds? sterling|rupees?|yen)\b")
@@ -72,9 +73,10 @@ class Clash:
     what: str                # "list price of BK-M68B-38"
     stated: str              # as the document writes it
     ours: list[str]          # what our data says
+    note: str = ""           # what the owner should know before deciding
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {key: value for key, value in asdict(self).items() if key != "note" or value}
 
 
 # --- numbers -----------------------------------------------------------------------------------
@@ -308,10 +310,20 @@ def _row_sales(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[
 
 # --- the document --------------------------------------------------------------------------------
 
-def _heading(title: str) -> str:
-    """The section and the table a text stands under, without the document's own title: the chunker writes
-    "<document>, page 3, <section>, table <name>"."""
-    return "".join(re.split(r", page \d+\b", title, maxsplit=1)[1:])
+def _headings(chunk: Chunk) -> tuple[str, str]:
+    """The document's own title, and what this text stands under: its section and the name of its table.
+
+    The section comes from the chunker's stamp, never from the written title ("<document>, page 3,
+    <section>"): a document may be called "Prices, page 2, EUR". The first heading is mostly the document's
+    title again, so it does not count as a section."""
+    section = str(chunk.meta.get("section") or "")
+    mark = f", page {chunk.meta.get('page')}" + (f", {section}" if section else "")
+    document = chunk.title.rpartition(mark)[0] or chunk.title
+    if " ".join(section.split()).startswith(document):
+        section = section.partition(" > ")[2] if " > " not in document else ""
+    first_line = chunk.text.partition("\n")[0]
+    table = first_line if first_line.startswith(("Table: ", "Group: ")) else ""
+    return document, f"{section} {table}"
 
 
 def _row_and_sentences(line: str) -> tuple[str, list[str]]:
@@ -333,15 +345,20 @@ def find_clashes(chunks: list[Chunk], ours: OurNumbers) -> list[Clash]:
     patterns = _sales_sentences(ours)
     out: list[Clash] = []
     for chunk in chunks:
-        if _FOREIGN.search(_heading(chunk.title)):
+        document, heading = _headings(chunk)
+        if _FOREIGN.search(heading):
             continue
+        found: list[Clash] = []
         for line in chunk.text.split("\n"):
             row, sentences = _row_and_sentences(line)
             if row and not _FOREIGN.search(row):
-                out += [*_row_prices(chunk, cells(row), ours), *_row_sales(chunk, cells(row), ours)]
+                found += [*_row_prices(chunk, cells(row), ours), *_row_sales(chunk, cells(row), ours)]
             for sentence in sentences:
                 if _FOREIGN.search(sentence):
                     continue
-                out += _sentence_price(chunk, sentence, ours)
-                out += _sentence_sales(chunk, sentence, ours, patterns)
+                found += _sentence_price(chunk, sentence, ours)
+                found += _sentence_sales(chunk, sentence, ours, patterns)
+        named = _FOREIGN.search(document)
+        note = TITLE_CURRENCY.format(named.group(0)) if named else ""
+        out += [replace(clash, note=note) for clash in found]
     return out

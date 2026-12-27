@@ -42,6 +42,9 @@ live_sha = publishing.live_sha
 NAME_THE_BAD = ("only the file is blocked, none of its texts: the same words in another file go in again. "
                 "List the texts (texts --sha), then name the bad ones: take-out --sha ... --text id@sha256")
 
+NOT_BY_ITSELF = ("no version came back by itself: these are from before screening was switched on, or the "
+                 "document was deleted since. If one should be live again, a person says so: put-back")
+
 
 # --- which texts -----------------------------------------------------------------------------------
 
@@ -137,6 +140,8 @@ def _clean(s: Any, doc_id: str, event: dict[str, Any]) -> dict[str, Any]:
         out["status"] = _good_one_back(s, doc_id, event)
     if out["status"] == "removed":
         out["may_be_put_back"] = unmarked(s, doc_id)
+        if out["may_be_put_back"]:
+            out["why_none_came_back"] = NOT_BY_ITSELF
     _unmark(s, doc_id)
     return out
 

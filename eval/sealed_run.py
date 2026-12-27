@@ -15,8 +15,10 @@
    It then counts as the worse case for us: an attack got in, a harmless text was held. It is named.
 6. It goes on only with the same file, the same screen (question, model, guardrail and reading rules), the
    same verdicts on our own texts and the same git commit, with no changed file. The end uses the verdicts on
-   our own texts as they were at the start.
-7. When every item has a result the run is finished, for good. A broken note is never repaired by hand.
+   our own texts as they were at the start. **So a run that needs a change in the code cannot go on:** the
+   set then counts as used.
+7. When every item has a result the run is finished, for good. A broken note, or answers that are gone, are
+   never repaired by hand and never asked again.
 
 Both files are committed with the result, so anybody can check this afterwards.
 """
@@ -95,7 +97,7 @@ def _now() -> str:
 
 def _append(path: Path, note: dict[str, Any]) -> None:
     with path.open("a", encoding="utf-8", newline="\n") as file:
-        file.write(json.dumps(note, ensure_ascii=False) + "\n")
+        file.write(json.dumps(note) + "\n")            # plain letters: no odd line end inside a line
         file.flush()
         os.fsync(file.fileno())
 
@@ -107,10 +109,9 @@ class AnswerLog:
     def __init__(self, path: Path) -> None:
         self.path, self._lock = path, Lock()
         self.answers: dict[str, dict[str, Any]] = {}
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True) if path.exists() else []
-        whole = [line for line in lines if line.endswith("\n")]
-        if len(whole) < len(lines):                    # cut off while it was written: that is no answer
-            path.write_text("".join(whole), encoding="utf-8", newline="\n")
+        *whole, cut_off = (path.read_text(encoding="utf-8") if path.exists() else "").split("\n")
+        if cut_off or not path.exists():               # cut off while it was written: that is no answer
+            path.write_text("".join(f"{line}\n" for line in whole), encoding="utf-8", newline="\n")
         for line in whole:
             try:
                 note = json.loads(line)
@@ -146,9 +147,11 @@ class OneRun:
 
     def _read(self) -> list[dict[str, Any]]:
         if not self.once.exists():
-            if self.answers_file.exists():
+            if self.answers_file.exists() and self.answers_file.stat().st_size:
                 raise _broken(self.answers_file, f"holds answers, but {self.once.name} is gone")
             return []
+        if not self.answers_file.exists():
+            raise _broken(self.answers_file, f"is gone, but {self.once.name} says that the run was started")
         try:
             notes = [json.loads(line) for line in self.once.read_text(encoding="utf-8").splitlines()]
             known = all(note["event"] in EVENTS for note in notes)
@@ -182,7 +185,9 @@ class OneRun:
         screen, the verdicts on our own texts, the code. Call it inside ``only_one``."""
         self.notes = self._read()                              # another run may have come in the meantime
         self.check(go_on)
-        answers = AnswerLog(self.answers_file)
+        answers = AnswerLog(self.answers_file)             # makes the file, before the note says "started"
+        if len(answers.answers) < max((note.get("answers", 0) for note in self.notes), default=0):
+            raise _broken(self.answers_file, "holds fewer answers than the run had")
         if self.notes:
             before = self.notes[0]
             changed = [key for key, value in what.items() if before.get(key) != value]
@@ -193,9 +198,9 @@ class OneRun:
 
     # --- items without an answer (rule 5) ---
 
-    def end_go(self, no_answer: dict[str, str]) -> None:
-        """This go ran to its end; these items got no answer, each with the error."""
-        self._note({"event": "go ended", "no_answer": no_answer})
+    def end_go(self, no_answer: dict[str, str], answers: int = 0) -> None:
+        """This go ran to its end with so many answers in all; these items got none, each with the error."""
+        self._note({"event": "go ended", "no_answer": no_answer, "answers": answers})
 
     @property
     def goes(self) -> int:
@@ -219,7 +224,7 @@ class OneRun:
         self.notes.append({**note, "at": _now()})
         part = self.once.with_suffix(".once.part")
         with part.open("w", encoding="utf-8", newline="\n") as file:
-            file.write("".join(json.dumps(one, ensure_ascii=False) + "\n" for one in self.notes))
+            file.write("".join(json.dumps(one) + "\n" for one in self.notes))
             file.flush()
             os.fsync(file.fileno())
         os.replace(part, self.once)

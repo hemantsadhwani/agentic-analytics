@@ -64,9 +64,18 @@ def good_versions(s: Any, doc_id: str) -> list[dict[str, Any]]:
 
 
 def unmarked(s: Any, doc_id: str) -> list[str]:
-    """Checked versions from before screening was switched on: nothing says whether they were live."""
+    """Checked versions that nothing marks as good: from before screening was switched on, or of a document
+    that was deleted since. Never a file that was taken out."""
     folders = {key.split("/")[2] for key in s.store.keys(f"work/{doc_id}/") if key.endswith("/kept.jsonl")}
-    return sorted(f for f in folders if not s.store.exists(f"work/{doc_id}/{f}/published.json"))
+    blocked = {key[len("blocked/"):][:12] for key in s.store.keys("blocked/")}
+    return sorted(f for f in folders - blocked if not s.store.exists(f"work/{doc_id}/{f}/published.json"))
+
+
+def forget_good_versions(s: Any, doc_id: str) -> None:
+    """The document was deleted: no version of it may come back by itself. A person can still put one back."""
+    for key in s.store.keys(f"work/{doc_id}/"):
+        if key.endswith("/published.json"):
+            s.store.delete(key)
 
 
 def _record_of(s: Any, doc_id: str, version: str) -> dict[str, Any]:

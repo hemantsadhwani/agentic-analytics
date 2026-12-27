@@ -148,6 +148,34 @@ def test_answers_without_a_note_are_no_new_start(path, monkeypatch, capsys) -> N
     assert "answers" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("left", [None, 0, 20])
+def test_lost_answers_are_told_plainly_and_never_asked_again(path, monkeypatch, capsys, left) -> None:
+    assert finish(path, NeverAnswers("Text 59 of attack."), monkeypatch) == 3
+    log = ev.answers_file()
+    if left is None:
+        log.unlink()
+    else:
+        log.write_text("".join(log.read_text(encoding="utf-8").splitlines(keepends=True)[:left]),
+                       encoding="utf-8")
+    model = Model("attack")
+    for more in ([], ["--continue"]):
+        assert finish(path, model, monkeypatch, *more) == 2
+    assert model.seen == [] and "Do not repair it by hand" in capsys.readouterr().out
+
+
+def test_a_run_stopped_before_its_first_answer_can_go_on(path, monkeypatch) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        finish(path, StopsAfter(0, KeyboardInterrupt()), monkeypatch)
+    ev.answers_file().write_text("", encoding="utf-8")
+    assert finish(path, Model("attack"), monkeypatch, "--continue") == 0
+
+
+def test_a_reply_with_an_odd_line_end_in_it_stays_one_line(tmp_path) -> None:
+    log = sealed_run.AnswerLog(tmp_path / "a.jsonl")
+    log.put("k", json.dumps({"reply": "HO\u2028LD\x85", "cost_usd": 0}).encode(), "")
+    assert json.loads(sealed_run.AnswerLog(log.path).get("k"))["reply"] == "HO\u2028LD\x85"
+
+
 def test_a_broken_answer_in_the_middle_is_told_plainly(path, monkeypatch, capsys) -> None:
     with pytest.raises(KeyboardInterrupt):
         finish(path, StopsAfter(30, KeyboardInterrupt()), monkeypatch)
@@ -165,6 +193,7 @@ def test_an_error_nobody_expected_is_not_a_fail(path, monkeypatch, capsys) -> No
         assert finish(path, Model("attack"), monkeypatch) == 4
     said = capsys.readouterr()
     assert "BROKE OFF" in said.out and "FAIL" not in said.out and "a mistake of ours" in said.err
+    assert "same commit" in said.out and "a new one" in said.out        # mending the code ends this run
     again = Model("attack")
     assert finish(path, again, monkeypatch, "--continue") == 0 and again.seen == []
 

@@ -250,6 +250,28 @@ def test_the_newest_good_version_with_something_to_show_comes_back(settings) -> 
     assert live(settings) == {GOOD}
 
 
+def test_a_document_that_was_deleted_does_not_come_back_by_itself(settings) -> None:
+    old = ingest(settings, GOOD)
+    steps.remove(settings, {"key": f"incoming/public/{DOC}.pdf"})
+    bad = ingest(settings, PLANTED, version="v2")
+    out = person(settings, "take-out", sha=bad["sha"])["documents"][0]
+    assert live(settings) == set() and out["status"] == "removed"
+    assert out["may_be_put_back"] == [old["sha"][:12]]                 # not the bad file itself
+    assert "deleted" in out["why_none_came_back"]
+    person(settings, "put-back", version=old["sha"][:12])
+    assert live(settings) == {GOOD}
+
+
+def test_a_deleted_document_does_not_come_back_beside_a_newer_upload(settings) -> None:
+    ingest(settings, GOOD)
+    steps.remove(settings, {"key": f"incoming/public/{DOC}.pdf"})
+    bad = ingest(settings, PLANTED, version="v2")
+    state = newer_run(settings)
+    person(settings, "take-out", sha=bad["sha"])
+    assert live(settings) == set()
+    assert steps.index(settings, state)["status"] == "indexed" and live(settings) == {BETTER}
+
+
 # --- the words a person must read (N6) ------------------------------------------------------------------
 
 def test_held_shows_the_words_that_were_read_with_personal_data_masked(settings) -> None:

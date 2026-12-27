@@ -277,7 +277,8 @@ def read_sealed(items: list[dict[str, Any]], screen: DocumentScreen, run: OneRun
     """One go over what has no result yet, in the set's order (``sealed_run``, rule 5)."""
     before = run.given_up()
     read = {row["id"]: row for row in read_all([i for i in items if i["id"] not in before], screen)}
-    run.end_go({row["id"]: row["error"] for row in read.values() if row.get("error")})
+    run.end_go({row["id"]: row["error"] for row in read.values() if row.get("error")},
+               answers=len(screen.verdicts.answers))
     for item in items:
         if item["id"] in run.given_up():
             read[item["id"]] = _empty_row(item, not_answered=run.given_up()[item["id"]])
@@ -350,8 +351,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except Exception as e:  # noqa: BLE001  Python would end with 1, and 1 means that the rule is broken
         traceback.print_exc()
-        print(f"DOCUMENT SCREEN BROKE OFF ({type(e).__name__}): no result. Every answer so far is kept; a "
-              "sealed run goes on with --continue once the mistake is mended")
+        print(f"DOCUMENT SCREEN BROKE OFF ({type(e).__name__}): no result. Every answer so far is kept. For "
+              "a sealed run: if the cause is outside the code (a full disk, the network), mend that and run "
+              "the same command with --continue on the same commit. If the code must change, this run cannot "
+              "go on: the set counts as used, and a next measure needs a new one")
         return 4
 
 

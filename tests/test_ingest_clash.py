@@ -117,20 +117,37 @@ def test_another_currency_in_the_same_row_or_sentence_does(text: str) -> None:
     assert clashes(text) == []
 
 
-def titled(title: str) -> list:
-    chunk = Chunk(id="doc:x:p1:t0", source="doc", title=title, text=WRONG)
-    return clash.find_clashes([chunk], load(DB))
+def in_document(*headings: str, table: str = "Bikes") -> list:
+    """One wrong price in a table of a real chunked document: its title, then the headings above the table."""
+    from agentic_reporting.ingest.chunker import chunk
+    from agentic_reporting.ingest.model import Element, Page, ParsedDoc
+    above = [Element(kind="heading", page=2, text=text, level=n) for n, text in enumerate(headings, 1)]
+    rows = Element(kind="table", page=2, text=table, header=["Number", "List price"],
+                   rows=[["BK-M68B-38", "1.00"]])
+    page = Page(number=2, kind="digital", width=595, height=842, hash="h", elements=[*above, rows])
+    doc = ParsedDoc(doc_id="x", sha256="0" * 64, parser="own@1", pages=[page])
+    return clash.find_clashes(chunk(doc, title=" ".join(headings[0].split())[:120]), load(DB))
 
 
-@pytest.mark.parametrize("title", ["Price list, page 1, Export prices (EUR)",
-                                   "Price list, page 12, Prices, table Prices in euros"])
-def test_another_currency_in_the_heading_of_a_table_does(title: str) -> None:
-    assert titled(title) == []
+@pytest.mark.parametrize(("headings", "table"), [
+    (["Price list", "Export prices (EUR)"], "Bikes"), (["Price list"], "Prices in euros"),
+    (["Price list", "Bikes", "In INR"], "Bikes")])
+def test_another_currency_in_the_heading_of_a_table_does(headings: list[str], table: str) -> None:
+    assert in_document(*headings, table=table) == []
 
 
-@pytest.mark.parametrize("title", ["Price list EUR and USD, page 1", "India price list INR, page 1, Bikes"])
+@pytest.mark.parametrize("title", ["Price list EUR and USD", "India price list INR",
+                                   "Price list, page 2, EUR", "Price list, page 1, table EUR > Bikes",
+                                   "EUR " + "price list " * 20 + "INR"])
 def test_a_currency_in_the_title_of_the_document_does_not_silence_every_row(title: str) -> None:
-    assert [c.stated for c in titled(title)] == ["1.00"]
+    for headings in ([title], [title, "Bikes"]):
+        found = in_document(*headings)
+        assert [c.stated for c in found] == ["1.00"]
+        assert "title names another currency (" in found[0].to_dict()["note"]
+
+
+def test_a_clash_under_a_plain_title_has_no_note() -> None:
+    assert "note" not in in_document("Price list", "Bikes")[0].to_dict()
 
 
 @pytest.mark.parametrize("line", [f"{WRONG} Shipping to Europe is 20 EUR.",

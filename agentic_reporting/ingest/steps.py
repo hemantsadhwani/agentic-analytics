@@ -405,11 +405,14 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
 
 
 def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
-    """The upload was deleted: take its chunks out of the index and keep a short record."""
+    """The upload was deleted: take its chunks out of the index and keep a short record. Its earlier versions
+    do not come back by themselves any more."""
+    from agentic_reporting.ingest.versions import forget_good_versions
     doc_id = doc_id_of(str(event["key"]))
     record = get_json(s.store, record_key(doc_id)) or {}
     if record.get("key") not in (None, event["key"]):
         return {"doc_id": doc_id, "status": "kept"}        # another file owns this id now
+    forget_good_versions(s, doc_id)
     for key in (chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)):
         s.store.delete(key)
     stats = indexer.publish(s.store, s.index, doc_id)
