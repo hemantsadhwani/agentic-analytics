@@ -1,0 +1,273 @@
+"""Does a document state a price or a sales number that disagrees with our data? (ADR-0048) Code only.
+
+    clashes = find_clashes(chunks, load(db))          # [] = nothing disagrees
+
+One clash holds the whole document for its owner. So the check is narrow on purpose: a false alarm stops
+a good document, and people stop reading alarms that are often wrong. It speaks only when a statement
+names ONE of our products or ONE period we fully cover, says plainly what the number is, and the number is
+none of ours.
+
+**What it reads:**
+
+* table rows as the chunker writes them ("Number: BK-M68B-38; List price: 2,294.99."): list price, dealer
+  price, standard cost, and sales by year, quarter or month;
+* sentences: "The list price of the X is $5", "The X costs $5", "Internet sales in 2012 were $5.8 million".
+
+**When it stays silent:** another currency, a sale, a discount, an old price, "from" or "up to" a price,
+a target or a forecast, a period our data does not cover from first to last day, two products in one
+sentence, or any wording it does not know. A price agrees when it is any price we ever had for that
+product; rounding is accepted. So silence is not proof that a number is right.
+"""
+
+from __future__ import annotations
+
+import re
+from calendar import month_name
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
+from typing import Any
+
+from agentic_reporting.documents import Chunk
+from agentic_reporting.ingest.our_numbers import PRICE_COLUMNS, OurNumbers, plain
+
+SHARE_APART = 0.005            # sales within half a percent agree (returns, a late booking, rounding)
+SHARE_APART_ABOUT = 0.05       # "about $5.8 million"
+SALES_CHANNELS = {"internet": ["internet"], "online": ["internet"], "web": ["internet"],
+                  "reseller": ["reseller"], "dealer": ["reseller"]}
+SCALES = {"thousand": 1e3, "k": 1e3, "million": 1e6, "m": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9}
+
+_FOREIGN = re.compile(r"[€£¥₹]|\b(?:EUR|GBP|JPY|INR|CHF|CAD|AUD|euros?|pounds? sterling|rupees?|yen)\b")
+_AMOUNT = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_CELL = re.compile(rf"\$?\s?({_AMOUNT})")
+_DOLLARS = re.compile(rf"\$\s?({_AMOUNT})|\b({_AMOUNT})\s?(?:USD|(?:US )?dollars)\b", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[\"'A-Z])")
+# Words that make a price another price than ours: an offer, the past, a range, a part of something.
+_OTHER_PRICE = re.compile(
+    r"%|\b(?:sale|discount\w*|offers?|promo\w*|off|save|saving\w*|special|clearance|now|was|were|old|former\w*"
+    r"|previous\w*|until|from|up to|under|over|less|more|around|about|nearly|almost|per|each month|deposit"
+    r"|used|second[- ]hand|shipping|delivery|fitting|repair|service|instead|plus|with|without|and|or|than"
+    r"|competitor\w*|elsewhere|average)\b", re.IGNORECASE)
+_PRICE_LABEL = re.compile(r"\b(list price|dealer price|standard cost)\b", re.IGNORECASE)
+_PRICE_VERB = re.compile(r"\b(?:costs?|sells for|retails at|(?:is|are) priced at|price (?:is|of))\b",
+                         re.IGNORECASE)
+_MONTHS = [name.casefold() for name in month_name[1:]]
+_PERIOD = (rf"(?:(?:{'|'.join(_MONTHS)}) 20\d\d|q[1-4] 20\d\d"
+           r"|(?:the )?(?:first|second|third|fourth) quarter of 20\d\d|20\d\d-(?:0[1-9]|1[0-2])|20\d\d)")
+_SALES_VERB = r"(?:were|was|came to|reached|totall?ed|amounted to|stood at)"
+_OTHER_SALES = re.compile(r"\b(?:excluding|without|before|after|net of|including|except|forecast|plan\w*"
+                          r"|target|budget|expected|tax|margin|profit)\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Clash:
+    chunk: str               # the chunk's id
+    what: str                # "list price of BK-M68B-38"
+    stated: str              # as the document writes it
+    ours: list[str]          # what our data says
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+# --- numbers -----------------------------------------------------------------------------------
+
+def _number(text: str) -> float:
+    return float(text.replace(",", ""))
+
+
+def _half_step(text: str) -> float:
+    """Half of the last digit written: "16.35" may stand for anything from 16.345 to 16.355."""
+    decimals = len(text.partition(".")[2])
+    return 0.5 * 10 ** -decimals
+
+
+def _money(value: float) -> str:
+    return f"{value:,.2f}"
+
+
+def _price_agrees(stated: str, ours: set[float]) -> bool:
+    room = max(_half_step(stated), 0.005) if "." in stated else 0.5
+    return any(abs(_number(stated) - price) <= room + 1e-9 for price in ours)
+
+
+# --- prices --------------------------------------------------------------------------------------
+
+def cells(line: str) -> dict[str, str]:
+    """One table row as the chunker writes it: column name -> cell. Empty when the line is not a row."""
+    out: dict[str, str] = {}
+    for part in line.strip().rstrip(".").split("; "):
+        name, colon, value = part.partition(": ")
+        if not colon:
+            return {}
+        out[plain(name)] = value.strip()
+    return out
+
+
+def _row_product(row: dict[str, str], ours: OurNumbers) -> str | None:
+    """The product a row is about: its product number, else its exact name."""
+    values = [plain(value) for value in row.values()]
+    for value in values:
+        if value in ours.numbers:
+            return value
+    named = plain(row.get("product") or row.get("product name") or row.get("name") or "")
+    return named if named in ours.prices else None
+
+
+def _row_prices(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[Clash]:
+    product = _row_product(row, ours)
+    if product is None:
+        return
+    for kind in PRICE_COLUMNS:
+        stated = _CELL.fullmatch(row.get(kind) or row.get(f"{kind} (usd)") or row.get(f"{kind} ($)") or "")
+        known = ours.prices[product][kind]
+        if stated and known and not _price_agrees(stated.group(1), known):
+            yield Clash(chunk.id, f"{kind} of {product.upper() if product in ours.numbers else product}",
+                        stated.group(1), [_money(price) for price in sorted(known)])
+
+
+def _named_products(sentence: str, ours: OurNumbers) -> list[str]:
+    """Our products named in a sentence, longest name first; a name inside a longer one does not count."""
+    words = re.findall(r"[\w'/.-]*[\w'/]", plain(sentence).replace(",", ""))
+    found: list[str] = []
+    taken: set[int] = set()
+    for size in range(min(8, len(words)), 0, -1):
+        for start in range(len(words) - size + 1):
+            span = set(range(start, start + size))
+            name = ours.spoken.get(" ".join(words[start:start + size]))
+            if name and not span & taken:
+                found.append(name)
+                taken |= span
+    return found
+
+
+def _sentence_price(chunk: Chunk, sentence: str, ours: OurNumbers) -> Iterator[Clash]:
+    amounts = _DOLLARS.findall(sentence)
+    label = _PRICE_LABEL.search(sentence)
+    if len(amounts) != 1 or not (label or _PRICE_VERB.search(sentence)):
+        return
+    products = _named_products(sentence, ours)
+    if len(products) != 1 or _OTHER_PRICE.search(plain(sentence).replace(products[0], "")):
+        return
+    kinds = [plain(label.group(1))] if label else ["list price", "dealer price"]
+    known = {price for kind in kinds for price in ours.prices[products[0]][kind]}
+    stated = next(part for part in amounts[0] if part)
+    if known and not _price_agrees(stated, known):
+        yield Clash(chunk.id, f"{' or '.join(kinds)} of {products[0]}", stated,
+                    [_money(price) for price in sorted(known)][:6])
+
+
+# --- sales ---------------------------------------------------------------------------------------
+
+def period_of(text: str) -> tuple[date, date] | None:
+    """First and last day of "2012", "March 2012", "Q1 2012", "2012-03" or "first quarter of 2012"."""
+    words = plain(text).removeprefix("the ")
+    if not re.fullmatch(_PERIOD, words):
+        return None
+    if re.fullmatch(r"20\d\d-\d\d", words):
+        year, month, months = int(words[:4]), int(words[5:]), 1
+    else:
+        year = int(words[-4:])
+        first = words.split()[0]
+        quarters = {"q1": 1, "first": 1, "q2": 2, "second": 2, "q3": 3, "third": 3, "q4": 4, "fourth": 4}
+        if first in _MONTHS:
+            month, months = _MONTHS.index(first) + 1, 1
+        elif first in quarters:
+            month, months = 3 * quarters[first] - 2, 3
+        else:
+            month, months = 1, 12
+    after = date(year + (month + months - 1) // 12, (month + months - 1) % 12 + 1, 1)
+    return date(year, month, 1), after - timedelta(days=1)
+
+
+def _our_sales(ours: OurNumbers, channel: str, period: tuple[date, date], place: str | None) -> list[float]:
+    """Every figure that a sentence may mean; empty when our data cannot say. Plain "sales" may mean
+    the internet, the resellers or both together."""
+    names = SALES_CHANNELS.get(channel) or ["internet", "reseller"]
+    where = {"country": ours.countries.get(place or ""), "category": ours.categories.get(place or "")}
+    found = [ours.sales(name, *period, **where) for name in names]
+    if any(value is None for value in found):
+        return []
+    figures = [value for value in found if value is not None]
+    if len(figures) == 1:
+        return figures
+    return [sum(figures)] if channel in ("total", "overall", "company") else [*figures, sum(figures)]
+
+
+def _sales_clash(chunk: Chunk, what: str, stated: tuple[str, str], figures: list[float],
+                 share: float = SHARE_APART) -> Iterator[Clash]:
+    """``stated``: the number and its scale word, as written."""
+    number, scale = stated
+    size = SCALES.get(scale.lower(), 1.0)
+    value, room = _number(number) * size, _half_step(number) * size
+    if figures and not any(abs(value - ours) <= max(room, share * ours) for ours in figures):
+        yield Clash(chunk.id, what, " ".join(stated).strip(), [_money(figure) for figure in figures])
+
+
+def _sales_sentences(ours: OurNumbers) -> list[re.Pattern[str]]:
+    places = "|".join(sorted(map(re.escape, [*ours.countries, *ours.categories]), key=len, reverse=True))
+    who = (r"(?:our |the )?(?:(?P<channel>internet|online|web|reseller|dealer|total|overall|company) )?"
+           rf"(?:sales|revenue|turnover)(?: (?:in|of|for) (?:the )?(?P<place>{places}))?")
+    amount = (rf"(?P<about>about |around |approximately |roughly )?\$\s?(?P<number>{_AMOUNT})"
+              r"(?:\s?(?P<scale>thousand|k|million|mn|m|billion|bn)\b)?(?:,.*)?")
+    period = rf"(?:in|for|during) (?P<period>{_PERIOD})"
+    return [re.compile(rf"{who} {period} {_SALES_VERB} {amount}", re.IGNORECASE),
+            re.compile(rf"{period},? {who} {_SALES_VERB} {amount}", re.IGNORECASE)]
+
+
+def _sentence_sales(chunk: Chunk, sentence: str, ours: OurNumbers,
+                    patterns: list[re.Pattern[str]]) -> Iterator[Clash]:
+    text = sentence.strip().rstrip(".!")
+    if _OTHER_SALES.search(text):
+        return
+    found = next((m for m in (pattern.fullmatch(text) for pattern in patterns) if m), None)
+    period = period_of(found["period"]) if found else None
+    if not found or not period:
+        return
+    channel, place = plain(found["channel"] or ""), plain(found["place"] or "") or None
+    what = f"{channel or 'any'} sales, {found['period']}{', ' + place if place else ''}"
+    yield from _sales_clash(chunk, what, (found["number"], found["scale"] or ""),
+                            _our_sales(ours, channel, period, place),
+                            SHARE_APART_ABOUT if found["about"] else SHARE_APART)
+
+
+def _row_sales(chunk: Chunk, row: dict[str, str], ours: OurNumbers) -> Iterator[Clash]:
+    """A row of a sales table: a period, at most one country or category, and sales columns only."""
+    period, place, columns = None, None, {}
+    for name, value in row.items():
+        sales = re.fullmatch(r"(?:(internet|online|reseller|total) )?sales(?: \((?:usd|\$)\))?", name)
+        if sales and _CELL.fullmatch(value):
+            columns[name] = sales.group(1) or ""
+        elif name in ("year", "month", "quarter", "period") and period is None:
+            period = period_of(value)
+        elif name in ("country", "category") and place is None:
+            place = plain(value)
+        else:
+            return
+    if period is None or (place and place not in {**ours.countries, **ours.categories}):
+        return
+    for name, channel in columns.items():
+        stated = _CELL.fullmatch(row[name]).group(1)
+        yield from _sales_clash(chunk, f"{name}, {period[0]} to {period[1]}{', ' + place if place else ''}",
+                                (stated, ""), _our_sales(ours, channel, period, place))
+
+
+# --- the document --------------------------------------------------------------------------------
+
+def find_clashes(chunks: list[Chunk], ours: OurNumbers) -> list[Clash]:
+    """Every statement of the document that disagrees with our data, in reading order. A document that
+    writes about another currency anywhere is not compared at all."""
+    if any(_FOREIGN.search(chunk.body) for chunk in chunks):
+        return []
+    patterns = _sales_sentences(ours)
+    out: list[Clash] = []
+    for chunk in chunks:
+        for line in chunk.text.split("\n"):
+            row = cells(line)
+            if row:
+                out += [*_row_prices(chunk, row, ours), *_row_sales(chunk, row, ours)]
+                continue
+            for sentence in _SENTENCE.split(line):
+                out += _sentence_price(chunk, sentence, ours)
+                out += _sentence_sales(chunk, sentence, ours, patterns)
+    return out

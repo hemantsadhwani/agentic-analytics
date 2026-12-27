@@ -24,7 +24,8 @@ decides what is checked, and the same guardrail can screen text that never goes 
 ``READ_SECONDS``) lets the answer through with ``error`` in its record: the code guards have
 already run, and an outage of a second layer must not take the product down. Each skipped check
 writes a ``guardrail_skipped`` line and counts ``GuardrailSkipped``, which an alarm watches.
-``AR_GUARDRAIL_FAIL=closed`` reverses that.
+``AR_GUARDRAIL_FAIL=closed`` reverses that. ``check_document`` is the exception: it raises, and the
+document screen (``doc_screen.py``, ADR-0048) fails closed.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ class Verdict:
     masked: str | None = None             # the text with personal data masked, when masked
     reasons: list[str] = field(default_factory=list)
     units: dict[str, int] = field(default_factory=dict)   # text units billed, per policy
+    low_only: bool = False                # blocked, but only by content filters with LOW confidence
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -72,6 +74,14 @@ def _reasons(assessments: list[dict[str, Any]]) -> tuple[bool, list[str]]:
     return blocked, out
 
 
+def _low_only(assessments: list[dict[str, Any]]) -> bool:
+    """True when everything that blocked is a content filter that says its own confidence is LOW."""
+    blocks = [item for a in assessments or [] for body in a.values() if isinstance(body, dict)
+              for group in body.values() for item in (group if isinstance(group, list) else [])
+              if isinstance(item, dict) and item.get("action") == "BLOCKED"]
+    return bool(blocks) and all(item.get("confidence") == "LOW" for item in blocks)
+
+
 class BedrockGuardrail:
     """ApplyGuardrail on one guardrail id and version, in the function's own region."""
 
@@ -83,23 +93,33 @@ class BedrockGuardrail:
             client = bedrock_runtime(read_seconds=READ_SECONDS, attempts=2)
         self.client = client
 
-    def _apply(self, source: str, content: list[dict[str, Any]]) -> Verdict:
-        try:
-            with progress.stage("guardrail"):
-                r = self.client.apply_guardrail(guardrailIdentifier=self.id,
-                                                guardrailVersion=self.version,
-                                                source=source, content=content)
-        except Exception as e:  # noqa: BLE001  the outage of a second layer is recorded, not raised
-            jsonlines.emit({"event": "guardrail_skipped", "source": source, "error": type(e).__name__})
-            metrics.count("GuardrailSkipped")
-            return Verdict(blocked=self.fail_closed, error=type(e).__name__)
+    def _call(self, source: str, content: list[dict[str, Any]]) -> Verdict:
+        """One ApplyGuardrail call and its verdict. An error is raised to the caller."""
+        with progress.stage("guardrail"):
+            r = self.client.apply_guardrail(guardrailIdentifier=self.id,
+                                            guardrailVersion=self.version,
+                                            source=source, content=content)
         blocked, reasons = _reasons(r.get("assessments", []))
         units = {k: int(v) for k, v in (r.get("usage") or {}).items() if isinstance(v, int) and v}
         masked = None
         if r.get("action") == "GUARDRAIL_INTERVENED" and not blocked:
             outs = [o.get("text", "") for o in r.get("outputs", []) if o.get("text")]
             masked = " ".join(outs) or None
-        return Verdict(blocked=blocked, masked=masked, reasons=reasons, units=units)
+        return Verdict(blocked=blocked, masked=masked, reasons=reasons, units=units,
+                       low_only=_low_only(r.get("assessments", [])))
+
+    def _apply(self, source: str, content: list[dict[str, Any]]) -> Verdict:
+        try:
+            return self._call(source, content)
+        except Exception as e:  # noqa: BLE001  the outage of a second layer is recorded, not raised
+            jsonlines.emit({"event": "guardrail_skipped", "source": source, "error": type(e).__name__})
+            metrics.count("GuardrailSkipped")
+            return Verdict(blocked=self.fail_closed, error=type(e).__name__)
+
+    def check_document(self, text: str) -> Verdict:
+        """The input filters on a text that is about to be stored (ADR-0048). An error is RAISED:
+        nobody waits for an upload, so the caller holds the file instead of letting it through."""
+        return self._call("INPUT", [{"text": {"text": text, "qualifiers": ["guard_content"]}}])
 
     def check_input(self, text: str) -> Verdict:
         return self._apply("INPUT", [{"text": {"text": text, "qualifiers": ["guard_content"]}}])

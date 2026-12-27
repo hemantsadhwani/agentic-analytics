@@ -6,6 +6,10 @@
     {"step": "describe_merge", "state": {...}, "results": [...]}
     {"step": "remove", "key": "incoming/public/price_list.pdf"}
     {"step": "fail", "state": {...}, "error": "Rejected", "cause": "..."}
+    {"step": "door", "state": {...}}             has the sender and the virus verdict arrived? (ADR-0048)
+    {"step": "note_scan", "bucket": "...", "key": "...", "version": "...", "verdict": "NO_THREATS_FOUND"}
+    {"step": "person", "action": "held" | "release" | "reject" | "take-out" | "put-back", ...}
+    {"Records": [...]}                           S3's own event: who signed an upload (ADR-0048)
     {"check": "imports"}                         every deploy: load everything, run nothing
 
 Environment (set by Terraform, ``infra/modules/app/ingest.tf``):
@@ -18,6 +22,9 @@ Environment (set by Terraform, ``infra/modules/app/ingest.tf``):
     INGEST_BDA_PROJECT_ARN / INGEST_BDA_PROFILE_ARN           only for INGEST_PARSER=bda
     EMBEDDER               titan                              must equal the chat's embedder
     DOC_INDEX_BUCKET       the S3 Vectors bucket              the index the chat searches (ADR-0041)
+    DOCUMENT_SCREENING     on: the door and the three checks (ADR-0048). Then also needed:
+    AR_GUARDRAIL_ID / AR_GUARDRAIL_VERSION                    the product's guardrail
+    INGEST_APPROVED_SENDERS                                   JSON: S3 principal id -> the sender's name
 
 **Errors are names.** The state machine retries or stops by the exception's class name:
 ``Throttled`` and ``IndexBusy`` are retried with a pause; ``Rejected`` and ``ParseFailed`` go
@@ -37,10 +44,11 @@ from agentic_reporting import jsonlines
 CHECK_IMPORTS = ("agentic_reporting.ingest.steps", "agentic_reporting.ingest.parsers.own",
                  "agentic_reporting.ingest.parsers.textract", "agentic_reporting.ingest.parsers.bda",
                  "agentic_reporting.ingest.describe", "agentic_reporting.ingest.indexer",
-                 "agentic_reporting.doc_index", "agentic_reporting.chat",
+                 "agentic_reporting.doc_index", "agentic_reporting.chat", "agentic_reporting.doc_screen",
+                 "agentic_reporting.ingest.clash", "agentic_reporting.ingest.decisions",
                  "pdfplumber", "pypdfium2", "PIL.Image")
 STEPS = ("land", "parse", "describe_plan", "describe_item", "describe_merge", "chunk", "check",
-         "index", "remove", "fail")
+         "index", "remove", "fail", "door", "note_scan", "person")
 
 _SETTINGS: Any = None
 
@@ -75,7 +83,28 @@ def _warehouse(client: Any, work: Path) -> Path | None:
     return path
 
 
+def door_from_env(client: Any) -> Any:
+    """The door, when document screening is on. An unreadable list is an error; an empty one approves
+    nobody."""
+    if os.environ.get("DOCUMENT_SCREENING") != "on":
+        return None
+    from agentic_reporting.ingest.door import Door
+    approved = json.loads(os.environ.get("INGEST_APPROVED_SENDERS") or "{}")
+    if not isinstance(approved, dict) or not all(isinstance(n, str) and n for n in approved.values()):
+        raise ValueError("INGEST_APPROVED_SENDERS must be JSON: {principal id: name}")
+
+    def fetch(bucket: str, key: str) -> tuple[bytes, str] | None:
+        try:
+            found = client.get_object(Bucket=bucket, Key=key)
+        except client.exceptions.NoSuchKey:
+            return None                          # deleted since: this run has nothing to do
+        return found["Body"].read(), str(found.get("VersionId") or "")
+
+    return Door(approved=approved, fetch=fetch)
+
+
 def settings_from_env(client: Any = None) -> Any:
+    from agentic_reporting import doc_screen
     from agentic_reporting.doc_index import open_index
     from agentic_reporting.embeddings import get_embedder
     from agentic_reporting.ingest import steps
@@ -108,7 +137,8 @@ def settings_from_env(client: Any = None) -> Any:
         vision=BedrockVision(os.environ["INGEST_VISION_MODEL"]),
         second=BedrockVision(second) if second else None,
         parser=parser, parser_options=options, folders=folders, prefix=prefix,
-        fetch=fetch, workdir=work)
+        fetch=fetch, workdir=work, door=door_from_env(client),
+        screen=doc_screen.from_env(os.environ.get, store))
 
 
 def _settings(settings: Any) -> Any:
@@ -123,7 +153,13 @@ def _settings(settings: Any) -> Any:
 
 def _run_step(step: str, settings: Any, event: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     """Call the step's function with what that step takes from the event."""
-    from agentic_reporting.ingest import steps
+    from agentic_reporting.ingest import decisions, door, steps
+    if step == "door":
+        return steps.wait_at_door(settings, state)
+    if step == "note_scan":
+        return door.note_scan(settings.store, event)
+    if step == "person":
+        return decisions.act(settings, event)
     if step == "land":
         return steps.land(settings, event)
     if step == "remove":
@@ -141,6 +177,13 @@ def handler(event: dict[str, Any] | None, context: Any = None, *, settings: Any 
     event = event or {}
     if event.get("check") == "imports":
         return check_imports()
+    if event.get("Event") == "s3:TestEvent":           # S3 sends one when the notification is made
+        return {"ok": True, "status": "test event"}
+    if "Records" in event:
+        from agentic_reporting.ingest import door
+        out = door.note_senders(_settings(settings).store, event["Records"])
+        log({"step": "note_sender", **out})
+        return out
     step = event.get("step")
     if step not in STEPS:
         raise ValueError(f"unknown step {step!r}; one of {', '.join(STEPS)}")

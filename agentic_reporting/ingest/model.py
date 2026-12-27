@@ -40,6 +40,11 @@ SOURCE = "doc"
 EVERYONE = "all"
 
 
+class Rejected(ValueError):
+    """The file is refused (wrong place, wrong type, over a cap, a sender we do not know). Not retried,
+    nothing indexed."""
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
