@@ -220,7 +220,10 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
-### Learning new names (ADR-0046; off by default, not deployed)
+### Learning new names (ADR-0046; both proofs failed; off, not deployed)
+
+In the second proof 5 of 10 true words were learned and 2 false ones went live. So it stays off until its
+next design is chosen and proved. This is how the present one works.
 
 People ask with their own words. When a signed-in person asks again in known words, the app saves the
 one word it did not understand, what it meant, the country, the day and a scrambled person code. A word

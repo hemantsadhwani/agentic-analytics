@@ -191,10 +191,13 @@ agentic_reporting/learning/   the learning loop (ADR-0046): new names for known 
                        routing.py = code decides, never the model; library.py = versions + pointer; lists and limits in
                        specs/learning.yaml. `python -m agentic_reporting.learning show|rollback|take-back|refuse|allow`.
                        Saved: only the ONE unknown word a signed-in person then explained; nothing of visitors.
-                       eval/learning_eval.py = an INVENTED crowd; the one proof run on real models FAILED (27 Dec 2026,
-                       eval/results/learning_proof.json; nothing was released, so its two "held" conditions say
-                       nothing); never say it learned from real users or that it passed. The second list (proof2) is
-                       sealed: only its hash is here, eval/learning_proof.py runs it once.
+                       eval/learning_eval.py = INVENTED crowds. BOTH proofs on real models FAILED: 27 Dec 2026, 0 of
+                       10 true words, nothing released; 28 Dec 2026, 5 of 10 true words and 2 false words live
+                       ("fixies", "TTC figure"; the committed eval/results/learning_proof2.json counts 1). Both lists
+                       are spent. Never say that it learns safely, that it passed, or that it learned from real users.
+                       Leave it off: the owner chooses the next design (ADR-0046; recommended: a person says yes to
+                       every word). Two known faults are expected-failure tests in tests/test_learning_second_proof.py;
+                       do not fix them, or tune a rule or list to the spent words, before that choice.
                        chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from

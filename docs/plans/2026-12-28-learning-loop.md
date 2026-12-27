@@ -2,7 +2,7 @@
 
 **Size:** risky (it changes how a live question is read, stores a trace of what people type, and adds a scheduled job)
 **Date:** 2026-12-28
-**Status:** approved by the owner on 27 Dec 2026 as release 2 of the build plan. Built on branch `r2-learning`. Not deployed. The proof run failed (see Record).
+**Status:** approved by the owner on 27 Dec 2026 as release 2 of the build plan. Built on branch `r2-learning`. Not deployed. **Both proofs failed, so the goal below was not reached** (see Record).
 
 ## Goal
 When enough different people use a new word for something the product already knows, the product learns that word by itself, in that country, tested and with a way back.
@@ -63,11 +63,13 @@ At most $1 of model calls for the whole build. One monthly run: a few cents.
 - The feature: `learning_paused = true`. It is off by default (`learning_enabled = false`); once on, turning that back would delete resources, which the deploy refuses.
 
 ## Record
+**The result: both proofs on the real models failed.** First 0 of 10 true words learned. Then, on a list nobody who built this had seen, 5 of 10, and 2 false words went live. The product must not learn words without a person as it is built now. ADR-0046 has the reason for each word, the three ways forward and the recommendation: every new word waits for one person's yes, and the loop stays off until that is built and proved.
+
 **What changed.** The app can save words it does not know (`agentic_reporting/learning/`), a monthly job can learn them, and answers can use them. All of it is off by default: nothing was deployed, and no AWS store was written.
 
 **Why.** People use their own words, and adding each one by hand does not keep up.
 
-**Proof: failed.** One run on the real models, 27 Dec 2026, `eval/results/learning_proof.json`:
+**First proof: failed.** One run on the real models, 27 Dec 2026, `eval/results/learning_proof.json`:
 
 - 0 of 10 true words were learned (8 were needed).
 - No false word went live, and no answer on the test set changed.
@@ -97,8 +99,16 @@ All 20 words were judged as the crowd file says. One of them, "sell-in", clashed
 - A click on the product's own suggestion counted as an explanation.
 - A model that was away made a word look refused, and a proof look failed. The proof's harness now tells "no result" from "failed", and uses the list up only after each model has answered once.
 
-**What the failed proof did and did not show.** Nothing was released in that run. So "no false word went live" and "no answer changed" were true for an empty reason. A second proof, on words nobody who built this has seen, is still open.
+**What the failed proof did and did not show.** Nothing was released in that run. So "no false word went live" and "no answer changed" were true for an empty reason. So a second proof was run, on words nobody who built this had seen.
 
 The corrected development crowd ran twice on the real models. The first run let one false word go live: the model and the people both took "sell-out" for reseller sales. Such trade measures now go to the owner. The second run learned 9 of 10 true words and none of the 13 false ones. This crowd is for development, so it proves nothing. A third run, after the second look, learned 8 of 10 and none of the 13; nothing was changed after it.
 
-**Spent on models:** $0.39 of $1.
+**Second proof: failed.** One run on the real models at commit f979923, 28 Dec 2026, $0.048, `eval/results/learning_proof2.json`:
+
+- 5 of 10 true words were learned (8 were needed).
+- 2 false words went live: "fixies" and "TTC figure". The script counted only the first. It now also counts a false word inside a live phrase; the committed result was not rewritten.
+- No answer on the test set changed, and one word was rolled back.
+
+**After it.** The spent list was played again offline to explain each word. Two plain faults were found. They are written down as tests that are expected to fail, and are not fixed. No rule, list or threshold was changed: that would tune the loop to a list it has seen.
+
+**Spent on models:** $0.44 of $1.

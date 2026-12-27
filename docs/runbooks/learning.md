@@ -1,7 +1,10 @@
 # Runbook: the learning loop (ADR-0046)
 
-How to switch it on, look at what was learned, go back, and handle the words that need a person.
-Not deployed yet: every command against AWS below is **not run yet**. `<env>` is `dev` or `prod`.
+**Do not switch it on.** Both proofs on the real models failed: 0 of 10 true words learned, then 5 of 10
+with 2 false words live. The owner first chooses the next design ([ADR-0046](../adr/0046-learning-new-names.md)).
+
+This page says how to switch it on, look at what was learned, go back, and handle the words that need a
+person. Not deployed: every command against AWS below is **not run yet**. `<env>` is `dev` or `prod`.
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
@@ -24,8 +27,8 @@ tried on AWS.
 
 Two things to read first:
 
-- ADR-0046 says the proof run on the real models failed, and which proof is still open. Decide on that
-  before you switch it on in prod.
+- Both proofs failed, and false words went live. As the loop is now, it must not be switched on, on dev or
+  on prod. The next design needs a proof of its own first.
 - The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
   them. `docs/compliance.md` says that a notice and consent screen is not built.
 
@@ -117,6 +120,7 @@ python -m agentic_reporting.learning refuse "nopat" --country Canada --why "anot
 python -m agentic_reporting.learning allow "nopat" --country Canada       # if you change your mind
 ```
 
+A no holds for the word itself, not for a phrase with it: after a no to "TTC", "TTC figure" needs its own.
 Deleting the file alone is not a no. The word is looked at again once four more people have explained it,
 or when people mean something else by it.
 
@@ -145,24 +149,27 @@ live names change only in the last step. The run's page in Step Functions names 
 pytest -q tests/test_learning_*.py
 python -m eval.learning_eval --set dev                      # 40 invented people, $0
 python -m eval.learning_eval --set proof --model tricked    # what code alone stops
+python -m eval.learning_eval --set proof2                   # ends with code 1: 5 of 10 here too
 ```
 
-Offline runs use stand-in models, so they prove nothing about a model, and they say so. The first proof
-crowd ran once on the real models and failed; the command refuses a second run.
+Offline runs use stand-in models, so they prove nothing about a model, and they say so. Both proof lists
+ran once on the real models, both failed, and the command refuses a second run.
 
-**The second proof** (once, on the real models; the word list is not in the repository before it). Commit
-everything first, and run it from the root of the repository:
+**A new proof** needs a new list, written by somebody who has not read the code, and a new design to prove.
+ADR-0046 says what else. Put its name in `SEALED` (`eval/learning_proof.py`) and commit only its hash,
+`eval/datasets/learning/crowd_<name>.sha256`. Then run it from the root of the repository:
 
 ```bash
-python -m eval.learning_eval --set proof2 --file PATH --dry-run      # $0: the hash, the shape, the cost
-AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof2 --file PATH \
-  --real --max-usd 0.25 --out eval/results/learning_proof2.json
+python -m eval.learning_eval --set <name> --file PATH --dry-run      # $0: the hash, the shape, the cost
+AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set <name> --file PATH \
+  --real --max-usd 0.25 --out eval/results/learning_<name>.json
 ```
 
 Before the list counts as used, it checks the hash, the ten true and ten false words, the committed code,
 the result file and the sign-in, and asks each of the three models one tiny question. Then it writes
-`eval/results/learning_proof2.once`. The result file is written again after every month. The screen shows
-only numbers; the words are in the `--out` file.
+`eval/results/learning_<name>.once`. The result file is written again after every month. The screen shows
+only numbers; the words are in the `--out` file. For a list of another size, change `LISTED` and
+`NEEDED_TRUE` in `eval/learning_eval.py` before the run.
 
 | It ends with | Exit code | May it run again? |
 |---|---|---|
