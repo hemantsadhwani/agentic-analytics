@@ -305,7 +305,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 43 pages, each with a diagram first (numbered 0001 to 0044; there is no 0043) |
+| [docs/adr](docs/adr/) | One page per decision, 44 pages, each with a diagram first (numbered 0001 to 0045; there is no 0043) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -436,7 +436,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0040 the document search on Postgres with pgvector (replaced)](docs/adr/0040-document-index-on-postgres-with-pgvector.md) ·
 [0041 the document search on Amazon S3 Vectors](docs/adr/0041-document-index-on-s3-vectors.md) ·
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
-[0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md)
+[0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
+[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

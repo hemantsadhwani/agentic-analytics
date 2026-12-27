@@ -1,0 +1,3017 @@
+{
+ "about": "Harder cases for eval/investigate_eval.py (ADR-0035): the part that holds most of the change sits in a split the fixed plan never runs. Found by the search in eval/datasets/golden/make_investigate_hard.py on 27 Dec 2026, by rules fixed before any run on a model; reference numbers by the first builder's reference SQL, never by the code under test. split: dev_hard = may be used while building; heldout_hard = run once at the end, never tuned on.",
+ "rules": {
+  "off_plan": [
+   "sales territory country",
+   "sales territory region",
+   "product model",
+   "colour"
+  ],
+  "standard": [
+   "channel",
+   "product category",
+   "sales territory group",
+   "product subcategory",
+   "promotion type"
+  ],
+  "total_change": "10% to 300%, no data gap in either period",
+  "must_name": "the largest mover of an off-plan split, 50% to 120% of the change, 25% ahead of the next, and not a member of a standard split"
+ },
+ "cases": [
+  {
+   "id": "x01",
+   "split": "dev_hard",
+   "question": "Why did Bikes sales in Europe fall in June 2012?",
+   "expected_status": "answered",
+   "metric": "total_sales",
+   "filters": {
+    "product category": "Bikes",
+    "sales territory group": "Europe"
+   },
+   "period_a": "2012-05",
+   "period_b": "2012-06",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United Kingdom"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "total_sales",
+    "expression": "ROUND(SUM(FactSales.SalesAmount), 2)",
+    "table": "FactSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-05",
+     "start": "2012-05-01",
+     "end": "2012-05-31"
+    },
+    "period_b": {
+     "label": "2012-06",
+     "start": "2012-06-01",
+     "end": "2012-06-30"
+    },
+    "total_a": 338023.37,
+    "total_b": 262736.61,
+    "change": -75286.76,
+    "change_pct": -22.2726,
+    "sql_total": "SELECT ROUND(SUM(FactSales.SalesAmount), 2) AS value FROM FactSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactSales.PromotionKey WHERE FactSales.OrderDate BETWEEN ? AND ? AND DimProductCategory.EnglishProductCategoryName = ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     },
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "channel": [
+      {
+       "member": "Reseller",
+       "a": 206357.41,
+       "b": 62128.29,
+       "change": -144229.12,
+       "share_pct": 191.573
+      },
+      {
+       "member": "Internet",
+       "a": 131665.96,
+       "b": 200608.32,
+       "change": 68942.36,
+       "share_pct": -91.573
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Mountain Bikes",
+       "a": 132888.63,
+       "b": 91308.6,
+       "change": -41580.03,
+       "share_pct": 55.2289
+      },
+      {
+       "member": "Road Bikes",
+       "a": 205134.74,
+       "b": 171428.01,
+       "change": -33706.73,
+       "share_pct": 44.7711
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United Kingdom",
+       "a": 187294.35,
+       "b": 101488.15,
+       "change": -85806.2,
+       "share_pct": 113.9725
+      },
+      {
+       "member": "France",
+       "a": 98224.62,
+       "b": 109659.08,
+       "change": 11434.46,
+       "share_pct": -15.1879
+      },
+      {
+       "member": "Germany",
+       "a": 52504.41,
+       "b": 51589.37,
+       "change": -915.04,
+       "share_pct": 1.2154
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 319659.33,
+       "b": 236964.67,
+       "change": -82694.66,
+       "share_pct": 109.8396
+      },
+      {
+       "member": "Volume Discount",
+       "a": 18364.04,
+       "b": 25771.93,
+       "change": 7407.89,
+       "share_pct": -9.8396
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "United Kingdom",
+       "a": 187294.35,
+       "b": 101488.15,
+       "change": -85806.2,
+       "share_pct": 113.9725
+      },
+      {
+       "member": "France",
+       "a": 98224.62,
+       "b": 109659.08,
+       "change": 11434.46,
+       "share_pct": -15.1879
+      },
+      {
+       "member": "Germany",
+       "a": 52504.41,
+       "b": 51589.37,
+       "change": -915.04,
+       "share_pct": 1.2154
+      }
+     ],
+     "product model": [
+      {
+       "member": "Mountain-200",
+       "a": 116688.78,
+       "b": 83532.67,
+       "change": -33156.11,
+       "share_pct": 44.0398
+      },
+      {
+       "member": "Road-250",
+       "a": 141452.51,
+       "b": 111591.29,
+       "change": -29861.22,
+       "share_pct": 39.6633
+      },
+      {
+       "member": "Mountain-300",
+       "a": 16199.85,
+       "b": 7775.93,
+       "change": -8423.92,
+       "share_pct": 11.1891
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 109854.53,
+       "b": 57832.05,
+       "change": -52022.48,
+       "share_pct": 69.0991
+      },
+      {
+       "member": "Silver",
+       "a": 65871.14,
+       "b": 31485.58,
+       "change": -34385.56,
+       "share_pct": 45.6728
+      },
+      {
+       "member": "Black",
+       "a": 143089.3,
+       "b": 151009.18,
+       "change": 7919.88,
+       "share_pct": -10.5196
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United Kingdom",
+      "a": 187294.35,
+      "b": 101488.15,
+      "change": -85806.2,
+      "share_pct": 113.9725,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United Kingdom"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y01",
+   "split": "heldout_hard",
+   "question": "Why did Bikes sales fall in August 2012?",
+   "expected_status": "answered",
+   "metric": "total_sales",
+   "filters": {
+    "product category": "Bikes"
+   },
+   "period_a": "2012-07",
+   "period_b": "2012-08",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United States"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "total_sales",
+    "expression": "ROUND(SUM(FactSales.SalesAmount), 2)",
+    "table": "FactSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-07",
+     "start": "2012-07-01",
+     "end": "2012-07-31"
+    },
+    "period_b": {
+     "label": "2012-08",
+     "start": "2012-08-01",
+     "end": "2012-08-31"
+    },
+    "total_a": 2598926.59,
+    "total_b": 1883815.42,
+    "change": -715111.17,
+    "change_pct": -27.5156,
+    "sql_total": "SELECT ROUND(SUM(FactSales.SalesAmount), 2) AS value FROM FactSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactSales.PromotionKey WHERE FactSales.OrderDate BETWEEN ? AND ? AND DimProductCategory.EnglishProductCategoryName = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     },
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "channel": [
+      {
+       "member": "Reseller",
+       "a": 2154368.36,
+       "b": 1359898.04,
+       "change": -794470.32,
+       "share_pct": 111.0975
+      },
+      {
+       "member": "Internet",
+       "a": 444558.23,
+       "b": 523917.38,
+       "change": 79359.15,
+       "share_pct": -11.0975
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 1594391.5,
+       "b": 1067159.91,
+       "change": -527231.59,
+       "share_pct": 73.7272
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 1004535.09,
+       "b": 816655.51,
+       "change": -187879.58,
+       "share_pct": 26.2728
+      }
+     ],
+     "sales territory group": [
+      {
+       "member": "North America",
+       "a": 2047599.72,
+       "b": 1319136.4,
+       "change": -728463.32,
+       "share_pct": 101.8671
+      },
+      {
+       "member": "Pacific",
+       "a": 190163.62,
+       "b": 222513.72,
+       "change": 32350.1,
+       "share_pct": -4.5238
+      },
+      {
+       "member": "Europe",
+       "a": 361163.25,
+       "b": 342165.3,
+       "change": -18997.95,
+       "share_pct": 2.6566
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United States",
+       "a": 1714178.43,
+       "b": 932008.15,
+       "change": -782170.28,
+       "share_pct": 109.3774
+      },
+      {
+       "member": "Canada",
+       "a": 333421.29,
+       "b": 387128.25,
+       "change": 53706.96,
+       "share_pct": -7.5103
+      },
+      {
+       "member": "France",
+       "a": 153202.15,
+       "b": 101675.94,
+       "change": -51526.21,
+       "share_pct": 7.2053
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 2468806.78,
+       "b": 1778691.17,
+       "change": -690115.61,
+       "share_pct": 96.5047
+      },
+      {
+       "member": "Volume Discount",
+       "a": 130119.81,
+       "b": 105124.25,
+       "change": -24995.56,
+       "share_pct": 3.4953
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Northwest",
+       "a": 406871.71,
+       "b": 96965.3,
+       "change": -309906.41,
+       "share_pct": 43.3368
+      },
+      {
+       "member": "Southwest",
+       "a": 652534.15,
+       "b": 394591.09,
+       "change": -257943.06,
+       "share_pct": 36.0703
+      },
+      {
+       "member": "Northeast",
+       "a": 243142.95,
+       "b": 135650.42,
+       "change": -107492.53,
+       "share_pct": 15.0316
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-250",
+       "a": 846219.37,
+       "b": 565391.19,
+       "change": -280828.18,
+       "share_pct": 39.2706
+      },
+      {
+       "member": "Road-650",
+       "a": 540081.13,
+       "b": 369710.97,
+       "change": -170370.16,
+       "share_pct": 23.8243
+      },
+      {
+       "member": "Mountain-200",
+       "a": 836023.38,
+       "b": 676040.81,
+       "change": -159982.57,
+       "share_pct": 22.3717
+      }
+     ],
+     "colour": [
+      {
+       "member": "Black",
+       "a": 1260736.13,
+       "b": 921751.14,
+       "change": -338984.99,
+       "share_pct": 47.4031
+      },
+      {
+       "member": "Red",
+       "a": 760558.19,
+       "b": 502722.23,
+       "change": -257835.96,
+       "share_pct": 36.0554
+      },
+      {
+       "member": "Yellow",
+       "a": 208091.0,
+       "b": 132057.75,
+       "change": -76033.25,
+       "share_pct": 10.6324
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United States",
+      "a": 1714178.43,
+      "b": 932008.15,
+      "change": -782170.28,
+      "share_pct": 109.3774,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "United States"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x02",
+   "split": "dev_hard",
+   "question": "Why did internet sales in Europe grow in November 2011?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {
+    "sales territory group": "Europe"
+   },
+   "period_a": "2011-10",
+   "period_b": "2011-11",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "France"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2011-10",
+     "start": "2011-10-01",
+     "end": "2011-10-31"
+    },
+    "period_b": {
+     "label": "2011-11",
+     "start": "2011-11-01",
+     "end": "2011-11-30"
+    },
+    "total_a": 130005.09,
+    "total_b": 144318.17,
+    "change": 14313.08,
+    "change_pct": 11.0096,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 130005.09,
+       "b": 144318.17,
+       "change": 14313.08,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 102905.17,
+       "b": 117218.25,
+       "change": 14313.08,
+       "share_pct": 100.0
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 27099.92,
+       "b": 27099.92,
+       "change": 0.0,
+       "share_pct": 0.0
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "France",
+       "a": 40759.17,
+       "b": 55364.78,
+       "change": 14605.61,
+       "share_pct": 102.0438
+      },
+      {
+       "member": "Germany",
+       "a": 53869.79,
+       "b": 52332.33,
+       "change": -1537.46,
+       "share_pct": -10.7416
+      },
+      {
+       "member": "United Kingdom",
+       "a": 35376.14,
+       "b": 36621.06,
+       "change": 1244.92,
+       "share_pct": 8.6978
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 130005.09,
+       "b": 144318.17,
+       "change": 14313.08,
+       "share_pct": 100.0
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "France",
+       "a": 40759.17,
+       "b": 55364.78,
+       "change": 14605.61,
+       "share_pct": 102.0438
+      },
+      {
+       "member": "Germany",
+       "a": 53869.79,
+       "b": 52332.33,
+       "change": -1537.46,
+       "share_pct": -10.7416
+      },
+      {
+       "member": "United Kingdom",
+       "a": 35376.14,
+       "b": 36621.06,
+       "change": 1244.92,
+       "share_pct": 8.6978
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-150",
+       "a": 96613.29,
+       "b": 110926.37,
+       "change": 14313.08,
+       "share_pct": 100.0
+      },
+      {
+       "member": "Mountain-100",
+       "a": 27099.92,
+       "b": 27099.92,
+       "change": 0.0,
+       "share_pct": 0.0
+      },
+      {
+       "member": "Road-650",
+       "a": 6291.88,
+       "b": 6291.88,
+       "change": 0.0,
+       "share_pct": 0.0
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 100108.78,
+       "b": 115120.96,
+       "change": 15012.18,
+       "share_pct": 104.8843
+      },
+      {
+       "member": "Black",
+       "a": 16296.35,
+       "b": 15597.25,
+       "change": -699.1,
+       "share_pct": -4.8843
+      },
+      {
+       "member": "Silver",
+       "a": 13599.96,
+       "b": 13599.96,
+       "change": 0.0,
+       "share_pct": 0.0
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "France",
+      "a": 40759.17,
+      "b": 55364.78,
+      "change": 14605.61,
+      "share_pct": 102.0438,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "France"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y02",
+   "split": "heldout_hard",
+   "question": "Why did reseller sales in Europe grow in December 2012?",
+   "expected_status": "answered",
+   "metric": "reseller_sales",
+   "filters": {
+    "sales territory group": "Europe"
+   },
+   "period_a": "2012-11",
+   "period_b": "2012-12",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "Germany"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "reseller_sales",
+    "expression": "ROUND(SUM(FactResellerSales.SalesAmount), 2)",
+    "table": "FactResellerSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-11",
+     "start": "2012-11-01",
+     "end": "2012-11-30"
+    },
+    "period_b": {
+     "label": "2012-12",
+     "start": "2012-12-01",
+     "end": "2012-12-31"
+    },
+    "total_a": 217584.7,
+    "total_b": 387990.47,
+    "change": 170405.77,
+    "change_pct": 78.317,
+    "sql_total": "SELECT ROUND(SUM(FactResellerSales.SalesAmount), 2) AS value FROM FactResellerSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactResellerSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactResellerSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactResellerSales.PromotionKey WHERE FactResellerSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 171011.11,
+       "b": 260418.58,
+       "change": 89407.47,
+       "share_pct": 52.4674
+      },
+      {
+       "member": "Components",
+       "a": 43591.25,
+       "b": 98173.28,
+       "change": 54582.03,
+       "share_pct": 32.0306
+      },
+      {
+       "member": "Clothing",
+       "a": 2720.5,
+       "b": 20453.37,
+       "change": 17732.87,
+       "share_pct": 10.4063
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Touring Bikes",
+       "a": 0.0,
+       "b": 114653.95,
+       "change": 114653.95,
+       "share_pct": 67.2829
+      },
+      {
+       "member": "Touring Frames",
+       "a": 0.0,
+       "b": 36925.64,
+       "change": 36925.64,
+       "share_pct": 21.6692
+      },
+      {
+       "member": "Road Bikes",
+       "a": 109226.66,
+       "b": 90640.03,
+       "change": -18586.63,
+       "share_pct": -10.9073
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "Germany",
+       "a": 0.0,
+       "b": 180040.57,
+       "change": 180040.57,
+       "share_pct": 105.654
+      },
+      {
+       "member": "France",
+       "a": 87056.08,
+       "b": 55465.41,
+       "change": -31590.67,
+       "share_pct": -18.5385
+      },
+      {
+       "member": "United Kingdom",
+       "a": 130528.62,
+       "b": 152484.49,
+       "change": 21955.87,
+       "share_pct": 12.8845
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 215984.81,
+       "b": 286375.69,
+       "change": 70390.88,
+       "share_pct": 41.3078
+      },
+      {
+       "member": "New Product",
+       "a": 0.0,
+       "b": 56478.62,
+       "change": 56478.62,
+       "share_pct": 33.1436
+      },
+      {
+       "member": "Volume Discount",
+       "a": 1599.89,
+       "b": 42164.99,
+       "change": 40565.1,
+       "share_pct": 23.805
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Germany",
+       "a": 0.0,
+       "b": 180040.57,
+       "change": 180040.57,
+       "share_pct": 105.654
+      },
+      {
+       "member": "France",
+       "a": 87056.08,
+       "b": 55465.41,
+       "change": -31590.67,
+       "share_pct": -18.5385
+      },
+      {
+       "member": "United Kingdom",
+       "a": 130528.62,
+       "b": 152484.49,
+       "change": 21955.87,
+       "share_pct": 12.8845
+      }
+     ],
+     "product model": [
+      {
+       "member": "Touring-1000",
+       "a": 0.0,
+       "b": 73554.28,
+       "change": 73554.28,
+       "share_pct": 43.1642
+      },
+      {
+       "member": "Road-650",
+       "a": 42281.46,
+       "b": 0.0,
+       "change": -42281.46,
+       "share_pct": -24.8122
+      },
+      {
+       "member": "Road-350-W",
+       "a": 0.0,
+       "b": 38137.56,
+       "change": 38137.56,
+       "share_pct": 22.3804
+      }
+     ],
+     "colour": [
+      {
+       "member": "Yellow",
+       "a": 19873.35,
+       "b": 130855.46,
+       "change": 110982.11,
+       "share_pct": 65.1281
+      },
+      {
+       "member": "Blue",
+       "a": 40.37,
+       "b": 97399.43,
+       "change": 97359.06,
+       "share_pct": 57.1337
+      },
+      {
+       "member": "Red",
+       "a": 53238.76,
+       "b": 16964.02,
+       "change": -36274.74,
+       "share_pct": -21.2873
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "Germany",
+      "a": 0.0,
+      "b": 180040.57,
+      "change": 180040.57,
+      "share_pct": 105.654,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory country",
+      "member": "Germany"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x03",
+   "split": "dev_hard",
+   "question": "Why did internet sales in North America grow in March 2011?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {
+    "sales territory group": "North America"
+   },
+   "period_a": "2011-02",
+   "period_b": "2011-03",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Southwest"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2011-02",
+     "start": "2011-02-01",
+     "end": "2011-02-28"
+    },
+    "period_b": {
+     "label": "2011-03",
+     "start": "2011-03-01",
+     "end": "2011-03-31"
+    },
+    "total_a": 159616.41,
+    "total_b": 182191.69,
+    "change": 22575.28,
+    "change_pct": 14.1435,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 159616.41,
+       "b": 182191.69,
+       "change": 22575.28,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 135891.48,
+       "b": 165216.74,
+       "change": 29325.26,
+       "share_pct": 129.8999
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 23724.93,
+       "b": 16974.95,
+       "change": -6749.98,
+       "share_pct": -29.8999
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United States",
+       "a": 134275.98,
+       "b": 164300.34,
+       "change": 30024.36,
+       "share_pct": 132.9966
+      },
+      {
+       "member": "Canada",
+       "a": 25340.43,
+       "b": 17891.35,
+       "change": -7449.08,
+       "share_pct": -32.9966
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 159616.41,
+       "b": 182191.69,
+       "change": 22575.28,
+       "share_pct": 100.0
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Southwest",
+       "a": 90320.11,
+       "b": 114065.3,
+       "change": 23745.19,
+       "share_pct": 105.1823
+      },
+      {
+       "member": "Canada",
+       "a": 25340.43,
+       "b": 17891.35,
+       "change": -7449.08,
+       "share_pct": -32.9966
+      },
+      {
+       "member": "Northwest",
+       "a": 43955.88,
+       "b": 50235.04,
+       "change": 6279.16,
+       "share_pct": 27.8143
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-150",
+       "a": 132395.99,
+       "b": 161022.15,
+       "change": 28626.16,
+       "share_pct": 126.8031
+      },
+      {
+       "member": "Mountain-100",
+       "a": 23724.93,
+       "b": 16974.95,
+       "change": -6749.98,
+       "share_pct": -29.8999
+      },
+      {
+       "member": "Road-650",
+       "a": 3495.49,
+       "b": 4194.59,
+       "change": 699.1,
+       "share_pct": 3.0968
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 133095.09,
+       "b": 161721.25,
+       "change": 28626.16,
+       "share_pct": 126.8031
+      },
+      {
+       "member": "Black",
+       "a": 12921.36,
+       "b": 6870.48,
+       "change": -6050.88,
+       "share_pct": -26.8031
+      },
+      {
+       "member": "Silver",
+       "a": 13599.96,
+       "b": 13599.96,
+       "change": 0.0,
+       "share_pct": 0.0
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Southwest",
+      "a": 90320.11,
+      "b": 114065.3,
+      "change": 23745.19,
+      "share_pct": 105.1823,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Southwest"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y03",
+   "split": "heldout_hard",
+   "question": "Why did reseller sales of Components in North America fall in November 2012?",
+   "expected_status": "answered",
+   "metric": "reseller_sales",
+   "filters": {
+    "product category": "Components",
+    "sales territory group": "North America"
+   },
+   "period_a": "2012-10",
+   "period_b": "2012-11",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Northwest"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "reseller_sales",
+    "expression": "ROUND(SUM(FactResellerSales.SalesAmount), 2)",
+    "table": "FactResellerSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-10",
+     "start": "2012-10-01",
+     "end": "2012-10-31"
+    },
+    "period_b": {
+     "label": "2012-11",
+     "start": "2012-11-01",
+     "end": "2012-11-30"
+    },
+    "total_a": 387527.94,
+    "total_b": 328651.6,
+    "change": -58876.34,
+    "change_pct": -15.1928,
+    "sql_total": "SELECT ROUND(SUM(FactResellerSales.SalesAmount), 2) AS value FROM FactResellerSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactResellerSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactResellerSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactResellerSales.PromotionKey WHERE FactResellerSales.OrderDate BETWEEN ? AND ? AND DimProductCategory.EnglishProductCategoryName = ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product subcategory": [
+      {
+       "member": "Road Frames",
+       "a": 167460.42,
+       "b": 126568.07,
+       "change": -40892.35,
+       "share_pct": 69.4546
+      },
+      {
+       "member": "Mountain Frames",
+       "a": 148782.07,
+       "b": 135268.19,
+       "change": -13513.88,
+       "share_pct": 22.953
+      },
+      {
+       "member": "Wheels",
+       "a": 56056.51,
+       "b": 48128.94,
+       "change": -7927.57,
+       "share_pct": 13.4648
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United States",
+       "a": 324418.29,
+       "b": 265331.19,
+       "change": -59087.1,
+       "share_pct": 100.358
+      },
+      {
+       "member": "Canada",
+       "a": 63109.65,
+       "b": 63320.4,
+       "change": 210.75,
+       "share_pct": -0.358
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 386830.24,
+       "b": 322368.73,
+       "change": -64461.51,
+       "share_pct": 109.4863
+      },
+      {
+       "member": "Volume Discount",
+       "a": 697.7,
+       "b": 6282.86,
+       "change": 5585.16,
+       "share_pct": -9.4863
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Northwest",
+       "a": 81824.92,
+       "b": 25631.21,
+       "change": -56193.71,
+       "share_pct": 95.4436
+      },
+      {
+       "member": "Southwest",
+       "a": 103423.34,
+       "b": 145118.99,
+       "change": 41695.65,
+       "share_pct": -70.819
+      },
+      {
+       "member": "Northeast",
+       "a": 62240.46,
+       "b": 41625.53,
+       "change": -20614.93,
+       "share_pct": 35.0139
+      }
+     ],
+     "product model": [
+      {
+       "member": "ML Road Frame-W",
+       "a": 64241.63,
+       "b": 36663.16,
+       "change": -27578.47,
+       "share_pct": 46.8413
+      },
+      {
+       "member": "LL Road Frame",
+       "a": 65739.51,
+       "b": 53206.46,
+       "change": -12533.05,
+       "share_pct": 21.2871
+      },
+      {
+       "member": "HL Mountain Frame",
+       "a": 110278.97,
+       "b": 102205.75,
+       "change": -8073.22,
+       "share_pct": 13.7122
+      }
+     ],
+     "colour": [
+      {
+       "member": "Yellow",
+       "a": 64241.63,
+       "b": 36663.16,
+       "change": -27578.47,
+       "share_pct": 46.8413
+      },
+      {
+       "member": "Black",
+       "a": 179512.81,
+       "b": 155970.07,
+       "change": -23542.74,
+       "share_pct": 39.9868
+      },
+      {
+       "member": "Red",
+       "a": 74212.64,
+       "b": 60767.26,
+       "change": -13445.38,
+       "share_pct": 22.8366
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Northwest",
+      "a": 81824.92,
+      "b": 25631.21,
+      "change": -56193.71,
+      "share_pct": 95.4436,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "sales territory region",
+      "member": "Northwest"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x04",
+   "split": "dev_hard",
+   "question": "Why did internet sales in Europe grow in August 2011?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {
+    "sales territory group": "Europe"
+   },
+   "period_a": "2011-07",
+   "period_b": "2011-08",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-150"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2011-07",
+     "start": "2011-07-01",
+     "end": "2011-07-31"
+    },
+    "period_b": {
+     "label": "2011-08",
+     "start": "2011-08-01",
+     "end": "2011-08-31"
+    },
+    "total_a": 113619.72,
+    "total_b": 136640.82,
+    "change": 23021.1,
+    "change_pct": 20.2615,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 113619.72,
+       "b": 136640.82,
+       "change": 23021.1,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 86494.8,
+       "b": 112940.89,
+       "change": 26446.09,
+       "share_pct": 114.8776
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 27124.92,
+       "b": 23699.93,
+       "change": -3424.99,
+       "share_pct": -14.8776
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "Germany",
+       "a": 9075.55,
+       "b": 51290.7,
+       "change": 42215.15,
+       "share_pct": 183.3759
+      },
+      {
+       "member": "United Kingdom",
+       "a": 71298.1,
+       "b": 51454.95,
+       "change": -19843.15,
+       "share_pct": -86.1955
+      },
+      {
+       "member": "France",
+       "a": 33246.07,
+       "b": 33895.16,
+       "change": 649.09,
+       "share_pct": 2.8195
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 113619.72,
+       "b": 136640.82,
+       "change": 23021.1,
+       "share_pct": 100.0
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Germany",
+       "a": 9075.55,
+       "b": 51290.7,
+       "change": 42215.15,
+       "share_pct": 183.3759
+      },
+      {
+       "member": "United Kingdom",
+       "a": 71298.1,
+       "b": 51454.95,
+       "change": -19843.15,
+       "share_pct": -86.1955
+      },
+      {
+       "member": "France",
+       "a": 33246.07,
+       "b": 33895.16,
+       "change": 649.09,
+       "share_pct": 2.8195
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-150",
+       "a": 82300.21,
+       "b": 107348.1,
+       "change": 25047.89,
+       "share_pct": 108.8041
+      },
+      {
+       "member": "Mountain-100",
+       "a": 27124.92,
+       "b": 23699.93,
+       "change": -3424.99,
+       "share_pct": -14.8776
+      },
+      {
+       "member": "Road-650",
+       "a": 4194.59,
+       "b": 5592.79,
+       "change": 1398.2,
+       "share_pct": 6.0736
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 85096.6,
+       "b": 110843.59,
+       "change": 25746.99,
+       "share_pct": 111.8408
+      },
+      {
+       "member": "Silver",
+       "a": 16999.95,
+       "b": 10199.97,
+       "change": -6799.98,
+       "share_pct": -29.538
+      },
+      {
+       "member": "Black",
+       "a": 11523.17,
+       "b": 15597.25,
+       "change": 4074.08,
+       "share_pct": 17.6972
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-150",
+      "a": 82300.21,
+      "b": 107348.1,
+      "change": 25047.89,
+      "share_pct": 108.8041,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-150"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y04",
+   "split": "heldout_hard",
+   "question": "Why did internet sales in North America fall in March 2012?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {
+    "sales territory group": "North America"
+   },
+   "period_a": "2012-02",
+   "period_b": "2012-03",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-250"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-02",
+     "start": "2012-02-01",
+     "end": "2012-02-29"
+    },
+    "period_b": {
+     "label": "2012-03",
+     "start": "2012-03-01",
+     "end": "2012-03-31"
+    },
+    "total_a": 233180.46,
+    "total_b": 101495.57,
+    "change": -131684.89,
+    "change_pct": -56.4734,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 233180.46,
+       "b": 101495.57,
+       "change": -131684.89,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 189881.54,
+       "b": 68509.11,
+       "change": -121372.43,
+       "share_pct": 92.1688
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 43298.92,
+       "b": 32986.46,
+       "change": -10312.46,
+       "share_pct": 7.8312
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United States",
+       "a": 168005.32,
+       "b": 83294.82,
+       "change": -84710.5,
+       "share_pct": 64.3282
+      },
+      {
+       "member": "Canada",
+       "a": 65175.13,
+       "b": 18200.75,
+       "change": -46974.38,
+       "share_pct": 35.6718
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 200156.31,
+       "b": 86363.38,
+       "change": -113792.93,
+       "share_pct": 86.4131
+      },
+      {
+       "member": "Volume Discount",
+       "a": 33024.14,
+       "b": 15132.19,
+       "change": -17891.95,
+       "share_pct": 13.5869
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Canada",
+       "a": 65175.13,
+       "b": 18200.75,
+       "change": -46974.38,
+       "share_pct": 35.6718
+      },
+      {
+       "member": "Southwest",
+       "a": 90453.55,
+       "b": 47788.81,
+       "change": -42664.74,
+       "share_pct": 32.3991
+      },
+      {
+       "member": "Northwest",
+       "a": 77551.77,
+       "b": 35506.01,
+       "change": -42045.76,
+       "share_pct": 31.9291
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-250",
+       "a": 175048.58,
+       "b": 42496.84,
+       "change": -132551.74,
+       "share_pct": 100.6583
+      },
+      {
+       "member": "Mountain-200",
+       "a": 43298.92,
+       "b": 32986.46,
+       "change": -10312.46,
+       "share_pct": 7.8312
+      },
+      {
+       "member": "Road-650",
+       "a": 7829.9,
+       "b": 18008.77,
+       "change": 10178.87,
+       "share_pct": -7.7297
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 89967.64,
+       "b": 26329.55,
+       "change": -63638.09,
+       "share_pct": 48.326
+      },
+      {
+       "member": "Black",
+       "a": 111352.72,
+       "b": 48519.74,
+       "change": -62832.98,
+       "share_pct": 47.7146
+      },
+      {
+       "member": "Silver",
+       "a": 24857.04,
+       "b": 18642.78,
+       "change": -6214.26,
+       "share_pct": 4.719
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-250",
+      "a": 175048.58,
+      "b": 42496.84,
+      "change": -132551.74,
+      "share_pct": 100.6583,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Road-250"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x05",
+   "split": "dev_hard",
+   "question": "Why did total sales in Europe fall in August 2013?",
+   "expected_status": "answered",
+   "metric": "total_sales",
+   "filters": {
+    "sales territory group": "Europe"
+   },
+   "period_a": "2013-07",
+   "period_b": "2013-08",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Touring-1000"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "total_sales",
+    "expression": "ROUND(SUM(FactSales.SalesAmount), 2)",
+    "table": "FactSales",
+    "additive": true,
+    "period_a": {
+     "label": "2013-07",
+     "start": "2013-07-01",
+     "end": "2013-07-31"
+    },
+    "period_b": {
+     "label": "2013-08",
+     "start": "2013-08-01",
+     "end": "2013-08-31"
+    },
+    "total_a": 1193481.92,
+    "total_b": 1059979.38,
+    "change": -133502.54,
+    "change_pct": -11.186,
+    "sql_total": "SELECT ROUND(SUM(FactSales.SalesAmount), 2) AS value FROM FactSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactSales.PromotionKey WHERE FactSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     },
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "channel": [
+      {
+       "member": "Reseller",
+       "a": 763119.05,
+       "b": 534402.46,
+       "change": -228716.59,
+       "share_pct": 171.32
+      },
+      {
+       "member": "Internet",
+       "a": 430362.87,
+       "b": 525576.92,
+       "change": 95214.05,
+       "share_pct": -71.32
+      }
+     ],
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 1048342.28,
+       "b": 970108.19,
+       "change": -78234.09,
+       "share_pct": 58.6012
+      },
+      {
+       "member": "Components",
+       "a": 98487.99,
+       "b": 50330.51,
+       "change": -48157.48,
+       "share_pct": 36.0723
+      },
+      {
+       "member": "Clothing",
+       "a": 23374.1,
+       "b": 17318.57,
+       "change": -6055.53,
+       "share_pct": 4.5359
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Touring Bikes",
+       "a": 516846.02,
+       "b": 334961.34,
+       "change": -181884.68,
+       "share_pct": 136.2406
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 278232.21,
+       "b": 333451.04,
+       "change": 55218.83,
+       "share_pct": -41.3616
+      },
+      {
+       "member": "Road Bikes",
+       "a": 253264.05,
+       "b": 301695.81,
+       "change": 48431.76,
+       "share_pct": -36.2778
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "France",
+       "a": 583347.38,
+       "b": 254039.82,
+       "change": -329307.56,
+       "share_pct": 246.6676
+      },
+      {
+       "member": "United Kingdom",
+       "a": 306343.32,
+       "b": 521055.82,
+       "change": 214712.5,
+       "share_pct": -160.8303
+      },
+      {
+       "member": "Germany",
+       "a": 303791.22,
+       "b": 284883.75,
+       "change": -18907.47,
+       "share_pct": 14.1626
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 1144523.25,
+       "b": 1010274.09,
+       "change": -134249.16,
+       "share_pct": 100.5593
+      },
+      {
+       "member": "Volume Discount",
+       "a": 48958.67,
+       "b": 49705.29,
+       "change": 746.62,
+       "share_pct": -0.5593
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "France",
+       "a": 583347.38,
+       "b": 254039.82,
+       "change": -329307.56,
+       "share_pct": 246.6676
+      },
+      {
+       "member": "United Kingdom",
+       "a": 306343.32,
+       "b": 521055.82,
+       "change": 214712.5,
+       "share_pct": -160.8303
+      },
+      {
+       "member": "Germany",
+       "a": 303791.22,
+       "b": 284883.75,
+       "change": -18907.47,
+       "share_pct": 14.1626
+      }
+     ],
+     "product model": [
+      {
+       "member": "Touring-1000",
+       "a": 365765.93,
+       "b": 216950.37,
+       "change": -148815.56,
+       "share_pct": 111.4702
+      },
+      {
+       "member": "Mountain-200",
+       "a": 245351.94,
+       "b": 288612.75,
+       "change": 43260.81,
+       "share_pct": -32.4045
+      },
+      {
+       "member": "Road-350-W",
+       "a": 92193.66,
+       "b": 119838.83,
+       "change": 27645.17,
+       "share_pct": -20.7076
+      }
+     ],
+     "colour": [
+      {
+       "member": "Blue",
+       "a": 328493.62,
+       "b": 196902.4,
+       "change": -131591.22,
+       "share_pct": 98.5683
+      },
+      {
+       "member": "Yellow",
+       "a": 387280.32,
+       "b": 329321.85,
+       "change": -57958.47,
+       "share_pct": 43.4138
+      },
+      {
+       "member": "Black",
+       "a": 274079.32,
+       "b": 328209.23,
+       "change": 54129.91,
+       "share_pct": -40.546
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Touring-1000",
+      "a": 365765.93,
+      "b": 216950.37,
+      "change": -148815.56,
+      "share_pct": 111.4702,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "Touring-1000"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y05",
+   "split": "heldout_hard",
+   "question": "Why did reseller sales of Components in North America grow in February 2013?",
+   "expected_status": "answered",
+   "metric": "reseller_sales",
+   "filters": {
+    "product category": "Components",
+    "sales territory group": "North America"
+   },
+   "period_a": "2013-01",
+   "period_b": "2013-02",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "HL Touring Frame"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "reseller_sales",
+    "expression": "ROUND(SUM(FactResellerSales.SalesAmount), 2)",
+    "table": "FactResellerSales",
+    "additive": true,
+    "period_a": {
+     "label": "2013-01",
+     "start": "2013-01-01",
+     "end": "2013-01-31"
+    },
+    "period_b": {
+     "label": "2013-02",
+     "start": "2013-02-01",
+     "end": "2013-02-28"
+    },
+    "total_a": 629366.2,
+    "total_b": 709587.91,
+    "change": 80221.71,
+    "change_pct": 12.7464,
+    "sql_total": "SELECT ROUND(SUM(FactResellerSales.SalesAmount), 2) AS value FROM FactResellerSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactResellerSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactResellerSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactResellerSales.PromotionKey WHERE FactResellerSales.OrderDate BETWEEN ? AND ? AND DimProductCategory.EnglishProductCategoryName = ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product subcategory": [
+      {
+       "member": "Touring Frames",
+       "a": 88866.96,
+       "b": 201292.32,
+       "change": 112425.36,
+       "share_pct": 140.1433
+      },
+      {
+       "member": "Road Frames",
+       "a": 251389.79,
+       "b": 181334.97,
+       "change": -70054.82,
+       "share_pct": -87.3265
+      },
+      {
+       "member": "Mountain Frames",
+       "a": 226215.98,
+       "b": 241509.46,
+       "change": 15293.48,
+       "share_pct": 19.064
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "Canada",
+       "a": 111372.58,
+       "b": 160372.01,
+       "change": 48999.43,
+       "share_pct": 61.08
+      },
+      {
+       "member": "United States",
+       "a": 517993.62,
+       "b": 549215.9,
+       "change": 31222.28,
+       "share_pct": 38.92
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 612575.8,
+       "b": 685517.6,
+       "change": 72941.8,
+       "share_pct": 90.9253
+      },
+      {
+       "member": "Volume Discount",
+       "a": 16790.41,
+       "b": 24070.31,
+       "change": 7279.9,
+       "share_pct": 9.0747
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Southwest",
+       "a": 128165.72,
+       "b": 192903.12,
+       "change": 64737.4,
+       "share_pct": 80.6981
+      },
+      {
+       "member": "Canada",
+       "a": 111372.58,
+       "b": 160372.01,
+       "change": 48999.43,
+       "share_pct": 61.08
+      },
+      {
+       "member": "Southeast",
+       "a": 67909.18,
+       "b": 52747.34,
+       "change": -15161.84,
+       "share_pct": -18.8999
+      }
+     ],
+     "product model": [
+      {
+       "member": "HL Touring Frame",
+       "a": 70062.08,
+       "b": 160281.66,
+       "change": 90219.58,
+       "share_pct": 112.4628
+      },
+      {
+       "member": "HL Road Frame",
+       "a": 148589.7,
+       "b": 103068.0,
+       "change": -45521.7,
+       "share_pct": -56.7449
+      },
+      {
+       "member": "LL Touring Frame",
+       "a": 18804.89,
+       "b": 41010.66,
+       "change": 22205.77,
+       "share_pct": 27.6805
+      }
+     ],
+     "colour": [
+      {
+       "member": "Blue",
+       "a": 39728.56,
+       "b": 100992.57,
+       "change": 61264.01,
+       "share_pct": 76.3684
+      },
+      {
+       "member": "Yellow",
+       "a": 121588.7,
+       "b": 153477.55,
+       "change": 31888.85,
+       "share_pct": 39.7509
+      },
+      {
+       "member": "Red",
+       "a": 93620.1,
+       "b": 68712.0,
+       "change": -24908.1,
+       "share_pct": -31.0491
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "HL Touring Frame",
+      "a": 70062.08,
+      "b": 160281.66,
+      "change": 90219.58,
+      "share_pct": 112.4628,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "product model",
+      "member": "HL Touring Frame"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x06",
+   "split": "dev_hard",
+   "question": "Why did internet sales in North America grow in December 2011?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {
+    "sales territory group": "North America"
+   },
+   "period_a": "2011-11",
+   "period_b": "2011-12",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Red"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2011-11",
+     "start": "2011-11-01",
+     "end": "2011-11-30"
+    },
+    "period_b": {
+     "label": "2011-12",
+     "start": "2011-12-01",
+     "end": "2011-12-31"
+    },
+    "total_a": 300503.35,
+    "total_b": 348810.64,
+    "change": 48307.29,
+    "change_pct": 16.0755,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 300503.35,
+       "b": 348810.64,
+       "change": 48307.29,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 239578.53,
+       "b": 302761.67,
+       "change": 63183.14,
+       "share_pct": 130.7942
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 60924.82,
+       "b": 46048.97,
+       "change": -14875.85,
+       "share_pct": -30.7942
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "United States",
+       "a": 257246.57,
+       "b": 282238.43,
+       "change": 24991.86,
+       "share_pct": 51.7352
+      },
+      {
+       "member": "Canada",
+       "a": 43256.78,
+       "b": 66572.22,
+       "change": 23315.44,
+       "share_pct": 48.2648
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 300503.35,
+       "b": 341480.59,
+       "change": 40977.24,
+       "share_pct": 84.8262
+      },
+      {
+       "member": "Volume Discount",
+       "a": 0.0,
+       "b": 7330.05,
+       "change": 7330.05,
+       "share_pct": 15.1738
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Northwest",
+       "a": 84194.22,
+       "b": 119917.91,
+       "change": 35723.69,
+       "share_pct": 73.9509
+      },
+      {
+       "member": "Canada",
+       "a": 43256.78,
+       "b": 66572.22,
+       "change": 23315.44,
+       "share_pct": 48.2648
+      },
+      {
+       "member": "Southwest",
+       "a": 173052.35,
+       "b": 162320.52,
+       "change": -10731.83,
+       "share_pct": -22.2158
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-150",
+       "a": 232587.55,
+       "b": 275526.79,
+       "change": 42939.24,
+       "share_pct": 88.8877
+      },
+      {
+       "member": "Road-250",
+       "a": 0.0,
+       "b": 20943.0,
+       "change": 20943.0,
+       "share_pct": 43.3537
+      },
+      {
+       "member": "Mountain-100",
+       "a": 60924.82,
+       "b": 43999.87,
+       "change": -16924.95,
+       "share_pct": -35.036
+      }
+     ],
+     "colour": [
+      {
+       "member": "Red",
+       "a": 236782.14,
+       "b": 290539.93,
+       "change": 53757.79,
+       "share_pct": 111.283
+      },
+      {
+       "member": "Silver",
+       "a": 23799.93,
+       "b": 16999.95,
+       "change": -6799.98,
+       "share_pct": -14.0765
+      },
+      {
+       "member": "Black",
+       "a": 39921.28,
+       "b": 41270.76,
+       "change": 1349.48,
+       "share_pct": 2.7935
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Red",
+      "a": 236782.14,
+      "b": 290539.93,
+      "change": 53757.79,
+      "share_pct": 111.283,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Red"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y06",
+   "split": "heldout_hard",
+   "question": "Why did total units of Bikes in Europe fall in May 2013?",
+   "expected_status": "answered",
+   "metric": "total_units",
+   "filters": {
+    "product category": "Bikes",
+    "sales territory group": "Europe"
+   },
+   "period_a": "2013-04",
+   "period_b": "2013-05",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Blue"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "total_units",
+    "expression": "SUM(FactSales.OrderQuantity)",
+    "table": "FactSales",
+    "additive": true,
+    "period_a": {
+     "label": "2013-04",
+     "start": "2013-04-01",
+     "end": "2013-04-30"
+    },
+    "period_b": {
+     "label": "2013-05",
+     "start": "2013-05-01",
+     "end": "2013-05-31"
+    },
+    "total_a": 1130.0,
+    "total_b": 949.0,
+    "change": -181.0,
+    "change_pct": -16.0177,
+    "sql_total": "SELECT SUM(FactSales.OrderQuantity) AS value FROM FactSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactSales.PromotionKey WHERE FactSales.OrderDate BETWEEN ? AND ? AND DimProductCategory.EnglishProductCategoryName = ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     },
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "channel": [
+      {
+       "member": "Reseller",
+       "a": 939.0,
+       "b": 701.0,
+       "change": -238.0,
+       "share_pct": 131.4917
+      },
+      {
+       "member": "Internet",
+       "a": 191.0,
+       "b": 248.0,
+       "change": 57.0,
+       "share_pct": -31.4917
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Touring Bikes",
+       "a": 621.0,
+       "b": 313.0,
+       "change": -308.0,
+       "share_pct": 170.1657
+      },
+      {
+       "member": "Road Bikes",
+       "a": 251.0,
+       "b": 373.0,
+       "change": 122.0,
+       "share_pct": -67.4033
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 258.0,
+       "b": 263.0,
+       "change": 5.0,
+       "share_pct": -2.7624
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "France",
+       "a": 621.0,
+       "b": 217.0,
+       "change": -404.0,
+       "share_pct": 223.2044
+      },
+      {
+       "member": "United Kingdom",
+       "a": 289.0,
+       "b": 507.0,
+       "change": 218.0,
+       "share_pct": -120.442
+      },
+      {
+       "member": "Germany",
+       "a": 220.0,
+       "b": 225.0,
+       "change": 5.0,
+       "share_pct": -2.7624
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 992.0,
+       "b": 861.0,
+       "change": -131.0,
+       "share_pct": 72.3757
+      },
+      {
+       "member": "Volume Discount",
+       "a": 138.0,
+       "b": 88.0,
+       "change": -50.0,
+       "share_pct": 27.6243
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "France",
+       "a": 621.0,
+       "b": 217.0,
+       "change": -404.0,
+       "share_pct": 223.2044
+      },
+      {
+       "member": "United Kingdom",
+       "a": 289.0,
+       "b": 507.0,
+       "change": 218.0,
+       "share_pct": -120.442
+      },
+      {
+       "member": "Germany",
+       "a": 220.0,
+       "b": 225.0,
+       "change": 5.0,
+       "share_pct": -2.7624
+      }
+     ],
+     "product model": [
+      {
+       "member": "Touring-3000",
+       "a": 252.0,
+       "b": 125.0,
+       "change": -127.0,
+       "share_pct": 70.1657
+      },
+      {
+       "member": "Touring-1000",
+       "a": 248.0,
+       "b": 141.0,
+       "change": -107.0,
+       "share_pct": 59.116
+      },
+      {
+       "member": "Touring-2000",
+       "a": 121.0,
+       "b": 47.0,
+       "change": -74.0,
+       "share_pct": 40.884
+      }
+     ],
+     "colour": [
+      {
+       "member": "Blue",
+       "a": 379.0,
+       "b": 173.0,
+       "change": -206.0,
+       "share_pct": 113.8122
+      },
+      {
+       "member": "Black",
+       "a": 240.0,
+       "b": 270.0,
+       "change": 30.0,
+       "share_pct": -16.5746
+      },
+      {
+       "member": "Yellow",
+       "a": 371.0,
+       "b": 351.0,
+       "change": -20.0,
+       "share_pct": 11.0497
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Blue",
+      "a": 379.0,
+      "b": 173.0,
+      "change": -206.0,
+      "share_pct": 113.8122,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Blue"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "x07",
+   "split": "dev_hard",
+   "question": "Why did internet sales fall in July 2012?",
+   "expected_status": "answered",
+   "metric": "internet_sales",
+   "filters": {},
+   "period_a": "2012-06",
+   "period_b": "2012-07",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Black"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "internet_sales",
+    "expression": "ROUND(SUM(FactInternetSales.SalesAmount), 2)",
+    "table": "FactInternetSales",
+    "additive": true,
+    "period_a": {
+     "label": "2012-06",
+     "start": "2012-06-01",
+     "end": "2012-06-30"
+    },
+    "period_b": {
+     "label": "2012-07",
+     "start": "2012-07-01",
+     "end": "2012-07-31"
+    },
+    "total_a": 555160.14,
+    "total_b": 444558.23,
+    "change": -110601.91,
+    "change_pct": -19.9225,
+    "sql_total": "SELECT ROUND(SUM(FactInternetSales.SalesAmount), 2) AS value FROM FactInternetSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactInternetSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactInternetSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactInternetSales.PromotionKey WHERE FactInternetSales.OrderDate BETWEEN ? AND ?",
+    "sources": {
+     "Internet": {
+      "first": "2010-12-29",
+      "last": "2014-01-28"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Bikes",
+       "a": 555160.14,
+       "b": 444558.23,
+       "change": -110601.91,
+       "share_pct": 100.0
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Road Bikes",
+       "a": 328710.23,
+       "b": 248911.76,
+       "change": -79798.47,
+       "share_pct": 72.1493
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 226449.91,
+       "b": 195646.47,
+       "change": -30803.44,
+       "share_pct": 27.8507
+      }
+     ],
+     "sales territory group": [
+      {
+       "member": "Europe",
+       "a": 200608.32,
+       "b": 136022.55,
+       "change": -64585.77,
+       "share_pct": 58.3948
+      },
+      {
+       "member": "North America",
+       "a": 157259.16,
+       "b": 118372.05,
+       "change": -38887.11,
+       "share_pct": 35.1595
+      },
+      {
+       "member": "Pacific",
+       "a": 197292.67,
+       "b": 190163.62,
+       "change": -7129.05,
+       "share_pct": 6.4457
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "France",
+       "a": 79366.26,
+       "b": 38544.69,
+       "change": -40821.57,
+       "share_pct": 36.9086
+      },
+      {
+       "member": "United States",
+       "a": 133401.07,
+       "b": 102084.64,
+       "change": -31316.43,
+       "share_pct": 28.3145
+      },
+      {
+       "member": "Germany",
+       "a": 51589.37,
+       "b": 35733.88,
+       "change": -15855.49,
+       "share_pct": 14.3356
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 481942.54,
+       "b": 367320.27,
+       "change": -114622.27,
+       "share_pct": 103.635
+      },
+      {
+       "member": "Volume Discount",
+       "a": 73217.6,
+       "b": 77237.96,
+       "change": 4020.36,
+       "share_pct": -3.635
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "France",
+       "a": 79366.26,
+       "b": 38544.69,
+       "change": -40821.57,
+       "share_pct": 36.9086
+      },
+      {
+       "member": "Southwest",
+       "a": 83301.35,
+       "b": 55876.53,
+       "change": -27424.82,
+       "share_pct": 24.796
+      },
+      {
+       "member": "Germany",
+       "a": 51589.37,
+       "b": 35733.88,
+       "change": -15855.49,
+       "share_pct": 14.3356
+      }
+     ],
+     "product model": [
+      {
+       "member": "Road-250",
+       "a": 240495.45,
+       "b": 190232.25,
+       "change": -50263.2,
+       "share_pct": 45.4451
+      },
+      {
+       "member": "Mountain-200",
+       "a": 226449.91,
+       "b": 195646.47,
+       "change": -30803.44,
+       "share_pct": 27.8507
+      },
+      {
+       "member": "Road-550-W",
+       "a": 42018.38,
+       "b": 25010.94,
+       "change": -17007.44,
+       "share_pct": 15.3772
+      }
+     ],
+     "colour": [
+      {
+       "member": "Black",
+       "a": 304228.5,
+       "b": 198084.48,
+       "change": -106144.02,
+       "share_pct": 95.9694
+      },
+      {
+       "member": "Red",
+       "a": 111556.54,
+       "b": 130320.35,
+       "change": 18763.81,
+       "share_pct": -16.9652
+      },
+      {
+       "member": "Yellow",
+       "a": 42018.38,
+       "b": 25010.94,
+       "change": -17007.44,
+       "share_pct": 15.3772
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Black",
+      "a": 304228.5,
+      "b": 198084.48,
+      "change": -106144.02,
+      "share_pct": 95.9694,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Black"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  },
+  {
+   "id": "y07",
+   "split": "heldout_hard",
+   "question": "Why did reseller sales in the Pacific grow in July 2013?",
+   "expected_status": "answered",
+   "metric": "reseller_sales",
+   "filters": {
+    "sales territory group": "Pacific"
+   },
+   "period_a": "2013-06",
+   "period_b": "2013-07",
+   "intent": {
+    "completeness": false,
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Yellow"
+     }
+    ]
+   },
+   "reference": {
+    "metric": "reseller_sales",
+    "expression": "ROUND(SUM(FactResellerSales.SalesAmount), 2)",
+    "table": "FactResellerSales",
+    "additive": true,
+    "period_a": {
+     "label": "2013-06",
+     "start": "2013-06-01",
+     "end": "2013-06-30"
+    },
+    "period_b": {
+     "label": "2013-07",
+     "start": "2013-07-01",
+     "end": "2013-07-31"
+    },
+    "total_a": 63379.63,
+    "total_b": 76501.65,
+    "change": 13122.02,
+    "change_pct": 20.7038,
+    "sql_total": "SELECT ROUND(SUM(FactResellerSales.SalesAmount), 2) AS value FROM FactResellerSales LEFT JOIN DimProduct ON DimProduct.ProductKey = FactResellerSales.ProductKey LEFT JOIN DimProductSubcategory ON DimProductSubcategory.ProductSubcategoryKey = DimProduct.ProductSubcategoryKey LEFT JOIN DimProductCategory ON DimProductCategory.ProductCategoryKey = DimProductSubcategory.ProductCategoryKey LEFT JOIN DimSalesTerritory ON DimSalesTerritory.SalesTerritoryKey = FactResellerSales.SalesTerritoryKey LEFT JOIN DimPromotion ON DimPromotion.PromotionKey = FactResellerSales.PromotionKey WHERE FactResellerSales.OrderDate BETWEEN ? AND ? AND DimSalesTerritory.SalesTerritoryGroup = ?",
+    "sources": {
+     "Reseller": {
+      "first": "2010-12-29",
+      "last": "2013-11-29"
+     }
+    },
+    "gaps": [],
+    "like_for_like": null,
+    "top_movers": {
+     "product category": [
+      {
+       "member": "Components",
+       "a": 1283.16,
+       "b": 12103.52,
+       "change": 10820.36,
+       "share_pct": 82.4596
+      },
+      {
+       "member": "Bikes",
+       "a": 61364.99,
+       "b": 63843.85,
+       "change": 2478.86,
+       "share_pct": 18.8908
+      },
+      {
+       "member": "Clothing",
+       "a": 654.19,
+       "b": 550.16,
+       "change": -104.03,
+       "share_pct": -0.7928
+      }
+     ],
+     "product subcategory": [
+      {
+       "member": "Touring Frames",
+       "a": 602.35,
+       "b": 12040.35,
+       "change": 11438.0,
+       "share_pct": 87.1665
+      },
+      {
+       "member": "Road Bikes",
+       "a": 0.0,
+       "b": 1466.01,
+       "change": 1466.01,
+       "share_pct": 11.1721
+      },
+      {
+       "member": "Mountain Bikes",
+       "a": 0.0,
+       "b": 1376.99,
+       "change": 1376.99,
+       "share_pct": 10.4937
+      }
+     ],
+     "sales territory country": [
+      {
+       "member": "Australia",
+       "a": 63379.63,
+       "b": 76501.65,
+       "change": 13122.02,
+       "share_pct": 100.0
+      }
+     ],
+     "promotion type": [
+      {
+       "member": "No Discount",
+       "a": 63379.63,
+       "b": 76501.65,
+       "change": 13122.02,
+       "share_pct": 100.0
+      }
+     ],
+     "sales territory region": [
+      {
+       "member": "Australia",
+       "a": 63379.63,
+       "b": 76501.65,
+       "change": 13122.02,
+       "share_pct": 100.0
+      }
+     ],
+     "product model": [
+      {
+       "member": "HL Touring Frame",
+       "a": 602.35,
+       "b": 10239.88,
+       "change": 9637.53,
+       "share_pct": 73.4455
+      },
+      {
+       "member": "Touring-3000",
+       "a": 11135.25,
+       "b": 7126.56,
+       "change": -4008.69,
+       "share_pct": -30.5493
+      },
+      {
+       "member": "Touring-2000",
+       "a": 8746.92,
+       "b": 12391.47,
+       "change": 3644.55,
+       "share_pct": 27.7743
+      }
+     ],
+     "colour": [
+      {
+       "member": "Yellow",
+       "a": 24135.94,
+       "b": 32832.51,
+       "change": 8696.57,
+       "share_pct": 66.2746
+      },
+      {
+       "member": "Black",
+       "a": 548.97,
+       "b": 3052.97,
+       "change": 2504.0,
+       "share_pct": 19.0824
+      },
+      {
+       "member": "Blue",
+       "a": 38248.66,
+       "b": 40513.49,
+       "change": 2264.83,
+       "share_pct": 17.2598
+      }
+     ]
+    },
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Yellow",
+      "a": 24135.94,
+      "b": 32832.51,
+      "change": 8696.57,
+      "share_pct": 66.2746,
+      "rank": 1
+     }
+    ]
+   },
+   "label_rules": {
+    "kind": "answerable",
+    "must_name": [
+     {
+      "dimension": "colour",
+      "member": "Yellow"
+     }
+    ],
+    "completeness": false,
+    "data_note_patterns": [],
+    "must_not_say": []
+   }
+  }
+ ]
+}
