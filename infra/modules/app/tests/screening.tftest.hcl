@@ -106,6 +106,18 @@ run "off_by_default_creates_nothing_and_changes_no_ingestion_setting" {
   }
 }
 
+run "off_the_alarm_text_is_as_before" {
+  command = apply
+  variables {
+    name           = "aref-dev"
+    ingest_enabled = true
+  }
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.ingest_failed[0].alarm_description == "A document ingestion run failed after its retries. Read the document's record (docs/records/) and the function's log."
+    error_message = "off: the alarm is, word for word, the one before"
+  }
+}
+
 run "on_with_everything_it_needs" {
   command = apply
   variables {
@@ -215,9 +227,63 @@ run "on_with_everything_it_needs" {
     condition = ({ for s in jsondecode(aws_iam_role_policy.ingest_screening[0].policy).Statement : s.Sid => [s.Action, s.Resource] } == {
       AskTheScreeningModel = [["bedrock:InvokeModel"], ["arn:aws:bedrock:ap-south-1::foundation-model/deepseek.v3.2"]]
       ApplyTheOneGuardrail = [["bedrock:ApplyGuardrail"], ["arn:aws:bedrock:ap-south-1:111122223333:guardrail/mockid"]]
+      CountTheDaysDollars  = [["dynamodb:GetItem", "dynamodb:UpdateItem"], ["arn:aws:dynamodb:ap-south-1:111122223333:table/mock"]]
     TellGoneFromDenied = [["s3:ListBucket"], ["arn:aws:s3:::mock"]] })
     error_message = "the function gains one model, one guardrail and the listing of its own uploads bucket"
   }
+}
+
+run "a_refusal_a_person_must_see_ends_in_failed_and_is_not_tried_again" {
+  command = apply
+  variables {
+    name                       = "aref-dev"
+    ingest_enabled             = true
+    guardrail_enabled          = true
+    document_screening_enabled = true
+    ingest_approved_senders    = "{\"AROAEXAMPLEID\":\"finance\"}"
+  }
+  assert {
+    condition = alltrue([for name in ["Door", "Land", "Check"] :
+      toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "Rejected"])
+      == setintersection(toset(jsondecode(aws_sfn_state_machine.ingest[0].definition).States[name].Retry[0].ErrorEquals),
+    toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "Rejected"]))])
+    error_message = "a virus, an unknown sender, a missing right and a spent day are answers: no second try"
+  }
+  assert {
+    condition = (jsondecode(aws_sfn_state_machine.ingest[0].definition).States.Outcome.Default == "Failed"
+      && one(jsondecode(aws_sfn_state_machine.ingest[0].definition).States.Outcome.Choices).StringEquals == "rejected"
+    && aws_cloudwatch_metric_alarm.ingest_failed[0].metric_name == "ExecutionsFailed")
+    error_message = "only the status rejected ends well: refused ends in Failed, and the alarm counts it"
+  }
+  assert {
+    condition = (nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["SCREENING_DAILY_USD_CAP"]) == "0.5"
+    && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["BUDGET_TABLE"]) == aws_dynamodb_table.budget.name)
+    error_message = "the paid checks have a daily limit of their own"
+  }
+}
+
+run "a_name_or_an_arn_instead_of_an_id_stops_the_plan" {
+  command = plan
+  variables {
+    name                       = "aref-dev"
+    ingest_enabled             = true
+    guardrail_enabled          = true
+    document_screening_enabled = true
+    ingest_approved_senders    = "{\"AROAEXAMPLEID:session\":\"finance\"}"
+  }
+  expect_failures = [terraform_data.screening_is_complete]
+}
+
+run "a_sender_without_a_name_stops_the_plan" {
+  command = plan
+  variables {
+    name                       = "aref-dev"
+    ingest_enabled             = true
+    guardrail_enabled          = true
+    document_screening_enabled = true
+    ingest_approved_senders    = "{\"AROAEXAMPLEID\":\"\"}"
+  }
+  expect_failures = [terraform_data.screening_is_complete]
 }
 
 run "without_a_sender_list_the_plan_stops" {

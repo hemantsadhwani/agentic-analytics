@@ -33,6 +33,16 @@ variable "ingest_approved_senders" {
   sensitive   = true
 }
 
+variable "document_screening_daily_usd_cap" {
+  description = "Dollars a day for the paid checks on documents, counted apart from the chat's daily cap (ADR-0044). Over it, uploads wait for the next day."
+  type        = number
+  default     = 0.5
+  validation {
+    condition     = var.document_screening_daily_usd_cap > 0 && var.document_screening_daily_usd_cap <= 5
+    error_message = "document_screening_daily_usd_cap is more than 0 and at most 5 dollars a day."
+  }
+}
+
 locals {
   screening_on       = var.document_screening_enabled && local.ingest_on
   screening_scan     = "${local.ingest_name}-scan"
@@ -40,6 +50,9 @@ locals {
   screening_model    = "deepseek.v3.2" # the model the screen was measured with (docs/evidence/document_screening.md)
   # try(): text that is not a JSON object counts as no list at all, and the precondition below stops the plan
   approved_senders_count = nonsensitive(try(length(keys(jsondecode(var.ingest_approved_senders))), 0))
+  # An id as AWS gives it to a user (AIDA...) or a role (AROA...), nothing after it, and a name in words.
+  approved_senders_wrong = nonsensitive(try(length([for id, name in jsondecode(var.ingest_approved_senders) : id
+  if !can(regex("^(AIDA|AROA)[A-Z0-9]+$", id)) || !can(regex("[[:alpha:]]", name)) || !can(tostring(name))]), 1))
 
   screening_env = { for k, v in {
     DOCUMENT_SCREENING      = "on"
@@ -47,10 +60,16 @@ locals {
     AR_GUARDRAIL_ID         = lookup(local.chat_guardrail_env, "AR_GUARDRAIL_ID", "")
     AR_GUARDRAIL_VERSION    = lookup(local.chat_guardrail_env, "AR_GUARDRAIL_VERSION", "")
     INGEST_APPROVED_SENDERS = var.ingest_approved_senders
+    BUDGET_TABLE            = aws_dynamodb_table.budget.name
+    SCREENING_DAILY_USD_CAP = tostring(var.document_screening_daily_usd_cap)
   } : k => v if local.screening_on }
 
   # A check that did not answer is retried like any other busy service, then the run fails.
   screening_retry = local.screening_on ? ["ScreenUnavailable"] : []
+  # These give the same answer again: a missing right or setting, today's dollars spent, a refusal at the
+  # door, a verdict that did not come in ten minutes. All of them end in Failed, so the alarm rings.
+  screening_no_retry = (local.screening_on
+  ? ["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout"] : [])
 
   # --- the state machine's changes: laid over ingest_definition's states ---
   screening_states = { for name, state in {
@@ -114,6 +133,10 @@ resource "terraform_data" "screening_is_complete" {
       condition     = local.approved_senders_count > 0
       error_message = "document_screening_enabled needs ingest_approved_senders: a JSON object, S3 principal id -> name. With nobody on it every upload would be refused."
     }
+    precondition {
+      condition     = local.approved_senders_wrong == 0
+      error_message = "ingest_approved_senders: every key is the id of a user (AIDA...) or a role (AROA...) with nothing after it, and every value is a name."
+    }
   }
 }
 
@@ -130,6 +153,10 @@ resource "aws_iam_role_policy" "ingest_screening" {
       Resource = ["arn:aws:bedrock:${local.region}::foundation-model/${local.screening_model}"] },
       { Sid = "ApplyTheOneGuardrail", Effect = "Allow", Action = ["bedrock:ApplyGuardrail"],
       Resource = [for g in aws_bedrock_guardrail.chat : g.guardrail_arn] },
+      # The day's dollars for screening: one item a day of its own in the budget table.
+      { Sid      = "CountTheDaysDollars", Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+        Resource = [aws_dynamodb_table.budget.arn],
+      Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["screening#*"] } } },
       # An upload deleted while it waited must read as "gone" (404), not as "denied" (403).
       { Sid = "TellGoneFromDenied", Effect = "Allow", Action = ["s3:ListBucket"],
       Resource = [aws_s3_bucket.ingest[0].arn] },

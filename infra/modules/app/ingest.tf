@@ -149,7 +149,7 @@ locals {
   # wins, and States.ALL must come last.
   ingest_retry = [
     # a refusal or a parse that cannot work: never retried, straight to the fail step
-    { ErrorEquals = ["Rejected", "ParseFailed", "IndexRejected", "ValueError"], MaxAttempts = 0 },
+    { ErrorEquals = concat(["Rejected", "ParseFailed", "IndexRejected", "ValueError"], local.screening_no_retry), MaxAttempts = 0 },
     # someone else is busy (Bedrock throttles, the index lost a race, Lambda is short of room):
     # wait and try again, longer each time, with jitter so parallel items do not retry together
     { ErrorEquals = concat(["Throttled", "IndexBusy", "ThrottlingException", "Lambda.TooManyRequestsException",
@@ -575,7 +575,7 @@ resource "aws_cloudwatch_event_target" "ingest" {
 resource "aws_cloudwatch_metric_alarm" "ingest_failed" {
   count               = local.ingest_on ? 1 : 0
   alarm_name          = "${local.ingest_name}-failed"
-  alarm_description   = "A document ingestion run failed after its retries. Read the document's record (docs/records/) and the function's log."
+  alarm_description   = "A document ingestion run failed after its retries${local.screening_on ? ", or an upload was refused at the door (a virus, an unknown sender)" : ""}. Read the document's record (docs/records/) and the function's log."
   namespace           = "AWS/States"
   metric_name         = "ExecutionsFailed"
   dimensions          = { StateMachineArn = local.ingest_sfn_arn }
