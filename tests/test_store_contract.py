@@ -376,3 +376,19 @@ def test_default_path_imports_no_cloud_library(tmp_path):
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env,
                          cwd=tmp_path, check=True)
     assert out.stdout.strip() == "[]"
+
+
+def test_query_reads_on_behind_a_key(store, owners):
+    """With ``after`` a caller reads everything, page by page, in both orders, one owner at a time."""
+    me, other = owners
+    for n in range(7):
+        store.put(me, "word", f"k{n}", {"n": n})
+    store.put(other, "word", "k9", {"n": 99})
+    store.put(me, "zebra", "k9", {"n": 98})
+    seen, after = [], None
+    while page := store.query(me, "word", newest_first=False, limit=3, after=after):
+        seen += [body["n"] for _, body in page]
+        after = page[-1][0]
+    assert seen == [0, 1, 2, 3, 4, 5, 6]
+    assert [k for k, _ in store.query(me, "word", limit=2, after="k5")] == ["k4", "k3"]
+    assert store.query(me, "word", newest_first=False, after="k6") == []

@@ -66,7 +66,8 @@ class StateStore(Protocol):
     def get(self, owner: str, kind: str, key: str) -> dict[str, Any] | None: ...
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]: ...
+              limit: int = 50, after: str | None = None) -> list[Item]:
+        """At most ``limit`` items in key order. ``after``: start behind this key, to read on."""
 
     def delete(self, owner: str, kind: str, key: str) -> bool: ...
 
