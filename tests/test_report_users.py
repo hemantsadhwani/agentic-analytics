@@ -7,6 +7,8 @@ checkpointer surviving a pause between two "processes". All offline: AWS is ``mo
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 pytest.importorskip("langgraph")
@@ -269,6 +271,11 @@ def test_dynamodb_checkpoint_survives_the_pause_between_two_processes(tmp_path, 
     store, blobs = MemoryStore(), LocalBlobs(tmp_path / "blobs")
     _paused_run(tmp_path, sales_db, store=store, blobs=blobs, started_by="ravi",
                 checkpointer=checkpointer_for(checkpoint_table))
+
+    import boto3
+    items = boto3.client("dynamodb").scan(TableName="report-checkpoints")["Items"]
+    days = [(int(i["ttl"]["N"]) - time.time()) / 86400 for i in items]
+    assert items and all(89.9 < d <= 90 for d in days)      # every item says when it may be deleted
 
     later = build_graph(checkpointer_for(checkpoint_table), provider=FactsFakeProvider(),
                         store=store, blobs=blobs)

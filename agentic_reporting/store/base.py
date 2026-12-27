@@ -2,7 +2,8 @@
 
 An item is addressed by three names: ``(owner, kind, key)``.
 
-* ``owner`` is the partition (ADR-0019): ``"org"`` or ``"u:<user id>"``. Every method takes
+* ``owner`` is the partition (ADR-0019): ``"org"`` (or one of its parts, ``shard_owner``) or
+  ``"u:<user id>"``. Every method takes
   it first, and no method reads across owners. That is the isolation design.
 * ``kind`` groups items of one sort: ``chat_turn``, ``report_run``, ``budget``.
 * ``key`` names one item inside an owner's kind. Callers that want time order use keys that
@@ -29,6 +30,7 @@ from agentic_reporting.identity import ORG, valid_user_id
 MAX_LIMIT = 200          # most items one query returns
 MAX_K = 50               # most neighbours one nearest() returns
 _KIND = re.compile(r"[a-z][a-z0-9_]{0,31}")
+_ORG_PART = re.compile(re.escape(ORG) + r"\.[1-9][0-9]?")
 _COUNTER = _KIND         # counter names follow the same rule as kinds
 _BAD_KEY_CHAR = re.compile(r"[#\x00-\x1f\x7f]")    # '#' joins kind and key in DynamoDB
 
@@ -76,9 +78,15 @@ class StateStore(Protocol):
 
 # --- checks -------------------------------------------------------------------------------
 
+def shard_owner(n: int) -> str:
+    """Part ``n`` of what everybody shares: ``org``, ``org.1``, ``org.2``, ... For rows that every
+    answer writes: one owner is one DynamoDB partition, and that takes 1,000 writes a second."""
+    return ORG if n == 0 else f"{ORG}.{n}"
+
+
 def valid_owner(owner: object) -> bool:
-    """``"org"``, or ``"u:"`` followed by a valid user id."""
-    if owner == ORG:
+    """``"org"`` or a part of it, or ``"u:"`` followed by a valid user id."""
+    if owner == ORG or (isinstance(owner, str) and _ORG_PART.fullmatch(owner)):
         return True
     return isinstance(owner, str) and owner.startswith("u:") and valid_user_id(owner[2:])
 

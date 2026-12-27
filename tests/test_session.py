@@ -18,7 +18,15 @@ from session_helpers import BOOK, Q_CANADA, book_sql, make_db, make_deps, rows_o
 from agentic_reporting import chat, session
 from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.identity import User
-from agentic_reporting.session import NO_THREAD, Limits, ask_as
+from agentic_reporting.session import (
+    NO_THREAD,
+    Limits,
+    ask_as,
+    get_thread,
+    remembered,
+    threads,
+    turn_key,
+)
 from agentic_reporting.store.memory import MemoryStore
 
 ASHA, RAVI = User("asha"), User("ravi")
@@ -322,3 +330,19 @@ def test_store_is_only_touched_under_the_callers_owner(db: Path) -> None:
               "Sales of Atlas Laptop", "forget everything", "yes"):
         ask_as(RAVI, m, deps, thread=t.thread)
     assert Spy.owners == {"u:ravi"}
+
+
+def test_a_thread_is_deleted_90_days_after_its_last_use(tmp_path):
+    now = [1_900_000_000.0]
+    deps = make_deps(make_db(tmp_path), store=MemoryStore(clock=lambda: now[0]), clock=lambda: now[0])
+    asha = User("asha")
+    ask_as(asha, "remember that MB38 means Mountain-200 Black, 38", deps)
+    first = ask_as(asha, Q_CANADA, deps)
+    now[0] += 80 * 86400
+    ask_as(asha, Q_CANADA, deps, thread=first.thread)                    # still in use
+    now[0] += 80 * 86400                                                 # turn 1 is 160 days old
+    assert get_thread(deps.store, "u:asha", first.thread)["turns"] == 2
+    assert deps.store.get("u:asha", "turn", turn_key(first.thread, 1)) is None
+    now[0] += 11 * 86400
+    assert threads(deps.store, "u:asha") == []
+    assert "MB38" in remembered(deps.store, "u:asha")                    # a saved term stays

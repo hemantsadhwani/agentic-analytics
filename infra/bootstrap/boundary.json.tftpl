@@ -138,6 +138,15 @@
       ]
     },
     {
+      "Sid": "ReadAppSecrets",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": [
+        "arn:aws:secretsmanager:${region}:${account_id}:secret:aref-dev-*",
+        "arn:aws:secretsmanager:${region}:${account_id}:secret:aref-prod-*"
+      ]
+    },
+    {
       "Sid": "MlflowApps",
       "Effect": "Allow",
       "Action": "sagemaker:CallMlflowAppApi",

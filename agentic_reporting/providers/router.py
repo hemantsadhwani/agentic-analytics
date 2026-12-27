@@ -43,10 +43,22 @@ def get_provider(name: str | None = None, model: str | None = None) -> Provider:
     ``model`` (or ``$LLM_MODEL``) overrides the provider's default model. No network
     call happens here; credentials are checked on the first ``complete``. When tracing
     is on, the provider comes back wrapped so every call is a span (``tracing``, ADR-0037).
+    With ``$BACKUP_MODEL`` set, a Bedrock model that cannot answer hands over (``backup.py``).
     """
     chosen = resolve_name(name)
     provider = _build(chosen, model or os.environ.get("LLM_MODEL") or None)
+    backup = os.environ.get("BACKUP_MODEL")
+    if chosen == "bedrock-converse" and backup and backup != provider.model:
+        return _with_backup(provider.model, backup)
     return tracing.wrap(provider)   # a no-op unless tracing is on
+
+
+def _with_backup(model: str, backup: str) -> Provider:
+    """``model`` with ``backup`` behind it: one try each, and a span for each call."""
+    from agentic_reporting.providers.backup import BackupProvider
+    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+    first, second = (tracing.wrap(BedrockConverseProvider(model=m, attempts=1)) for m in (model, backup))
+    return BackupProvider(first, second)
 
 
 def _build(chosen: str, model: str | None) -> Provider:

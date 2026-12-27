@@ -239,8 +239,9 @@ nobody asks, so an idle day costs about nothing.
   front door, its worker, the forecast pipeline, a failed document run, and answers reaching 80% of
   the daily cap. The dashboard `<env>-overview` shows the same numbers.
 - **Optional:** the forecast MCP server as its own Lambda, called with IAM signing.
-- **Limits that save money:** the public page stops at 300 questions or $1 of model spend a
-  day; a signed-in person gets 50 questions and $0.50 a day; report runs are capped at 3 per
+- **Limits that save money:** one dollar cap a day covers the public chat, the
+  signed-in chat and the reports together ($0.30 on prod, $0.20 on dev). The public page also stops
+  at 300 questions, and a signed-in person at 50 questions or $0.10; report runs are capped at 3 per
   person and 20 per team a day, and 20 model calls or $0.05 each; `api_enabled=false` makes
   every question answer 503 with no model call.
 - **What was measured on 5 Dec 2026:** the smoke test passed all three questions; the first
@@ -304,7 +305,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 42 pages, each with a diagram first (numbered 0001 to 0042) |
+| [docs/adr](docs/adr/) | One page per decision, 43 pages, each with a diagram first (numbered 0001 to 0044; there is no 0043) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -434,7 +435,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0039 one house standard](docs/adr/0039-one-house-standard.md) ·
 [0040 the document search on Postgres with pgvector (replaced)](docs/adr/0040-document-index-on-postgres-with-pgvector.md) ·
 [0041 the document search on Amazon S3 Vectors](docs/adr/0041-document-index-on-s3-vectors.md) ·
-[0042 which region for what](docs/adr/0042-which-region-for-what.md)
+[0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
+[0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

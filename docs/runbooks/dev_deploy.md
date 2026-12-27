@@ -659,8 +659,8 @@ way: `docs/adr/0028-continue-with-google.md`. One Google client serves dev and p
 - With part B: about $0.01. That is 2 alarms × $0.10 ÷ 30 = $0.0067, plus one image at about
   0.7 GB × $0.10 ÷ 30 = $0.0023, plus S3 at about $0.00003. So about $0.30 a month.
 
-**Per question:** about $0.0003 to $0.0004, almost all of it Gemma. The daily cap stops at
-300 questions or $1 of model spend, whichever comes first.
+**Per question:** about $0.0003 to $0.0004, almost all of it Gemma. The day stops at
+300 public questions, or at $0.20 of model spend from all routes together, whichever comes first.
 
 **One full run of this runbook:** roughly $0.06. Most of it is one CodeBuild build.
 

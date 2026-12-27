@@ -14,6 +14,8 @@
 #     demand-worker-errors     the demand worker
 #     report-failures          the report function, and runs it ended as failed (ReportFailures)
 #     budget-near-cap          answers in the last 24 h >= 80% of daily_call_cap
+#     model-backups            the backup model answered for the chat model (backup.tf)
+#     guardrail-skipped        a Bedrock guardrail check failed and was skipped (backup.tf)
 #
 # Not here, on purpose: dashboards, X-Ray and Application Signals (the deploy role may not create
 # them). The pipeline and MCP functions get no observability environment: they answer no person.
@@ -190,14 +192,14 @@ resource "aws_cloudwatch_metric_alarm" "report_failures" {
 resource "aws_cloudwatch_metric_alarm" "budget_near_cap" {
   count               = var.metrics_namespace != "" ? 1 : 0
   alarm_name          = "${local.name}-budget-near-cap"
-  alarm_description   = "Answers in the last 24 hours reached 80% of the daily question cap (${var.daily_call_cap})."
+  alarm_description   = "Answers in the last 24 hours reached 80% of the daily question cap (${local.size.public_calls})."
   namespace           = var.metrics_namespace
   metric_name         = "Answers"
   dimensions          = { Environment = local.name } # the same value as AR_ENV
   statistic           = "Sum"
   period              = 86400
   evaluation_periods  = 1
-  threshold           = var.daily_call_cap * 0.8
+  threshold           = local.size.public_calls * 0.8
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alarms.arn]

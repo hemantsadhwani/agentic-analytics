@@ -1,11 +1,15 @@
 """The public Operations view (ADR-0037): the last 24 hours of answers, from our own table.
 
-Every answer writes two items (owner ``org``, kept 7 days, the same key): a small row (kind
+Every answer writes two items (kept 7 days, the same key): a small row (kind
 ``ops``: when, route, status, seconds, model cost, error or not) and its trace view (kind
 ``ops_trace``, ``trace_view.py``: names and numbers only). The summary reads the rows alone.
 ``GET /api/ops`` sums the last 24 hours; ``GET /api/ops/trace/{key}`` returns one answer's
 trace. Nothing is read from CloudWatch, so a visitor cannot run up query costs and the service
 needs no new permission. The summary is cached for ``CACHE_SECONDS`` per process.
+
+**Eight partitions, not one.** DynamoDB takes at most 1,000 writes a second under one owner, and
+every answer of every user writes here. So the items are spread over ``org`` and ``org.1`` to
+``org.7``; the key itself says which one, so a trace is still one read. The summary reads all eight.
 
 Never in an item: the question, the answer, a user id, a thread id, an error's message.
 """
@@ -16,15 +20,17 @@ import math
 import re
 import threading
 import time
+import zlib
 from datetime import UTC, datetime
 from typing import Any
 
-from agentic_reporting.store.base import PutOptions
+from agentic_reporting.store.base import ORG, PutOptions, shard_owner
 
-OWNER, KIND, TRACE_KIND = "org", "ops", "ops_trace"
+KIND, TRACE_KIND = "ops", "ops_trace"
+SHARDS = 8                       # owners ``org``, ``org.1``, ... ``org.7``
 KEEP_DAYS = 7
 WINDOW_HOURS = 24
-SCAN = 200                       # newest rows read for the summary (the store's maximum)
+SCAN = 200                       # newest rows read from each partition (the store's maximum)
 CACHE_SECONDS = 60.0
 LIST = 10                        # rows in "slowest" and in "recent"
 _KEY = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z-[0-9a-f]{6,32}$")
@@ -35,6 +41,11 @@ _cache_lock = threading.Lock()
 
 def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{int(ts % 1 * 1000):03d}Z"
+
+
+def _owner(key: str) -> str:
+    """The partition of ``key``: the same key always gives the same one."""
+    return shard_owner(zlib.crc32(key.encode()) % SHARDS)
 
 
 def record(store: Any, seen: dict[str, Any], *, seconds: float, now: float | None = None) -> str | None:
@@ -56,8 +67,8 @@ def record(store: Any, seen: dict[str, Any], *, seconds: float, now: float | Non
                 "model_calls": int((trace or {}).get("model_calls") or 0)}
         keep_days = PutOptions(expires_at=int(now) + KEEP_DAYS * 86400)
         if trace:
-            store.put(OWNER, TRACE_KIND, key, trace, keep_days)
-        store.put(OWNER, KIND, key, body, keep_days)
+            store.put(_owner(key), TRACE_KIND, key, trace, keep_days)
+        store.put(_owner(key), KIND, key, body, keep_days)
         return key
     except Exception:  # noqa: BLE001 - the Operations view is never worth an answer
         return None
@@ -77,6 +88,13 @@ def _row(key: str, b: dict[str, Any]) -> dict[str, Any]:
             "model_calls": b.get("model_calls") or 0}
 
 
+def _newest(store: Any) -> list[tuple[str, dict[str, Any]]]:
+    """The newest rows of every partition, newest first."""
+    items = [item for n in range(SHARDS)
+             for item in store.query(shard_owner(n), KIND, newest_first=True, limit=SCAN)]
+    return sorted(items, key=lambda item: item[0], reverse=True)
+
+
 def summary(store: Any, *, now: float | None = None, cache: bool = True) -> dict[str, Any]:
     """The last ``WINDOW_HOURS`` of answers, for ``GET /api/ops``. Never raises: an unreadable
     store gives ``available: false`` and a reason."""
@@ -92,7 +110,7 @@ def summary(store: Any, *, now: float | None = None, cache: bool = True) -> dict
         out["reason"] = "No state store here."
         return out
     try:
-        items = store.query(OWNER, KIND, newest_first=True, limit=SCAN)
+        items = _newest(store)
     except Exception as e:  # noqa: BLE001
         out["reason"] = f"The store could not be read ({type(e).__name__})."
         return out
@@ -119,13 +137,18 @@ def summary(store: Any, *, now: float | None = None, cache: bool = True) -> dict
     return out
 
 
+def _read(store: Any, kind: str, key: str) -> Any:
+    """The item from its partition; rows from before the split are all under ``org``."""
+    return store.get(_owner(key), kind, key) or store.get(ORG, kind, key)
+
+
 def trace(store: Any, key: str) -> dict[str, Any] | None:
     """One answer's item with its trace, for ``GET /api/ops/trace/{key}``; None when unknown or
     the key is not one of ours."""
     if store is None or not isinstance(key, str) or not _KEY.match(key):
         return None
     try:
-        b, tr = store.get(OWNER, KIND, key), store.get(OWNER, TRACE_KIND, key)
+        b, tr = _read(store, KIND, key), _read(store, TRACE_KIND, key)
     except Exception:  # noqa: BLE001
         return None
     if not isinstance(b, dict) or not isinstance(tr, dict):

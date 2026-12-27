@@ -56,3 +56,9 @@ variable "guardrail_enabled" {
   type        = bool
   default     = true
 }
+
+variable "secrets_manager_enabled" {
+  description = "Keep the sales assistant's client secret in Secrets Manager ($0.40 a month). Needs the bootstrap rights first."
+  type        = bool
+  default     = false
+}

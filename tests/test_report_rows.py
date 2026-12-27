@@ -93,6 +93,7 @@ def test_the_newest_run_is_listed_however_many_there_are(web, chat_app):  # noqa
 @pytest.mark.parametrize("status,minutes,want", [
     ("running", 19, "running"), ("running", 21, "failed"),
     ("queued", 60, "queued"), ("queued", 70, "failed"), ("paused", 9000, "paused"),
+    ("paused", 91 * 1440, "failed"),
 ])
 def test_a_run_nobody_works_on_is_shown_as_failed(web, chat_app, status, minutes, want):  # noqa: F811
     now = web.clock()

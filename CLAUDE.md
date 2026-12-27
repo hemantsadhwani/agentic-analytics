@@ -89,6 +89,13 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
+agentic_reporting/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (public chat, signed-in chat, reports;
+                       table aref-<env>-budget; caps set in infra/envs/*/main.tf). chat_limits = questions per person and
+                       together. report_run = the report Lambda's work. providers/backup.py = the backup model
+                       (BACKUP_MODEL; one try each; line model_backup + alarm). answer_cache.py = kept SQL answers, OFF
+                       (ANSWER_CACHE unset). secret_store.py = a secret by value or from Secrets Manager. Terraform:
+                       capacity.tf (demo | full; full is designed, never applied), backup.tf, secrets.tf.
+                       Threads and paused runs are deleted 90 days after their last use
 agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
                        span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both

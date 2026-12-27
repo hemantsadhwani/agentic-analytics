@@ -188,14 +188,22 @@ places, both encrypted at rest:
 - the environment of the service, AG-UI and zip chat functions (`DEMAND_CLIENT_SECRET`), marked
   `sensitive` in Terraform so no plan or output prints it.
 
-Secrets Manager would be the better home (one copy, rotation, a logged read). It is not used
-because neither the deploy role nor the workload boundary (`infra/bootstrap/`) grants any
-`secretsmanager` action, and this release does not widen them.
+With `secrets_manager_enabled = true` the second place changes: the functions carry only the ARN of a
+secret in AWS Secrets Manager (`DEMAND_CLIENT_SECRET_ID`) and read it when they first need it
+(`agentic_reporting/secret_store.py`, `infra/modules/app/secrets.tf`). CloudTrail then logs each read,
+and it costs $0.40 a month. It is off by default, because the deploy role and the workload boundary
+need new rights first. To switch it on:
+
+1. An admin applies `infra/bootstrap` once. Expect two things to add (the policy
+   `aref-deploy-secrets` and its attachment) and one to change (the boundary: read one secret).
+2. Set `secrets_manager_enabled` to `true` in `infra/envs/<env>/variables.tf` and deploy.
+3. Open a forecast review on the site. If the secret cannot be read, reviews show as not available
+   and the log has a `secret_unreadable` line; nothing else stops.
 
 The limits that follow:
 
-- Anyone who can read a function's configuration (`lambda:GetFunctionConfiguration`) can read the
-  secret. Today that is the deploy role and an account admin.
+- While the switch is off, anyone who can read a function's configuration
+  (`lambda:GetFunctionConfiguration`) can read the secret. Today that is the deploy role and an account admin.
 - No rotation is automated. Changing `generate_secret` or replacing the client makes Terraform plan
   a replace, which the plan guard refuses in CI; a new secret is therefore a reviewed, by-hand step
   by an admin, followed by a normal deploy so the functions get it. Not verified here: whether

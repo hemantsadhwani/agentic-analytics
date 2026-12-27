@@ -25,7 +25,11 @@ resource "aws_s3_bucket_ownership_controls" "artifacts" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "artifacts" {
   bucket = aws_s3_bucket.artifacts.id
   rule {
-    apply_server_side_encryption_by_default { sse_algorithm = "AES256" }
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = local.full_size ? "aws:kms" : "AES256" # full size: our own key (capacity.tf)
+      kms_master_key_id = local.own_key_arn
+    }
+    bucket_key_enabled = local.full_size # one key request for many objects
   }
 }
 

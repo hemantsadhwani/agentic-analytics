@@ -5,6 +5,7 @@ sent to it."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -63,6 +64,14 @@ def test_the_verdict_reads_blocks_and_masks() -> None:
     assert v.units == {"contentPolicyUnits": 1}
     v = g.check_answer("Road-150: ask x@example.com.", ["p"], "q")
     assert not v.blocked and v.masked == "Road-150: ask {EMAIL}."
+
+
+def test_a_skipped_check_is_written_and_counted(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("AR_METRICS_NAMESPACE", "Test")
+    guardrail.BedrockGuardrail("gr", client=Client(INPUT=RuntimeError("busy"))).check_input("my question")
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert {"event": "guardrail_skipped", "source": "INPUT", "error": "RuntimeError"} in lines
+    assert any(x.get("GuardrailSkipped") == 1 for x in lines) and "my question" not in str(lines)
 
 
 def test_an_outage_fails_open_unless_told_to_fail_closed() -> None:

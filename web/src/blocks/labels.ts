@@ -24,6 +24,7 @@ export const ROUTE: Record<string, string> = {
 /** Stage names from agentic_reporting/progress.py, as the step list shows them. */
 export const STEP: Record<string, string> = {
   guardrail: "Screening the text with Bedrock Guardrails",
+  answer_cache: "Looking for an answer given before",
   understand: "Understanding the question",
   read: "Reading the question with our fine-tuned small model",
   check_reading: "Checking that reading against the data",
@@ -56,6 +57,7 @@ export const STEP: Record<string, string> = {
 export const STEP_DOER: Record<string, string> = {
   guardrail: "Guardrail",
   read: "Fine-tuned SLM",
+  answer_cache: "Code",
   check_reading: "Code",
   resolve_dates: "Code",
   run_sql: "Code",

@@ -172,7 +172,7 @@ class DynamoStore(BruteForceNearest):
                   options: AddOptions) -> dict[str, float]:
         """One conditional ``UpdateItem``: DynamoDB checks the limits and adds, atomically.
 
-        This is ``DynamoBudget.admit()`` from ``demo_api.py``, made general.
+        This is ``DynamoBudget.admit()`` from ``day_budget.py``, made general.
         """
         limits = options.limits or {}
         # One placeholder per counter (#c0, #c1, ...), shared by the ADD and the condition.
