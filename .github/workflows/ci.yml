@@ -195,7 +195,7 @@ jobs:
       - run: python -m eval.redteam_eval --fake
       - name: the document screen's eval runs offline (stand-ins say nothing about a model)
         run: python -m eval.document_screen_eval --fake
-      - name: every one of our own texts has a kept screening verdict, and none is held (ADR-0048)
+      - name: every one of our own texts has a kept screening verdict, and a held one has a person's release (ADR-0048)
         run: python -m eval.document_screen_eval --own-texts --check
 
   # The ontology layer (ADR-0007). It needs the optional [ontology] extra (rdflib, pyshacl), so it

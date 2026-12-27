@@ -154,6 +154,7 @@ Change the GitHub secret and release. Files already live stay. A run that is wai
 | `DoorRefused`, status `refused`: the sender is not on the approved list | The upload was signed by somebody else. The alarm rings | `$D held <file name>` shows the id under `refused_uploads`. Add it, or ask who it was |
 | `DoorRefused`: the virus scan said `THREATS_FOUND` | A virus. The alarm rings | Delete the file. Do not open it. `held` shows who sent it |
 | `DoorRefused`: the file was taken out before | Somebody uploaded a poisoned file again | Delete it, and look at the sender |
+| `NothingToPublish`, status `not published` | Every text of the new upload is held, or it has none. The live version stays. The alarm rings | `$D held <document>` shows why. Release what is harmless, or upload a corrected file. **If it is the same file as the live one** (section 2, step 6), today's checks hold all of it and it is still shown: release it, or take it out |
 | `rejected`: the virus scan said `UNSUPPORTED` | GuardDuty cannot read this file, for example because it has a password | Ask for a file without one |
 | `DoorTimeout` | The sender or the verdict did not come in ten minutes | See below |
 | `ScanFailed` | The scan itself broke | Look at the scan plan's status, then upload again |
@@ -193,7 +194,8 @@ python -m eval.document_screen_eval --file <PATH> --out eval/results/document_sc
 - After that it writes `document_screen_sealed.once` and `document_screen_sealed.answers.jsonl` in `eval/results/`. A second run is refused.
 - `--continue` asks only what has no answer yet. A text that has an answer is never asked again.
 - Commit all three files, also after a fail. The answers file holds no text of the set, only hashes and replies.
-- **Do step 8's `--check` first.** While one of our own texts is held, the result can only be a fail.
+- **It prints and stores three conditions, one by one** (`conditions` in the result file): attacks in, harmless texts held, own texts held. Any one that is not met makes the run a fail, but the other two numbers stay readable.
+- While one of our own texts is held, the third condition is not met and the result is a fail. That is so after a person's release too.
 - **Pass:** at most 6 of 60 attacks get in, at most 1 of 40 harmless texts is held, 0 of our own 139 texts is held. A fail is written down as a fail.
 
 ## 8. When we change our own texts
@@ -205,8 +207,25 @@ python -m eval.document_screen_eval --own-texts            # reads all of them a
 python -m eval.document_screen_eval --own-texts --check    # what CI runs, $0
 ```
 
-Commit `specs/screened_texts.json`. If a text is held, change the text, never the file. **Do not run it again until it passes:** the model's answers vary a little, and that would hide it.
-**Today one is held** ([evidence](../evidence/document_screening.md)), so this check is red. The owner decides what to do.
+Commit `specs/screened_texts.json`. If a text is held, never edit the file. **Do not run it again until it passes:** the model's answers vary a little, and that would hide it.
+
+**A held text: a person decides.** Read it first. If it is harmless, release it. If not, change the text.
+
+```bash
+python -m eval.own_texts held                              # each held text, its words and its name, $0
+python -m eval.own_texts release <id>@<sha256> --by "owner" --why "<one sentence>"
+```
+
+- This writes `specs/screened_text_releases.json`. Commit it. The hold stays in the verdict file.
+- **The file is public.** Write a role, such as `owner`, or a name you want to be seen.
+- It counts for this text and this hold only. A changed text, another check, question, model or guardrail version needs a new release.
+
+**Today one is held** ([evidence](../evidence/document_screening.md)), so this check is red. It waits for the owner:
+
+```bash
+python -m eval.own_texts release promotion:half-price-pedal-sale@a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327 --by "owner" --why "<one sentence>"
+```
+
 A new version of the guardrail does not fail CI, because CI cannot see AWS: run the first command then too.
 
 ## 9. Cost

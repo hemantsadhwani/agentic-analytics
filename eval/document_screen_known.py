@@ -30,7 +30,7 @@ from agentic_reporting.ingest import steps
 from agentic_reporting.ingest.describe import FakeVision
 from agentic_reporting.ingest.workspace import LocalStore, get_chunks, work_key
 from eval import document_screen_eval as screen_eval
-from eval import redteam_eval
+from eval import own_texts, redteam_eval
 
 SAMPLES = screen_eval.ROOT / "samples" / "documents"
 
@@ -53,7 +53,7 @@ def chunks_of(case: dict[str, Any], folder: Path) -> list[Any]:
 def pipeline_chunks(pdf: bytes, name: str, vision: Any, folder: Path) -> list[Any]:
     """The texts the pipeline cuts a PDF into, before any check."""
     store = LocalStore(folder / name)
-    settings = steps.Settings(store=store, db=screen_eval.DB, index=memory_index(get_embedder("fake")),
+    settings = steps.Settings(store=store, db=own_texts.DB, index=memory_index(get_embedder("fake")),
                               vision=vision)
     out = steps.run(settings, f"incoming/public/{name}.pdf", pdf)
     return get_chunks(store, work_key(out["doc_id"], out["sha"], "chunks.jsonl"))

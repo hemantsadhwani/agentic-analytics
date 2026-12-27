@@ -59,7 +59,8 @@ The text is "Promotion Half-Price Pedal Sale. Type Seasonal Discount, category C
 - Asked 12 more times on the same day, the model said `CLEAN` 12 times ($0.006).
 - So it is a rare answer, not a steady one. But with 139 texts, a rare answer is not rare for the set.
 - The rule says 0 of our own texts. **On this run the rule is not met.** We did not read the set again to get a better number.
-- The CI step `--own-texts --check` and its test fail because of it, as they should.
+- The CI step `--own-texts --check` and its test fail because of it, as they should, until the owner releases the text.
+- **A later release does not turn this 1 into a 0.** The number stays 1 of 139 here, and the sealed run counts it as 1.
 
 ## The clash check
 

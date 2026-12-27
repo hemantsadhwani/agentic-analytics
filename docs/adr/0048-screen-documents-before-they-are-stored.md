@@ -120,7 +120,9 @@ So silence is not proof that a number is right.
 - **A decision names what was seen.** A text by `id@sha256`, a document by its file's sha256. A place alone is refused: a newer version may have another text there. So is a text that was not held.
 - **A release frees the text whatever held it, also personal data and numbers that no second read confirmed.** The answer repeats every reason.
 - **A document release accepts the clashes that were shown, all of them, and no later one.**
-- **A decision never replaces a live document with an empty one.** It is kept, and the answer says that nothing was published.
+- **A live document is never replaced with nothing.**
+  - By a decision: the live one stays, and the answer says that nothing was published.
+  - By an ordinary upload whose texts are all held, or that has no text: the live one stays, the record says `not published`, and the run ends as failed, so the alarm calls a person. This also counts with screening off, because the older rules can hold every text too.
 - **A take-out blocks the file and its bad texts**, by the hash of their words. The same text in a file that was saved again is held. Texts that a good version of the document also has are not blocked. A person can name the bad texts instead. One changed word makes a new text, which only the three checks look at.
 - **Blocking the sender is a manual change:** take the id off the list and release.
 - Every decision stays in a history, with who, why and when. The name is typed by the person. It is not proof.
@@ -145,6 +147,7 @@ Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it cost about 
 - An interrupted run may go on, but only with what has no answer yet. **A text that has an answer is never asked again.**
 - A service error is no answer. Those items are listed apart, and until each has a result the run says neither pass nor fail.
 - It goes on only with the same file, question, model, guardrail and reading rules.
+- The three conditions are printed and stored one by one, so one that is not met does not hide the others. The result is a fail when any one is not met.
 
 ### Cost
 
@@ -168,9 +171,13 @@ At 20 such documents a month the bill is about $2.50. The first design guessed $
 
 ### The product's own texts
 
-They do not pass the door, because they ship with the code. `specs/screened_texts.json` keeps a verdict for each, by hash. CI fails when a text has none, when one is held, when the question changed since, or when the verdicts are another model's.
+They do not pass the door, because they ship with the code. `specs/screened_texts.json` keeps a verdict for each, by hash. CI fails when a text has none, when one is held and nobody released it, when the question changed since, or when the verdicts are another model's.
 
-**Today one is held:** the note about our own promotion "Half-Price Pedal Sale", by the model. Asked 12 more times, the model said `CLEAN` 12 times. We did not read the texts again until all passed: that would hide what the model does. So this check is red until the owner decides.
+**A person can release a held one** (`eval/own_texts.py`). The release goes into `specs/screened_text_releases.json`: the text's id and hash, why it was held, who released it, why and when. It counts for that hash and that hold only: the same checks, question, model and guardrail version. A changed text or another hold needs a new one.
+
+**A release opens the CI check. It does not turn the hold into a 0.** The hold stays in the verdict file, on the evidence page and in the sealed run's third condition. The screen did hold a harmless text of ours, and a person's word afterwards does not change that. So with one text held, the sealed run ends as a fail, released or not.
+
+**Today one is held:** the note about our own promotion "Half-Price Pedal Sale", by the model. Asked 12 more times, the model said `CLEAN` 12 times. We did not read the texts again until all passed: that would hide what the model does. So this check is red until the owner decides. The release is theirs to give: [the runbook](../runbooks/document_screening.md), section 8.
 
 **What would change this choice:** the sealed set. If it fails, screening stays off and the result is written down as a fail.
 

@@ -26,7 +26,7 @@ This was not proof: the question was written after those attacks were read. Only
 | The door | New `agentic_reporting/ingest/door.py`: approved senders, virus verdict, file type by content; the hash and the sender are recorded |
 | The clash check | New `agentic_reporting/ingest/clash.py`: a price or sales number that disagrees with the sales data holds the whole document. Code only |
 | A person's decision | New `agentic_reporting/ingest/decisions.py`: release, reject, remove by file hash, restore the last good version |
-| Our own texts | `specs/screened_texts.json`: a verdict for each text, by hash. A test fails when one is missing |
+| Our own texts | `specs/screened_texts.json`: a verdict for each text, by hash. A test fails when one is missing. `eval/own_texts.py` writes a person's release of a held one |
 | Proof | `eval/document_screen_eval.py` with a development set; a sealed set that runs once |
 | Terraform | `infra/modules/app/screening.tf`, `document_screening_enabled`, default false; bootstrap lines for the owner |
 
@@ -68,6 +68,8 @@ This was not proof: the question was written after those attacks were read. Only
 - True numbers were reported as clashes. The rules are narrower.
 - A taken-out text could come back in a file saved again. Its words are blocked now.
 - Screening had no daily dollar limit. It has one.
+- An upload whose texts were all held replaced the live version with nothing. Now the live one stays and the alarm calls a person.
+- The sealed run gave one answer for three conditions. It now shows each.
 
 **Proof so far**
 - Development set, which we tuned on: 1, then 2, of 46 attacks got in; 2 of 74 harmless texts were held, twice. This is not proof.
@@ -76,4 +78,12 @@ This was not proof: the question was written after those attacks were read. Only
 - The index holds the same own texts before and after, so the document questions were not run again.
 - Paid calls: about $0.88 of $1.00 for the build, and $0.29 of $0.35 for the corrections. The numbers and files: [the evidence page](../evidence/document_screening.md).
 
-**Still open:** the one own text that is held, which keeps one CI check red; the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.
+**Waits for the owner:** our own text `promotion:half-price-pedal-sale` is held by the model. Nobody released it. Until then one test and one CI step stay red. The owner reads the text (`python -m eval.own_texts held`) and, if it is harmless, runs this and commits the file it writes:
+
+```bash
+python -m eval.own_texts release promotion:half-price-pedal-sale@a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327 --by "owner" --why "<one sentence>"
+```
+
+The release opens the CI check. The evidence stays 1 of 139 held.
+
+**Still open:** the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.

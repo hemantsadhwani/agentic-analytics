@@ -206,7 +206,9 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        against our data, code only; ingest/decisions.py = a person's release, reject (a text is named
                        id@sha256), removal.py + blocked.py = take-out, versions.py = put-back, publishing.py = the live
                        copy. A change in how a text is read -> raise doc_screen.RULES, or old verdicts stay valid.
-                       Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`).
+                       Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`);
+                       a held one needs a PERSON's release (eval/own_texts.py): never give it yourself, never re-run
+                       until it passes. A version with no text to show never replaces a live one (NothingToPublish).
                        Eval eval/document_screen_eval.py; the sealed set runs ONCE (rule: eval/sealed_run.py). Runbook docs/runbooks/document_screening.md
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
