@@ -1,0 +1,309 @@
+# The sales data pipeline's contract (ADR-0047): which files may arrive, how each column is typed,
+# and the tables that come out. Read by the pipeline (sales_pipeline/contract.py) AND by Terraform
+# (infra/modules/app/sales.tf makes the Glue tables from it), so a column is written once, here.
+# The page for people is docs/data/sales_tables.md: `python -m sales_pipeline contract --write`.
+#
+# Types are Glue/Athena types. Money is decimal(19,4), never a floating-point number.
+# A column is required unless it says `optional: true`: a row without a required value is a bad row.
+# `source` is the column's name in the source file, which is also its name in today's database.
+
+# Only these senders may land a file. `pinned: true`: the file must also be one of the fixed files
+# in samples/load_adventureworks.py (same name, same sha256); anything else is refused at the door.
+sources:
+  adventureworks:
+    pinned: true
+    about: Microsoft's AdventureWorks DW sample (MIT), one fixed commit
+
+limits:
+  max_file_mb: 100              # a larger file is refused at the door
+  bad_row_share: 0.05           # more bad rows than this in ONE file: the load stops, yesterday stays
+  price_times: 10               # a unit price this many times the product's usual price waits
+  market_day_times: 2           # a market's day above this many times its best day so far waits
+  market_history_days: 20       # days with sales a market needs before its days are judged
+  total_change: 0.25            # total sales moving more than this against the live version: no switch
+
+# Every table below except monthly_sales also carries these two, so a number can be traced back.
+lineage:
+  - {name: raw_file, type: string, about: "sha256 of the raw file this row came from (table raw_files says where it is)"}
+  - {name: raw_row, type: bigint, about: "row number in that file; the first row is 1"}
+
+# load: whole = the newest file is the full table; add = every file adds rows.
+# refs: the value must exist in that table, or the row waits in quarantine ("unknown product_key").
+tables:
+  - silver: calendar
+    gold: dim_date
+    files: {DimDate: {}}
+    load: whole
+    key: [date_key]
+    about: One row for each calendar day.
+    columns:
+      - {name: date_key, source: DateKey, type: bigint, about: "The day as yyyymmdd; joins to fact_sales.order_date_key"}
+      - {name: calendar_date, source: FullDateAlternateKey, type: date}
+      - {name: day_name, source: EnglishDayNameOfWeek, type: string}
+      - {name: day_of_month, source: DayNumberOfMonth, type: bigint}
+      - {name: month_name, source: EnglishMonthName, type: string}
+      - {name: month_number, source: MonthNumberOfYear, type: bigint}
+      - {name: calendar_quarter, source: CalendarQuarter, type: bigint}
+      - {name: calendar_year, source: CalendarYear, type: bigint}
+      - {name: fiscal_quarter, source: FiscalQuarter, type: bigint}
+      - {name: fiscal_year, source: FiscalYear, type: bigint}
+
+  - silver: territory
+    gold: dim_territory
+    files: {DimSalesTerritory: {}}
+    load: whole
+    key: [territory_key]
+    about: Sales territories, their country and their group of countries. A market is a territory in one channel.
+    columns:
+      - {name: territory_key, source: SalesTerritoryKey, type: bigint}
+      - {name: territory_name, source: SalesTerritoryRegion, type: string, about: "Such as Northwest or France"}
+      - {name: country, source: SalesTerritoryCountry, type: string}
+      - {name: territory_group, source: SalesTerritoryGroup, type: string, about: "North America, Europe or Pacific"}
+
+  - silver: geography
+    gold: dim_geography
+    files: {DimGeography: {}}
+    load: whole
+    key: [geography_key]
+    refs: {territory_key: territory}
+    about: Cities of customers and stores.
+    columns:
+      - {name: geography_key, source: GeographyKey, type: bigint}
+      - {name: city, source: City, type: string}
+      - {name: state_province, source: StateProvinceName, type: string}
+      - {name: country, source: EnglishCountryRegionName, type: string}
+      - {name: postal_code, source: PostalCode, type: string}
+      - {name: territory_key, source: SalesTerritoryKey, type: bigint}
+
+  - silver: category
+    gold: dim_category
+    files: {DimProductCategory: {}}
+    load: whole
+    key: [category_key]
+    about: "Product categories: Bikes, Components, Clothing, Accessories."
+    columns:
+      - {name: category_key, source: ProductCategoryKey, type: bigint}
+      - {name: category_name, source: EnglishProductCategoryName, type: string}
+
+  - silver: subcategory
+    gold: dim_subcategory
+    files: {DimProductSubcategory: {}}
+    load: whole
+    key: [subcategory_key]
+    refs: {category_key: category}
+    about: Product subcategories, such as Helmets or Mountain Bikes.
+    columns:
+      - {name: subcategory_key, source: ProductSubcategoryKey, type: bigint}
+      - {name: subcategory_name, source: EnglishProductSubcategoryName, type: string}
+      - {name: category_key, source: ProductCategoryKey, type: bigint}
+
+  - silver: product
+    gold: dim_product
+    files: {DimProduct: {}}
+    load: whole
+    key: [product_key]
+    refs: {subcategory_key: subcategory}
+    about: Products. One product code can have several product_key rows, one for each price period.
+    columns:
+      - {name: product_key, source: ProductKey, type: bigint, about: "The one id of a product row; joins to fact_sales"}
+      - {name: product_code, source: ProductAlternateKey, type: string, about: "The business code, such as HL-U509-R"}
+      - {name: subcategory_key, source: ProductSubcategoryKey, type: bigint, optional: true}
+      - {name: product_name, source: EnglishProductName, type: string}
+      - {name: color, source: Color, type: string}
+      - {name: standard_cost, source: StandardCost, type: "decimal(19,4)", optional: true, about: "USD"}
+      - {name: list_price, source: ListPrice, type: "decimal(19,4)", optional: true, about: "USD"}
+      - {name: dealer_price, source: DealerPrice, type: "decimal(19,4)", optional: true, about: "USD"}
+      - {name: size, source: Size, type: string, optional: true}
+      - {name: product_line, source: ProductLine, type: string, optional: true}
+      - {name: class, source: Class, type: string, optional: true}
+      - {name: style, source: Style, type: string, optional: true}
+      - {name: model_name, source: ModelName, type: string, optional: true}
+      - {name: description, source: EnglishDescription, type: string, optional: true}
+      - {name: status, source: Status, type: string, optional: true, about: "Current, or empty for an old price period"}
+
+  - silver: customer
+    gold: dim_customer
+    files: {DimCustomer: {}}
+    load: whole
+    key: [customer_key]
+    refs: {geography_key: geography}
+    about: Internet customers, without names, e-mails, phones, addresses or birth dates. Those columns stay in raw.
+    columns:
+      - {name: customer_key, source: CustomerKey, type: bigint}
+      - {name: geography_key, source: GeographyKey, type: bigint}
+      - {name: marital_status, source: MaritalStatus, type: string}
+      - {name: gender, source: Gender, type: string}
+      - {name: yearly_income, source: YearlyIncome, type: "decimal(19,4)", about: "USD"}
+      - {name: total_children, source: TotalChildren, type: bigint}
+      - {name: education, source: EnglishEducation, type: string}
+      - {name: occupation, source: EnglishOccupation, type: string}
+      - {name: house_owner_flag, source: HouseOwnerFlag, type: bigint, about: "1 = owns a house"}
+      - {name: cars_owned, source: NumberCarsOwned, type: bigint}
+      - {name: first_purchase_date, source: DateFirstPurchase, type: date}
+      - {name: commute_distance, source: CommuteDistance, type: string}
+
+  - silver: store
+    gold: dim_store
+    files: {DimReseller: {}}
+    load: whole
+    key: [store_key]
+    refs: {geography_key: geography}
+    about: Reseller shops that buy bikes to sell them on.
+    columns:
+      - {name: store_key, source: ResellerKey, type: bigint, about: "The one id of a store; joins to fact_sales"}
+      - {name: geography_key, source: GeographyKey, type: bigint}
+      - {name: business_type, source: BusinessType, type: string}
+      - {name: store_name, source: ResellerName, type: string}
+      - {name: number_employees, source: NumberEmployees, type: bigint}
+      - {name: product_line, source: ProductLine, type: string}
+      - {name: annual_sales, source: AnnualSales, type: "decimal(19,4)", about: "The shop's own yearly sales in USD, not ours to it"}
+      - {name: year_opened, source: YearOpened, type: bigint}
+
+  - silver: promotion
+    gold: dim_promotion
+    files: {DimPromotion: {}}
+    load: whole
+    key: [promotion_key]
+    about: Discount campaigns. Row 1 is "No Discount".
+    columns:
+      - {name: promotion_key, source: PromotionKey, type: bigint}
+      - {name: promotion_name, source: EnglishPromotionName, type: string}
+      - {name: discount_pct, source: DiscountPct, type: "decimal(9,4)", about: "0.02 means 2 percent"}
+      - {name: promotion_type, source: EnglishPromotionType, type: string}
+      - {name: promotion_category, source: EnglishPromotionCategory, type: string}
+      - {name: start_date, source: StartDate, type: date}
+      - {name: end_date, source: EndDate, type: date}
+
+  - silver: currency
+    gold: dim_currency
+    files: {DimCurrency: {}}
+    load: whole
+    key: [currency_key]
+    about: Currencies of orders. The money columns are not converted.
+    columns:
+      - {name: currency_key, source: CurrencyKey, type: bigint}
+      - {name: currency_code, source: CurrencyAlternateKey, type: string}
+      - {name: currency_name, source: CurrencyName, type: string}
+
+  - silver: sales_reason
+    gold: dim_sales_reason
+    files: {DimSalesReason: {}}
+    load: whole
+    key: [sales_reason_key]
+    about: Reasons an internet customer can give for buying.
+    columns:
+      - {name: sales_reason_key, source: SalesReasonKey, type: bigint}
+      - {name: sales_reason_name, source: SalesReasonName, type: string}
+      - {name: sales_reason_type, source: SalesReasonReasonType, type: string}
+
+  - silver: sales
+    gold: fact_sales
+    # `set` gives a column the file does not have. A column whose source is missing from one of
+    # the files is empty for that file (an internet order has no store).
+    files:
+      FactInternetSales: {set: {channel: Internet}}
+      FactResellerSales: {set: {channel: Reseller}}
+    load: add
+    key: [channel, order_number, order_line]
+    refs: {product_key: product, order_date_key: calendar, customer_key: customer, store_key: store,
+           promotion_key: promotion, currency_key: currency, territory_key: territory}
+    about: One row for each order line, internet and reseller together.
+    columns:
+      - {name: channel, type: string, about: "Internet or Reseller"}
+      - {name: order_number, source: SalesOrderNumber, type: string, about: "An order has one or more lines; count distinct order_number for orders"}
+      - {name: order_line, source: SalesOrderLineNumber, type: bigint}
+      - {name: order_date, source: OrderDate, type: date}
+      - {name: order_date_key, source: OrderDateKey, type: bigint}
+      - {name: ship_date, source: ShipDate, type: date}
+      - {name: product_key, source: ProductKey, type: bigint}
+      - {name: customer_key, source: CustomerKey, type: bigint, about: "Internet orders only"}
+      - {name: store_key, source: ResellerKey, type: bigint, about: "Reseller orders only"}
+      - {name: territory_key, source: SalesTerritoryKey, type: bigint}
+      - {name: promotion_key, source: PromotionKey, type: bigint}
+      - {name: currency_key, source: CurrencyKey, type: bigint}
+      - {name: order_quantity, source: OrderQuantity, type: bigint}
+      - {name: unit_price, source: UnitPrice, type: "decimal(19,4)", about: "USD"}
+      - {name: discount_amount, source: DiscountAmount, type: "decimal(19,4)", about: "USD"}
+      - {name: total_product_cost, source: TotalProductCost, type: "decimal(19,4)", about: "USD, standard cost of the line"}
+      - {name: sales_amount, source: SalesAmount, type: "decimal(19,4)", about: "USD after discount, before tax and freight"}
+      - {name: tax_amount, source: TaxAmt, type: "decimal(19,4)", about: "USD"}
+      - {name: freight, source: Freight, type: "decimal(19,4)", about: "USD"}
+
+  - silver: sales_order_reason
+    gold: fact_sales_reason
+    files: {FactInternetSalesReason: {}}
+    load: add
+    key: [order_number, order_line, sales_reason_key]
+    refs: {sales_reason_key: sales_reason}
+    about: Why a customer bought, one row for each reason of an internet order line.
+    columns:
+      - {name: order_number, source: SalesOrderNumber, type: string}
+      - {name: order_line, source: SalesOrderLineNumber, type: bigint}
+      - {name: sales_reason_key, source: SalesReasonKey, type: bigint}
+
+# Ready-made month totals. `metric` names a governed metric in specs/metrics.yaml: its expression is
+# run as written there, never copied here. Only total_sales, total_units and total_gross_margin may
+# be added up across rows (rounding: up to half a cent for each row added).
+monthly_sales:
+  gold: monthly_sales
+  about: Month totals for each channel, territory and product subcategory.
+  key: [month, channel, territory_key, subcategory_key]
+  columns:
+    - {name: month, type: string, about: "yyyy-mm of the order date"}
+    - {name: channel, type: string}
+    - {name: territory_key, type: bigint}
+    - {name: subcategory_key, type: bigint, optional: true}
+    - {name: total_sales, type: "decimal(19,2)", metric: total_sales, about: "USD"}
+    - {name: total_orders, type: bigint, metric: total_orders, about: "Never add these up: one order can be in two subcategories"}
+    - {name: total_units, type: bigint, metric: total_units}
+    - {name: total_gross_margin, type: "decimal(19,2)", metric: total_gross_margin, about: "USD"}
+    - {name: gross_margin_pct, type: "decimal(9,1)", metric: gross_margin_pct, optional: true, about: "Percent of sales. Never add or average these"}
+
+# Rows that did not reach silver.sales and friends, and why. No row text is copied here (a customer
+# row holds a name): raw_file and raw_row point at it.
+side_tables:
+  sales_quarantine:
+    about: Bad and suspicious rows, waiting for a person. They are in no total.
+    columns:
+      - {name: source_table, type: string, about: "The source file's table, such as FactResellerSales"}
+      - {name: raw_file, type: string}
+      - {name: raw_row, type: bigint}
+      - {name: reason, type: string, about: "Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day"}
+      - {name: detail, type: string}
+  sales_repeats:
+    about: Rows that say again what an earlier row said. Counted, kept out of every total.
+    columns:
+      - {name: source_table, type: string}
+      - {name: raw_file, type: string}
+      - {name: raw_row, type: bigint}
+      - {name: first_raw_file, type: string, about: "The row it repeats"}
+      - {name: first_raw_row, type: bigint}
+
+# One JSON line per file. Money is text here, so no reader can turn it into a rounded number.
+ops_tables:
+  run_balance:
+    about: One row for each run that found new data, published or not.
+    columns:
+      - {name: run_id, type: string}
+      - {name: version, type: string}
+      - {name: status, type: string, about: "published, stopped, unbalanced, refused, superseded or failed; balanced = not switched yet"}
+      - {name: started_at, type: string}
+      - {name: rows_raw, type: bigint}
+      - {name: rows_silver, type: bigint}
+      - {name: rows_quarantine, type: bigint}
+      - {name: rows_repeats, type: bigint}
+      - {name: rows_gold, type: bigint}
+      - {name: money_silver, type: string, about: "Sum of sales_amount, exact"}
+      - {name: money_gold, type: string, about: "Sum of sales_amount, exact"}
+      - {name: money_monthly, type: string, about: "Sum of monthly_sales.total_sales, each row rounded to the cent"}
+      - {name: message, type: string, about: "What went wrong, empty when nothing did"}
+  raw_files:
+    about: Every file that landed, once for each table and hash.
+    columns:
+      - {name: source_table, type: string}
+      - {name: sha256, type: string}
+      - {name: source, type: string, about: "The approved sender"}
+      - {name: file_name, type: string}
+      - {name: raw_key, type: string, about: "Where the exact copy is, in the same bucket"}
+      - {name: size_bytes, type: bigint}
+      - {name: arrived_at, type: string}
