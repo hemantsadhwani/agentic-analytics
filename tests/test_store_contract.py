@@ -145,6 +145,37 @@ def test_put_overwrites_and_get_missing(store, owners):
     assert store.get(a, "doc", "k") == {"v": 2}
 
 
+def test_a_rising_number_never_goes_back(store, owners, clock):
+    """``rising``: a write that comes late, with the same or a lower number, changes nothing."""
+    a, _ = owners
+
+    def put(number, expires=None):
+        return store.put(a, "doc", "r", {"rank": number, "v": f"n{number}"},
+                         PutOptions(rising="rank", expires_at=expires))
+    assert put(10) is True and put(11) is True
+    assert put(11) is False and put(9) is False
+    assert store.get(a, "doc", "r") == {"rank": 11, "v": "n11"}
+    assert put(12, int(clock.now) + 5) is True
+    clock.now += 6
+    assert put(1) is True                                    # an expired item is no item
+    store.put(a, "doc", "plain", {"v": 1})
+    assert store.put(a, "doc", "plain", {"rank": 1}, PutOptions(rising="rank")) is True
+
+
+def test_many_rising_writers_leave_the_highest(store, owners):
+    a, _ = owners
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda n: store.put(a, "doc", "r", {"rank": n}, PutOptions(rising="rank")),
+                      [3, 17, 5, 40, 2, 39, 11, 40, 1, 8]))
+    assert store.get(a, "doc", "r") == {"rank": 40}
+
+
+@pytest.mark.parametrize("body", [{}, {"rank": "3"}, {"rank": True}, {"rank": float(2)}])
+def test_a_rising_write_needs_a_whole_number(store, owners, body):
+    with pytest.raises(ValueError, match="rising"):
+        store.put(owners[0], "doc", "r", body, PutOptions(rising="rank"))
+
+
 def test_create_only_never_overwrites(store, owners):
     a, _ = owners
     assert store.put(a, "doc", "k", {"v": 1}, PutOptions(create_only=True)) is True

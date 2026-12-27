@@ -26,6 +26,7 @@ from agentic_reporting.store.base import (
     check_limit,
     check_names,
     is_expired,
+    rising_number,
 )
 
 
@@ -46,10 +47,15 @@ class MemoryStore(BruteForceNearest):
     def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
             options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
-        text = body_text(body)
+        text, number = body_text(body), rising_number(body, options)
         with self._lock:
-            if options.create_only and self._live((owner, kind, key)) is not None:
+            live = self._live((owner, kind, key))
+            if options.create_only and live is not None:
                 return False
+            if number is not None and live is not None:
+                held = json.loads(live[0]).get(options.rising)
+                if held is not None and held >= number:
+                    return False
             self._items[(owner, kind, key)] = (text, options.expires_at)
             return True
 

@@ -41,9 +41,11 @@ from agentic_reporting.store.base import (
     check_limit,
     check_names,
     is_expired,
+    rising_number,
 )
 
 TTL_ATTRIBUTE = "expires"
+RISING_ATTRIBUTE = "rising"
 _NAMES = {"#b": "body", "#e": TTL_ATTRIBUTE}
 
 
@@ -100,7 +102,14 @@ class DynamoStore(BruteForceNearest):
         if options.expires_at is not None:
             item[TTL_ATTRIBUTE] = {"N": str(int(options.expires_at))}
         args: dict[str, Any] = {"TableName": self.table, "Item": item}
-        if options.create_only:
+        number = rising_number(body, options)
+        if number is not None:
+            # The number is an attribute of its own too: a condition cannot look inside the body's text.
+            item[RISING_ATTRIBUTE] = {"N": str(number)}
+            args["ConditionExpression"] = "attribute_not_exists(#r) OR #r < :n OR #e <= :now"
+            args["ExpressionAttributeNames"] = {"#r": RISING_ATTRIBUTE, "#e": TTL_ATTRIBUTE}
+            args["ExpressionAttributeValues"] = {":n": {"N": str(number)}, ":now": {"N": _num(self.clock())}}
+        elif options.create_only:
             # Atomic: write only if no item, or the old one has expired but TTL has not removed it.
             args["ConditionExpression"] = "attribute_not_exists(pk) OR #e <= :now"
             args["ExpressionAttributeNames"] = {"#e": TTL_ATTRIBUTE}
