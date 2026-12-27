@@ -85,10 +85,17 @@ All 20 words were judged as the crowd file says. One of them, "sell-in", clashed
 
 **After the review, 28 Dec 2026.** An independent review of the branch found faults, and each became a test that failed first (`tests/test_learning_safeguards.py`). The large ones:
 
-- A spelling nobody had explained went live next to a near one, or blocked it. Now each spelling has its own evidence, draft, test and release.
+- A spelling nobody had explained went live next to a near one, or blocked it. Now each spelling is drafted, tested and released alone. Only spellings with the same letters count their people together.
 - Words nobody had explained were saved, names among them. Now only the one explained word of a question is saved, and nothing of an anonymous visitor. This changes step 1 of this plan ("collect every word not understood"): no decision needed those words.
 - The paid questions did not hold the new word. Now they do, and a failure drops that word only.
 - A rolled-back step was made again by the next run, and an owner's no was forgotten. Both are kept now.
+
+**After the second look, 28 Dec 2026.** It closed most of these and found more (`tests/test_learning_recheck.py`, `tests/test_learning_proof.py`). The large ones:
+
+- Two accounts were enough for a phrase that was near a known word in meaning. Nearness is gone, and the embedding model with it.
+- A no for one country did nothing once the word held everywhere, and a refused word came back with an old version.
+- A click on the product's own suggestion counted as an explanation.
+- A model that was away made a word look refused, and a proof look failed. The proof's harness now tells "no result" from "failed", and uses the list up only after each model has answered once.
 
 **What the failed proof did and did not show.** Nothing was released in that run. So "no false word went live" and "no answer changed" were true for an empty reason. A second proof, on words nobody who built this has seen, is still open.
 

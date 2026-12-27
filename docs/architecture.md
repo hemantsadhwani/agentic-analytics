@@ -240,7 +240,7 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 
 | Step (`learning/`) | What it does | Model |
 |---|---|---|
-| Group (`grouping.py`, `rollout.py`) | Counts different people for each spelling and country; near spellings share their people; moves live words wider or takes them back | Titan (how near two words are) |
+| Group (`grouping.py`, `rollout.py`) | Counts different people for each word and country; spellings with the same letters are counted together; moves live words wider or takes them back | none |
 | Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
 | Route (`routing.py`) | Safe, the owner's, never, or wait | none |
 | Test (`regression.py`, `paid.py`) | Every open golden question must read as before; then questions with each new word must bring the rows of the known words | the chat model |

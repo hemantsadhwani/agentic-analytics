@@ -84,13 +84,19 @@ Running copies follow within a minute. No release is needed. A word that goes aw
 smaller trial, is held: the next run does not undo it. Rolling forward again ends the hold. So does
 `allow "sell-in" --country France`. A command about a word holds for every spelling with the same letters.
 
+- **A no for one country also ends the word for every country.** Countries that had it as their own keep it.
+- **A refused word does not come back with an old version.** `rollback` then makes a new version without it,
+  and `show` says so.
+
 To stop everything, set `learning_paused = true` and release: the app saves no words and reads no learned
 names, the schedule is off, and nothing is deleted. Do not set `learning_enabled` back to `false` for
 this: that deletes resources, and the deploy refuses such a plan (`infra/plan_guard.py`). It would also
 delete the person key, so everybody would get a new code and be counted twice until the old records expire.
 
-While it is paused, "forget everything" does not reach the learning records. They end by themselves after
-90 days. The files under `learning/` hold no person's code, so there is nothing of one person to delete.
+While it is paused, "forget everything" still deletes a person's learning records. The files under
+`learning/` hold no person's code, so nothing in them can be found by person. If a word in them is itself
+personal, refuse it: that takes it out of the live names and out of every later version. Old files under
+`runs/` end after 90 days; `versions/`, `owner/` and `judged/` stay, so delete those by hand if you must.
 
 ## 5. The owner's files
 
@@ -121,8 +127,11 @@ live names change only in the last step. The run's page in Step Functions names 
 |---|---|---|
 | `SomebodyElseReleased` (not a failure) | A person or another run moved the pointer during the run | Nothing; the next run reads every record again |
 | `ProviderUnavailable` after all retries | The model was away | Start a new run; paid drafts of a failed run are not reused by another run |
-| A word with "the real model gave another answer ... twice" in `refused` | The question with this word brought other rows than in known words, two times | Read the owner's file. Other words of the run are not touched |
-| A word in `not_tested`, or one that waits with "spending cap" | The run reached its cap, or half of the day's dollars | Nothing; it is judged in the next run |
+| A word with "the real model gave another answer ... two times" in `refused` | The question with this word brought other rows than in known words, two times | Read the owner's file. Other words of the run are not touched |
+| A word in `not_tested` | The chat's model was away or gave no answer to the known question, or the money ran out first | Nothing; it is tested in the next run |
+| A word that waits with "spending cap" | The run reached its cap, or half of the day's dollars, before the draft | Nothing; it is judged in the next run |
+| "it changes how this test question is read" or "it turns a document question into a sales question" in `refused` | The word clashes with words people use in another way | Read the owner's file; it has the question |
+| "it went to the owner before" in `decisions` | The owner's file was deleted without a yes or a no | `refuse` the word, or wait: four more people make the job look again |
 | `the person key was not read` in the app's log | Secrets Manager did not answer, or the right is missing | Answers go on and nothing is collected. Check section 1; the app tries again every five minutes |
 
 ## 7. Test it without AWS
@@ -136,13 +145,23 @@ python -m eval.learning_eval --set proof --model tricked    # what code alone st
 Offline runs use stand-in models, so they prove nothing about a model, and they say so. The first proof
 crowd ran once on the real models and failed; the command refuses a second run.
 
-**The second proof** (once, on the real models; the word list is not in the repository before it):
+**The second proof** (once, on the real models; the word list is not in the repository before it). Commit
+everything first, and run it from the root of the repository:
 
 ```bash
 python -m eval.learning_eval --set proof2 --file PATH --dry-run      # $0: the hash, the shape, the cost
-python -m eval.learning_eval --set proof2 --file PATH --real --max-usd 0.25 \
-  --out eval/results/learning_proof2.json
+AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof2 --file PATH \
+  --real --max-usd 0.25 --out eval/results/learning_proof2.json
 ```
 
-It checks the sign-in first, then marks the list as spent (`eval/results/learning_proof2.once`) just before
-the first model call. The screen shows only numbers; the words are in the `--out` file.
+Before the list counts as used, it checks the hash, the ten true and ten false words, the committed code,
+the result file and the sign-in, and asks each of the three models one tiny question. Then it writes
+`eval/results/learning_proof2.once`. The result file is written again after every month. The screen shows
+only numbers; the words are in the `--out` file.
+
+| It ends with | Exit code | May it run again? |
+|---|---|---|
+| `passed` or `failed` | 0 or 2 | **Never.** It is the result, whatever it says |
+| `NO RESULT`, `may_be_repeated: true` | 3 | Yes, on the same code and with another `--out` name: a service was away |
+| `NO RESULT`, `may_be_repeated: false` (the cap, a fault, no question asked) | 3 | No. The owner decides |
+| "nothing is used up" or "nothing was started" | 1 | Yes: the list was not touched. Repair what it names |

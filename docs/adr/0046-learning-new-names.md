@@ -1,6 +1,6 @@
 # 46. How the product learns new names by itself
 
-**Status:** built and tested offline, not deployed (release 2, 28 Dec 2026). Off by default. The one proof run on the real models failed. An independent review then found faults, and they are fixed. A second proof, on words the builder has not seen, has not been run.
+**Status:** built and tested offline, not deployed (release 2, 28 Dec 2026). Off by default. The one proof run on the real models failed. An independent review then found faults, twice, and they are fixed. A second proof, on words the builder has not seen, has not been run.
 
 **In one line:** When enough different people use a new word for something the product already knows, a monthly job learns that word, tests it, gives it to a few people first, and can take it back with one number.
 
@@ -77,29 +77,35 @@ A record holds the word as typed, what it meant, the country the question names,
 - **What can still be saved:** somebody's name in small letters, as one word, when the same person then asks the same question with a known word in its place. No rule of shape can tell every name from every word.
 - The code is HMAC-SHA256 of the user id with a secret key, cut to 24 letters. Without the key nothing is saved.
 - One record for each person, event, word and country. Clicking a hundred times makes one record.
-- What a person meant comes from their next question (`learning/evidence.py`): the same question in every part but one.
+- What a person meant comes from their next question (`learning/evidence.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
+- An objection counts when it names another meaning. It also counts, with an empty meaning, when it says that the word means something the product does not know. "No, that is wrong" alone may be about the number, so it counts for nothing.
 - The country is the one the question names. The product does not know where a person is.
 - Only Latin letters. The product reads no other script, so it cannot say what is unknown in one.
 
-**The files of a run** (`learning/runs/` in the artifacts bucket) hold counts and no person code. A word is written there only when four different accounts explained it, so "forget everything" has nothing personal to find in them. The bucket deletes them after 90 days. The live versions, the owner's files and the lists of held and refused words stay.
+**The files of a run** (`learning/runs/` in the artifacts bucket) hold words, what they meant and counts, and no person code. A word gets there only when four different accounts explained it, its spellings with the same letters counted together. The bucket deletes the files after 90 days. The live versions, the owner's files and the lists of held and refused words stay. "Forget everything" does not change any of these files: nothing in them says who explained a word. But the word itself can be personal, such as a name that four accounts explained. Then a person must see it and refuse it.
+
+**"Forget everything" without the key.** When the key of the person code cannot be read, the person's other data is deleted, and the answer says which part could not be reached and that it ends by itself after 90 days.
 
 **The settings** (`specs/learning.yaml`; they change in review, never by the loop):
 
 | Setting | Value |
 |---|---|
-| Different people who gave a meaning, before a trial | 4, at least 2 of them for this very spelling |
+| Different people who gave a meaning, before a trial | 4; spellings with the same letters ("etail", "e-tail") are counted together, and each needs 2 of its own |
 | Share of them that must agree | 80% |
 | Trial steps | 25%, then 50% of signed-in people; the second step needs 2 people who said the word again |
 | Trial to country | 2 people used it in the trial, 6 different people in all |
 | Country to everywhere | 2 countries where it is live, 12 different people in them, nobody who means something else, no hold or refusal in any country |
 | Taken back | more than 20% of its users object, and at least 2 people |
-| Spellings nearer than this may share their people | 0.45 (cosine, Titan) |
 | New words drafted in one run | 40, the best explained first |
 | Model dollars in one run | $0.25 for all steps, and at most half of what everybody may spend that day |
 
 **Why a trial needs use, not time.** A word that nobody uses again teaches nothing, so more people should not get it. The price: a word can stay a trial for long. With eight people behind a word, one time in 28 fewer than two of them are in the 50% trial, and the word then waits for more people.
 
 **What counting accounts means.** Four accounts that explain a new word in the same way, and a model that agrees, start a trial. Six accounts, two of them in the trial and using the word, put it live for everybody who asks about that country. The accounts in the trial are drawn by a secret key, so an attacker needs six to eight accounts and two or three monthly runs. For every country it is twelve accounts, in two countries. What they can win is small: a word the product did not know then points to a thing it already has. They cannot change a known word, a formula or a number.
+
+**What is a spelling.** Only the same letters. "till takings" is near "takings" in meaning, and it still needs four people of its own. An earlier version let near words share their people, so two accounts could put a new phrase live.
+
+**A no in one country.** A word that holds for every country stops doing so when it is refused, held or taken back in any one country. The countries that had it as their own keep it. A roll back to an old version leaves out every word that was refused since.
 
 **A word without a country.** When people use a word only in questions that name no country, it stays a trial and is used only in such questions. It never becomes a word for every country that way.
 
@@ -130,7 +136,7 @@ An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested cha
 **The test step** has a free half and a paid half.
 
 - Free (`learning/regression.py`): each open golden question is read again with the new words, as if everybody already had them. The golden questions do not hold a new word, so it is also put into sales questions, and into questions about documents, which must stay that.
-- Paid (`learning/paid.py`): for each new word, "What was umsatz in Germany in 2013?" and the same question in known words, both on the chat's real model. The rows must be the same. If not, the pair is asked once more; a second difference drops that word and no other. At least one pair for each word, ten in all.
+- Paid (`learning/paid.py`): for each new word, "What was umsatz in Germany in 2013?" and the same question in known words, both on the chat's real model. The rows must be the same. If they differ, the pair is asked again, and a second difference refuses that word and no other. A pair for which the model was away says nothing. When no pair says anything, the word waits for the next run, and no owner gets a file. Ten pairs are shared out over the new words of a run: at least one for each word, at most four.
 - What the paid half shows: the word is found in a real question, takes the right route and brings the right number. It does not show that the model knows the word, because the word is replaced before the model reads the question.
 - The held-out and sealed sets are not used. Past questions of users are not used either: the product does not keep them for this.
 
@@ -147,6 +153,10 @@ An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested cha
 
 **The second proof** has the same four conditions. Its words were written by somebody who had not read this code, and only their hash is in the repository (`crowd_proof2.sha256`). It runs once, after the review of the fixes: `python -m eval.learning_eval --set proof2`. It has not run.
 
+- It ends as "passed", "failed" or "no result". "No result" means that the run was cut off before everything was measured.
+- **When it may run again**, fixed before the run: only after a "no result" because a service was away, and only on the same code. Never after a full result.
+- The list must have 10 true and 10 false words, and the code must be committed.
+
 **What no run here can show:**
 
 - Every invented person who is not understood asks the same question again in known words. That is the one form the code reads. So the runs measure the loop, and not how often real people give such evidence.
@@ -157,11 +167,11 @@ An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested cha
 |---|---|---|---|
 | Spent proof crowd, offline, the stand-in model tells the truth | 10 of 10 | 0 | No: the first fault was found on this crowd, and the stand-in knows the answers |
 | Spent proof crowd, offline, the stand-in model agrees with everybody | 10 of 10 | 4, all marked before the run as words only a model can tell | No: it shows what code alone stops |
-| Development crowd, offline, the stand-in model tells the truth | 9 of 10 | 0 of 13 | No |
+| Development crowd, offline, the stand-in model tells the truth | 10 of 10 | 0 of 13 | No |
 | Development crowd, real models, first run (commit 630c39a) | 8 of 10 | **1 of 13: "sell-out"** | No, and it failed |
 | Development crowd, real models, second run, `eval/results/learning_dev.json` | 9 of 10 | 0 of 13 | No: the loop was tuned on this crowd |
 
-**What the first of these two runs showed.** The model took "sell-out" for reseller sales, and so did the invented people, so it went live. "sell-out" and some other trade measures are now on the list of other measures. That list is not complete. When a crowd and the model make the same mistake about a word that is on no list, the word goes live until its users object. The model also judged "sell-in" in two ways in the two runs: another measure, then a new name.
+**What the first of these two runs showed.** The model took "sell-out" for reseller sales, and so did the invented people, so it went live. "sell-out" and some other trade measures are now on the list of other measures. That list is not complete. When a crowd and the model make the same mistake about a word that is on no list, the word goes live. It stays until enough of its users object, or until a person takes it back. The model also judged "sell-in" in two ways in the two runs: another measure, then a new name.
 
 **Stopping it.** `learning_paused = true` stops the app's side and the schedule and deletes nothing. The deploy refuses a plan that deletes, so `learning_enabled` is not the stop button.
 
