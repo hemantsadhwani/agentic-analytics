@@ -243,11 +243,11 @@ run "a_refusal_a_person_must_see_ends_in_failed_and_is_not_tried_again" {
     ingest_approved_senders    = "{\"AROAEXAMPLEID\":\"finance\"}"
   }
   assert {
-    condition = alltrue([for name in ["Door", "Land", "Check"] :
-      toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "Rejected"])
+    condition = alltrue([for name in ["Door", "Land", "Check", "Index"] :
+      toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "NothingToPublish", "Rejected"])
       == setintersection(toset(jsondecode(aws_sfn_state_machine.ingest[0].definition).States[name].Retry[0].ErrorEquals),
-    toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "Rejected"]))])
-    error_message = "a virus, an unknown sender, a missing right and a spent day are answers: no second try"
+    toset(["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "NothingToPublish", "Rejected"]))])
+    error_message = "a virus, an unknown sender, a missing right, a spent day and nothing to show are answers: no second try"
   }
   assert {
     condition = (jsondecode(aws_sfn_state_machine.ingest[0].definition).States.Outcome.Default == "Failed"

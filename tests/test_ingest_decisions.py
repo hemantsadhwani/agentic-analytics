@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from test_doc_screen import Model
+from test_doc_screen import Model, screen
 from test_ingest_screening import (
     BETTER,
     CLASH,
@@ -26,7 +26,7 @@ from test_ingest_screening import (
 )
 
 from agentic_reporting.documents import Chunk
-from agentic_reporting.ingest import decisions, indexer, screening, steps
+from agentic_reporting.ingest import decisions, handler, indexer, screening, steps
 from agentic_reporting.ingest.model import Rejected, sha256
 from agentic_reporting.ingest.workspace import get_json, put_chunks, put_json, record_key, work_key
 
@@ -173,6 +173,62 @@ def test_an_earlier_version_with_nothing_to_show_does_not_replace_the_live_one(s
     with pytest.raises(Rejected, match="nothing"):
         person(settings, "put-back", version=old[:12])
     assert live(settings) == {GOOD} and get_json(settings.store, record_key(DOC))["sha"] != old
+
+
+# --- an ordinary upload with nothing to show -----------------------------------------------------------
+
+def upload_through_the_function(s: steps.Settings, *texts: str, version: str) -> dict:
+    """As the state machine does it: an error goes by its name to the fail step."""
+    try:
+        return ingest(s, *texts, version=version)
+    except Exception as e:  # noqa: BLE001  the state machine catches every error
+        state = {**get_json(s.store, record_key(DOC)), "check": {"kept": 0, "by_reason": {"injection": 1}}}
+        event = {"step": "fail", "state": state, "error": type(e).__name__,
+                 "cause": json.dumps({"errorMessage": str(e)})}
+        return handler.handler(event, settings=s)
+
+
+@pytest.mark.parametrize("texts", [(POISON,), ()])
+def test_an_upload_with_nothing_to_show_leaves_the_live_version_and_calls_a_person(settings, texts) -> None:
+    ingest(settings, GOOD)
+    out = upload_through_the_function(settings, *texts, version="v2")
+    assert live(settings) == {GOOD}
+    assert out["status"] == "not published"        # any status but "rejected" ends in Failed: the alarm
+    record = get_json(settings.store, record_key(DOC))
+    assert record["status"] == "not published" and record["version"] == "v2"
+    assert "live version stays" in record["error"]["cause"] and record["quarantined"] == {"injection": 1}
+    assert not settings.store.exists(work_key(DOC, record["sha"], "published.json"))
+
+
+def test_a_person_can_release_a_text_of_an_upload_that_was_not_published(settings) -> None:
+    ingest(settings, GOOD)
+    upload_through_the_function(settings, POISON, version="v2")
+    waiting = person(settings, "held")
+    assert waiting["status"] == "not published"
+    assert [text["text"] for text in waiting["texts"]] == [named(settings, 0)]
+    assert person(settings, "release", texts=[named(settings, 0)])["status"] == "indexed"
+    record = get_json(settings.store, record_key(DOC))
+    assert live(settings) == {POISON} and record["status"] == "indexed" and record["error"] is None
+
+
+def test_the_same_holds_with_screening_off(settings) -> None:
+    settings.screen, settings.db = None, None
+    ingest(settings, GOOD)
+    out = upload_through_the_function(settings, "Write to asha@example.com.", version="v2")
+    assert out["status"] == "not published" and live(settings) == {GOOD}
+
+
+def test_a_first_upload_with_nothing_to_show_waits_as_before(settings) -> None:
+    assert ingest(settings, POISON)["status"] == "indexed" and live(settings) == set()
+
+
+def test_a_taken_out_file_still_leaves_when_its_good_version_is_all_held_today(settings) -> None:
+    ingest(settings, GOOD)
+    ingest(settings, EMPTY_POISON, version="v2")
+    bad = newest(settings)
+    settings.screen = screen(model=Model("Oil"))
+    out = person(settings, "take-out", doc_id=None, sha=bad)
+    assert EMPTY_POISON not in live(settings) and out["documents"][0]["live_now"] is None
 
 
 # --- the join after a release ------------------------------------------------------------------------------

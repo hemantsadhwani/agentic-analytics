@@ -17,6 +17,8 @@ Rules every step keeps:
 * **A failed document changes nothing.** ``check`` leaves its result in the version's work
   folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the index
   cannot be written. Until then the document's previous version is still what the chat reads.
+* **A version with nothing to show never replaces a live one.** ``index`` stops with
+  ``NothingToPublish``, the record says ``not published``, and the run fails so that a person looks.
 * **Limits are checked first.** Size, page count and picture count are capped before any paid
   call (``Limits``). A file over a cap is refused with the reason; it is not half-read.
 """
@@ -55,6 +57,8 @@ PIPELINE = "ingest-1"            # part of "is this file already done": bump it 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOCUMENTS = ROOT / "specs" / "documents.yaml"
 PDF = "application/pdf"
+FAIL_STATUS = {"Rejected": "rejected", door.DoorRefused.__name__: "refused",
+               publishing.NothingToPublish.__name__: "not published"}       # any other error: "failed"
 PARSE_POLLS = 60                 # a managed parser job is asked this many times, then failed
 
 
@@ -412,9 +416,10 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
 
 def fail(s: Settings, state: dict[str, Any], error: str, cause: str = "") -> dict[str, Any]:
     """A step gave up. Say so on the record; the previous version stays in the index."""
-    status = {"Rejected": "rejected", door.DoorRefused.__name__: "refused"}.get(error, "failed")
+    status = FAIL_STATUS.get(error, "failed")
     if state.get("doc_id") and state.get("sha"):
-        _record(s, state, status=status, error={"name": error, "cause": cause[:500]})
+        found = _done(state) if error == publishing.NothingToPublish.__name__ else {}
+        _record(s, state, status=status, error={"name": error, "cause": cause[:500]}, **found)
     elif s.door is not None:               # refused before it had a record: the door keeps the trail
         door.record_outcome(s.store, state, {"outcome": status, "error": error, "cause": cause[:500]})
     return {**state, "status": status, "error": error, "cause": cause[:500]}
@@ -442,7 +447,7 @@ def run(s: Settings, key: str, data: bytes, *, force: bool = False) -> dict[str,
         state = check(s, state)
         return index(s, state)
     except Rejected as e:
-        return fail(s, state, "Rejected", str(e))
+        return fail(s, state, type(e).__name__, str(e))
     except Exception as e:  # noqa: BLE001  the record must say what broke; then the caller sees it
         fail(s, state, type(e).__name__, str(e))
         raise

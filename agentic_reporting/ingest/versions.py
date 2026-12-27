@@ -15,18 +15,15 @@ from typing import Any
 from agentic_reporting.ingest import screening, steps
 from agentic_reporting.ingest.blocked import is_blocked
 from agentic_reporting.ingest.model import Rejected, sha256
+from agentic_reporting.ingest.publishing import NOTHING_LEFT, NothingToPublish
 from agentic_reporting.ingest.workspace import (
     blocked_key,
     check_doc_id,
-    chunks_key,
     get_chunks,
     get_json,
     put_json,
     record_key,
 )
-
-NOTHING_LEFT = ("nothing of this version may be shown, so the live version stays. "
-                "To remove a live text, take its file out: take-out --sha")
 
 
 def now() -> str:
@@ -48,10 +45,10 @@ def run_again(s: Any, record: dict[str, Any]) -> dict[str, Any]:
     state = {key: record.get(key) for key in ("doc_id", "sha", "key", "readers", "version")}
     state |= {key: record.get(key) or {} for key in ("parse", "describe")}
     checked = steps.check(s, state)
-    empty = "check" in checked and not checked["check"]["kept"] and checked.get("status") != "held"
-    if empty and get_chunks(s.store, chunks_key(record["doc_id"])):
+    try:
+        return steps.index(s, checked)
+    except NothingToPublish:
         return {**checked, "status": "not published", "note": NOTHING_LEFT}
-    return steps.index(s, checked)
 
 
 def good_versions(s: Any, doc_id: str) -> list[dict[str, Any]]:

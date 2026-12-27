@@ -67,9 +67,9 @@ locals {
   # A check that did not answer is retried like any other busy service, then the run fails.
   screening_retry = local.screening_on ? ["ScreenUnavailable"] : []
   # These give the same answer again: a missing right or setting, today's dollars spent, a refusal at the
-  # door, a verdict that did not come in ten minutes. All of them end in Failed, so the alarm rings.
+  # door, a verdict that did not come in ten minutes, a new version with nothing to show. All of them end in Failed, so the alarm rings.
   screening_no_retry = (local.screening_on
-  ? ["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout"] : [])
+  ? ["ScreenMisconfigured", "ScreenBudgetSpent", "DoorRefused", "DoorTimeout", "NothingToPublish"] : [])
 
   # --- the state machine's changes: laid over ingest_definition's states ---
   screening_states = { for name, state in {

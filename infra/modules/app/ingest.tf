@@ -575,7 +575,7 @@ resource "aws_cloudwatch_event_target" "ingest" {
 resource "aws_cloudwatch_metric_alarm" "ingest_failed" {
   count               = local.ingest_on ? 1 : 0
   alarm_name          = "${local.ingest_name}-failed"
-  alarm_description   = "A document ingestion run failed after its retries${local.screening_on ? ", or an upload was refused at the door (a virus, an unknown sender)" : ""}. Read the document's record (docs/records/) and the function's log."
+  alarm_description   = "A document ingestion run failed after its retries${local.screening_on ? ", or an upload was refused at the door (a virus, an unknown sender), or nothing of a new version may be shown and the old one stays" : ""}. Read the document's record (docs/records/) and the function's log."
   namespace           = "AWS/States"
   metric_name         = "ExecutionsFailed"
   dimensions          = { StateMachineArn = local.ingest_sfn_arn }
