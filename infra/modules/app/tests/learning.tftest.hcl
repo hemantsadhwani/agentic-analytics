@@ -151,6 +151,21 @@ run "learning_on" {
   }
 }
 
+run "paused_stops_everything_and_deletes_nothing" {
+  command = plan
+  variables {
+    name             = "aref-dev"
+    learning_enabled = true
+    learning_paused  = true
+    auth_enabled     = true
+  }
+  assert {
+    condition = (nonsensitive(local.chat_learning_env["LEARNING_ENABLED"]) == "0" && aws_scheduler_schedule.learning[0].state == "DISABLED"
+    && length(aws_lambda_function.learning) == 1 && length(random_password.learning_person_key) == 1)
+    error_message = "paused: the app ignores the loop, the schedule is off, and every resource stays"
+  }
+}
+
 run "prod_runs_devs_image" {
   command = plan
   variables {

@@ -84,6 +84,7 @@ module "app" {
   secrets_manager_enabled = var.secrets_manager_enabled
   # ADR-0046: the learning loop; false = nothing in learning.tf exists
   learning_enabled  = var.learning_enabled
+  learning_paused   = var.learning_paused
   learning_schedule = var.learning_schedule
 
   permissions_boundary = "aref-workload-boundary"

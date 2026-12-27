@@ -75,6 +75,12 @@ variable "learning_enabled" {
   default     = false
 }
 
+variable "learning_paused" {
+  description = "Stop the learning loop without deleting anything (the deploy refuses a plan that deletes)."
+  type        = bool
+  default     = false
+}
+
 variable "learning_schedule" {
   description = "When the learning job runs (UTC)."
   type        = string

@@ -28,6 +28,14 @@ variable "learning_enabled" {
   default     = false
 }
 
+# The stop button. Turning learning_enabled off again would delete resources, and the deploy refuses
+# every plan that deletes (infra/plan_guard.py). Paused, everything stays and nothing runs.
+variable "learning_paused" {
+  description = "Stop the loop without deleting anything: the app saves no words and reads no learned names, and the schedule is off."
+  type        = bool
+  default     = false
+}
+
 variable "learning_schedule" {
   description = "When the learning job runs (UTC). Monthly: the first of the month, 03:00."
   type        = string
@@ -61,7 +69,7 @@ locals {
 
   # What the app gets: nothing at all when the loop is off.
   chat_learning_env = !local.learning_on ? {} : merge({
-    LEARNING_ENABLED                                    = "1"
+    LEARNING_ENABLED                                    = var.learning_paused ? "0" : "1"
     LEARNING_STORE                                      = local.learning_store
     }, local.learning_secret ? { LEARNING_PERSON_KEY_ID = aws_secretsmanager_secret.learning_person_key[0].arn } : {
     LEARNING_PERSON_KEY                                 = random_password.learning_person_key[0].result
@@ -302,6 +310,7 @@ resource "aws_scheduler_schedule" "learning" {
   name                         = "${local.learning_name}-monthly"
   schedule_expression          = var.learning_schedule
   schedule_expression_timezone = "UTC"
+  state                        = var.learning_paused ? "DISABLED" : "ENABLED"
   flexible_time_window { mode = "OFF" }
   target {
     arn      = aws_sfn_state_machine.learning[0].arn
