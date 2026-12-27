@@ -1,16 +1,21 @@
 """What is stored about a long investigation, and who may write what.
 
     owner u:<person>   long_job       the job as it was asked: never changed
-                       long_progress  where it is: written by the steps only
+                       long_progress  where it is: only ever moves forward
                        long_said      cancel, approve, reject or expired: the FIRST one wins
                        long_token     how to wake the job that waits
                        long_step      one step's result (``ledger``)
+                       long_keep      approved, and its past case is not kept yet
                        long_lock      the person's one running job
-    owner org          long_waiting   jobs that wait, so an approver can find them
+    owner org          long_waiting   jobs that wait NOW, so an approver can find them
+                       long_waited    whose job an id is, for who may open it later
 
-Two kinds of writer never share a record: the steps write the progress, the API writes what a
-person said. So neither can undo the other, whatever the order. ``said`` is one create-only write,
-which settles an approve and a cancel that arrive together.
+**Who writes the progress.** The steps do, and the API does too when it ends a job itself (a cancel,
+a job that died, a wake-up that failed). So every write of it is conditional: each place in a job has
+a number (``rank``), the store refuses a number that is not higher than the one it holds, and an end
+has the highest. A step that comes late, or that read the progress long ago, changes nothing.
+
+``said`` is one create-only write, which settles an approve and a cancel that arrive together.
 
 Everything is deleted ``keep_days`` after it was written.
 """
@@ -20,6 +25,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,12 +38,19 @@ from agentic_reporting.long_investigation.rules import LongRules
 from agentic_reporting.store.base import ORG, PutOptions, StateStore
 
 JOB, PROGRESS, SAID = "long_job", "long_progress", "long_said"
-TOKEN, LOCK, WAITING = "long_token", "long_lock", "long_waiting"
+TOKEN, LOCK, WAITING, WAITED = "long_token", "long_lock", "long_waiting", "long_waited"
+KEEP = "long_keep"
 RUNNING_KEY = "running"
 ENDED = frozenset({"approved", "rejected", "cancelled", "expired", "stopped", "failed"})
 LOCK_MARGIN = 2 * 3600          # a lock outlives the longest job by this, then frees itself
 LISTED = 20
-AT_THE_WAIT, AT_THE_END = (10_000, 0), (10_001, 0)      # after every round (``Records.advance``)
+AT_THE_WAIT, AT_THE_END = 1_000_000, 1_000_001          # after every round (``rank``)
+CHOSEN, CHECKED, SAVED, WRITTEN = 1, 2, 3, 4            # the places in a round
+
+
+def rank(number: int, place: int = 0) -> int:
+    """The number of one place in one round: it rises as a job goes on."""
+    return 10 * number + place
 
 
 def iso(seconds: float) -> str:
@@ -122,15 +135,17 @@ class Records:
         found = self.store.get(job.owner, PROGRESS, job.id)
         return found or {"status": "queued", "round": 0, "updated_at": job.asked_at}
 
-    def advance(self, job: Job, at: tuple[int, int], **changes: Any) -> dict[str, Any]:
-        """Write the progress. It only goes forward: ``at`` is the round and the place in it, and a
-        step that comes late, behind what is written, changes nothing. An ended job stays ended."""
+    def advance(self, job: Job, at: int, **changes: Any) -> dict[str, Any]:
+        """Move the progress to the place ``at`` (``rank``), if it is not there or further yet. The
+        store decides that in the write itself, so it does not matter how old our own look is."""
         now = self.progress(job)
-        if now["status"] in ENDED or list(at) < now.get("at", [0, 0]):
+        if now["status"] in ENDED or at <= now.get("rank", 0):
             return now
-        body = {**now, **changes, "at": list(at), "updated_at": iso(self.clock())}
-        self.store.put(job.owner, PROGRESS, job.id, body, self._options())
-        return body
+        body = {**now, **changes, "rank": at, "updated_at": iso(self.clock())}
+        options = replace(self._options(), rising="rank")
+        if self.store.put(job.owner, PROGRESS, job.id, body, options):
+            return body
+        return self.progress(job)
 
     def end(self, job: Job, status: str, why: str = "") -> dict[str, Any]:
         """The job is over. The status is written last: until then a repeat does all of it again."""
@@ -156,31 +171,45 @@ class Records:
     def wait(self, job: Job, token: str, until: str) -> None:
         """The answer is ready. A repeated step brings a new token: the newest one is kept."""
         self.store.put(job.owner, TOKEN, job.id, {"token": token}, self._options())
-        self.store.put(ORG, WAITING, job.id, {"owner": job.owner, "open": True}, self._options())
-        self.advance(job, AT_THE_WAIT, status="waiting", waits_until=until)
+        for kind in (WAITED, WAITING):
+            self.store.put(ORG, kind, job.id, {"owner": job.owner}, self._options())
+        now = self.advance(job, AT_THE_WAIT, status="waiting", waits_until=until)
         self.unlock(job)                    # a job that waits runs nothing: the person may start another
+        if now["status"] in ENDED:          # it ended while this was written
+            self.close_waiting(job)
+            self.store.delete(job.owner, TOKEN, job.id)
 
     def token(self, job: Job) -> str | None:
         return (self.store.get(job.owner, TOKEN, job.id) or {}).get("token")
 
     def close_waiting(self, job: Job) -> None:
-        """Off the approvers' list. The row stays, so who decided it can still open it."""
-        if self.store.get(ORG, WAITING, job.id) is not None:
-            self.store.put(ORG, WAITING, job.id, {"owner": job.owner, "open": False}, self._options())
+        """Off the approvers' list. ``long_waited`` stays, so who decided it can still open it."""
+        self.store.delete(ORG, WAITING, job.id)
 
     def waiting_owner(self, job_id: str) -> str | None:
         """Whose job this id is, if it ever waited for an approver."""
         try:
-            return (self.store.get(ORG, WAITING, job_id) or {}).get("owner")
+            return (self.store.get(ORG, WAITED, job_id) or {}).get("owner")
         except ValueError:
             return None
 
     def waiting(self) -> list[Job]:
-        """Every job that waits now, newest first."""
-        rows = [(key, body["owner"]) for key, body in self.store.query(ORG, WAITING, limit=200)
-                if body["open"]]
-        found = [self.job(owner, key) for key, owner in rows]
+        """The jobs that wait now, the longest wait first: more than 200 show the oldest 200."""
+        rows = self.store.query(ORG, WAITING, newest_first=False, limit=200)
+        found = [self.job(body["owner"], key) for key, body in rows]
         return [job for job in found if job is not None]
+
+    # --- the past case of an approved job -----------------------------------------------------------------
+
+    def case_is_due(self, job: Job) -> bool:
+        """True from the approval until the job's past case is kept (``answer.keep``)."""
+        return self.store.get(job.owner, KEEP, job.id) is not None
+
+    def owe_case(self, job: Job) -> None:
+        self.store.put(job.owner, KEEP, job.id, {"at": iso(self.clock())}, self._options())
+
+    def case_settled(self, job: Job) -> None:
+        self.store.delete(job.owner, KEEP, job.id)
 
     # --- one running job for each person ----------------------------------------------------------------
 

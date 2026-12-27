@@ -15,7 +15,7 @@ from agentic_reporting.day_budget import DynamoBudget, MemoryBudget
 from agentic_reporting.long_investigation import codec, data, rules, states
 from agentic_reporting.long_investigation.access import CognitoDirectory, Person
 from agentic_reporting.long_investigation.ledger import Done, Ledger
-from agentic_reporting.long_investigation.records import Job, Records, iso, new_id
+from agentic_reporting.long_investigation.records import CHOSEN, SAVED, Job, Records, iso, new_id, rank
 from agentic_reporting.store.memory import MemoryStore
 from eval import state_machine as sm
 
@@ -100,11 +100,11 @@ def test_a_job_reads_back_as_it_was_asked() -> None:
 @needs_aw
 def test_a_late_step_moves_nothing_back() -> None:
     records, job = Records(MemoryStore(lambda: NOW), rules.load(), lambda: NOW), a_job()
-    records.advance(job, (3, 1), status="running", round=3)
-    records.advance(job, (2, 2), status="running", round=2)
+    records.advance(job, rank(3, CHOSEN), status="running", round=3)
+    records.advance(job, rank(2, SAVED), status="running", round=2)
     assert records.progress(job)["round"] == 3
     records.end(job, "cancelled")
-    records.advance(job, (4, 1), status="running")
+    records.advance(job, rank(4, CHOSEN), status="running")
     records.end(job, "approved")
     assert records.progress(job)["status"] == "cancelled"
 
@@ -198,6 +198,61 @@ def test_the_definition_refuses_what_the_interpreter_does_not_know() -> None:
         sm.StateMachine(lost, lambda payload: {})
     with pytest.raises(ValueError, match="places"):
         sm.definition(DEFINITION, function_arn="x")
+
+
+def _put_at(spec_: dict[str, Any], path: str, value: Any) -> dict[str, Any]:
+    *way, last = path.split("/")
+    place: Any = spec_
+    for name in way:
+        place = place[int(name) if name.isdigit() else name]
+    place[last] = value
+    return spec_
+
+
+@pytest.mark.parametrize(("path", "value", "says"), [
+    ("Version", "1.0", "Version"),
+    ("QueryLanguage", "JSONata", "QueryLanguage"),
+    ("TimeoutSeconds", 0, "TimeoutSeconds"),
+    ("StartAt", "Nowhere", "Nowhere"),
+    ("States/Start/Retry/0/Interval", 5, "Interval"),
+    ("States/Start/Retry/0/IntervalSeconds", 0, "IntervalSeconds"),
+    ("States/Start/Retry/0/IntervalSeconds", 0.5, "IntervalSeconds"),
+    ("States/Start/Retry/0/MaxDelaySeconds", 5, "MaxDelaySeconds"),
+    ("States/Start/Retry/0/BackoffRate", 0.5, "BackoffRate"),
+    ("States/Start/Retry/0/JitterStrategy", "SOME", "JitterStrategy"),
+    ("States/Start/Retry/0/ErrorEquals", ["States.ALL"], "alone and last"),
+    ("States/Start/Catch/0/Assign", {}, "Assign"),
+    ("States/Start/Parameters/Qualifier", "live", "Qualifier"),
+    ("States/Start/Parameters/Payload/id.$", "States.UUID()", "UUID"),
+    ("States/Start/InputPath", "$.a", "InputPath"),
+    ("States/Started/Choices/0/IsPresent", True, "choice"),
+    ("States/Started/Type", "Parallel", "Parallel"),
+    ("States/Test/ItemProcessor/ItemBatcher", {}, "ItemBatcher"),
+    ("States/Test/ItemProcessor/ProcessorConfig", {"Mode": "DISTRIBUTED"}, "inline"),
+    ("States/Test/ItemProcessor/States/TestOne/ResultSelector", {}, "ResultSelector"),
+])
+def test_a_field_it_does_not_do_is_refused_at_every_level(path: str, value: Any, says: str) -> None:
+    with pytest.raises(ValueError, match=says):
+        sm.StateMachine(_put_at(spec(), path, value), lambda payload: {})
+
+
+@pytest.mark.parametrize(("raises", "seconds"), [(sm.Died, 2 + 4 + 8 + 16), (sm.TookTooLong, 2 + 4 + 8 + 16),
+                                                 (ConnectionError, 5 + 10 + 20 + 40 + 6 * 60)])
+def test_a_worker_that_never_comes_back_uses_every_retry_and_then_the_catch(
+        raises: Any, seconds: int) -> None:
+    calls: list[str] = []
+
+    def invoke(payload: dict[str, Any]) -> dict[str, Any]:
+        calls.append(payload["step"])
+        if payload["step"] == "start":
+            raise raises
+        return {"go": "stop"}
+
+    machine = sm.StateMachine(spec(), invoke)
+    machine.start_execution(stateMachineArn="arn", name="job-1", input='{"job": "job-1", "owner": "u:asha"}')
+    ended = machine.run("job-1")
+    assert (ended.status, ended.path[-2:]) == ("FAILED", ["Fail", "Failed"])
+    assert calls == ["start"] * (5 if seconds == 30 else 11) + ["fail"] and ended.pause_seconds == seconds
 
 
 def test_every_state_can_be_reached_and_every_task_can_fail() -> None:

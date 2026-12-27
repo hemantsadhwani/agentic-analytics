@@ -3,6 +3,9 @@ comes only from the token, and every refusal has the service's shape. Offline.""
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -16,7 +19,7 @@ pytest.importorskip("cryptography")
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from investigate_helpers import AW  # noqa: E402
-from long_helpers import FALL, World, remember_queries  # noqa: E402
+from long_helpers import FALL, ROOT, World, remember_queries  # noqa: E402
 
 from agentic_reporting import service  # noqa: E402
 from agentic_reporting.chat import get_providers  # noqa: E402
@@ -77,6 +80,26 @@ def test_off_the_service_is_the_service_without_the_feature(monkeypatch: Any, va
         answer = client.request(method, path, headers={**bearer("asha"), "content-length": "0"})
         assert (answer.status_code, answer.json()) == (404, unknown.json())
     assert world.raw_store._items == {}
+
+
+@pytest.mark.parametrize(("value", "loaded"), [(None, False), ("1", True)])
+def test_off_the_service_loads_nothing_of_the_feature(value: str | None, loaded: bool) -> None:
+    """A cold start must not pay for what is off. In its own process: here everything is loaded."""
+    code = ("import sys\n"
+            "from agentic_reporting import service, web_api\n"
+            "service.create_app(get_app=lambda: None, get_web=lambda: None, verifier=None)\n"
+            "web = web_api.Web(web_api.WebStores(None, None, None), lambda payload: None)\n"
+            "assert web.desk() is None or len(sys.argv) > 1\n"
+            "print(*[m for m in sys.modules if m.startswith(('langgraph',"
+            " 'agentic_reporting.long_investigation', 'agentic_reporting.routes.long'))])\n")
+    if loaded:                                          # the desk itself needs AWS settings: only the service
+        code = code.replace("assert web.desk() is None or len(sys.argv) > 1\n", "")
+    env = {key: held for key, held in os.environ.items() if key != "LONG_INVESTIGATIONS"}
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=ROOT,
+                          env=env | ({"LONG_INVESTIGATIONS": value} if value else {}))
+    names = done.stdout.split()
+    assert ("agentic_reporting.long_investigation.desk" in names) is loaded
+    assert loaded or names == []
 
 
 def test_off_the_web_gate_has_no_desk_and_the_chat_no_cases(monkeypatch: Any) -> None:

@@ -9,7 +9,8 @@
     GET    /api/me/cases/{id}           one past case, if you may read its data now
     DELETE /api/me/cases/{id}           delete your own
 
-``LONG_INVESTIGATIONS`` off: none of these exist, so they answer 404 as any unknown path does.
+``LONG_INVESTIGATIONS`` off: the service does not load this module, so none of these exist and they
+answer 404 as any unknown path does.
 Every rule is ``long_investigation.desk``'s. Only the start touches the chat core (it reads the
 question as the chat does); the others run on FastAPI's thread pool.
 """
@@ -25,7 +26,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_reporting.approval import NOTE_CHARS, NotAllowed
 from agentic_reporting.demo_api import MAX_QUESTION
-from agentic_reporting.long_investigation import rules
 from agentic_reporting.long_investigation.desk import Caller, Desk, NotFound, Refused
 from agentic_reporting.long_investigation.question import Reader
 from agentic_reporting.long_investigation.views import LongJob, LongJobs, LongRefused, PastCase, PastCases
@@ -52,11 +52,6 @@ class LongDecisionRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     decision: Literal["approve", "reject"]
     note: str = Field(default="", max_length=NOTE_CHARS)
-
-
-def routers() -> list[APIRouter]:
-    """This router, or none while the feature is off."""
-    return [router] if rules.enabled() else []
 
 
 class Visitor:

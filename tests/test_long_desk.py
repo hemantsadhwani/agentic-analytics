@@ -12,6 +12,7 @@ from investigate_helpers import AW
 from long_helpers import FALL, NOW, World, remember_queries
 
 from agentic_reporting.approval import NotAllowed
+from agentic_reporting.long_investigation.access import KEPT_SECONDS
 from agentic_reporting.long_investigation.desk import STALLED_SECONDS, NotFound, Refused
 from agentic_reporting.long_investigation.records import iso
 
@@ -214,8 +215,34 @@ def test_only_an_approver_decides_and_the_role_is_the_one_of_today() -> None:
     assert world.view("asha", job).decision is None and world.machine.waits(job)
 
 
-def test_four_eyes_is_the_rule_of_the_reports(monkeypatch: Any) -> None:
-    monkeypatch.setenv("REPORT_FOUR_EYES", "1")
+def test_a_look_asks_the_sign_in_service_twice_a_minute_and_a_decision_every_time() -> None:
+    world = World()
+    job = world.start()
+    world.run(job)
+    asked: list[str] = []
+    real = world.directory.groups
+    world.directory.groups = lambda person: asked.append(person.user_id) or real(person)
+    for _ in range(KEPT_SECONDS):                       # an open page and its list, for 30 seconds
+        world.view("ben", job), world.desk.list(world.caller("ben"))
+        world.now += 1
+    assert asked == ["ben"]
+    world.view("ben", job)
+    assert asked == ["ben", "ben"]
+    world.directory.people["ben"] = frozenset({"sales"})        # just now: no approver any more
+    with pytest.raises(NotFound):
+        world.desk.decide(world.caller("ben"), job, "approve")
+    with pytest.raises(NotFound):                       # the next look knows what the decision learnt
+        world.view("ben", job)
+    world.directory.people.pop("asha")
+    with pytest.raises(NotFound):
+        world.desk.cancel(world.caller("asha"), job)
+
+
+@pytest.mark.parametrize("reports", ["1", "0", None])
+def test_nobody_approves_their_own_whatever_the_reports_do(monkeypatch: Any, reports: str | None) -> None:
+    monkeypatch.delenv("REPORT_FOUR_EYES", raising=False)
+    if reports is not None:
+        monkeypatch.setenv("REPORT_FOUR_EYES", reports)
     world = World()
     job = waiting(world, "ben")
     assert world.view("ben", job).can_decide is False
@@ -271,7 +298,7 @@ def test_a_cancel_is_only_for_the_owner_and_may_come_twice() -> None:
         world.desk.cancel(world.caller("ben"), job)
     assert world.desk.cancel(world.caller("asha"), job).status == "cancelled"
     assert world.desk.cancel(world.caller("asha"), job).status == "cancelled"
-    assert world.run(job).path[-2:] == ["Finish", "Finished"]
+    assert world.run(job).path[-2:] == ["Decided", "Finished"]
     assert world.view("asha", job).answer is None
 
 

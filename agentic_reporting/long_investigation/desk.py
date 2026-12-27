@@ -6,11 +6,13 @@
     desk.decide(caller, job_id, "approve")    # ``approval.check_decision``: the reports' rule
     desk.case(caller, case_id)
 
-Who asks comes from the verified token; what they may do comes from the sign-in service, asked
-again on each call (``access``). Another person's job, a made-up id, and a job you may no longer
-read all give the same ``NotFound``.
+Who asks comes from the verified token; what they may do comes from the sign-in service: asked
+again for each start, cancel and decision, and at most 30 seconds old for a look
+(``access.Recent``). Another person's job, a made-up id, and a job you may no longer read all give
+the same ``NotFound``.
 
-The desk runs no step of a job. It writes what a person said, once, and wakes the job.
+The desk writes what a person said, once, and wakes the job. It does a job's last steps itself only
+when Step Functions does not (``here``).
 """
 
 from __future__ import annotations
@@ -23,9 +25,12 @@ from typing import Any, Protocol
 from agentic_reporting.approval import NOTE_CHARS, check_decision
 from agentic_reporting.chat_limits import KIND as DAY_KIND
 from agentic_reporting.chat_limits import Limits
+from agentic_reporting.doc_search import EVERYONE
 from agentic_reporting.identity import ROLES, User, owner_of
 from agentic_reporting.investigate.gate import Gate
-from agentic_reporting.long_investigation.access import Directory, Person, may_read, narrowest
+from agentic_reporting.long_investigation import here
+from agentic_reporting.long_investigation.access import Directory, Person, Recent, may_read, narrowest
+from agentic_reporting.long_investigation.bench import Bench
 from agentic_reporting.long_investigation.cases import Case, Cases
 from agentic_reporting.long_investigation.ledger import Ledger
 from agentic_reporting.long_investigation.records import ENDED, Job, Records, iso, new_id, seconds_of
@@ -41,7 +46,10 @@ from agentic_reporting.long_investigation.views import (
 )
 from agentic_reporting.store.base import AddOptions
 
-STALLED_SECONDS = 3600          # no step takes this long, its retries included
+# No progress for this long: the job is taken for dead. A step that is killed at its time limit on all
+# five tries takes about 28 minutes, one that meets an outage about 7. Should a slower one still come
+# back after its owner started a new job, it finds its own job ended and stops.
+STALLED_SECONDS = 3600
 SHOWN_ANSWER = ("waiting", "approved")
 STALLED = "It stopped and never came back. You can start it again."
 
@@ -92,6 +100,15 @@ class Desk:
     limits: Limits = field(default_factory=Limits.from_env)
     data_readers: Callable[[], list[str]] = data_readers
     clock: Callable[[], float] = field(default=time.time)
+
+    def __post_init__(self) -> None:
+        self.recent = Recent(self.directory, self.clock)
+
+    @property
+    def bench(self) -> Bench:
+        """What the steps after the answer need (``here``). They read no data and ask no model."""
+        return Bench(self.records, self.ledger, None, self.directory, self.states, self.rules,
+                     cases=self.cases, data_readers=self.data_readers, clock=self.clock)
 
     # --- start ------------------------------------------------------------------------------------
 
@@ -166,9 +183,10 @@ class Desk:
 
     # --- look -------------------------------------------------------------------------------------
 
-    def _groups(self, caller: Caller) -> frozenset[str]:
-        """The caller's groups now. Somebody the sign-in service no longer knows sees nothing."""
-        groups = self.directory.groups(caller.person)
+    def _groups(self, caller: Caller, *, looks: bool = False) -> frozenset[str]:
+        """The caller's groups now, or a few seconds old for somebody who only ``looks``. Somebody the
+        sign-in service no longer knows sees nothing."""
+        groups = self.recent.groups(caller.person) if looks else self.recent.now(caller.person)
         if groups is None:
             raise NotFound(caller.user.user_id)
         return groups
@@ -179,8 +197,9 @@ class Desk:
 
     def _readers(self, job: Job) -> list[str]:
         """Who may read this job's findings now: its data's readers, and its answer's sources'."""
-        written = self.ledger.read(job, "write")
-        return narrowest(job.readers, self.data_readers(), written.out["readers"] if written else ["all"])
+        written, progress = self.ledger.read(job, "write"), self.records.progress(job)
+        return narrowest(job.readers, self.data_readers(), progress.get("readers", [EVERYONE]),
+                         written.out["readers"] if written else [EVERYONE])
 
     def _find(self, caller: Caller, groups: frozenset[str], job_id: str) -> Job:
         """The caller's own job, or one that waited for an approver, for an approver who may read it."""
@@ -197,16 +216,21 @@ class Desk:
         return "approver" in groups and may_read(self._readers(job), groups)
 
     def view(self, caller: Caller, job_id: str) -> LongJob:
-        groups = self._groups(caller)
-        return self._shown(caller, groups, self._find(caller, groups, job_id))
+        groups = self._groups(caller, looks=True)
+        job = self._find(caller, groups, job_id)
+        here.settle(self.bench, job)
+        return self._shown(caller, groups, job)
 
     def list(self, caller: Caller) -> LongJobs:
-        groups = self._groups(caller)
+        groups = self._groups(caller, looks=True)
         waiting = self.records.waiting() if "approver" in groups else []
         others = [job for job in waiting if job.owner != caller.owner and self._for_approver(groups, job)]
-        return LongJobs(jobs=[self._shown(caller, groups, job, short=True)
-                              for job in self.records.jobs(caller.owner)],
-                        to_decide=[self._shown(caller, groups, job, short=True) for job in others])
+        mine = self.records.jobs(caller.owner)
+        for job in [*mine, *others]:
+            here.settle(self.bench, job)
+        to_decide = [self._shown(caller, groups, job, short=True) for job in others]
+        return LongJobs(jobs=[self._shown(caller, groups, job, short=True) for job in mine],
+                        to_decide=[job for job in to_decide if job.status == "waiting"])
 
     def _shown(self, caller: Caller, groups: frozenset[str], job: Job, short: bool = False) -> LongJob:
         """The job for this person now. Without the right to its data: that it exists, nothing found."""
@@ -269,7 +293,7 @@ class Desk:
             if status in ("queued", "waiting"):
                 token = self.records.token(job)
                 self.records.end(job, "cancelled", "You stopped it.")
-                self._wake(token, job)
+                here.wakes(self.bench, job, token)
         return self._shown(caller, groups, job)
 
     def _may_approve(self, caller: Caller, groups: frozenset[str], job: Job) -> bool:
@@ -280,13 +304,14 @@ class Desk:
         return True
 
     def _check(self, caller: Caller, groups: frozenset[str], job: Job, decision: str) -> None:
-        """The reports' own rule, with the roles the person has NOW, not the ones in the token."""
+        """The reports' own rule, with the roles the person has NOW, not the ones in the token. Here
+        nobody approves their own investigation, whatever ``REPORT_FOUR_EYES`` says about reports."""
         now = User(caller.user.user_id, roles=groups & ROLES, name=caller.user.name)
-        check_decision(now, decision, started_by=job.user_id)
+        check_decision(now, decision, started_by=job.user_id, four_eyes=True)
 
     def decide(self, caller: Caller, job_id: str, decision: str, note: str = "") -> LongJob:
-        """Approve or reject a job that waits. The first answer counts; the same one may be sent
-        again, which also wakes a job whose first wake-up was lost."""
+        """Approve or reject a job that waits. The first answer counts, and the same one may be sent
+        again. When the job cannot be woken, its last steps are done here (``here``)."""
         groups = self._groups(caller)
         job = self._find(caller, groups, job_id)
         if not may_read(self._readers(job), groups):
@@ -298,17 +323,13 @@ class Desk:
                                 note.strip()[:NOTE_CHARS])
         if said["what"] != decision:
             raise Refused(409, "decided", "It is already decided.")
-        self._wake(self.records.token(job), job)
+        here.wake(self.bench, job)
         return self._shown(caller, groups, job)
-
-    def _wake(self, token: str | None, job: Job) -> None:
-        if token is not None:
-            self.states.answer(token, job)
 
     # --- past cases -------------------------------------------------------------------------------
 
     def case(self, caller: Caller, case_id: str) -> PastCase:
-        found = self.cases.read(case_id, self._groups(caller)) if self.cases else None
+        found = self.cases.read(case_id, self._groups(caller, looks=True)) if self.cases else None
         if found is None:
             raise NotFound(case_id)
         return _case_view(caller, found)
@@ -316,7 +337,7 @@ class Desk:
     def my_cases(self, caller: Caller) -> PastCases:
         if self.cases is None:
             return PastCases()
-        groups = self._groups(caller)
+        groups = self._groups(caller, looks=True)
         found = [self.cases.read(case_id, groups) for case_id in self.cases.mine(caller.owner)]
         return PastCases(cases=[_case_view(caller, case) for case in found if case is not None])
 
@@ -324,7 +345,7 @@ class Desk:
         """Delete your own case, even one you may no longer read."""
         if self.cases is None or not self.cases.is_mine(caller.owner, case_id):
             raise NotFound(case_id)
-        self.cases.delete(case_id)
+        self.cases.delete_own(case_id, caller.owner)
 
 
 def _agent_label(agent: str) -> str:

@@ -12,7 +12,7 @@ import pytest
 from investigate_helpers import AW, follow
 from long_helpers import FALL, NOW, SPREAD, World, remember_queries, steady
 
-from agentic_reporting.long_investigation.access import may_read, narrowest
+from agentic_reporting.long_investigation.access import KEPT_SECONDS, may_read, narrowest
 from agentic_reporting.long_investigation.cases import Case, Place
 from agentic_reporting.long_investigation.choose import PAST_NOTE
 from agentic_reporting.long_investigation.desk import NotFound
@@ -104,15 +104,15 @@ def test_a_right_lost_after_the_case_was_kept_hides_it_everywhere() -> None:
     world.run(second)
     assert world.progress(second)["status"] == "stopped" and not world.bench.ledger.has(
         world.job(second), "start")
-    for look in (lambda: world.desk.case(world.caller("asha"), first),):
-        with pytest.raises(NotFound):
-            look()
+    world.now += KEPT_SECONDS
+    with pytest.raises(NotFound):
+        world.desk.case(world.caller("asha"), first)
     assert world.desk.my_cases(world.caller("asha")).cases == []
     assert world.view("asha", first).answer is None
 
 
-def test_a_right_lost_in_the_middle_takes_the_case_out_of_the_answer() -> None:
-    """The job may go on (its own data is open to all), but the case may not be named any more."""
+def test_a_right_lost_in_the_middle_stops_the_job_that_the_case_steered() -> None:
+    """Its first tests came from the case, so what it found is for the readers of the case only."""
     world = World()
     world.cases.save(a_case())
     job = world.start("asha", SAME)
@@ -125,9 +125,11 @@ def test_a_right_lost_in_the_middle_takes_the_case_out_of_the_answer() -> None:
 
     world.machine.invoke = invoke
     world.run(job)
-    answer = world.answer(job)
-    assert world.progress(job)["status"] == "waiting"
-    assert answer["similar"] == [] and "past case" not in answer["text"]
+    assert world.progress(job)["status"] == "stopped"
+    assert not world.bench.ledger.has(world.job(job), "write")
+    world.now += KEPT_SECONDS
+    view = world.view("asha", job)
+    assert view.answer is None and view.tasks == []              # no task still says that a case was there
 
 
 def test_an_answer_built_on_a_case_is_open_only_to_the_readers_of_the_case() -> None:
@@ -270,7 +272,7 @@ def test_only_its_owner_deletes_a_case_and_then_it_is_gone() -> None:
 def test_forget_everything_deletes_the_persons_own_cases_only() -> None:
     from agentic_reporting.session import forget_everything
     world = World()
-    mine, other = world.finished("asha", FALL), world.finished("ben", FALL)
+    mine, other = world.finished("asha", FALL), world.finished("ben", FALL, approver="dina")
     text = forget_everything(world.raw_store, "u:asha", "", world.cases)
     assert "past cases" in text
     assert set(world.vectors._rows) == {other} and world.cases.mine("u:asha") == []

@@ -34,15 +34,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from agentic_reporting.doc_search import EVERYONE, NOBODY
 from agentic_reporting.embeddings import Embedder
 from agentic_reporting.investigate.dims import by_name
+from agentic_reporting.long_investigation import forget
 from agentic_reporting.long_investigation.access import may_read
+from agentic_reporting.long_investigation.forget import KIND, MINE
 from agentic_reporting.long_investigation.records import seconds_of
 from agentic_reporting.long_investigation.rules import LongRules
 from agentic_reporting.store.base import ORG, PutOptions, StateStore
 
-KIND, MINE = "past_case", "my_case"
 SEARCHED = 20                    # rows asked of the index; code keeps the few that pass
+SEARCHES = 5                     # searches again after rows that lead nowhere were deleted
 FILTER_GROUPS = 90               # the service takes 100 values in one filter
 INDEX_SETTINGS = {"dataType": "float32", "distanceMetric": "cosine"}
+
+LOG = logging.getLogger(__name__)
 
 
 class Place(BaseModel):
@@ -105,24 +109,40 @@ class Cases:
         return case
 
     def similar(self, question: str, metric: str, groups: Iterable[str] | None) -> list[Case]:
-        """The nearest past cases about ``metric`` this person may read, best first."""
+        """The nearest past cases about ``metric`` this person may read, best first. Rows whose case is
+        gone (expired, or deleted while the feature was off) are deleted here and searched past, so
+        they take nobody's place."""
         if groups is None or self.rules.past_cases == 0:
             return []
-        kept: list[Case] = []
-        for case_id, similarity in self.index.nearest(question, metric, sorted(groups)):
-            if similarity < self.rules.min_similarity or len(kept) == self.rules.past_cases:
+        search = self.index.search(question, metric, sorted(groups))
+        for _ in range(SEARCHES):
+            near = [(case_id, close) for case_id, close in search() if close >= self.rules.min_similarity]
+            gone = [case_id for case_id, _ in near if self.store.get(ORG, KIND, case_id) is None]
+            if not gone or not self._clear(gone):
                 break
+        kept: list[Case] = []
+        for case_id, _ in near:
             case = self.read(case_id, groups)
             if case is not None and case.metric == metric:
                 kept.append(case)
-        return kept
+        return kept[:self.rules.past_cases]
+
+    def _clear(self, case_ids: list[str]) -> bool:
+        """Delete rows that lead nowhere. A search must not fail over it: False, and the log says why."""
+        try:
+            self.index.delete(case_ids)
+        except Exception as e:  # noqa: BLE001  whatever the service said: these rows show nothing anyway
+            LOG.warning("%d rows of past cases that are gone could not be deleted: %s", len(case_ids),
+                        type(e).__name__)
+            return False
+        return True
 
     def embedding_usd(self) -> float:
         """What this process has spent on vectors for cases so far."""
         return self.index.embedder.cost_usd
 
     def mine(self, owner: str) -> list[str]:
-        return [key for key, _ in self.store.query(owner, MINE, limit=200)]
+        return forget.mine(self.store, owner)
 
     def is_mine(self, owner: str, case_id: str) -> bool:
         try:
@@ -131,22 +151,23 @@ class Cases:
             return False
 
     def delete(self, case_id: str) -> bool:
-        """Delete one case everywhere. The pointer goes last: a repeat finds what is left."""
+        """Delete one case everywhere: out of the search first, then its rows."""
         body = self.store.get(ORG, KIND, case_id)
         self.index.delete([case_id])
-        gone = self.store.delete(ORG, KIND, case_id)
-        if body is not None:
-            self.store.delete(body["owner"], MINE, case_id)
-        return gone
+        return body is not None and forget.delete_rows(self.store, case_id, body["owner"])
+
+    def delete_own(self, case_id: str, owner: str) -> None:
+        """The same for the person it came from; it also ends a delete that stopped halfway."""
+        self.index.delete([case_id])
+        forget.delete_rows(self.store, case_id, owner)
 
     def forget(self, owner: str) -> int:
-        """Delete every case that came from ``owner``. Returns how many."""
-        count = 0
-        while mine := self.mine(owner):
-            for case_id in mine:
-                self.delete(case_id)
-                self.store.delete(owner, MINE, case_id)
-                count += 1
+        """Forget every case that came from ``owner``, and those its jobs would still make. The rows
+        go even when the search index does not answer: without them it shows nothing."""
+        found = self.mine(owner)
+        count = forget.everything(self.store, owner, self.clock())
+        if found:
+            self._clear(found)
         return count
 
 
@@ -179,21 +200,28 @@ class CaseIndex:
         self.client.delete_vectors(**self._where, keys=case_ids)
 
     def nearest(self, question: str, metric: str, groups: list[str]) -> list[tuple[str, float]]:
-        """``(case id, similarity)`` of the nearest rows open to ``groups``. The filter runs inside
-        the service, before ranking, so a hidden case takes nobody's place."""
+        return self.search(question, metric, groups)()
+
+    def search(self, question: str, metric: str,
+               groups: list[str]) -> Callable[[], list[tuple[str, float]]]:
+        """A search that can be run again without paying for the question's vector again. It gives
+        ``(case id, similarity)`` of the nearest rows open to ``groups``. The filter runs inside the
+        service, before ranking, so a hidden case takes nobody's place."""
         vector = self._vector(question)
         if not any(vector):
-            return []
+            return list
         readers = [EVERYONE, *[group for group in groups if group not in (EVERYONE, NOBODY)]]
         if len(readers) > FILTER_GROUPS:
-            logging.getLogger(__name__).warning("a person in %d groups: %d are searched", len(readers),
-                                                FILTER_GROUPS)
+            LOG.warning("a person in %d groups: %d are searched", len(readers), FILTER_GROUPS)
             readers = readers[:FILTER_GROUPS]
-        answer = self.client.query_vectors(
-            **self._where, topK=SEARCHED, returnMetadata=True, returnDistance=True,
-            queryVector={"float32": vector},
-            filter={"$and": [{"readers": {"$in": readers}}, {"metric": {"$in": [metric]}}]})
-        return [(row["key"], 1 - row["distance"]) for row in answer["vectors"]]
+
+        def ask() -> list[tuple[str, float]]:
+            answer = self.client.query_vectors(
+                **self._where, topK=SEARCHED, returnMetadata=True, returnDistance=True,
+                queryVector={"float32": vector},
+                filter={"$and": [{"readers": {"$in": readers}}, {"metric": {"$in": [metric]}}]})
+            return [(row["key"], 1 - row["distance"]) for row in answer["vectors"]]
+        return ask
 
 
 def open_cases(source: str, embedder: Embedder, store: StateStore, rules: LongRules) -> Cases:

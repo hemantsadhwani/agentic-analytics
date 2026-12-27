@@ -38,7 +38,8 @@ class Bench:
     """Everything a step needs, built once per worker (``handler.bench_from_env``)."""
     records: Records
     ledger: Ledger
-    investigator: Investigator             # the database, the models, the documents, the forecasts
+    investigator: Investigator | None      # the database, the models, the documents, the forecasts;
+                                           # None: only what comes after the answer can be done (``here``)
     directory: Directory
     states: Any                            # ``states.StepFunctions``
     rules: LongRules
@@ -48,7 +49,8 @@ class Bench:
     clock: Callable[[], float] = field(default=time.time)
 
     def version(self) -> dict[str, str]:
-        return version_of(self.investigator.db, self.investigator.forecasts)
+        assert self.investigator is not None, "a step that reads data needs an investigator"
+        return version_of(self.investigator.db, self.investigator.forecasts, self.investigator.docs)
 
     def day_is_open(self) -> bool:
         """False once everybody's dollars of today are used up: then no model is asked."""
@@ -104,6 +106,7 @@ def restore(bench: Bench, job: Job, groups: frozenset[str], rounds: list[Round],
             allowance: Allowance) -> Run:
     """The investigation as it stood after ``rounds``, ready for the next step. ``groups``: the
     person's groups as asked a moment ago."""
+    assert bench.investigator is not None, "a step that reads data needs an investigator"
     allowed = allowance if bench.day_is_open() else Allowance(0.0, 0)
     base = _for_groups(bench.investigator, groups)
     step_caps = bench.rules.caps(caps(load_playbook(base.playbook_path)), allowed.usd, allowed.calls)

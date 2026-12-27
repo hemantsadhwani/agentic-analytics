@@ -10,11 +10,15 @@ signed in. Something built from several sources may be read only by who may read
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from agentic_reporting.doc_search import EVERYONE, NOBODY
+
+KEPT_SECONDS = 30              # how long somebody may still LOOK after a right was taken away
+KEPT_PEOPLE = 1_000            # in one worker, so its memory stays small
 
 
 @dataclass(frozen=True)
@@ -30,7 +34,7 @@ class Directory(Protocol):
 
 
 class CognitoDirectory:
-    """The user pool itself. An answer is never kept: the next step asks again."""
+    """The user pool itself. It keeps nothing: the next step asks again."""
 
     def __init__(self, pool_id: str, client: Any = None) -> None:
         self.pool_id, self._client = pool_id, client
@@ -61,6 +65,27 @@ class CognitoDirectory:
             if not page.get("NextToken"):
                 return frozenset(names)
             more = {"NextToken": page["NextToken"]}
+
+
+class Recent:
+    """What the sign-in service said, kept for ``KEPT_SECONDS``: a page that is open asks every few
+    seconds, and each question is two calls to a service with a small shared limit. For looking only:
+    who starts, stops or decides is asked about anew (``now``), and so is every step of a job."""
+
+    def __init__(self, directory: Directory, clock: Callable[[], float] = time.time) -> None:
+        self.directory, self.clock = directory, clock
+        self._kept: dict[Person, tuple[float, frozenset[str] | None]] = {}
+
+    def groups(self, person: Person) -> frozenset[str] | None:
+        at, groups = self._kept.get(person, (0.0, None))
+        return groups if self.clock() < at + KEPT_SECONDS else self.now(person)
+
+    def now(self, person: Person) -> frozenset[str] | None:
+        groups = self.directory.groups(person)
+        if len(self._kept) >= KEPT_PEOPLE:
+            self._kept.clear()
+        self._kept[person] = (self.clock(), groups)
+        return groups
 
 
 class StaticDirectory:

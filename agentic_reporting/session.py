@@ -180,12 +180,15 @@ def remembered(store: StateStore, owner: str) -> str:
 
 def forget_everything(store: StateStore, owner: str, keep_thread: str, cases: Any = None) -> str:
     """Real deletes: terms, default scope, past questions, every other thread, own past cases."""
+    from agentic_reporting.long_investigation import forget
     n_terms = _delete_kind(store, owner, memory.TERM)
     _delete_kind(store, owner, preferences.PREF)
     _delete_kind(store, owner, ASKED)
     n_threads = sum(delete_thread(store, owner, t) for t, _ in threads(store, owner)
                     if t != keep_thread)
-    past = f"{cases.forget(owner)} past cases, " if cases is not None else ""
+    # Also while long investigations are off (ADR-0049): cases may be left from when they were on.
+    n_cases = cases.forget(owner) if cases is not None else forget.everything(store, owner)
+    past = f"{n_cases} past cases, " if n_cases or cases is not None else ""
     return (f"Done. Deleted {n_terms} saved terms, {past}your default scope, your past questions and "
             f"{n_threads} other threads. This thread stays until you start a new one. Your "
             "daily limits are not reset. Records of your investigations stay 90 days.")

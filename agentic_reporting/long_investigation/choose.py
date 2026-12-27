@@ -13,6 +13,7 @@ means the investigation is finished.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any
@@ -89,12 +90,12 @@ def _is_a_part(run: Run, cut: str, part: str) -> bool:
         return found.fetchone() is not None
 
 
-def was_tested(run: Run, place: Place) -> bool:
-    """True when a task of round 1 tested this place because of a past case."""
+def place_in(tasks: Iterable[Task], place: Place) -> bool:
+    """True when one of ``tasks`` tests this place because of a past case."""
     within = (place.within_cut, place.within_part)
     return any(task.added_by == PAST_NOTE and task.cuts == [place.cut] and within == (
         (task.within.dimension, task.within.member) if task.within else (None, None))
-        for task in run.board.tasks.values())
+        for task in tasks)
 
 
 def _leave_the_scan(run: Run, tasks: list[Task], cut: str) -> None:

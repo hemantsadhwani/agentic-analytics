@@ -10,7 +10,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from agentic_reporting.doc_search import EVERYONE
 from agentic_reporting.investigate.run import Run
+from agentic_reporting.long_investigation.access import narrowest
 from agentic_reporting.long_investigation.bench import Allowance, Bench, Round, restore
 from agentic_reporting.long_investigation.cases import Case
 from agentic_reporting.long_investigation.data import changed
@@ -70,8 +72,13 @@ def before_round(step: Step, number: int) -> dict[str, Any]:
     return step.kept(f"save.{number - 1}")
 
 
+def readers_so_far(step: Step, *more: list[str]) -> list[str]:
+    """Who may read everything this job has found, with ``more`` added to it."""
+    return narrowest(step.bench.records.progress(step.job).get("readers", [EVERYONE]), *more)
+
+
 def past_cases(step: Step) -> list[Case]:
-    """The similar cases found at the start that this person may STILL read."""
+    """The similar cases found at the start that are still there and that this person may STILL read."""
     if step.bench.cases is None:
         return []
     found = [step.bench.cases.read(case_id, step.groups) for case_id in step.kept("start")["similar"]]

@@ -10,7 +10,8 @@ real models writes nothing to AWS. It calls Amazon Bedrock only.
 
 **The questions** are development questions only (split ``dev`` and ``dev_hard`` of the
 investigation golden set), one with no part that stands out, and one asked again in other words. They
-run in this order, and an approver approves each answer, so a later question can meet an earlier case.
+run in this order. **The harness itself approves every answer**, right or wrong, so a later question can
+meet an earlier case. "Approved" here says that a job reached its end; it is no person's judgement.
 
 **One worker dies in every job.** The reply of the job's first ``write`` step is lost after its work,
 and Step Functions runs the step again. The model must not be asked, or paid, a second time.
@@ -258,7 +259,7 @@ def summary(rows: list[dict[str, Any]], stopped: str) -> dict[str, Any]:
     labels = [row["label"] for row in rows if "label" in row]
     dollars, seconds = [row["books_usd"] for row in rows], sorted(row["seconds"] for row in rows)
     in_books = all(abs(row["books_usd"] - row["measured_usd"]) < 0.0001 for row in rows)
-    return {"jobs": len(rows), "approved": sum(row["status"] == "approved" for row in rows),
+    return {"jobs": len(rows), "approved_by_the_harness": sum(row["status"] == "approved" for row in rows),
             "right": f"{labels.count('right')}/{len(labels)}", "books_match_the_models": in_books,
             "a_repeated_step_paid_again": any(row["repeat_usd"] for row in rows),
             "mean_usd": round(sum(dollars) / len(rows), 6), "highest_usd": max(dollars),

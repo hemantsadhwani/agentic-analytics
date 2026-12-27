@@ -59,7 +59,8 @@ class LongJob(_View):
     status: Status
     doing: str = ""                       # choose | test | write | ask, while it runs
     round: int = 0
-    rounds_ended: str = ""                # goal | budget | nothing_new | nothing_left | rounds | time
+    # goal | budget | nothing_new | nothing_left | no_parts | rounds | time
+    rounds_ended: str = ""
     why: str = ""                         # why the job ended, when no approval ended it
     asked_at: str
     updated_at: str

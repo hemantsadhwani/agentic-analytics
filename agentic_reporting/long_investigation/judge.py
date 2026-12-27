@@ -18,6 +18,8 @@ from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found
 from agentic_reporting.long_investigation.cases import Place
 
+SMALL_SHARE = 0.1                # of the whole change
+
 
 def _leader(run: Run, cut: Cut | None, whole: float | None) -> str | None:
     """The part of ``cut`` that holds at least ``min_share`` of ``whole`` and leads the next one by
@@ -65,6 +67,22 @@ def holds(run: Run, found: list[Found], place: Place) -> bool | None:
         if inside == (place.within_cut, place.within_part):
             return _leader(run, cut, run.total.change) == place.part
     return None
+
+
+def a_part_can_lead(run: Run) -> bool:
+    """False when no part can ever hold most of the change: a percent has no parts that add up."""
+    return run.scope.additive and bool(run.total.change)
+
+
+def worth_telling(run: Run, found: list[Found]) -> list[Found]:
+    """What the answer's text is written from: without the splits INSIDE a part that holds next to
+    nothing of the change, or moves against it. They stay on the page as findings; a sentence about
+    them would read like an explanation. A percent has no shares, so nothing inside a part is told."""
+    return [f for f in found if f.cut is None or f.cut.within is None or _is_big(run, f.cut)]
+
+
+def _is_big(run: Run, cut: Cut) -> bool:
+    return a_part_can_lead(run) and (cut.change or 0) / (run.total.change or 1) >= SMALL_SHARE
 
 
 def goal_reached(run: Run, found: list[Found]) -> bool:

@@ -1,7 +1,6 @@
 """The limits of one long investigation, and the environment it reads. One place for both.
 
     rules.load().usd              # 0.05, from skills/investigate-a-change/long.yaml
-    rules.enabled()               # LONG_INVESTIGATIONS == "1"
     rules.data_readers()          # the groups that may read the sales data; ["all"] by default
 """
 
@@ -62,10 +61,6 @@ def load(path: Path = FILE) -> LongRules:
 
 
 # --- the environment (Terraform: infra/modules/app/long_investigation.tf) ----------------------------
-
-def enabled() -> bool:
-    return os.environ.get("LONG_INVESTIGATIONS", "").strip() == "1"
-
 
 def state_machine() -> str:
     return os.environ.get("LONG_STATE_MACHINE_ARN", "").strip()

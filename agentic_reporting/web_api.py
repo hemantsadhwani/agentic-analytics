@@ -181,8 +181,8 @@ class Web:
 
     def desk(self) -> Any:
         """The desk of the long investigations (ADR-0049), or None while they are off."""
-        from agentic_reporting.long_investigation import rules
-        if self._desk is None and rules.enabled():
+        from agentic_reporting import switches
+        if self._desk is None and switches.long_investigations():
             from agentic_reporting.long_investigation.wiring import desk_from_web
             self._desk = desk_from_web(self)
         return self._desk

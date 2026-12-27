@@ -3,6 +3,7 @@ Everything runs through the deployed definition (``long_helpers.World``). Offlin
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -10,7 +11,8 @@ from investigate_helpers import AW, RoleFake, follow
 from long_helpers import NOW, SPREAD, WAIT, World, remember_queries, steady
 
 from agentic_reporting.long_investigation import bench as benches
-from agentic_reporting.long_investigation import rules, step
+from agentic_reporting.long_investigation import codec, rules, step
+from agentic_reporting.long_investigation.access import KEPT_SECONDS
 from agentic_reporting.long_investigation.records import iso
 
 PERCENT = "Why did gross margin percent change in Q1 2013?"
@@ -67,17 +69,49 @@ def test_the_goal_ends_the_rounds_once_the_place_was_looked_into() -> None:
     assert "inside United Kingdom" in inside[0]["steps"][0]
 
 
+def test_a_percent_ends_after_one_round_because_no_part_can_lead() -> None:
+    """Its parts do not add up, so more rounds would pay for nothing."""
+    world = World(planner=steady(FollowUp=[follow()] * 20))
+    job = world.start(question=PERCENT)
+    world.run(job)
+    progress = world.progress(job)
+    assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("waiting", "no_parts", 1)
+    assert "FollowUp" not in world.planner.asked
+    assert world.answer(job)["text"].endswith("No part that was measured explains the change by itself.")
+
+
 def test_three_rounds_with_nothing_new_end_it_and_leave_no_past_case() -> None:
     world = World(planner=steady(FollowUp=[follow()] * 20))
     job = world.finished(question=SPREAD)
     assert (world.progress(job)["rounds_ended"], world.progress(job)["round"]) == ("nothing_new", 3)
     assert world.answer(job)["place"] is None and world.cases.mine("u:asha") == []
-    assert "clearest part" not in world.answer(job)["text"]
+    text = world.answer(job)["text"]
+    assert "clearest part" not in text and text.endswith(
+        "No part that was measured explains the change by itself.")
 
 
-def test_no_split_is_measured_twice_in_all_the_rounds() -> None:
+def test_a_part_that_is_small_or_moves_against_the_change_is_not_told_as_an_explanation() -> None:
+    from agentic_reporting.long_investigation import judge
+    world = World()
+    job = world.start()
+    world.run(job)
+    made = world.bench.ledger.read(world.job(job), "check.2").out["results"]
+    inside = next(f for r in made for f in map(codec._found_from, r["found"]) if f.cut and f.cut.within)
+    run = type("Run", (), {"scope": world.job(job).scope, "total": inside.cut})()
+    whole = abs(inside.cut.change)
+
+    def told(change: float) -> bool:
+        cut = inside.cut.model_copy(update={"change": change})
+        return bool(judge.worth_telling(run, [replace(inside, cut=cut)]))
+    assert inside.cut.change < 0
+    assert told(-whole) and told(-0.1 * whole)
+    assert not told(-0.09 * whole) and not told(0.5 * whole)
+
+
+def test_no_split_is_measured_twice_in_all_the_rounds(monkeypatch: Any) -> None:
+    monkeypatch.setattr("agentic_reporting.long_investigation.judge.goal_reached", lambda run, found: False)
     world = World(planner=steady(FollowUp=[follow()] * 20), limits=limits(stale_rounds=50, max_rounds=50))
-    job = world.start(question=PERCENT)          # a percent has no shares: no part ever stands out
+    job = world.start(question=SPREAD)
     world.run(job)
     asked = [line for task in world.answer(job)["investigation"]["tasks"] for line in task["steps"]]
     assert len(asked) == len(set(asked)) > 15
@@ -131,6 +165,7 @@ def test_a_person_who_loses_the_right_is_stopped_at_the_next_step(name: str) -> 
     assert ended.status == "SUCCEEDED" and ended.path[-1] in ("Stopped", "Finished")
     progress = world.progress(job)
     assert progress["status"] == "stopped" and "no longer read" in progress["why"]
+    world.now += KEPT_SECONDS
     assert world.view("asha", job).answer is None and world.view("asha", job).tasks == []
 
 
@@ -142,7 +177,7 @@ def test_a_person_who_was_deleted_is_stopped_even_when_all_may_read() -> None:
     assert world.progress(job)["status"] == "stopped" and "write" not in steps_done(world)
 
 
-@pytest.mark.parametrize("name", STEPS[1:])
+@pytest.mark.parametrize("name", STEPS[1:-1])       # "ask" comes after the answer: test_long_ends.py
 def test_changed_data_stops_the_job_and_nothing_is_mixed(name: str, monkeypatch: Any) -> None:
     world = World()
     job = world.start()
@@ -199,7 +234,7 @@ def test_a_step_that_keeps_failing_ends_the_job_as_failed() -> None:
     ended = world.run(job)
     assert (ended.status, ended.error, ended.path[-2:]) == ("FAILED", "LongInvestigationFailed",
                                                             ["Fail", "Failed"])
-    assert ended.pause_seconds == 2 + 4 + 8 + 16
+    assert ended.pause_seconds == 5 + 10 + 20 + 40 + 6 * 60      # minutes, and no pause above one
     assert world.progress(job)["status"] == "failed" and world.bench.records.locked_by("u:asha") is None
 
 
@@ -265,7 +300,7 @@ def test_a_wait_that_ends_without_a_word_is_expired_and_keeps_no_case() -> None:
     assert world.progress(job)["waits_until"] == iso(NOW + WAIT)
     world.machine.expire(job)
     ended = world.run(job)
-    assert ended.path[-2:] == ["Expired", "Finished"]
+    assert ended.path[-2:] == ["Decided", "Finished"]
     assert world.progress(job)["status"] == "expired" and world.cases.mine("u:asha") == []
     assert world.view("asha", job).answer is None
 

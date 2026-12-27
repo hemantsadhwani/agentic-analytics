@@ -33,10 +33,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -95,10 +108,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -174,10 +200,23 @@
               },
               {
                 "ErrorEquals": [
-                  "States.ALL"
+                  "States.Timeout",
+                  "Lambda.Unknown",
+                  "Sandbox.Timedout",
+                  "Runtime.ExitError"
                 ],
                 "IntervalSeconds": 2,
                 "MaxAttempts": 4,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL",
+                "MaxDelaySeconds": 60
+              },
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 10,
                 "BackoffRate": 2,
                 "JitterStrategy": "FULL",
                 "MaxDelaySeconds": 60
@@ -244,10 +283,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -306,10 +358,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -379,10 +444,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -447,10 +525,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -476,7 +567,7 @@
     },
     "Finish": {
       "Type": "Task",
-      "Comment": "Do what the person said. An approved finding becomes a past case.",
+      "Comment": "Do what the person said.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${function_arn}",
@@ -504,10 +595,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -522,11 +626,11 @@
           "Next": "Fail"
         }
       ],
-      "Next": "Finished"
+      "Next": "Decided"
     },
     "Expired": {
       "Type": "Task",
-      "Comment": "Nobody decided in time.",
+      "Comment": "The wait is over: nobody decided, or the wake-up was lost.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${function_arn}",
@@ -555,10 +659,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -571,6 +688,80 @@
           ],
           "ResultPath": "$.error",
           "Next": "Fail"
+        }
+      ],
+      "Next": "Decided"
+    },
+    "Decided": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.go",
+          "StringEquals": "keep",
+          "Next": "KeepCase"
+        }
+      ],
+      "Default": "Finished"
+    },
+    "KeepCase": {
+      "Type": "Task",
+      "Comment": "An approved finding becomes a past case. The approval stands, whatever happens here.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "keep",
+          "job.$": "$.job",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.TooManyRequestsException",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 120
+        },
+        {
+          "ErrorEquals": [
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "CaseNotKept"
         }
       ],
       "Next": "Finished"
@@ -606,10 +797,23 @@
         },
         {
           "ErrorEquals": [
-            "States.ALL"
+            "States.Timeout",
+            "Lambda.Unknown",
+            "Sandbox.Timedout",
+            "Runtime.ExitError"
           ],
           "IntervalSeconds": 2,
           "MaxAttempts": 4,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL",
+          "MaxDelaySeconds": 60
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 10,
           "BackoffRate": 2,
           "JitterStrategy": "FULL",
           "MaxDelaySeconds": 60
@@ -632,6 +836,11 @@
     "Stopped": {
       "Type": "Succeed",
       "Comment": "The job ended itself: cancelled, no right to the data any more, or the data changed. No alarm."
+    },
+    "CaseNotKept": {
+      "Type": "Fail",
+      "Error": "PastCaseNotKept",
+      "Cause": "The answer is approved, but its past case could not be kept. The next look at the job tries again."
     },
     "Failed": {
       "Type": "Fail",
