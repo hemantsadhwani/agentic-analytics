@@ -9,17 +9,21 @@ so two runs at once can never undo each other. Old versions stay, so going back 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
+from typing import Any
 
 from sales_pipeline.contract import Contract
+from sales_pipeline.decisions import VERSIONS, decisions
 from sales_pipeline.parquet import read_table, table_key
 from sales_pipeline.rollback import CannotRollBack, take_out_the_cause
-from sales_pipeline.storage import Store, json_line
+from sales_pipeline.storage import Store, get_json, json_line
 
-__all__ = ["CannotRollBack", "Live", "Pointer", "change_problem", "lost_rows", "read_pointer", "roll_back",
-           "switch", "totals"]
+__all__ = ["CannotRollBack", "Change", "Live", "Pointer", "change_problem", "lost_rows", "read_pointer",
+           "roll_back", "switch", "switch_problem", "totals"]
 POINTER = "gold/live.json"
+LostRow = tuple[Any, ...]           # the table and the row's id
 
 
 @dataclass(frozen=True)
@@ -73,27 +77,69 @@ def switch(store: Store, seen: Pointer, new: Live) -> bool:
     return store.swap(POINTER, json_line(asdict(new)), seen.tag)
 
 
-def lost_rows(store: Store, contract: Contract, live: Live | None, version: str,
-              withdrawn: set[str]) -> str:
-    """Rows of the live version that the new one no longer has; empty when none is lost.
+def lost_rows(store: Store, contract: Contract, live: str, new: str, withdrawn: set[str]) -> set[LostRow]:
+    """The rows of the live version that the new one no longer has.
 
     Only tables that grow (``load: add``) are asked. A row of a file a person withdrew is not lost: it
     was taken out on purpose.
     """
-    if live is None:
-        return ""
     withdrawn_hashes = {file_id.rsplit("-", 1)[-1] for file_id in withdrawn}
-    problems = []
+    lost: set[LostRow] = set()
     for table in (t for t in contract.tables if t.load == "add"):
         names = [*table.key, "raw_file"]
-        old = read_table(store, table_key("gold", live.version, table.gold), names)
-        new = read_table(store, table_key("gold", version, table.gold), table.key)
-        kept = set(zip(*(new[name].to_pylist() for name in table.key), strict=True))
-        lost = sum(1 for *key, raw_file in zip(*(old[name].to_pylist() for name in names), strict=True)
-                   if tuple(key) not in kept and raw_file not in withdrawn_hashes)
-        if lost:
-            problems.append(f"{lost} live row{'s' if lost > 1 else ''} of {table.gold} would disappear")
-    return "; ".join(problems)
+        before = read_table(store, table_key("gold", live, table.gold), names)
+        after = read_table(store, table_key("gold", new, table.gold), table.key)
+        kept = set(zip(*(after[name].to_pylist() for name in table.key), strict=True))
+        lost |= {(table.gold, *key) for *key, raw_file in zip(*(before[name].to_pylist() for name in names),
+                                                              strict=True)
+                 if tuple(key) not in kept and raw_file not in withdrawn_hashes}
+    return lost
+
+
+def lost_problem(lost: set[LostRow]) -> str:
+    """How many live rows each table would lose; empty when none."""
+    counts = Counter(row[0] for row in lost)
+    return "; ".join(f"{count} live row{'s' if count > 1 else ''} of {table} would disappear"
+                     for table, count in sorted(counts.items()))
+
+
+@dataclass(frozen=True)
+class Change:
+    """One switch to be judged: from ``live`` to ``new``, made from ``files`` with ``rules``."""
+    live: Live | None
+    new: Live
+    files: frozenset[str]
+    rules: str
+
+
+def switch_problem(store: Store, contract: Contract, change: Change) -> str:
+    """Why a person must say yes to this version first; empty when it may go live."""
+    made = decisions(store)
+    accepted = {target for target, decision in made.items() if decision == "accepted"}
+    withdrawn = {target for target, decision in made.items() if decision == "withdrawn"}
+    if change.live is None or change.new.version in accepted:
+        return ""
+    limit, new = contract.limits.total_change, change.new
+    lost = lost_rows(store, contract, change.live.version, new.version, withdrawn)
+    problem = "; ".join(filter(None, [change_problem(change.live, new.rows, Decimal(new.money), limit),
+                                      lost_problem(lost)]))
+    for version in accepted if problem else ():
+        if not _same_and_more(store, version, change):
+            continue
+        rows, money = totals(store, version)            # what the person saw: only the rest is judged
+        seen = replace(new, version=version, rows=rows, money=str(money))
+        if (not change_problem(seen, new.rows, Decimal(new.money), limit)
+                and lost <= lost_rows(store, contract, change.live.version, version, withdrawn)):
+            return ""
+    return problem
+
+
+def _same_and_more(store: Store, accepted: str, change: Change) -> bool:
+    """Is every file of the accepted version in the new one, read with the same rules?"""
+    made_from = get_json(store, f"{VERSIONS}{accepted}.json")
+    return (made_from is not None and made_from["rules"] == change.rules
+            and set(made_from["files"]) <= change.files
+            and store.exists(table_key("gold", accepted, "fact_sales")))
 
 
 def roll_back(store: Store, version: str, at: str, run_id: str) -> Live:

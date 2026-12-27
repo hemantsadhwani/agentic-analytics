@@ -34,12 +34,15 @@ class RawLine:
 
 
 class BadRow(ValueError):
-    """The row waits in quarantine. ``reason`` is a short code from the contract."""
+    """The row waits in quarantine. ``reason`` is a short code from the contract.
 
-    def __init__(self, reason: str, detail: str) -> None:
+    ``with_parent``: nothing is wrong with the row itself, the row it belongs to waits."""
+
+    def __init__(self, reason: str, detail: str, with_parent: bool = False) -> None:
         super().__init__(detail)
         self.reason = reason
         self.detail = detail
+        self.with_parent = with_parent
 
 
 def raw_lines(data: bytes) -> Iterator[RawLine]:
@@ -105,6 +108,17 @@ class RowReader:
         if len(line.fields) != self.width:
             raise BadRow("bad_shape", f"{len(line.fields)} fields, expected {self.width}")
         return {column.name: self._value(column, position, line) for column, position in self.columns}
+
+    def readable(self, line: RawLine) -> Row:
+        """The values of a bad row that can be read, so its children can be told from rows without a
+        parent. None in a line of another width: its fields could stand in the wrong place."""
+        row: Row = {}
+        for column, position in self.columns if len(line.fields) == self.width else []:
+            try:
+                row[column.name] = self._value(column, position, line)
+            except BadRow:
+                continue
+        return row
 
     def _value(self, column: Column, position: int | None, line: RawLine) -> Any:
         if column.name in self.constants:

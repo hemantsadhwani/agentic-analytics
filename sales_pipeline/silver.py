@@ -20,6 +20,7 @@ from sales_pipeline.history import SalesHistory
 from sales_pipeline.parquet import table_key, write_rows
 from sales_pipeline.raw import RawFile
 from sales_pipeline.storage import Store
+from samples.load_adventureworks import SOURCE_COLUMNS
 
 Rows = dict[tuple[Any, ...], Row]       # key values -> row
 REPLACED = "replaced"                   # the one quarantine reason that asks nothing of a person
@@ -34,6 +35,13 @@ class FileRows:
     new: Rows = field(default_factory=dict)
     ids: Rows = field(default_factory=dict)
     replaced: list[Row] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Parents:
+    """The ids a table's rows may belong to: those that are there, and those that wait in quarantine."""
+    there: set[tuple[Any, ...]]
+    waiting: set[tuple[Any, ...]]
 
 
 @dataclass
@@ -54,17 +62,21 @@ class SilverBuilder:
         self.accepted = accepted            # file ids a person looked at and called true
         self.silver = Silver()
         self.ids: dict[str, set[Any]] = {}
+        self.waiting: dict[str, list[Row]] = {}         # what could be read of the rows in quarantine
+        self.waiting_ids: dict[str, set[Any]] = {}
 
     def build(self, files: list[RawFile]) -> Silver:
         for table in self.contract.tables:
             seen: Rows = {}
+            self.waiting[table.silver] = []
             history = self._history(table)
-            parents = self._parents(table)
+            parents = Parents(self._parents(table, self.silver.tables), self._parents(table, self.waiting))
             for raw_file in (f for f in files if f.source_table in table.files):
                 file = FileRows(raw_file, raw_file.id in self.accepted, seen)
                 self._add_file(table, file, parents, history)
             self.silver.tables[table.silver] = list(seen.values())
             self.ids[table.silver] = {key[0] for key in seen}
+            self.waiting_ids[table.silver] = {row.get(table.key[0]) for row in self.waiting[table.silver]}
         return self.silver
 
     def _history(self, table: Table) -> SalesHistory | None:
@@ -72,42 +84,61 @@ class SilverBuilder:
             return None
         return SalesHistory(self.contract.limits, self.silver.tables["product"])
 
-    def _parents(self, table: Table) -> set[tuple[Any, ...]]:
-        """The ids this table's rows must belong to; empty when it belongs to nothing."""
+    @staticmethod
+    def _parents(table: Table, tables: dict[str, list[Row]]) -> set[tuple[Any, ...]]:
+        """The ids in ``tables`` this table's rows can belong to; empty when it belongs to nothing."""
         parent = table.belongs_to
         if parent is None:
             return set()
-        return {tuple(row[c] for c in parent.columns) for row in self.silver.tables[parent.table]
-                if all(row[name] == value for name, value in parent.where.items())}
+        return {tuple(row.get(c) for c in parent.columns) for row in tables[parent.table]
+                if all(row.get(name) == value for name, value in parent.where.items())}
 
-    def _add_file(self, table: Table, file: FileRows, parents: set[tuple[Any, ...]],
+    def _add_file(self, table: Table, file: FileRows, parents: Parents,
                   history: SalesHistory | None) -> None:
         """Put each line of one file in its place, then check the share of bad rows."""
-        lines, waiting = 0, len(self.silver.quarantine)
+        lines, waiting, with_parent = 0, len(self.silver.quarantine), 0
         data = self.store.get(file.raw_file.raw_key) or b""
-        reader = RowReader(table, file.raw_file.source_table, line_width(data) if file.accepted else 0)
+        reader = RowReader(table, file.raw_file.source_table, self._width(file, data))
         for line in raw_lines(data):
             lines += 1
+            row: Row = {}
             try:
                 row = reader.read(line)
                 self._check_codes(table, row, parents)
                 self._place(table, row | {"raw_file": file.raw_file.sha256, "raw_row": line.number}, file)
             except BadRow as bad:
+                with_parent += bad.with_parent
+                self.waiting[table.silver].append(row or reader.readable(line))
+                if history and bad.reason == "id_conflict" and (odd := history.odd_price(row)):
+                    bad.detail += f"; odd_price: {odd}"     # said before a person accepts the correction
                 self._set_aside(file.raw_file, line.number, bad)
         if history is not None:
             self._check_history(file, history)
-        self._check_share(file.raw_file, len(self.silver.quarantine) - waiting, lines)
+        self._check_share(file.raw_file, len(self.silver.quarantine) - waiting - with_parent, lines)
         for old in file.replaced:       # after the share: a correction is not a bad row
             self._replace(file, old)
         file.seen |= file.new
 
-    def _check_codes(self, table: Table, row: Row, parents: set[tuple[Any, ...]]) -> None:
+    def _width(self, file: FileRows, data: bytes) -> int:
+        """How many fields a line must have. A person may accept a few more at the end, never many:
+        a file with all its rows on one line is not a file with new columns."""
+        known = len(SOURCE_COLUMNS[file.raw_file.source_table])
+        width = line_width(data) if file.accepted else known
+        return width if known < width <= known + self.contract.limits.extra_fields else known
+
+    def _check_codes(self, table: Table, row: Row, parents: Parents) -> None:
+        """Every row it names must be there. If each missing one only waits, so does this row."""
+        missing: dict[str, bool] = {}           # what is not there -> is it in quarantine?
         for column, parent in table.refs.items():
             if row[column] is not None and row[column] not in self.ids[parent]:
-                raise BadRow("unknown_code", f"{column} is not in {parent}")
+                missing[f"{column} is not in {parent}"] = row[column] in self.waiting_ids[parent]
         belongs = table.belongs_to
-        if belongs and tuple(row[c] for c in belongs.columns) not in parents:
-            raise BadRow("unknown_code", f"{' and '.join(belongs.columns)} are not in {belongs.table}")
+        if belongs and (wanted := tuple(row[c] for c in belongs.columns)) not in parents.there:
+            name = f"{' and '.join(belongs.columns)} are not in {belongs.table}"
+            missing[name] = wanted in parents.waiting
+        if missing:
+            detail = min(missing, key=lambda name: missing[name])       # its own fault first
+            raise BadRow("unknown_code", detail, with_parent=all(missing.values()))
 
     def _place(self, table: Table, row: Row, file: FileRows) -> None:
         """A new id is kept; the same row again is a repeat; the same id with other values waits,
@@ -141,6 +172,7 @@ class SilverBuilder:
         if not file.accepted:
             for position, bad in history.odd_rows(rows).items():
                 self._set_aside(file.raw_file, rows[position]["raw_row"], bad)
+                self.waiting[FACT].append(rows[position])
                 del file.new[keys[position]]
         history.forget(file.replaced)
         history.add(list(file.new.values()))

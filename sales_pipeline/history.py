@@ -28,9 +28,11 @@ class SalesHistory:
         self.list_prices = {p["product_key"]: p["list_price"] for p in products if p["list_price"]}
         self.prices: dict[Any, list[Decimal]] = defaultdict(list)
         self.market_days: dict[Market, dict[date, Decimal]] = defaultdict(dict)
+        self._usual: dict[Any, Decimal | None] = {}         # worked out once, until the history changes
 
     def add(self, rows: list[Row]) -> None:
         """Take in the good rows of one file."""
+        self._usual.clear()
         for row in rows:
             self.prices[row["product_key"]].append(row["unit_price"])
         for (market, day), total in _day_totals(rows).items():
@@ -39,6 +41,7 @@ class SalesHistory:
 
     def forget(self, rows: list[Row]) -> None:
         """Take out rows that an accepted correction replaced."""
+        self._usual.clear()
         for row in rows:
             self.prices[row["product_key"]].remove(row["unit_price"])
         for (market, day), total in _day_totals(rows).items():
@@ -55,13 +58,17 @@ class SalesHistory:
                 odd[position] = BadRow("odd_market_day", detail)
         return odd
 
+    def odd_price(self, row: Row) -> str:
+        """Why the price of one row is odd; empty when it is not."""
+        product = row["product_key"]
+        if product not in self._usual:
+            self._usual[product] = self._usual_price(product)
+        return self._price_problem(row, self._usual[product])
+
     def _odd_prices(self, rows: list[Row]) -> dict[int, BadRow]:
-        products = {row["product_key"] for row in rows}
-        usual = {p: self._usual_price(p) for p in products}
         odd = {}
         for position, row in enumerate(rows):
-            detail = self._price_problem(row, usual[row["product_key"]])
-            if detail:
+            if detail := self.odd_price(row):
                 odd[position] = BadRow("odd_price", detail)
         return odd
 

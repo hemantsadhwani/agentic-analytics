@@ -17,11 +17,16 @@ sources:
 
 limits:
   max_file_mb: 100              # a larger file is refused at the door
-  bad_row_share: 0.05           # more bad rows than this in ONE file: the load stops, yesterday stays
+  # More bad rows than this in ONE file: the load stops, yesterday stays. A row that waits only because
+  # the row it belongs to waits (a sales reason of a waiting sale) is not counted.
+  bad_row_share: 0.05
   price_times: 10               # a unit price this many times the product's usual price waits
   market_day_times: 2           # a market's day above this many times its best day so far waits
   market_history_days: 20       # days with sales a market needs before its days are judged
   total_change: 0.25            # total sales moving more than this against the live version: no switch
+  # New columns at the end that a person may accept. Not more than 1: the smallest file has 3 columns, and
+  # two of its rows on one line, with a strange line end, look like one row with 2 extra fields.
+  extra_fields: 1
 
 # Every table below except monthly_sales also carries these two, so a number can be traced back.
 lineage:
@@ -272,7 +277,7 @@ side_tables:
       - {name: raw_file, type: string}
       - {name: raw_row, type: bigint}
       - {name: reason, type: string, about: "Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day. replaced = a correction a person accepted took its place"}
-      - {name: detail, type: string, about: "Which column and what was expected. Never the text of the row"}
+      - {name: detail, type: string, about: "Which column, and what was expected. An odd price or day shows the amount; nothing else of the row is shown"}
   sales_repeats:
     about: Rows that say again what an earlier row said. Counted, kept out of every total.
     columns:

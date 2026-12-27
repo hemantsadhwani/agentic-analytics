@@ -54,15 +54,13 @@ def count_raw_lines(data: bytes) -> int:
     return sum(1 for line in data.removeprefix(b"\xef\xbb\xbf").splitlines() if line.strip())
 
 
-def separator_problem(data: bytes, lines: int, in_a_line: int, wider: bool = False) -> str:
+def separator_problem(data: bytes, lines: int, in_a_line: int, extra: int = 0) -> str:
     """Do the ``|`` characters of the file make this many lines? Empty when they do.
 
-    ``wider``: a person accepted extra columns, so every line may have more, but all the same number.
+    ``extra``: how many more every line may have, all the same number, in a file a person accepted.
     """
     found = data.count(b"|")
-    if found == lines * in_a_line:
-        return ""
-    if wider and lines and found % lines == 0 and found > lines * in_a_line:
+    if found in {lines * (in_a_line + more) for more in range(extra + 1)}:
         return ""
     return f"{found} separators, but {lines} rows of {in_a_line} make {lines * in_a_line}"
 
@@ -111,7 +109,8 @@ def check_silver(store: Store, contract: Contract, version: str, files: list[Raw
                 f"{waiting[side_key]} quarantine + {repeats[side_key]} repeats")
         if side_key not in odd:
             separators = len(SOURCE_COLUMNS[raw_file.source_table]) - 1
-            if problem := separator_problem(data, in_raw, separators, raw_file.id in accepted):
+            extra = contract.limits.extra_fields if raw_file.id in accepted else 0
+            if problem := separator_problem(data, in_raw, separators, extra):
                 balance.problems.append(f"{raw_file.source_table}: {problem}")
     balance.money_silver = str(_sum(store, table_key("silver", version, FACT), "sales_amount"))
     return balance
@@ -161,9 +160,11 @@ def check(store: Store, contract: Contract, version: str, files: list[RawFile],
 
 
 def publish_problem(store: Store, contract: Contract, state: dict[str, Any]) -> str:
-    """Why this run may not publish; empty when its own record says balanced and gold is still the same."""
+    """Why this run may not publish; empty when its own record says balanced and gold is still the same.
+
+    ``refused`` is a balanced version too: publish wrote it, and is asked again."""
     record = get_json(store, f"{RECORDS}{state['run_id']}.json") or {}
-    if (record.get("version"), record.get("status")) != (state["version"], "balanced"):
+    if record.get("version") != state["version"] or record.get("status") not in ("balanced", "refused"):
         return f"this run has no balanced record for {state['version']}"
     try:
         rows = sum(read_table(store, table_key("gold", state["version"], t.gold), ["raw_row"]).num_rows

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -170,16 +169,6 @@ def _decided_since(settings: Settings, state: State) -> bool:
     return bool(withdrawn & {*files, rules_target()}) or accepted != set(state["accepted"])
 
 
-def _change_problem(settings: Settings, live: publishing.Live | None, new: publishing.Live) -> str:
-    """Why a person must say yes to this version first; empty when it may go live."""
-    store, limit = settings.store, settings.contract.limits.total_change
-    if new.version in targets(store, "accepted"):
-        return ""
-    found = [publishing.change_problem(live, new.rows, Decimal(new.money), limit),
-             publishing.lost_rows(store, settings.contract, live, new.version, targets(store, "withdrawn"))]
-    return "; ".join(filter(None, found))
-
-
 def publish(settings: Settings, state: State) -> State:
     """Compare with the live version and move the pointer, unless another run or a person came first.
 
@@ -196,7 +185,8 @@ def publish(settings: Settings, state: State) -> State:
             return {**state, "status": "unbalanced", "message": problem[:300]}
         rows, money = publishing.totals(store, version)
         new = publishing.Live(version, state["started_at"], state["run_id"], rows, str(money))
-        if problem := _change_problem(settings, pointer.live, new):
+        change = publishing.Change(pointer.live, new, frozenset(state["files"]), rules_target())
+        if problem := publishing.switch_problem(store, settings.contract, change):
             balancing.save_record(store, state, "refused", _for_a_person(state, problem))
             return {**state, "status": "refused", "message": problem[:300]}
         if not publishing.switch(store, pointer, new):

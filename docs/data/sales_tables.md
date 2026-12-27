@@ -315,7 +315,7 @@ Bad and suspicious rows, waiting for a person. They are in no total.
 | `raw_file` | `string` |  |  |
 | `raw_row` | `bigint` |  |  |
 | `reason` | `string` |  | Short code: bad_shape, bad_value, unknown_code, id_conflict, odd_price, odd_market_day. replaced = a correction a person accepted took its place |
-| `detail` | `string` |  | Which column and what was expected. Never the text of the row |
+| `detail` | `string` |  | Which column, and what was expected. An odd price or day shows the amount; nothing else of the row is shown |
 
 ### `sales_repeats`
 

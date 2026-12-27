@@ -2,7 +2,8 @@
 
 ``land`` is the door. A file enters raw only if its sender is approved, its table is known and, for a
 pinned source, its sha256 is one of the fixed ones. The same sales file twice: skipped. The same full
-table again after a newer one: a new arrival, because the newest file is the table.
+table again after a newer one: a new arrival, because the newest file is the table. A file that a
+person withdrew and that is sent again: refused, so somebody hears of it.
 
 What a person decided about a file is in ``decisions.py``.
 """
@@ -15,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
 from sales_pipeline.contract import Contract
-from sales_pipeline.decisions import UnknownTarget, decide, decisions
+from sales_pipeline.decisions import UnknownTarget, decide, decisions, targets
 from sales_pipeline.storage import Store, get_json, json_line
 from samples.load_adventureworks import SHA256
 
@@ -23,7 +24,7 @@ __all__ = ["Landing", "RawFile", "Refused", "UnknownTarget", "decide", "decision
            "missing_files", "raw_files"]
 INCOMING = "incoming/"
 RECORDS = "ops/raw_files/"
-ARRIVALS = "ops/arrivals/"          # one mark for each full-table object already taken in
+ARRIVALS = "ops/arrivals/"          # one mark for each object already taken in
 REFUSED = "ops/refused_files/"
 
 
@@ -106,11 +107,11 @@ def _newest(store: Store, source_table: str) -> RawFile | None:
     return next((f for f in reversed(raw_files(store)) if f.source_table == source_table), None)
 
 
-def _land_one(store: Store, contract: Contract, incoming: Incoming) -> bool:
+def _land_one(store: Store, contract: Contract, incoming: Incoming, withdrawn: set[str]) -> bool:
     """Copy one file into raw. False: it is here already."""
     source, table = _source_and_table(contract, incoming.key)
     whole = next(t.load == "whole" for t in contract.tables if table in t.files)
-    if whole and store.exists(f"{ARRIVALS}{incoming.mark}.json"):
+    if store.exists(f"{ARRIVALS}{incoming.mark}.json"):
         return False
     data = _checked_bytes(store, contract, incoming.key, source)
     digest = hashlib.sha256(data).hexdigest()
@@ -119,13 +120,15 @@ def _land_one(store: Store, contract: Contract, incoming: Incoming) -> bool:
                      incoming.sequence)
     record_key, is_new = f"{RECORDS}{record.id}.json", True
     if store.exists(record_key):
+        if record.id in withdrawn:
+            raise Refused("a person withdrew this file; decide 'undecided' about it to take it in again")
         newest = _newest(store, table) if whole else None
         is_new = newest is not None and newest.id != record.id      # an older full table came back
         record_key = f"{RECORDS}{record.id}-{incoming.mark[:12]}.json"
     if is_new:
         store.write_new(raw_key, data)          # the copy first: a record always has its file
         is_new = store.write_new(record_key, json_line(asdict(record)))
-    if whole:           # last: a run that dies before this line looks at the file once more
+    if whole or is_new:             # last: a run that dies before this line looks at the file once more
         mark = {"key": incoming.key, "file": record.id}
         store.write_new(f"{ARRIVALS}{incoming.mark}.json", json_line(mark))
     return is_new
@@ -134,12 +137,14 @@ def _land_one(store: Store, contract: Contract, incoming: Incoming) -> bool:
 def land(store: Store, contract: Contract, arrived_at: str) -> Landing:
     """Take in everything under ``incoming/``. Safe to repeat: each file lands once."""
     landing = Landing([], [], [], [])
+    withdrawn = targets(store, "withdrawn")
     files = [key for key in store.keys(INCOMING) if not key.endswith("/")]      # "x/" is an empty folder
     for sequence, key in enumerate(files):
         mark = ""
         try:
             mark = hashlib.sha256(f"{key}\n{store.stamp(key)}".encode()).hexdigest()
-            is_new = _land_one(store, contract, Incoming(key, mark, arrived_at, sequence))
+            is_new = _land_one(store, contract, Incoming(key, mark, arrived_at, sequence),
+                               withdrawn)
         except ValueError as error:          # Refused, or a key with characters no key may have
             refusal = {"key": key, "reason": str(error)}
             landing.refused.append(refusal)

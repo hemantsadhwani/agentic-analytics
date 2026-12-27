@@ -282,11 +282,11 @@ def test_a_version_cannot_be_withdrawn_only_its_file_or_rolled_back(pipeline):
 def test_a_decision_keeps_its_time_and_the_ones_before_it(pipeline):
     from sales_pipeline.storage import get_json
     target = company.newest_file_id(pipeline.store)
-    raw.decide(pipeline.store, target, "withdrawn", reason="one")
+    raw.decide(pipeline.store, target, "accepted", reason="one")
     raw.decide(pipeline.store, target, "undecided", reason="two")
     kept = get_json(pipeline.store, f"ops/decisions/{target}.json")
     assert (kept["decision"], kept["reason"], len(kept["decided_at"])) == ("undecided", "two", 29)
-    assert [(e["decision"], e["reason"]) for e in kept["history"]] == [("withdrawn", "one")]
+    assert [(e["decision"], e["reason"]) for e in kept["history"]] == [("accepted", "one")]
 
 
 def test_a_reason_for_an_order_line_nobody_sold_waits(pipeline):

@@ -3,9 +3,11 @@
 A decision is about one of three things:
 
     a file      ``withdrawn``: left out of every next version, the copy stays in raw;
-                ``accepted``: looked at and true. Its unusual values load, its extra columns at the end
-                are ignored, and its rows replace earlier rows with the same id;
-    a version   ``accepted``: a change of the totals the switch had refused is right;
+                ``accepted``: looked at and true. Its unusual values load, an extra column at the end
+                (``extra_fields`` in the contract) is ignored, and its rows replace earlier rows with
+                the same id;
+    a version   ``accepted``: the change the switch had refused is right. It also counts for a later
+                version with the same files and more, but only for that change (``publish.py``);
     the rules   ``withdrawn``: no run may publish with this release's code (``roll_back`` writes this).
 
 ``undecided`` takes a decision back.
@@ -29,6 +31,17 @@ class UnknownTarget(ValueError):
     """Nothing here has this name, so the decision would silently do nothing."""
 
 
+class LastFile(ValueError):
+    """Without this file its table would be empty, and every load would wait without an alarm."""
+
+
+def _check_not_last(store: Store, target: str, table: str) -> None:
+    records = [get_json(store, key) or {} for key in store.keys(f"{_FILES}{table}-")]
+    files = {f"{table}-{record['sha256']}" for record in records}
+    if not files - targets(store, "withdrawn") - {target}:
+        raise LastFile(f"{target} is the only file of {table}: send the right file first, then withdraw it")
+
+
 def _check_target(store: Store, target: str, decision: str) -> None:
     if store.exists(f"{VERSIONS}{target}.json"):
         if decision == "withdrawn":
@@ -38,6 +51,8 @@ def _check_target(store: Store, target: str, decision: str) -> None:
     is_file = target == f"{landed.get('source_table')}-{landed.get('sha256')}"
     if not is_file and not store.exists(f"{DECISIONS}{target}.json"):
         raise UnknownTarget(f"no file and no version is called {target!r}")
+    if is_file and decision == "withdrawn":
+        _check_not_last(store, target, landed["source_table"])
 
 
 def decide(store: Store, target: str, decision: str, reason: str = "") -> dict[str, Any]:

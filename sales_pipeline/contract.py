@@ -83,6 +83,7 @@ class Limits(_Strict):
     market_day_times: int
     market_history_days: int
     total_change: float
+    extra_fields: int
 
 
 class Contract(_Strict):
