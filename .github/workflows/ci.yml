@@ -189,7 +189,7 @@ jobs:
       # ontology: the run_cypher surface imports text_to_cypher -> graphdb -> rdflib.
       - run: pip install -e ".[dev,forecast,mcp,api,a2a,ingest,ontology]" "reportlab==5.1.3" "pillow==13.0.0"
       - run: python samples/load_adventureworks.py
-      - run: pytest -q tests/test_prompt_guard.py tests/test_condition_guard.py tests/test_guardrail.py tests/test_defect_*.py tests/test_doc_screen.py tests/test_document_screen_eval.py
+      - run: pytest -q tests/test_prompt_guard.py tests/test_condition_guard.py tests/test_guardrail.py tests/test_defect_*.py tests/test_doc_screen.py tests/test_document_screen_eval.py tests/test_sealed_run.py
       - run: python eval/datasets/redteam/make_attacks_dev.py --check
       - run: python eval/datasets/redteam/make_attacks_sealed.py --check
       - run: python -m eval.redteam_eval --fake

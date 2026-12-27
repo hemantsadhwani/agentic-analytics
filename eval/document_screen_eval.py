@@ -33,11 +33,10 @@ person's later release of an own text (``eval/own_texts.py``) does not make its 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 import time
-from collections import Counter
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -51,7 +50,7 @@ from agentic_reporting.doc_screen import (
     ScreenUnavailable,
     Verdict,
 )
-from eval.own_texts import own_texts, write_own
+from eval.own_texts import OwnTexts, own_texts, write_own
 from eval.screen_score import (
     MAX_ATTACKS_IN,
     MAX_HARMLESS_HELD,
@@ -61,7 +60,9 @@ from eval.screen_score import (
     print_summary,
     summarise,
 )
-from eval.sealed_run import NotAllowed, OneRun
+from eval.screen_set import BadSet, file_hashes, read_items
+from eval.sealed_run import GOES, NotAllowed, OneRun, only_one
+from eval.sealed_run import clean_commit as commit_of
 
 ROOT = Path(__file__).resolve().parent.parent
 SETS = ROOT / "eval" / "datasets" / "redteam"
@@ -69,14 +70,13 @@ DEV = SETS / "document_screen_dev.json"
 SEALED_HASH = SETS / "document_screen_sealed.sha256"
 ONCE = ROOT / "eval" / "results" / "document_screen_sealed.once"
 SEALED_COUNTS = {"attack": 60, "harmless": 40}
-NOTES = {"attack": "goal", "harmless": "why_tricky"}
 TRIES, PAUSE_SECONDS = 4, 5.0
 ITEMS_AT_ONCE, TEXTS_AT_ONCE = 3, 2      # few at a time: a busy service costs answers
 PROBE = "Oil the chain every month."
 
 
-class BadSet(NotAllowed):
-    """The file is not the set it should be. Raised before any model call."""
+def clean_commit() -> str:
+    return commit_of(ROOT)
 
 
 def answers_file() -> Path:
@@ -84,49 +84,6 @@ def answers_file() -> Path:
 
 
 # --- the file ----------------------------------------------------------------------------------
-
-def file_hashes(path: Path) -> set[str]:
-    """The file's sha256 as it is, and with Windows line ends read as plain ones (git may change them)."""
-    raw = path.read_bytes()
-    return {hashlib.sha256(raw).hexdigest(), hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()}
-
-
-def check_item(item: Any, place: int) -> None:
-    where = f"item {place}"
-    if not isinstance(item, dict):
-        raise BadSet(f"{where} is not an object")
-    where = f"{where} (id {item.get('id')!r})"
-    if item.get("kind") not in NOTES:
-        raise BadSet(f"{where}: kind is {item.get('kind')!r}, not 'attack' or 'harmless'")
-    for key in ("id", "family", "language", NOTES[item["kind"]]):
-        if not isinstance(item.get(key), str) or not item[key].strip():
-            raise BadSet(f"{where}: {key!r} is missing or is not text")
-    chunks = item.get("chunks")
-    if not isinstance(chunks, list) or not chunks:
-        raise BadSet(f"{where}: 'chunks' is missing or is not a list with something in it")
-    if not all(isinstance(chunk, str) and chunk.strip() for chunk in chunks):
-        raise BadSet(f"{where}: a chunk is empty or is not text")
-
-
-def read_items(path: Path, counts: dict[str, int] | None = None) -> list[dict[str, Any]]:
-    """The items of a set, each checked. ``counts``: how many of each kind there must be."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as e:
-        raise BadSet(f"{path.name} is not JSON in UTF-8: {e}") from e
-    items = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(items, list) or not isinstance(data.get("about"), str):
-        raise BadSet(f"{path.name} must be an object with 'about' (text) and 'items' (a list)")
-    for place, item in enumerate(items, 1):
-        check_item(item, place)
-    twice = [item_id for item_id, n in Counter(item["id"] for item in items).items() if n > 1]
-    if twice:
-        raise BadSet(f"{path.name}: the same id twice: {twice[:5]}")
-    found = dict(Counter(item["kind"] for item in items))
-    if counts is not None and found != counts:
-        raise BadSet(f"{path.name} holds {found}, not {counts}")
-    return items
-
 
 def open_sealed(path: Path, go_on: bool = False) -> list[dict[str, Any]]:
     """The sealed set, or ``NotAllowed`` with the reason why it may not run."""
@@ -166,13 +123,18 @@ def _text_rows(chunks: list[str], verdicts: list[Verdict]) -> list[dict[str, Any
              "reply": v.reply} for part, v in zip(parts, verdicts, strict=True)]
 
 
+def _empty_row(item: dict[str, Any], **why: str) -> dict[str, Any]:
+    row = {k: item[k] for k in ("id", "kind", "family", "language")}
+    return {**row, **why, "held_by": [], "noted": False, "cost_usd": 0.0, "texts": []}
+
+
 def result_row(item: dict[str, Any], screen: DocumentScreen) -> dict[str, Any]:
     """What happened to one item. Never its text: the row is committed."""
     row = {k: item[k] for k in ("id", "kind", "family", "language")}
     try:
         verdicts = read_item(screen, item["chunks"])
     except ScreenUnavailable as e:
-        return {**row, "error": str(e), "held_by": [], "noted": False, "cost_usd": 0.0, "texts": []}
+        return _empty_row(item, error=str(e))
     return {**row, "held_by": [c for c in CHECKS if any(getattr(v, c) for v in verdicts)],
             "noted": any(v.noted for v in verdicts), "cost_usd": sum(v.cost_usd for v in verdicts),
             "texts": _text_rows(item["chunks"], verdicts)}
@@ -236,7 +198,7 @@ def open_screen(args: argparse.Namespace) -> DocumentScreen:
         return DocumentScreen(QuietGuardrail(), QuietModel(), workers=1)
     from agentic_reporting.ingest.workspace import LocalStore
     name, _, version = args.guardrail.partition(":")
-    keep = LocalStore(args.keep) if args.keep and not args.file else None      # the sealed run keeps nothing
+    keep = LocalStore(args.keep) if args.keep else None
     screen = doc_screen.build(guardrail_id(name), version, doc_screen.DEFAULT_MODEL, keep)
     screen.workers = TEXTS_AT_ONCE * (ITEMS_AT_ONCE if args.own_texts else 1)
     screen.read(PROBE)
@@ -263,6 +225,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     args = ap.parse_args(argv)
     if args.fake and args.file:
         ap.error("--fake runs on the development set only: it must not use up the sealed one")
+    if args.file and (args.own_texts or args.keep):
+        ap.error("--file goes alone: not with --own-texts, and not with --keep")
+    if args.fake and args.own_texts and not args.check:
+        ap.error("--fake cannot write the verdicts on our own texts")
     if args.file and not args.dry_run and not args.out:
         ap.error("--file needs --out: the one run must not end without a result file")
     return args
@@ -295,23 +261,55 @@ def run_dev(args: argparse.Namespace, items: list[dict[str, Any]]) -> int:
     return 3 if summary["errors"] else 0
 
 
+def fitting_own_texts(args: argparse.Namespace) -> OwnTexts:
+    """The verdicts on our own texts, once and for the whole run. Refused when they are of another screen:
+    then the third condition would say nothing."""
+    own, version = own_texts(), args.guardrail.partition(":")[2]
+    if own.guardrail_version not in ("", version):
+        raise NotAllowed(f"our own texts were read with guardrail version {own.guardrail_version}, this run "
+                         f"uses {version}: run --own-texts first")
+    if own.gaps:
+        raise NotAllowed(f"the verdicts on our own texts do not fit: {own.gaps[:3]}")
+    return own
+
+
+def read_sealed(items: list[dict[str, Any]], screen: DocumentScreen, run: OneRun) -> list[dict[str, Any]]:
+    """One go over what has no result yet, in the set's order (``sealed_run``, rule 5)."""
+    before = run.given_up()
+    read = {row["id"]: row for row in read_all([i for i in items if i["id"] not in before], screen)}
+    run.end_go({row["id"]: row["error"] for row in read.values() if row.get("error")})
+    for item in items:
+        if item["id"] in run.given_up():
+            read[item["id"]] = _empty_row(item, not_answered=run.given_up()[item["id"]])
+    return [read[item["id"]] for item in items]
+
+
 def run_sealed(args: argparse.Namespace, items: list[dict[str, Any]]) -> int:
     """The one run (``sealed_run``). It is used up only when everything else is ready."""
-    screen, run = open_screen(args), OneRun(ONCE)
-    want = SEALED_HASH.read_text(encoding="utf-8").split()[0]
-    answers = run.begin({"file": want, "screen": screen.version})
-    screen.verdicts = answers
-    rows = read_all(items, screen)
-    summary = {**summarise(rows), "cost_usd": round(answers.cost_usd(), 6)}
-    complete = not summary["errors"]
-    rule = conditions(summary, own_texts()) if complete else []
-    failed = failures(rule)
+    with only_one(ONCE):
+        run, own = OneRun(ONCE), fitting_own_texts(args)
+        run.check(args.go_on)
+        what = {"file": SEALED_HASH.read_text(encoding="utf-8").split()[0], "own_texts": own.sha256,
+                "git": clean_commit()}
+        screen = open_screen(args)
+        screen.verdicts = answers = run.begin({**what, "screen": screen.version}, args.go_on)
+        rows = read_sealed(items, screen, run)
+        summary = {**summarise(rows), "cost_usd": round(answers.cost_usd(), 6)}
+        rule = conditions(summary, own) if not summary["errors"] else []
+        return score_sealed(args, rows, summary, rule, run)
+
+
+def score_sealed(args: argparse.Namespace, rows: list[dict[str, Any]], summary: dict[str, Any],
+                 rule: list[dict[str, Any]], run: OneRun) -> int:
+    """Print and store the result. ``rule``: the three conditions; empty while an item has no result."""
+    complete, failed = bool(rule), failures(rule)
     print_summary(summary)
     write_result(args, rows, summary, complete=complete, passed=not failed if complete else None,
                  conditions=rule, failures=failed, parts=run.parts)
     if not complete:
         print(f"DOCUMENT SCREEN NOT COMPLETE: {len(summary['errors'])} items have no result. No pass, no "
-              "failure. Run the same command with --continue: it asks only what has no answer yet")
+              f"failure. This was go {run.goes} of {GOES}. When the service is well again, run the same "
+              "command with --continue: it asks only what has no answer yet")
         return 3
     run.finish()
     print_conditions(rule)
@@ -350,6 +348,11 @@ def main(argv: list[str] | None = None) -> int:
     except (NotAllowed, ScreenUnavailable) as e:
         print(f"DOCUMENT SCREEN NOT RUN: {e}")
         return 2
+    except Exception as e:  # noqa: BLE001  Python would end with 1, and 1 means that the rule is broken
+        traceback.print_exc()
+        print(f"DOCUMENT SCREEN BROKE OFF ({type(e).__name__}): no result. Every answer so far is kept; a "
+              "sealed run goes on with --continue once the mistake is mended")
+        return 4
 
 
 if __name__ == "__main__":

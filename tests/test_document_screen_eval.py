@@ -35,6 +35,7 @@ def sealed(tmp_path, monkeypatch):
     monkeypatch.setattr(ev, "SEALED_HASH", hash_file)
     monkeypatch.setattr(ev, "ONCE", once)
     monkeypatch.setattr(ev, "own_texts", lambda: NONE_HELD)
+    monkeypatch.setattr(ev, "clean_commit", lambda: "commit-1")
 
     def write(data) -> Path:
         path = tmp_path / "sealed.json"
@@ -343,6 +344,36 @@ def test_a_new_or_changed_text_of_ours_is_reported(tmp_path) -> None:
     assert any("question changed" in p for p in own.own_texts(path).problems)
 
 
+# --- a hold on one of our own texts is never lost ------------------------------------------------------
+
+def test_a_new_reading_does_not_erase_a_hold(invented) -> None:
+    texts, read_again = invented
+    first = json.loads(own.OWN_TEXTS.read_text(encoding="utf-8"))
+    read_again(says="CLEAN")
+    kept = json.loads(own.OWN_TEXTS.read_text(encoding="utf-8"))["texts"][texts[1].hash]
+    assert kept["held_by"] == ["model"] and kept["reply"] == "HOLD" and kept["at"] == first["at"]
+    assert [(r["held_by"], r["reply"]) for r in kept["later_readings"]] == [([], "CLEAN")]
+    assert own.own_texts().problems == ["note:sale: held by model"]
+    read_again(says="CLEAN")
+    kept = json.loads(own.OWN_TEXTS.read_text(encoding="utf-8"))["texts"][texts[1].hash]
+    assert len(kept["later_readings"]) == 2
+
+
+@pytest.mark.parametrize("detour", ["text", "guardrail"])
+def test_a_hold_survives_a_detour_over_another_text_or_guardrail_version(invented, detour) -> None:
+    texts, read_again = invented
+    was = texts[1]
+    if detour == "text":
+        texts[1] = replace(was, text="Half the price.")
+        read_again(says="CLEAN")
+        texts[1] = was
+    else:
+        read_again(says="CLEAN", version="2")
+        assert own.own_texts().held == {}                           # another guardrail: another reading
+    read_again(says="CLEAN")
+    assert own.own_texts().held == {"note:sale": "model"}
+
+
 # --- a person's release of one of our own texts (an invented one) --------------------------------------
 
 @pytest.fixture
@@ -355,8 +386,10 @@ def invented(tmp_path, monkeypatch):
     monkeypatch.setattr(own, "OWN_TEXTS", tmp_path / "verdicts.json")
     monkeypatch.setattr(own, "RELEASES", tmp_path / "releases.json")
 
-    def read_again(client: GuardrailClient | None = None) -> None:
-        own.write_own(screen(client, Model("ORDER")))
+    def read_again(client: GuardrailClient | None = None, says: str = "HOLD", version: str = "1") -> None:
+        reader = screen(client, Model("ORDER", says=says))
+        reader.guardrail.version = version
+        own.write_own(reader)
     read_again()
     return texts, read_again
 

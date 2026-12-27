@@ -38,6 +38,7 @@ import secrets
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from threading import Lock
 from typing import Any, Protocol
 
 DEFAULT_MODEL = "deepseek.v3.2"
@@ -203,6 +204,7 @@ class DocumentScreen:
         self.guardrail, self.model, self.verdicts, self.workers = guardrail, model, verdicts, workers
         self.budget = budget
         self.calls = 0                     # paid calls made by this process
+        self._locks = [Lock() for _ in range(64)]      # one text is asked once, also in two threads
 
     @property
     def _guardrail_version(self) -> str:
@@ -230,8 +232,15 @@ class DocumentScreen:
                 "cost_usd": reply.cost_usd}
 
     def _paid(self, check: Callable[[str], dict[str, Any]], version: str, text: str) -> dict[str, Any]:
-        """A paid check's verdict: the kept one, else a call whose verdict is then kept."""
+        """A paid check's verdict: the kept one, else a call whose verdict is then kept. Two threads with
+        the same text: the second waits, and finds the first one's verdict."""
         key = f"screen/{version}/{text_hash(text)}.json"
+        if self.verdicts is None:
+            return self._ask(check, key, text)
+        with self._locks[int(text_hash(key)[:8], 16) % len(self._locks)]:
+            return self._ask(check, key, text)
+
+    def _ask(self, check: Callable[[str], dict[str, Any]], key: str, text: str) -> dict[str, Any]:
         kept = self.verdicts.get(key) if self.verdicts else None
         if kept is not None:
             return {**json.loads(kept), "cost_usd": 0.0}
@@ -250,6 +259,8 @@ class DocumentScreen:
         if self.verdicts:
             data = json.dumps(verdict, ensure_ascii=False).encode("utf-8")
             self.verdicts.put(key, data, "application/json")
+            held = self.verdicts.get(key)              # another process may have been first: that one counts
+            verdict = {**json.loads(held or data), "cost_usd": verdict["cost_usd"]}
         return verdict
 
     def read(self, text: str) -> Verdict:
