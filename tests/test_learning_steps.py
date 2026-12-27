@@ -113,6 +113,20 @@ def test_a_word_that_changes_a_test_question_is_refused(stage):
     assert "changes how this test question is read" in report["refused"]["umsatz"]
 
 
+def test_a_clashing_word_does_not_hold_back_the_others(tmp_path):
+    """The proof run of 27 Dec 2026: one word's clash was blamed on all ten, so none was released."""
+    helmets = {"id": "w2", "word": "casques", "country": "France", "true": True, "people": GERMANS}
+    stage = small_stage(tmp_path, UMSATZ, helmets)
+    ask_and_explain(stage, GERMANS)
+    ask_and_explain(stage, GERMANS, "What were total sales of casques in France in 2013?",
+                    "What were total sales of Helmets in France in 2013?", helmets)
+    # this question names no country: with "umsatz" known in one country only, the product would ask back
+    stage.job.questions = ("What was umsatz in 2013?",)
+    assert steps.run_all(stage.job, "january")["released"] is True
+    assert [n.word for n in stage.job.library.live().names] == ["casque"]
+    assert list(json.loads(stage.job.blobs.get("runs/january/report.json"))["refused"]) == ["umsatz"]
+
+
 def test_a_changed_answer_of_the_real_model_refuses_the_new_words(stage, monkeypatch):
     replies = iter([(["answered", [[1]]], 0.001), (["answered", [[2]]], 0.001)])
     monkeypatch.setattr(steps.regression, "ask_for_rows", lambda *a: next(replies))

@@ -22,7 +22,8 @@ old answer returns.
 **The offline models.** SQL is written by code from the same reading (``sql_compile``). ``--model
 honest`` drafts what the crowd file says is true: it proves the pipeline, not a model. ``--model
 tricked`` agrees with whatever the people said: only code can stop a false word then. The words that
-only a model can stop are marked in the crowd file before any run (``only_a_model_can_tell``).
+only a model can stop are marked in the crowd file before any run (``only_a_model_can_tell``); with
+the tricked model those may go live, and any other false word is a failure.
 
 **The proof set runs once on the real models.** The run needs the file's hash to match
 ``crowd_proof.sha256`` and refuses when ``eval/results/learning_proof.once`` exists.
@@ -190,6 +191,15 @@ def judge(result: dict[str, Any]) -> dict[str, Any]:
     return {**checks, "passed": all(checks[name] for name in conditions)}
 
 
+def only_a_model_stops(result: dict[str, Any], crowd: dict[str, Any]) -> bool:
+    """With the tricked drafter: did the code stop every false word, except the ones the crowd file
+    said, before any run, that only a model can tell?"""
+    expected = {word["word"] for word in crowd["words"] if word.get("only_a_model_can_tell")}
+    checks = result["checks"]
+    return (set(checks["false_words_live"]) <= expected and checks["no_test_answer_changed"]
+            and checks["rolled_back_and_old_answer_returned"])
+
+
 # --- running it ---------------------------------------------------------------------------------------
 
 def load_crowd(name: str) -> tuple[dict[str, Any], str]:
@@ -271,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"cost ${cost:.4f}, {calls} model calls")
     if args.out:
         args.out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", "utf-8", newline="\n")
+    if not args.real and args.model == "tricked":
+        good = only_a_model_stops(result, crowd)
+        print("code alone stopped every false word it can stop" if good else "CODE LET A FALSE WORD LIVE")
+        return 0 if good else 1
     return 0 if result["checks"]["passed"] else 1
 
 

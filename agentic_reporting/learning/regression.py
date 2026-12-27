@@ -109,6 +109,8 @@ class Tester:
                     and (was.choice is None) == (now.choice is None):
                 continue
             words = {used.word for used in now.used} - {used.word for used in was.used}
+            if now.choice is not None:             # this word makes the product ask back
+                words = {now.choice.word}
             for word in words or {name.word for name in after}:
                 blamed.setdefault(word, question)
         return blamed

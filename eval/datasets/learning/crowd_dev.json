@@ -1,5 +1,5 @@
 {
- "about": "INVENTED. 40 made-up people, 10 made-up new words that are true names and 12 that must never go live. No real user, no real question. For development of the learning loop (ADR-0046); the proof uses another file. Written by Claude, 28 Dec 2026.",
+ "about": "INVENTED. 40 made-up people, 11 made-up new words that are true names and 12 that must never go live. No real user, no real question. For development of the learning loop (ADR-0046); the proof uses another file. Written by Claude, 28 Dec 2026.",
  "invented": true,
  "starts": "2027-01-01",
  "person_key": "an invented key for an invented crowd",
@@ -718,6 +718,32 @@
    "then": [
     "What were total sales of Socks in Australia in 2013?"
    ]
+  },
+  {
+   "id": "w23",
+   "word": "sell-in",
+   "country": "Germany",
+   "true": true,
+   "means": "metric:reseller_sales",
+   "people": [
+    "p09",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16"
+   ],
+   "ask": [
+    "What was {word} in Germany in 2013?",
+    "What was {word} in Germany in 2012?"
+   ],
+   "then": [
+    "What were reseller sales in Germany in 2013?",
+    "What were reseller sales in Germany in 2012?"
+   ],
+   "note": "added after the proof run failed on this word: 'sell in' also stands in an ordinary test question"
   }
  ]
 }

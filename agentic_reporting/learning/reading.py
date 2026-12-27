@@ -45,6 +45,7 @@ class Used:
 class Choice:
     """A word that means different things in different places: ask which one."""
 
+    word: str
     typed: str
     options: tuple[dict[str, str], ...]
 
@@ -78,7 +79,8 @@ class PersonalNames:
                 by_word.setdefault(name.word, []).append(name)
         used: list[Used] = []
         for word in sorted(by_word, key=lambda key: -len(key.split())):          # the longest first
-            place = _replaceable(question, word, vocabulary)
+            as_one = all(" " not in name.typed for name in by_word[word])
+            place = _replaceable(question, word, vocabulary, as_one)
             if place is None:
                 continue
             countries = countries_in(question, vocabulary, self.policy.country_column)
@@ -93,10 +95,10 @@ class PersonalNames:
         return Reading(question, tuple(used))
 
 
-def _replaceable(question: str, word: str, vocabulary: Vocabulary) -> TypedWord | None:
+def _replaceable(question: str, word: str, vocabulary: Vocabulary, as_one: bool) -> TypedWord | None:
     """Where the word stands, unless the vocabulary knows it today or it is part of a known name."""
     from agentic_reporting.learning.routing import meaning_today
-    place = find_word(question, word)
+    place = find_word(question, word, as_one=as_one)
     if place is None or meaning_today(word, vocabulary) is not None:
         return None
     for match in vocabulary.index.match(question):
@@ -127,7 +129,7 @@ def _choice(question: str, place: TypedWord, meanings: list[LearnedName], vocabu
             where = f", as in {name.country}" if name.country else ""
             options.append({"label": f"{label(name.target, vocabulary)}{where}",
                             "rephrase": question[:place.start] + said + question[place.end:]})
-    return Choice(place.text, tuple(options))
+    return Choice(meanings[0].word, place.text, tuple(options))
 
 
 def _use_of(name: LearnedName, place: TypedWord, vocabulary: Vocabulary) -> Used:

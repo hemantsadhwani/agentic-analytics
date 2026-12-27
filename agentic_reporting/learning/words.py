@@ -71,14 +71,16 @@ def unknown_phrases(question: str, unexplained: Iterable[str]) -> list[TypedWord
     return phrases
 
 
-def find_word(question: str, key: str) -> TypedWord | None:
-    """The first place where ``key``'s words stand together in ``question``, or None."""
+def find_word(question: str, key: str, *, as_one: bool = False) -> TypedWord | None:
+    """The first place where ``key``'s words stand together in ``question``, or None. ``as_one``: only
+    where they are typed as one word: "sell-in", and not the "sell in" of "what did we sell in 2012"."""
     wanted = key.split()
     pieces = [(stem(m.group(0).lower()), m.start(), m.end()) for m in _PIECE.finditer(question)]
     for first in range(len(pieces) - len(wanted) + 1):
         run = pieces[first:first + len(wanted)]
-        if [piece[0] for piece in run] == wanted:
-            return TypedWord(question[run[0][1]:run[-1][2]], run[0][1], run[-1][2])
+        text = question[run[0][1]:run[-1][2]]
+        if [piece[0] for piece in run] == wanted and not (as_one and " " in text):
+            return TypedWord(text, run[0][1], run[-1][2])
     return None
 
 

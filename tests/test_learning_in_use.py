@@ -87,6 +87,16 @@ def test_a_trial_reaches_a_share_of_signed_in_people_and_no_visitor(tmp_path):
     assert ask_public(stage, ASK).status == "not_understood"
 
 
+def test_a_word_typed_as_one_is_not_found_in_two_ordinary_words(tmp_path):
+    stage = small_stage(tmp_path)
+    ordinary = ("How many black products did we sell in 2012?", "What did we sell in Germany in 2013?")
+    before = [ask_public(stage, question) for question in ordinary]
+    release(stage, name("sell in", "metric:reseller_sales", "Germany", typed="sell-in"))
+    assert ask_public(stage, "What was sell-in in Germany in 2013?").learned
+    after = [ask_public(stage, question) for question in ordinary]
+    assert [(a.status, a.rows, a.learned) for a in after] == [(b.status, b.rows, None) for b in before]
+
+
 def test_two_countries_with_two_meanings(tmp_path):
     stage = small_stage(tmp_path)
     release(stage, name("lid", HELMETS, "Australia", typed="lids"), name("lid", CAPS, "Canada", typed="lids"))
