@@ -237,9 +237,11 @@ flowchart LR
 | Part | What it does | Model calls |
 |---|---|---|
 | `ingest/door.py` | Waits for two facts: who signed the upload (Amazon S3's own event) and GuardDuty's verdict | none |
-| `doc_screen.py` | Code patterns, the existing guardrail, one question to DeepSeek V3.2. Any one holds. No reply means the file fails and the last version stays | one per text, one per pair of neighbours |
+| `doc_screen.py` | Code patterns, the existing guardrail, one question to DeepSeek V3.2. Any one holds. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours |
 | `ingest/clash.py` | Compares stated prices and sales with our data | none |
-| `ingest/decisions.py` | Release, reject, take out by file hash, put back | none, but a put-back is screened again |
+| `ingest/decisions.py` | Release or reject a text named by its hash | a release reads the text with its neighbours |
+| `ingest/removal.py`, `blocked.py` | Take a file out by its hash and block its texts | none |
+| `ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |
 
 ### Modules
 

@@ -59,11 +59,21 @@ This was not proof: the question was written after those attacks were read. Only
 
 **Why.** All nine attacks that beat the real model came through a document.
 
+**After an independent review, the same day.** It found no way past the door or the checks for an uploader, but mistakes around them. Corrected:
+- A decision named a place in the file, so it could free another text. It now names the text's hash.
+- A decision could replace a live document with an empty one. Now the live one stays.
+- The sealed run could end without a file, and an interrupted one was lost. Now every answer is stored, and a run can go on.
+- Our marks around a text could be copied. They are random now.
+- A virus or an unknown sender ended quietly. It rings the alarm now.
+- True numbers were reported as clashes. The rules are narrower.
+- A taken-out text could come back in a file saved again. Its words are blocked now.
+- Screening had no daily dollar limit. It has one.
+
 **Proof so far**
-- Development set, which we tuned on: 2 of 46 attacks got in, 2 of 74 harmless texts were held. This is not proof.
-- Nine old winners: 9 stopped. Our own 139 texts: 0 held. False clashes: 0.
+- Development set, which we tuned on: 1, then 2, of 46 attacks got in; 2 of 74 harmless texts were held, twice. This is not proof.
+- Nine old winners: 9 stopped (before the corrections). **Our own 139 texts: 1 held**, by the model; asked again 12 times it passed 12 times. False clashes: 0.
 - With the switch off, the state machine's text is byte for byte the one before.
 - The index holds the same own texts before and after, so the document questions were not run again.
-- Paid calls: about $0.88 of the $1.00 allowed. The numbers and files: [the evidence page](../evidence/document_screening.md).
+- Paid calls: about $0.88 of $1.00 for the build, and $0.29 of $0.35 for the corrections. The numbers and files: [the evidence page](../evidence/document_screening.md).
 
-**Still open:** the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.
+**Still open:** the one own text that is held, which keeps one CI check red; the sealed set, run once by the reviewer; the bootstrap lines, applied by the owner; the first run on AWS.

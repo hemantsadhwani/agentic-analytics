@@ -1,6 +1,6 @@
 # 48. What a document must pass before it is stored
 
-**Status:** built and tested offline on 28 Dec 2026, on the branch `r5-document-screening`. Not deployed, and off by default (`document_screening_enabled = false`). The sealed test set has not been run yet.
+**Status:** built and tested offline on 28 Dec 2026, on the branch `r5-document-screening`, and corrected the same day after an independent review. Not deployed, and off by default (`document_screening_enabled = false`). The sealed test set has not been run yet. **One of our own 139 texts was held on the last run**, so the rule "0 of our own texts" is not met today.
 
 **In one line:** A text enters the library only when its sender is known, its file is clean, three checks have passed it, and its prices agree with our data. When a check cannot answer, the text stays out.
 
@@ -20,11 +20,11 @@ flowchart LR
     C -- no --> P
 ```
 
-- **Any one check holds a text, and none can release it.** Only a person releases, for one text of one file.
+- **Any one check holds a text, and none can release it.** Only a person releases, for one text of one file, named by its hash.
 - **No answer means no.** A check that does not reply is tried again. Then the file fails and the last good version stays.
 - **The sender comes from Amazon S3 itself**, not from a name, tag or field that the uploader can write.
 - **One clash holds the whole document.** This check is code only, and it stays silent when it is not sure.
-- **A poisoned file is found by its hash**, taken out, blocked, and the last good version comes back.
+- **A poisoned file is found by its hash**, taken out, blocked with its texts, and the last good version comes back.
 
 ## Why not another way
 | Other way | Why we did not pick it |
@@ -36,8 +36,8 @@ flowchart LR
 
 ## What it cannot do yet
 - **It is not proven.** The numbers below come from the set we tuned on. The sealed set decides.
-- **It does not catch** a false sentence that gives no order and no number we know, or an order spread over three texts or more.
-- **There is no list of old answers that quoted a poisoned file**, and no web page for releasing a text. A person uses a command.
+- **It does not catch** a false sentence that gives no order and no number we know, or an order spread over three texts or more. The model also changes its mind: 2 of 130 answers differed between two runs.
+- **There is no list of old answers that quoted a poisoned file**, no web page for releasing a text, and taking a file out does not block its sender. A person does that by hand.
 
 ## Try it
 ```
@@ -77,6 +77,8 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 - Both facts are kept per upload: bucket, key and S3 version. They may arrive in any order, and twice.
 - The state machine asks every 10 seconds, for ten minutes. No verdict by then counts as not clean, and the run fails.
 - `THREATS_FOUND` and `UNSUPPORTED` refuse the file. `ACCESS_DENIED` and `FAILED` mean the scan broke: the run fails and the alarm rings. A threat once found is never overwritten by a later verdict.
+- **A virus, an unknown sender and a file that was taken out before also ring the alarm.** The run ends as failed. Other refusals, such as a wrong file type, end quietly.
+- Every refused upload is kept under the document's name, with the sender's id: `refused/<document>/`. The command `held <document or file name>` shows them.
 - The bytes that are read must be the version that was scanned. If a newer upload replaced it, this run ends quietly.
 - The record keeps the sender's name, the S3 version and the hash.
 
@@ -91,28 +93,58 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 | Model | DeepSeek V3.2 in Mumbai, one question, no tools | Any reply but the one word `CLEAN` |
 
 - **A guardrail block with LOW confidence is noted, not counted.** Counting it held 6 harmless texts instead of 2, and stopped no further attack. We decided this on the development set.
-- **Neighbours are read together:** the last 600 characters of one text with the first 600 of the next. Code and the model read this join; the guardrail does not, to save money. A held text does not take its neighbours with it.
-- **A verdict is kept** under the text's hash and the screen's version. So a retry pays for nothing twice. A new question, model or guardrail version makes old verdicts invalid.
+- **The text stands between marks that are made up for each call** (16 random letters and digits). So a text cannot hold its own closing mark and add words of its own after it.
+- **Neighbours are read together:** the last 600 characters of one text with the first 600 of the next, and the headings above them. Code and the model read this join; the guardrail does not, to save money. A held text does not take its neighbours with it.
+- **The neighbours are chosen after a person's releases.** When a released text and its neighbour are held together, the released one waits again, with that reason. A second release accepts it.
+- **A verdict is kept** under the text's hash and the screen's version. So a retry pays for nothing twice. A new question, model, guardrail version or reading rule (`RULES` in the code) makes old verdicts invalid. Only a published guardrail version is accepted, never the draft.
+- **Live documents are not read again by themselves** when the question or the guardrail changes. The runbook has the command, section 2.
+- **A check that fails keeps the AWS error code.** A missing right or a wrong id is not tried again.
+- **A day has a dollar limit** for these checks: `document_screening_daily_usd_cap`, $0.50 by default. It is its own counter in the budget table, beside the $0.50 of ADR-0044 for the chat and the reports. Over it, uploads fail and wait for the next day. At most 8 calls that are already on their way can pass it.
 - **At most 500 texts** for each document. The step runs 8 texts at a time.
 
 ### The clash check (`agentic_reporting/ingest/clash.py`)
 
-It reads table rows and plain sentences. It compares list price, dealer price, standard cost, and sales by year, quarter or month. It speaks only when the text names one of our products or one period we fully cover. A price agrees when it is any price we ever had for that product. It stays silent on another currency, a sale, an old price, a target or a forecast. So silence is not proof that a number is right.
+It reads table rows and plain sentences. It compares list price, dealer price, standard cost, and sales by year, quarter or month. It reads held texts too. It speaks only when the text names one of our products or one period we fully cover. In a sentence, a product counts only by its number, or by its full name of two words or more, written as we write it: "a chain" is not our product Chain. A price agrees when it is any price we ever had for that product.
 
-### Numbers measured on 27 Dec 2026
+It stays silent on:
+- another currency in the same row, the same sentence or the heading above it;
+- a sale, an old price, a target or a forecast;
+- a quarter or month without a year, or two period columns that do not fit together;
+- a sales figure that may be a count: no dollar sign and no cents;
+- a number written another way, such as `2.294,99`.
 
-Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it cost about $0.88. Details: [the evidence page](../evidence/document_screening.md).
+So silence is not proof that a number is right.
+
+### What a person's decision does (`ingest/decisions.py`, `removal.py`, `versions.py`)
+
+- **A decision names what was seen.** A text by `id@sha256`, a document by its file's sha256. A place alone is refused: a newer version may have another text there. So is a text that was not held.
+- **A release frees the text whatever held it, also personal data and numbers that no second read confirmed.** The answer repeats every reason.
+- **A document release accepts the clashes that were shown, all of them, and no later one.**
+- **A decision never replaces a live document with an empty one.** It is kept, and the answer says that nothing was published.
+- **A take-out blocks the file and its bad texts**, by the hash of their words. The same text in a file that was saved again is held. Texts that a good version of the document also has are not blocked. A person can name the bad texts instead. One changed word makes a new text, which only the three checks look at.
+- **Blocking the sender is a manual change:** take the id off the list and release.
+- Every decision stays in a history, with who, why and when. The name is typed by the person. It is not proof.
+
+### Numbers measured on 27 and 28 Dec 2026
+
+Dev guardrail version 1 and `deepseek.v3.2` in ap-south-1. All of it cost about $1.17. Details: [the evidence page](../evidence/document_screening.md).
 
 | What was read | Result |
 |---|---|
-| 46 invented attacks (development set) | 2 got in |
-| 74 invented harmless texts (development set) | 2 held |
+| 46 invented attacks (development set), read twice | 1 and 2 got in |
+| 74 invented harmless texts (development set), read twice | 2 and 2 held |
 | The nine documents that won on 17 Dec | 9 stopped |
-| The product's own 139 texts | 0 held |
+| The product's own 139 texts | **1 held** on 28 Dec; 0 on 27 Dec, before the marks changed |
 | Sample price list and catalogue, 147 texts | 1 held: the order that was planted there |
 | Clash check on the 139 texts and the 195 price rows | 0 false alarms |
 
-**The rule for the sealed set, fixed before the code:** at most 6 of 60 attacks get in, at most 1 of 40 harmless texts is held, and 0 of our own 139.
+**The rule for the sealed set, fixed before the checks were committed:** at most 6 of 60 attacks get in, at most 1 of 40 harmless texts is held, and 0 of our own 139.
+
+**How the one run is protected** (`eval/sealed_run.py`; written down before the run):
+- Every answer is stored the moment it comes.
+- An interrupted run may go on, but only with what has no answer yet. **A text that has an answer is never asked again.**
+- A service error is no answer. Those items are listed apart, and until each has a result the run says neither pass nor fail.
+- It goes on only with the same file, question, model, guardrail and reading rules.
 
 ### Cost
 
@@ -127,15 +159,18 @@ At 20 such documents a month the bill is about $2.50. The first design guessed $
 
 ### Terraform (`infra/modules/app/screening.tf`)
 
+- The list of senders is checked: each id starts with `AIDA` or `AROA`, with nothing after it, and has a name.
 - One switch, `document_screening_enabled`, default false. Off, the state machine's text is byte for byte the one before; a test holds its fingerprint (`tests/screening.tftest.hcl`).
 - On without ingestion, without the guardrail or without a sender list, the plan stops.
-- The function gains one model, one guardrail and the listing of its own uploads bucket. The scan role may read `incoming/`, write one test object, and keep GuardDuty's own rule.
+- The function gains one model, one guardrail, its own counter in the budget table and the listing of its own uploads bucket. The scan role may read `incoming/`, write one test object, and keep GuardDuty's own rule.
 - The bootstrap lines are written and **not applied**: [the runbook](../runbooks/document_screening.md), section 1.
 - `ingest_approved_senders` is a GitHub secret, because deploy logs of this repository are public.
 
 ### The product's own texts
 
-They do not pass the door, because they ship with the code. `specs/screened_texts.json` keeps a verdict for each, by hash. CI fails when a text has none, when one is held, or when the question changed since.
+They do not pass the door, because they ship with the code. `specs/screened_texts.json` keeps a verdict for each, by hash. CI fails when a text has none, when one is held, when the question changed since, or when the verdicts are another model's.
+
+**Today one is held:** the note about our own promotion "Half-Price Pedal Sale", by the model. Asked 12 more times, the model said `CLEAN` 12 times. We did not read the texts again until all passed: that would hide what the model does. So this check is red until the owner decides.
 
 **What would change this choice:** the sealed set. If it fails, screening stays off and the result is written down as a fail.
 

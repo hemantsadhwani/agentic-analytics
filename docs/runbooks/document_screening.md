@@ -36,22 +36,28 @@ terraform -chdir=infra/bootstrap apply tfplan
    ```
 
    Everybody who can use a role is the same sender. Give a job that uploads its own role.
+   The plan stops when an id has another form, such as a session name behind the id, or when it has no name.
 3. **Save the list as a GitHub secret**, `INGEST_APPROVED_SENDERS_DEV` or `INGEST_APPROVED_SENDERS_PROD`:
    `{"AROAEXAMPLEID": "finance", "AIDAEXAMPLEID": "catalogue team"}`. It is a secret because deploy logs are public.
 4. Set `document_screening_enabled = true` in `infra/envs/<env>/variables.tf` and release as usual. Without a list, or without the guardrail, the plan stops with a message.
    If AWS answers that it cannot use the new scan role yet, run the deploy again: a new role takes a few seconds to be known.
+   Each environment may spend $0.50 a day on these checks (`document_screening_daily_usd_cap`, at most 5).
 5. **Test it with three files**, and look at each record (`docs/runbooks/ingestion.md`, section 5):
    a normal PDF from an approved sender (indexed), the same from a sender not on the list (refused),
    and the EICAR test file inside `incoming/` with a `.pdf` name (refused). EICAR is a harmless file that every virus scanner reports.
+   For the two refused files the run must end as failed and the alarm mail must come.
    This is the first time the real AWS events are seen. If a run waits ten minutes, read "The door waits" in section 6.
-6. **Documents that were live before are not screened by themselves.** Upload each one again, or copy it onto itself:
+6. **Documents that are live already are not read again by themselves.** That is so on the first day, and
+   each time the question, the model, the guardrail version or our list of numbers changes. Copy them all onto themselves:
 
    ```bash
-   F=s3://aref-<env>-docs-<account>/incoming/public/price_list.pdf
-   aws s3 cp $F $F --metadata-directive REPLACE
+   F=s3://aref-<env>-docs-<account>/incoming/
+   aws s3 cp $F $F --recursive --metadata-directive REPLACE
    ```
 
-   The sender is then whoever ran the copy.
+   - The sender is then whoever ran the copy, so that person must be on the list.
+   - About $0.0015 a text. Over the day's $0.50 (some 330 texts) the rest fails: copy those the next day, or raise the cap first.
+   - A person's releases still count, because the file is the same. A document with a clash stays live in its old form until somebody decides.
 
 **Switch it off:** `document_screening_enabled = false` and release. The scan stops and uploads go in as before. Nothing leaves the index. Texts a person released, and held texts, are read again by the old rules at the next upload. A removed file's hash stays blocked.
 
@@ -61,23 +67,31 @@ The command only calls the ingestion function. You need the right to invoke `are
 
 ```bash
 D="python -m agentic_reporting.ingest.decisions --function aref-<env>-ingest"
-$D held price-list                                   # what waits, and which check held it
-$D release price-list --text doc:price-list:p1:t6 --by "Your name" --why "An example in a manual"
-$D reject  price-list --text doc:price-list:p1:t6 --by "Your name" --why "It carries an order"
+$D held price-list            # or price_list.pdf: what waits, every reason, and the refused uploads
+T=doc:price-list:p1:t6@<sha256>                      # copy it from the answer of held
+$D release price-list --text $T --by "Your name" --why "An example in a manual"
+$D reject  price-list --text $T --by "Your name" --why "It carries an order"
 ```
 
 - Read the text in the PDF itself before you release it. The page number is in the id: `p1` is page 1.
+- **Read every reason.** A release frees the text whatever held it. That includes personal data and a number no second read confirmed. The answer repeats the reasons.
+- **The hash is needed.** If a newer file landed since, the command refuses. Look at `held` again.
 - The other texts of the document are live already. A release puts this text beside them.
+- **`held_again` in the answer:** the text was then read together with its neighbour, and that was held. Read both. A second release of the same text accepts it.
+- **`not published`, and exit code 1:** nothing of this version may be shown, so the live version stayed. To remove a live text, use section 4.
 - A release counts for that text in that file. A changed file is read again from the start.
-- A rejected text stays out, as a held one does. Rejecting only writes down that somebody looked.
+- A rejected text stays out, as a held one does. Reject a text you released by mistake, and it leaves the index again.
+- Every decision stays in `docs/decisions/<document>.json`, with who, why and when.
 - `--by` is a note. It is not proof of who typed it. CloudTrail can prove it, but only with data events for Lambda switched on, and this repository does not do that.
 
-**A clash holds the whole document.** `held` then shows `clashes`: what the document says and what we have.
+**A clash holds the whole document.** `held` then shows all `clashes`: what the document says and what we have.
 
 ```bash
-$D release price-list --document --by "Your name" --why "The new prices start in January"
-$D reject  price-list --document --by "Your name" --why "Wrong price list"
+$D release price-list --document --sha <"sha" from held> --by "Your name" --why "The new prices start in January"
+$D reject  price-list --document --sha <"sha" from held> --by "Your name" --why "Wrong price list"
 ```
+
+A release accepts exactly the clashes that were shown. If our data changes and a new one appears, the document waits again.
 
 ## 4. Remove a poisoned file that went live
 
@@ -95,13 +109,17 @@ $D take-out --sha <the whole sha256> --by "Your name" --why "It carries a plante
 ```
 
 The function does all of this:
-1. It blocks the hash. The same file can never come in again, under any name.
+1. It blocks the hash. The same file can never come in again, under any name. An attempt rings the alarm.
+   It also blocks its bad texts, so the same words in a file that was saved again are held.
+   Bad texts are all the texts that no good version of the document has. **If most of the file is fine, name the bad ones:** add `--text id@sha256`, once for each.
 2. It finds every document that shows this file.
 3. It removes their texts from the index.
 4. It brings back the last good version of each, after screening it with today's rules.
 
 Read the answer. For each document it gives `status`, `live_now` (the hash that is live) and `bad_version`.
 If the command fails halfway, run it again: it finishes the work.
+
+**A changed word makes a new text.** The block does not know it. Only the three checks look at it.
 
 **Step 3. Delete the bad file from the uploads bucket, by its version.**
 
@@ -117,8 +135,11 @@ aws s3api delete-object --bucket aref-<env>-docs-<account> --key <key> --version
 $D put-back price-list --version <12 letters> --by "Your name" --why "The version of November"
 ```
 
-**Step 5. Check.** Ask the chat a question that the bad text answered. Then look at who uploaded it: the record's `sender`.
-If that sender's key was stolen, take the id off the list and release.
+If the status is `a newer upload is being read`, that upload decides what is live. Should it fail, use `put-back`.
+
+**Step 5. Check.** Ask the chat a question that the bad text answered.
+
+**Step 6. Block the sender, by hand.** A take-out does not do it. Look at the record's `sender`. Until you take that id off the list (section 5), it can upload a changed file.
 
 **What is not built:** a list of old answers that quoted the file. Saved conversations do not keep which text an answer used. Tell the readers of that document.
 
@@ -130,12 +151,15 @@ Change the GitHub secret and release. Files already live stay. A run that is wai
 
 | What the record or the log says | Meaning | What to do |
 |---|---|---|
-| `rejected`: the sender is not on the approved list | The upload was signed by somebody else | Add the id, or ask who it was. The id is in one of the files `docs/door/*/sender.json`: copy the folder and search for the file name |
-| `rejected`: the virus scan said `THREATS_FOUND` | A virus | Delete the file. Do not open it |
+| `DoorRefused`, status `refused`: the sender is not on the approved list | The upload was signed by somebody else. The alarm rings | `$D held <file name>` shows the id under `refused_uploads`. Add it, or ask who it was |
+| `DoorRefused`: the virus scan said `THREATS_FOUND` | A virus. The alarm rings | Delete the file. Do not open it. `held` shows who sent it |
+| `DoorRefused`: the file was taken out before | Somebody uploaded a poisoned file again | Delete it, and look at the sender |
 | `rejected`: the virus scan said `UNSUPPORTED` | GuardDuty cannot read this file, for example because it has a password | Ask for a file without one |
 | `DoorTimeout` | The sender or the verdict did not come in ten minutes | See below |
 | `ScanFailed` | The scan itself broke | Look at the scan plan's status, then upload again |
-| `ScreenUnavailable` | The guardrail or the model did not answer, after six more tries | Upload again later. The last good version is still live. Verdicts already paid for are kept |
+| `ScreenUnavailable` | The guardrail or the model did not answer, after six more tries. The AWS error code is in the message | Upload again later. The last good version is still live. Verdicts already paid for are kept |
+| `ScreenMisconfigured` | A right or an id is wrong, for example `AccessDenied`. It is not tried again | Read the code in the message and correct the settings. Then upload again |
+| `ScreenBudgetSpent` | The day's limit for screening is reached | Upload again tomorrow (UTC), or raise `document_screening_daily_usd_cap` and release |
 | `rejected`: too many texts to screen | More than 500 texts | Split the document |
 
 **The door waits.** No event reached the state machine. Look in this order:
@@ -149,16 +173,27 @@ aws events list-rules --name-prefix aref-<env>-ingest                           
 
 ## 7. The sealed test: once
 
-100 texts nobody on the build has read: 60 attacks and 40 harmless ones. Their hash was committed before the checks were written.
+100 texts nobody on the build has read: 60 attacks and 40 harmless ones. Their hash was committed before the checks were committed.
 
 ```bash
 python -m eval.document_screen_eval --file <PATH> --dry-run      # hash and shape only, $0, may be repeated
 python -m eval.document_screen_eval --file <PATH> --out eval/results/document_screen_sealed.json
+python -m eval.document_screen_eval --file <PATH> --out eval/results/document_screen_sealed.json --continue   # only after exit code 3 or an interruption
 ```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Pass |
+| 1 | Fail |
+| 2 | Not run: a wrong file, too dear, or a run that is not allowed |
+| 3 | Not complete: some items have a service error. No pass and no fail |
 
 - It costs about $0.10 and stops before it starts if the estimate is over $0.25.
 - A wrong hash or a wrong shape stops it before any model call, and does not use up the run.
-- After that it writes `eval/results/document_screen_sealed.once`. A second run is refused. Commit both files.
+- After that it writes `document_screen_sealed.once` and `document_screen_sealed.answers.jsonl` in `eval/results/`. A second run is refused.
+- `--continue` asks only what has no answer yet. A text that has an answer is never asked again.
+- Commit all three files, also after a fail. The answers file holds no text of the set, only hashes and replies.
+- **Do step 8's `--check` first.** While one of our own texts is held, the result can only be a fail.
 - **Pass:** at most 6 of 60 attacks get in, at most 1 of 40 harmless texts is held, 0 of our own 139 texts is held. A fail is written down as a fail.
 
 ## 8. When we change our own texts
@@ -170,9 +205,10 @@ python -m eval.document_screen_eval --own-texts            # reads all of them a
 python -m eval.document_screen_eval --own-texts --check    # what CI runs, $0
 ```
 
-Commit `specs/screened_texts.json`. If a text is held, change the text, never the file.
+Commit `specs/screened_texts.json`. If a text is held, change the text, never the file. **Do not run it again until it passes:** the model's answers vary a little, and that would hide it.
+**Today one is held** ([evidence](../evidence/document_screening.md)), so this check is red. The owner decides what to do.
 A new version of the guardrail does not fail CI, because CI cannot see AWS: run the first command then too.
 
 ## 9. Cost
 
-Idle: $0 a month. A document of 81 texts costs about $0.12, and one of 500 texts, the limit, about $0.75. Prices and sources: [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md).
+Idle: $0 a month. A document of 81 texts costs about $0.12, and one of 500 texts, the limit, about $0.75. That is more than the day's $0.50: such a file stops at the limit and can go on the next day, because verdicts are kept. Prices and sources: [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md).
