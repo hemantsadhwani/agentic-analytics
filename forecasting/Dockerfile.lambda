@@ -46,5 +46,7 @@ COPY agentic_reporting ${LAMBDA_TASK_ROOT}/agentic_reporting
 COPY forecasting ${LAMBDA_TASK_ROOT}/forecasting
 COPY specs ${LAMBDA_TASK_ROOT}/specs
 COPY demand_agent ${LAMBDA_TASK_ROOT}/demand_agent
+# The open golden questions: the learning loop tests every new word on them (ADR-0046, learning.tf).
+COPY eval/datasets/golden ${LAMBDA_TASK_ROOT}/eval/datasets/golden
 
 CMD ["forecasting.lambda_handler.handler"]

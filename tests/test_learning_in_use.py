@@ -228,8 +228,7 @@ def test_on_with_nothing_learned_answers_the_same(tmp_path):
         off = chat.ask(question, AW, CodeSQL()).to_dict()
         on = ask_public(stage, question).to_dict()
         assert on.pop("versions")["learned_names"] == 0
-        assert {k: v for k, v in on.items() if k != "elapsed_ms"} == \
-            {k: v for k, v in off.items() if k != "elapsed_ms"}
+        assert on | {"latency_ms": 0} == off | {"latency_ms": 0}
 
 
 def test_the_switch_is_one_setting(monkeypatch, tmp_path):

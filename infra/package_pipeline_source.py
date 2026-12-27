@@ -9,8 +9,9 @@ It prints the image tag to use and the two commands that upload the zip and star
 What goes in: ``forecasting/`` (the code, its SQL, ``Dockerfile.lambda`` and the pinned
 ``requirements-lambda.txt``; never ``forecasting/out/``), ``agentic_reporting/``, ``specs/``,
 ``demand_agent/`` (the demand-planning agent, ADR-0036: two more functions run this same image
-with their own command), ``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the
-files and a content hash). No data: the pipeline reads the warehouse from S3 when it runs.
+with their own command), the open golden questions (the learning loop, ADR-0046, tests every new
+word on them), ``infra/buildspec.yml``, and ``source_manifest.json`` (the commit, the files and a
+content hash). No data: the pipeline reads the warehouse from S3 when it runs.
 
 The zip is **reproducible**: files in a fixed order with a fixed date, so the same code gives
 the same bytes. The suggested tag ends with the content hash, so a new tag means new code,
@@ -37,7 +38,14 @@ FOLDERS = ("forecasting", "agentic_reporting", "specs", "demand_agent")
 # 16 Dec 2026 by the demand agent's first call on dev. The pipeline function had not run on a
 # CI-built image until then (its schedule is monthly), so nothing had shown it.
 READABLE = 0o100644 << 16
-EXTRA = ("infra/buildspec.yml",)
+# The open question files the learning loop reads (agentic_reporting/learning/regression.py). Never a
+# held-out or sealed set: those measure a release, once.
+QUESTIONS = tuple(f"eval/datasets/golden/{name}.json" for name in (
+    "chat_forecast_questions", "chat_plain_dev_adventureworks", "chat_questions_adventureworks",
+    "cypher_questions_adventureworks", "ingest_questions_adventureworks",
+    "investigate_hard_questions_adventureworks", "investigate_questions_adventureworks",
+    "rag_questions_adventureworks"))
+EXTRA = ("infra/buildspec.yml", *QUESTIONS)
 SKIP_PARTS = {"__pycache__", "out", ".pytest_cache"}
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)       # the earliest date a zip can hold
 
@@ -64,8 +72,8 @@ def build(out: Path, commit: str) -> dict[str, str]:
     # (infra/modules/app/demand.tf), so an image without them would fail only when called.
     for must in ("forecasting/Dockerfile.lambda", "forecasting/requirements-lambda.txt",
                  "forecasting/sql/demand_monthly.sql", "infra/buildspec.yml",
-                 "demand_agent/lambda_front.py", "demand_agent/worker.py"):
-        if must not in files:
+                 "demand_agent/lambda_front.py", "demand_agent/worker.py", *QUESTIONS):
+        if must not in files or not (ROOT / must).is_file():
             raise SystemExit(f"missing {must}: the image cannot be built without it")
     digest = hashlib.sha256()
     for name in files:

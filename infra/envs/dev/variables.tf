@@ -68,3 +68,15 @@ variable "secrets_manager_enabled" {
   type        = bool
   default     = false
 }
+
+variable "learning_enabled" {
+  description = "The learning loop (ADR-0046): learn new names for known things, once a month. false: nothing in learning.tf exists and the app behaves as before."
+  type        = bool
+  default     = false
+}
+
+variable "learning_schedule" {
+  description = "When the learning job runs (UTC)."
+  type        = string
+  default     = "cron(0 3 1 * ? *)"
+}
