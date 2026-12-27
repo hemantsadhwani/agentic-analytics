@@ -132,9 +132,8 @@ def test_the_version_of_the_documents_is_their_text_not_their_order() -> None:
 def test_the_answer_says_that_the_graph_has_no_version() -> None:
     def said(agent: str, status: str) -> str:
         wire = type("Wire", (), {"agent": agent, "status": status})()
-        step = type("Step", (), {"job": type("Job", (), {"asked_at": iso(NOW)})()})()
         run = type("Run", (), {"anchor": "2013-11-29"})()
-        return " ".join(answer._made_on(step, run, [type("Found", (), {"wire": wire})()]))
+        return " ".join(answer._made_on(run, [type("Found", (), {"wire": wire})()]))
     assert "the graph has no version" in said("relationships", "ok")
     assert "graph" not in said("relationships", "nothing") and "graph" not in said("documents", "ok")
 

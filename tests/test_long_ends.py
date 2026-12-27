@@ -66,8 +66,8 @@ def test_new_data_or_a_pause_after_the_answer_takes_nothing_away(
     view = world.view("asha", job)
     assert view.status == "approved" and view.answer is not None
     assert world.cases.mine("u:asha") == [job]
-    # it says on which day and on which data it was made: they may be old by the time it is approved
-    assert "Made on 15 January 2027, on data complete to 29 November 2013." in view.answer.text
+    # it says on which data it was made: there may be more by the time it is approved
+    assert "Made on data complete to 29 November 2013." in view.answer.text
 
 
 def test_an_end_of_the_wait_after_new_data_is_an_end_of_the_wait(monkeypatch: Any) -> None:

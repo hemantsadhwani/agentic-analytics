@@ -65,7 +65,7 @@ def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
     similar = [{"id": case.id, "holds": judge.holds(run, found, case.place)} for case in past]
     # missing data can look like a place: then nothing may be remembered from it
     place = None if run.material_gaps() else judge.place_of(run, found)
-    text = " ".join([written.text, *_made_on(step, run, found), *_where(run, place),
+    text = " ".join([written.text, *_made_on(run, found), *_where(run, place),
                      *_past_case_lines(past, similar)])
     names = [name for case in past for name in _names_in(case.place)] + (_names_in(place) if place else [])
     run.board.status = "partial" if run.board.unfinished else "done"
@@ -73,7 +73,7 @@ def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
         "cost_usd": round(before["spent"] + run.meter.cost_usd, 6),
         "model_calls": before["calls"] + run.meter.calls,
         "ms": int(1000 * (step.bench.clock() - seconds_of(step.job.asked_at)))})
-    whole = _Whole(text, names, _years_in(step.job.asked_at, run.anchor))
+    whole = _Whole(text, names, _years_in(run.anchor))
     return {"text": text, "answer_mode": written.answer_mode, "similar": similar,
             "check": _check(run, found, written, whole),
             "place": place.model_dump() if place else None, "direction": direction(run.total.change),
@@ -83,10 +83,10 @@ def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
 
 # --- the sentences code adds ----------------------------------------------------------------------------
 
-def _made_on(step: Step, run: Run, found: list[Found]) -> list[str]:
-    """When it was made and on which data: the answer may be read, and approved, days later."""
-    data = f", on data complete to {day(run.anchor)}" if run.anchor else ""
-    out = [f"Made on {day(step.job.asked_at[:10])}{data}."]
+def _made_on(run: Run, found: list[Found]) -> list[str]:
+    """On which data it was made: the answer may be read, and approved, days later, when there is more.
+    The day it was asked is on the page, not here: it is no fact of the data."""
+    out = [f"Made on data complete to {day(run.anchor)}."] if run.anchor else []
     if any(f.wire.agent == "relationships" and f.wire.status == "ok" for f in found):
         out.append("What belongs to what is as the knowledge graph said when it was asked: "
                    "the graph has no version to hold on to.")
@@ -125,8 +125,8 @@ class _Whole:
     years: set[int]
 
 
-def _years_in(*dates: str | None) -> set[int]:
-    return {int(date[:4]) for date in dates if date}
+def _years_in(date: str | None) -> set[int]:
+    return {int(date[:4])} if date else set()
 
 
 def _names_in(place: Place) -> list[str]:
