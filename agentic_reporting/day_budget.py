@@ -16,6 +16,7 @@ Not in it: the demand agent, a separate deployment with its own cap on reviews a
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,12 @@ def today() -> str:
 def _expires() -> int:
     """When DynamoDB may delete a day's item: 30 days from now."""
     return int((datetime.now(UTC) + timedelta(days=30)).timestamp())
+
+
+def step_mark(step: str) -> str:
+    """The name under which a day remembers that ``step`` was charged (also a legal counter name
+    of the state store)."""
+    return "s_" + hashlib.sha256(step.encode("utf-8")).hexdigest()[:20]
 
 
 class MemoryBudget:
@@ -59,6 +66,16 @@ class MemoryBudget:
     def spend(self, usd: float) -> None:
         with self.lock:
             self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})["spent_usd"] += usd
+
+    def spend_once(self, step: str, usd: float, day: str) -> bool:
+        """``spend`` for one step of a job, on the step's own ``day``: a repeat adds nothing."""
+        with self.lock:
+            d = self.days.setdefault(day, {"calls": 0, "spent_usd": 0.0})
+            if step_mark(step) in d:
+                return False
+            d[step_mark(step)] = 1
+            d["spent_usd"] += usd
+            return True
 
     def status(self) -> dict[str, Any]:
         d = self.days.get(today(), {"calls": 0, "spent_usd": 0.0})
@@ -109,6 +126,21 @@ class DynamoBudget:
                 TableName=self.table, Key=self._key(),
                 UpdateExpression="ADD spent_usd :c SET expires = :exp",
                 ExpressionAttributeValues={":c": {"N": f"{usd:.8f}"}, ":exp": {"N": str(_expires())}})
+
+    def spend_once(self, step: str, usd: float, day: str) -> bool:
+        """``spend`` for one step of a job, on the step's own ``day``: a repeat adds nothing. The
+        step's mark and its dollars are one write, so no crash can leave one without the other."""
+        try:
+            self.client.update_item(
+                TableName=self.table, Key={"day": {"S": self.key_prefix + day}},
+                UpdateExpression="ADD spent_usd :c, #step :one SET expires = :exp",
+                ConditionExpression="attribute_not_exists(#step)",
+                ExpressionAttributeNames={"#step": step_mark(step)},
+                ExpressionAttributeValues={":c": {"N": f"{usd:.8f}"}, ":one": {"N": "1"},
+                                           ":exp": {"N": str(_expires())}})
+            return True
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
 
     def add_calls(self, n: int) -> None:
         """Model calls past the one ``admit`` counted (an investigation makes several)."""

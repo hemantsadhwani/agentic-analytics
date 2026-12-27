@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router";
+import { useConfig } from "@/config";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@agentic/console-kit/button";
 import { Avatar, GoogleG } from "@agentic/console-kit/brand";
@@ -29,6 +30,7 @@ export { SignInButtons };
 
 export function Layout() {
   const a = useAuth();
+  const long = useConfig().data?.longInvestigations === true;
   const nav = (
     <>
       <span className="hidden items-center gap-4 pr-2 text-sm lg:flex">
@@ -53,6 +55,11 @@ export function Layout() {
           <NavLink to="/reports" className={navCls}>
             Reports
           </NavLink>
+          {long ? (
+            <NavLink to="/long" className={navCls}>
+              Long investigations
+            </NavLink>
+          ) : null}
         </>
       ) : null}
       {a.status === "in" ? (

@@ -38,6 +38,7 @@ from agentic_reporting.store.base import (
     check_vector,
     embedding_of,
     is_expired,
+    rising_number,
 )
 
 DDL = """
@@ -76,7 +77,7 @@ class PostgresStore:
     def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
             options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
-        text = body_text(body)
+        text, number = body_text(body), rising_number(body, options)
         sql = ("INSERT INTO state (owner, kind, key, body, expires_at, embedding) "
                "VALUES (%s, %s, %s, %s, %s, %s::vector) "
                "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
@@ -86,6 +87,11 @@ class PostgresStore:
             # One statement, so it is atomic: insert, or replace only an EXPIRED row.
             sql += " WHERE state.expires_at IS NOT NULL AND state.expires_at <= %s"
             args.append(self.clock())
+        elif number is not None:
+            # One statement again: replace an expired row, or one with a lower number.
+            sql += (" WHERE (state.expires_at IS NOT NULL AND state.expires_at <= %s) "
+                    "OR COALESCE((state.body::jsonb ->> %s)::numeric < %s, true)")
+            args += [self.clock(), options.rising, number]
         with self._connect() as conn:
             return conn.execute(sql, args).rowcount == 1
 

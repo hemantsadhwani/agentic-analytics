@@ -42,9 +42,13 @@ Hit = tuple[str, dict[str, Any], float]            # (key, body, cosine similari
 @dataclass(frozen=True)
 class PutOptions:
     """How ``put`` writes: ``create_only`` refuses to replace a live item (``put`` returns
-    False); ``expires_at`` (unix seconds) is when the item is gone, None = never."""
+    False); ``expires_at`` (unix seconds) is when the item is gone, None = never. ``rising`` names
+    a whole number in the body that may only go up: a write whose number is not higher than the one
+    in the live item's body is refused (False), so a late writer cannot undo a newer one. A plain ``put``
+    may set any number; the next rising write is compared with that one."""
     create_only: bool = False
     expires_at: int | None = None
+    rising: str | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +118,18 @@ def body_text(body: object) -> str:
         return json.dumps(body, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError) as e:
         raise ValueError(f"body is not JSON-serialisable: {e}") from e
+
+
+def rising_number(body: dict[str, Any], options: PutOptions) -> int | None:
+    """The body's number that may only go up, or None when the write does not ask for one."""
+    if options.rising is None:
+        return None
+    if options.create_only:
+        raise ValueError("create_only and rising do not go together")
+    number = body.get(options.rising)
+    if _COUNTER.fullmatch(options.rising) is None or type(number) is not int:
+        raise ValueError(f"a rising write needs a whole number under {options.rising!r}, got {number!r}")
+    return number
 
 
 def check_limit(limit: int) -> int:

@@ -38,6 +38,7 @@ company data is used.
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
 | Investigations | "Why did it change?" between two periods: code measures every split, four specialist agents gather the evidence, and a planner steps in when no part stands out; then a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
+| Long investigations (built and tested offline, not deployed; off by default) | A "why did it change?" question runs as a job on AWS Step Functions: rounds of tests, a stop rule in code, a checked answer that waits for an approver. A stopped worker loses nothing that was kept. What it found becomes a hint that the next question tests first; only readers of its data can find it. | [ADR-0049](docs/adr/0049-long-investigations-and-past-cases.md), [runbook](docs/runbooks/long_investigations.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
 | Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. Built and tested offline; off by default and not deployed. The live site still reads its SQLite file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
@@ -307,7 +308,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0047; not every number is used) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0049; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -441,6 +442,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
 [0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
 [0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md)
+[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

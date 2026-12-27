@@ -1,0 +1,16 @@
+# The limits of ONE long investigation (agentic_reporting/long_investigation, ADR-0049).
+# Read by code only; nothing here reaches a model. The quick investigation never reads this file:
+# its limits are in rules.yaml.
+usd: 0.05                 # model dollars of the whole job; then the answer is written from what was found
+model_calls: 60
+max_rounds: 8             # rounds of choose, test, check, save
+stale_rounds: 3           # rounds in a row that found nothing new: stop
+running_hours: 6          # a job still testing after this writes its answer from what it has
+task_seconds: 60          # one agent's task
+step_seconds: 240         # model calls of one step stop here; the function itself may live 300 s
+writer_usd: 0.005         # kept back from the budget, so the summary can still be written
+jobs_per_day: 5           # long investigations one person may start in a day
+keep_days: 90             # a job and its steps are deleted this long after they were written
+past_cases: 3             # similar cases a new job may test first
+case_days: 180            # a past case expires after this
+min_similarity: 0.6       # cosine under this is not a similar case

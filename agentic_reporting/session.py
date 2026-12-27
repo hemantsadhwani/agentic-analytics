@@ -84,6 +84,7 @@ class Deps:
     reader: Any = None            # reader.Reader: the tuned question reader (ADR-0032), or off
     investigator: Any = None      # investigate.Investigator (ADR-0035): set per turn, or off
     embedder: Any = None          # for "you asked before"; None switches it off
+    cases: Any = None             # long_investigation.cases.Cases (ADR-0049), or off
     audit: Path | None = None
     limits: Limits = field(default_factory=Limits.from_env)
     budget: Any = None            # day_budget: the one dollar cap everybody shares, or none (a laptop)
@@ -177,14 +178,18 @@ def remembered(store: StateStore, owner: str) -> str:
     return "\n".join(out)
 
 
-def forget_everything(store: StateStore, owner: str, keep_thread: str) -> str:
-    """Real deletes: terms, default scope, past questions, every other thread."""
+def forget_everything(store: StateStore, owner: str, keep_thread: str, cases: Any = None) -> str:
+    """Real deletes: terms, default scope, past questions, every other thread, own past cases."""
+    from agentic_reporting.long_investigation import forget
     n_terms = _delete_kind(store, owner, memory.TERM)
     _delete_kind(store, owner, preferences.PREF)
     _delete_kind(store, owner, ASKED)
     n_threads = sum(delete_thread(store, owner, t) for t, _ in threads(store, owner)
                     if t != keep_thread)
-    return (f"Done. Deleted {n_terms} saved terms, your default scope, your past questions and "
+    # Also while long investigations are off (ADR-0049): cases may be left from when they were on.
+    n_cases = cases.forget(owner) if cases is not None else forget.everything(store, owner)
+    past = f"{n_cases} past cases, " if n_cases or cases is not None else ""
+    return (f"Done. Deleted {n_terms} saved terms, {past}your default scope, your past questions and "
             f"{n_threads} other threads. This thread stays until you start a new one. Your "
             "daily limits are not reset. Records of your investigations stay 90 days.")
 
@@ -212,7 +217,7 @@ def command(user: User, message: str, deps: Deps,
     g, idx = chat.knowledge(deps.db)
     last, at = context.last, context.at
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
-        text = forget_everything(deps.store, owner, context.thread)
+        text = forget_everything(deps.store, owner, context.thread, deps.cases)
         return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
         kind, what, value = pc
