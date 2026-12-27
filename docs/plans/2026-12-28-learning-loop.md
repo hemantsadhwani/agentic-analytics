@@ -83,4 +83,15 @@ All 20 words were judged as the crowd file says. One of them, "sell-in", clashed
 - A pause switch was added.
 - A person who objects to a word of the shared vocabulary ("no, by turnover I meant margin") is not recorded. The word keeps its meaning, but the owner gets no file about it.
 
-**Spent on models:** $0.23 of $1.
+**After the review, 28 Dec 2026.** An independent review of the branch found faults, and each became a test that failed first (`tests/test_learning_safeguards.py`). The large ones:
+
+- A spelling nobody had explained went live next to a near one, or blocked it. Now each spelling has its own evidence, draft, test and release.
+- Words nobody had explained were saved, names among them. Now only the one explained word of a question is saved, and nothing of an anonymous visitor. This changes step 1 of this plan ("collect every word not understood"): no decision needed those words.
+- The paid questions did not hold the new word. Now they do, and a failure drops that word only.
+- A rolled-back step was made again by the next run, and an owner's no was forgotten. Both are kept now.
+
+**What the failed proof did and did not show.** Nothing was released in that run. So "no false word went live" and "no answer changed" were true for an empty reason. A second proof, on words nobody who built this has seen, is still open.
+
+The corrected development crowd ran twice on the real models. The first run let one false word go live: the model and the people both took "sell-out" for reseller sales. Such trade measures now go to the owner. The second run learned 9 of 10 true words and none of the 13 false ones. This crowd is for development, so it proves nothing.
+
+**Spent on models:** $0.34 of $1.

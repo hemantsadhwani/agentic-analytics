@@ -222,9 +222,10 @@ copy of the typed parts, and a test proves it equals the agent's.
 
 ### Learning new names (ADR-0046; off by default, not deployed)
 
-People ask with their own words. The app saves only a word it did not understand, what the person
-then meant, the country, the day and a scrambled person code. Once a month a job turns words that
-enough different people share into names the product knows.
+People ask with their own words. When a signed-in person asks again in known words, the app saves the
+one word it did not understand, what it meant, the country, the day and a scrambled person code. A word
+nobody explains is not saved. Once a month a job turns words that enough different people explained in
+the same way into names the product knows.
 
 ```
 a question  ->  learning/learner.py   saves the word and what it meant (state table, 90 days)
@@ -239,10 +240,10 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 
 | Step (`learning/`) | What it does | Model |
 |---|---|---|
-| Group (`grouping.py`, `rollout.py`) | Joins spellings, counts different people for each country, moves live words wider or takes them back | Titan (how near two words are) |
+| Group (`grouping.py`, `rollout.py`) | Counts different people for each spelling and country; near spellings share their people; moves live words wider or takes them back | Titan (how near two words are) |
 | Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
 | Route (`routing.py`) | Safe, the owner's, never, or wait | none |
-| Test (`regression.py`) | Every open golden question must read as before; then 10 on the chat model | the chat model |
+| Test (`regression.py`, `paid.py`) | Every open golden question must read as before; then questions with each new word must bring the rows of the known words | the chat model |
 | Release (`library.py`) | A new version that never changes, and one move of the pointer | none |
 
 ### Modules
@@ -270,6 +271,7 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 |---|---|---|
 | Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
 | Learned names cannot change a known word | `learning/reading.py` (`_replaceable`), `learning/routing.py` | `tests/test_learning_in_use.py`, `tests/test_learning_routing.py` |
+| One learned word never decides about another, and a person's no is kept | `learning/grouping.py`, `learning/desk.py`, `learning/library.py` (`Blocks`) | `tests/test_learning_safeguards.py` |
 | A learning run releases once, whatever stops it | `learning/library.py`, one file per step | `tests/test_learning_steps.py` |
 | SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
 | No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |

@@ -59,6 +59,6 @@ user ids in spans unless switched on.
 |---|---|---|
 | Purpose and minimum data | demo data is synthetic or the public AdventureWorks sample; no customer data; sign-in keeps the Cognito user id | |
 | Security safeguards (s. 8(5)) | per-user isolation; least-privilege roles inside a boundary; encrypted state and buckets; error text redacted; PII in ingested files quarantined (`ingest/checks.py`), masked by the managed guardrail when on | |
-| Retention and erasure (s. 8(7)) | investigation records and the learning loop's records (off by default) expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions, learning records and other threads | an expiry for chat threads and report rows; erasing investigation records on request |
+| Retention and erasure (s. 8(7)) | investigation records and the learning loop's records (off by default) expire after 90 days, ops rows after 7; "forget everything" deletes a person's saved words, past questions, learning records and other threads. The learning loop saves one word a signed-in person explained, with a scrambled code, and nothing of an anonymous visitor; its run files hold counts only and expire after 90 days. A name in small letters can still be such a word ([ADR-0046](adr/0046-learning-new-names.md)) | an expiry for chat threads and report rows; erasing investigation records on request |
 | Breach notice (s. 8(6)) | alarms on errors; logs and traces in the account | a breach-notice runbook |
 | Notice and consent (ss. 5, 6) | | a notice and consent screen |
