@@ -15,6 +15,7 @@ the same version: one file names both.
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import threading
@@ -26,8 +27,11 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urlsplit
 
+log = logging.getLogger(__name__)
+
 PUBLISHED = "_published"            # the names file's one extra table: which schema holds the numbers
 KEEP_SECONDS = 50 * 60              # Aurora DSQL closes a connection after 60 minutes
+OPEN_SECONDS, OPEN_TRIES = 4, 3     # to open one connection
 TRIES = 4                           # of one statement, when the tables have just changed
 _KIND_OF_TYPE = {"INTEGER": "whole", "INT": "whole", "REAL": "real", "TEXT": "text",
                  "": "text"}        # no type: a constant of a view, such as FactSales.Channel
@@ -154,17 +158,28 @@ def _alive(connection: Any) -> bool:
 
 
 def connect(url: str, *, read_only: bool = True) -> Any:
-    """One connection. For ``dsql://`` the password is a token that AWS signs for this program's role."""
+    """One connection. One that does not open in time is tried again: nothing has happened on it yet."""
+    import psycopg
+    for _ in range(OPEN_TRIES - 1):
+        try:
+            return _open(url, read_only)
+        except psycopg.errors.ConnectionTimeout:
+            log.warning("the sales warehouse did not open a connection in %s s; trying again", OPEN_SECONDS)
+    return _open(url, read_only)
+
+
+def _open(url: str, read_only: bool) -> Any:
+    """For ``dsql://`` the password is a token that AWS signs for this program's role."""
     import psycopg
     address = urlsplit(url)
     if address.scheme == "dsql":
         import certifi  # the public roots; a Lambda has no store libpq knows
         connection = psycopg.connect(host=address.hostname, user=address.username, dbname="postgres",
                                      password=_token(address.hostname or "", address.username or ""),
-                                     sslmode="verify-full", sslrootcert=certifi.where(), connect_timeout=5,
-                                     autocommit=True)
+                                     sslmode="verify-full", sslrootcert=certifi.where(),
+                                     connect_timeout=OPEN_SECONDS, autocommit=True)
     else:
-        connection = psycopg.connect(url, autocommit=True, connect_timeout=5)
+        connection = psycopg.connect(url, autocommit=True, connect_timeout=OPEN_SECONDS)
     connection.read_only = read_only
     connection.prepare_threshold = None         # each question is new: nothing to prepare
     return connection
