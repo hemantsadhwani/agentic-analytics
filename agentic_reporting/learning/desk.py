@@ -5,6 +5,9 @@ is the loop's own memory: the word went to the owner when so many people had exp
 the owner's file, so deleting that file is not new evidence, and the same word is not drafted and paid
 for month after month. New evidence is as many more different people as a new word needs, or people who
 now mean another thing by it.
+
+The words that wait for a yes are not here: the library keeps them (``library.py``), because a yes decides
+what may be live.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ import json
 from agentic_reporting.blobs import BlobStore
 from agentic_reporting.learning import papers
 from agentic_reporting.learning.grouping import Item
+from agentic_reporting.learning.library import Library
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.policy import Settings
 from agentic_reporting.learning.rollout import Move
@@ -41,6 +45,22 @@ def decided_before(blobs: BlobStore, item: Item, settings: Settings, run: str) -
     return Decision(route="wait", target=item.target,
                     why=f"it went to the owner before ({before['why']}); {item.agreeing} of the {needed} "
                         "people needed for a new look")
+
+
+def with_a_person(library: Library, item: Item) -> Decision | None:
+    """What a person's answer, or their silence, decides about this word with this meaning; None: nobody was
+    asked. So a word is drafted once, and a model that changes its mind cannot undo a yes."""
+    place = (item.word, item.country, False)
+    yes = next((yes for yes in library.yeses().found
+                if (yes.place, yes.target) == (place, item.target)), None)
+    if yes is not None:
+        return Decision(route="safe", target=item.target, why=f"{yes.by} said yes on {yes.day}: {yes.why}")
+    waiting = next((word for word in library.waiting()
+                    if (word.place, word.target) == (place, item.target)), None)
+    if waiting is None:
+        return None
+    return Decision(route="wait", target=item.target,
+                    why=f"it waits for a person's yes since {waiting.since}: {waiting.id}")
 
 
 def hand_over(blobs: BlobStore, item: Item, decision: Decision, vocabulary: Vocabulary, run: str) -> None:

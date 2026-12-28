@@ -248,22 +248,27 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
-### Learning new names (ADR-0046; both proofs failed; off, not deployed)
+### Learning new names (ADR-0046; a person says yes to every word; off, not deployed)
 
-In the second proof 5 of 10 true words were learned and 2 false ones went live. So it stays off until its
-next design is chosen and proved. This is how the present one works.
+The older design had no person in it, and both its proofs failed: in the second one 5 of 10 true words were
+learned and 2 false ones went live. Now no word reaches anybody before a named person said yes to it. This
+design is tested offline. Its proof on the real models has not run, so it stays off.
 
 People ask with their own words. When a signed-in person asks again in known words, the app saves the
 one word it did not understand, what it meant, the country, the day and a scrambled person code. A word
 nobody explains is not saved. Once a month a job turns words that enough different people explained in
-the same way into names the product knows.
+the same way into names, and a person says yes or no to each.
 
 ```
 a question  ->  learning/learner.py   saves the word and what it meant (state table, 90 days)
                                               |
 Step Functions, monthly (learning.tf):  group -> propose -> route -> test -> release
                                               |                         |
-                     owner/<word>.yaml  <- a doubt             versions/<n>.json + live.json
+                     owner/<word>.yaml  <- a doubt              |       |
+                                                                |       versions/<n>.json + live.json
+            waiting.json  <- a tested word without a yes  ------+       |      (only names with a yes)
+                 |                                                      |
+            a person: learning waiting | yes | no  ->  yeses.json  -> the next run
                                                                         |
 the next question  <-  learning/reading.py   puts the known words in, below the vocabulary and
                                              below the person's own saved words
@@ -275,7 +280,8 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 | Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
 | Route (`routing.py`) | Safe, the owner's, never, or wait | none |
 | Test (`regression.py`, `paid.py`) | Every open golden question must read as before; then questions with each new word must bring the rows of the known words | the chat model |
-| Release (`library.py`) | A new version that never changes, and one move of the pointer | none |
+| Release (`library.py`) | A tested word without a yes waits. The names with a yes become a new version that never changes, and one move of the pointer | none |
+| A person (`asking.py`, `__main__.py`) | Reads one paper for each word, made by code, and says yes or no by name | none |
 
 ### Screening a document before it is stored (ADR-0048)
 
@@ -328,6 +334,7 @@ flowchart LR
 | Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
 | Learned names cannot change a known word | `learning/reading.py` (`_replaceable`), `learning/routing.py` | `tests/test_learning_in_use.py`, `tests/test_learning_routing.py` |
 | One learned word never decides about another, and a person's no is kept | `learning/grouping.py`, `learning/desk.py`, `learning/library.py` (`Blocks`) | `tests/test_learning_safeguards.py` |
+| No learned word is live without a named person's yes to exactly that word, place and meaning | `learning/library.py` (`_move`, the one function that moves the pointer), `learning/approvals.py`; `learning.tf` denies the job the file with the yeses | `tests/test_learning_approvals.py`, `infra/modules/app/tests/learning.tftest.hcl` |
 | A learning run releases once, whatever stops it | `learning/library.py`, one file per step | `tests/test_learning_steps.py` |
 | SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
 | No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |

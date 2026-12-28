@@ -4,7 +4,8 @@
 wait     too few different people so far. Nothing happens; the word is counted again next time
 never    a word about access or safety. Dropped: not drafted, not released, not sent to anybody
 owner    a business decision, or a doubt. A change file is written for the owner's pull request
-safe     a new name for a thing that exists, where the word had no meaning before
+safe     a new name for a thing that exists, where the word had no meaning before. It is tested, and then
+         a person must say yes to it (``approvals.py``)
 ======== ==================================================================================
 
 One spelling is judged at a time, so a doubt about "umsatz net" says nothing about "umsatz".
@@ -13,11 +14,12 @@ One spelling is judged at a time, so a doubt about "umsatz net" says nothing abo
 after it: the model's draft must point to a thing that exists and to the same thing the people meant.
 Two "yes" are needed, one from different people and one from the model. They are not independent: the
 model is shown what the people meant. Both can be wrong together, and in the second proof they were
-(ADR-0046).
+(ADR-0046). So "safe" is not "live": the third yes is a person's.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -63,13 +65,17 @@ def meaning_today(word: str, vocabulary: Vocabulary) -> str | None:
     return None
 
 
+_PLURAL_IN_ES = re.compile(r"(?:s|x|z|ch|sh)e$")      # "taxes" has the stem "taxe"
+
+
 def _listed(word: str, listed: frozenset[str]) -> str | None:
     """The first part of the word (its key) that is on a list of the policy. "sell out" on a list also
-    stops "sellout" and "dealer sell-out"."""
+    stops "sellout" and "dealer sell-out", and "tax" also stops "taxes"."""
     parts, wanted = word.split(), {bare(entry): entry for entry in sorted(listed)}
-    runs = ("".join(parts[start:end]) for start in range(len(parts))
-            for end in range(start + 1, len(parts) + 1))
-    return next((wanted[bare(run)] for run in runs if bare(run) in wanted), None)
+    runs = [bare("".join(parts[start:end])) for start in range(len(parts))
+            for end in range(start + 1, len(parts) + 1)]
+    forms = (form for run in runs for form in (run, run[:-1] if _PLURAL_IN_ES.search(run) else run))
+    return next((wanted[form] for form in forms if form in wanted), None)
 
 
 def is_plain(word: str, vocabulary: Vocabulary, policy: Policy) -> bool:
@@ -117,12 +123,14 @@ def _judge_english(draft: Draft, target: str | None, vocabulary: Vocabulary, pol
     this is how they reach a foreign word: "nettomarge" says "net margin", and "net" is a formula word.
     The model only translates; code reads the translation."""
     said = word_key(draft.in_english)
+    if target is not None and said and meaning_of(said, vocabulary) == target:
+        return None                        # it is the thing's own name, such as "gross margin percent"
     stopped = policy.formula_words | policy.other_measures | policy.never_words
     listed = _listed(said, stopped)
     if listed is not None:
         return f"in English it says '{draft.in_english}', and '{listed}' is not part of a plain name"
     means = meaning_of(said, vocabulary) if said else None
-    if means is not None and means != target:
+    if means is not None:
         return f"in English it says '{draft.in_english}', and that is {label(means, vocabulary)}"
     return None
 

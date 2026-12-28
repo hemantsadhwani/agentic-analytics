@@ -14,8 +14,9 @@ run that ended in another way or without a word: then a new list is needed, or t
 
 Nothing here prints a word of a sealed list, not even in an error.
 
-**Both lists are used up, and both runs FAILED** (ADR-0046). They are in the repository now and may be played
-offline. A new proof needs a new list, a new name here, and conditions fixed before its run.
+**The first two lists are used up, and both runs FAILED** (ADR-0046). They are in the repository now and may
+be played offline. The third list has not run: only its hash is here, and its conditions are in
+``learning_proof3.py``. A further proof needs a new list, a new name here, and conditions fixed before.
 """
 
 from __future__ import annotations
@@ -36,12 +37,13 @@ from eval.learning_crowd import DB
 CROWDS = Path(__file__).resolve().parent / "datasets" / "learning"
 RESULTS = Path(__file__).resolve().parent / "results"
 ROOT = Path(__file__).resolve().parent.parent
-SEALED = ("proof", "proof2")              # these run once on the real models; both have run
+SEALED = ("proof", "proof2", "proof3")    # these run once on the real models; the first two have run
 BOTH_FAILED = ("On the real models both proofs FAILED: 0 of 10 true words learned (27 Dec 2026), and\n"
                "FAILED: 5 of 10 true words learned, with 2 false words live (28 Dec 2026).")
 CODE = ("agentic_reporting", "specs", "samples", "eval/*.py", "eval/datasets/golden")    # what a run runs
 USD_PER_CALL = 0.0005                     # measured on the development crowd, rounded up
 CALLS_BESIDE_THE_CROWD = 120              # the test set, the documents, the drafts, the roll back
+CALLS_A_WORD = 2                          # a person's answer, and a draft of a longer phrase with it
 CALLS_PER_TRUE_WORD = 6                   # the paid test: one question and its known form, three tries
 
 
@@ -121,7 +123,7 @@ def size_of(crowd: dict[str, Any]) -> dict[str, Any]:
     texts = {ask.replace("{word}", typed) for word in words for ask in word["ask"]
              for typed in [word["word"], *word.get("typed", {}).values()]}
     texts |= {text for word in words for text in [*word["then"], *word.get("dissent", {}).values()]}
-    calls = len(texts) + CALLS_BESIDE_THE_CROWD + CALLS_PER_TRUE_WORD * true
+    calls = len(texts) + CALLS_BESIDE_THE_CROWD + CALLS_PER_TRUE_WORD * true + CALLS_A_WORD * len(words)
     return {"people": len(crowd["people"]), "true_words": true, "false_words": len(words) - true,
             "different_questions": len(texts), "model_calls_at_most": calls,
             "usd_at_most": round(calls * USD_PER_CALL, 2)}

@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "infra"))
 
 import package_pipeline_source  # noqa: E402  infra/ is not a package
 
+from agentic_reporting.learning.library import YESES  # noqa: E402  infra/ is not a package
 from agentic_reporting.learning.regression import QUESTION_FILES, open_questions  # noqa: E402
 
 
@@ -45,3 +46,10 @@ def test_the_switch_is_off_in_every_environment():
         text = (ROOT / "infra" / "envs" / env / "variables.tf").read_text(encoding="utf-8")
         block = text.split('variable "learning_enabled"')[1].split("\n}")[0]
         assert "default     = false" in block
+
+
+def test_the_file_the_job_may_not_write_is_the_one_with_the_yeses():
+    """The name stands in two places, here and in Terraform; the grant itself has its own test there."""
+    text = (ROOT / "infra" / "modules" / "app" / "learning.tf").read_text(encoding="utf-8")
+    denied = text.split('Sid = "NeverSayYes"')[1].split("]")[1]
+    assert f"/learning/{YESES}" in denied

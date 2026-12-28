@@ -8,7 +8,8 @@
 #        |  lambda:InvokeFunction, one step per call
 #        v
 #   aref-<env>-learning   the pipeline image with its own command (agentic_reporting.learning.handler)
-#        |  reads the records people made (state table), writes under s3://<artifacts bucket>/learning/
+#        |  reads the records people made (state table), writes under s3://<artifacts bucket>/learning/,
+#        |  but never learning/yeses.json: only a person says yes to a word
 #        v
 #   the app reads learning/live.json (one number) and that version's file, at most once a minute
 #
@@ -193,6 +194,10 @@ resource "aws_iam_role_policy" "learning" {
       Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["org"] } } },
       { Sid = "VersionsRunsAndOwnerFiles", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"],
       Resource = [local.learning_objects] },
+      # Who said yes to which word: written by a person's command, with that person's own rights. A deny
+      # wins over every allow, so no later grant can let the job approve its own words.
+      { Sid = "NeverSayYes", Effect = "Deny", Action = ["s3:PutObject"],
+      Resource = ["${aws_s3_bucket.artifacts.arn}/learning/yeses.json"] },
       # No s3:prefix condition, on purpose: S3 answers a missing key 404 (not 403) only to a caller who may list the bucket unconditioned.
       { Sid = "TellMissingFromDenied", Effect = "Allow", Action = ["s3:ListBucket"],
       Resource = [aws_s3_bucket.artifacts.arn] },

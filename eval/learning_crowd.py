@@ -32,6 +32,7 @@ from agentic_reporting.schema_graph import link
 from agentic_reporting.sql_compile import compile_written
 from agentic_reporting.store.memory import MemoryStore
 from agentic_reporting.values import filters_from
+from eval.learning_people import Agrees
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 
@@ -190,7 +191,9 @@ class Stage:
     learner: Learner
     job: steps.Job
     now: list[float]
+    person: Any                                 # who says yes or no (learning_people.py)
     threads: dict[tuple[str, str], str] = field(default_factory=dict)
+    answers: list[dict[str, Any]] = field(default_factory=list)      # what that person said
 
     @property
     def library(self) -> Library:
@@ -205,6 +208,7 @@ class Models:
     drafter: Any
     documents: Any = None
     asker: Any = None
+    person: Any = field(default_factory=Agrees)
 
 
 def make_stage(crowd: dict[str, Any], models: Models, folder: Path) -> Stage:
@@ -219,7 +223,7 @@ def make_stage(crowd: dict[str, Any], models: Models, folder: Path) -> Stage:
                     asker=models.asker or models.chat, questions=tuple(regression.open_questions()),
                     document_questions=tuple(regression.open_questions(only=regression.DOCUMENT_FILES)),
                     budget=MemoryBudget(10_000, 100.0), clock=lambda: now[0])
-    return Stage(crowd, deps, learner, job, now)
+    return Stage(crowd, deps, learner, job, now, models.person)
 
 
 def say(stage: Stage, person: str, word: dict[str, Any], message: str) -> Any:

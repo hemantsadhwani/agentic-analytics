@@ -36,7 +36,7 @@ def owner_file(word: str, country: str | None) -> str:
     return f"owner/{paper_id(word, country)}.yaml"
 
 
-def _yaml(comment: str, body: dict[str, Any]) -> str:
+def as_yaml(comment: str, body: dict[str, Any]) -> str:
     lines = "".join(f"# {line}\n" for line in comment.splitlines())
     return lines + yaml.safe_dump(body, sort_keys=False, allow_unicode=True, width=100)
 
@@ -64,32 +64,32 @@ Deleting this file is not a no. It holds a word that people typed: read it befor
 
 def owner_paper(item: Item, decision: Decision, vocabulary: Vocabulary, run: str) -> str:
     """The prepared change for one word, with why the loop did not decide it."""
-    return _yaml(HOW_TO_DECIDE, {
+    return as_yaml(HOW_TO_DECIDE, {
         "word": item.typed, "country": item.country or "the questions named no country",
         "why_you": decision.why, "different_people": item.people,
-        "what_people_meant": _people_by_label(item.meanings, vocabulary),
+        "what_people_meant": people_by_label(item.meanings, vocabulary),
         "suggested_change": _suggested_change(item, decision), "run": run})
 
 
 def taken_back_paper(name: LearnedName, why: str, meant_instead: dict[str, int], vocabulary: Vocabulary,
                      run: str) -> str:
     """A live word its own users objected to: gone already, and the owner says what happens next."""
-    return _yaml(HOW_TO_DECIDE, {
+    return as_yaml(HOW_TO_DECIDE, {
         "word": name.typed, "country": name.country or "the questions named no country", "why_you": why,
         "it_meant": label(name.target, vocabulary),
-        "what_people_mean_instead": _people_by_label(meant_instead, vocabulary),
+        "what_people_mean_instead": people_by_label(meant_instead, vocabulary),
         "suggested_change": {"note": "nothing, or a definition of its own. To let the loop look at it "
                                      "again: python -m agentic_reporting.learning allow"}, "run": run})
 
 
-def _people_by_label(meanings: dict[str, int], vocabulary: Vocabulary) -> dict[str, int]:
+def people_by_label(meanings: dict[str, int], vocabulary: Vocabulary) -> dict[str, int]:
     return {label(target, vocabulary) if target else "something the product does not know": people
             for target, people in meanings.items()}
 
 
 def git_copy(version: NamesVersion, vocabulary: Vocabulary) -> str:
     """One version as a file for the repository: ``specs/learned_names.yaml`` in a pull request."""
-    return _yaml(
+    return as_yaml(
         "A copy of the live learned names (ADR-0046), written by the learning loop. The live version\n"
         "is the one in the store; this copy is for reading and for the history in Git.\n"
         "It holds words that people typed: read it before you put it in a public repository.",

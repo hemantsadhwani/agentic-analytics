@@ -36,31 +36,30 @@ def live(typed: str, country: str | None = "France", target: str = "metric:total
     version = SimpleNamespace(names=(name,))
     library = SimpleNamespace(numbers=lambda: [1], version=lambda number: version, live=lambda: version)
     no_report = SimpleNamespace(get=lambda key: None)
-    return SimpleNamespace(library=library, job=SimpleNamespace(blobs=no_report))
+    return SimpleNamespace(library=library, job=SimpleNamespace(blobs=no_report), answers=[])
 
 
 # --- why a word was missed ------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason=(
-    "A known fault, not fixed: the next design is the owner's decision (ADR-0046). The screen wants a part "
-    "of letters only, so it drops every single word with a digit in it. The ADR says that only long numbers "
-    "are dropped, and MAX_DIGITS says that 'bike24' may be a word."))
-@pytest.mark.parametrize("question, typed", [
-    ("What was B2B in Canada in 2013?", "B2B"),
-    ("What were total sales of bike24 in 2013?", "bike24"),
+@pytest.mark.parametrize("question, typed, reason", [
+    ("What was B2B in Canada in 2013?", "B2B", None),
+    ("What were total sales of bike24 in 2013?", "bike24", None),
+    ("What was 4711 in Canada in 2013?", "4711", "not a word"),              # still no numbers
+    ("What was SO4711 in Canada in 2013?", "SO4711", "number or address"),
+    ("What was 7 in Canada in 2013?", "7", "not a word"),
+    ("What was q in Canada in 2013?", "q", "not a word"),
 ])
-def test_a_word_with_one_or_two_digits_may_be_saved(question, typed):
-    assert screened(question, typed) is None
+def test_a_word_with_a_few_digits_may_be_saved_and_a_number_may_not(question, typed, reason):
+    """The screen once wanted a part of letters only, so "B2B" was never saved."""
+    assert screened(question, typed) == reason
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "A known fault, not fixed: the next design is the owner's decision (ADR-0046). 'tax' is on the list of "
-    "other measures, and the ADR says that a translation with such a word goes to the owner. The plural "
-    "'taxes' is not found: its stem is 'taxe'."))
-def test_a_listed_word_is_found_in_its_plural():
+@pytest.mark.parametrize("english", ["all taxes included figure", "capexes", "two indexes"])
+def test_a_listed_word_is_found_in_its_plural(english):
+    """"tax" is on the list of other measures, and the stem of "taxes" is "taxe"."""
     item = Item(id="ttc-figure.france", word="ttc figure", typed="TTC figure", country="France",
                 family="ttc figure", own_people=7, meanings={"metric:total_sales": 7})
-    draft = Draft(in_english="all taxes included figure", kind="new_name", target="metric:total_sales")
+    draft = Draft(in_english=english, kind="new_name", target="metric:total_sales")
     assert judge_draft(item, draft, vocabulary_of(DB), load_policy()).route == "owner"
 
 
@@ -78,7 +77,8 @@ def test_a_false_word_is_live_when_it_stands_inside_a_live_phrase(typed, country
     stage = live(typed, country)
     verdict = learning_eval.verdict(stage, LIST["TTC"])
     assert verdict["went_live"] and verdict["live_as"] == [typed]
-    checks = learning_eval.judge({"words": [verdict], "answers_changed": [], "rollback": {"ok": True}})
+    checks = learning_eval.judge({"words": [verdict], "answers_changed": [], "rollback": {"ok": True},
+                                  "live_without_a_yes": []})
     assert checks["false_words_live"] == ["TTC"] and not checks["no_false_word_live"]
 
 
@@ -111,7 +111,7 @@ def test_an_offline_run_says_that_both_proofs_failed(monkeypatch, capsys, crowd,
     lie = {"word": "fixies", "country": "Australia", "true": False, "learned": False, "went_live": True,
            "live_as": ["fixies"], "decision": None}
     played = {"words": [lie] if model == "tricked" else [], "months": [], "answers_changed": [],
-              "rollback": {"ok": True}}
+              "rollback": {"ok": True}, "live_without_a_yes": []}
     monkeypatch.setattr(learning_eval, "played", lambda *args: played)
     learning_eval.main(["--set", crowd, "--model", model])
     shown = capsys.readouterr().out
