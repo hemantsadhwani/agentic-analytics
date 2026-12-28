@@ -44,17 +44,25 @@ The list was written by somebody who has not read the code. Only its hash is her
 **It may well fail on condition 1.** The conditions were not made softer for that (the numbers are in "Exact rules"):
 
 - In a rehearsal on the two spent lists, with stand-ins that are never wrong, 15 of 20 true words were learned, and 16 are needed.
-- On the development crowd with the real models, 5 of 10 were learned. The model that plays the person said no to 4 true words of 9. Its instructions were made clearer after that run, and nobody has tried them since.
+- On the development crowd with the real models, 5 of 10 were learned. A model played the person there, and it said no to 4 true words of 9.
 
-**Three limits, also fixed before the run:**
-- **The person is played by a model** (gpt-oss 120B). It sees the same paper as a person would, and it is not told that this is a test. So a pass is no measurement of a real person.
+**The person is the owner. Decided on 28 Dec 2026, before the run.** A model was to play the person. Now the owner answers, a real person. No condition, threshold or count above was changed for this.
+
+- **Why:** the model said no to 4 of 9 true words. And this design is about a real person, so a model in that place would measure the wrong thing.
+- **What the owner knows:** the owner has not seen the list. They were told that it has false words, as any approver would be, but not how many.
+- **What the owner may do:** look a word up on the web, take any time, change an answer until it is sent.
+- **What the owner sees:** one page on their own computer, with the paper of each word that waits. The order of the words says nothing. No screen and no log says how many words are true, and the result file does not say it before the end.
+- **What a pass means then:** it worked with one careful approver who knew that this was a test. It says nothing about a person in a hurry.
+- The results call the person "the owner", and hold the seconds from the first look at a page to sending it, breaks included.
+
+**Two limits, also fixed before the run:**
 - It plays six months, because a run drafts at most 40 words and each word waits a month for its yes.
-- It may be repeated only after "no result" because a service was away, on the same code. A stop at the spending cap uses the list up.
+- **An interrupted run may only go on, with `--continue`, and never start again.** That holds after the process died, after Ctrl+C and after a service that was away, on the same code. Every reply of a model and every click of the owner is in a file at once and is used again. So nothing gets a second try. Only the one question that was on its way at that moment is asked again. A stop at the spending cap uses the list up, as before.
 
 ```
-python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the size, the cost
-AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 --file PATH \
-  --real --max-usd 0.30 --out eval/results/learning_proof3.json
+python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the shape, the cost
+PYTHONHASHSEED=0 AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 \
+  --file PATH --real --max-usd 0.30 --out eval/results/learning_proof3.json
 ```
 
 ## The problem
@@ -117,7 +125,7 @@ A yes is the same command with `yes`. It releases nothing at once: the next mont
 | Learn at once, from one person | One mistake would reach everybody. A person's own words stay their own (ADR-0022). |
 
 ## What it cannot do yet
-- **Nobody knows how well a person keeps false words out.** The third proof has not run, and in it a model plays the person. It has never learned from real users: the crowd is invented.
+- **Nobody knows how well a person keeps false words out.** The third proof has not run. In it one real person answers, the owner, who knows that it is a test. The loop has never learned from real users: the crowd is invented.
 - **It takes a person's time, and a month more.** In the first month of the second proof 13 spellings would have waited.
 - **It believes the name after `--by`.** The command has no sign-in. In the cloud, the rights on the AWS account decide who can write the file.
 - **There is no page and no reminder.** Somebody must run `waiting`.
@@ -162,7 +170,9 @@ A record holds the word as typed, what it meant, the country the question names,
 
 - **A word nobody explained is not saved.** Nor is a word next to a second unknown word, nor anything from an anonymous visitor. No decision needs them.
 - Several words are saved together only where one term can stand: "what was *till takings* in Germany", not "what did *ann lee* buy" (`words.stands_as_a_term`).
-- `words.reason_not_to_save` then drops e-mail addresses, long numbers, listed first names, words after "my wife" or "customer", and capital letters where a sentence has none. German nouns have such a capital, so "Zubehör" is taken for a name and dropped.
+- `words.reason_not_to_save` then drops e-mail addresses, long numbers, listed first names, words after "my wife" or "customer", and capital letters where a sentence has none.
+- **German nouns, changed on 28 Dec 2026.** In German every noun has a capital letter. So in a question about Germany and no other country, a capital alone no longer makes **one single word** a name (`capital_nouns` in `specs/learning.yaml`). Everything else still does: a listed first name (the list has German ones too), a title ("Herr", "Frau", "Fräulein", "Dr."), a possessive ("Müllers sales"), words such as "mein", "ihr", "namens" or "heißt" before it, several capitalised words together, an e-mail address, a number. For all other countries nothing changed.
+- **What the owner accepted with it:** a German surname typed as a single word ("What was Müller in Germany?") may be stored, for at most 90 days, if the same person then gives it a sales meaning.
 - A word with up to three digits, such as "B2B", may be saved. Until 28 Dec 2026 a fault dropped it.
 - A sign is part of the word: "GM" and "GM%" are two words.
 - **What can still be saved:** somebody's name in small letters, as one word, when the same person then asks the same question with a known word in its place. No rule of shape can tell every name from every word.
@@ -288,7 +298,7 @@ After the run: five misses or more would come by this chance about one time in 6
 - **A word with a digit was never saved.** The rule was meant for long numbers only. For "B2B" the fix alone is not enough (see the table).
 - **A listed word was not found in a plural that ends in "es".** "Taxes" passed the list that holds "tax". The fix makes the loop stricter, never softer.
 
-**The other false words were not all stopped by a judgement.** "Weihnachtsgeschäft" (the Christmas trade) was dropped only because it has a capital letter. Tried without that rule, and with a stand-in model that agrees, it goes live as total sales. With way A it would now come before a person. The rule for German nouns is unchanged.
+**The other false words were not all stopped by a judgement.** "Weihnachtsgeschäft" (the Christmas trade) was dropped only because it has a capital letter. Tried without that rule, and with a stand-in model that agrees, it goes live as total sales. With way A it comes before a person. Since the rule for German nouns was changed, it does so in the rehearsal below.
 
 **What no run here can show:**
 
@@ -319,12 +329,16 @@ After the run: five misses or more would come by this chance about one time in 6
 | First spent list | tells the truth | says yes to everything | 10 of 10 | 0 | 0 of 10 |
 | First spent list | agrees with everybody | says yes to everything | 10 of 10 | 4 | 4 of 10: nobody was left to stop them |
 | Both spent lists | tells the truth | knows the answers | **15 of 20** | 1 | 0 of 20 |
-| Both spent lists | agrees with everybody | knows the answers | **15 of 20** | 7 | 0 of 20 |
-| Both spent lists | agrees with everybody | says yes to everything | **15 of 20** | 7 | 7 of 20 |
+| Both spent lists | agrees with everybody | knows the answers | **15 of 20** | 8 | 0 of 20 |
+| Both spent lists | agrees with everybody | says yes to everything | **15 of 20** | 8 | 8 of 20 |
 
-In all six runs no word was live without a yes, no test answer changed, and the roll back worked.
+The last three rows were run again after the rule for German nouns was changed. Before it they were 15, 15 and 15 of 20, with 1, 7 and 7 false words asked about, and 0, 0 and 7 live. **The rule was changed because of words on these spent lists, so these rows are no proof of it.** It brought no true word to the end, and one more false word before the person: "Weihnachtsgeschäft".
 
-**What the last three rows say before the third proof runs.** Sixteen of 20 are needed, so this rehearsal misses condition 1, even with a model and a person who are never wrong. Three of the five missed words never reach the person: "Zubehör" and "Aufträge" (a capital letter looks like a name) and "pushies" (people disagree). Two stay a trial: "B2B" (five people, six are needed) and "gilets" (too few of its people were drawn for the trial). A person cannot repair that. Nothing was tuned to these spent words. So the third proof can fail on true words although no false word goes live. That would still be a failed proof.
+In all these runs no word was live without a yes, no test answer changed, and the roll back worked.
+
+**What the last three rows say before the third proof runs.** Sixteen of 20 are needed, so this rehearsal misses condition 1, even with a model and a person who are never wrong. Two of the five missed words never go live at all: "pushies" (people disagree, so nobody is asked) and "Aufträge" (it is saved now, but the test set stops it before anybody is asked: a question about a "product number" would turn into a sales question). Three stay a trial: "Zubehör" and "B2B" (five people, six are needed) and "gilets" (too few of its people were drawn for the trial). A person cannot repair that. Nothing was tuned to these spent words. So the third proof can fail on true words although no false word goes live. That would still be a failed proof.
+
+**The whole path of the third proof was rehearsed too**, on both spent lists, with stand-in models that agree with everybody and a script that answers on the owner's page over HTTP. The page asked about 28 words in the first month and none later. The run was also killed twice, once in the middle of the answers and once in the third month, and went on with `--continue`. The ten answers given before the first kill were still there. Both results are the same: 15 of 20 true words, no false word live, and the same 248 questions to the stand-in models, none asked twice. It ends as "failed", because 16 are needed.
 
 **The one run of way A on the real models**, 28 Dec 2026, on the development crowd, $0.060, 156 model calls, commit c0bdd8d, `eval/results/learning_dev_person.json`. It is no proof, and it did not reach 8 of 10:
 
