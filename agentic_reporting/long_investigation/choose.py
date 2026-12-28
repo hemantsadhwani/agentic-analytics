@@ -14,11 +14,10 @@ means the investigation is finished.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentic_reporting.data import connect_ro
+from agentic_reporting.data import run_query
 from agentic_reporting.investigate import code_first, planner
 from agentic_reporting.investigate.agents import cut_key
 from agentic_reporting.investigate.dims import allowed, by_name
@@ -27,6 +26,7 @@ from agentic_reporting.investigate.run import Run
 from agentic_reporting.investigate.tasks import Found, Task
 from agentic_reporting.long_investigation.cases import Place
 
+PARTS_READ = 10_000    # far more than any split has
 PAST_ASK = "Does the part a similar past case pointed at hold today's change too?"
 PAST_NOTE = "added by the playbook rule (a similar past case pointed here: tested first, on today's data)"
 PLACE_NOTE = f"{planner.PLAYBOOK_RULE} (the part that stands out: look inside it first)"
@@ -85,9 +85,8 @@ def _is_a_part(run: Run, cut: str, part: str) -> bool:
     if cut not in allowed(run.scope, run.db):
         return False
     table, column = by_name(cut).column.split(".")
-    with closing(connect_ro(run.db)) as connection:
-        found = connection.execute(f'SELECT 1 FROM "{table}" WHERE "{column}" = ? LIMIT 1', (part,))
-        return found.fetchone() is not None
+    parts = run_query(run.db, f"SELECT DISTINCT {column} FROM {table}", row_cap=PARTS_READ)
+    return [part] in parts.rows
 
 
 def place_in(tasks: Iterable[Task], place: Place) -> bool:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -11,6 +12,7 @@ from warehouse_helpers import empty_warehouse
 
 from agentic_reporting import warehouse
 from agentic_reporting.data import run_query
+from agentic_reporting.long_investigation import choose
 from agentic_reporting.schema_graph import build_schema_graph
 from agentic_reporting.warehouse_write import Readers
 from sales_pipeline import publish
@@ -163,3 +165,13 @@ def test_without_a_warehouse_the_question_fails_and_no_number_is_made_up(shop, m
     monkeypatch.delenv("SALES_WAREHOUSE_URL")
     with pytest.raises(warehouse.WarehouseUnavailable):
         run_query(shop[1], "SELECT COUNT(*) FROM FactSales")
+
+
+def test_a_past_case_finds_its_channel_though_the_names_file_has_no_sales_row(shop, monkeypatch):
+    _, names = shop
+    monkeypatch.setattr(choose, "allowed", lambda scope, db: ["channel", "colour"])
+    investigation = SimpleNamespace(scope=None, db=names)
+    assert choose._is_a_part(investigation, "channel", "Internet")
+    assert not choose._is_a_part(investigation, "channel", "Atlantis")
+    assert not choose._is_a_part(investigation, "channel", "Internet'; DROP TABLE DimProduct; --")
+    assert choose._is_a_part(investigation, "colour", "Red")

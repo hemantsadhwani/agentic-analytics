@@ -40,6 +40,8 @@ locals {
     local.mcp_on ? { mcp = aws_iam_role.mcp[0] } : {},
     local.auth_on ? { report = aws_iam_role.report[0] } : {},
     local.demand_on ? { demand_worker = aws_iam_role.demand_worker[0] } : {},
+    local.long_on ? { long = aws_iam_role.long[0] } : {},
+    local.learning_on ? { learning = aws_iam_role.learning[0] } : {},
   ) : {}
 
   warehouse_reader_env = local.warehouse_read ? {

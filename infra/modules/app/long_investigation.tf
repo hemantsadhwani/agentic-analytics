@@ -208,7 +208,8 @@ resource "aws_lambda_function" "long" {
       FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
       PYTHONIOENCODING       = "utf-8"
       ANTHROPIC_API_KEY      = ""
-    }, local.long_env, local.chat_graph_env, local.chat_guardrail_env, local.observability_env, local.backup_env)
+      }, local.long_env, local.chat_graph_env, local.chat_guardrail_env, local.observability_env, local.backup_env,
+    local.warehouse_app_env)
   }
   depends_on = [aws_cloudwatch_log_group.long, aws_iam_role_policy.long]
 }
