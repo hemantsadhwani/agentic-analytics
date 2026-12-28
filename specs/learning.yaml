@@ -19,6 +19,28 @@ settings:
   max_usd: 0.25             # model dollars one run may spend, all steps together
   max_share_of_day: 0.5     # and at most this share of what everybody together may spend in a day
 
+# Countries whose language writes every noun with a capital letter. In a question about one of them, and about
+# no other country, a capital alone does not make ONE single word look like a person's name. These signs still
+# do: a first name (the list at the end, and this one), and a word before it that speaks about a person.
+# Write them in small letters, without accents: "fraulein" also finds "Fräulein".
+capital_nouns:
+  countries: [Germany]
+  first_names: [andreas, angelika, anja, anke, annette, axel, bernd, birgit, brigitte, britta, christa, claudia,
+    dirk, dorothea, elke, emil, erich, erika, ernst, florian, friedrich, fritz, georg, gerhard, gisela, gunter,
+    gunther, hannah, heiko, heinrich, heinz, helga, helmut, herbert, holger, horst, ingo, jan, jens, joachim,
+    johann, johannes, jorg, julian, kai, karin, katharina, katja, kerstin, kurt, lars, lothar, lukas, lutz,
+    manfred, manuela, marcel, marco, marcus, markus, marlene, matthias, michaela, monika, moritz, nadine, nils,
+    norbert, oskar, otto, philipp, rainer, ralf, reinhard, renate, roland, rolf, rudiger, rudolf, sabine,
+    sandra, sebastian, silke, simone, sonja, stefanie, steffen, stephan, susanne, sven, svenja, tanja, theodor,
+    thorsten, tim, tobias, torsten, udo, ulrich, ulrike, ute, uwe, volker, walter, werner, wilhelm, winfried,
+    yvonne]
+  before_a_name: [hr, fr, frl, fraulein, fraeulein, doktor, doktorin, professor, professorin, med, dipl, ing,
+    mein, meine, meinem, meinen, meiner, meines, dein, deine, deinem, deinen, deiner, deines, sein, seine,
+    seinem, seinen, seiner, seines, ihr, ihre, ihrem, ihren, ihrer, ihres, euer, eure, eurem, euren, eurer,
+    namens, genannt, heisst, heißt, heisse, heiße, kunde, kunden, kundin, kollege, kollegen, kollegin, chef,
+    chefin, mitarbeiter, mitarbeiterin, freund, freundin, bruder, schwester, sohn, tochter, vater, mutter,
+    patient, patientin]
+
 # The column that says which country a question is about. A place below it (a region, a state) counts
 # for its country.
 country_column: DimSalesTerritory.SalesTerritoryCountry

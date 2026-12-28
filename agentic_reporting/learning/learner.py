@@ -34,7 +34,7 @@ from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
 from agentic_reporting.learning.signals import Event, Signal, Signals, day_of, person_code
 from agentic_reporting.learning.targets import Vocabulary, countries_in, vocabulary_of
-from agentic_reporting.learning.words import reason_not_to_save, unknown_phrases
+from agentic_reporting.learning.words import CapitalNouns, reason_not_to_save, unknown_phrases
 
 log = logging.getLogger(__name__)
 PERSON_KEY = "LEARNING_PERSON_KEY"
@@ -152,9 +152,15 @@ class Learner:
         if found is None:
             return
         word, meant = found
-        if reason_not_to_save(word, asked, self.policy.first_names) is None:
-            for country in self._countries(asked, vocabulary):
+        countries = self._countries(asked, vocabulary)
+        if reason_not_to_save(word, asked, self.policy.first_names, self._capital_nouns(countries)) is None:
+            for country in countries:
                 self._save("meant", word.text, code, country, meant)
+
+    def _capital_nouns(self, countries: list[str | None]) -> CapitalNouns | None:
+        """The rule for capital letters, when every country of the question writes its nouns with one."""
+        rule = self.policy.capital_nouns
+        return rule if set(countries) <= rule.countries else None
 
     @staticmethod
     def _was_offered(turn: WatchedTurn, last: dict[str, Any]) -> bool:
