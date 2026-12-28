@@ -65,7 +65,7 @@ class Yes(_Asked):
 class Waiting(_Asked):
     """A word that waits for a person. ``paper``: what the person sees (``asking.py``)."""
 
-    id: str
+    id: str                        # entry_id: what the person types to answer
     since: str
     paper: dict[str, Any]
 
@@ -79,21 +79,25 @@ class Yeses:
     def covers(self, name: LearnedName) -> bool:
         return any(yes.covers(name) for yes in self.found)
 
-    def for_word(self, word: str, country: str | None, target: str | None) -> Yes | None:
-        """The yes to this word in this country with this meaning, if there is one."""
-        return next((yes for yes in self.found
-                     if (yes.place, yes.target) == ((word, country, False), target)), None)
+    def as_approved(self, name: LearnedName) -> LearnedName:
+        """The name in the spelling the person said yes to: next month most people may type it another way,
+        and "sell in" is found in other questions than "sell-in"."""
+        said = next((yes for yes in self.found
+                     if (yes.place, yes.target) == (place_of(name), name.target)), None)
+        return name.model_copy(update={"typed": said.typed}) if said else name
 
-    def ended_by_no(self, word: str, country: str | None) -> set[Place]:
-        """The yeses that end with a no to this word: every spelling with the same letters, there and for
-        every country. ``country`` None: a no in every country."""
-        return {yes.place for yes in self.found if bare(yes.word) == bare(word)
-                and (country is None or yes.everywhere or yes.country == country)}
 
-    def at(self, word: str, country: str | None) -> set[Place]:
-        """The yeses for this word in this place, in every spelling with the same letters."""
-        return {yes.place for yes in self.found
-                if bare(yes.word) == bare(word) and yes.country == country}
+def ended_by_no(asked: Iterable[_Asked], word: str, country: str | None) -> set[Place]:
+    """The places a no to this word ends: every spelling with the same letters, there and for every
+    country. ``country`` None: a no in every country."""
+    return {one.place for one in asked if bare(one.word) == bare(word)
+            and (country is None or one.everywhere or one.country == country)}
+
+
+def without_country(asked: Iterable[_Asked], word: str) -> set[Place]:
+    """The places a no ends that leaves the countries alone: questions that name no country, and the word
+    for every country."""
+    return {one.place for one in asked if bare(one.word) == bare(word) and one.country is None}
 
 
 def entry_id(name: LearnedName) -> str:

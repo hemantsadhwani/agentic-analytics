@@ -197,9 +197,11 @@ def switch() -> str:
     return os.environ.get("LEARNING_ENABLED", "").strip()
 
 
-def library_from_env() -> Library:
-    """The versions' home: ``$LEARNING_STORE``, else a folder on this computer."""
-    return Library(open_blobs(os.environ.get("LEARNING_STORE") or DEFAULT_STORE.absolute().as_uri()))
+def library_from_env(for_a_person: bool = False) -> Library:
+    """The versions' home: ``$LEARNING_STORE``, else a folder on this computer. ``for_a_person``: the one
+    library that may record a yes; only the command line asks for it."""
+    store = os.environ.get("LEARNING_STORE") or DEFAULT_STORE.absolute().as_uri()
+    return Library(open_blobs(store), for_a_person)
 
 
 def learner_from_env(db: str | Path, open_state: Callable[[], Any]) -> Learner | None:

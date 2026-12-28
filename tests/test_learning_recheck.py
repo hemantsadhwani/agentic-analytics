@@ -11,7 +11,17 @@ import json
 from collections import Counter
 
 import pytest
-from learning_helpers import ASK, GERMANS, KNOWN, UMSATZ, ask_and_explain, learn_umsatz, release, small_stage
+from learning_helpers import (
+    ASK,
+    GERMANS,
+    KNOWN,
+    UMSATZ,
+    ask_and_explain,
+    learn_umsatz,
+    release,
+    run_with_yes,
+    small_stage,
+)
 from session_helpers import needs_aw
 
 from agentic_reporting.learning import steps, testing
@@ -68,12 +78,12 @@ def test_a_word_waits_when_the_model_is_away_and_nobody_is_told_it_failed(tmp_pa
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     stage.job.asker = Away()
-    assert steps.run_all(stage.job, "january")["released"] is False
+    assert run_with_yes(stage, "january")["released"] is False
     report = json.loads(stage.job.blobs.get("runs/january/report.json"))
     assert (report["not_tested"], report["refused"]) == (["umsatz.germany"], {})
     assert stage.job.blobs.keys("owner/") == stage.job.blobs.keys("judged/") == []
     stage.job.asker = CodeSQL()
-    steps.run_all(stage.job, "february")
+    run_with_yes(stage, "february")
     assert live(stage) == [("umsatz", "Germany", "trial")]
 
 
@@ -82,7 +92,7 @@ def test_a_half_that_was_not_answered_is_no_difference(tmp_path, calls):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     stage.job.asker = Away(calls)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert live(stage) == [("umsatz", "Germany", "trial")]
 
 
@@ -97,7 +107,7 @@ def test_a_word_is_refused_only_after_two_real_differences(tmp_path, monkeypatch
         return next(replies, one), 0.0
     monkeypatch.setattr(testing.paid, "ask_for_rows", scripted)
     stage.job.asker = object()
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert asked[0::2][:3] == [KNOWN_FORM] * 3 and live(stage) == [("umsatz", "Germany", "trial")]
 
 
@@ -119,7 +129,7 @@ def test_a_no_for_one_country_ends_the_everywhere_name(tmp_path, command, countr
     for person in GERMANS:
         ask_and_explain(stage, [person], f"What was umsatz in {country} in 2013?",
                         f"What were total sales in {country} in 2013?")
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     assert ask_public(stage, f"What was umsatz in {country} in 2013?").learned is None
 
 
@@ -129,7 +139,7 @@ def test_a_country_whose_people_object_ends_the_everywhere_name(tmp_path):
     for person in GERMANS[:3]:
         say(stage, person, UMSATZ, ASK)
         say(stage, person, UMSATZ, "No, I meant total gross margin in Germany in 2013")
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     assert live(stage) == [("umsatz", "France", "country")]
 
 
@@ -169,7 +179,7 @@ def objecting(tmp_path, people: list[str], message: str):
         say(stage, person, UMSATZ, ASK)
         if person in people:
             say(stage, person, UMSATZ, message)
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     return stage
 
 
@@ -260,7 +270,7 @@ def test_a_near_word_needs_people_of_its_own(tmp_path, rider):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2"], ask=german(rider))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
     assert not any(rider in stage.job.blobs.get(key).decode() for key in stage.job.blobs.keys(""))
 
@@ -269,7 +279,7 @@ def test_spellings_with_the_same_letters_share_their_people(tmp_path):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS[:3])
     ask_and_explain(stage, ["x1", "x2"], ask=german("um-satz"))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["um-satz", "umsatz"]
 
 
@@ -332,11 +342,11 @@ def test_the_first_reason_and_the_first_count_are_kept(tmp_path):
     word = UMSATZ | {"word": "takings-less-postage"}
     stage = small_stage(tmp_path, word, drafter=ScriptedDrafter({"words": [word]}, honest=False))
     ask_and_explain(stage, GERMANS, ask=german(word["word"]), word=word)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     (memory,) = stage.job.blobs.keys("judged/")
     first = json.loads(stage.job.blobs.get(memory))
     ask_and_explain(stage, ["n1", "n2"], ask=german(word["word"]), word=word)
-    steps.run_all(stage.job, "february")
+    run_with_yes(stage, "february")
     assert json.loads(stage.job.blobs.get(memory)) == first
     assert "how a number is worked out" in first["why"] and first["people"] == 8
 

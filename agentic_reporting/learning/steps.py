@@ -15,6 +15,8 @@ The same functions run in the cloud (one Lambda call for each step, ``handler.py
 * **It stops at its cap.** One cap for all steps of a run (``settings.max_usd``), a share of the day's
   dollars at most, and the one dollar cap for the day. A word that was not reached waits.
 * **One word never decides about another.** Each is drafted, judged, tested and paid for alone.
+* **A person says yes to every word.** A new word that passed the tests waits (``library.ask``). A word with
+  a yes is tested again and starts its trial. No step can say yes, or release a word without one.
 
 Files under ``runs/<run>/``: ``group.json``, ``drafts/<item>.json``, ``route.json``, ``paid/<item>.json``,
 ``test.json``, ``report.json``; the bucket deletes them after 90 days. For the owner:
@@ -30,6 +32,7 @@ from __future__ import annotations
 from typing import Any
 
 from agentic_reporting.learning import desk, grouping, papers, proposer, rollout, routing
+from agentic_reporting.learning.approvals import Waiting
 from agentic_reporting.learning.grouping import Item
 from agentic_reporting.learning.job import (
     Job,
@@ -78,12 +81,17 @@ def _grouped(job: Job, run: str) -> dict[str, Any]:
 
 def _chosen(job: Job, run: str, items: list[Item]) -> list[Item]:
     """The items this run looks at. A word with too few people is only counted: it is written to no file.
-    ``max_words`` limits the drafts, so a word that code decides alone takes no place from another."""
+    ``max_words`` limits the drafts, so a word that needs none takes no place from another, and a word
+    with a person's yes always has a place."""
     settings = job.policy.settings
-    enough = [item for item in items if item.people >= settings.min_people]
-    free = [item for item in enough if _decided_by_code(job, run, item) is not None]
-    drafted = [item for item in enough if item not in free]
-    return drafted[:settings.max_words] + free[:settings.max_words]
+    drafted, approved, others = [], [], []
+    for item in items:
+        if item.people < settings.min_people:
+            continue
+        decision = _decided_by_code(job, run, item)
+        kind = drafted if decision is None else approved if decision.route == "safe" else others
+        kind.append(item)
+    return drafted[:settings.max_words] + approved + others[:settings.max_words]
 
 
 def _move_row(move: rollout.Move) -> dict[str, Any]:
@@ -116,9 +124,11 @@ def propose(job: Job, run: str) -> dict[str, Any]:
 
 
 def _decided_by_code(job: Job, run: str, item: Item) -> routing.Decision | None:
-    """What needs no model: an earlier decision that still stands, then the rules."""
+    """What needs no model: an earlier decision that still stands, then the rules, then a person's answer.
+    The rules come first: a word that people no longer agree about gets no trial, whoever said yes."""
     return (desk.decided_before(job.blobs, item, job.policy.settings, run)
-            or routing.judge_item(item, job.vocabulary, job.policy))
+            or routing.judge_item(item, job.vocabulary, job.policy)
+            or desk.with_a_person(job.library, item))
 
 
 # --- 3. route -------------------------------------------------------------------------------------
@@ -175,7 +185,8 @@ test.__test__ = False                  # a step of the run, not a pytest test
 # --- 5. release -----------------------------------------------------------------------------------
 
 def release(job: Job, run: str) -> dict[str, Any]:
-    """The tested names as a new version, live by one move of the pointer; a copy for Git; a report."""
+    """The tested names with a yes as a new version, live by one move of the pointer; the tested words
+    without one before a person; a copy for Git; a report."""
     done = read(job, run, "report")
     if done is None:
         done = write(job, run, "report", _released(job, run))
@@ -186,11 +197,12 @@ def _released(job: Job, run: str) -> dict[str, Any]:
     found, grouped = need(job, run, "test"), need(job, run, "group")
     names, gone = names_in(found["names"]), names_in(found["gone"])
     number = grouped["based_on"]
+    waiting = [Waiting.model_validate(row) for row in found["waiting"]]
+    job.library.ask(waiting)
     if found["changed"]:
         if gone:
             job.library.hold(gone, day=grouped["day"], why="its own users mean something else by it")
-        blocks = job.library.blocks()                 # a no may have been said while the run was going on
-        names = [name for name in names if not blocks.removes(name)]
+        names = list(job.library.allowed(names))      # a no may have been said while the run was going on
         for row in grouped["moves"]:
             if row["after"] is None:
                 desk.report_taken_back(job.blobs, _move(row), job.vocabulary, run)
@@ -201,7 +213,7 @@ def _released(job: Job, run: str) -> dict[str, Any]:
         job.blobs.put(papers.GIT_COPY, text.encode("utf-8"), papers.YAML)
     return {"run": run, "day": grouped["day"], "version": number, "released": bool(found["changed"]),
             "waiting": grouped["waiting"], "refused": found["refused"], "not_tested": found["not_tested"],
-            "taken_back": [name.word for name in gone],
+            "taken_back": [name.word for name in gone], "asked_a_person": [word.id for word in waiting],
             "decisions": {row["item"]["id"]: row["decision"] for row in need(job, run, "route")},
             "moves": [move["why"] for move in grouped["moves"]]}
 

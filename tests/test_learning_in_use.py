@@ -15,6 +15,7 @@ from learning_helpers import (
     ask_and_explain,
     learn_umsatz,
     release,
+    run_with_yes,
     small_stage,
 )
 from session_helpers import AW, needs_aw
@@ -163,7 +164,7 @@ def test_an_objection_is_saved_and_takes_the_word_back(tmp_path):
     assert ask_public(stage, ASK).status == "not_understood"
     stage.now[0] += MONTH
     ask_and_explain(stage, GERMANS)
-    assert steps.run_all(stage.job, "next")["released"] is False     # it does not come back by itself
+    assert run_with_yes(stage, "next")["released"] is False     # it does not come back by itself
 
 
 def test_forget_everything_takes_the_persons_records_too(tmp_path):

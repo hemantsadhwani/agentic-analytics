@@ -1,5 +1,8 @@
 """The test step: what may go on, after every test question was read the same way.
 
+A name with a person's yes goes on to the release. A name without one is tested too, so that nobody is asked
+about a word that would fail; then it waits for a person (``asking.py``).
+
 The free half reads test questions with code only (``regression.py``). The paid half asks the chat's own
 model (``paid.py``).
 """
@@ -9,7 +12,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from agentic_reporting.learning import grouping, paid, regression, rollout, routing
+from agentic_reporting.learning import asking, grouping, paid, regression, rollout, routing
+from agentic_reporting.learning.approvals import Waiting, Yeses, entry_id
 from agentic_reporting.learning.grouping import Item
 from agentic_reporting.learning.job import (
     Job,
@@ -23,6 +27,7 @@ from agentic_reporting.learning.job import (
     write,
 )
 from agentic_reporting.learning.names import LearnedName
+from agentic_reporting.learning.proposer import Draft
 from agentic_reporting.learning.reading import PersonalNames
 
 
@@ -42,20 +47,51 @@ def tested(job: Job, run: str) -> dict[str, Any]:
     live = {name.place: name for name in job.library.version(grouped["based_on"]).names}
     gone = [LearnedName.model_validate(m["before"]) for m in grouped["moves"] if m["after"] is None]
     base = {place: name for place, name in live.items() if place not in {name.place for name in gone}}
-    new = _new_names(job, run)
-    wanted = names_in(m["after"] for m in grouped["moves"] if m["after"]) + new
-    kept, refused = _read_the_same(job, base, wanted)
-    results = _paid_results(job, run, _with(base, kept), [name for name in kept if name in new])
+    yeses = job.library.yeses()
+    new = [yeses.as_approved(name) for name in _new_names(job, run)]
+    moved = names_in(m["after"] for m in grouped["moves"] if m["after"])
+    wanted = [yeses.as_approved(name) for name in moved] + new
+    approved, asked = _by_yes(wanted, yeses, job.library.waiting())
+    kept, refused = _read_the_same(job, base, approved)
+    waiting, refused_too = _read_the_same(job, _with(base, kept), asked)
+    refused |= refused_too
+    results = _paid_results(job, run, _with(base, kept + waiting),
+                            [name for name in kept + waiting if name in new])
     refused |= {place: result.refusal for place, result in results.items()
                 if result.verdict == "different"}
     untested = {place for place, result in results.items() if result.verdict in ("cap", "not answered")}
-    kept = [name for name in kept if name.place not in refused and name.place not in untested]
+    kept, waiting = ([name for name in names if name.place not in refused and name.place not in untested]
+                     for names in (kept, waiting))
     names = sorted(_with(base, kept).values(), key=lambda name: (name.word, name.country or ""))
     return {"names": dump(names), "gone": dump(gone),
+            "waiting": [_paper(job, run, name).model_dump(mode="json") for name in waiting],
             "refused": {grouping.slug(*place): why for place, why in refused.items()},
             "not_tested": sorted(grouping.slug(*place) for place in untested),
             "cost_usd": sum(result.cost_usd for result in results.values()),
             "questions": len(job.questions), "changed": {n.place: n for n in names} != live}
+
+
+def _by_yes(names: list[LearnedName], yeses: Yeses,
+            waiting: list[Waiting]) -> tuple[list[LearnedName], list[LearnedName]]:
+    """(the names a person said yes to, those to ask about). One that waits already is asked about once."""
+    known = {word.id for word in waiting}
+    approved = [name for name in names if yeses.covers(name)]
+    return approved, [name for name in names if name not in approved and entry_id(name) not in known]
+
+
+def _paper(job: Job, run: str, name: LearnedName) -> Waiting:
+    """A tested word with everything a person needs to say no."""
+    day = need(job, run, "group")["day"]
+    if name.stage == "everywhere":
+        countries = tuple(live.country for live in job.library.live().names
+                          if live.word == name.word and live.country and live.stage == "country")
+        evidence = asking.Evidence({name.target: name.people}, countries=countries)
+    else:
+        item = next(item for item in map(Item.model_validate, need(job, run, "group")["items"])
+                    if (item.word, item.country) == name.place)
+        draft = read(job, run, f"drafts/{item.id}")
+        evidence = asking.Evidence(item.meanings, Draft.model_validate(draft["draft"]) if draft else None)
+    return asking.waiting_word(name, evidence, job.vocabulary, day)
 
 
 def _with(base: dict[grouping.Place, LearnedName], more: Iterable[LearnedName]) -> dict[Any, LearnedName]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from learning_helpers import approve
 
 from agentic_reporting.blobs import LocalBlobs
 from agentic_reporting.learning.library import Library, LiveNames, Superseded
@@ -41,7 +42,10 @@ class DiesAt(LocalBlobs):
 
 @pytest.fixture
 def library(tmp_path) -> Library:
-    return Library(LocalBlobs(tmp_path))
+    """A person has said yes to both words of these tests (without a yes: test_learning_approvals.py)."""
+    library = Library(LocalBlobs(tmp_path))
+    approve(library, name("takings"), name("lids"))
+    return library
 
 
 def test_nothing_learned_is_version_zero(library):
@@ -56,7 +60,7 @@ def test_a_release_repeated_changes_nothing(library):
 
 
 @pytest.mark.parametrize("dies_at", [1, 2])
-def test_a_release_that_dies_halfway_is_finished_by_the_retry(tmp_path, dies_at):
+def test_a_release_that_dies_halfway_is_finished_by_the_retry(library, tmp_path, dies_at):
     library = Library(DiesAt(tmp_path, dies_at))
     with pytest.raises(ConnectionError):
         library.release(version("run-1", 0, name("takings")))
