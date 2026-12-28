@@ -180,6 +180,34 @@ inside one request, and never waits for a person. So it has no checkpointer
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `investigate/record.py`).
 
+### Long investigations: the same team as a job (ADR-0049, off by default, not deployed)
+
+The quick route above lives in one request. A long one is a job on AWS Step Functions, and each
+step is one short call of the function `aref-<env>-long`:
+
+```
+page -- /api/me/long* --> chat service -- StartExecution / SendTaskSuccess --> state machine
+                               |                                                   | one step per call
+                               v                                                   v
+                         state table  <-- each step's result, once --  aref-<env>-long --> models
+                               |                                                   |
+                          past cases  <-------- after an approval -----------------+
+```
+
+The steps reuse the parts of the quick route: `prepare`, `code_first`, the planner, the agents, the
+checker and the writer. What is new is around them, in `agentic_reporting/long_investigation/`:
+
+- `steps.py` asks at every step: is the job wanted, may this person read the data, is it the same data?
+  Once the answer is written it stands: new data or a pause takes no approval away.
+- `here.py` lets the API do a job's last steps when Step Functions cannot be woken.
+- `ledger.py` keeps each step's result once, and counts its dollars once.
+- `rounds.py` and `judge.py` hold the stop rule. No model decides when to stop.
+- `desk.py` is everything the API may do, with the owner from the token.
+- `cases.py` keeps where a change sat, never a figure, and checks its readers twice.
+
+`eval/state_machine.py` runs the definition file that Terraform deploys, so the tests stop a worker at
+every write of the real order of steps.
+
 ### A second agent over A2A: the forecast review (ADR-0036)
 
 The four specialists above share one deployment and one owner, so they exchange typed findings
@@ -219,6 +247,35 @@ copy of the typed parts, and a test proves it equals the agent's.
 **The boundary in code.** Nothing under `agentic_reporting/` imports `demand_agent`, and
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
+
+### Learning new names (ADR-0046; both proofs failed; off, not deployed)
+
+In the second proof 5 of 10 true words were learned and 2 false ones went live. So it stays off until its
+next design is chosen and proved. This is how the present one works.
+
+People ask with their own words. When a signed-in person asks again in known words, the app saves the
+one word it did not understand, what it meant, the country, the day and a scrambled person code. A word
+nobody explains is not saved. Once a month a job turns words that enough different people explained in
+the same way into names the product knows.
+
+```
+a question  ->  learning/learner.py   saves the word and what it meant (state table, 90 days)
+                                              |
+Step Functions, monthly (learning.tf):  group -> propose -> route -> test -> release
+                                              |                         |
+                     owner/<word>.yaml  <- a doubt             versions/<n>.json + live.json
+                                                                        |
+the next question  <-  learning/reading.py   puts the known words in, below the vocabulary and
+                                             below the person's own saved words
+```
+
+| Step (`learning/`) | What it does | Model |
+|---|---|---|
+| Group (`grouping.py`, `rollout.py`) | Counts different people for each word and country; spellings with the same letters are counted together; moves live words wider or takes them back | none |
+| Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
+| Route (`routing.py`) | Safe, the owner's, never, or wait | none |
+| Test (`regression.py`, `paid.py`) | Every open golden question must read as before; then questions with each new word must bring the rows of the known words | the chat model |
+| Release (`library.py`) | A new version that never changes, and one move of the pointer | none |
 
 ### Screening a document before it is stored (ADR-0048)
 
@@ -261,12 +318,16 @@ flowchart LR
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `ask.py` | CLI: question → linked subset → SQL → rows. |
+| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). Off by default, not deployed. Nothing in `agentic_reporting` reads its tables yet. |
 
 ### Properties and where each one is enforced
 
 | Property | Enforced by | Proven by |
 |---|---|---|
 | Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
+| Learned names cannot change a known word | `learning/reading.py` (`_replaceable`), `learning/routing.py` | `tests/test_learning_in_use.py`, `tests/test_learning_routing.py` |
+| One learned word never decides about another, and a person's no is kept | `learning/grouping.py`, `learning/desk.py`, `learning/library.py` (`Blocks`) | `tests/test_learning_safeguards.py` |
+| A learning run releases once, whatever stops it | `learning/library.py`, one file per step | `tests/test_learning_steps.py` |
 | SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
 | No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |
 | Human publish gate | `gate_node` → `interrupt()` | `tests/test_graph.py`, `tests/test_cli.py` |

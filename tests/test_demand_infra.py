@@ -36,7 +36,8 @@ def test_the_pipeline_image_holds_the_demand_agent() -> None:
 def _tree(root: Path, extra: dict[str, str]) -> None:
     base = {"forecasting/Dockerfile.lambda": "FROM x", "forecasting/requirements-lambda.txt": "",
             "forecasting/sql/demand_monthly.sql": "select 1", "infra/buildspec.yml": "version: 0.2",
-            "agentic_reporting/__init__.py": "", "specs/a.yaml": "a: 1"}
+            "agentic_reporting/__init__.py": "", "specs/a.yaml": "a: 1",
+            **dict.fromkeys(package_pipeline_source.QUESTIONS, "{}")}
     for name, text in {**base, **extra}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")

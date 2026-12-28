@@ -11,7 +11,8 @@ const web = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repo = path.dirname(web);
 const venv = path.join(repo, "..", ".venv-ar", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 const python = process.env.PYTHON || (existsSync(venv) ? venv : "python");
-const env = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", ANTHROPIC_API_KEY: "", LOGFIRE_TOKEN: "", AR_TRACING: "off" };
+const env = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", ANTHROPIC_API_KEY: "", LOGFIRE_TOKEN: "", AR_TRACING: "off",
+  LONG_INVESTIGATIONS: "1" }; // the contract holds every route, also of a feature that is off by default (ADR-0049)
 
 const OPENAPI = [
   "import json, sys",

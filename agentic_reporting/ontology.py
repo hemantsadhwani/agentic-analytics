@@ -34,8 +34,6 @@ The warehouse keeps the numbers; the graph keeps the map. No fact rows are loade
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,6 +58,7 @@ from agentic_reporting.schema_graph import (
     load_metrics,
     split_camel,
 )
+from agentic_reporting.spec_digest import digest
 from agentic_reporting.values import (
     DEFAULT_ENTITIES,
     MAX_PAIRS,
@@ -139,11 +138,6 @@ class OntologySpec:
             p["domain"].add(self.column_class[r.child])
             p["functional"] = p["functional"] and r.functional
         return out
-
-
-def _digest(data: Any) -> str:
-    """Stable across line endings and key order: the parsed YAML, not the bytes."""
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
 def _declared_classes(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -231,7 +225,7 @@ def load_spec(path: str | Path = DEFAULT_ENTITIES) -> OntologySpec:
     entities = data.get("entities", [])
     column_class = _add_entity_classes(classes, entities)
     _check_class_tree(classes)
-    spec = OntologySpec(classes, column_class, digest=_digest(data))
+    spec = OntologySpec(classes, column_class, digest=digest(data))
     for entity in entities:
         spec.relations.extend(_entity_relations(entity, column_class))
     _check_schemes_and_properties(spec)
@@ -406,7 +400,7 @@ def build_vocabulary(entities_path: str | Path = DEFAULT_ENTITIES,
     g.add((metric_scheme, RDF.type, SKOS.ConceptScheme))
     g.add((metric_scheme, SKOS.prefLabel, _en("Governed metrics")))
     metrics_data = yaml.safe_load(Path(metrics_path).read_text(encoding="utf-8")) or {}
-    g.add((metric_scheme, OWL.versionInfo, Literal(f"metrics spec {_digest(metrics_data)}")))
+    g.add((metric_scheme, OWL.versionInfo, Literal(f"metrics spec {digest(metrics_data)}")))
     grouped = _add_metric_groups(g, metrics_path, metric_scheme)
     for metric in load_metrics(metrics_path):
         node = metric_iri(metric.name)

@@ -47,6 +47,24 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     noncurrent_version_expiration { noncurrent_days = var.noncurrent_version_days }
     abort_incomplete_multipart_upload { days_after_initiation = 7 }
   }
+  # A long investigation's large results go with its record (long.yaml keep_days). Always here, also while
+  # the feature is off: files written before it was switched off must still end (ADR-0049).
+  rule {
+    id     = "expire-long-investigations"
+    status = "Enabled"
+    filter { prefix = local.long_files }
+    expiration { days = 90 }
+  }
+  # The working files of the learning runs hold words people typed (learning.tf, ADR-0046).
+  dynamic "rule" {
+    for_each = local.learning_on ? [90] : []
+    content {
+      id     = "expire-the-learning-runs"
+      status = "Enabled"
+      filter { prefix = "learning/runs/" }
+      expiration { days = rule.value }
+    }
+  }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }
 

@@ -46,5 +46,11 @@ COPY agentic_reporting ${LAMBDA_TASK_ROOT}/agentic_reporting
 COPY forecasting ${LAMBDA_TASK_ROOT}/forecasting
 COPY specs ${LAMBDA_TASK_ROOT}/specs
 COPY demand_agent ${LAMBDA_TASK_ROOT}/demand_agent
+# The sales data pipeline (ADR-0047) runs this image too, with its own command (sales.tf). The one
+# file under samples/ in the source zip knows the source files' columns and fingerprints.
+COPY sales_pipeline ${LAMBDA_TASK_ROOT}/sales_pipeline
+COPY samples ${LAMBDA_TASK_ROOT}/samples
+# The open golden questions: the learning loop tests every new word on them (ADR-0046, learning.tf).
+COPY eval/datasets/golden ${LAMBDA_TASK_ROOT}/eval/datasets/golden
 
 CMD ["forecasting.lambda_handler.handler"]

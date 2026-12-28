@@ -64,7 +64,10 @@ a2a = ["a2a-sdk[fastapi]>=1.4,<2", "pyjwt[crypto]>=2.9,<3"]
 # pypdfium2 renders pages and pictures, Pillow crops them; reportlab only writes the three sample
 # PDFs (samples/make_documents.py). Not in [all] yet: install it by name, `pip install -e ".[dev,ingest]"`.
 ingest = ["pdfplumber>=0.11,<1", "pypdfium2>=5,<6", "pillow>=10", "reportlab>=4,<6", "boto3>=1.43.64"]
-all = ["agentic-reporting[llm,dev,ontology,graphdb,observe,forecast,mcp,aws,postgres,redis,api,a2a]"]
+# The sales data pipeline (sales_pipeline/, ADR-0047): Parquet files. The pipeline image has pyarrow
+# already (MLflow needs it).
+sales = ["pyarrow>=20,<27", "boto3>=1.43.64"]
+all = ["agentic-reporting[llm,dev,ontology,graphdb,observe,forecast,mcp,aws,postgres,redis,api,a2a,sales]"]
 
 [project.scripts]
 agentic-reporting = "agentic_reporting.run:main"
@@ -72,9 +75,10 @@ agentic-reporting = "agentic_reporting.run:main"
 [tool.setuptools]
 packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporting.store",
             "agentic_reporting.investigate", "agentic_reporting.demand_review",
+            "agentic_reporting.long_investigation", "agentic_reporting.learning",
             "agentic_reporting.ingest", "agentic_reporting.ingest.parsers", "agentic_reporting.routes",
             "forecasting", "finetuning", "finetuning.section_writer",
-            "finetuning.reader", "demand_agent"]
+            "finetuning.reader", "demand_agent", "sales_pipeline"]
 
 [tool.setuptools.package-data]
 # The demand agent's note prompt is read from the package at run time (demand_agent/note.py).

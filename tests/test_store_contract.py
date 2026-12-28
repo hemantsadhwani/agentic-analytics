@@ -145,6 +145,61 @@ def test_put_overwrites_and_get_missing(store, owners):
     assert store.get(a, "doc", "k") == {"v": 2}
 
 
+def test_a_rising_number_never_goes_back(store, owners, clock):
+    """``rising``: a write that comes late, with the same or a lower number, changes nothing."""
+    a, _ = owners
+
+    def put(number, expires=None):
+        return store.put(a, "doc", "r", {"rank": number, "v": f"n{number}"},
+                         PutOptions(rising="rank", expires_at=expires))
+    assert put(10) is True and put(11) is True
+    assert put(11) is False and put(9) is False
+    assert store.get(a, "doc", "r") == {"rank": 11, "v": "n11"}
+    assert put(12, int(clock.now) + 5) is True
+    clock.now += 6
+    assert put(1) is True                                    # an expired item is no item
+    store.put(a, "doc", "plain", {"v": 1})
+    assert store.put(a, "doc", "plain", {"rank": 1}, PutOptions(rising="rank")) is True
+
+
+def test_a_rising_write_looks_at_the_number_that_is_there_however_it_was_written(store, owners):
+    """A plain ``put`` in between changes nothing about the rule: every store compares the live body."""
+    a, _ = owners
+
+    def rise(number):
+        return store.put(a, "doc", "r", {"rank": number, "v": "rising"}, PutOptions(rising="rank"))
+    assert store.put(a, "doc", "r", {"rank": 5, "v": "plain"}) is True
+    assert rise(3) is False and rise(5) is False
+    assert store.get(a, "doc", "r") == {"rank": 5, "v": "plain"}
+    assert rise(6) is True
+    assert store.put(a, "doc", "r", {"rank": 2, "v": "plain"}) is True      # a plain put may lower it
+    assert rise(2) is False and rise(3) is True
+    assert store.get(a, "doc", "r") == {"rank": 3, "v": "rising"}
+
+
+def test_many_rising_writers_leave_the_highest_after_a_plain_put(store, owners):
+    a, _ = owners
+    store.put(a, "doc", "r", {"rank": 7})
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda n: store.put(a, "doc", "r", {"rank": n}, PutOptions(rising="rank")),
+                      [3, 17, 5, 40, 2, 39, 11, 40, 1, 8]))
+    assert store.get(a, "doc", "r") == {"rank": 40}
+
+
+def test_many_rising_writers_leave_the_highest(store, owners):
+    a, _ = owners
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda n: store.put(a, "doc", "r", {"rank": n}, PutOptions(rising="rank")),
+                      [3, 17, 5, 40, 2, 39, 11, 40, 1, 8]))
+    assert store.get(a, "doc", "r") == {"rank": 40}
+
+
+@pytest.mark.parametrize("body", [{}, {"rank": "3"}, {"rank": True}, {"rank": float(2)}])
+def test_a_rising_write_needs_a_whole_number(store, owners, body):
+    with pytest.raises(ValueError, match="rising"):
+        store.put(owners[0], "doc", "r", body, PutOptions(rising="rank"))
+
+
 def test_create_only_never_overwrites(store, owners):
     a, _ = owners
     assert store.put(a, "doc", "k", {"v": 1}, PutOptions(create_only=True)) is True
@@ -376,3 +431,19 @@ def test_default_path_imports_no_cloud_library(tmp_path):
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env,
                          cwd=tmp_path, check=True)
     assert out.stdout.strip() == "[]"
+
+
+def test_query_reads_on_behind_a_key(store, owners):
+    """With ``after`` a caller reads everything, page by page, in both orders, one owner at a time."""
+    me, other = owners
+    for n in range(7):
+        store.put(me, "word", f"k{n}", {"n": n})
+    store.put(other, "word", "k9", {"n": 99})
+    store.put(me, "zebra", "k9", {"n": 98})
+    seen, after = [], None
+    while page := store.query(me, "word", newest_first=False, limit=3, after=after):
+        seen += [body["n"] for _, body in page]
+        after = page[-1][0]
+    assert seen == [0, 1, 2, 3, 4, 5, 6]
+    assert [k for k, _ in store.query(me, "word", limit=2, after="k5")] == ["k4", "k3"]
+    assert store.query(me, "word", newest_first=False, after="k6") == []

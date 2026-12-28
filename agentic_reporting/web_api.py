@@ -165,6 +165,7 @@ class Web:
         self.clock = clock
         self._graph: Any = None
         self._deps: Any = None
+        self._desk: Any = None
 
     # --- shared helpers ---------------------------------------------------------------------
     def graph(self) -> Any:
@@ -178,6 +179,14 @@ class Web:
         from agentic_reporting.skills import skill_folders
         return [p.name for p in skill_folders(self.skills_root)]
 
+    def desk(self) -> Any:
+        """The desk of the long investigations (ADR-0049), or None while they are off."""
+        from agentic_reporting import switches
+        if self._desk is None and switches.long_investigations():
+            from agentic_reporting.long_investigation.wiring import desk_from_web
+            self._desk = desk_from_web(self)
+        return self._desk
+
     def deps(self, app: Any) -> Any:
         """``session.Deps`` from the chat app: the same database, models and documents as the
         public page, plus this user's state store and limiter. ``embedder=None``: the "you
@@ -190,7 +199,19 @@ class Web:
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
+        self._deps.cases = self._past_cases()             # for "forget everything"
+        self._deps.learner = getattr(app, "learner", None)
         return self._deps
+
+    def _past_cases(self) -> Any:
+        """The desk's past cases, or None. A desk that cannot be built stops the long investigations, never
+        the chat: with None, "forget everything" still deletes the cases, as while the feature is off."""
+        try:
+            desk = self.desk()
+        except Exception as error:  # noqa: BLE001  the chat answers without this feature
+            log({"event": "long_unavailable", "error": type(error).__name__})
+            return None
+        return desk.cases if desk is not None else None
 
     # --- chat ---------------------------------------------------------------------------------
     def ask(self, user: User, body: dict[str, Any], app: Any) -> tuple[int, dict[str, Any]]:
@@ -216,7 +237,8 @@ class Web:
             m.update(route=t.answer.route, status=t.status, cost_usd=t.answer.cost_usd)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
-             "latency_ms": int((time.perf_counter() - t0) * 1000)})
+             "latency_ms": int((time.perf_counter() - t0) * 1000),
+             **({"versions": t.answer.versions} if t.answer.versions else {})})
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it

@@ -40,7 +40,7 @@ class WireTask(_Wire):
     agent: Agent
     label: str                           # AGENT_LABEL[agent]
     ask: str                             # one plain line: what this agent is asked to find
-    round: Literal[1, 2] = 1
+    round: int = Field(default=1, ge=1)  # the quick investigation has two; a long one has more
     status: TaskStatus = "queued"
     steps: list[str] = Field(default_factory=list)
     ms: int | None = None

@@ -54,14 +54,13 @@ from __future__ import annotations
 
 import argparse
 import calendar
-import hashlib
 import json
 import re
 import sqlite3
 import sys
 import time
 from dataclasses import asdict, dataclass, field, replace
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
@@ -69,6 +68,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from agentic_reporting import guardrail, progress, tracing
+from agentic_reporting.chat_audit import _Audit
 from agentic_reporting.check import RowText, check_section, name_spans, row_labels
 from agentic_reporting.compare import (
     LIMIT_RE,
@@ -172,11 +172,19 @@ class ChatAnswer:
     # A "why did it change" investigation (ADR-0035): a WireInvestigation dump. Left out of
     # ``to_dict`` when None, so every other answer's body is exactly what it was.
     investigation: dict[str, Any] | None = None
+    # The learning loop (ADR-0046), only when it is on: the ontology and learned-names versions the
+    # question was read with, and the learned names used. ``unknown``: the word stems not
+    # understood, for the loop alone; never in the body.
+    versions: dict[str, Any] | None = None
+    learned: list[dict[str, Any]] | None = None
+    unknown: list[str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
-        if d.get("investigation") is None:
-            d.pop("investigation", None)
+        d.pop("unknown")
+        for name in ("investigation", "versions", "learned"):
+            if d[name] is None:
+                d.pop(name)
         return d
 
 
@@ -424,53 +432,6 @@ def _assumptions(lr: LinkResult, anchor: date | None, tr: TimeRange | None,
     return out
 
 
-def _audit_compare(c: dict[str, Any] | None) -> dict[str, Any] | None:
-    """A comparison in the audit line: its rule, the second range and the second SQL's hash."""
-    if not c:
-        return None
-    return {"relation": c["relation"], "second_range": [c["second_range"]["start"],
-                                                        c["second_range"]["end"]],
-            "second_sql_sha256": hashlib.sha256(c["second_sql"].encode("utf-8")).hexdigest()}
-
-
-class _Audit:
-    """Append-only JSONL; each line carries the sha256 of the line before it."""
-
-    def __init__(self, path: Path | None) -> None:
-        self.path = path
-
-    def write(self, answer: ChatAnswer, extra: dict[str, Any] | None = None) -> None:
-        """``extra``: who asked and where (user, thread, turn, raw message), from ``session``."""
-        if self.path is None:
-            return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        prev = "0" * 64
-        if self.path.exists():
-            lines = self.path.read_text(encoding="utf-8").splitlines()
-            if lines:
-                prev = hashlib.sha256(lines[-1].encode("utf-8")).hexdigest()
-        rec = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "prev": prev,
-               "route": answer.route, "citations": [c["id"] for c in answer.citations],
-               "question": answer.question, "status": answer.status, "sql": answer.sql,
-               "metric": (answer.metric or {}).get("name"), "model": answer.model,
-               "check_ok": (answer.check or {}).get("ok"), "answer_mode": answer.answer_mode,
-               "rows": len(answer.rows), "cost_usd": round(answer.cost_usd, 6),
-               "compare": _audit_compare(answer.compare)}
-        if answer.cypher:
-            rec["cypher"] = answer.cypher
-        if answer.reader:                       # the model's reading, kept with the answer
-            rec["reader"] = {k: answer.reader.get(k) for k in (
-                "model", "outcome", "request", "problems", "error", "latency_ms")}
-        if answer.tool:
-            rec["tool"] = {k: answer.tool[k] for k in ("name", "arguments", "repaired")}
-            if answer.tool.get("dropped"):      # the model's guesses, never sent (ADR-0018)
-                rec["tool"]["dropped"] = answer.tool["dropped"]
-            rec["forecast_run"] = (answer.forecast_meta or {}).get("run_id")
-        rec.update(extra or {})
-        with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(rec, sort_keys=True) + "\n")
-
-
 # --- the pipeline ------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -489,7 +450,9 @@ class AskOptions:
     ``investigator``: an ``investigate.investigator.Investigator`` (ADR-0035), or None (off,
     today's behaviour exactly): a "why did it change" question with a governed metric is
     investigated instead of answered "not understood". Only the streaming routes set one.
-    ``readers``: the groups of the person who asks; None: only documents open to everybody."""
+    ``readers``: the groups of the person who asks; None: only documents open to everybody.
+    ``learned``: a ``learning.reading.PersonalNames``, or None (off): the names the product
+    learned from its users (ADR-0046), read below the governed vocabulary."""
     metric: str | None = None
     metrics_path: str | Path = DEFAULT_METRICS
     audit: Path | None = None
@@ -500,6 +463,7 @@ class AskOptions:
     reader: Any = None
     investigator: Any = None
     readers: frozenset[str] | None = None
+    learned: Any = None
 
 
 @dataclass(frozen=True)
@@ -554,7 +518,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
             return out
         asked_clean = question
         question, fixes = fix_spelling(question)      # "this quater" -> "this quarter", shown
-        out = _ask(question, db, sql_provider, answer_provider or sql_provider, options)
+        out = _ask_with_learned_names(question, db, sql_provider, answer_provider or sql_provider, options)
         if orders:
             out.assumptions = [f"ignored an instruction to the assistant in the message: "
                                f"'{o}'" for o in orders] + out.assumptions
@@ -572,6 +536,16 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
                             "reader": (out.reader or {}).get("outcome")})
         tr.score_trace(name="answered", value=1 if out.status == "answered" else 0)
     return out
+
+
+def _ask_with_learned_names(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
+                            options: AskOptions) -> ChatAnswer:
+    """``_ask``, with the learned names put in the question first (off: ``_ask`` exactly)."""
+    if options.learned is None:
+        return _ask(question, db, sql_provider, answer_provider, options)
+    from agentic_reporting.learning import reading
+    return reading.answer(question, db, options.learned,
+                          lambda read_as: _ask(read_as, db, sql_provider, answer_provider, options))
 
 
 def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
@@ -685,7 +659,9 @@ def _route(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provide
             if ans.status == "answered" or documents is None:
                 return ans
     if not lr.metrics and documents is not None:
-        return _documents_answer(question, asked.matches, documents, options.readers)
+        found = _documents_answer(question, asked.matches, documents, options.readers)
+        found.unknown = lr.unexplained if found.status == "not_understood" else None
+        return found
 
     if lr.unexplained:
         return not_understood(question, lr, warehouse.index)
@@ -734,7 +710,8 @@ def not_understood(question: str, lr: LinkResult, idx: ValueIndex) -> ChatAnswer
             parts.append(f"'{phrase}' (nothing similar in this data)")
     return ChatAnswer("not_understood", question,
                       "I could not match " + ", ".join(parts) + ". I will not guess, "
-                      "because a word I ignore would be a filter I drop.", options=options)
+                      "because a word I ignore would be a filter I drop.", options=options,
+                      unknown=lr.unexplained)
 
 
 def _time_words(rest: str) -> set[str]:

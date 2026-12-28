@@ -22,9 +22,17 @@ The lines are in `infra/bootstrap/`. No workflow applies them. Merging them chan
 Every other right it needs is there already: the model, the guardrail, the event rule named `aref-*`.
 
 ```bash
-terraform -chdir=infra/bootstrap plan -out=tfplan     # with every earlier line applied: 2 to add, 1 to change, 0 to destroy
+terraform -chdir=infra/bootstrap plan -out=tfplan     # see below for what it should say
 terraform -chdir=infra/bootstrap apply tfplan
 ```
+
+**The bootstrap files carry the rights of four features at once** (sales pipeline, long investigations,
+secrets, document screening). One plan shows all that is not applied yet: at most **6 to add
+(`aref-deploy-sales`, `aref-deploy-secrets` and `aref-deploy-malware-scan`, each with its attachment), 1 to change
+(the workload boundary), 0 to destroy**. It is 4 to add when the secrets policy is there already.
+With every other line applied before, it is 2 to add and 1 to change.
+Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
+Stop if it shows anything else.
 
 ## 2. Switch it on
 

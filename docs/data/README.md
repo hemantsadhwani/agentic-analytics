@@ -27,6 +27,8 @@ flowchart LR
 - 14 tables are loaded, from one fixed version of Microsoft's files.
 - Personal data (names, e-mails, phones, addresses, birth dates) is not loaded.
 - File fingerprints are checked before loading, and table links after.
+- The same files can go through raw, silver and gold ([ADR-0047](../adr/0047-sales-data-pipeline.md)). Those tables are
+  on [their own page](sales_tables.md). The site does not read them yet.
 
 ## Try it
 

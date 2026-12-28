@@ -68,34 +68,37 @@ def _found(run: Run, results: list[Result]) -> list[Found]:
 
 # --- one task ---------------------------------------------------------------------------------------
 
-def run_one(run: Run, task: Task) -> Result:
-    """Run ``task`` under its time limit, report it to the board and the stream."""
-    run.board.start(task)
+def attempt(run: Run, task: Task) -> Result:
+    """Run ``task`` under its time limit. Never raises: a late, capped or broken task is a
+    ``failed`` result with a plain note. Its findings are not checked yet."""
     t0 = time.perf_counter()
+    budget = min(run.meter.task_timeout(),
+                 max(0.0, run.caps.writer_start_seconds - run.meter.elapsed()))
+    value, err, late = bounded(lambda: agents.execute(run, task), budget, f"investigate-{task.id}")
+    ms = int((time.perf_counter() - t0) * 1000)
+    if late:
+        return Result(task.id, "failed", ms=ms, unfinished=True,
+                      note=f"did not finish within {budget:.0f} s")
+    if isinstance(err, CapReached):
+        return Result(task.id, "failed", ms=ms, unfinished=True, note=f"stopped: {err}")
+    if err is not None:
+        return Result(task.id, "failed", ms=ms,
+                      note=f"failed: {type(err).__name__}: {str(err)[:160]}")
+    value.ms = ms
+    return value
+
+
+def run_one(run: Run, task: Task) -> Result:
+    """``attempt`` the task, check what it found, report it to the board and the stream."""
+    run.board.start(task)
     res: Result | None = None
     try:
         with progress.task(task.id, task.agent, task.label):
             run.board.publish(run.meter)
             record.log(run.id, "task_started", task=task.id, agent=task.agent, round=task.round)
-            budget = min(run.meter.task_timeout(),
-                         max(0.0, run.caps.writer_start_seconds - run.meter.elapsed()))
-            value, err, late = bounded(lambda: agents.execute(run, task), budget,
-                                       f"investigate-{task.id}")
-            ms = int((time.perf_counter() - t0) * 1000)
-            if late:
-                res = Result(task.id, "failed", ms=ms, unfinished=True,
-                             note=f"did not finish within {budget:.0f} s")
+            res = attempt(run, task)
+            if res.unfinished:
                 run.board.unfinished_add(f"{task.label} ({task.id}): {res.note}")
-            elif isinstance(err, CapReached):
-                res = Result(task.id, "failed", ms=ms, unfinished=True,
-                             note=f"stopped: {err}")
-                run.board.unfinished_add(f"{task.label} ({task.id}): {res.note}")
-            elif err is not None:
-                res = Result(task.id, "failed", ms=ms,
-                             note=f"failed: {type(err).__name__}: {str(err)[:160]}")
-            else:
-                res = value
-                res.ms = ms
             for f in res.found:
                 checker.check_finding(f, run)
             status = res.status if res.status in ("done", "skipped") else "failed"

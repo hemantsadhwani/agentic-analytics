@@ -6,7 +6,7 @@ run did. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name s
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
-TF=terraform          # 1.9+
+TF=terraform          # 1.11+
 ```
 
 An investigation runs inside the chat core. It needs no resource of its own: only two environment
