@@ -15,8 +15,14 @@ The deploy role may not touch Glue or Athena today. One new managed policy lets 
   `aref_prod_sales_*`, their tables, and the workgroups `aref-dev-sales` and `aref-prod-sales`. No right to run a query.
 - `infra/bootstrap/oidc.tf`: the policy `aref-deploy-sales` and its attachment to `aref-deploy`.
 
-The workload boundary does not change. Apply the bootstrap by hand, never from a workflow. The plan must show
-**2 to add, 0 to change, 0 to destroy**.
+Apply the bootstrap by hand, never from a workflow.
+
+**The bootstrap files carry the rights of three features at once** (sales pipeline, long investigations,
+secrets). One plan shows all that is not applied yet: at most **4 to add
+(`aref-deploy-sales` and `aref-deploy-secrets`, each with its attachment), 1 to change (the workload boundary), 0 to
+destroy**. It is 2 to add when the secrets policy is there already.
+Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
+Stop if it shows anything else.
 
 The deploy role has these rights as soon as this is applied, also while the pipeline is off. And even with the pipeline
 off, the next deploy builds a new pipeline image, because the code is in it. The forecasting,

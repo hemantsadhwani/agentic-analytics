@@ -119,7 +119,7 @@ locals {
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always
   # sets DEMAND_ENABLED ("0" when the agent does not exist) and, with the agent, where it is
-  # and the sales assistant's client id and secret (sensitive)
+  # and the sales assistant's client id and secret (sensitive); long_investigation.tf and learning.tf: empty unless on
 }
 
 resource "aws_lambda_function" "chat" {

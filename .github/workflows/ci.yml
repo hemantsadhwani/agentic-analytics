@@ -11,7 +11,8 @@ name: ci
 #   chat-eval          ── golden chatbot questions on AdventureWorks (downloaded, sha256-pinned):
 #                         ask-back, refusals, understanding, execution, dropped-filter control;
 #                         forecast questions over the fixture store: tool, arguments, numbers,
-#                         four faulty-picker controls and a fabricating writer
+#                         four faulty-picker controls and a fabricating writer; the learning loop
+#                         (ADR-0046): its tests and its invented crowds, offline
 #   demand-agent (3.12, 3.13) ── the demand-planning agent over A2A (ADR-0036) on AdventureWorks:
 #                         the door, the task store on SQLite and DynamoDB (moto), the worker, the
 #                         sales assistant's real client against the real agent in one process, the
@@ -133,6 +134,18 @@ jobs:
       - run: python -c "import opentelemetry.sdk.trace"
       # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).
       - run: python -m eval.investigate_eval --fake
+      # Long investigations (ADR-0049): a worker stopped at every point of the deployed state machine, who
+      # may see a past case, then whole jobs through the eval's harness (scripted models, offline).
+      - run: pytest -q tests/test_long_*.py
+      - run: python -m eval.long_investigation_eval --fake
+      # The learning loop (ADR-0046): its tests need AdventureWorks, then the invented crowds play four
+      # months. honest = the drafter tells the truth; tricked = it agrees with everybody, so only the
+      # code can stop a false word. Offline stand-ins, $0: they show that the steps work, and they are no
+      # proof. On the real models both proofs FAILED (0 of 10 true words; then 5 of 10, 2 false ones live).
+      - run: pytest -q tests/test_learning_*.py
+      - run: python -m eval.learning_eval --set dev
+      - run: python -m eval.learning_eval --set proof
+      - run: python -m eval.learning_eval --set proof --model tricked
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
           python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \

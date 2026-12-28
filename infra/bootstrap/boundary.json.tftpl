@@ -67,6 +67,13 @@
       ]
     },
     {
+      "Sid": "AskWhoAPersonIs",
+      "Effect": "Allow",
+      "Action": ["cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser"],
+      "Resource": "arn:aws:cognito-idp:${region}:${account_id}:userpool/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
       "Sid": "ModelsAcrossAsiaPacific",
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],

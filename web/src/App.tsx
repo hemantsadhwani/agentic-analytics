@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 import { AuthProvider } from "@/auth/AuthProvider";
+import { useConfig } from "@/config";
 import { Layout } from "@/components/Layout";
 import { Ask } from "@/screens/Ask";
 
@@ -9,10 +10,18 @@ const Investigate = lazy(() => import("@/screens/Investigate").then((m) => ({ de
 const Chat = lazy(() => import("@/screens/Chat").then((m) => ({ default: m.Chat })));
 const Ops = lazy(() => import("@/screens/Ops").then((m) => ({ default: m.Ops })));
 const Reports = lazy(() => import("@/screens/Reports").then((m) => ({ default: m.Reports })));
+const LongInvestigations = lazy(() => import("@/screens/LongInvestigations").then((m) => ({ default: m.LongInvestigations })));
 
 const Loading = () => <p className="px-6 py-16 text-center text-muted-foreground">Loading…</p>;
 
-/** Routes: /, /investigate, /ops, /chat, /reports, /reports/:id; any other path is Ask (the site's 404 is the app). */
+/** Long investigations when config.json says they are on; else Ask, as for any unknown path. */
+function LongOrAsk() {
+  const config = useConfig();
+  if (config.isPending) return <Loading />;
+  return config.data?.longInvestigations ? <Suspense fallback={<Loading />}><LongInvestigations /></Suspense> : <Ask />;
+}
+
+/** Routes: /, /investigate, /ops, /chat, /reports, /reports/:id, /long/:id?; any other path is Ask (the site's 404 is the app). */
 export function AppRoutes() {
   return (
     <Routes>
@@ -23,6 +32,7 @@ export function AppRoutes() {
         <Route path="chat" element={<Suspense fallback={<Loading />}><Chat /></Suspense>} />
         <Route path="reports" element={<Suspense fallback={<Loading />}><Reports /></Suspense>} />
         <Route path="reports/:id" element={<Suspense fallback={<Loading />}><Reports /></Suspense>} />
+        <Route path="long/:id?" element={<LongOrAsk />} />
         <Route path="*" element={<Ask />} />
       </Route>
     </Routes>
