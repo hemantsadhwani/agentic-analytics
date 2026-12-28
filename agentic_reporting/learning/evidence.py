@@ -18,8 +18,13 @@ itself, in any of its spellings, and says that it is wrong or means something el
 that", "wrong, umsatz means the shop takings". Its meaning is then empty. "No, I meant my boss wants this"
 and "no, that is wrong" may be about anything, so they count for nothing.
 
-**The product's own suggestion is no explanation.** Somebody who clicks on it chose the nearest guess, and
-the product would teach itself.
+**The product's own suggestion proves less.** Somebody who clicks on it chose the nearest guess, so the
+product could teach itself. It counts, because every word now waits for a person's yes, but it is kept as an
+event of its own (``took``), and the paper says how many people did no more than that. And it only counts for
+a measure or a kind of product, never for a shop, a place or one single product.
+
+**A person who only leaves a word out explains nothing.** "VAT-inclusive sales", then "total sales": the
+product had read "sales" as total sales already.
 """
 
 from __future__ import annotations
@@ -28,7 +33,15 @@ import re
 from typing import Any
 
 from agentic_reporting import followup, memory
-from agentic_reporting.learning.targets import Vocabulary, meaning_of, metric_id, phrase, value_id
+from agentic_reporting.learning.targets import (
+    Vocabulary,
+    meaning_of,
+    metric_id,
+    phrase,
+    split_value,
+    value_id,
+)
+from agentic_reporting.learning.terms import with_its_measure
 from agentic_reporting.learning.understanding import fully_read, understanding
 from agentic_reporting.learning.words import (
     KEY_PIECE,
@@ -79,6 +92,12 @@ def was_offered(said: str, options: list[dict[str, Any]] | None) -> bool:
     return any(word_key(option.get("rephrase") or "") == word_key(said) for option in options or [])
 
 
+def may_be_taken(target: str, columns: frozenset[str]) -> bool:
+    """Does a click on our own suggestion count for this target? ``columns``: ``suggestions_teach``."""
+    column, _ = split_value(target)
+    return not column or column in columns
+
+
 def _names(slots: followup.Slots) -> set[str]:
     return {value_id(match.column, match.value) for match in slots.values}
 
@@ -87,13 +106,36 @@ def explained(asked: str, unknown: list[str], said: str,
               vocabulary: Vocabulary) -> tuple[TypedWord, str] | None:
     """(the one unknown word of ``asked``, the target it stands for), judged by ``said``; else None."""
     word = only_unknown(asked, unknown)
-    if word is None or not stands_as_a_term(asked, word) or find_word(said, word.key) is not None:
+    if word is None:
         return None
-    meant = _meant(asked, said, vocabulary)
-    known = phrase(meant, vocabulary) if meant is not None else None
-    if known is None or not fully_read(asked[:word.start] + known + asked[word.end:], vocabulary):
+    meant = _stands_for(asked, word, _meant(asked, said, vocabulary), said, vocabulary)
+    if meant is not None:
+        return word, meant
+    term = with_its_measure(asked, word, vocabulary)
+    if term is None or _same_reading(asked, said, vocabulary):
         return None
-    return word, str(meant)
+    without = asked[:term.start] + asked[term.end:]
+    meant = _stands_for(asked, term, _meant(without, said, vocabulary), said, vocabulary)
+    return (term, meant) if meant is not None else None
+
+
+def _stands_for(asked: str, term: TypedWord, meant: str | None, said: str,
+                vocabulary: Vocabulary) -> str | None:
+    """``meant``, when the question is fully understood with it in the term's place; else None."""
+    if meant is None or not stands_as_a_term(asked, term) or find_word(said, term.key) is not None:
+        return None
+    known = phrase(meant, vocabulary)
+    if known is None or not fully_read(asked[:term.start] + known + asked[term.end:], vocabulary):
+        return None
+    return meant
+
+
+def _same_reading(asked: str, said: str, vocabulary: Vocabulary) -> bool:
+    """Did the person only leave the unknown word out? Then what they said is what was read before."""
+    before = followup.parse(asked, vocabulary.schema, vocabulary.index)
+    after = followup.parse(said, vocabulary.schema, vocabulary.index)
+    return (before is None or after is None
+            or (before.metric == after.metric and _names(before) == _names(after)))
 
 
 def _meant(asked: str, said: str, vocabulary: Vocabulary) -> str | None:

@@ -18,8 +18,8 @@ Nothing here prints a word of a sealed list, not even in an error.
 
 **The first two lists are used up, and both runs FAILED** (ADR-0046). They are in the repository now and may
 be played offline. The third list ran on 28 Dec 2026 and FAILED too. Only its hash is here;
-its conditions are in ``learning_proof3.py``. A further proof needs a new list, a new
-name here, and conditions fixed before.
+its conditions are in ``learning_proof3.py``. ``proof4`` has a new list and the same conditions. A further
+proof needs a new list, a new name here, and conditions fixed before.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from eval.learning_crowd import DB
 CROWDS = Path(__file__).resolve().parent / "datasets" / "learning"
 RESULTS = Path(__file__).resolve().parent / "results"
 ROOT = Path(__file__).resolve().parent.parent
-SEALED = ("proof", "proof2", "proof3")    # these run once on the real models; the first two have run
+SEALED = ("proof", "proof2", "proof3", "proof4")    # these run once on the real models; three have run
 BOTH_FAILED = ("On the real models both proofs FAILED: 0 of 10 true words learned (27 Dec 2026), and\n"
                "FAILED: 5 of 10 true words learned, with 2 false words live (28 Dec 2026).")
 CODE = ("agentic_reporting", "specs", "samples", "eval/*.py", "eval/*.html", "eval/datasets/golden")

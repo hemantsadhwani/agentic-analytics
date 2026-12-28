@@ -41,6 +41,7 @@ class WordUse:
     meant_on: dict[str, str] = field(default_factory=dict)       # person → the last day they explained it
     used: dict[str, str] = field(default_factory=dict)           # person → the last day they used it
     corrected: dict[str, str] = field(default_factory=dict)      # person → what they meant instead
+    took: set[str] = field(default_factory=set)      # those in ``meant`` who only took our own suggestion
 
     @property
     def spelling(self) -> str:
@@ -66,10 +67,16 @@ def uses_of(signals: Iterable[Signal]) -> dict[Place, WordUse]:
             continue
         elif signal.event == "corrected":
             use.corrected[signal.person] = signal.meaning
-        elif signal.event == "meant":
+        elif signal.event == "meant" or (signal.event == "took" and _no_words_of_their_own(use, signal)):
             use.meant[signal.person] = signal.meaning
             use.meant_on[signal.person] = signal.day
+            (use.took.add if signal.event == "took" else use.took.discard)(signal.person)
     return uses
+
+
+def _no_words_of_their_own(use: WordUse, signal: Signal) -> bool:
+    """A person's own words count before any suggestion they took, earlier or later."""
+    return signal.person not in use.meant or signal.person in use.took
 
 
 class Item(BaseModel):
@@ -83,6 +90,7 @@ class Item(BaseModel):
     family: str                                 # the main spelling of the word it belongs to
     own_people: int                             # different people who explained this very spelling
     meanings: dict[str, int]                    # target → different people, all spellings of the word
+    only_took: int = 0                          # of them: people who only took our own suggestion
 
     @property
     def people(self) -> int:
@@ -149,8 +157,11 @@ def group(uses: list[WordUse], settings: Settings,
 
 
 def _item(use: WordUse, family: list[WordUse]) -> Item:
+    own_words = {person for one in family for person in one.meant if person not in one.took}
+    only_took = {person for one in family for person in one.took} - own_words
     return Item(id=slug(use.word, use.country), word=use.word, typed=use.spelling, country=use.country,
-                family=family[0].word, own_people=len(use.meant), meanings=_meanings(family))
+                family=family[0].word, own_people=len(use.meant), meanings=_meanings(family),
+                only_took=len(only_took))
 
 
 def slug(word: str, country: str | None) -> str:

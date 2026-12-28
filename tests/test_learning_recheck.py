@@ -283,16 +283,16 @@ def test_spellings_with_the_same_letters_share_their_people(tmp_path):
     assert [row[0] for row in live(stage)] == ["um-satz", "umsatz"]
 
 
-# --- N8. the product's own suggestion teaches it nothing ---------------------------------------------------
+# --- N8. the product's own suggestion: only for measures and kinds of products ------------------------
 
-def test_a_click_on_an_offered_option_is_no_explanation(tmp_path):
+def test_a_click_on_an_offered_place_shop_or_single_product_explains_nothing(tmp_path):
     stage = small_stage(tmp_path)
     offered = say(stage, "u1", UMSATZ, "total sales of sunitha in canada in 2013").answer.options
     assert offered, "the product offers its own guess here"
     say(stage, "u1", UMSATZ, offered[0]["rephrase"])
     say(stage, "u2", UMSATZ, "total sales of sunitha in canada in 2013")
     say(stage, "u2", UMSATZ, offered[0]["rephrase"].upper() + " ?")
-    assert stored(stage, "meant") == []
+    assert stored(stage, "meant") == stored(stage, "took") == []
     ask_and_explain(stage, ["u3"])
     assert stored(stage, "meant") == [("umsatz", SALES)]            # the person's own words still do
 

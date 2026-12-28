@@ -81,7 +81,10 @@ def test_a_trial_widens_when_two_people_say_the_word_again():
     assert (move.after.stage, move.after.percent) == ("trial", 50)
     one = uses_of(said("meant", "sell-out", people(1)))
     assert moves([released()], one, SETTINGS, FREE) == []
-    assert moves([released(percent=50)], uses_of(said("meant", "sell-out", people(5))), SETTINGS, FREE) == []
+    again = uses_of(said("meant", "sell-out", people(5)))
+    (last,) = moves([released(percent=50)], again, SETTINGS, FREE)
+    assert (last.after.stage, last.after.percent) == ("trial", 100)
+    assert moves([released(percent=100)], again, SETTINGS, FREE) == []         # nobody has used it yet
 
 
 def test_spellings_share_their_people():

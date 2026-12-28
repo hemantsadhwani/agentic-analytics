@@ -40,6 +40,7 @@ class Policy(BaseModel):
     settings: Settings
     country_column: str
     owner_decides_names_of: frozenset[str]
+    suggestions_teach: frozenset[str]
     formula_words: frozenset[str]
     other_measures: frozenset[str]
     never_words: frozenset[str]

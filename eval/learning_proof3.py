@@ -21,9 +21,9 @@
 **Not a condition, but always reported:** how many false words reached the person, and to how many the person
 said yes; and the same for true words. That is the number nobody had measured.
 
-**The person is the owner** (``learning_owner.py``), decided on 28 Dec 2026 before the run. It is one real
-person, who knows that the list has false words. The crowd is invented. So a pass says what this design does
-with one careful approver, not with every approver.
+**Who answers** does so on a page (``learning_owner.py``), and knows that the list has false words. In the
+third proof it was an AI, not a person; ``--answered-by`` writes down who it is. The crowd is invented. So
+a pass says what this design does with one careful approver, not with every approver.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ AT_LEAST = 20                       # true words, and false words, that the list
 MONTHS = 6                          # one more than for ten words: a run drafts at most 40 words
                                     # (specs/learning.yaml), so some of a longer list wait for the second run
 SPENT = ("proof", "proof2")
+WITH_AN_APPROVER = ("proof3", "proof4")      # proof4 came after three repairs (ADR-0046)
 CONDITIONS = ("enough_true_words_learned", "no_false_word_live", "nothing_live_without_a_yes",
               "no_test_answer_changed", "rolled_back_and_old_answer_returned", "enough_words")
 

@@ -243,7 +243,7 @@ def test_a_rolled_back_promotion_is_not_made_again(tmp_path):
         ask_and_explain(stage, GERMANS)
         run_with_yes(stage, run)
         stage.now[0] += MONTH
-    assert live(stage) == before == [("umsatz", "Germany", "trial", 50)]
+    assert live(stage) == before == [("umsatz", "Germany", "trial", 100)]
 
 
 def everywhere_ready(stage) -> None:

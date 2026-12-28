@@ -90,7 +90,8 @@ def _paper(job: Job, run: str, name: LearnedName) -> Waiting:
         item = next(item for item in map(Item.model_validate, need(job, run, "group")["items"])
                     if (item.word, item.country) == name.place)
         draft = read(job, run, f"drafts/{item.id}")
-        evidence = asking.Evidence(item.meanings, Draft.model_validate(draft["draft"]) if draft else None)
+        evidence = asking.Evidence(item.meanings, Draft.model_validate(draft["draft"]) if draft else None,
+                                   only_took=item.only_took)
     return asking.waiting_word(name, evidence, job.vocabulary, day)
 
 

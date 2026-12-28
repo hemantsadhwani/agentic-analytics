@@ -58,6 +58,8 @@ class Journal:
     def __init__(self, args: argparse.Namespace, about: dict[str, Any]) -> None:
         self.out = args.out
         self.body = {**about, "models": "real", "person": args.person, "max_usd": args.max_usd}
+        if args.answered_by:
+            self.body["answered_by"] = args.answered_by
         before = json.loads(self.out.read_text("utf-8")) if self.out and self.out.exists() else None
         if args.go_on:
             self._refuse_another_run(before)
@@ -184,7 +186,7 @@ def _ready_models(args: argparse.Namespace, crowd: dict[str, Any]) -> RealModels
 
 def _judged(name: str, played: dict[str, Any]) -> dict[str, Any]:
     """Each proof is judged by the conditions that were fixed before it."""
-    if name in ("proof3", REHEARSAL):
+    if name in (*proof3.WITH_AN_APPROVER, REHEARSAL):
         return proof3.judge(played)
     return learning_eval.judge(played, name in proof.SEALED)
 
@@ -204,7 +206,7 @@ def _measured(crowd: dict[str, Any], real: RealModels, journal: Journal, name: s
     try:
         journal.write("running", **about_the_run())
         real.open_documents()
-        months = proof3.MONTHS if name in ("proof3", REHEARSAL) else learning_eval.MONTHS
+        months = proof3.MONTHS if name in (*proof3.WITH_AN_APPROVER, REHEARSAL) else learning_eval.MONTHS
         played = learning_eval.played(crowd, real.models, save=save, months=months)
         if real.bill()[1] == calls_before:
             raise RuntimeError("no model was asked a single question")

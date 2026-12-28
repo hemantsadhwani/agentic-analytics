@@ -49,13 +49,14 @@ class Decision(BaseModel):
 
 
 def meaning_today(word: str, vocabulary: Vocabulary) -> str | None:
-    """What the word (its key) means to everybody today, in words, or None when it is new."""
+    """What the word (its key) means to everybody today, in words, or None when it is new. A term may hold a
+    known word when another part of it is new: "D2C orders" is not "orders". Never a word of time."""
     target = meaning_of(word, vocabulary)
     if target is not None:
         return label(target, vocabulary)
     stems = word.split()
     governed = [stem for stem in stems if stem in vocabulary.governed]
-    if governed:
+    if len(governed) == len(stems) or memory.TIME_WORDS.intersection(governed):
         return f"'{governed[0]}' is a word of the shared vocabulary"
     if (len(stems) == 1 and stems[0] in _ROUTE_WORDS) or gate.is_why(word) or \
             memory.is_forecast_question(word):
