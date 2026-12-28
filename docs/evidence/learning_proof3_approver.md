@@ -1,6 +1,6 @@
 # Who answered in the third proof of learned words
 
-Written on 28 Dec 2026, after the run had started and **before any card was answered**. See [ADR-0046](../adr/0046-learning-new-names.md).
+Written on 28 Dec 2026, after the run had started and **before any answer was sent**. See [ADR-0046](../adr/0046-learning-new-names.md).
 
 **The approver is an AI, not a person.** The plan was that the owner answers. When the 27 cards of the first month were on the
 page, the owner chose that an AI answers instead: Claude, the assistant that also reviewed this feature and ran the proof.
@@ -13,3 +13,6 @@ page, the owner chose that an AI answers instead: Claude, the assistant that als
 - **In the result file** the program still writes "the owner", because its code may not change during the run. Every answer
   therefore begins its reason with "AI approver (Claude)".
 - No condition, threshold or count was changed.
+
+**Correction, minutes later, still before anything was sent.** One card had a click already: the owner had chosen "yes" for
+"stocktake". It was never sent. The AI judged all 27 cards itself, that one too, and answered "no" there.
