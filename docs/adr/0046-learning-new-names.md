@@ -1,6 +1,6 @@
 # 46. Learning new names from how people ask
 
-**Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built, switched off, not in use. The two proofs of the older design failed. The third proof, of this design, **failed too**: no false word went live, but only 15 of 30 true words were learned, and 24 were needed.
+**Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built, switched off, not in use. The two proofs of the older design failed. The third proof, of this design, **failed too**: no false word went live, but only 15 of 30 true words were learned, and 24 were needed. After three repairs a fourth run **ended without a result** at its spending cap, and it could not have passed either.
 
 **In one line:** When enough different people use a new word for something the product already knows, a monthly job prepares that word. Nobody gets it before a named person has said yes to exactly that word, in that place, with that meaning.
 
@@ -74,6 +74,26 @@ The owner approved the repair of the first three causes and one more run, at mos
 **Not repaired, on purpose:** the two losses of the drafting model, and three rules that are right to be careful. "Wheelsets" and "cycles" are part of names in the data. "D2C orders" is found now, and is then stopped, because it would turn a question about a document into a question about sales.
 
 **The fourth proof:** a new list of 30 true and 30 false words, by a Claude that saw no code and no other list (`eval/datasets/learning/crowd_proof4.sha256`). The six conditions below hold without a change: 24 of 30 are needed. It runs once. **An AI answers again: Claude, which also made these repairs**, by the owner's earlier choice. It has not opened the list. So this proof, too, says nothing about a real person.
+
+### What the fourth proof showed
+**No result.** On 28 Dec 2026 the run reached its cap of $0.30 in the fifth of six months, after 892 model calls (`eval/results/learning_proof4.json`). By the rule fixed before, it may not go on, and the list is used up.
+
+**It could not have passed.** Only 16 true words had been put before the approver, and 24 had to be learned. No new word came in months three and four.
+
+**The approver was right about every word:** yes to 16 true ones, no to 11 false ones. The same AI as before, with the same limits.
+
+**Where the other 14 true words were lost** (the spent list, played again offline):
+
+| What stopped them | Words | What it is |
+|---|---|---|
+| The product was not sold in that country, so the test question has an empty answer, and the word waits for good | bib knicks, Packtaschen, Luftpumpen | **A fault in the design of the test.** It also asks the same questions again every month: one was sent 24 times. That used up the money |
+| The term finder is still too narrow | bike seats, bike carriers, units moved, cuissards à bretelles | A known product word next to the new one, a word that only looks left out, a French "à" |
+| The drafting model did not agree | taux de marque, jeux de direction, anchors | The model |
+| It would turn a question about a document into one about sales | Bestellungen, commandes en ligne | The safety check that also stopped "D2C orders" |
+| Part of a name in the data | bars | A careful rule |
+| The product knows it already | dealer orders | A mistake in the list |
+
+**What we know after four runs:** with an approver, no false word went live. The loop learns about half of the true words. It finds the easy ones, and each new list shows new ways to lose one. More runs of the same kind would only teach it these lists, so there is no fifth run now. **The loop stays off.** Next, if anybody takes it up: test a word on a country or year that has sales, and stop asking a question that said nothing.
 
 ## The third proof: its conditions, written before any run
 The list was written by somebody who has not read the code. Only its hash is here (`eval/datasets/learning/crowd_proof3.sha256`). It runs once, on the real models. It passes only when **all** of this holds:
@@ -175,8 +195,8 @@ A yes is the same command with `yes`. It releases nothing at once: the next mont
 | Learn at once, from one person | One mistake would reach everybody. A person's own words stay their own (ADR-0022). |
 
 ## What it cannot do yet
-- **It learns only about half of the true words**: 15 of 30 in the third proof. The table above says why.
-- **Nobody knows how well a person keeps false words out.** In the third proof an AI answered. The loop has never learned from real users: the crowd is invented.
+- **It learns only about half of the true words**: 15 of 30 in the third proof. The tables above say why.
+- **Nobody knows how well a person keeps false words out.** In the third and fourth proof an AI answered. The loop has never learned from real users: the crowd is invented.
 - **It takes a person's time, and a month more.** In the first month of the second proof 13 spellings would have waited.
 - **It believes the name after `--by`.** The command has no sign-in. In the cloud, the rights on the AWS account decide who can write the file.
 - **There is no page and no reminder.** Somebody must run `waiting`.
@@ -194,7 +214,7 @@ python -m agentic_reporting.learning show       # the live words, who said yes, 
 ```
 
 ## In short
-> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, code decides what is only a name, and every test question must read as before. Then a person says yes or no, and the paper helps them to say no. Without a yes the word reaches nobody. If it is wrong later, one number brings the old version back. Two proofs without an approver failed: false words went live or nothing was learned. With an approver, an AI in that test, no false word went live, but it learned 15 of 30 words and needed 24. So it is off.
+> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, code decides what is only a name, and every test question must read as before. Then a person says yes or no, and the paper helps them to say no. Without a yes the word reaches nobody. If it is wrong later, one number brings the old version back. Two proofs without an approver failed: false words went live or nothing was learned. With an approver, an AI in that test, no false word went live, but it learned 15 of 30 words and needed 24. A fourth run, after three repairs, hit its spending cap and could not have passed. So it is off.
 
 ## New words
 | Word | Meaning |

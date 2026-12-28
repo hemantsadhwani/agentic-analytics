@@ -228,7 +228,9 @@ agentic_reporting/learning/   the learning loop (ADR-0046): new names for known 
                        are spent. Never say that it learns safely, that it passed, or that it learned from real users.
                        Leave it off: the THIRD proof (28 Dec 2026, with an approver) FAILED too: 15 of 30 true words, 24
                        needed; 0 false words live. The approver was an AI (docs/evidence/learning_proof3_approver.md),
-                       so never say that a person was tested. Its list is spent as well: do not tune a rule or a list to
+                       so never say that a person was tested. After three repairs the FOURTH run hit its $0.30 cap: NO
+                       RESULT, and it could not have passed (16 true words reached the approver). Never say that the
+                       repairs were proven. Both lists are spent as well: do not tune a rule or a list to
                        the spent words. A new proof needs a new sealed list. The approver's page is
                        eval/learning_owner.py; a run that stopped only goes on (--continue), never starts again.
                        chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md

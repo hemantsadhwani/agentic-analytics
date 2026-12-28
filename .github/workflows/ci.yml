@@ -143,7 +143,8 @@ jobs:
       # months. honest = the drafter tells the truth; tricked = it agrees with everybody. The stand-in for
       # the person who approves says yes to every word here, so only the code can stop a false word. Offline,
       # $0: they show that the steps work, and they are no proof. On the real models both proofs of the older
-      # design FAILED (0 of 10 true words; then 5 of 10, 2 false ones live); the third proof has not run.
+      # design FAILED (0 of 10 true words; then 5 of 10, 2 false ones live); with an approver the third
+      # failed too (15 of 30, 24 needed, no false one live) and the fourth ended at its cap without a result.
       - run: pytest -q tests/test_learning_*.py
       - run: python -m eval.learning_eval --set dev
       - run: python -m eval.learning_eval --set proof

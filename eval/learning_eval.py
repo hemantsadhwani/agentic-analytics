@@ -6,8 +6,8 @@
     python -m eval.learning_eval --set dev --model tricked      # offline: what the CODE alone stops
     AWS_PROFILE=agentic python -m eval.learning_eval --set dev --real --max-usd 0.10
 
-The sealed lists ``proof``, ``proof2`` and ``proof3`` are used up. ``proof4`` has one run, with conditions of
-its own (``learning_proof3.py``). ``learning_proof.py`` guards all three. What a run on the real models does
+The sealed lists ``proof``, ``proof2``, ``proof3`` and ``proof4`` are used up. The last two have conditions of
+their own (``learning_proof3.py``). ``learning_proof.py`` guards all four. What a run on the real models does
 is in ``learning_real.py``.
 
 **The crowd is invented.** ``eval/datasets/learning/crowd_<set>.json`` holds 40 made-up people, new
