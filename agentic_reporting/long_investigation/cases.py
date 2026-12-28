@@ -1,6 +1,6 @@
-"""Past cases: what an approved investigation found, so the next one can test it first.
+"""Past cases: where a finished investigation found the change, so the next one can look there first.
 
-    cases.save(case)                                  # only from ``steps.finish``, after an approval
+    cases.save(case)                                  # only from ``answer.keep``: a checked answer
     cases.similar(question, metric, groups)           # up to three this person may read, by meaning
     cases.read(case_id, groups)                       # one, or None: the same for hidden and made-up
     cases.delete(case_id) / cases.forget(owner)
@@ -8,7 +8,8 @@
 **A case is a hint, never a fact.** It holds the question, the scope, the periods and WHERE the
 change sat (one split and one part). It holds no figure at all, so no old number can reach a new
 answer. Code reads the split and the part, checks both against today's catalogue, and the agents
-measure them on today's data. No text of a case is put in any prompt.
+measure them on today's data. No text of a case is put in any prompt. That is why no person approves
+one: a hint that is wrong costs one more query, and the answer says that today's numbers disagree.
 
 **Who may see one.** A case carries the readers of the data it was built on. The search asks S3
 Vectors only for rows open to the person's groups; then code reads the case itself from the store

@@ -4,8 +4,8 @@
 
 Nothing is written for a person who has no long job and no case.
 
-**The mark.** A job that still runs or waits has no case yet: its case is made after the approval,
-perhaps days after the person said "forget everything". So forgetting writes the time, and
+**The mark.** A job that still runs has no case yet: its case is made after its answer, perhaps hours
+after the person said "forget everything". So forgetting writes the time, and
 ``answer.keep`` keeps no case of a job that was asked before it. The mark is written BEFORE the
 cases are deleted, and ``keep`` looks at it again AFTER it saved one. So whichever comes first, the
 case of an old job is gone.

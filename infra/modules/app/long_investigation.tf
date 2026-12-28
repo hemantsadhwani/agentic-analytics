@@ -1,42 +1,29 @@
-# Long investigations (ADR-0049): a "why did it change" question that runs as a job, survives a crash
-# and waits for an approver.
+# Long investigations (ADR-0049): a "why did it change" question that runs as a job and survives a crash.
 #
-#   the page -- /api/me/long* --> chat service (starts, cancels, decides)
-#        | states:StartExecution, states:SendTaskSuccess
+#   the page -- /api/me/long* --> chat service (starts, shows, stops)
+#        | states:StartExecution
 #        v
 #   state machine  aref-<env>-long     long_investigation.asl.json.tftpl, the file the tests run too
 #        | lambda:InvokeFunction, one short call per step, up to long_parallel tests at once
 #        v
 #   aref-<env>-long    the chat's own package with another handler, like the report Lambda (web.tf)
-#        | each step's result, once: the state table; a large one: s3://<artifacts>/reports/long/
+#        | each step's result, once: the state table; a large one, and the job's own copy of the two
+#        | small data files: s3://<artifacts>/reports/long/
 #        | past cases: the state table and the index cases-* in S3 Vectors
 #        v
 #   Bedrock (planner and writer), the warehouse in the package, the forecast store
 #
-# Why the switch defaults to false. The workload boundary does not yet let a role answer a task token
-# or ask the user pool for a person's groups. The owner applies that bootstrap change first
-# (docs/runbooks/long_investigations.md), then sets long_investigations_enabled = true. Off, this file
-# creates nothing and changes no environment. One rule in artifacts.tf is always there: it deletes old
+# Why the switch defaults to false. The index of the past cases must be there first
+# (docs/runbooks/long_investigations.md). Off, this file creates nothing and changes no environment. One rule in artifacts.tf is always there: it deletes old
 # files under reports/long/, so nothing is left lying when the switch goes back.
 #
-# While a job waits for its approver nothing runs: Step Functions holds the token and bills nothing for
-# waiting (Standard bills per state transition). Cost when idle: the one alarm reads three
-# metrics, $0.30 a month.
+# Standard bills per state transition, and nothing while no job runs. Cost when idle: the one alarm reads
+# three metrics, $0.30 a month.
 
 variable "long_investigations_enabled" {
   description = "Long investigations (ADR-0049): the state machine, its function, the routes and the page part. false: nothing in long_investigation.tf exists. Needs auth_enabled and the service image: its routes answer there only."
   type        = bool
   default     = false
-}
-
-variable "long_wait_days" {
-  description = "How long a finished answer waits for an approver. Then it is expired and nobody is asked any more."
-  type        = number
-  default     = 7
-  validation {
-    condition     = var.long_wait_days >= 1 && var.long_wait_days <= 30 && floor(var.long_wait_days) == var.long_wait_days
-    error_message = "long_wait_days is a whole number from 1 to 30."
-  }
 }
 
 variable "long_parallel" {
@@ -73,8 +60,8 @@ locals {
   # The zip chat function has no such routes: without the service image the page would find nothing.
   long_on       = var.long_investigations_enabled && local.auth_on && local.service_on
   long_name     = "${local.name}-long"
-  long_timeout  = 300      # seconds of one step; long.yaml stops the models at 240
-  long_running  = 8 * 3600 # seconds a job may run before it waits: long.yaml's 6 hours, and room to finish
+  long_timeout  = 300       # seconds of one step; long.yaml stops the models at 240
+  long_running  = 26 * 3600 # seconds a job may run: long.yaml's 24 hours, and room to finish
   long_files    = "${local.web_prefix}/long/"
   long_cases    = "arn:aws:s3vectors:${local.region}:${local.account_id}:bucket/${local.doc_index_bucket}/index/cases-*"
   long_sfn_arn  = local.long_on ? aws_sfn_state_machine.long[0].arn : ""
@@ -84,7 +71,6 @@ locals {
   # What the API and the steps must agree on. Empty while off: no environment changes.
   long_env = local.long_on ? {
     LONG_INVESTIGATIONS = "1"
-    LONG_WAIT_DAYS      = tostring(var.long_wait_days)
     AUTH_USER_POOL_ID   = aws_cognito_user_pool.users[0].id
     SALES_DATA_READERS  = join(",", var.sales_data_readers)
   } : {}
@@ -96,7 +82,6 @@ locals {
     "GET /api/me/long",
     "GET /api/me/long/{id}",
     "POST /api/me/long/{id}/cancel",
-    "POST /api/me/long/{id}/decision",
     "GET /api/me/cases",
     "GET /api/me/cases/{id}",
     "DELETE /api/me/cases/{id}",
@@ -105,9 +90,6 @@ locals {
   long_people = { Sid = "AskWhoAPersonIsNow", Effect = "Allow",
     Action = ["cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser"],
   Resource = [local.long_pool_arn] }
-  # Step Functions has no resource for a task token: the token itself, a secret of one waiting step,
-  # is what limits this right.
-  long_token = { Sid = "AnswerATaskToken", Effect = "Allow", Action = ["states:SendTaskSuccess"], Resource = ["*"] }
 }
 
 # --- the function ------------------------------------------------------------------------------
@@ -135,7 +117,7 @@ resource "aws_iam_role_policy" "long" {
       { Sid = "ModelsInRegion", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
         Resource = distinct(concat(local.writer_model_arns, [for model in [var.planner_model, var.embed_model] :
       "arn:aws:bedrock:${local.region}::foundation-model/${model}"])) },
-      # DeleteItem: a job that ends frees the person's lock and drops its task token
+      # DeleteItem: a job that ends frees the person's lock
       { Sid = "StateTable", Effect = "Allow",
         Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query",
         "dynamodb:DeleteItem"],
@@ -154,7 +136,6 @@ resource "aws_iam_role_policy" "long" {
       { Sid = "KeepAndDropPastCases", Effect = "Allow", Action = ["s3vectors:PutVectors", "s3vectors:DeleteVectors"],
       Resource = [local.long_cases] },
       local.long_people,
-      local.long_token,
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = ["${aws_cloudwatch_log_group.long[0].arn}:*"] },
     ]
@@ -247,14 +228,13 @@ resource "aws_iam_role_policy" "long_sfn" {
 resource "aws_sfn_state_machine" "long" {
   count    = local.long_on ? 1 : 0
   name     = local.long_name
-  type     = "STANDARD" # it may wait for days, and one name starts one execution
+  type     = "STANDARD" # it may run for hours, and one name starts one execution
   role_arn = aws_iam_role.long_sfn[0].arn
   definition = templatefile("${path.module}/long_investigation.asl.json.tftpl", {
     function_arn = aws_lambda_function.long[0].arn
     step_seconds = local.long_timeout + 30
     parallel     = var.long_parallel
-    wait_seconds = var.long_wait_days * 86400
-    job_seconds  = var.long_wait_days * 86400 + local.long_running
+    job_seconds  = local.long_running
   })
   depends_on = [aws_iam_role_policy.long_sfn]
 }
@@ -270,10 +250,8 @@ resource "aws_iam_role_policy" "chat_long" {
     Statement = [
       { Sid = "StartALongInvestigation", Effect = "Allow", Action = ["states:StartExecution"],
       Resource = [local.long_sfn_arn] },
-      local.long_token,
       local.long_people,
-      # PutVectors: when Step Functions does not wake a job, the API does its last steps itself
-      { Sid = "KeepAndDropPastCases", Effect = "Allow", Action = ["s3vectors:PutVectors", "s3vectors:DeleteVectors"],
+      { Sid = "DropPastCases", Effect = "Allow", Action = ["s3vectors:DeleteVectors"], # a person deletes their own
       Resource = [local.long_cases] },
     ]
   })
@@ -290,8 +268,9 @@ resource "aws_apigatewayv2_route" "long" {
 
 # --- the alarm ---------------------------------------------------------------------------------
 
-# A job that failed, ran out of time or was aborted, or an approved one whose past case could not be kept. A job that ended itself (cancelled, no right to the
-# data any more, the data changed) or was rejected is a success here: it rings nobody.
+# A job that failed, ran out of time or was aborted, or a finished one whose past case could not be kept. A
+# job that ended itself (stopped by its owner, no right to the data any more) is a success here: it rings
+# nobody.
 resource "aws_cloudwatch_metric_alarm" "long_failed" {
   count               = local.long_on ? 1 : 0
   alarm_name          = "${local.long_name}-failed"

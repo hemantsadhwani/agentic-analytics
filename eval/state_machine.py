@@ -2,16 +2,14 @@
 
     machine = StateMachine(definition(FILE, function_arn="fn", ...), invoke=lambda payload: ...)
     machine.start_execution(stateMachineArn="arn", name="job-1", input='{"job": "job-1"}')
-    machine.run("job-1")                          # until it ends or waits for a task token
-    machine.send_task_success(taskToken=token, output="{}")
-    machine.expire("job-1")                       # the wait's time limit passes
+    machine.run("job-1")                          # until it ends
 
 It is a small interpreter for the tests and the offline eval, not a copy of the service. It knows
-Task (``lambda:invoke``, with and without ``waitForTaskToken``), Map (inline), Choice (on one
+Task (``lambda:invoke``), Map (inline), Choice (on one
 string), Pass, Succeed and Fail; Retry, Catch, Parameters, ItemSelector, ResultPath, OutputPath.
 Anything else in a definition raises (``eval/state_machine_rules.py``), so a definition can never pass
-here because a part of it was not looked at. Waiting times are added up, not waited. ``start_execution`` and
-``send_task_success`` have the names, arguments and errors of the AWS client.
+here because a part of it was not looked at. Waiting times are added up, not waited. ``start_execution``
+has the name, the arguments and the error of the AWS client.
 
 ``Died`` stands for a worker that stopped without a word: AWS then reports ``Lambda.Unknown``.
 ``TookTooLong`` stands for a step that passed its time limit: AWS reports ``States.Timeout``. Its worker
@@ -24,14 +22,13 @@ import copy
 import json
 import re
 import threading
-import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from eval.state_machine_rules import WAIT, check
+from eval.state_machine_rules import check
 
 
 class Died(BaseException):
@@ -46,21 +43,8 @@ class ExecutionAlreadyExists(Exception):  # noqa: N818  (AWS's own name)
     pass
 
 
-class TaskDoesNotExist(Exception):  # noqa: N818
-    pass
-
-
-class TaskTimedOut(Exception):  # noqa: N818
-    pass
-
-
-class InvalidToken(Exception):  # noqa: N818
-    pass
-
-
 class _Exceptions:
-    ExecutionAlreadyExists, TaskDoesNotExist = ExecutionAlreadyExists, TaskDoesNotExist
-    TaskTimedOut, InvalidToken = TaskTimedOut, InvalidToken
+    ExecutionAlreadyExists = ExecutionAlreadyExists
 
 
 @dataclass
@@ -68,10 +52,6 @@ class _Failure(Exception):  # noqa: N818
     """A state that failed: what Retry and Catch look at."""
     error: str
     cause: str = ""
-
-
-class _Waiting(Exception):  # noqa: N818
-    """Nothing runs: the execution waits for its token."""
 
 
 def definition(path: Path, **values: Any) -> dict[str, Any]:
@@ -90,11 +70,8 @@ class Execution:
     input: str
     state: str
     data: Any
-    status: str = "RUNNING"             # RUNNING | SUCCEEDED | FAILED | ABORTED
+    status: str = "RUNNING"             # RUNNING | SUCCEEDED | FAILED
     error: str = ""
-    token: str = ""                     # what the state that waits is answered with
-    answer: str | None = None
-    timed_out: bool = False
     path: list[str] = field(default_factory=list)       # every state entered, in order
     attempts: dict[int, int] = field(default_factory=dict)
     pause_seconds: float = 0.0          # what the retries would have waited
@@ -122,36 +99,14 @@ class StateMachine:
             raise ExecutionAlreadyExists(name)
         return {"executionArn": f"{stateMachineArn}:{name}"}
 
-    def send_task_success(self, *, taskToken: str, output: str) -> dict[str, Any]:  # noqa: N803
-        found = next((e for e in self.executions.values() if e.token == taskToken), None)
-        if found is None:
-            raise TaskDoesNotExist(taskToken)
-        found.answer, found.token = output, ""
-        return {}
-
     # --- running it -----------------------------------------------------------------------------------
 
     def run(self, name: str) -> Execution:
-        """Go on until the execution ends or waits."""
+        """Go on until the execution ends."""
         execution = self.executions[name]
         while execution.status == "RUNNING":
-            try:
-                self._one(execution, self.spec["States"])
-            except _Waiting:
-                break
+            self._one(execution, self.spec["States"])
         return execution
-
-    def waits(self, name: str) -> bool:
-        return self.executions[name].status == "RUNNING" and bool(self.executions[name].token)
-
-    def expire(self, name: str) -> None:
-        """The time limit of the state that waits has passed."""
-        self.executions[name].timed_out = True
-
-    def stop(self, name: str) -> None:
-        """An operator's StopExecution: it ends at once, and no step of the job hears of it."""
-        execution = self.executions[name]
-        execution.status, execution.token = "ABORTED", ""
 
     def _one(self, execution: Execution, states: dict[str, Any]) -> None:
         """Run the current state once, and move."""
@@ -177,38 +132,19 @@ class StateMachine:
     def _work(self, execution: Execution, state: dict[str, Any]) -> Any:
         if state["Type"] == "Map":
             return self._map(execution, state)
-        if state["Resource"] == WAIT:
-            return self._ask_and_wait(execution, state)
-        return {"StatusCode": 200, "Payload": self._call(state, execution.data, {})}
+        return {"StatusCode": 200, "Payload": self._call(state, execution.data)}
 
-    def _call(self, state: dict[str, Any], data: Any, context: dict[str, Any]) -> Any:
-        payload = _fill(state["Parameters"], data, context)["Payload"]
+    def _call(self, state: dict[str, Any], data: Any) -> Any:
+        payload = _fill(state["Parameters"], data, {})["Payload"]
         try:
             out = self.invoke(json.loads(json.dumps(payload)))
         except Died as died:
             raise _Failure("Lambda.Unknown", "the worker stopped") from died
         except TookTooLong as late:
-            # The state that waits has days: there it is the function's own time limit that passes.
-            raise _Failure("Sandbox.Timedout" if state["Resource"] == WAIT else "States.Timeout") from late
+            raise _Failure("States.Timeout") from late
         except Exception as e:  # noqa: BLE001  AWS reports the class name of what the function raised
             raise _Failure(type(e).__name__, str(e)) from e
         return json.loads(json.dumps(out))
-
-    def _ask_and_wait(self, execution: Execution, state: dict[str, Any]) -> Any:
-        if execution.timed_out:
-            execution.timed_out, execution.token = False, ""
-            raise _Failure("States.Timeout")
-        if not execution.token and execution.answer is None:
-            execution.token = uuid.uuid4().hex
-            try:
-                self._call(state, execution.data, {"Task": {"Token": execution.token}})
-            except _Failure:
-                execution.token, execution.answer = "", None        # a dead attempt's token wakes nothing
-                raise
-        if execution.answer is None:
-            raise _Waiting
-        answer, execution.answer = json.loads(execution.answer), None
-        return answer
 
     def _map(self, execution: Execution, state: dict[str, Any]) -> list[Any]:
         items, inner = _get(state["ItemsPath"], execution.data), state["ItemProcessor"]

@@ -129,7 +129,6 @@ run "on" {
     long_investigations_enabled = true
     permissions_boundary        = "aref-workload-boundary"
     sales_data_readers          = ["sales", "board"]
-    long_wait_days              = 3
   }
   assert {
     condition = (aws_lambda_function.long[0].function_name == "aref-dev-long" && aws_sfn_state_machine.long[0].name == "aref-dev-long"
@@ -145,25 +144,23 @@ run "on" {
     error_message = "both roles wear the boundary"
   }
   assert {
-    condition = (jsondecode(aws_sfn_state_machine.long[0].definition).TimeoutSeconds == 3 * 86400 + 8 * 3600
-      && jsondecode(aws_sfn_state_machine.long[0].definition).States.AskApproval.TimeoutSeconds == 3 * 86400
+    condition = (jsondecode(aws_sfn_state_machine.long[0].definition).TimeoutSeconds == 26 * 3600
       && jsondecode(aws_sfn_state_machine.long[0].definition).States.Test.MaxConcurrency == 4
       && jsondecode(aws_sfn_state_machine.long[0].definition).States.Start.TimeoutSeconds == 330
     && jsondecode(aws_sfn_state_machine.long[0].definition).States.Start.Parameters.FunctionName == aws_lambda_function.long[0].arn)
-    error_message = "the definition file is filled with this environment's numbers; the wait has an end"
+    error_message = "the definition file is filled with this environment's numbers"
   }
   assert {
     condition = (aws_lambda_function.chat.environment[0].variables["LONG_INVESTIGATIONS"] == "1"
       && aws_lambda_function.chat.environment[0].variables["LONG_STATE_MACHINE_ARN"] == aws_sfn_state_machine.long[0].arn
-      && alltrue([for name in ["LONG_INVESTIGATIONS", "LONG_WAIT_DAYS", "AUTH_USER_POOL_ID", "SALES_DATA_READERS", "STATE_TABLE", "BLOB_STORE", "BUDGET_TABLE", "DOC_INDEX_BUCKET", "EMBEDDER"] :
+      && alltrue([for name in ["LONG_INVESTIGATIONS", "AUTH_USER_POOL_ID", "SALES_DATA_READERS", "STATE_TABLE", "BLOB_STORE", "BUDGET_TABLE", "DOC_INDEX_BUCKET", "EMBEDDER"] :
     aws_lambda_function.chat.environment[0].variables[name] == aws_lambda_function.long[0].environment[0].variables[name]]))
     error_message = "the API and the steps read the same store, files, books, index, pool and readers"
   }
   assert {
     condition = (aws_lambda_function.long[0].environment[0].variables["SALES_DATA_READERS"] == "sales,board"
-      && aws_lambda_function.long[0].environment[0].variables["LONG_WAIT_DAYS"] == "3"
     && !contains(keys(aws_lambda_function.long[0].environment[0].variables), "FORECAST_MCP_URL"))
-    error_message = "the readers and the wait reach the steps; a step reads the forecast file itself"
+    error_message = "the readers reach the steps; a step reads the forecast file itself"
   }
   assert {
     condition     = jsondecode(aws_s3_object.site_config.content).long_investigations == true
@@ -182,8 +179,8 @@ run "the_routes_need_a_token" {
     service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
   }
   assert {
-    condition     = length(aws_apigatewayv2_route.long) == 8 && alltrue([for route in aws_apigatewayv2_route.long : route.authorization_type == "JWT"])
-    error_message = "eight routes, each behind the JWT authorizer"
+    condition     = length(aws_apigatewayv2_route.long) == 7 && alltrue([for route in aws_apigatewayv2_route.long : route.authorization_type == "JWT"])
+    error_message = "seven routes, each behind the JWT authorizer"
   }
 }
 
@@ -198,13 +195,13 @@ run "the_grants_are_no_wider" {
       "bedrock:InvokeModel", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query",
       "dynamodb:DeleteItem", "s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3vectors:QueryVectors",
       "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:GetIndex", "s3vectors:PutVectors", "s3vectors:DeleteVectors",
-      "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser", "states:SendTaskSuccess",
+      "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser",
     "logs:CreateLogStream", "logs:PutLogEvents"])
     error_message = "the steps may do these things and nothing else"
   }
   assert {
-    condition     = [for s in jsondecode(aws_iam_role_policy.long[0].policy).Statement : s.Sid if contains(s.Resource, "*")] == ["AnswerATaskToken"]
-    error_message = "only the task token has no resource to name"
+    condition     = [for s in jsondecode(aws_iam_role_policy.long[0].policy).Statement : s.Sid if contains(s.Resource, "*")] == []
+    error_message = "every right names its resource"
   }
   assert {
     condition = alltrue([for s in concat(jsondecode(aws_iam_role_policy.long[0].policy).Statement, jsondecode(aws_iam_role_policy.chat_long[0].policy).Statement) :
@@ -214,9 +211,9 @@ run "the_grants_are_no_wider" {
   }
   assert {
     condition = toset(flatten([for s in jsondecode(aws_iam_role_policy.chat_long[0].policy).Statement : s.Action])) == toset([
-      "states:StartExecution", "states:SendTaskSuccess", "cognito-idp:AdminGetUser",
-    "cognito-idp:AdminListGroupsForUser", "s3vectors:PutVectors", "s3vectors:DeleteVectors"])
-    error_message = "the chat gains these six actions and no other"
+      "states:StartExecution", "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser",
+    "s3vectors:DeleteVectors"])
+    error_message = "the chat gains these four actions and no other"
   }
   assert {
     condition     = jsondecode(aws_iam_role_policy.long_sfn[0].policy).Statement[0].Resource == [aws_lambda_function.long[0].arn]
@@ -232,9 +229,8 @@ run "bad_numbers_are_refused" {
   command = plan
   variables {
     long_investigations_enabled = true
-    long_wait_days              = 0
     long_parallel               = 5
     sales_data_readers          = []
   }
-  expect_failures = [var.long_wait_days, var.long_parallel, var.sales_data_readers]
+  expect_failures = [var.long_parallel, var.sales_data_readers]
 }

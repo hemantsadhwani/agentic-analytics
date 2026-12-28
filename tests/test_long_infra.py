@@ -56,10 +56,8 @@ def test_the_times_fit_into_each_other() -> None:
     assert f"expiration {{ days = {limits.keep_days} }}" in lifecycle
 
 
-def test_the_boundary_allows_all_but_the_one_line_the_owner_must_accept() -> None:
-    """``states:SendTaskSuccess`` has no resource to name, so it can only be allowed on ``*``. The guard
-    in test_deploy_pipeline.py refuses that until a person lists it there. So the line is not in the
-    boundary: the runbook holds it, for the owner."""
+def test_the_boundary_allows_every_right_the_feature_asks_for() -> None:
+    """So switching it on needs no new permission."""
     text = (ROOT / "infra" / "bootstrap" / "boundary.json.tftpl").read_text(encoding="utf-8")
     text = text.replace("${region}", "ap-south-1").replace("${account_id}", "111122223333")
     boundary = json.loads(text)
@@ -67,10 +65,8 @@ def test_the_boundary_allows_all_but_the_one_line_the_owner_must_accept() -> Non
     allowed = {action for statement in boundary["Statement"] for action in (
         [statement["Action"]] if isinstance(statement["Action"], str) else statement["Action"])}
     wanted = set(re.findall(r'"((?:states|cognito-idp|s3vectors|s3|lambda|logs|bedrock):\w+)"', TF))
-    assert {"states:SendTaskSuccess", "cognito-idp:AdminGetUser"} <= wanted
-    assert wanted - allowed == {"states:SendTaskSuccess"}
-    runbook = (ROOT / "docs" / "runbooks" / "long_investigations.md").read_text(encoding="utf-8")
-    assert '"Action": "states:SendTaskSuccess"' in runbook and "NO_RESOURCE_WRITES" in runbook
+    assert {"states:StartExecution", "cognito-idp:AdminGetUser"} <= wanted
+    assert wanted - allowed == set()
 
 
 def test_an_operator_deletes_one_case_by_its_id(monkeypatch: Any, capsys: Any) -> None:

@@ -23,7 +23,7 @@ from agentic_reporting.investigate.tasks import Found, Result, Task
 from agentic_reporting.long_investigation import codec
 from agentic_reporting.long_investigation.access import Directory
 from agentic_reporting.long_investigation.cases import Cases
-from agentic_reporting.long_investigation.data import version_of
+from agentic_reporting.long_investigation.data import Shelf
 from agentic_reporting.long_investigation.ledger import Ledger
 from agentic_reporting.long_investigation.records import Job, Records
 from agentic_reporting.long_investigation.rules import LongRules, data_readers
@@ -38,19 +38,22 @@ class Bench:
     """Everything a step needs, built once per worker (``handler.bench_from_env``)."""
     records: Records
     ledger: Ledger
-    investigator: Investigator | None      # the database, the models, the documents, the forecasts;
-                                           # None: only what comes after the answer can be done (``here``)
+    investigator: Investigator             # the database, the models, the documents, the forecasts
     directory: Directory
-    states: Any                            # ``states.StepFunctions``
     rules: LongRules
     cases: Cases | None = None
     data_readers: Callable[[], list[str]] = data_readers      # the groups that may read the sales data now
     paused: bool = False                   # the owner's kill switch (DEMO_ENABLED)
     clock: Callable[[], float] = field(default=time.time)
 
-    def version(self) -> dict[str, str]:
-        assert self.investigator is not None, "a step that reads data needs an investigator"
-        return version_of(self.investigator.db, self.investigator.forecasts, self.investigator.docs)
+    @property
+    def shelf(self) -> Shelf:
+        """The data files the jobs keep, beside their large results."""
+        return Shelf(self.ledger.blobs)
+
+    def on(self, job: Job, version: dict[str, str]) -> Bench:
+        """This bench on the data ``job`` began with."""
+        return replace(self, investigator=self.shelf.open(job.id, version, self.investigator))
 
     def day_is_open(self) -> bool:
         """False once everybody's dollars of today are used up: then no model is asked."""
@@ -106,7 +109,6 @@ def restore(bench: Bench, job: Job, groups: frozenset[str], rounds: list[Round],
             allowance: Allowance) -> Run:
     """The investigation as it stood after ``rounds``, ready for the next step. ``groups``: the
     person's groups as asked a moment ago."""
-    assert bench.investigator is not None, "a step that reads data needs an investigator"
     allowed = allowance if bench.day_is_open() else Allowance(0.0, 0)
     base = _for_groups(bench.investigator, groups)
     step_caps = bench.rules.caps(caps(load_playbook(base.playbook_path)), allowed.usd, allowed.calls)

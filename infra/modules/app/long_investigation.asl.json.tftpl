@@ -1,11 +1,11 @@
 {
-  "Comment": "One long investigation (ADR-0049): rounds of choose, test, check and save, then an answer a person approves.",
+  "Comment": "One long investigation (ADR-0049): rounds of choose, test, check and save, then the answer.",
   "StartAt": "Start",
   "TimeoutSeconds": ${job_seconds},
   "States": {
     "Start": {
       "Type": "Task",
-      "Comment": "Fix the version of the data; look for similar past cases.",
+      "Comment": "Copy the data files the job will read to its end; look for similar past cases.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${function_arn}",
@@ -79,7 +79,7 @@
     },
     "Choose": {
       "Type": "Task",
-      "Comment": "Choose the next tasks: code first, the planner model only while no part stands out.",
+      "Comment": "Choose the possible causes to look up next: code first, the planner model only while no part stands out.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${function_arn}",
@@ -482,230 +482,15 @@
       "Choices": [
         {
           "Variable": "$.go",
-          "StringEquals": "wait",
-          "Next": "AskApproval"
-        }
-      ],
-      "Default": "Stopped"
-    },
-    "AskApproval": {
-      "Type": "Task",
-      "Comment": "Leave the answer with an approver. Nothing runs while it waits; the wait has an end.",
-      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
-      "Parameters": {
-        "FunctionName": "${function_arn}",
-        "Payload": {
-          "step": "ask",
-          "job.$": "$.job",
-          "owner.$": "$.owner",
-          "token.$": "$$.Task.Token"
-        }
-      },
-      "TimeoutSeconds": ${wait_seconds},
-      "ResultPath": null,
-      "Retry": [
-        {
-          "ErrorEquals": [
-            "States.Timeout"
-          ],
-          "MaxAttempts": 0
-        },
-        {
-          "ErrorEquals": [
-            "Lambda.TooManyRequestsException",
-            "Lambda.ServiceException",
-            "Lambda.AWSLambdaException",
-            "Lambda.SdkClientException"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 120
-        },
-        {
-          "ErrorEquals": [
-            "States.Timeout",
-            "Lambda.Unknown",
-            "Sandbox.Timedout",
-            "Runtime.ExitError"
-          ],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 4,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        },
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 10,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        }
-      ],
-      "Catch": [
-        {
-          "ErrorEquals": [
-            "States.Timeout"
-          ],
-          "ResultPath": "$.error",
-          "Next": "Expired"
-        },
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "ResultPath": "$.error",
-          "Next": "Fail"
-        }
-      ],
-      "Next": "Finish"
-    },
-    "Finish": {
-      "Type": "Task",
-      "Comment": "Do what the person said.",
-      "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {
-        "FunctionName": "${function_arn}",
-        "Payload": {
-          "step": "finish",
-          "job.$": "$.job",
-          "owner.$": "$.owner"
-        }
-      },
-      "TimeoutSeconds": ${step_seconds},
-      "OutputPath": "$.Payload",
-      "Retry": [
-        {
-          "ErrorEquals": [
-            "Lambda.TooManyRequestsException",
-            "Lambda.ServiceException",
-            "Lambda.AWSLambdaException",
-            "Lambda.SdkClientException"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 120
-        },
-        {
-          "ErrorEquals": [
-            "States.Timeout",
-            "Lambda.Unknown",
-            "Sandbox.Timedout",
-            "Runtime.ExitError"
-          ],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 4,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        },
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 10,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        }
-      ],
-      "Catch": [
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "ResultPath": "$.error",
-          "Next": "Fail"
-        }
-      ],
-      "Next": "Decided"
-    },
-    "Expired": {
-      "Type": "Task",
-      "Comment": "The wait is over: nobody decided, or the wake-up was lost.",
-      "Resource": "arn:aws:states:::lambda:invoke",
-      "Parameters": {
-        "FunctionName": "${function_arn}",
-        "Payload": {
-          "step": "finish",
-          "job.$": "$.job",
-          "owner.$": "$.owner",
-          "expired": true
-        }
-      },
-      "TimeoutSeconds": ${step_seconds},
-      "OutputPath": "$.Payload",
-      "Retry": [
-        {
-          "ErrorEquals": [
-            "Lambda.TooManyRequestsException",
-            "Lambda.ServiceException",
-            "Lambda.AWSLambdaException",
-            "Lambda.SdkClientException"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 120
-        },
-        {
-          "ErrorEquals": [
-            "States.Timeout",
-            "Lambda.Unknown",
-            "Sandbox.Timedout",
-            "Runtime.ExitError"
-          ],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 4,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        },
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "IntervalSeconds": 5,
-          "MaxAttempts": 10,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL",
-          "MaxDelaySeconds": 60
-        }
-      ],
-      "Catch": [
-        {
-          "ErrorEquals": [
-            "States.ALL"
-          ],
-          "ResultPath": "$.error",
-          "Next": "Fail"
-        }
-      ],
-      "Next": "Decided"
-    },
-    "Decided": {
-      "Type": "Choice",
-      "Choices": [
-        {
-          "Variable": "$.go",
           "StringEquals": "keep",
           "Next": "KeepCase"
         }
       ],
-      "Default": "Finished"
+      "Default": "Stopped"
     },
     "KeepCase": {
       "Type": "Task",
-      "Comment": "An approved finding becomes a past case. The approval stands, whatever happens here.",
+      "Comment": "Where the change sat becomes a past case. The answer stands, whatever happens here.",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "${function_arn}",
@@ -835,12 +620,12 @@
     },
     "Stopped": {
       "Type": "Succeed",
-      "Comment": "The job ended itself: cancelled, no right to the data any more, or the data changed. No alarm."
+      "Comment": "The job ended itself: done with no past case to keep, stopped by its owner, or no right to the data any more. No alarm."
     },
     "CaseNotKept": {
       "Type": "Fail",
       "Error": "PastCaseNotKept",
-      "Cause": "The answer is approved, but its past case could not be kept. The next look at the job tries again."
+      "Cause": "The answer stands, but its past case could not be kept. A later question on the same thing finds no hint."
     },
     "Failed": {
       "Type": "Fail",

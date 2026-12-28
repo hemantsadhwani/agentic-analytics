@@ -12,7 +12,6 @@ from __future__ import annotations
 from typing import Any
 
 INVOKE = "arn:aws:states:::lambda:invoke"
-WAIT = f"{INVOKE}.waitForTaskToken"
 MACHINE = {"Comment", "StartAt", "TimeoutSeconds", "States"}
 EVERYWHERE = {"Type", "Comment", "Next", "End"}
 KNOWN = {
@@ -55,7 +54,7 @@ def _states(first: str, states: dict[str, Any]) -> None:
 
 
 def _task(name: str, state: dict[str, Any]) -> None:
-    if state["Resource"] not in (INVOKE, WAIT):
+    if state["Resource"] != INVOKE:
         raise ValueError(f"state {name}: resource {state['Resource']}")
     _only(f"the parameters of {name}", state["Parameters"], {"FunctionName", "Payload", "Payload.$"})
     _whole(f"state {name}", state, "TimeoutSeconds", 1)

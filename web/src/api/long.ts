@@ -40,26 +40,20 @@ export async function said<T>(call: () => Promise<Reply<T>>): Promise<Said<T>> {
   }
 }
 
-/** It works right now: it runs, or a decision was made that the job has not done yet. */
-export const moves = (job: LongJob) => job.status === "queued" || job.status === "running" || (job.status === "waiting" && !!job.decision);
-
-/** A job that waits for a person changes when the person decides: a calm look is enough. */
-export const WAIT_POLL_MS = 20_000;
-/** After so many looks an open page stops asking by itself: an hour for a job that runs, four for one that waits. */
+/** After so many looks an open page stops asking by itself: an hour. */
 export const MOST_LOOKS = 720;
 
-/** When to ask again: soon while something works, calmly while a person is awaited, never once all ended. */
+/** When to ask again: soon while something works, never once all ended. */
 export function pace(jobs: LongJob[], looks: number): number | false {
-  if (looks >= MOST_LOOKS) return false;
-  if (jobs.some(moves)) return POLL_MS;
-  return jobs.some((job) => job.status === "waiting") ? WAIT_POLL_MS : false;
+  const works = jobs.some((job) => job.status === "queued" || job.status === "running");
+  return works && looks < MOST_LOOKS ? POLL_MS : false;
 }
 
 export function useLongJobs() {
   return useQuery({
     queryKey: longKeys.all,
     queryFn: () => said(() => api.GET("/api/me/long")),
-    refetchInterval: (q) => (q.state.data?.ok ? pace([...(q.state.data.body.jobs ?? []), ...(q.state.data.body.to_decide ?? [])], q.state.dataUpdateCount) : false),
+    refetchInterval: (q) => (q.state.data?.ok ? pace(q.state.data.body.jobs ?? [], q.state.dataUpdateCount) : false),
   });
 }
 
@@ -79,17 +73,10 @@ export function useStartLong() {
   });
 }
 
-/** Stop, approve or reject one job. */
-export function useSayLong(id: string) {
+export function useStopLong(id: string) {
   const qc = useQueryClient();
-  const path = { job: id };
   return useMutation({
-    mutationFn: (what: { decision: "cancel" | "approve" | "reject"; note?: string }) =>
-      said<LongJob>(() =>
-        what.decision === "cancel"
-          ? api.POST("/api/me/long/{job}/cancel", { params: { path } })
-          : api.POST("/api/me/long/{job}/decision", { params: { path }, body: { decision: what.decision, note: what.note ?? "" } }),
-      ),
+    mutationFn: () => said<LongJob>(() => api.POST("/api/me/long/{job}/cancel", { params: { path: { job: id } } })),
     onSettled: () => qc.invalidateQueries({ queryKey: longKeys.all }),
   });
 }

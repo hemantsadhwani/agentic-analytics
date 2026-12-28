@@ -48,6 +48,5 @@ def bench_from_env(app: Any) -> Bench:
     rules, store = settings.load(), DynamoStore(os.environ["STATE_TABLE"])
     return Bench(Records(store, rules),
                  _ledger(store, open_blobs(os.environ["BLOB_STORE"]), budget_from_env(), rules),
-                 investigator_for(app), CognitoDirectory(settings.user_pool()),
-                 StepFunctions(settings.state_machine()), rules, cases=cases_from_env(store, rules),
-                 paused=not app.enabled)
+                 investigator_for(app), CognitoDirectory(settings.user_pool()), rules,
+                 cases=cases_from_env(store, rules), paused=not app.enabled)

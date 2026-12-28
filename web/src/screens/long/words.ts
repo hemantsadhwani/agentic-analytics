@@ -5,20 +5,16 @@ import type { LongJob } from "@/api/long";
 export const STATUS: Record<LongJob["status"], { label: string; tone: Tone }> = {
   queued: { label: "Starting", tone: "neutral" },
   running: { label: "Running", tone: "neutral" },
-  waiting: { label: "Waiting for an approver", tone: "warn" },
-  approved: { label: "Approved", tone: "good" },
-  rejected: { label: "Rejected", tone: "bad" },
+  done: { label: "Done", tone: "good" },
   cancelled: { label: "Stopped by you", tone: "neutral" },
-  expired: { label: "Nobody decided in time", tone: "neutral" },
   stopped: { label: "Stopped", tone: "warn" },
   failed: { label: "Failed", tone: "bad" },
 };
 
 const DOING: Record<string, string> = {
-  choose: "Choosing the next tests",
-  test: "Running the tests",
-  write: "Writing the answer",
-  ask: "Checking the answer",
+  choose: "Choosing what to look up next",
+  test: "Looking up possible causes",
+  write: "Writing and checking the answer",
 };
 
 const ENDED: Record<string, string> = {
@@ -35,8 +31,8 @@ const ENDED: Record<string, string> = {
 /** One line on where the job is, or why its rounds ended. */
 export function whereItIs(job: LongJob): string {
   if (job.status === "queued") return "It starts in a moment.";
+  if (job.stopping) return "It stops in a moment.";
   if (job.status === "running") return `Round ${job.round}: ${DOING[job.doing ?? ""] ?? "Working"}.`;
-  if (job.decision && job.status === "waiting") return "Decided. It finishes in a moment.";
   if (job.why) return job.why;
   const why = ENDED[job.rounds_ended ?? ""];
   return why ? `${job.round} ${job.round === 1 ? "round" : "rounds"}; then ${why}.` : "";

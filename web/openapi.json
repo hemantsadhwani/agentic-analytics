@@ -813,68 +813,9 @@
         "title": "LongAnswer",
         "type": "object"
       },
-      "LongDecision": {
-        "additionalProperties": false,
-        "description": "What a person said. The job does it a moment later.",
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "name": {
-            "default": "",
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "title": "Note",
-            "type": "string"
-          },
-          "what": {
-            "enum": [
-              "approve",
-              "reject",
-              "cancel",
-              "expired"
-            ],
-            "title": "What",
-            "type": "string"
-          }
-        },
-        "required": [
-          "what",
-          "at"
-        ],
-        "title": "LongDecision",
-        "type": "object"
-      },
-      "LongDecisionRequest": {
-        "properties": {
-          "decision": {
-            "enum": [
-              "approve",
-              "reject"
-            ],
-            "title": "Decision",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "maxLength": 500,
-            "title": "Note",
-            "type": "string"
-          }
-        },
-        "required": [
-          "decision"
-        ],
-        "title": "LongDecisionRequest",
-        "type": "object"
-      },
       "LongJob": {
         "additionalProperties": false,
-        "description": "One job. ``answer`` is there while it waits and once it is approved.",
+        "description": "One job of yours. ``answer`` is there once it is done.",
         "properties": {
           "answer": {
             "anyOf": [
@@ -894,21 +835,6 @@
             "title": "Budget Usd",
             "type": "number"
           },
-          "can_decide": {
-            "default": false,
-            "title": "Can Decide",
-            "type": "boolean"
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LongDecision"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "doing": {
             "default": "",
             "title": "Doing",
@@ -917,10 +843,6 @@
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "mine": {
-            "title": "Mine",
-            "type": "boolean"
           },
           "model_calls": {
             "default": 0,
@@ -950,16 +872,18 @@
             "enum": [
               "queued",
               "running",
-              "waiting",
-              "approved",
-              "rejected",
+              "done",
               "cancelled",
-              "expired",
               "stopped",
               "failed"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "stopping": {
+            "default": false,
+            "title": "Stopping",
+            "type": "boolean"
           },
           "tasks": {
             "items": {
@@ -979,17 +903,6 @@
             "title": "Updated At",
             "type": "string"
           },
-          "waits_until": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waits Until"
-          },
           "why": {
             "default": "",
             "title": "Why",
@@ -1002,28 +915,20 @@
           "status",
           "asked_at",
           "updated_at",
-          "budget_usd",
-          "mine"
+          "budget_usd"
         ],
         "title": "LongJob",
         "type": "object"
       },
       "LongJobs": {
         "additionalProperties": false,
-        "description": "Your jobs, and the jobs of others that wait for an approver (only for an approver).",
+        "description": "Your jobs, the newest first.",
         "properties": {
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/LongJob"
             },
             "title": "Jobs",
-            "type": "array"
-          },
-          "to_decide": {
-            "items": {
-              "$ref": "#/components/schemas/LongJob"
-            },
-            "title": "To Decide",
             "type": "array"
           }
         },
@@ -3981,7 +3886,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Your long investigations, and those that wait for you.",
+        "summary": "Your long investigations.",
         "tags": [
           "long"
         ]
@@ -4355,138 +4260,6 @@
           }
         },
         "summary": "Stop your own long investigation.",
-        "tags": [
-          "long"
-        ]
-      }
-    },
-    "/api/me/long/{job}/decision": {
-      "post": {
-        "operationId": "decision_api_me_long__job__decision_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "job",
-            "required": true,
-            "schema": {
-              "title": "Job",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LongDecisionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LongJob"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LongRefused"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Approve or reject an answer that waits. Approvers only.",
         "tags": [
           "long"
         ]

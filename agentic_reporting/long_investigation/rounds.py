@@ -30,7 +30,7 @@ def start(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
     bench, job = step.bench, step.job
 
     def work() -> Done:
-        version, cases = {"version": bench.version()}, bench.cases
+        version, cases = {"version": bench.shelf.keep(job.id, bench.investigator)}, bench.cases
         if cases is None:
             return Done({**version, "similar": []})
         spent = cases.embedding_usd()

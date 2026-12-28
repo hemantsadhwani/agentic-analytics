@@ -15,7 +15,6 @@ from agentic_reporting.investigate.run import Run
 from agentic_reporting.long_investigation.access import narrowest
 from agentic_reporting.long_investigation.bench import Allowance, Bench, Round, restore
 from agentic_reporting.long_investigation.cases import Case
-from agentic_reporting.long_investigation.data import changed
 from agentic_reporting.long_investigation.ledger import Done
 from agentic_reporting.long_investigation.records import Job
 
@@ -27,12 +26,13 @@ class Stopped(Exception):  # noqa: N818  (what happened, not an error)
 
 
 class CheckFailed(Exception):
-    """The written answer did not pass its checks: nobody is asked to approve it."""
+    """The written answer did not pass its checks: nobody gets to see it."""
 
 
 @dataclass(frozen=True)
 class Step:
-    """One step at work: the job, and the person's groups as they are now."""
+    """One step at work: the job, and the person's groups as they are now. ``bench`` reads the data the
+    job began with."""
     bench: Bench
     job: Job
     groups: frozenset[str]
@@ -47,26 +47,8 @@ class Step:
         return restore(self.bench, self.job, self.groups, rounds, allowance)
 
     def once(self, name: str, work: Callable[[], Done]) -> dict[str, Any]:
-        """The step's kept result. The data is looked at again before a new result is kept, so
-        nothing read while the data changed is ever kept."""
-        def work_on_one_version() -> Done:
-            done = work()
-            try:
-                self.same_data()
-            except Stopped:
-                self.bench.ledger.charge_lost(self.job, done)
-                raise
-            return done
-        return self.bench.ledger.once(self.job, name, work_on_one_version).out
-
-    def same_data(self) -> None:
-        started = self.bench.ledger.read(self.job, "start")
-        if started is None:
-            return
-        different = changed(started.out["version"], self.bench.version())
-        if different:
-            raise Stopped(f"The data changed while this ran ({', '.join(different)}), so it was "
-                          "stopped: one answer never mixes two versions. Start it again.")
+        """The step's kept result; ``work`` makes it when there is none."""
+        return self.bench.ledger.once(self.job, name, work).out
 
 
 def before_round(step: Step, number: int) -> dict[str, Any]:

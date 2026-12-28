@@ -1,7 +1,7 @@
 """What the page gets about a long investigation. Shapes only; ``desk`` fills them.
 
-A view is made for one person at one moment. It never says who owns a job or a case: only
-whether it is yours.
+A view is made for one person at one moment. A job is only ever shown to who asked for it. A case
+never says whose it is: only whether it is yours.
 """
 
 from __future__ import annotations
@@ -12,8 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_reporting.investigate.wire import WireInvestigation
 
-Status = Literal["queued", "running", "waiting", "approved", "rejected", "cancelled", "expired",
-                 "stopped", "failed"]
+Status = Literal["queued", "running", "done", "cancelled", "stopped", "failed"]
 
 
 class _View(BaseModel):
@@ -30,14 +29,6 @@ class LongTask(_View):
     note: str = ""
 
 
-class LongDecision(_View):
-    """What a person said. The job does it a moment later."""
-    what: Literal["approve", "reject", "cancel", "expired"]
-    name: str = ""
-    note: str = ""
-    at: str
-
-
 class SimilarCase(_View):
     """A similar past case that was tested first. ``holds``: today's numbers say the same."""
     id: str
@@ -52,33 +43,29 @@ class LongAnswer(_View):
 
 
 class LongJob(_View):
-    """One job. ``answer`` is there while it waits and once it is approved."""
+    """One job of yours. ``answer`` is there once it is done."""
     id: str
     question: str
     understood: list[str] = Field(default_factory=list)
     status: Status
-    doing: str = ""                       # choose | test | write | ask, while it runs
+    doing: str = ""                       # choose | test | write, while it runs
     round: int = 0
     # goal | budget | nothing_new | nothing_left | no_parts | no_change | rounds | time
     rounds_ended: str = ""
-    why: str = ""                         # why the job ended, when no approval ended it
+    why: str = ""                         # why the job ended without an answer
     asked_at: str
     updated_at: str
-    waits_until: str | None = None
     spent_usd: float = 0.0
     budget_usd: float
     model_calls: int = 0
-    mine: bool
-    can_decide: bool = False              # you may approve it
-    decision: LongDecision | None = None
+    stopping: bool = False                # you told it to stop; it does at its next step
     tasks: list[LongTask] = Field(default_factory=list)
     answer: LongAnswer | None = None
 
 
 class LongJobs(_View):
-    """Your jobs, and the jobs of others that wait for an approver (only for an approver)."""
+    """Your jobs, the newest first."""
     jobs: list[LongJob] = Field(default_factory=list)
-    to_decide: list[LongJob] = Field(default_factory=list)
 
 
 class LongRefused(_View):

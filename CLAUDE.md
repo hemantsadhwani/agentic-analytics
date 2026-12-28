@@ -110,10 +110,11 @@ agentic_reporting/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (pu
                        capacity.tf (demo | full; full is designed, never applied), backup.tf, secrets.tf.
                        Threads and paused runs are deleted 90 days after their last use
 agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Functions job, and past cases (S3 Vectors).
-                       OFF (Terraform long_investigations_enabled = false), not deployed; the owner applies a boundary
-                       change first (docs/runbooks/long_investigations.md). desk.py = the API's rules, steps.py = one
-                       step (rights + data version asked again each time), ledger.py = a result once, dollars once,
-                       here.py = the API ends a job that Step Functions does not wake, forget.py = "forget everything",
+                       OFF (Terraform long_investigations_enabled = false), not deployed; needs no new permission, only
+                       the case index first (docs/runbooks/long_investigations.md). Starts under a quick one that hit
+                       a limit (web ContinueLong.tsx); nobody approves an answer. data.py = the job's own copy of the
+                       data, desk.py = the API's rules, steps.py = one
+                       step (rights asked again each time), ledger.py = a result once, dollars once, forget.py = "forget everything",
                        cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
                        eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
                        eval/long_investigation_eval.py --fake runs in CI. Off (switches.py), the service loads none of its
