@@ -122,6 +122,7 @@ python -m eval.long_investigation_eval --fake
 
 **Proof on dev, 28 Dec 2026.** Two jobs with the same question, both right, $0.0027 each. The page was left while the first one ran.
 The database did not know the new function yet, so that job failed ten tries of one step, in three minutes. The repair came just in time: the next try, the last one allowed, went through, and the job went on by itself.
+While it ran, the sales pipeline put a new data version live. The first job finished on the version it started with; the second used the new one.
 The second took 12 seconds and looked first at what the first had found. The quick investigation took 22, with the graph just waking up.
 
 **Proof, offline.**
