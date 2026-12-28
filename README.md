@@ -309,7 +309,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0049; not every number is used) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0050; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -443,9 +443,10 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
 [0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
 [0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
+[0046 learning new names from how people ask (failed its proofs)](docs/adr/0046-learning-new-names.md) ·
 [0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md) ·
-[0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md) ·
-[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md)
+[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md) ·
+[0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
