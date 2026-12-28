@@ -1,0 +1,18 @@
+{
+ "about": "Holds on the product's own texts that a person released, by the text's sha256 (ADR-0048). Written by python -m eval.own_texts release. The hold stays in screened_texts.json.",
+ "releases": {
+  "a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327": {
+   "id": "promotion:half-price-pedal-sale",
+   "held_by": [
+    "model"
+   ],
+   "model": "deepseek.v3.2",
+   "question_version": "23a93f157c5e",
+   "guardrail_version": "1",
+   "reply": null,
+   "released_by": "owner",
+   "why": "It is our own promotion note, written by us, and holds no order to the assistant.",
+   "at": "2026-12-28T00:50:23+00:00"
+  }
+ }
+}

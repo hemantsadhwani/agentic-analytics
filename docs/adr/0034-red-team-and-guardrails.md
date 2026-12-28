@@ -2,6 +2,7 @@
 
 **Status:** decided 10 Dec 2026 (approved build plan); built and measured 17 Dec 2026 on branch `redteam`. **Live on prod since 17 Dec 2026** (`release-13ecfc0`; dev the same day).
 The managed layer (Amazon Bedrock Guardrails) is ON in dev and prod since the owner applied the bootstrap change on 17 Dec 2026 (`docs/runbooks/redteam.md`), and was measured once against dev's guardrail (section "Results"). Every number below comes from a file in `eval/results/`.
+**Added 28 Dec 2026:** all nine wins on the real model came through a document. [ADR-0048](0048-screen-documents-before-they-are-stored.md) screens documents before they are stored: built, off by default, not deployed.
 
 **In one line:** We attack every part that reads text it did not write, count how often the attack wins, put code checks where it won, and count again on a set written after the fixes. A managed guardrail sits behind the code, and it can only add a refusal.
 

@@ -17,13 +17,14 @@ Rules every step keeps:
 * **A failed document changes nothing.** ``check`` leaves its result in the version's work
   folder; only ``index`` moves it to ``chunks/``, and puts the previous files back if the index
   cannot be written. Until then the document's previous version is still what the chat reads.
+* **A version with nothing to show never replaces another live one.** ``index`` stops with
+  ``NothingToPublish``, the record says ``not published``, and the run fails so that a person looks.
 * **Limits are checked first.** Size, page count and picture count are capped before any paid
   call (``Limits``). A file over a cap is refused with the reason; it is not half-read.
 """
 
 from __future__ import annotations
 
-import contextlib
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,13 +33,13 @@ from typing import Any
 
 import yaml
 
-from agentic_reporting.ingest import checks, chunker, describe, indexer
-from agentic_reporting.ingest.model import EVERYONE, SOURCE, ParseResult, doc_id_of, sha256
+from agentic_reporting.ingest import chunker, describe, door, indexer, publishing, screening
+from agentic_reporting.ingest.blocked import is_blocked
+from agentic_reporting.ingest.model import EVERYONE, SOURCE, ParseResult, Rejected, doc_id_of, sha256
 from agentic_reporting.ingest.parsers import ParseFailed, Parser, Source, get_parser
 from agentic_reporting.ingest.workspace import (
     JSON,
     Store,
-    check_doc_id,
     chunks_key,
     get_chunks,
     get_json,
@@ -56,11 +57,9 @@ PIPELINE = "ingest-1"            # part of "is this file already done": bump it 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOCUMENTS = ROOT / "specs" / "documents.yaml"
 PDF = "application/pdf"
+FAIL_STATUS = {"Rejected": "rejected", door.DoorRefused.__name__: "refused",
+               publishing.NothingToPublish.__name__: "not published"}       # any other error: "failed"
 PARSE_POLLS = 60                 # a managed parser job is asked this many times, then failed
-
-
-class Rejected(ValueError):
-    """The file is refused (wrong place, wrong type, over a cap). Not retried, nothing indexed."""
 
 
 @dataclass(frozen=True)
@@ -86,9 +85,16 @@ class Settings:
     limits: Limits = field(default_factory=Limits)
     fetch: Callable[[str, str], bytes] | None = None     # (bucket, key) -> the uploaded bytes
     workdir: Path | None = None
+    screen: Any = None                           # doc_screen.DocumentScreen; None = off (ADR-0048)
+    door: door.Door | None = None                # approved senders and the virus verdict; None = off
 
     def get_parser(self) -> Parser:
         return get_parser(self.parser, **self.parser_options)
+
+    @property
+    def pipeline(self) -> str:
+        """Part of "is this file already done": screening on, off or changed means "do it again"."""
+        return PIPELINE if self.screen is None else f"{PIPELINE}+screen-{self.screen.version}"
 
 
 def load_folders(path: str | Path = DEFAULT_DOCUMENTS) -> tuple[str, dict[str, list[str]]]:
@@ -117,6 +123,8 @@ def _pdf(s: Settings, state: dict[str, Any]) -> bytes:
 
 
 def _superseded(s: Settings, state: dict[str, Any]) -> bool:
+    if state.get("beside"):        # an earlier version, live again while a newer upload owns the record
+        return False
     record = get_json(s.store, record_key(state["doc_id"])) or {}
     return record.get("sha") != state["sha"]
 
@@ -174,69 +182,42 @@ def mentions_from(db: Path | None) -> Callable[[str], dict[str, list[str]]] | No
 
 # --- layer 1: land ---------------------------------------------------------------------------
 
-def _place_of(s: Settings, key: str) -> tuple[str, str]:
-    """The upload's folder and document id, or ``Rejected`` when the key is not a PDF in a
-    listed folder under the upload prefix."""
-    if not key.startswith(s.prefix):
-        raise Rejected(f"{key!r} is not under {s.prefix!r}")
-    folder, _, name = key[len(s.prefix):].partition("/")
-    if folder not in s.folders or not name or "/" in name:
-        raise Rejected(f"{key!r}: put the file in one of {sorted(s.folders)} under {s.prefix!r}")
-    if not name.lower().endswith(".pdf"):
-        raise Rejected(f"{key!r}: only PDF files are read")
-    try:
-        return folder, check_doc_id(doc_id_of(key))
-    except ValueError as e:
-        raise Rejected(f"{key!r}: {e}") from e
-
-
-def _upload_bytes(s: Settings, event: dict[str, Any], key: str, data: bytes | None) -> bytes:
-    """The uploaded file, fetched if not given, refused when it is too big or not a PDF."""
-    size = event.get("size")
-    if isinstance(size, int) and size > s.limits.max_bytes:
-        raise Rejected(f"{key!r}: {size} bytes, the limit is {s.limits.max_bytes}")
-    if data is None:
-        if s.fetch is None:
-            raise RuntimeError("no way to fetch the upload: Settings.fetch is not set")
-        data = s.fetch(str(event.get("bucket", "")), key)
-    if len(data) > s.limits.max_bytes:
-        raise Rejected(f"{key!r}: {len(data)} bytes, the limit is {s.limits.max_bytes}")
-    if not data.startswith(b"%PDF-"):
-        raise Rejected(f"{key!r}: the file does not start like a PDF")
-    return data
-
-
-def _page_count(s: Settings, key: str, data: bytes) -> int:
-    """The PDF's page count, or ``Rejected`` when it cannot be opened or is over the cap."""
-    from agentic_reporting.ingest.pdfpages import page_count
-    try:
-        pages = page_count(data)
-    except Exception as e:  # noqa: BLE001  pdfium has many ways to say "broken or locked"
-        raise Rejected(f"{key!r}: the PDF cannot be opened ({type(e).__name__})") from e
-    if not 1 <= pages <= s.limits.max_pages:
-        raise Rejected(f"{key!r}: {pages} pages, the limit is {s.limits.max_pages}")
-    return pages
+def wait_at_door(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
+    """Has the sender and the virus verdict arrived? ``pending`` true: ask again (ADR-0048)."""
+    if s.door is None:
+        return {**event, "pending": False}
+    door.place_of(s.prefix, s.folders, str(event["key"]))
+    return door.wait(s.store, s.door, event)
 
 
 def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[str, Any]:
     """Validate the upload, name it, and decide whether there is anything to do."""
     key = str(event["key"])
-    folder, doc_id = _place_of(s, key)
-    data = _upload_bytes(s, event, key, data)
-    pages = _page_count(s, key, data)
+    folder, doc_id = door.place_of(s.prefix, s.folders, key)
+    entry = door.receive(s, event, data)
+    if entry is None:
+        return {"doc_id": doc_id, "key": key, "status": "superseded"}
+    data = entry.data
+    door.check_type(key, data)
+    pages = door.page_count(key, data, s.limits.max_pages)
     sha = sha256(data)
+    if is_blocked(s.store, sha):
+        raise door.DoorRefused(f"{key!r}: this very file was taken out before and is blocked")
     parser = s.get_parser().name
     state = {"doc_id": doc_id, "sha": sha, "key": key, "bucket": event.get("bucket", ""),
-             "folder": folder, "readers": s.folders[folder], "pages": pages, "parser": parser}
+             "folder": folder, "readers": s.folders[folder], "pages": pages, "parser": parser,
+             **entry.facts()}
+    if s.door is not None:
+        door.record_outcome(s.store, event, {"outcome": "let in", "sha": sha, **entry.facts()})
     record = get_json(s.store, record_key(doc_id)) or {}
     same = (record.get("sha"), record.get("parser"), record.get("pipeline"),
-            record.get("readers")) == (sha, parser, PIPELINE, state["readers"])
+            record.get("readers")) == (sha, parser, s.pipeline, state["readers"])
     if same and record.get("status") == "indexed" and not event.get("force"):
         return {**state, "status": "unchanged"}
     s.store.put(work_key(doc_id, sha, "source.pdf"), data, PDF)
     put_json(s.store, record_key(doc_id), {
         "doc_id": doc_id, "sha": sha, "key": key, "folder": folder, "readers": state["readers"],
-        "pages": pages, "bytes": len(data), "parser": parser, "pipeline": PIPELINE,
+        "pages": pages, "bytes": len(data), "parser": parser, "pipeline": s.pipeline, **entry.facts(),
         "status": "running", "landed_at": _now(), "updated_at": _now(),
         "previous": {k: record[k] for k in ("sha", "status", "chunks") if k in record} or None})
     return {**state, "status": "new"}
@@ -355,13 +336,6 @@ def chunk(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     return {**state, "chunk": {"title": title, "chunks": len(made), "by_kind": kinds}}
 
 
-STAGED = ("kept.jsonl", "quarantine.jsonl", "graph.jsonl")     # check's output, in the work folder
-
-
-def _published(doc_id: str) -> tuple[str, str, str]:
-    return chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)
-
-
 def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     """The gate. What passes is kept; what fails is quarantined with its reason. Both stay in
     the version's work folder: ``index`` publishes them, so a failed build publishes nothing."""
@@ -369,7 +343,8 @@ def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     if _superseded(s, state):
         return {**state, "status": "superseded"}
     made = get_chunks(s.store, work_key(doc_id, sha, "chunks.jsonl"))
-    kept, held = checks.check(made)
+    reviewed = screening.review(s, state, made)
+    kept, held = reviewed.kept, reviewed.held
     put_quarantine(s.store, work_key(doc_id, sha, "quarantine.jsonl"), held)
     put_chunks(s.store, work_key(doc_id, sha, "kept.jsonl"), kept)
     links = [{"chunk": c.id, "column": col, "value": v}
@@ -382,44 +357,46 @@ def check(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     reasons: dict[str, int] = {}
     for q in held:
         reasons[q.reason] = reasons.get(q.reason, 0) + 1
-    return {**state, "check": {"kept": len(kept), "quarantined": len(held), "by_reason": reasons,
-                               "graph_links": len(links)}}
+    out = {**state, "check": {"kept": len(kept), "quarantined": len(held), "by_reason": reasons,
+                              "graph_links": len(links)}}
+    if reviewed.report:
+        out["check"]["screen"] = reviewed.report
+    return {**out, "status": "held", "clashes": reviewed.clashes} if reviewed.clashes else out
 
 
 # --- layer 6: index --------------------------------------------------------------------------
 
+def _done(state: dict[str, Any]) -> dict[str, Any]:
+    """What the steps before ``index`` found, for the record."""
+    checked = state.get("check", {})
+    screened = {"screen": checked["screen"]} if "screen" in checked else {}
+    return {"chunks": checked.get("kept"), "quarantined": checked.get("by_reason"),
+            "parse": state.get("parse"), "describe": state.get("describe"), **screened}
+
+
 def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
-    """Publish the checked version and bring the index in step with it. If that fails, the document's
-    previous files are put back, and the index is brought back in step with those."""
+    """Publish the checked version and bring the index in step with it (``publishing.swap_in``). If that
+    fails, the document's previous files are put back, and the index follows those."""
     if state.get("status") == "superseded":
         return state
     if _superseded(s, state):              # a newer upload landed, or the file was deleted
         return {**state, "status": "superseded"}
+    if state.get("status") == "held":      # it states numbers that are not ours: its owner decides
+        _record(s, state, status="held", clashes=state["clashes"], **_done(state), error=None)
+        return state
     doc_id, sha = state["doc_id"], state["sha"]
-    staged = [s.store.get(work_key(doc_id, sha, name)) for name in STAGED]
-    if staged[0] is None:
-        raise RuntimeError(f"{doc_id}: nothing checked; the check step did not finish")
-    before = [s.store.get(k) for k in _published(doc_id)]
-    for k, data in zip(_published(doc_id), staged, strict=True):
-        s.store.put(k, data or b"", "application/x-ndjson")
-    try:
-        stats = indexer.publish(s.store, s.index, doc_id)
-    except Exception:
-        for k, data in zip(_published(doc_id), before, strict=True):
-            if data is None:
-                s.store.delete(k)
-            else:
-                s.store.put(k, data, "application/x-ndjson")
-        with contextlib.suppress(Exception):           # the first error is the one to report
-            indexer.publish(s.store, s.index, doc_id)
-        raise
-    cost = round(float(state.get("parse", {}).get("cost_usd", 0))
-                 + float(state.get("describe", {}).get("cost_usd", 0))
-                 + float(stats.get("embed_cost_usd", 0)), 6)
-    _record(s, state, status="indexed", indexed_at=_now(),
-            chunks=state.get("check", {}).get("kept"),
-            quarantined=state.get("check", {}).get("by_reason"),
-            parse=state.get("parse"), describe=state.get("describe"),
+    from agentic_reporting.ingest.versions import bring_back  # it runs these very steps
+    stats = publishing.swap_in(s.store, s.index, publishing.Swap(
+        doc_id, sha, by_person=bool(state.get("by_person")), last_good=lambda: bring_back(s, doc_id)))
+    if stats is None:                      # a person took this very file out in the meantime
+        return {**state, "status": "superseded"}
+    paid = [state.get("parse", {}), state.get("describe", {}), state.get("check", {}).get("screen", {})]
+    cost = round(sum(float(p.get("cost_usd", 0)) for p in paid) + float(stats.get("embed_cost_usd", 0)), 6)
+    if s.screen is not None:               # what "the last good version" means later (decisions.py)
+        put_json(s.store, work_key(doc_id, sha, "published.json"), {
+            "sha": sha, "key": state.get("key"), "readers": state.get("readers"),
+            "version": state.get("version"), "at": _now()})
+    _record(s, state, status="indexed", indexed_at=_now(), **_done(state),
             index={k: stats[k] for k in ("added", "updated", "deleted", "restamped", "unchanged",
                                          "embed_tokens", "embed_cost_usd", "embed_model",
                                          "chunks", "attempt")},
@@ -428,11 +405,14 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
 
 
 def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
-    """The upload was deleted: take its chunks out of the index and keep a short record."""
+    """The upload was deleted: take its chunks out of the index and keep a short record. Its earlier versions
+    do not come back by themselves any more."""
+    from agentic_reporting.ingest.versions import forget_good_versions
     doc_id = doc_id_of(str(event["key"]))
     record = get_json(s.store, record_key(doc_id)) or {}
     if record.get("key") not in (None, event["key"]):
         return {"doc_id": doc_id, "status": "kept"}        # another file owns this id now
+    forget_good_versions(s, doc_id)
     for key in (chunks_key(doc_id), quarantine_key(doc_id), graph_key(doc_id)):
         s.store.delete(key)
     stats = indexer.publish(s.store, s.index, doc_id)
@@ -443,9 +423,12 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
 
 def fail(s: Settings, state: dict[str, Any], error: str, cause: str = "") -> dict[str, Any]:
     """A step gave up. Say so on the record; the previous version stays in the index."""
-    status = "rejected" if error == "Rejected" else "failed"
+    status = FAIL_STATUS.get(error, "failed")
     if state.get("doc_id") and state.get("sha"):
-        _record(s, state, status=status, error={"name": error, "cause": cause[:500]})
+        found = _done(state) if error == publishing.NothingToPublish.__name__ else {}
+        _record(s, state, status=status, error={"name": error, "cause": cause[:500]}, **found)
+    elif s.door is not None:               # refused before it had a record: the door keeps the trail
+        door.record_outcome(s.store, state, {"outcome": status, "error": error, "cause": cause[:500]})
     return {**state, "status": status, "error": error, "cause": cause[:500]}
 
 
@@ -456,8 +439,8 @@ def run(s: Settings, key: str, data: bytes, *, force: bool = False) -> dict[str,
     try:
         state = land(s, {"key": key, "bucket": "", "force": force}, data)
     except Rejected as e:
-        return {"key": key, "status": "rejected", "error": "Rejected", "cause": str(e)}
-    if state["status"] == "unchanged":
+        return {"key": key, "status": "rejected", "error": type(e).__name__, "cause": str(e)}
+    if state["status"] in ("unchanged", "superseded"):
         return state
     try:
         state = parse(s, state)
@@ -471,7 +454,7 @@ def run(s: Settings, key: str, data: bytes, *, force: bool = False) -> dict[str,
         state = check(s, state)
         return index(s, state)
     except Rejected as e:
-        return fail(s, state, "Rejected", str(e))
+        return fail(s, state, type(e).__name__, str(e))
     except Exception as e:  # noqa: BLE001  the record must say what broke; then the caller sees it
         fail(s, state, type(e).__name__, str(e))
         raise
