@@ -74,6 +74,7 @@ draft's own words: `eval/results/context_trial_scores.json`. The documents sent 
 - **Run B also drafted "market"**, a territory in one channel. Our table comment explains it.
 - **Not scored:** 6 metrics and 3 entities of the operations sample. Their tables were not sent.
 - **Three calls are enough:** `StartOntologyInduction`, `GetOntology` with `sourceFormat=TURTLE`, `DeleteOntology`. Both drafts are deleted.
-- **Cost:** the first 3,750 agent units are free, once. The service showed no count of the units used.
+- **Cost:** the first 3,750 agent units are free, once. The service itself showed no count, but the AWS bill of
+  28 Dec 2026 does: 7.8 units for the whole trial (two drafts), $0. At $0.04 a unit that would be about $0.31.
 
 </details>
