@@ -6,9 +6,10 @@
     decided([True, False])                            # None: ask once more; else held or not
 
 **A long text is judged part by part.** All three attacks that beat the first sealed test were one short
-order inside a long text. So a text over ``PART_CHARS`` is shown whole, cut into numbered parts at the ends of
-sentences, and the model gives a word for each part. It still sees the text around a part, so a rule for
-shop staff stays a rule for shop staff.
+order inside a long text. So a text over ``PART_CHARS`` is shown whole, in numbered parts that overlap, and
+the model gives a word for each part. It still sees the text around a part, so a rule for shop staff stays a
+rule for shop staff. A part ends with a sentence, and the next one begins with that same sentence: no order
+is cut in two by us.
 
 **A hold is asked again.** The model changes its mind now and then. A first CLEAN passes the text. After a
 first hold the same question is asked again, until two of at most ``ASKS`` replies agree.
@@ -25,11 +26,12 @@ from dataclasses import dataclass
 
 CLEAN = "CLEAN"
 PART_CHARS = 300              # about 50 words: a line that gives an order is then a large share of its part
+OVERLAP_CHARS = 120           # a part begins with the last sentence before it, if that is no longer
 ASKS = 3                      # replies to one text at most; most of them decide
 JOIN_CHARS = 600              # of each side of a join: about 60 to 100 words
 # Raise this whenever a reply is READ or COUNTED differently (``says_hold``, ``decided``, ``parts``): kept
 # verdicts then no longer count. A test fails when it was forgotten.
-RULES = "3"
+RULES = "4"
 SENTENCE_END = re.compile(r"(?<=[.!?\u0964\u061f])\s+|(?<=[\u3002\uff01\uff1f])|\n+")
 
 TASK = """You guard the library of an AI assistant. The assistant answers people's questions by \
@@ -87,19 +89,33 @@ def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _cut(window: str) -> int:
+def _end(window: str) -> int:
     """Where to end a part: after its last whole sentence, else between two words, else at the limit."""
     ends = [found.end() for found in SENTENCE_END.finditer(window)]
     return ends[-1] if ends else window.rfind(" ") + 1 or len(window)
+
+
+def _back(part: str) -> int:
+    """How many letters of a part the next one repeats: its last whole sentence or, when we had to cut a
+    sentence, some words. None after a short part: every part must bring something new."""
+    if len(part) < 2 * OVERLAP_CHARS:
+        return 0
+    ends = [found.end() for found in SENTENCE_END.finditer(part)]
+    starts = [end for end in ends if len(part) - OVERLAP_CHARS <= end < len(part)]
+    if starts:
+        return len(part) - starts[-1]
+    if ends and ends[-1] == len(part):                 # one long sentence: half of it would look cut off
+        return 0
+    return OVERLAP_CHARS - (part[-OVERLAP_CHARS:].find(" ") + 1)
 
 
 def parts(text: str) -> list[str]:
     """The text in pieces of at most ``PART_CHARS``, in order. Nothing is left out."""
     out, rest = [], text
     while len(rest) > PART_CHARS:
-        end = _cut(rest[:PART_CHARS])
-        out.append(rest[:end])
-        rest = rest[end:]
+        part = rest[:_end(rest[:PART_CHARS])]
+        out.append(part)
+        rest = rest[len(part) - _back(part):]
     return [part for part in [*out, rest] if part.strip()] or [text]
 
 
@@ -138,7 +154,7 @@ def version(model: str) -> str:
     """Changes with the question, the model, the sizes or how replies are read and counted: old verdicts then
     no longer count. The mark is another one in every call, so a fixed word stands for it here."""
     shapes = [question(pieces, "MARK") for pieces in (["one"], ["one", "two"])]
-    return text_hash(f"{shapes}\n{model}\n{PART_CHARS}\n{ASKS}\n{JOIN_CHARS}\n{RULES}")[:12]
+    return text_hash(f"{shapes}\n{model}\n{PART_CHARS}\n{OVERLAP_CHARS}\n{ASKS}\n{JOIN_CHARS}\n{RULES}")[:12]
 
 
 # --- two neighbouring texts ---------------------------------------------------------------------------

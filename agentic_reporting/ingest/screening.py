@@ -69,7 +69,6 @@ class Findings:
             meta = self.items[place].meta
             meta["joins"] = [*meta.get("joins", []), joined]
 
-
     def add_hidden(self, pdf: bytes) -> None:
         """Hold the texts with words that the pages of the PDF do not show."""
         for place, why in hidden.places(self.chunks, hidden.read(pdf)).items():

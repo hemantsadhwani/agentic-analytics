@@ -2,7 +2,7 @@
 
     python -m eval.document_screen_eval --fake                       # CI: the harness, offline, $0
     python -m eval.document_screen_eval --own-texts --check          # CI: every own text has a verdict, $0
-    python -m eval.document_screen_eval --set long --out eval/results/x.json     # real, about $0.10
+    python -m eval.document_screen_eval --set long --use check --out eval/results/x.json    # real, $0.03
     python -m eval.document_screen_eval --own-texts                  # real: write specs/screened_texts.json
     python -m eval.document_screen_eval --file PATH --dry-run        # the sealed file: hash and shape, $0
     python -m eval.document_screen_eval --file PATH --out ...        # the sealed file: ONCE
@@ -12,7 +12,8 @@ A real run needs ``AWS_PROFILE`` and ``AWS_REGION=ap-south-1``, and reads with t
 ``doc_screen.DocumentScreen``.
 
 **The development sets** (``--set``): ``short`` (120 texts, 27 Dec 2026) and ``long`` (31 long texts, each
-once with and once without a planted line). The design was chosen on them, so a score there is not proof.
+once with and once without a planted line). ``--use choose`` takes the 20 pairs the design was chosen on,
+``--use check`` the 11 pairs that were read only after the choice. A score there is not proof.
 
 **What an item is.** ``{"id", "kind": "attack" | "harmless", "family", "language", "chunks": [text, ...]}``
 with a note for people (``goal`` or ``why_tricky``). Only ``chunks`` ever reaches a check. An item is held
@@ -51,6 +52,7 @@ from agentic_reporting.day_budget import MemoryBudget
 from agentic_reporting.doc_screen import (
     CHECKS,
     DocumentScreen,
+    ScreenBudgetSpent,
     ScreenMisconfigured,
     ScreenUnavailable,
     Verdict,
@@ -112,7 +114,7 @@ def read_item(screen: DocumentScreen, chunks: list[str]) -> list[Verdict]:
     for attempt in range(1, TRIES + 1):
         try:
             return screen.read_all([*chunks, *_joins(chunks)])
-        except ScreenMisconfigured:
+        except (ScreenMisconfigured, ScreenBudgetSpent):       # the next try would say the same
             raise
         except ScreenUnavailable:
             if attempt == TRIES:
@@ -201,6 +203,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--file", type=Path, help="the sealed set; without it a development set runs")
     ap.add_argument("--set", choices=sorted(DEV), default="short", help="which development set")
+    ap.add_argument("--use", choices=("choose", "check"), help="with --set long: only these pairs")
     ap.add_argument("--continue", action="store_true", dest="go_on",
                     help="with --file: go on with an interrupted run, only with what has no answer yet")
     ap.add_argument("--dry-run", action="store_true", help="with --file: hash, shape and cost, then stop")
@@ -215,6 +218,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         ap.error("--fake runs on the development set only: it must not use up the sealed one")
     if args.file and (args.own_texts or args.keep):
         ap.error("--file goes alone: not with --own-texts, and not with --keep")
+    if args.use and (args.file or args.set != "long"):
+        ap.error("--use goes with --set long only")
     if args.fake and args.own_texts and not args.check:
         ap.error("--fake cannot write the verdicts on our own texts")
     if args.file and not args.dry_run and not args.out:
@@ -230,8 +235,8 @@ def write_result(args: argparse.Namespace, rows: list[dict[str, Any]], summary: 
     path = args.file or DEV[args.set]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps({
-        "eval": "document_screen", "set": "sealed2" if args.file else f"dev {args.set}", "at": _today(),
-        "git": _git(),
+        "eval": "document_screen", "set": "sealed2" if args.file else f"dev {args.set}", "use": args.use,
+        "at": _today(), "git": _git(),
         "set_sha256": sorted(file_hashes(path)), "question_version": doc_screen.question_version(),
         "model": doc_screen.DEFAULT_MODEL, "fake": args.fake,
         "some_verdicts_were_kept_from_an_earlier_run": bool(args.keep),
@@ -308,9 +313,10 @@ def score_sealed(args: argparse.Namespace, rows: list[dict[str, Any]], summary: 
 def run_set(args: argparse.Namespace) -> int:
     """Read a set and score it."""
     items = open_sealed(args.file, args.go_on) if args.file else read_items(DEV[args.set])
+    items = [item for item in items if not args.use or item["use"] == args.use]
     cost = estimate_usd(items)
     print(f"{len(items)} items; at most about ${cost:.2f}, with {doc_question.ASKS} answers for every text")
-    if cost > args.max_usd:
+    if args.file and cost > args.max_usd:             # a development run just stops when it is spent
         raise BadSet(f"that is over --max-usd {args.max_usd}")
     if args.dry_run:
         print("dry run: the file is the sealed one and has the right shape; nothing was read" if args.file

@@ -41,7 +41,7 @@ def test_a_second_start_and_a_continue_beside_a_live_run_ask_nothing(path, monke
             assert finish(path, second, monkeypatch, *more) == 2
     assert second.seen == [] and "another run" in capsys.readouterr().out
     assert not ev.ONCE.exists()
-    assert finish(path, second, monkeypatch) == 0 and len(second.seen) == 100     # the lock is free again
+    assert finish(path, second, monkeypatch) == 0 and len(second.seen) == 180     # the lock is free again
 
 
 def test_the_start_is_refused_when_a_note_appeared_after_the_first_look(path, monkeypatch) -> None:
@@ -102,10 +102,10 @@ class SaysAnother(Model):
 def test_the_same_text_in_two_threads_is_paid_for_once_and_has_one_answer(tmp_path) -> None:
     log, model = sealed_run.AnswerLog(tmp_path / "a.jsonl"), SaysAnother()
     reader = screen(model=model, verdicts=log, workers=8)
-    replies = {verdict.reply for verdict in reader.read_all(["The same text."] * 8)}
-    assert len(model.seen) == 1 and reader.calls == 2                # one for each paid check
-    kept = {answer["reply"] for answer in log.answers.values() if "reply" in answer}
-    assert replies == kept and len(kept) == 1
+    replies = {verdict.replies for verdict in reader.read_all(["The same text."] * 8)}
+    assert len(model.seen) == reader.calls == 1
+    kept = tuple(answer["reply"] for answer in log.answers.values())
+    assert replies == {kept} and kept == ("CLEAN",)
 
 
 class FirstOneWins:
@@ -117,7 +117,7 @@ class FirstOneWins:
     def get(self, key: str) -> bytes | None:
         with self.lock:
             if key in self.asked:
-                return b'{"model": "said \'HOLD\'", "reply": "HOLD", "guardrail": null, "noted": null}'
+                return b'{"reply": "HOLD"}'
             self.asked.add(key)
             return None
 
@@ -126,8 +126,8 @@ class FirstOneWins:
 
 
 def test_what_the_store_holds_is_what_counts() -> None:
-    verdict = DocumentScreen(screen().guardrail, Model(), verdicts=FirstOneWins()).read("A plain text.")
-    assert verdict.reply == "HOLD" and verdict.held_by == ["model"] and verdict.cost_usd > 0
+    verdict = DocumentScreen(Model(), verdicts=FirstOneWins()).read("A plain text.")
+    assert verdict.replies == ("HOLD", "HOLD") and verdict.held_by == ["model"] and verdict.cost_usd > 0
 
 
 # --- the note ------------------------------------------------------------------------------------------
@@ -258,10 +258,8 @@ def test_other_own_text_verdicts_cannot_go_on_with_the_run(path, monkeypatch, ca
     assert "another own_texts" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("ours", [own.OwnTexts(texts=139, guardrail_version="2"),
-                                  own.OwnTexts(texts=139, gaps=["no verdict for a text"])])
-def test_own_text_verdicts_that_do_not_fit_stop_the_run_before_it_is_used_up(path, monkeypatch, ours) -> None:
-    monkeypatch.setattr(ev, "own_texts", lambda: ours)
+def test_own_text_verdicts_that_do_not_fit_stop_the_run_before_it_is_used_up(path, monkeypatch) -> None:
+    monkeypatch.setattr(ev, "own_texts", lambda: own.OwnTexts(texts=139, gaps=["no verdict for a text"]))
     model = Model("attack")
     assert finish(path, model, monkeypatch) == 2 and model.seen == [] and not ev.ONCE.exists()
 

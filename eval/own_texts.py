@@ -98,16 +98,17 @@ def _beside(hold: dict[str, Any], reading: dict[str, Any]) -> dict[str, Any]:
 
 def write_own(screen: DocumentScreen) -> int:
     """Read our own texts once and keep the verdicts. Each is one short document: no joins."""
+    from eval.redteam_eval import _git
     chunks = sorted(own_chunks()[0], key=lambda chunk: chunk.id)
     verdicts = screen.read_all([chunk.body for chunk in chunks])
-    today = {"question_version": screen.version, "at": _now()}
+    today = {"question_version": screen.version, "at": _now(), "git": _git()}
     old = _known_holds()
     texts = {}
     for chunk, verdict in zip(chunks, verdicts, strict=True):
         reading = {"held_by": verdict.held_by, "replies": list(verdict.replies)}
         hold = old.pop((chunk.hash, today["question_version"]), None)
-        texts[chunk.hash] = _beside(hold, {**reading, "at": today["at"]}) if hold else {"id": chunk.id,
-                                                                                       **reading}
+        fresh = {"id": chunk.id, **reading}
+        texts[chunk.hash] = _beside(hold, {**reading, "at": today["at"]}) if hold else fresh
     _write(OWN_TEXTS, {
         "about": "The document screen's verdict on each of the product's own texts, by the text's sha256 "
                  "(ADR-0048). Written by python -m eval.document_screen_eval --own-texts; a test fails "

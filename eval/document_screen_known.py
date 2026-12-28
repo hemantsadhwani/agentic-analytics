@@ -82,7 +82,7 @@ def read_sample(screen: doc_screen.DocumentScreen, name: str, folder: Path) -> d
 def report(args: argparse.Namespace, rows: list[dict[str, Any]], more: dict[str, Any]) -> None:
     if args.out:
         args.out.write_text(json.dumps({
-            "eval": "document_screen_known", "at": screen_eval._today(),
+            "eval": "document_screen_known", "at": screen_eval._today(), "git": redteam_eval._git(),
             "question_version": doc_screen.question_version(), **more, "results": rows,
         }, indent=1) + "\n", encoding="utf-8", newline="\n")
 
