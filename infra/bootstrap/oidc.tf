@@ -146,3 +146,19 @@ resource "aws_iam_role_policy_attachment" "deploy_sales" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy_sales.arn
 }
+
+# The sales warehouse (infra/modules/app/warehouse.tf): Aurora DSQL clusters that carry this project's tag.
+# A cluster's id is random, so the tag is what limits it. No right to sign in to a database.
+resource "aws_iam_policy" "deploy_warehouse" {
+  name        = "aref-deploy-warehouse"
+  description = "aref-deploy: the Aurora DSQL clusters tagged project=agentic-ref (ADR-0050)."
+  policy = templatefile("${path.module}/warehouse_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_warehouse" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_warehouse.arn
+}

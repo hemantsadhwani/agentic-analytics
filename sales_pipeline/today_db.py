@@ -32,12 +32,18 @@ def _rows_of_file(table: Table, source_table: str, rows: list[Row]) -> list[Row]
     return sorted(mine, key=lambda r: r["raw_row"])
 
 
-def build_today_db(store: Store, contract: Contract, version: str, path: Path) -> Path:
-    """Write the SQLite file. Foreign keys are checked, as in the original loader."""
+def build_today_db(store: Store, contract: Contract, version: str, path: Path,
+                   without_rows: tuple[str, ...] = ()) -> Path:
+    """Write the SQLite file. Foreign keys are checked, as in the original loader.
+
+    The tables in ``without_rows`` are made with their columns only (``names_file.py``)."""
     path.unlink(missing_ok=True)
     con = sqlite3.connect(path)
     try:
         for source_table, spec in SCHEMA.items():
+            if source_table in without_rows:
+                create_table(con, source_table)
+                continue
             table = contract.table_of_file(source_table)
             if table is None:
                 raise ValueError(f"the contract has no table for {source_table}")

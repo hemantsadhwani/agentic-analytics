@@ -70,12 +70,16 @@ web/                   the React console (ADR-0031); web/csp.json = the ONE CSP 
 sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sales] = pyarrow): OFF, not deployed; the site
                        still reads its SQLite file. specs/sales_tables.yaml = the contract, read by the code AND by
                        infra/modules/app/sales.tf (after a change: `python -m sales_pipeline contract --write`). steps.py =
-                       land, plan, silver, gold, balance, publish, refresh; NEXT must equal the state machine (a test).
+                       land, plan, silver, gold, balance, publish, load, refresh; NEXT must equal the state machine (a test).
                        gold/live.json = the one pointer; live/ = a copy for Athena. Rows never vanish: silver, quarantine or
                        repeats. A person's decisions = decisions.py; roll_back also withdraws the files (rollback.py). A run
                        that leaves rows waiting or a file refused ends needs_a_person = the alarm. monthly_sales runs the formulas of specs/metrics.yaml. Any change to the package, the
                        contract or metrics.yaml makes a new version. Proof: `python -m eval.sales_gold_eval` (27 golden
                        questions, every cell). Runbook docs/runbooks/sales_pipeline.md
+warehouse              numbers in Aurora DSQL (ADR-0050): OFF, never run on AWS. sales_warehouse = off | load | read. Models keep
+                       writing SQLite's SQL; agentic_reporting/postgres_sql.py translates it inside data.run_query, after SQLite
+                       checked it on the names file (no sales rows). Writers: sales_pipeline/warehouse_load.py and
+                       forecasting/warehouse_store.py. Tests need TEST_POSTGRES_URL. Proof: `python -m eval.warehouse_parity_eval`
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)

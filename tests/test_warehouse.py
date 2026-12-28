@@ -1,0 +1,165 @@
+"""Questions answered from the warehouse: load, names file, locks, switching (``warehouse_helpers.py``)."""
+
+from __future__ import annotations
+
+import sqlite3
+from uuid import uuid4
+
+import pytest
+import sales_helpers as company
+from warehouse_helpers import empty_warehouse
+
+from agentic_reporting import warehouse
+from agentic_reporting.data import run_query
+from agentic_reporting.schema_graph import build_schema_graph
+from agentic_reporting.warehouse_write import Readers
+from sales_pipeline import publish
+from sales_pipeline.run import run
+from sales_pipeline.steps import Settings
+from sales_pipeline.today_db import build_today_db
+from sales_pipeline.warehouse_load import NAMES_KEY, LoadMismatch, Warehouse, _check, load_live
+
+psycopg = pytest.importorskip("psycopg")
+TABLES = "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'sales\\_v%'"
+
+
+@pytest.fixture
+def url():
+    with empty_warehouse() as address:
+        yield address
+
+
+@pytest.fixture
+def shop(url, tmp_path):
+    """The invented company, published and loaded. Returns its settings and a copy of the names file."""
+    settings = company.settings(tmp_path / "store")
+    settings = Settings(settings.store, settings.contract, Warehouse(url))
+    assert run(settings)["status"] == "refreshed"
+    return settings, names_file(settings, tmp_path)
+
+
+def names_file(settings, folder):
+    path = folder / f"names_{uuid4().hex[:6]}.sqlite"
+    path.write_bytes(settings.store.get(NAMES_KEY))
+    return path
+
+
+def kinds(rows):
+    return [[type(cell).__name__ for cell in row] for row in rows]
+
+
+def schemas(url):
+    with psycopg.connect(url) as connection:
+        return {row[0] for row in connection.execute(TABLES)}
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT Channel, ROUND(SUM(SalesAmount), 2) AS Sales, SUM(OrderQuantity) AS Units "
+    "FROM FactSales GROUP BY 1",
+    "SELECT strftime('%Y-W%W', OrderDate) AS week, COUNT(DISTINCT SalesOrderNumber) "
+    "FROM FactSales GROUP BY 1",
+    "SELECT date(MAX(OrderDate), '-9 days'), date(MIN(OrderDate), '+1 month'), "
+    "date('2026-01-31', '+1 month') FROM FactSales",
+    "SELECT date(OrderDate, 'start of month', '+1 month', '-1 day') AS last FROM FactSales GROUP BY 1",
+    "SELECT EnglishProductName FROM DimProduct WHERE EnglishProductName LIKE '%helmet%' ORDER BY 1",
+    "SELECT SUM(OrderQuantity) / 7, SUM(OrderQuantity) / 7.0, 1 / (COUNT(*) - COUNT(*)) FROM FactSales",
+    "SELECT AVG(OrderQuantity), SUM(Channel = 'Internet'), MAX(MAX(SalesAmount), 5) FROM FactSales",
+    "SELECT substr(OrderDate, 1, 4) || '-Q' || ((CAST(substr(OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS q, "
+    "COUNT(*) AS lines FROM FactSales GROUP BY q HAVING lines > 1",
+    "SELECT SUM(SalesAmount) FROM FactSales WHERE OrderDate > '2030-01-01'",
+])
+def test_the_same_answer_as_a_full_file(shop, tmp_path, sql):
+    settings, names = shop
+    version = publish.read_pointer(settings.store).live.version
+    full = build_today_db(settings.store, settings.contract, version, tmp_path / "full.sqlite")
+    today, new = run_query(full, sql), run_query(names, sql)
+    assert new.columns == today.columns
+    assert new.rows == today.rows
+    assert kinds(new.rows) == kinds(today.rows)
+
+
+def test_the_names_file_has_names_but_no_sale_and_no_customer(shop):
+    _, names = shop
+    con = sqlite3.connect(names)
+    counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+              for t in ("DimProduct", "FactSales", "FactInternetSalesReason", "DimCustomer")}
+    con.close()
+    assert counts == {"DimProduct": 2, "FactSales": 0, "FactInternetSalesReason": 0, "DimCustomer": 0}
+
+
+def test_the_model_never_sees_the_extra_table(shop):
+    graph = build_schema_graph(shop[1])
+    assert "table:FactSales" in graph
+    assert f"table:{warehouse.PUBLISHED}" not in graph
+
+
+def test_a_table_outside_the_question_is_refused_before_anything_runs(shop, monkeypatch):
+    monkeypatch.setattr(warehouse, "read_rows", lambda *_: pytest.fail("the warehouse was asked"))
+    with pytest.raises(sqlite3.DatabaseError, match="prohibited|not authorized"):
+        run_query(shop[1], "SELECT COUNT(*) FROM DimCustomer", allowed_tables={"FactSales"})
+
+
+def test_the_reader_role_can_read_and_not_write(shop, url):
+    settings, _ = shop
+    role = f"reader_{uuid4().hex[:6]}"
+    load_live(settings.store, settings.contract, Warehouse(url, Readers(role)))
+    schema = next(iter(schemas(url)))
+    with psycopg.connect(url, autocommit=True) as connection:
+        connection.execute(f"SET ROLE {role}")
+        assert connection.execute(f"SELECT COUNT(*) FROM {schema}.factsales").fetchone()[0] > 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(f"DELETE FROM {schema}.fact_sales")
+        connection.execute("RESET ROLE")
+        connection.execute(f"DROP OWNED BY {role}")
+        connection.execute(f"DROP ROLE {role}")
+
+
+def test_an_app_on_the_version_before_keeps_reading_it(shop, url, tmp_path):
+    settings, old_names = shop
+    sql = "SELECT COUNT(*) FROM FactSales"
+    before = run_query(old_names, sql).rows[0][0]
+    company.send(settings.store, "FactInternetSales", [company.sale(9001, day=29)], "later")
+    assert run(settings)["status"] == "refreshed"
+    assert run_query(old_names, sql).rows[0][0] == before
+    assert run_query(names_file(settings, tmp_path), sql).rows[0][0] == before + 1
+    company.send(settings.store, "FactInternetSales", [company.sale(9002, day=29)], "last")
+    run(settings)
+    company.send(settings.store, "FactInternetSales", [company.sale(9003, day=29)], "fourth")
+    run(settings)
+    assert len(schemas(url)) == 3
+
+
+def test_a_load_that_died_halfway_starts_that_version_again(shop, url):
+    settings, _ = shop
+    schema = next(iter(schemas(url)))
+    with psycopg.connect(url, autocommit=True) as connection:
+        connection.execute(f"DROP TABLE {schema}.load_done")
+        connection.execute(f"DELETE FROM {schema}.fact_sales")
+    assert load_live(settings.store, settings.contract, settings.warehouse) == schema
+    with psycopg.connect(url) as connection:
+        assert connection.execute(f"SELECT COUNT(*) FROM {schema}.fact_sales").fetchone()[0] > 0
+
+
+def test_a_missing_row_stops_the_load(shop, url):
+    settings, _ = shop
+    table = settings.contract.table_of_file("DimProduct")
+    rows = company.rows(settings.store, "gold", "dim_product")
+    schema = next(iter(schemas(url)))
+    with psycopg.connect(url, autocommit=True) as connection, pytest.raises(LoadMismatch):
+        _check(connection, f"{schema}.dim_product", table.columns, rows[:-1])
+
+
+def test_a_dead_connection_is_replaced(shop, url):
+    _, names = shop
+    sql = "SELECT COUNT(*) FROM FactSales"
+    first = run_query(names, sql).rows
+    with psycopg.connect(url, autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                      "WHERE datname = current_database() AND pid <> pg_backend_pid()")
+    assert run_query(names, sql).rows == first
+
+
+def test_without_a_warehouse_the_question_fails_and_no_number_is_made_up(shop, monkeypatch):
+    monkeypatch.delenv("SALES_WAREHOUSE_URL")
+    with pytest.raises(warehouse.WarehouseUnavailable):
+        run_query(shop[1], "SELECT COUNT(*) FROM FactSales")

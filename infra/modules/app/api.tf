@@ -114,7 +114,7 @@ locals {
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
     }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
-  local.chat_demand_env, local.observability_env, local.chat_guardrail_env, local.backup_env)
+  local.chat_demand_env, local.observability_env, local.chat_guardrail_env, local.backup_env, local.warehouse_app_env)
   # observability.tf always sets AR_ENV, and AR_TRACE_EXPORT / AR_METRICS_NAMESPACE unless off;
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always

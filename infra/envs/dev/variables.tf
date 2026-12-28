@@ -63,6 +63,12 @@ variable "sales_pipeline_enabled" {
   default     = false
 }
 
+variable "sales_warehouse" {
+  description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first."
+  type        = string
+  default     = "off"
+}
+
 variable "guardrail_enabled" {
   description = "Bedrock Guardrails on the chat, after the code guards (ADR-0034). False deletes the guardrail; the code guards carry on."
   type        = bool

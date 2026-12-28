@@ -4,6 +4,9 @@ Three locks keep the query from writing: ``validate_sql`` (single SELECT), a rea
 URI (``file:...?mode=ro``, so SQLite itself refuses writes and never creates a missing
 file), and ``PRAGMA query_only = ON``. ``sqlite3.execute`` also refuses a second statement.
 
+A **names file** (``warehouse.py``) holds no sales row. SQLite still checks the query against it with
+all these locks; then the same query, translated, reads its numbers from Aurora DSQL.
+
 ``facts`` is the only thing the checker trusts: ``{"<column>[<row_index>]": number}`` for
 every int/float cell (bools, NULLs, text, NaN and inf excluded). Text cells that look like
 dates contribute their years to ``dates_ok`` so "in 2026" is not flagged as a made-up number.
@@ -19,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from agentic_reporting import warehouse
 from agentic_reporting.spec import validate_sql
 
 ROW_CAP = 200
@@ -103,11 +107,16 @@ def run_query(db_path: str | Path, sql: str, row_cap: int = ROW_CAP,
     sql = validate_sql(sql)
     conn = connect_ro(db_path)
     try:
+        schema = warehouse.schema_of(conn)
+        known_columns = warehouse.column_names(conn) if schema else frozenset()
         if allowed_tables is not None:
             conn.set_authorizer(only_tables(allowed_tables))
         cur = conn.execute(sql)
         columns = [d[0] for d in (cur.description or [])]
-        fetched = cur.fetchmany(row_cap + 1)
+        if schema:
+            fetched = warehouse.read_rows(sql, warehouse.Target(schema, known_columns, row_cap + 1))
+        else:
+            fetched = cur.fetchmany(row_cap + 1)
     finally:
         conn.close()
     return table_result(columns, fetched, row_cap)

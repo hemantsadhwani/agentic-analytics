@@ -72,6 +72,8 @@ module "app" {
   ingest_enabled = var.ingest_enabled
   # ADR-0047: sales data through raw, silver and gold; false = nothing in sales.tf exists
   sales_pipeline_enabled = var.sales_pipeline_enabled
+  # ADR-0050: Aurora DSQL for the numbers: off, load (filled, not read) or read
+  sales_warehouse = var.sales_warehouse
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
   # ADR-0044: prod spends at most $0.30 a day on models, dev $0.20, so $0.50 together

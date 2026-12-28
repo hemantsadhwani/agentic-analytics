@@ -23,6 +23,7 @@ from sales_pipeline.parquet import read_rows, table_key
 from sales_pipeline.rollback import save_version
 from sales_pipeline.silver import SilverBuilder, newly_waiting, write_silver
 from sales_pipeline.storage import Store
+from sales_pipeline.warehouse_load import Warehouse, load_live
 
 State = dict[str, Any]
 MAX_ATTEMPTS = 5            # times one run may start again because another run published first
@@ -30,11 +31,12 @@ MOST_LISTED = 20            # refused files named in the state; every one has it
 # step -> {status: next step}. Any other status ends the run; see ENDS.
 NEXT: dict[str, dict[str, str]] = {
     "land": {"landed": "plan"},
-    "plan": {"new_version": "silver", "unchanged": "refresh"},
+    "plan": {"new_version": "silver", "unchanged": "load"},
     "silver": {"cleaned": "gold"},
     "gold": {"agreed": "balance"},
     "balance": {"balanced": "publish"},
-    "publish": {"published": "refresh", "moved": "plan"},
+    "publish": {"published": "load", "moved": "plan"},
+    "load": {"loaded": "refresh"},
     "refresh": {},
 }
 # How a run can end. False: a person must look, so the state machine fails and the alarm rings.
@@ -47,6 +49,7 @@ ENDS = {"refreshed": True, "waiting": True, "needs_a_person": False, "stopped": 
 class Settings:
     store: Store
     contract: Contract
+    warehouse: Warehouse | None = None      # None: the app still reads its own file (ADR-0050)
 
 
 def rules_hash() -> str:
@@ -195,6 +198,13 @@ def publish(settings: Settings, state: State) -> State:
     return {**state, "status": "published"}
 
 
+def load(settings: Settings, state: State) -> State:
+    """Bring the warehouse to the live version, and then the app. Nothing to do without a warehouse."""
+    if settings.warehouse is not None:
+        load_live(settings.store, settings.contract, settings.warehouse)
+    return {**state, "status": "loaded"}
+
+
 def refresh(settings: Settings, state: State) -> State:
     """Copy the live version to the folder Athena reads. With nothing new it repairs a dead run.
 
@@ -212,4 +222,4 @@ def fail(settings: Settings, state: State, error: str) -> State:
 
 
 STEPS = {"land": land, "plan": plan, "silver": silver, "gold": gold, "balance": balance,
-         "publish": publish, "refresh": refresh}
+         "publish": publish, "load": load, "refresh": refresh}
