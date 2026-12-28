@@ -22,8 +22,8 @@ Environment (set by Terraform, ``infra/modules/app/ingest.tf``):
     INGEST_BDA_PROJECT_ARN / INGEST_BDA_PROFILE_ARN           only for INGEST_PARSER=bda
     EMBEDDER               titan                              must equal the chat's embedder
     DOC_INDEX_BUCKET       the S3 Vectors bucket              the index the chat searches (ADR-0041)
-    DOCUMENT_SCREENING     on: the door and the three checks (ADR-0048). Then also needed:
-    AR_GUARDRAIL_ID / AR_GUARDRAIL_VERSION                    the product's guardrail
+    DOCUMENT_SCREENING     on: the door, the model question and the hidden-text check
+                           (ADR-0048). Then also needed: BUDGET_TABLE, SCREENING_DAILY_USD_CAP and
     INGEST_APPROVED_SENDERS                                   JSON: S3 principal id -> the sender's name
 
 **Errors are names.** The state machine retries or stops by the exception's class name:
@@ -46,6 +46,7 @@ CHECK_IMPORTS = ("agentic_reporting.ingest.steps", "agentic_reporting.ingest.par
                  "agentic_reporting.ingest.describe", "agentic_reporting.ingest.indexer",
                  "agentic_reporting.doc_index", "agentic_reporting.chat", "agentic_reporting.doc_screen",
                  "agentic_reporting.ingest.clash", "agentic_reporting.ingest.decisions",
+                 "agentic_reporting.ingest.hidden",
                  "pdfplumber", "pypdfium2", "PIL.Image")
 STEPS = ("land", "parse", "describe_plan", "describe_item", "describe_merge", "chunk", "check",
          "index", "remove", "fail", "door", "note_scan", "person")

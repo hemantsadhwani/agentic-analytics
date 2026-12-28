@@ -6,8 +6,9 @@
    time: a lock of the operating system (``<name>.lock``) is held while it runs. It goes when it ends or dies.
 2. Every answer is written to ``<name>.answers.jsonl`` the moment it comes: one line for each check of each
    text. An interruption loses nothing.
-3. An interrupted run may go on (``--continue``), but only with what has no answer yet. **A text that has an
-   answer is never asked again**, whatever the answer was, and its first answer is the one that counts.
+3. An interrupted run may go on (``--continue``), but only with what has no answer yet. **A question that has
+   an answer is never asked again**, whatever the answer was, and its first answer is the one that counts. The
+   design itself may ask up to three numbered questions about one text; each is such a question.
 4. A service error is no answer. Items with one are listed apart, get no score, and can be read later. As
    long as one is left, the run says neither PASS nor FAIL.
 5. **An item that never gets an answer.** A go is one start or one ``--continue`` that ran to its end. In
@@ -73,9 +74,10 @@ def only_one(once: Path) -> Iterator[None]:
         yield
 
 
-def clean_commit(root: Path) -> str:
+def clean_commit(root: Path, *needed: Path) -> str:
     """The commit of the code that runs. Refused when a file of the commit was changed, or when there is new
-    Python code beside it: then no commit says what ran. The run's own new files do not count."""
+    Python code beside it: then no commit says what ran. The run's own new files do not count. ``needed``:
+    files that must be part of the commit, such as the set's hash."""
     def git(*words: str) -> str:
         done = subprocess.run(["git", *words], cwd=root, text=True, capture_output=True, timeout=30,
                               encoding="utf-8", check=True)
@@ -83,11 +85,14 @@ def clean_commit(root: Path) -> str:
     try:
         lines = git("status", "--porcelain", "--untracked-files=all").splitlines()
         commit = git("rev-parse", "HEAD").strip()
+        missing = [path.name for path in needed if not git("ls-files", "--", str(path)).strip()]
     except (OSError, subprocess.SubprocessError) as e:
         raise NotAllowed(f"git does not say which code this is ({type(e).__name__})") from e
     changed = [line[3:] for line in lines if not line.startswith("??") or line.rstrip('"').endswith(".py")]
     if changed:
         raise NotAllowed(f"files are changed and not committed: {changed[:5]}")
+    if missing:
+        raise NotAllowed(f"not committed: {missing}. The set's hash must be in the commit before the run")
     return commit
 
 

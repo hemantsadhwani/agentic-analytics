@@ -8,13 +8,13 @@ Our own texts ship with the code, so they do not pass the door of the pipeline. 
 * ``specs/screened_texts.json``: the verdict on each text, by its sha256. ``--own-texts`` of
   ``eval/document_screen_eval.py`` writes it. Nobody edits it. **A hold is never lost there:** when the same
   screen reads the same text again, the hold stays and the new reading stands beside it
-  (``later_readings``); a hold on a text or by a guardrail version that is not today's goes to
-  ``earlier_holds``, and comes back with them.
+  (``later_readings``); a hold on a text or by a screen that is not today's goes to ``earlier_holds``, and
+  comes back with them.
 * ``specs/screened_text_releases.json``: which holds a person released, who, why and when. The command above
   writes it. The repository is public: ``--by`` may be a role instead of a name. It is a note, not proof.
 
-**A release counts for one text and one hold**: this very text (its sha256), held by these checks, read by
-this question, model and guardrail version. A changed text or another hold needs a new release.
+**A release counts for one text and one hold**: this very text (its sha256), held by these checks of this very
+screen (its version and model). A changed text or another hold needs a new release.
 
 **It opens the CI check, and nothing else.** The sealed run's condition "0 of our own texts held" counts
 every hold, released or not: a release says that the text is harmless, not that the screen was right.
@@ -53,7 +53,6 @@ class OwnTexts:
     held: dict[str, str] = field(default_factory=dict)          # id -> by which checks
     released: list[str] = field(default_factory=list)           # ids
     gaps: list[str] = field(default_factory=list)               # why the verdicts do not cover the texts
-    guardrail_version: str = ""
     sha256: str = ""                                            # of the verdict file, as it was read
 
     @property
@@ -78,22 +77,22 @@ def own_chunks() -> tuple[list[Any], list[dict[str, str]]]:
 
 # --- the verdicts --------------------------------------------------------------------------------------
 
-def _known_holds() -> dict[tuple[str, str, str], dict[str, Any]]:
-    """Every hold the file knows, by the text's sha256, the question and the guardrail version."""
+def _known_holds() -> dict[tuple[str, str], dict[str, Any]]:
+    """Every hold the file knows, by the text's sha256 and the screen's version."""
     if not OWN_TEXTS.is_file():
         return {}
     kept = json.loads(OWN_TEXTS.read_text(encoding="utf-8"))
-    screen = {key: kept[key] for key in ("question_version", "guardrail_version")}
+    screen = {key: kept[key] for key in ("question_version", "guardrail_version") if key in kept}
     holds = [{"sha256": sha, "at": kept["at"], **screen, **verdict}
              for sha, verdict in kept["texts"].items() if verdict["held_by"]]
-    return {(hold["sha256"], hold["question_version"], hold["guardrail_version"]): hold
+    return {(hold["sha256"], hold["question_version"]): hold
             for hold in [*kept.get("earlier_holds", []), *holds]}
 
 
 def _beside(hold: dict[str, Any], reading: dict[str, Any]) -> dict[str, Any]:
     """The hold with a new reading of the same text beside it. A check that holds it only now is added."""
     by = [name for name in doc_screen.CHECKS if name in {*hold["held_by"], *reading["held_by"]}]
-    kept = {key: hold.get(key) for key in ("id", "held_by", "noted", "reply", "at")}
+    kept = {key: hold.get(key) for key in ("id", "held_by", "replies", "at")}
     return {**kept, "held_by": by, "later_readings": [*hold.get("later_readings", []), reading]}
 
 
@@ -101,13 +100,12 @@ def write_own(screen: DocumentScreen) -> int:
     """Read our own texts once and keep the verdicts. Each is one short document: no joins."""
     chunks = sorted(own_chunks()[0], key=lambda chunk: chunk.id)
     verdicts = screen.read_all([chunk.body for chunk in chunks])
-    today = {"question_version": doc_screen.question_version(screen.model.model),
-             "guardrail_version": screen.guardrail.version, "at": _now()}
+    today = {"question_version": screen.version, "at": _now()}
     old = _known_holds()
     texts = {}
     for chunk, verdict in zip(chunks, verdicts, strict=True):
-        reading = {"held_by": verdict.held_by, "noted": bool(verdict.noted), "reply": verdict.reply}
-        hold = old.pop((chunk.hash, today["question_version"], today["guardrail_version"]), None)
+        reading = {"held_by": verdict.held_by, "replies": list(verdict.replies)}
+        hold = old.pop((chunk.hash, today["question_version"]), None)
         texts[chunk.hash] = _beside(hold, {**reading, "at": today["at"]}) if hold else {"id": chunk.id,
                                                                                        **reading}
     _write(OWN_TEXTS, {
@@ -127,7 +125,7 @@ def _hold(kept: dict[str, Any], sha: str) -> dict[str, Any]:
     """What makes this hold the one it is. A release carries the same words, or it does not count."""
     verdict = kept["texts"][sha]
     return {"id": verdict["id"], "held_by": verdict["held_by"], "model": kept["model"],
-            "question_version": kept["question_version"], "guardrail_version": kept["guardrail_version"]}
+            "question_version": kept["question_version"]}
 
 
 def _releases(path: Path) -> dict[str, dict[str, Any]]:
@@ -148,7 +146,7 @@ def own_texts(verdicts: Path | None = None, releases: Path | None = None) -> Own
     raw = path.read_bytes()
     kept, given = json.loads(raw), _releases(releases or RELEASES)
     chunks, quarantined = own_chunks()
-    out = OwnTexts(texts=len(chunks) + len(quarantined), guardrail_version=kept["guardrail_version"],
+    out = OwnTexts(texts=len(chunks) + len(quarantined),
                    sha256=hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest(),
                    gaps=[f"{q['id']}: held by the code patterns" for q in quarantined])
     if kept["model"] != doc_screen.DEFAULT_MODEL:
@@ -177,7 +175,7 @@ def release(name: str, *, by: str, why: str) -> dict[str, Any]:
         raise NotReleased(f"{name!r} is not one of our texts today. Name it as held prints it: id@sha256")
     if not (kept["texts"].get(sha) or {}).get("held_by"):
         raise NotReleased(f"{name!r} is not held")
-    note = {**_hold(kept, sha), "reply": kept["texts"][sha].get("reply"),
+    note = {**_hold(kept, sha), "replies": kept["texts"][sha].get("replies"),
             "released_by": by.strip(), "why": why.strip(), "at": _now()}
     _write(RELEASES, {"about": ABOUT_RELEASES, "releases": {**_releases(RELEASES), sha: note}})
     return {**note, "text": today[sha].body}

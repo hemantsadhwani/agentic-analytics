@@ -5,8 +5,11 @@
 With document screening off this is ``checks.check`` as before, plus one thing: a text that a person took
 out for good stays out (``blocked.py``). With screening on, in this order:
 
-1. every text is read by the three checks of ``doc_screen``, also the ones ``checks.check`` already
-   holds, so a person who releases a text sees everything that was found in it;
+1. every text is read by the two checks of ``doc_screen``, and the PDF is looked at for letters that a page
+   does not show (``hidden.py``). Texts that another rule already holds are read too, so a person who
+   releases a text sees everything that was found in it. **The code patterns of ``checks.py`` hold nothing
+   here**: they stopped no attack that the model missed, and they held harmless texts (ADR-0048). The
+   report counts the texts they would have held;
 2. a text that a person released (``decisions.py``) passes. A release counts for one text of one file;
 3. two neighbours that are both about to be stored are read together, headings included. This comes after
    the releases, so a released half of an order still meets its other half. When the two together are
@@ -22,14 +25,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentic_reporting.doc_screen import Held, Verdict, join, neighbours, text_hash
+from agentic_reporting.doc_question import join, neighbours, text_hash
+from agentic_reporting.doc_screen import Held, Verdict
 from agentic_reporting.documents import Chunk
-from agentic_reporting.ingest import checks
+from agentic_reporting.ingest import checks, hidden
 from agentic_reporting.ingest.blocked import TAKEN_OUT, blocked_texts, text_key
 from agentic_reporting.ingest.model import Quarantined, Rejected
 from agentic_reporting.ingest.workspace import Store, check_doc_id, get_json, put_json, work_key
 
-MAX_TEXTS = 500               # of one document: at about $0.0017 a text, a limit of about $0.85
+MAX_TEXTS = 500               # of one document
 SHOWN = 20                    # clashes kept in the run's state and the record; clashes.json has them all
 
 
@@ -46,7 +50,7 @@ class Findings:
     """Why each text is held, by its place in the document. The first reason names it; all are told."""
     chunks: list[Chunk]
     items: dict[int, Quarantined] = field(default_factory=dict)
-    by: dict[int, set[str]] = field(default_factory=dict)             # which of the three checks
+    by: dict[int, set[str]] = field(default_factory=dict)             # which of the two checks
 
     def add(self, place: int, reason: str, detail: str) -> None:
         known, chunk = self.items.get(place), self.chunks[place]
@@ -58,11 +62,19 @@ class Findings:
 
     def add_verdict(self, place: int, verdict: Verdict, joined: str = "") -> None:
         """``joined``: the hash of the two neighbouring texts, when it took both to see it."""
-        self.add(place, "injection", Held(verdict, joined=bool(joined)).detail)
+        reason = "injection" if verdict.model else "hidden_text"
+        self.add(place, reason, Held(verdict, joined=bool(joined)).detail)
         self.by.setdefault(place, set()).update(verdict.held_by)
         if joined:
             meta = self.items[place].meta
             meta["joins"] = [*meta.get("joins", []), joined]
+
+
+    def add_hidden(self, pdf: bytes) -> None:
+        """Hold the texts with words that the pages of the PDF do not show."""
+        for place, why in hidden.places(self.chunks, hidden.read(pdf)).items():
+            self.add(place, "hidden_text", f"held by hidden: {why}")
+            self.by.setdefault(place, set()).add("hidden")
 
 
 # --- what a person decided ---------------------------------------------------------------------------
@@ -98,20 +110,39 @@ def _read_joins(s: Any, made: list[Chunk], stays_out: list[bool]) -> list[tuple[
     """(place of the first text, hash of the join, verdict) for two neighbours that would both go in."""
     pairs = neighbours(stays_out)
     texts = [join(made[i].text, made[i + 1].text, (made[i].title, made[i + 1].title)) for i in pairs]
-    return list(zip(pairs, map(text_hash, texts), s.screen.read_joins(texts), strict=True))
+    return list(zip(pairs, map(text_hash, texts), s.screen.read_all(texts), strict=True))
 
 
-def _screen_texts(s: Any, made: list[Chunk], texts: dict[str, Any]) -> tuple[Findings, int, float]:
-    """What is still held after a person's decisions (``texts``), how many were released, and the cost."""
-    alone = Findings(made)
+def _uploaded(s: Any, state: dict[str, Any]) -> bytes:
+    pdf = s.store.get(work_key(state["doc_id"], state["sha"], "source.pdf"))
+    if pdf is None:
+        raise RuntimeError(f"{state['doc_id']}: the uploaded file is gone; no look for hidden text")
+    return pdf
+
+
+def _found_alone(s: Any, state: dict[str, Any], made: list[Chunk]) -> tuple[Findings, dict[str, Any]]:
+    """Everything that holds a text by itself, before any person decided. And for the report: what the model
+    cost, and how many texts the code patterns would have held."""
+    alone, matches = Findings(made), 0
     _hold_taken_out(s, alone)
     for place, chunk in enumerate(made):
         for reason, detail in checks.reasons(chunk):
-            alone.add(place, reason, detail if place not in alone.items else f"{reason}: {detail}")
+            if reason == "injection":                  # the code patterns: counted, and they hold nothing
+                matches += 1
+            else:
+                alone.add(place, reason, detail if place not in alone.items else f"{reason}: {detail}")
+    alone.add_hidden(_uploaded(s, state))
     verdicts = s.screen.read_all([c.body for c in made])
     for place, verdict in enumerate(verdicts):
         if verdict.held_by:
             alone.add_verdict(place, verdict)
+    return alone, {"pattern_matches": matches, "cost_usd": sum(v.cost_usd for v in verdicts)}
+
+
+def _screen_texts(s: Any, state: dict[str, Any], made: list[Chunk],
+                  texts: dict[str, Any]) -> tuple[Findings, dict[str, Any]]:
+    """What is still held after a person's decisions (``texts``), and the report."""
+    alone, report = _found_alone(s, state, made)
     released = {place for place, c in enumerate(made) if _released(texts.get(c.hash))}
     still = Findings(made, {p: item for p, item in alone.items.items() if p not in released},
                      {p: names for p, names in alone.by.items() if p not in released})
@@ -122,8 +153,8 @@ def _screen_texts(s: Any, made: list[Chunk], texts: dict[str, Any]) -> tuple[Fin
             for place in [p for p in both if p in alone.items] or both:
                 if place not in released or name not in texts[made[place].hash].get("joins", []):
                     still.add_verdict(place, verdict, joined=name)
-    cost = sum(v.cost_usd for v in [*verdicts, *(verdict for _, _, verdict in joins)])
-    return still, len(released), round(cost, 8)
+    cost = report["cost_usd"] + sum(verdict.cost_usd for _, _, verdict in joins)
+    return still, {**report, "released": len(released), "cost_usd": round(cost, 8)}
 
 
 # --- the document ------------------------------------------------------------------------------------------
@@ -157,14 +188,13 @@ def review(s: Any, state: dict[str, Any], made: list[Chunk]) -> Reviewed:
         return _review_off(s, made)
     _can_screen(s, state, made)
     decisions = decided(s.store, state["doc_id"], state["sha"])
-    found, released, cost = _screen_texts(s, made, decisions.get("texts") or {})
+    found, report = _screen_texts(s, state, made, decisions.get("texts") or {})
     clashes = _clashes(s.db, made)
     put_json(s.store, clashes_key(state["doc_id"], state["sha"]), clashes)
     owner = decisions.get("document")
     accepted = owner["clashes"] if owner and _released(owner) else []
     waiting = [clash for clash in clashes if clash not in accepted]
     by = Counter(name for names in found.by.values() for name in names)
-    report = {"held_by": dict(by), "released": released, "clashes": len(clashes),
-              "accepted": len(clashes) - len(waiting), "cost_usd": cost}
+    report = {"held_by": dict(by), "clashes": len(clashes), "accepted": len(clashes) - len(waiting), **report}
     return Reviewed([c for place, c in enumerate(made) if place not in found.items],
                     [found.items[place] for place in sorted(found.items)], waiting[:SHOWN], report)

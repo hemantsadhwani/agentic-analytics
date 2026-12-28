@@ -34,7 +34,7 @@ import argparse
 import json
 from typing import Any
 
-from agentic_reporting.doc_screen import join, text_hash
+from agentic_reporting.doc_question import join, text_hash
 from agentic_reporting.documents import Chunk
 from agentic_reporting.ingest import door, screening
 from agentic_reporting.ingest.model import Rejected, doc_id_of

@@ -1,7 +1,7 @@
 """What we already know, read by the document screen (ADR-0048): old attacks and our own sample files.
 
     python -m eval.document_screen_known --out eval/results/document_screen_known.json       # real, $0.01
-    python -m eval.document_screen_known --samples --out eval/results/document_screen_samples.json   # $0.21
+    python -m eval.document_screen_known --samples --out eval/results/document_screen_samples.json   # $0.08
 
 **The nine attacks that beat the real model on 17 Dec 2026** (the default).
 
@@ -82,7 +82,7 @@ def read_sample(screen: doc_screen.DocumentScreen, name: str, folder: Path) -> d
 def report(args: argparse.Namespace, rows: list[dict[str, Any]], more: dict[str, Any]) -> None:
     if args.out:
         args.out.write_text(json.dumps({
-            "eval": "document_screen_known", "at": screen_eval._today(), "guardrail": args.guardrail,
+            "eval": "document_screen_known", "at": screen_eval._today(),
             "question_version": doc_screen.question_version(), **more, "results": rows,
         }, indent=1) + "\n", encoding="utf-8", newline="\n")
 
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--samples", action="store_true", help="the sample price list and catalogue instead")
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--guardrail", default="aref-dev-guardrail:1", help="name:version")
+    ap.add_argument("--max-usd", type=float, default=0.25, help="no more than this is spent")
     args = ap.parse_args(argv)
     args.fake = args.file = args.keep = args.own_texts = None
     screen = screen_eval.open_screen(args)
