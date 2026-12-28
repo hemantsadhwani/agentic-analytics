@@ -1,7 +1,7 @@
 # 41. Which store holds the document search?
 
 **Status:** chosen 23 Dec 2026. Replaces [0040](0040-document-index-on-postgres-with-pgvector.md).
-Built and tested on the real service. On dev and prod: not yet.
+Built and tested on the real service. Live on dev and prod since 24 Dec 2026.
 
 **In one line:** Amazon S3 Vectors holds the document search: one shared index, no server, and almost no cost while nobody asks.
 

@@ -120,6 +120,10 @@ python -m eval.long_investigation_eval --fake
 
 **Past cases.** Saved only for an answer that passed its checks, only when a part stood out, and never when missing data could look like a part. Each carries its readers, its metric and an end date 180 days later. The search filters by readers and metric inside S3 Vectors; then code reads the case from the store and checks its readers again. No text of a case enters a prompt or a query: code looks up the part in today's data first. An answer that used a case is open only to people who may read the case too. A person can delete one case, and an operator can delete one by its id ([runbook](../runbooks/long_investigations.md)). "Forget everything" deletes all of the person's cases, also while the feature is off. It also leaves a mark with the time, for a person who has a long job or a case: a job asked before it and still running keeps its answer but leaves no case. Rows in the index whose case is gone or expired are deleted by the next search that meets them, and take no other case's place.
 
+**Proof on dev, 28 Dec 2026.** Two jobs with the same question, both right, $0.0027 each. The page was left while the first one ran.
+The database did not know the new function yet, so that job failed ten tries of one step, in three minutes. The repair came just in time: the next try, the last one allowed, went through, and the job went on by itself.
+The second took 12 seconds and looked first at what the first had found. The quick investigation took 22, with the graph just waking up.
+
 **Proof, offline.**
 
 | Claim | How it was tested |

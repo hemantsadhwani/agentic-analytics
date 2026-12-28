@@ -318,7 +318,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 
 ## What it cannot do yet
 
-- The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
+- The document search is on Amazon S3 Vectors ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - The learning loop is not proven, so it is switched off and not deployed. Without a person in it, both proofs on the real models failed: 0 of 10 true words learned, then 5 of 10 with 2 false words live. Now a person says yes to every word. Its own proof failed as well: no false word went live, but it learned 15 of 30 true words and needed 24. A fourth run, after three repairs, reached its spending cap without a result and could not have passed. An AI answered in place of the person there, so how well a person keeps false words out is not measured. The people in all runs are invented; it has not learned from real users ([ADR-0046](docs/adr/0046-learning-new-names.md)).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
