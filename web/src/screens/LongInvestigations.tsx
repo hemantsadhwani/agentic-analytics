@@ -1,15 +1,15 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Search } from "lucide-react";
 import { Button } from "@agentic/console-kit/button";
 import { StatusPill } from "@agentic/console-kit/status-pill";
-import { type LongJob, type Option, useDeleteCase, useLongJobs, useMyCases, useStartLong } from "@/api/long";
+import { type LongJob, useDeleteCase, useLongJobs, useMyCases } from "@/api/long";
 import { JobView } from "./long/JobView";
 import { STATUS } from "./long/words";
 import { when } from "./Reports";
 import { SignedInOnly, WorkspaceHeader } from "./Workspace";
 
-/** Long investigations (ADR-0049): start one, come back to it, approve one. */
+/** Long investigations (ADR-0049): come back to one, read its answer, stop it. They start under a quick
+ *  investigation that stopped at a limit (long/ContinueLong.tsx). */
 export function LongInvestigations() {
   return (
     <SignedInOnly what="Long investigations">
@@ -30,76 +30,20 @@ function Panel() {
           <Search aria-hidden className="size-5 text-primary" /> Long investigations
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ask why a number changed. Agents test one split after another until one part explains it, or nothing new turns up. Code checks every number. An approver then
-          approves the answer. You can close this page; the work goes on.
+          When a quick investigation runs out of time, you can continue it here. Agents look up one possible cause after another until one part explains the
+          change, or nothing new turns up. Code checks every number. You can close this page; the work goes on.
         </p>
-        <StartForm />
         {list.data && !list.data.ok ? <p role="alert" className="mt-4 text-sm">{list.data.message}</p> : null}
-        <JobList title="Waiting for your decision" jobs={jobs?.to_decide ?? []} open={id} />
         <JobList title="Yours" jobs={jobs?.jobs ?? []} open={id} />
-        {jobs && !jobs.jobs?.length && !jobs.to_decide?.length ? <p className="mt-4 text-sm text-muted-foreground">You have not started one yet.</p> : null}
+        {jobs && !jobs.jobs?.length ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            You have none yet. <Link to="/investigate" className="text-primary underline">Ask why a number changed</Link>.
+          </p>
+        ) : null}
         {id ? <JobView key={id} id={id} /> : null}
       </section>
       <MyCases />
     </div>
-  );
-}
-
-function StartForm() {
-  const start = useStartLong();
-  const navigate = useNavigate();
-  const [question, setQuestion] = useState("");
-  const go = (ask: { question: string; metric?: string }) => {
-    setQuestion(ask.question);
-    start.mutate(ask, { onSuccess: (r) => (r.ok ? navigate(`/long/${encodeURIComponent(r.body.id)}`) : undefined) });
-  };
-  const refused = start.data && !start.data.ok ? start.data : null;
-  const choose = (o: Option) => go(o.metric ? { question, metric: o.metric } : { question: o.rephrase ?? question });
-  return (
-    <>
-      <form
-        className="mt-4 flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go({ question });
-        }}
-      >
-        <label htmlFor="long-q" className="sr-only">
-          Your question
-        </label>
-        <input
-          id="long-q"
-          type="text"
-          value={question}
-          maxLength={300}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Why did total units of Components grow in January 2013?"
-          className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        />
-        <Button type="submit" disabled={!question.trim() || start.isPending}>
-          {start.isPending ? "Starting…" : "Start"}
-        </Button>
-      </form>
-      {refused ? (
-        <div role="alert" className="mt-2 space-y-2 text-sm">
-          <p>
-            {refused.message}{" "}
-            {refused.job ? (
-              <Link to={`/long/${encodeURIComponent(refused.job)}`} className="text-primary underline">
-                Open it
-              </Link>
-            ) : null}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {refused.options.map((o) => (
-              <Button key={o.label} type="button" size="sm" variant="outline" onClick={() => choose(o)}>
-                {o.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
   );
 }
 
@@ -134,7 +78,7 @@ function MyCases() {
         Past cases from you
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Where an approved investigation found the change. A later question that is close tests this part first, on that day's numbers. No figure is kept. People who may
+        Where a long investigation found the change. A later question that is close looks at this part first, on that day's numbers. No figure is kept. People who may
         read the same data can see it.
       </p>
       <ul className="mt-3 divide-y rounded-lg border">

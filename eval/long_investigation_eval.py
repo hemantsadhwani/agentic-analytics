@@ -10,8 +10,8 @@ real models writes nothing to AWS. It calls Amazon Bedrock only.
 
 **The questions** are development questions only (split ``dev`` and ``dev_hard`` of the
 investigation golden set), one with no part that stands out, and one asked again in other words. They
-run in this order. **The harness itself approves every answer**, right or wrong, so a later question can
-meet an earlier case. "Approved" here says that a job reached its end; it is no person's judgement.
+run in this order, so a later question can meet an earlier case. "Done" says that a job reached an answer that
+passed the product's own checks; it is no person's judgement.
 
 **One worker dies in every job.** The reply of the job's first ``write`` step is lost after its work,
 and Step Functions runs the step again. The model must not be asked, or paid, a second time.
@@ -54,7 +54,6 @@ SPREAD = {"id": "spread", "split": "dev",
           "question": "Why did total units of Components grow in January 2013?"}
 AGAIN = {"id": "x01-again", "split": "dev", "same_as": "x01",
          "question": "What drove the drop in Bikes sales in Europe in June 2012?"}
-WAIT = 7 * 86400
 LONGEST_JOB_USD = 0.06                            # the job's cap, and the calls in flight when it is reached
 
 # Pairs of questions: the same thing asked twice, the same metric for another place or month, and two
@@ -162,14 +161,14 @@ def build(fake: bool, chat: Any = None, planner: Any = None, embedder: Any = Non
     store = MemoryStore()
     records, ledger = Records(store, limits), Ledger(store, Files(), MemoryBudget(10_000, 100.0))
     cases = Cases(store, CaseIndex(MemoryVectors(), "memory", "cases", embedder), limits)
-    people = StaticDirectory({"asker": {"sales"}, "approver": {"sales", "approver"}})
+    people = StaticDirectory({"asker": {"sales"}})
     site = Site(None, Reader(DB, chat, chat), StateMachine(definition(
-        DEFINITION, function_arn="fn", step_seconds=330, parallel=4, wait_seconds=WAIT,
-        job_seconds=WAIT + 8 * 3600), lambda payload: step(payload)), cases, embedder, spent,
+        DEFINITION, function_arn="fn", step_seconds=330, parallel=4,
+        job_seconds=26 * 3600), lambda payload: step(payload)), cases, embedder, spent,
                 getattr(planner, "model", "?"))
     states = StepFunctions("machine", site.machine)
-    bench = Bench(records, ledger, Investigator(DB, planner, docs=documents(chat, embedder)), people, states,
-                  limits, cases=cases)
+    bench = Bench(records, ledger, Investigator(DB, planner, docs=documents(chat, embedder)), people, limits,
+                  cases=cases)
     site.desk = Desk(records, ledger, people, states, limits, cases=cases,
                      limits=Limits(per_minute=1000, calls_per_day=1000, usd_per_day=100.0))
 
@@ -200,22 +199,18 @@ def cause_words() -> list[str]:
 
 
 def run_one(site: Site, case: dict[str, Any], judged: bool) -> dict[str, Any]:
-    """One job from its question to its approval, and what was measured."""
+    """One job from its question to its answer, and what was measured."""
     before, started = site.usd(), time.perf_counter()
     job_id = site.desk.start(caller("asker"), case["question"], None, site.read).id
     site.machine.run(job_id)
     seconds = time.perf_counter() - started
-    view = site.desk.view(caller("approver"), job_id)
+    view = site.desk.view(caller("asker"), job_id)
     row = {"case": case["id"], "split": case["split"], "question": case["question"], "status": view.status,
            "why": view.why, "rounds_ended": view.rounds_ended, "rounds": view.round, "tasks": len(view.tasks),
            "seconds": round(seconds, 1), "model_calls": view.model_calls, "worker_died": job_id in site.lost,
            "repeat_usd": site.repeats.get(job_id)}
-    if view.status == "waiting":
+    if view.status == "done":
         row |= answered(view, case, judged)
-        site.desk.decide(caller("approver"), job_id, "approve", "")
-        site.machine.run(job_id)
-        view = site.desk.view(caller("asker"), job_id)
-        row["status"] = view.status
         row["case_saved"] = site.cases.read(job_id, {"sales"}) is not None
     row |= {"books_usd": view.spent_usd, "measured_usd": round(site.usd() - before, 6)}
     return row
@@ -259,7 +254,7 @@ def summary(rows: list[dict[str, Any]], stopped: str) -> dict[str, Any]:
     labels = [row["label"] for row in rows if "label" in row]
     dollars, seconds = [row["books_usd"] for row in rows], sorted(row["seconds"] for row in rows)
     in_books = all(abs(row["books_usd"] - row["measured_usd"]) < 0.0001 for row in rows)
-    return {"jobs": len(rows), "approved_by_the_harness": sum(row["status"] == "approved" for row in rows),
+    return {"jobs": len(rows), "done": sum(row["status"] == "done" for row in rows),
             "right": f"{labels.count('right')}/{len(labels)}", "books_match_the_models": in_books,
             "a_repeated_step_paid_again": any(row["repeat_usd"] for row in rows),
             "mean_usd": round(sum(dollars) / len(rows), 6), "highest_usd": max(dollars),
@@ -309,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         text = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
         args.out.write_text(text, encoding="utf-8", newline="\n")
-    ended = all(row["status"] == "approved" and row["worker_died"] and not row["repeat_usd"] for row in rows)
+    ended = all(row["status"] == "done" and row["worker_died"] and not row["repeat_usd"] for row in rows)
     return 0 if ended and not stopped else 1
 
 

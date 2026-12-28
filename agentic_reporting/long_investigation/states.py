@@ -1,8 +1,7 @@
-"""The two calls this product makes to Step Functions: start a job, and answer its task token.
+"""The one call this product makes to Step Functions: start a job.
 
-Both can be repeated. A job's id is its execution's name, so a second start of the same job starts
-nothing (Standard workflows, StartExecution). A token can be answered once; a late or second answer
-is refused by the service and says ``False`` here.
+It can be repeated. A job's id is its execution's name, so a second start of the same job starts
+nothing (Standard workflows, StartExecution).
 """
 
 from __future__ import annotations
@@ -34,14 +33,3 @@ class StepFunctions:
             self.client.start_execution(stateMachineArn=self.arn, name=job.id, input=input_of(job))
         except self.client.exceptions.ExecutionAlreadyExists:
             return                      # it ran and ended: nothing to start
-
-    def answer(self, token: str, job: Job) -> bool:
-        """Wake the job that waits with ``token``. The answer carries no decision: the job reads the
-        decision from the store, where it was checked. False: nothing waits with this token now."""
-        gone = (self.client.exceptions.TaskTimedOut, self.client.exceptions.TaskDoesNotExist,
-                self.client.exceptions.InvalidToken)
-        try:
-            self.client.send_task_success(taskToken=token, output=input_of(job))
-            return True
-        except gone:
-            return False

@@ -138,13 +138,10 @@ def test_an_answer_built_on_a_case_is_open_only_to_the_readers_of_the_case() -> 
     job = world.start("asha", SAME)
     world.run(job)
     assert world.answer(job)["readers"] == ["sales"]
-    assert world.view("ben", job).can_decide                   # an approver in "sales"
-    with pytest.raises(NotFound):
-        world.view("dina", job)                                # an approver who is not
-    with pytest.raises(NotFound):
-        world.desk.decide(world.caller("dina"), job, "approve")
-    assert world.desk.list(world.caller("dina")).to_decide == []
-    world.decide("ben", job, "approve")
+    assert world.view("asha", job).answer is not None
+    world.directory.people["asha"] = frozenset({"other"})
+    world.now += KEPT_SECONDS
+    assert world.view("asha", job).answer is None
     kept = world.cases.read(job, {"sales"})
     assert kept is not None and kept.readers == ["sales"]      # and so is what is remembered from it
 
@@ -207,7 +204,7 @@ def test_the_words_of_a_case_reach_no_model_and_no_query() -> None:
                             place=Place(cut="no_such_split", part=order)))
     job = world.start("asha", SPREAD)
     world.run(job)
-    assert world.progress(job)["status"] == "waiting" and world.answer(job)["similar"] == []
+    assert world.progress(job)["status"] == "done" and world.answer(job)["similar"] == []
     prompts = json.dumps([call for fake in world.planner.fakes.values() for call in fake.calls], default=str)
     assert "FollowUp" in world.planner.asked and "Ignore the rules" not in prompts
     kept = json.dumps(world.everything()["items"]["u:asha long_step " + f"{job}.write"])
@@ -239,20 +236,12 @@ def test_at_most_three_and_none_that_is_far_or_about_another_number() -> None:
 
 # --- it goes when it must -------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("end", ["reject", "cancel", "expire", None])
-def test_only_an_approved_investigation_becomes_a_case(end: str | None) -> None:
+def test_a_job_that_was_stopped_leaves_no_case() -> None:
     world = World()
     job = world.start()
-    world.run(job)
-    if end == "reject":
-        world.decide("ben", job, "reject")
-    elif end == "cancel":
-        world.desk.cancel(world.caller("asha"), job)
-    elif end == "expire":
-        world.machine.expire(job)
+    world.desk.cancel(world.caller("asha"), job)
     world.run(job)
     assert world.cases.mine("u:asha") == [] and world.vectors._rows == {}
-
 
 def test_only_its_owner_deletes_a_case_and_then_it_is_gone() -> None:
     world = World()
@@ -272,7 +261,7 @@ def test_only_its_owner_deletes_a_case_and_then_it_is_gone() -> None:
 def test_forget_everything_deletes_the_persons_own_cases_only() -> None:
     from agentic_reporting.session import forget_everything
     world = World()
-    mine, other = world.finished("asha", FALL), world.finished("ben", FALL, approver="dina")
+    mine, other = world.finished("asha", FALL), world.finished("ben", FALL)
     text = forget_everything(world.raw_store, "u:asha", "", world.cases)
     assert "past cases" in text
     assert set(world.vectors._rows) == {other} and world.cases.mine("u:asha") == []

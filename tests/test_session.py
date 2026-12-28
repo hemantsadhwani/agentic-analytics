@@ -343,6 +343,13 @@ def test_store_is_only_touched_under_the_callers_owner(db: Path) -> None:
     assert Spy.owners == {"u:ravi"}
 
 
+def test_what_do_you_remember_names_past_cases_only_for_a_person_who_has_one():
+    store = MemoryStore()
+    store.put("u:asha", "my_case", "case-1", {})
+    assert "Past cases from your long investigations: 1." in remembered(store, "u:asha")
+    assert "Past cases" not in remembered(store, "u:ravi")
+
+
 def test_a_thread_is_deleted_90_days_after_its_last_use(tmp_path):
     now = [1_900_000_000.0]
     deps = make_deps(make_db(tmp_path), store=MemoryStore(clock=lambda: now[0]), clock=lambda: now[0])

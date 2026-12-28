@@ -11,6 +11,7 @@ import { healthLine } from "./Ask";
 import { DemandReviews } from "./investigate/DemandReview";
 import { EXAMPLES } from "./investigate/examples";
 import { RunBoard } from "./investigate/RunBoard";
+import { ContinueLong } from "./long/ContinueLong";
 import { Kicker, Step } from "@agentic/console-kit/section";
 import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 
@@ -113,6 +114,7 @@ export function Investigate() {
         <FindingExtra.Provider value={reviewPanel}>
           <AnswerView run={run} question={asked} onChoice={onChoice} hideSteps omit={OMIT} />
         </FindingExtra.Provider>
+        <ContinueLong run={run} />
       </section>
 
       <section id="built" className="border-t border-grid">

@@ -148,7 +148,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your long investigations, and those that wait for you. */
+        /** Your long investigations. */
         get: operations["jobs_api_me_long_get"];
         put?: never;
         /** Start a long investigation. One runs at a time for each person. */
@@ -187,23 +187,6 @@ export interface paths {
         put?: never;
         /** Stop your own long investigation. */
         post: operations["cancel_api_me_long__job__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/long/{job}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve or reject an answer that waits. Approvers only. */
-        post: operations["decision_api_me_long__job__decision_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,44 +810,8 @@ export interface components {
             text: string;
         };
         /**
-         * LongDecision
-         * @description What a person said. The job does it a moment later.
-         */
-        LongDecision: {
-            /** At */
-            at: string;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-            /**
-             * What
-             * @enum {string}
-             */
-            what: "approve" | "reject" | "cancel" | "expired";
-        };
-        /** LongDecisionRequest */
-        LongDecisionRequest: {
-            /**
-             * Decision
-             * @enum {string}
-             */
-            decision: "approve" | "reject";
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-        };
-        /**
          * LongJob
-         * @description One job. ``answer`` is there while it waits and once it is approved.
+         * @description One job of yours. ``answer`` is there once it is done.
          */
         LongJob: {
             answer?: components["schemas"]["LongAnswer"] | null;
@@ -873,20 +820,12 @@ export interface components {
             /** Budget Usd */
             budget_usd: number;
             /**
-             * Can Decide
-             * @default false
-             */
-            can_decide: boolean;
-            decision?: components["schemas"]["LongDecision"] | null;
-            /**
              * Doing
              * @default
              */
             doing: string;
             /** Id */
             id: string;
-            /** Mine */
-            mine: boolean;
             /**
              * Model Calls
              * @default 0
@@ -913,15 +852,18 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "waiting" | "approved" | "rejected" | "cancelled" | "expired" | "stopped" | "failed";
+            status: "queued" | "running" | "done" | "cancelled" | "stopped" | "failed";
+            /**
+             * Stopping
+             * @default false
+             */
+            stopping: boolean;
             /** Tasks */
             tasks?: components["schemas"]["LongTask"][];
             /** Understood */
             understood?: string[];
             /** Updated At */
             updated_at: string;
-            /** Waits Until */
-            waits_until?: string | null;
             /**
              * Why
              * @default
@@ -930,13 +872,11 @@ export interface components {
         };
         /**
          * LongJobs
-         * @description Your jobs, and the jobs of others that wait for an approver (only for an approver).
+         * @description Your jobs, the newest first.
          */
         LongJobs: {
             /** Jobs */
             jobs?: components["schemas"]["LongJob"][];
-            /** To Decide */
-            to_decide?: components["schemas"]["LongJob"][];
         };
         /**
          * LongRefused
@@ -2856,113 +2796,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LongJob"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LongRefused"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    decision_api_me_long__job__decision_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LongDecisionRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

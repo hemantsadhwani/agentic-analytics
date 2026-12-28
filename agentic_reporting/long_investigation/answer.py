@@ -1,5 +1,5 @@
-"""The steps after the last round: write, ask, finish, keep, and what happens when a job fails (see
-``steps`` for the whole)."""
+"""The steps after the last round: write, keep, and what happens when a job fails (see ``steps`` for the
+whole)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from agentic_reporting.long_investigation.choose import place_in
 from agentic_reporting.long_investigation.forget import is_forgotten
 from agentic_reporting.long_investigation.ledger import Done
 from agentic_reporting.long_investigation.records import WRITTEN, Job, iso, rank, seconds_of
-from agentic_reporting.long_investigation.rules import wait_days
 from agentic_reporting.long_investigation.step import (
     WRITER_CALLS,
     CheckFailed,
@@ -51,10 +50,22 @@ def write(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
         LOG.warning("long investigation %s: the answer did not pass its checks: %s", step.job.id,
                     out["check"].get("problems"))
         raise CheckFailed("the written answer did not pass its checks")
-    spent = out["investigation"]
-    step.bench.records.advance(step.job, rank(number, WRITTEN), doing="ask", spent_usd=spent["cost_usd"],
-                               model_calls=spent["model_calls"], rounds_ended=out["why"])
-    return {"go": "wait"}
+    return {"go": _done(step, number, out)}
+
+
+def _done(step: Step, number: int, out: dict[str, Any]) -> str:
+    """The answer stands and the job is over. An answer that found a place owes a past case: that is
+    written down first, so whoever stops in between, the case is still owed (``keep``)."""
+    records, job, spent = step.bench.records, step.job, out["investigation"]
+    records.advance(job, rank(number, WRITTEN), readers=readers_so_far(step, out["readers"]),
+                    spent_usd=spent["cost_usd"], model_calls=spent["model_calls"], rounds_ended=out["why"])
+    if records.told_to_stop(job):
+        records.end(job, "cancelled", "You stopped it.")
+        return "stop"
+    if step.bench.cases is not None and out["place"] is not None:
+        records.owe_case(job)
+    records.end(job, "done")
+    return "keep" if records.case_is_due(job) else "stop"
 
 
 def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
@@ -84,7 +95,7 @@ def _answer(step: Step, run: Run, before: dict[str, Any]) -> dict[str, Any]:
 # --- the sentences code adds ----------------------------------------------------------------------------
 
 def _made_on(run: Run, found: list[Found]) -> list[str]:
-    """On which data it was made: the answer may be read, and approved, days later, when there is more.
+    """On which data it was made: the answer may be read days later, when there is more.
     The day it was asked is on the page, not here: it is no fact of the data."""
     out = [f"Made on data complete to {day(run.anchor)}."] if run.anchor else []
     if any(f.wire.agent == "relationships" and f.wire.status == "ok" for f in found):
@@ -154,74 +165,38 @@ def _check(run: Run, found: list[Found], written: writer.Written, whole: _Whole)
     return summary_of(*check_text(text, known, run, lines=lines))
 
 
-# --- the approver -----------------------------------------------------------------------------------
-
-def ask(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
-    """Leave the answer and the token where the approver's click finds them. A decision or a cancel
-    that came before the token did is answered at once: it found nothing to wake."""
-    bench, job = step.bench, step.job
-    bench.records.wait(job, event["token"], iso(bench.clock() + wait_days() * 86400))
-    if bench.records.said(job) is not None:
-        bench.states.answer(event["token"], job)
-    return {"go": "wait"}
-
-
-def finish(step: Step, number: int, event: dict[str, Any]) -> dict[str, Any]:
-    """Do what the approver said. An approval that found a place owes a past case: that is written
-    down first, so whoever stops in between, the case is still owed (``keep``)."""
-    records, job = step.bench.records, step.job
-    said = records.said(job)
-    if said is None and event.get("expired"):
-        said = records.say(job, "expired")
-    if said is None:
-        raise RuntimeError("woken, but nobody decided")
-    if said["what"] == "approve":
-        if step.bench.cases is not None and step.kept("write")["place"] is not None:
-            records.owe_case(job)
-        records.end(job, "approved")
-        return {"go": "keep" if records.case_is_due(job) else "stop"}
-    if said["what"] == "reject":
-        records.end(job, "rejected", said["note"])
-    else:
-        records.end(job, "expired", f"Nobody decided within {wait_days()} days.")
-    return {"go": "stop"}
-
+# --- after the answer ---------------------------------------------------------------------------------
 
 def keep(bench: Bench, job: Job) -> str:
-    """Keep the past case an approved job owes. The approval stands, whatever happens here. Nothing is
-    kept for a person who said "forget everything" after the job was asked; that is looked at again
-    after the case was saved, because it may be said just then."""
-    said, written = bench.records.said(job), bench.ledger.read(job, "write")
-    due = (bench.records.case_is_due(job) and bench.records.progress(job)["status"] == "approved"
-           and bench.cases is not None and said is not None and written is not None)
-    if due:
+    """Keep the past case a finished job owes. The answer stands, whatever happens here. Nothing is kept
+    for a person who said "forget everything" after the job was asked; that is looked at again after the
+    case was saved, because it may be said just then."""
+    progress, written = bench.records.progress(job), bench.ledger.read(job, "write")
+    if (bench.records.case_is_due(job) and progress["status"] == "done" and bench.cases is not None
+            and written is not None):
         if not is_forgotten(bench.records.store, job.owner, job.asked_at):
-            bench.cases.save(_case_of(bench, job, written.out, seconds_of(said["at"])))
+            bench.cases.save(_case_of(bench, job, written.out, seconds_of(progress["ended_at"])))
         if is_forgotten(bench.records.store, job.owner, job.asked_at):
             bench.cases.delete_own(job.id, job.owner)
     bench.records.case_settled(job)
     return "stop"
 
 
-def _case_of(bench: Bench, job: Job, answer: dict[str, Any], approved_at: float) -> Case:
-    """The place of an approved answer as a past case. No figure goes in."""
+def _case_of(bench: Bench, job: Job, answer: dict[str, Any], found_at: float) -> Case:
+    """The place of a finished answer as a past case. No figure goes in."""
     return Case(
         id=job.id, owner=job.owner, question=job.question, metric=job.scope.metric,
         metric_label=job.scope.metric_label,
         filters=[f"{f.label} = {', '.join(f.values)}" for f in job.scope.filters],
         periods=[job.periods.a.label, job.periods.b.label], direction=answer["direction"],
         place=Place.model_validate(answer["place"]), readers=answer["readers"],
-        found_at=iso(approved_at),
-        expires_at=iso(approved_at + bench.rules.case_days * 86400))
+        found_at=iso(found_at), expires_at=iso(found_at + bench.rules.case_days * 86400))
 
 
 def fail(bench: Bench, job: Job, event: dict[str, Any]) -> str:
-    """The state machine gave up on a step. It then ends as failed, which rings the alarm. A job that
-    waits has its answer, and perhaps a decision: an outage at that point takes neither away. It stays
-    waiting, and the API does its last steps (``here``)."""
+    """The state machine gave up on a step. It then ends as failed, which rings the alarm. A job whose
+    answer already stands keeps it (``records.advance``)."""
     error = str((event.get("error") or {}).get("Error", "unknown"))[:80]
     LOG.error("long investigation %s failed: %s", job.id, error)
-    if bench.records.progress(job)["status"] == "waiting":
-        return "stop"
     bench.records.end(job, "failed", FAILED)
     return "stop"

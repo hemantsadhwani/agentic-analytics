@@ -1,10 +1,10 @@
 """The parts of a long investigation on their own (ADR-0049): the ledger, the books on DynamoDB,
-the sign-in service, Step Functions' answers, the data's version, the limits, the interpreter."""
+the sign-in service, Step Functions, the data a job keeps, the limits, the interpreter."""
 
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,6 +12,8 @@ from investigate_helpers import AW, gate_for
 from long_helpers import DEFINITION, FALL, NOW, MemoryBlobs, spec
 
 from agentic_reporting.day_budget import DynamoBudget, MemoryBudget
+from agentic_reporting.forecast_chat import Forecasts
+from agentic_reporting.investigate.investigator import Investigator
 from agentic_reporting.long_investigation import codec, data, rules, states
 from agentic_reporting.long_investigation.access import CognitoDirectory, Person
 from agentic_reporting.long_investigation.ledger import Done, Ledger
@@ -105,7 +107,7 @@ def test_a_late_step_moves_nothing_back() -> None:
     assert records.progress(job)["round"] == 3
     records.end(job, "cancelled")
     records.advance(job, rank(4, CHOSEN), status="running")
-    records.end(job, "approved")
+    records.end(job, "done")
     assert records.progress(job)["status"] == "cancelled"
 
 
@@ -174,7 +176,7 @@ def test_a_sign_in_service_that_does_not_answer_is_an_error_not_a_yes() -> None:
 # --- Step Functions --------------------------------------------------------------------------------
 
 @needs_aw
-def test_a_second_launch_and_a_late_answer_do_nothing() -> None:
+def test_a_second_launch_does_nothing() -> None:
     machine = sm.StateMachine(spec(), lambda payload: {})
     client = states.StepFunctions("arn:machine", machine)
     job = a_job()
@@ -183,7 +185,7 @@ def test_a_second_launch_and_a_late_answer_do_nothing() -> None:
     assert json.loads(machine.executions["long-1"].input) == {"job": "long-1", "owner": "u:asha"}
     machine.executions["long-1"].status = "SUCCEEDED"
     client.launch(job)                                    # it ran and ended: nothing starts
-    assert client.answer("no-such-token", job) is False
+    assert list(machine.executions) == ["long-1"]
 
 
 def test_the_definition_refuses_what_the_interpreter_does_not_know() -> None:
@@ -267,17 +269,51 @@ def test_every_state_can_be_reached_and_every_task_can_fail() -> None:
             assert state["Catch"][-1]["ErrorEquals"] == ["States.ALL"], name
 
 
-# --- the version of the data, the limits, the shapes -----------------------------------------------
+# --- the data a job keeps, the limits, the shapes --------------------------------------------------
 
-def test_the_version_says_what_changed(tmp_path: Any) -> None:
-    warehouse, forecasts = tmp_path / "w.sqlite", tmp_path / "f.sqlite"
-    warehouse.write_bytes(b"one")
-    before = data.version_of(warehouse, None)
-    assert before["forecasts"] == "none" and data.changed(before, data.version_of(warehouse, None)) == []
-    forecasts.write_bytes(b"f")
-    warehouse.write_bytes(b"other")
-    after = data.version_of(warehouse, SimpleNamespace(store=str(forecasts)))
-    assert data.changed(before, after) == ["the sales data", "the forecasts"]
+def sources(tmp_path: Any, sales: bytes, forecasts: bytes | None) -> Investigator:
+    warehouse, store = tmp_path / "adventureworks.sqlite", tmp_path / "f.sqlite"
+    warehouse.write_bytes(sales)
+    if forecasts is not None:
+        store.write_bytes(forecasts)
+    return Investigator(warehouse, None, forecasts=Forecasts(str(store), "picker") if forecasts else None)
+
+
+def test_a_job_reads_the_files_it_began_with_whatever_goes_live(tmp_path: Any) -> None:
+    blobs = MemoryBlobs()
+    shelf = data.Shelf(blobs, tmp_path / "worker-1")
+    version = shelf.keep("long-1", sources(tmp_path, b"old sales", b"old forecasts"))
+    live = sources(tmp_path, b"NEW sales", b"NEW forecasts")          # both files are replaced in place
+    for worker in ("worker-1", "worker-2"):                           # a fresh worker has no copy yet
+        mine = data.Shelf(blobs, tmp_path / worker).open("long-1", version, live)
+        assert mine.db.read_bytes() == b"old sales" and mine.db.name == "adventureworks.sqlite"
+        assert Path(mine.forecasts.store).read_bytes() == b"old forecasts"
+        assert mine.forecasts.picker == "picker"
+    assert shelf.keep("long-2", live)["warehouse"] != version["warehouse"]
+
+
+def test_no_forecasts_at_the_start_means_none_to_the_end(tmp_path: Any) -> None:
+    shelf = data.Shelf(MemoryBlobs(), tmp_path / "worker")
+    version = shelf.keep("long-1", sources(tmp_path, b"sales", None))
+    assert version["forecasts"] == "none"
+    assert shelf.open("long-1", version, sources(tmp_path, b"sales", b"later")).forecasts is None
+
+
+def test_a_kept_file_that_is_gone_is_an_error_and_never_the_live_one(tmp_path: Any) -> None:
+    shelf = data.Shelf(MemoryBlobs(), tmp_path / "worker")
+    version = shelf.keep("long-1", sources(tmp_path, b"sales", None))
+    shelf.blobs.files.clear()
+    with pytest.raises(RuntimeError, match="gone"):
+        shelf.open("long-1", version, sources(tmp_path, b"NEW sales", None))
+
+
+def test_a_release_that_changes_a_definition_is_named(monkeypatch: Any, tmp_path: Any) -> None:
+    now = data.version_of(sources(tmp_path, b"sales", None))
+    other = tmp_path / "metrics.yaml"
+    other.write_text("another meaning", encoding="utf-8")
+    monkeypatch.setattr(data, "DEFINITIONS", (other,))
+    after = data.version_of(sources(tmp_path, b"NEW sales", None))
+    assert data.changed(now, now) == [] and data.changed(now, after) == ["the metric definitions"]
 
 
 def test_the_limits_file_is_checked() -> None:

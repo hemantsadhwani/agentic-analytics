@@ -5,7 +5,7 @@ usd: 0.05                 # model dollars of the whole job; then the answer is w
 model_calls: 60
 max_rounds: 8             # rounds of choose, test, check, save
 stale_rounds: 3           # rounds in a row that found nothing new: stop
-running_hours: 6          # a job still testing after this writes its answer from what it has
+running_hours: 24         # only a safety stop: a job still at work after this writes its answer from what it has
 task_seconds: 60          # one agent's task
 step_seconds: 240         # model calls of one step stop here; the function itself may live 300 s
 writer_usd: 0.005         # kept back from the budget, so the summary can still be written

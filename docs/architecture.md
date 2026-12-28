@@ -180,29 +180,28 @@ inside one request, and never waits for a person. So it has no checkpointer
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `investigate/record.py`).
 
-### Long investigations: the same team as a job (ADR-0049, off by default, not deployed)
+### Long investigations: the same team as a job (ADR-0049, on in dev, not on prod)
 
-The quick route above lives in one request. A long one is a job on AWS Step Functions, and each
+The quick route above lives in one request. When it stops at a limit, the page offers to continue. The long one is a job on AWS Step Functions, and each
 step is one short call of the function `aref-<env>-long`:
 
 ```
-page -- /api/me/long* --> chat service -- StartExecution / SendTaskSuccess --> state machine
+page -- /api/me/long* --> chat service -- StartExecution --> state machine
                                |                                                   | one step per call
                                v                                                   v
                          state table  <-- each step's result, once --  aref-<env>-long --> models
                                |                                                   |
-                          past cases  <-------- after an approval -----------------+
+                          past cases  <-------- after the answer ------------------+
 ```
 
 The steps reuse the parts of the quick route: `prepare`, `code_first`, the planner, the agents, the
 checker and the writer. What is new is around them, in `agentic_reporting/long_investigation/`:
 
-- `steps.py` asks at every step: is the job wanted, may this person read the data, is it the same data?
-  Once the answer is written it stands: new data or a pause takes no approval away.
-- `here.py` lets the API do a job's last steps when Step Functions cannot be woken.
+- `data.py` gives each job its own copy of the two data files, so new data never disturbs it.
+- `steps.py` asks at every step: is the job wanted, and may this person read the data?
 - `ledger.py` keeps each step's result once, and counts its dollars once.
 - `rounds.py` and `judge.py` hold the stop rule. No model decides when to stop.
-- `desk.py` is everything the API may do, with the owner from the token.
+- `desk.py` is everything the API may do, with the owner from the token. Nobody approves an answer.
 - `cases.py` keeps where a change sat, never a figure, and checks its readers twice.
 
 `eval/state_machine.py` runs the definition file that Terraform deploys, so the tests stop a worker at

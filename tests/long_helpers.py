@@ -3,7 +3,6 @@
     world = World()
     job = world.start("asha", FALL)       # through the desk, as the API does
     world.run(job)                        # the REAL definition, by eval/state_machine.py
-    world.decide("ben", job, "approve")
 
 Real code: the desk, every step, the agents, the checker, the writer, the store interface, the
 definition Terraform deploys. Stand-ins: the models (scripted, one fixed answer for each role),
@@ -23,7 +22,6 @@ from typing import Any
 from investigate_helpers import AW, RoleFake, summary
 
 from agentic_reporting import data
-from agentic_reporting.approval import APPROVER
 from agentic_reporting.chat import get_providers
 from agentic_reporting.chat_limits import Limits
 from agentic_reporting.day_budget import MemoryBudget
@@ -48,13 +46,13 @@ DEFINITION = ROOT / "infra" / "modules" / "app" / "long_investigation.asl.json.t
 FALL = "Why did Bikes sales in Europe fall in June 2012?"                      # one country holds it
 SPREAD = "Why did total units of Components grow in January 2013?"             # no part stands out
 NOW = 1_800_000_000.0
-WAIT = 7 * 86400
+HOURS = 26                                                                    # Terraform's long_running
 
 
 def spec() -> dict[str, Any]:
     """The deployed definition, with this test's numbers."""
     return definition(DEFINITION, function_arn="arn:long", step_seconds=330, parallel=4,
-                      wait_seconds=WAIT, job_seconds=WAIT + 8 * 3600)
+                      job_seconds=HOURS * 3600)
 
 
 class MemoryBlobs:
@@ -77,7 +75,7 @@ def steady(cost: float = 0.0004, **more: list[Any]) -> RoleFake:
     return RoleFake(cost_per_call=cost, **scripts)
 
 
-PEOPLE = {"asha": {"sales"}, "ben": {"sales", APPROVER}, "carl": {"other"}, "dina": {"other", APPROVER}}
+PEOPLE = {"asha": {"sales"}, "ben": {"sales"}, "carl": {"other"}}
 
 
 @dataclass
@@ -110,7 +108,7 @@ class World:
         ledger = Ledger(store, blobs, self.wrap("budget", self.budget), clock=self.clock,
                         inline_bytes=self.inline_bytes)
         self.bench = Bench(recs, ledger, Investigator(AW, self.planner, docs=self.docs), self.directory,
-                           states, self.limits, cases=self.cases, data_readers=lambda: list(self.readers),
+                           self.limits, cases=self.cases, data_readers=lambda: list(self.readers),
                            clock=self.clock)
         self.desk = desks.Desk(recs, ledger, self.directory, states, self.limits, cases=self.cases,
                                limits=Limits(), data_readers=lambda: list(self.readers), clock=self.clock)
@@ -140,16 +138,16 @@ class World:
     def view(self, name: str, job_id: str) -> Any:
         return self.desk.view(self.caller(name), job_id)
 
-    def decide(self, name: str, job_id: str, what: str, note: str = "") -> Any:
-        self.desk.decide(self.caller(name), job_id, what, note)
-        return self.run(job_id)
-
-    def finished(self, name: str = "asha", question: str = FALL, approver: str = "ben") -> str:
-        """A job from its start to its approval."""
+    def finished(self, name: str = "asha", question: str = FALL) -> str:
+        """A job from its start to its answer."""
         job_id = self.start(name, question)
         self.run(job_id)
-        self.decide(approver, job_id, "approve")
+        assert self.progress(job_id, name)["status"] == "done"
         return job_id
+
+    def new_data(self, path: Path) -> None:
+        """New sales went live: from now on a fresh worker opens ``path``."""
+        self.bench.investigator = replace(self.bench.investigator, db=path)
 
     # --- looking inside --------------------------------------------------------------------------------
 
@@ -172,7 +170,8 @@ class World:
         worker left behind is then the same file as the one that counts."""
         items = {" ".join(ident): _timeless(json.loads(body))
                  for ident, (body, _) in self.raw_store._items.items()}
-        files = {_no_hash(key): _timeless(json.loads(data)) for key, data in self.raw_blobs.files.items()}
+        files = {_no_hash(key): len(data) if key.endswith(".sqlite") else _timeless(json.loads(data))
+                 for key, data in self.raw_blobs.files.items()}
         return {"items": items, "files": files, "vectors": sorted(self.vectors._rows),
                 "budget": {day: dict(counts) for day, counts in self.budget.days.items()}}
 

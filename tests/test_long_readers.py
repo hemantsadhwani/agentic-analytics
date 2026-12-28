@@ -16,7 +16,6 @@ from agentic_reporting.long_investigation import answer, data
 from agentic_reporting.long_investigation.access import KEPT_SECONDS
 from agentic_reporting.long_investigation.cases import Case, Place
 from agentic_reporting.long_investigation.choose import PAST_NOTE
-from agentic_reporting.long_investigation.desk import NotFound
 from agentic_reporting.long_investigation.records import iso
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
@@ -66,11 +65,12 @@ def test_an_answer_that_quotes_a_document_is_for_the_readers_of_the_document() -
     job = world.start(question=DECEMBER)
     world.run(job)
     assert "data note" in world.answer(job)["text"] and world.answer(job)["readers"] == ["sales"]
-    with pytest.raises(NotFound):                      # an approver, but never one of the readers
-        world.view("dina", job)
+    world.directory.people["asha"] = frozenset({"other"})      # not one of the readers any more
+    world.now += KEPT_SECONDS
+    assert world.view("asha", job).answer is None and world.view("asha", job).tasks == []
 
 
-@pytest.mark.parametrize("step", ["check", "save", "choose", "write", "ask"])
+@pytest.mark.parametrize("step", ["check", "save", "choose", "write"])
 def test_a_right_to_the_documents_lost_after_they_were_read_stops_it(step: str) -> None:
     """The words were found with the right; without it nobody may write them into an answer."""
     world = with_documents()
@@ -99,8 +99,7 @@ def test_a_document_that_is_gone_when_its_words_are_kept_is_nobodys(monkeypatch:
         return out
 
     monkeypatch.setattr(agents, "execute", execute)
-    monkeypatch.setattr("agentic_reporting.long_investigation.bench.Bench.version",
-                        lambda self: {"warehouse": "w", "forecasts": "none", "documents": "same"})
+    monkeypatch.setattr(data, "_documents_mark", lambda documents: "same")
     job = world.start(question=DECEMBER)
     world.run(job)
     assert world.progress(job)["readers"] == ["-"] and world.progress(job)["status"] == "stopped"
@@ -125,7 +124,7 @@ def test_the_version_of_the_documents_is_their_text_not_their_order() -> None:
     notes = [chunk for chunk in docs.chunks if chunk.id.startswith("data_note:")]
 
     def version(chunks: list[Any]) -> str:
-        return data.version_of(AW, None, SimpleNamespace(chunks=chunks))["documents"]
+        return data.version_of(SimpleNamespace(docs=SimpleNamespace(chunks=chunks)))["documents"]
     assert version(notes) == version(notes[::-1]) != version(notes[1:])
 
 
@@ -156,9 +155,7 @@ def test_a_case_narrows_the_answer_even_when_its_test_failed(monkeypatch: Any) -
     world.run(job)
     asks = [task.ask for task in world.view("asha", job).tasks]
     assert any(ask.startswith("Does the part a similar past case") for ask in asks)
-    assert world.answer(job)["readers"] == ["sales"]
-    with pytest.raises(NotFound):
-        world.view("dina", job)
+    assert world.answer(job)["readers"] == ["sales"] == world.progress(job)["readers"]
 
 
 @pytest.mark.parametrize("rows", ["deleted", "expired"])

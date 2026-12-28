@@ -9,6 +9,7 @@ import { AnswerView } from "@/blocks/AnswerView";
 import { STATUS, TONE } from "@/blocks/labels";
 import type { Choice } from "@/blocks/model";
 import { StatusPill } from "@agentic/console-kit/status-pill";
+import { ContinueLong } from "./long/ContinueLong";
 
 export type ChatItem = {
   id: string;
@@ -49,6 +50,7 @@ function AssistantTurn() {
     return (
       <div className="max-w-full">
         <AnswerView run={it.snap} question="" onChoice={onChoice} />
+        <ContinueLong run={it.snap} />
       </div>
     );
   }

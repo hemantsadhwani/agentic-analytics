@@ -2,20 +2,15 @@
 
     owner u:<person>   long_job       the job as it was asked: never changed
                        long_progress  where it is: only ever moves forward
-                       long_said      cancel, approve, reject or expired: the FIRST one wins
-                       long_token     how to wake the job that waits
+                       long_stop      its owner told it to stop
                        long_step      one step's result (``ledger``)
-                       long_keep      approved, and a past case is owed; ``done`` once it is settled
+                       long_keep      done, and a past case is owed; ``done`` once it is settled
                        long_lock      the person's one running job
-    owner org          long_waiting   jobs that wait NOW, so an approver can find them
-                       long_waited    whose job an id is, for who may open it later
 
 **Who writes the progress.** The steps do, and the API does too when it ends a job itself (a cancel,
-a job that died, a wake-up that failed). So every write of it is conditional: each place in a job has
+a job that died). So every write of it is conditional: each place in a job has
 a number (``rank``), the store refuses a number that is not higher than the one it holds, and an end
 has the highest. A step that comes late, or that read the progress long ago, changes nothing.
-
-``said`` is one create-only write, which settles an approve and a cancel that arrive together.
 
 Everything is deleted ``keep_days`` after it was written.
 """
@@ -36,17 +31,15 @@ from agentic_reporting.investigate.plan import PeriodPair, Scope
 from agentic_reporting.long_investigation.access import Person
 from agentic_reporting.long_investigation.forget import JOB
 from agentic_reporting.long_investigation.rules import LongRules
-from agentic_reporting.store.base import ORG, PutOptions, StateStore
+from agentic_reporting.store.base import PutOptions, StateStore
 
-PROGRESS, SAID = "long_progress", "long_said"
-TOKEN, LOCK, WAITING, WAITED = "long_token", "long_lock", "long_waiting", "long_waited"
-KEEP = "long_keep"
+PROGRESS, STOP, LOCK, KEEP = "long_progress", "long_stop", "long_lock", "long_keep"
 RUNNING_KEY = "running"
-ENDED = frozenset({"approved", "rejected", "cancelled", "expired", "stopped", "failed"})
+ENDED = frozenset({"done", "cancelled", "stopped", "failed"})
 LOCK_MARGIN = 2 * 3600          # a lock outlives the longest job by this, then frees itself
 LISTED = 20
-AT_THE_WAIT, AT_THE_END = 1_000_000, 1_000_001          # after every round (``rank``)
-CHOSEN, CHECKED, SAVED, WRITTEN = 1, 2, 3, 4            # the places in a round
+AT_THE_END = 1_000_000                         # after every round (``rank``)
+CHOSEN, CHECKED, SAVED, WRITTEN = 1, 2, 3, 4   # the places in a round
 
 
 def rank(number: int, place: int = 0) -> int:
@@ -150,65 +143,26 @@ class Records:
 
     def end(self, job: Job, status: str, why: str = "") -> dict[str, Any]:
         """The job is over. The status is written last: until then a repeat does all of it again."""
-        self.close_waiting(job)
-        self.store.delete(job.owner, TOKEN, job.id)
         self.unlock(job)
         return self.advance(job, AT_THE_END, status=status, why=why, ended_at=iso(self.clock()))
 
-    # --- what a person said ------------------------------------------------------------------------
+    # --- told to stop ----------------------------------------------------------------------------------
 
-    def said(self, job: Job) -> dict[str, Any] | None:
-        return self.store.get(job.owner, SAID, job.id)
+    def stop(self, job: Job) -> None:
+        self.store.put(job.owner, STOP, job.id, {"at": iso(self.clock())}, self._options())
 
-    def say(self, job: Job, what: str, by: str = "", name: str = "", note: str = "") -> dict[str, Any]:
-        """Keep the first answer; returns the one that counts, which may be an earlier one."""
-        body = {"what": what, "by": by, "name": name, "note": note, "at": iso(self.clock())}
-        if self.store.put(job.owner, SAID, job.id, body, self._options(create_only=True)):
-            return body
-        return self.said(job) or body
+    def told_to_stop(self, job: Job) -> bool:
+        return self.store.get(job.owner, STOP, job.id) is not None
 
-    # --- waiting for an approver ----------------------------------------------------------------------
-
-    def wait(self, job: Job, token: str, until: str) -> None:
-        """The answer is ready. A repeated step brings a new token: the newest one is kept."""
-        self.store.put(job.owner, TOKEN, job.id, {"token": token}, self._options())
-        for kind in (WAITED, WAITING):
-            self.store.put(ORG, kind, job.id, {"owner": job.owner}, self._options())
-        now = self.advance(job, AT_THE_WAIT, status="waiting", waits_until=until)
-        self.unlock(job)                    # a job that waits runs nothing: the person may start another
-        if now["status"] in ENDED:          # it ended while this was written
-            self.close_waiting(job)
-            self.store.delete(job.owner, TOKEN, job.id)
-
-    def token(self, job: Job) -> str | None:
-        return (self.store.get(job.owner, TOKEN, job.id) or {}).get("token")
-
-    def close_waiting(self, job: Job) -> None:
-        """Off the approvers' list. ``long_waited`` stays, so who decided it can still open it."""
-        self.store.delete(ORG, WAITING, job.id)
-
-    def waiting_owner(self, job_id: str) -> str | None:
-        """Whose job this id is, if it ever waited for an approver."""
-        try:
-            return (self.store.get(ORG, WAITED, job_id) or {}).get("owner")
-        except ValueError:
-            return None
-
-    def waiting(self) -> list[Job]:
-        """The jobs that wait now, the longest wait first: more than 200 show the oldest 200."""
-        rows = self.store.query(ORG, WAITING, newest_first=False, limit=200)
-        found = [self.job(body["owner"], key) for key, body in rows]
-        return [job for job in found if job is not None]
-
-    # --- the past case of an approved job -----------------------------------------------------------------
+    # --- the past case of a finished job ------------------------------------------------------------------
 
     def case_is_due(self, job: Job) -> bool:
-        """True from the approval until the job's past case is kept (``answer.keep``)."""
+        """True from the answer until the job's past case is kept (``answer.keep``)."""
         owed = self.store.get(job.owner, KEEP, job.id)
         return owed is not None and not owed["done"]
 
     def owe_case(self, job: Job) -> None:
-        """Once for each job: a second ``finish`` must not bring back a case that was deleted since."""
+        """Once for each job: a second ``write`` must not bring back a case that was deleted since."""
         self.store.put(job.owner, KEEP, job.id, {"done": False}, self._options(create_only=True))
 
     def case_settled(self, job: Job) -> None:

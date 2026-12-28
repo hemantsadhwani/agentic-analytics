@@ -2,24 +2,20 @@
 
     run_step(bench, {"step": "test", "job": "...", "owner": "...", "round": 2, "task": "t5"})
 
-    start      the version of the data and the similar past cases, both fixed for the whole job
-    choose     the next tasks (``choose``)
-    test       ONE task, by the quick investigation's own agents; up to four run at once
+    start      the job's own copy of the data, and the similar past cases: fixed for the whole job
+    choose     the possible causes to look up next (``choose``)
+    test       ONE of them, by the quick investigation's own agents; up to four run at once
     check      every finding of the round against its own rows, by the same code checker
     save       what is new, what is spent, and whether to go on
-    write      the answer, by the same writer, checked again as a whole
-    ask        leave the answer with an approver, and stop working
-    finish     what the approver said
-    keep       an approved finding becomes a past case; on its own, so it can fail without the approval
+    write      the answer, by the same writer, checked again as a whole; the job is done
+    keep       where the change sat becomes a past case; on its own, so it can fail without the answer
     fail       the job could not go on
 
 ``rounds`` does the first five, ``answer`` the others. The order is not here: the state machine holds it
-(``infra/modules/app/long_investigation.asl.json.tftpl``). Every step up to ``finish`` first asks
-``_admitted``: does the job still run, has it been cancelled, may the person still read the data, and,
-until the answer is written, is it still the same data and is the product not paused? A "no" ends the
-job there. A written answer stands on one version of the data and needs no model any more: a new load
-or a pause during the wait for an approver takes nothing away from it. Every step can run twice: its
-result is kept once (``ledger``), and what it writes besides is the same write again.
+(``infra/modules/app/long_investigation.asl.json.tftpl``). Every step up to ``write`` first asks
+``_admitted``: does the job still run, was it told to stop, may the person still read the data, is the
+product not paused, and does a metric still mean the same? A "no" ends the job there. Every step can run
+twice: its result is kept once (``ledger``), and what it writes besides is the same write again.
 """
 
 from __future__ import annotations
@@ -31,6 +27,7 @@ from agentic_reporting.doc_search import EVERYONE
 from agentic_reporting.long_investigation import answer, rounds
 from agentic_reporting.long_investigation.access import may_read, narrowest
 from agentic_reporting.long_investigation.bench import Bench, NothingToExplain
+from agentic_reporting.long_investigation.data import changed, version_of
 from agentic_reporting.long_investigation.records import ENDED, Job
 from agentic_reporting.long_investigation.step import Step, Stopped
 
@@ -38,7 +35,7 @@ RIGHTS_LOST = "You may no longer read the data this investigation uses, so it wa
 PAUSED = "The product was paused by its owner, so this was stopped."
 STEPS: dict[str, Callable[[Step, int, dict[str, Any]], dict[str, Any]]] = {
     "start": rounds.start, "choose": rounds.choose, "test": rounds.test, "check": rounds.check,
-    "save": rounds.save, "write": answer.write, "ask": answer.ask, "finish": answer.finish}
+    "save": rounds.save, "write": answer.write}
 
 
 def run_step(bench: Bench, event: dict[str, Any]) -> dict[str, Any]:
@@ -58,15 +55,13 @@ def run_step(bench: Bench, event: dict[str, Any]) -> dict[str, Any]:
     except (Stopped, NothingToExplain) as stop:
         bench.records.end(job, "stopped", str(stop))
         out = {"go": "stop"}
-    if out["go"] == "stop" and name == "ask":       # the job ended just before it could wait
-        bench.states.answer(event["token"], job)
     return {**where, **out}
 
 
 def _over(bench: Bench, job: Job, name: str) -> dict[str, Any]:
-    """The job had ended before this step. A ``finish`` whose first answer was lost still says that a
-    past case is owed."""
-    return {"go": "keep" if name == "finish" and bench.records.case_is_due(job) else "stop"}
+    """The job had ended before this step. A ``write`` whose first reply was lost still says that a past
+    case is owed."""
+    return {"go": "keep" if name == "write" and bench.records.case_is_due(job) else "stop"}
 
 
 def _admitted(bench: Bench, job: Job) -> Step | None:
@@ -74,19 +69,25 @@ def _admitted(bench: Bench, job: Job) -> Step | None:
     progress = bench.records.progress(job)
     if progress["status"] in ENDED:
         return None
-    said = bench.records.said(job)
-    if said is not None and said["what"] == "cancel":
+    if bench.records.told_to_stop(job):
         bench.records.end(job, "cancelled", "You stopped it.")
         return None
-    written = bench.ledger.read(job, "write")
-    if written is None and bench.paused:
+    if bench.paused:
         raise Stopped(PAUSED)
     groups = bench.directory.groups(job.person)
-    readers = narrowest(job.readers, bench.data_readers(), progress.get("readers", [EVERYONE]),
-                        written.out["readers"] if written else [EVERYONE])
+    readers = narrowest(job.readers, bench.data_readers(), progress.get("readers", [EVERYONE]))
     if groups is None or not may_read(readers, groups):
         raise Stopped(RIGHTS_LOST)
-    step = Step(bench, job, groups)
-    if written is None:
-        step.same_data()
-    return step
+    return Step(_on_its_own_data(bench, job), job, groups)
+
+
+def _on_its_own_data(bench: Bench, job: Job) -> Bench:
+    """The bench on the data the job began with, whatever came since. Before ``start``: today's."""
+    started = bench.ledger.read(job, "start")
+    if started is None:
+        return bench
+    version = started.out["version"]
+    if different := changed(version, version_of(bench.investigator)):
+        raise Stopped(f"A new release changed {' and '.join(different)} while this ran, so it was "
+                      "stopped: one answer never mixes two meanings. Start it again.")
+    return bench.on(job, version)

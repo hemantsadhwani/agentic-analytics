@@ -25,8 +25,8 @@ Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2
 (`audit.py`). Chat answers in the cloud: one JSON log line per answer, no hash chain. On the command
 line: a local file where each line carries the hash of the line before it (`chat_audit.py`).
 Investigations: a run record per investigation, 90 days
-(`investigate/record.py`). Long investigations (off by default): the job, each step and each
-decision with the approver's name and note, 90 days (`long_investigation/records.py`). Demand reviews: a task table whose states only move forward
+(`investigate/record.py`). Long investigations (off by default): the job and each step,
+90 days (`long_investigation/records.py`). Demand reviews: a task table whose states only move forward
 (`demand_agent/taskstore.py`). Every answer and review: one trace (ADR-0037), no text and no
 user ids in spans unless switched on.
 

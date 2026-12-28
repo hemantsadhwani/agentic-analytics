@@ -17,7 +17,6 @@ from agentic_reporting.doc_search import EVERYONE, NOBODY
 from agentic_reporting.investigate.playbook import PLAYBOOK, Caps
 
 FILE = PLAYBOOK / "long.yaml"
-WAIT_DAYS = 7
 
 
 class LongRules(BaseModel):
@@ -68,12 +67,6 @@ def state_machine() -> str:
 
 def user_pool() -> str:
     return os.environ.get("AUTH_USER_POOL_ID", "").strip()
-
-
-def wait_days() -> int:
-    """How long an answer waits for an approver. Terraform writes the same number into the state
-    machine's own time limit."""
-    return int(os.environ.get("LONG_WAIT_DAYS") or WAIT_DAYS)
 
 
 def data_readers() -> list[str]:

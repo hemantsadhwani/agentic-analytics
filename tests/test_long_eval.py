@@ -25,7 +25,7 @@ def test_two_jobs_end_although_a_worker_dies_and_the_second_finds_the_first() ->
     site = eval_long.build(fake=True)
     both = eval_long.questions(["x01", "x01-again"])
     rows, stopped = eval_long.run_all(site, both, 1.0, False, lambda line: None)
-    assert [row["status"] for row in rows] == ["approved"] * 2 and stopped == ""
+    assert [row["status"] for row in rows] == ["done"] * 2 and stopped == ""
     assert all(row["worker_died"] and row["repeat_usd"] == 0 and row["case_saved"] for row in rows)
     assert [len(row["similar"]) for row in rows] == [0, 1]
 

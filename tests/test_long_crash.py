@@ -18,14 +18,13 @@ import pytest
 from investigate_helpers import AW, documents, rag
 from long_helpers import FALL, World, fixed_ids, remember_queries, steady
 
-from agentic_reporting.long_investigation.here import WOKEN_SECONDS
 from eval.state_machine import Died, TookTooLong
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
 
 WRITES = {"store": {"put", "add", "delete"}, "blobs": {"put"}, "vectors": {"put_vectors", "delete_vectors"},
-          "budget": {"spend_once"}, "states": {"start_execution", "send_task_success"}}
+          "budget": {"spend_once"}, "states": {"start_execution"}}
 
 
 class Hand:
@@ -82,7 +81,7 @@ def _ident(name: str, method: str, args: tuple[Any, ...], named: dict[str, Any])
 
 
 def play(hand: Hand, ids: Any, after_step: Any = None) -> dict[str, Any]:
-    """One investigation from the question to the approval, with ``hand`` at the workers."""
+    """One investigation from the question to its past case, with ``hand`` at the workers."""
     planner = steady(RagAnswer=[rag()] * 200)
     fixed_ids(ids)
     world = World(planner=planner, docs=documents(planner), wrap=hand.wrap,
@@ -103,11 +102,9 @@ def play(hand: Hand, ids: Any, after_step: Any = None) -> dict[str, Any]:
     first = world.finished(question=FALL)
     second = world.start("ben", FALL)                     # it finds the first one as a past case
     ended = world.run(second)
-    assert world.machine.waits(second), ended.error
-    assert [case["holds"] for case in world.answer(second, "ben")["similar"]] == [True]
-    ended = world.decide("ben", second, "reject")
     assert ended.status == "SUCCEEDED", (ended.path, ended.error)
-    assert world.progress(first)["status"] == "approved"
+    assert [case["holds"] for case in world.answer(second, "ben")["similar"]] == [True]
+    assert world.progress(first)["status"] == "done" == world.progress(second, "ben")["status"]
     return world.everything()
 
 
@@ -128,10 +125,10 @@ def test_the_reference_run_writes_at_every_step(reference: Any) -> None:
     seen, stored = reference
     kept = [write[4] for write in seen if write[0] == "store" and write[3] == "long_step"]
     assert {write[3] for write in seen if write[0] == "store"} >= {
-        "long_progress", "long_waited", "long_waiting", "long_token", "long_keep", "past_case", "my_case"}
+        "long_progress", "long_lock", "long_keep", "past_case", "my_case"}
     assert {key.split(".")[1] for key in kept} == {"start", "choose", "test", "check", "save", "write"}
     assert stored["vectors"] and stored["files"] and len(seen) > 40
-    assert {name for name, *_ in seen} == set(WRITES) - {"states"}      # that one: the next test
+    assert {name for name, *_ in seen} == set(WRITES) - {"states"}      # the API starts a job, no step does
 
 
 @pytest.mark.parametrize("when", ["before", "after"])
@@ -144,36 +141,12 @@ def test_a_worker_stopped_at_any_write_changes_nothing(reference: Any, ids: Any,
         assert again == stored, f"stopped {when} {target}"
 
 
-@pytest.mark.parametrize("when", ["before", "after"])
-def test_a_worker_stopped_while_it_wakes_the_job_itself(ids: Any, when: str) -> None:
-    """The person stopped the job just before it could wait: ``ask`` then answers its own token."""
-    hand = Hand(("states", "send_task_success"), when)
-    fixed_ids(ids)
-    world = World(planner=steady(), wrap=hand.wrap)
-    plain = world.step
-
-    def step(payload: dict[str, Any]) -> dict[str, Any]:
-        if payload["step"] == "ask" and not world.bench.records.said(world.job(job)):
-            world.desk.cancel(world.caller("asha"), job)
-        hand.in_a_step.yes = True
-        try:
-            return plain(payload)
-        finally:
-            hand.in_a_step.yes = False
-
-    world.machine.invoke = step
-    job = world.start()
-    ended = world.run(job)
-    assert hand.stopped == 1
-    assert ended.status == "SUCCEEDED" and world.progress(job)["status"] == "cancelled"
-
-
 def test_every_answer_of_a_worker_is_lost_once(reference: Any, ids: Any) -> None:
     """The step finished, but its worker stopped before Step Functions heard of it."""
     lost: set[str] = set()
 
     def lose_the_first_answer(world: World, payload: dict[str, Any]) -> None:
-        name = repr(sorted((k, v) for k, v in payload.items() if k != "token"))
+        name = repr(sorted((k, v) for k, v in payload.items() if k != "error"))
         if name not in lost:
             lost.add(name)
             raise Died
@@ -186,7 +159,7 @@ def test_every_step_may_come_twice_and_late(reference: Any, ids: Any) -> None:
     """After each step, every earlier step of the same job arrives once more."""
     def repeat(world: World, payload: dict[str, Any]) -> None:
         for earlier in list(world.invoked):
-            if earlier["job"] == payload["job"] and "token" not in earlier:
+            if earlier["job"] == payload["job"]:
                 world.step(dict(earlier))
                 world.invoked.pop()
 
@@ -195,7 +168,7 @@ def test_every_step_may_come_twice_and_late(reference: Any, ids: Any) -> None:
 
 # --- the same step stopped again and again, and two of them at once -------------------------------------
 
-STEPS = ["start", "choose", "test", "check", "save", "write", "ask", "finish", "keep"]
+STEPS = ["start", "choose", "test", "check", "save", "write", "keep"]
 
 
 def first_of(job: str, payload: dict[str, Any], name: str) -> bool:
@@ -224,7 +197,7 @@ def test_a_step_that_only_its_last_retry_finishes_changes_nothing(
 @pytest.mark.parametrize("name", STEPS)
 def test_a_step_stopped_on_its_last_retry_too_ends_in_order(ids: Any, name: str, stops: Any) -> None:
     """The worker is stopped before it does anything, on every try. A job with no answer yet fails, frees
-    its person and has paid for nothing twice. A job with one keeps its answer and its approval."""
+    its person and has paid for nothing twice. A job with one keeps its answer."""
     fixed_ids(ids)
     world, tries = World(planner=steady()), []
 
@@ -237,18 +210,14 @@ def test_a_step_stopped_on_its_last_retry_too_ends_in_order(ids: Any, name: str,
     world.machine.invoke = step
     job = world.start()
     ended = world.run(job)
-    if name in ("finish", "keep"):
-        ended = world.decide("ben", job, "approve")
     assert len(tries) == 5 and world.bench.records.locked_by("u:asha") is None
     if name == "test":                               # one task may be given up: the others go on
-        assert world.progress(job)["status"] == "waiting"
+        assert world.progress(job)["status"] == "done"
         return
     assert (ended.status, ended.path[-1]) == ("FAILED", "CaseNotKept" if name == "keep" else "Failed")
-    status = world.progress(job)["status"]
-    assert status == {"finish": "waiting", "keep": "approved"}.get(name, "failed")
-    world.now += WOKEN_SECONDS + 1
-    assert world.view("asha", job).status == ("approved" if name in ("finish", "keep") else "failed")
-    assert world.cases.mine("u:asha") == ([job] if name in ("finish", "keep") else [])
+    view = world.view("asha", job)
+    assert (view.status, view.answer is not None) == (("done", True) if name == "keep" else ("failed", False))
+    assert world.cases.mine("u:asha") == []
 
 
 @pytest.mark.parametrize("when", ["before its first write", "after its first write"])
@@ -264,7 +233,7 @@ def test_two_live_attempts_of_one_step_give_one_result(
     two.plain, world.machine.invoke = world.step, two.step
     job = world.finished(question=FALL)
     assert two.late is not None and not two.late.is_alive() and two.went_on
-    assert world.progress(job)["status"] == "approved" and world.cases.mine("u:asha") == [job]
+    assert world.progress(job)["status"] == "done" and world.cases.mine("u:asha") == [job]
     alone = play_one(ids)
     assert world.everything() == alone
 
@@ -337,7 +306,7 @@ def test_the_same_on_the_real_store_interface(ids: Any, monkeypatch: Any) -> Non
         world = World(store=DynamoStore("state"), inline_bytes=8_000)
         world.bench.ledger.blobs = world.desk.ledger.blobs = open_blobs("s3://files/reports")
         job = world.finished()
-        assert world.view("asha", job).status == "approved"
+        assert world.view("asha", job).status == "done"
         assert world.desk.case(world.caller("ben"), job).place.startswith("United Kingdom")
         assert boto3.client("s3").list_objects_v2(Bucket="files", Prefix="reports/long/")["KeyCount"] > 0
         world.desk.delete_case(world.caller("asha"), job)

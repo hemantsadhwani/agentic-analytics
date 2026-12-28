@@ -162,7 +162,7 @@ def _delete_kind(store: StateStore, owner: str, kind: str) -> int:
 # --- step 3: memory and preference commands ----------------------------------------------
 
 def remembered(store: StateStore, owner: str) -> str:
-    """The answer to "what do you remember?": terms, default scope, number of threads."""
+    """The answer to "what do you remember?": terms, default scope, number of threads and past cases."""
     lines = [f"- {b['phrase']} = {b['target']} ({b['label']}; id term:{k})"
              for k, b in memory.terms(store, owner)]
     sc = preferences.scope(store, owner)
@@ -173,6 +173,7 @@ def remembered(store: StateStore, owner: str) -> str:
         f"Past threads: {n}{'+' if n == 200 else ''}.",
         f"Past questions kept for suggestions: {asked}{'+' if asked == 200 else ''}.",
         f"Threads and past questions are deleted {KEEP_DAYS} days after you last use them.",
+        *memory.past_cases(store, owner),
         "I remember only what you told me to. Say 'forget <term>' or 'forget everything'."]
     return "\n".join(out)
 

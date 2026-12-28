@@ -97,7 +97,8 @@ function planMaker(plan: Plan | null): string {
   return plan?.plan_by === "standard" ? "standard plan" : "planner";
 }
 
-const lastPlan = (s: RunSnapshot["state"]): Plan | null => {
+/** The newest plan block of a run: its tasks, and whether it was cut off (`partial`). */
+export const lastPlan = (s: RunSnapshot["state"]): Plan | null => {
   const blocks = s?.blocks ?? [];
   for (let i = blocks.length - 1; i >= 0; i--) if (blocks[i]?.type === "plan") return blocks[i] as Plan;
   return null;

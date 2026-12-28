@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Button } from "@agentic/console-kit/button";
 import { StatusPill, type Tone } from "@agentic/console-kit/status-pill";
-import { type LongJob, moves, useCase, useLongJob, useSayLong } from "@/api/long";
+import { type LongJob, useCase, useLongJob, useStopLong } from "@/api/long";
 import { when } from "../Reports";
 import { STATUS, whereItIs } from "./words";
 
 const TASK_TONE: Record<string, Tone> = { done: "good", failed: "bad", skipped: "neutral", waiting: "neutral" };
-const OVER = new Set(["approved", "rejected", "cancelled", "expired", "stopped", "failed"]);
+const OVER = new Set(["done", "cancelled", "stopped", "failed"]);
 
 /** One long investigation as the server says it is now; asked again while it can still change (``pace``). */
 export function JobView({ id }: { id: string }) {
@@ -26,16 +26,14 @@ export function JobView({ id }: { id: string }) {
         </p>
         <p className="text-sm text-muted-foreground">
           Asked {when(job.asked_at)} UTC · ${(job.spent_usd ?? 0).toFixed(4)} of ${job.budget_usd.toFixed(2)} · {job.model_calls ?? 0} model {job.model_calls === 1 ? "call" : "calls"}
-          {job.status === "waiting" && job.waits_until ? ` · waits until ${when(job.waits_until)} UTC` : ""}
         </p>
       </header>
       {job.answer ? <Answer job={job} /> : null}
-      {job.can_decide ? <Gate id={job.id} /> : null}
       <Tasks job={job} />
-      {job.mine && !OVER.has(job.status) && !job.decision ? <Stop id={job.id} /> : null}
+      {!OVER.has(job.status) && !job.stopping ? <Stop id={job.id} /> : null}
       {OVER.has(job.status) ? null : (
         <p className="text-sm text-muted-foreground">
-          You can close this page and come back. While it is open it looks again every {moves(job) ? "5" : "20"} seconds.
+          You can close this page and come back. While it is open it looks again every 5 seconds.
         </p>
       )}
     </article>
@@ -47,7 +45,6 @@ function Answer({ job }: { job: LongJob }) {
   const notes = answer.investigation.data_notes ?? [];
   return (
     <section aria-label="The answer" className="space-y-2 rounded-lg border bg-card p-3">
-      {job.status === "waiting" ? <p className="text-sm font-medium text-warning">Checked by code, not approved yet.</p> : null}
       <p>{answer.text}</p>
       {notes.map((note) => (
         <p key={note} className="text-sm text-muted-foreground">{note}</p>
@@ -73,7 +70,7 @@ function Answer({ job }: { job: LongJob }) {
   );
 }
 
-/** A past case that was tested first. Its details are asked for on a click: the server checks the right again. */
+/** A past case that was looked at first. Its details are asked for on a click: the server checks the right again. */
 function SimilarCase({ id, holds }: { id: string; holds: boolean }) {
   const [open, setOpen] = useState(false);
   const q = useCase(id, open);
@@ -96,7 +93,7 @@ function Tasks({ job }: { job: LongJob }) {
   if (!tasks.length) return null;
   const rounds = [...new Set(tasks.map((task) => task.round))];
   return (
-    <section aria-label="What was tested" className="space-y-3">
+    <section aria-label="What was looked up" className="space-y-3">
       {rounds.map((round) => (
         <div key={round}>
           <h3 className="text-sm font-semibold">Round {round}</h3>
@@ -122,44 +119,13 @@ function Refusal({ text }: { text: string }) {
 }
 
 function Stop({ id }: { id: string }) {
-  const say = useSayLong(id);
+  const stop = useStopLong(id);
   return (
     <div className="space-y-2">
-      <Button type="button" variant="outline" disabled={say.isPending} onClick={() => say.mutate({ decision: "cancel" })}>
+      <Button type="button" variant="outline" disabled={stop.isPending} onClick={() => stop.mutate()}>
         Stop this investigation
       </Button>
-      <Refusal text={say.data && !say.data.ok ? say.data.message : ""} />
-    </div>
-  );
-}
-
-/** Shown only when the server says this person may decide; it checks the role again on the click. */
-function Gate({ id }: { id: string }) {
-  const say = useSayLong(id);
-  const [note, setNote] = useState("");
-  return (
-    <div className="space-y-2 rounded-lg border bg-wash-warn p-3">
-      <div className="flex flex-wrap gap-2">
-        <label htmlFor="long-note" className="sr-only">
-          A note for the person who asked
-        </label>
-        <input
-          id="long-note"
-          type="text"
-          maxLength={500}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="A note for the person who asked (optional)"
-          className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        />
-        <Button type="button" disabled={say.isPending} onClick={() => say.mutate({ decision: "approve", note })}>
-          Approve
-        </Button>
-        <Button type="button" variant="outline" disabled={say.isPending} onClick={() => say.mutate({ decision: "reject", note })}>
-          Reject
-        </Button>
-      </div>
-      <Refusal text={say.data && !say.data.ok ? say.data.message : ""} />
+      <Refusal text={stop.data && !stop.data.ok ? stop.data.message : ""} />
     </div>
   );
 }

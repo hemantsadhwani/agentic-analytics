@@ -82,3 +82,20 @@ Set `long_investigations_enabled = false` and deploy. The quick path never depen
 Three choices are left to the owner, in the decision page.
 
 **Not run.** Nothing ran on AWS except the model calls. The interpreter is not Step Functions. The rights were checked against the policy files, not against IAM.
+
+---
+
+## Changed after the owner's review, 28 Dec 2026
+
+**What changed.**
+
+- No approval. The job ends with its answer. The wait, the task token, the approvers' list and the code that finished a job without Step Functions are gone.
+- New data never stops a job: it copies its two data files at the start. Before, it stopped and said "start it again".
+- The safety stop is 24 hours, not 6.
+- The page has no question box of its own. A quick investigation that stopped at a limit offers "Continue as a long investigation".
+
+**Why.** The owner's words: a wait for an approver "looks weird in running chat", and data updates "should have a strategy, blue green types". The 6 hours had no reason behind them.
+
+**Proof.** 4,850 Python tests passed, 193 page tests, `terraform test` of this feature 8 of 8. Two jobs make 61 writes; a worker was stopped before and after each: 122 runs, the same result. New sales data went live before each kind of step: the answer stayed the same word for word. Real models, 13 development questions: 13 reached a checked answer, 12 of 12 labelled right, $0.0315.
+
+**Not run.** Nothing ran on AWS except the model calls.

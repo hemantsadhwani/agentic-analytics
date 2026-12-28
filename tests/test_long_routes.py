@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventu
 ISSUER, CLIENT = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_TEST", "webclient"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 LONG_PATHS = ["/api/me/long", "/api/me/long/{job}", "/api/me/long/{job}/cancel",
-              "/api/me/long/{job}/decision", "/api/me/cases", "/api/me/cases/{case}"]
+              "/api/me/cases", "/api/me/cases/{case}"]
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -119,10 +119,10 @@ def test_every_route_needs_a_sign_in(on: Any) -> None:
                          ("GET", "/api/me/cases/x"), ("DELETE", "/api/me/cases/x")):
         assert on[1].request(method, path).status_code == 401
     assert on[1].post("/api/me/long", json={"question": FALL}).status_code == 401
-    assert on[1].post("/api/me/long/x/decision", json={"decision": "approve"}).status_code == 401
+    assert on[1].post("/api/me/long/x/cancel", json={}).status_code == 401
 
 
-def test_from_the_question_to_the_approval_and_the_case(on: Any) -> None:
+def test_from_the_question_to_the_answer_and_the_case(on: Any) -> None:
     world, client = on
     asha, ben = bearer("asha"), bearer("ben")
     body = client.post("/api/me/long", headers=asha, json={"question": FALL, "user": "zoe",
@@ -134,14 +134,11 @@ def test_from_the_question_to_the_approval_and_the_case(on: Any) -> None:
     assert (again.status_code, again.json()["error"], again.json()["job"]) == (409, "one_at_a_time", job)
     assert client.get(f"/api/me/long/{job}", headers=ben).status_code == 404
     world.run(job)
-    seen = client.get(f"/api/me/long/{job}", headers=ben).json()
-    assert seen["can_decide"] and seen["answer"]["text"].startswith("Total sales fell from")
-    assert client.get("/api/me/long", headers=ben).json()["to_decide"][0]["id"] == job
-    mine = client.post(f"/api/me/long/{job}/decision", headers=asha, json={"decision": "approve"})
-    assert mine.status_code == 403 and "approver" in mine.json()["message"]
-    done = client.post(f"/api/me/long/{job}/decision", headers=ben, json={"decision": "approve"})
-    assert done.status_code == 200 and done.json()["decision"]["what"] == "approve"
-    world.run(job)
+    seen = client.get(f"/api/me/long/{job}", headers=asha).json()
+    assert seen["status"] == "done" and seen["answer"]["text"].startswith("Total sales fell from")
+    assert client.get("/api/me/long", headers=asha).json()["jobs"][0]["id"] == job
+    assert client.get(f"/api/me/long/{job}", headers=ben).status_code == 404
+    assert client.post(f"/api/me/long/{job}/decision", headers=ben, json={}).status_code in (404, 405)
     case = client.get(f"/api/me/cases/{job}", headers=ben).json()
     assert case["place"] == "United Kingdom, by sales territory country" and case["mine"] is False
     assert client.delete(f"/api/me/cases/{job}", headers=ben).status_code == 404
@@ -152,20 +149,10 @@ def test_from_the_question_to_the_approval_and_the_case(on: Any) -> None:
 def test_a_foreign_id_and_a_made_up_id_get_the_same_bytes(on: Any) -> None:
     world, client = on
     job = client.post("/api/me/long", headers=bearer("asha"), json={"question": FALL}).json()["id"]
-    for method, path, body in (("GET", "", None), ("POST", "/cancel", {}),
-                               ("POST", "/decision", {"decision": "approve"})):
+    for method, path, body in (("GET", "", None), ("POST", "/cancel", {})):
         answers = [client.request(method, f"/api/me/long/{name}{path}", headers=bearer("ben"), json=body)
                    for name in (job, "long-made-up")]
         assert answers[0].status_code == 404 and answers[0].content == answers[1].content
-
-
-def test_roles_in_a_token_count_for_nothing(on: Any) -> None:
-    world, client = on
-    job = world.start("asha")
-    world.run(job)
-    forged = bearer("asha", ["approver"])                 # an old token, from before the role was taken
-    answer = client.post(f"/api/me/long/{job}/decision", headers=forged, json={"decision": "approve"})
-    assert answer.status_code == 403 and world.machine.waits(job)
 
 
 def test_a_bad_question_a_paused_product_and_too_many_tries(on: Any, monkeypatch: Any) -> None:

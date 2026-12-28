@@ -9,10 +9,9 @@ from typing import Any
 
 import pytest
 from investigate_helpers import AW, RoleFake, follow
-from long_helpers import NOW, SPREAD, WAIT, World, remember_queries, steady
+from long_helpers import NOW, SPREAD, World, remember_queries, steady
 
-from agentic_reporting.long_investigation import bench as benches
-from agentic_reporting.long_investigation import codec, rules, step
+from agentic_reporting.long_investigation import codec, rules
 from agentic_reporting.long_investigation.access import KEPT_SECONDS
 from agentic_reporting.long_investigation.records import iso
 
@@ -61,7 +60,7 @@ def test_the_goal_ends_the_rounds_once_the_place_was_looked_into() -> None:
     job = world.start()
     world.run(job)
     progress = world.progress(job)
-    assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("waiting", "goal", 2)
+    assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("done", "goal", 2)
     assert world.answer(job)["place"] == {"cut": "sales_territory_country", "part": "United Kingdom",
                                           "within_cut": None, "within_part": None}
     assert world.answer(job)["text"].endswith(
@@ -76,7 +75,7 @@ def test_a_percent_ends_after_one_round_because_no_part_can_lead() -> None:
     job = world.start(question=PERCENT)
     world.run(job)
     progress = world.progress(job)
-    assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("waiting", "no_parts", 1)
+    assert (progress["status"], progress["rounds_ended"], progress["round"]) == ("done", "no_parts", 1)
     assert "FollowUp" not in world.planner.asked
     assert world.answer(job)["text"].endswith("No part that was measured explains the change by itself.")
 
@@ -138,7 +137,7 @@ def test_a_limit_ends_the_rounds_and_the_answer_is_still_written(changes: dict, 
     job = world.start(question=SPREAD)
     world.run(job)
     progress = world.progress(job)
-    assert (progress["status"], progress["rounds_ended"]) == ("waiting", why)
+    assert (progress["status"], progress["rounds_ended"]) == ("done", why)
     assert world.answer(job)["check"]["ok"]
 
 
@@ -164,7 +163,7 @@ def test_the_books_hold_what_was_spent_once() -> None:
 
 # --- what every step asks first ----------------------------------------------------------------------
 
-STEPS = ["start", "choose", "test", "check", "save", "write", "ask"]
+STEPS = ["start", "choose", "test", "check", "save", "write"]
 
 
 @pytest.mark.parametrize("name", STEPS)
@@ -186,35 +185,6 @@ def test_a_person_who_was_deleted_is_stopped_even_when_all_may_read() -> None:
     during(world, "check", lambda: world.directory.people.pop("asha"))
     world.run(job)
     assert world.progress(job)["status"] == "stopped" and "write" not in steps_done(world)
-
-
-@pytest.mark.parametrize("name", STEPS[1:-1])       # "ask" comes after the answer: test_long_ends.py
-def test_changed_data_stops_the_job_and_nothing_is_mixed(name: str, monkeypatch: Any) -> None:
-    world = World()
-    job = world.start()
-    newer = {**world.bench.version(), "warehouse": "another"}
-    during(world, name, lambda: monkeypatch.setattr(benches.Bench, "version", lambda self: newer))
-    world.run(job)
-    progress = world.progress(job)
-    assert progress["status"] == "stopped"
-    assert progress["why"].startswith("The data changed while this ran (the sales data)")
-
-
-def test_data_that_changes_during_a_test_leaves_no_result(monkeypatch: Any) -> None:
-    world = World()
-    job = world.start()
-    real, newer = step.Step.run, {**world.bench.version(), "forecasts": "another"}
-
-    def run(self: Any, *args: Any) -> Any:
-        out = real(self, *args)
-        if world.invoked[-1]["step"] == "test":
-            monkeypatch.setattr(benches.Bench, "version", lambda self: newer)
-        return out
-
-    monkeypatch.setattr(step.Step, "run", run)
-    world.run(job)
-    assert world.progress(job)["status"] == "stopped" and "the forecasts" in world.progress(job)["why"]
-    assert not world.bench.ledger.has(world.job(job), "test.1.t1")
 
 
 def test_a_paused_product_stops_the_job() -> None:
@@ -262,7 +232,7 @@ def test_one_task_that_keeps_failing_does_not_fail_the_job() -> None:
     world.machine.invoke = invoke
     world.run(job)
     view = world.view("asha", job)
-    assert view.status == "waiting"
+    assert view.status == "done"
     lost = [task for task in view.tasks if task.status == "failed"]
     assert [task.id for task in lost] == ["t6"]
     assert lost[0].note == "Its worker stopped before it was finished."
@@ -272,7 +242,7 @@ def test_one_task_that_keeps_failing_does_not_fail_the_job() -> None:
     assert (view.round, view.rounds_ended) == (3, "goal")       # what it was to measure was chosen again
 
 
-def test_an_answer_that_fails_its_checks_asks_nobody(monkeypatch: Any) -> None:
+def test_an_answer_that_fails_its_checks_is_shown_to_nobody(monkeypatch: Any) -> None:
     from agentic_reporting.long_investigation import answer
     real = answer.writer.write
 
@@ -286,7 +256,7 @@ def test_an_answer_that_fails_its_checks_asks_nobody(monkeypatch: Any) -> None:
     job = world.start()
     ended = world.run(job)
     assert ended.status == "FAILED" and world.progress(job)["status"] == "failed"
-    assert steps_done(world).count("write") == 1 and "ask" not in steps_done(world)     # not tried again
+    assert steps_done(world).count("write") == 1 and "keep" not in steps_done(world)    # not tried again
     assert world.view("asha", job).answer is None
 
 
@@ -299,30 +269,4 @@ def test_a_number_word_inside_a_quoted_note_is_not_a_figure() -> None:
     world.run(job)
     answer = world.answer(job)
     assert '"Reseller orders are booked on one or two days a month"' in answer["text"]
-    assert answer["check"]["ok"] and world.progress(job)["status"] == "waiting"
-
-
-# --- the wait -------------------------------------------------------------------------------------------
-
-def test_a_wait_that_ends_without_a_word_is_expired_and_keeps_no_case() -> None:
-    world = World()
-    job = world.start()
-    world.run(job)
-    assert world.progress(job)["waits_until"] == iso(NOW + WAIT)
-    world.machine.expire(job)
-    ended = world.run(job)
-    assert ended.path[-2:] == ["Decided", "Finished"]
-    assert world.progress(job)["status"] == "expired" and world.cases.mine("u:asha") == []
-    assert world.view("asha", job).answer is None
-
-
-def test_an_approval_whose_wake_up_was_lost_still_counts_when_the_wait_ends() -> None:
-    world = World()
-    job = world.start()
-    world.run(job)
-    world.desk.states = type("Deaf", (), {"answer": lambda *a: False})()
-    world.desk.decide(world.caller("ben"), job, "approve")
-    assert world.machine.waits(job)
-    world.machine.expire(job)
-    world.run(job)
-    assert world.progress(job)["status"] == "approved" and world.cases.mine("u:asha") == [job]
+    assert answer["check"]["ok"] and world.progress(job)["status"] == "done"
