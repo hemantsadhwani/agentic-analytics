@@ -4,7 +4,8 @@
 wait     too few different people so far. Nothing happens; the word is counted again next time
 never    a word about access or safety. Dropped: not drafted, not released, not sent to anybody
 owner    a business decision, or a doubt. A change file is written for the owner's pull request
-safe     a new name for a thing that exists, where the word had no meaning before
+safe     a new name for a thing that exists, where the word had no meaning before. It is tested, and then
+         a person must say yes to it (``approvals.py``)
 ======== ==================================================================================
 
 One spelling is judged at a time, so a doubt about "umsatz net" says nothing about "umsatz".
@@ -13,7 +14,7 @@ One spelling is judged at a time, so a doubt about "umsatz net" says nothing abo
 after it: the model's draft must point to a thing that exists and to the same thing the people meant.
 Two "yes" are needed, one from different people and one from the model. They are not independent: the
 model is shown what the people meant. Both can be wrong together, and in the second proof they were
-(ADR-0046).
+(ADR-0046). So "safe" is not "live": the third yes is a person's.
 """
 
 from __future__ import annotations

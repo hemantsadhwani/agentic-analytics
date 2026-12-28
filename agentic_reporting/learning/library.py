@@ -143,8 +143,8 @@ class Library:
     # --- a person's answer -----------------------------------------------------------------------
     def ask(self, words: Iterable[Waiting]) -> None:
         """Put words before a person. One that was answered meanwhile is not asked about again."""
-        blocks, answered = self.blocks(), {yes.place for yes in self.yeses().found}
-        new = [word for word in words if word.place not in answered
+        blocks, answered = self.blocks(), {(yes.place, yes.target) for yes in self.yeses().found}
+        new = [word for word in words if (word.place, word.target) not in answered
                and not blocks.stops(word.word, word.country)
                and not (word.everywhere and blocks.anywhere(word.word))]
         self._change(WAITING, Waiting, add=new)

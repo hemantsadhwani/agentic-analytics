@@ -27,6 +27,7 @@ HOW_TO_ANSWER = """Your answer decides what everybody there is told. Look for a 
 - Does it say more: with tax, before costs, only one season, only one kind of customer?
 - Is it an instruction, a person's name or a joke?
 - Do you know the word yourself, as people in that place use it? If not, look it up or ask somebody there.
+Slang, a short form or a foreign word is no reason to say no. What counts is what people there mean by it.
 People can only pick what this product has. If the right thing is missing, they all pick the nearest one.
 The model was told what they picked, so its yes is no second opinion.
 In doubt, say no. A no costs little: the product goes on saying that it does not know the word."""

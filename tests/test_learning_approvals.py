@@ -218,6 +218,17 @@ def test_an_answer_reaches_only_what_the_person_has_seen(library):
     assert library.yeses().found == [] and len(library.waiting()) == 1
 
 
+def test_a_word_that_got_another_meaning_after_the_yes_is_asked_about_again(library):
+    library.ask([waiting(name())])
+    library.say_yes(entry_id(name()), by="Asha", day=DAY, why="ours")
+    library.ask([waiting(name())])                                            # answered: not asked again
+    assert library.waiting() == []
+    other = name(target=BIKES)
+    library.ask([waiting(other)])                                             # but this is another question
+    library.say_yes(library.waiting()[0].id, by="Asha", day=DAY, why="all bikes")
+    assert library.yeses().covers(other) and not library.yeses().covers(name())
+
+
 def test_a_yes_is_kept_with_who_when_and_why_and_makes_nothing_live(library):
     library.ask([waiting(name())])
     library.say_yes(entry_id(name()), by="Asha", day=DAY, why="our shops say it")
