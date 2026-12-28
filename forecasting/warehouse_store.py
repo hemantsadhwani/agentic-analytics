@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -27,23 +27,26 @@ class LoadMismatch(RuntimeError):
 
 
 class StoreReader:
-    """Reads a run's tables with the store's own SQL. It has the three calls the tools use."""
+    """Reads a run's tables with the store's own SQL. It has the calls the tools and the demand agent use."""
 
     def __init__(self, marker: sqlite3.Connection, schema: str) -> None:
         self._marker = marker
-        self._target = warehouse.Target(schema, warehouse.column_names(marker), ALL_ROWS)
+        self._target = warehouse.Target(schema, warehouse.column_kinds(marker), ALL_ROWS)
         self.description: Any = None
-        self._rows: list[tuple[Any, ...]] = []
+        self._rows: Iterator[tuple[Any, ...]] = iter(())
 
     def execute(self, sql: str, params: Iterable[Any] = ()) -> StoreReader:
         """SQLite checks the query on the empty tables and names its columns; the rows are the warehouse's."""
         values = tuple(params)
         self.description = self._marker.execute(sql, values).description
-        self._rows = warehouse.read_rows(sql, self._target, values)
+        self._rows = iter(warehouse.read_rows(sql, self._target, values))
         return self
 
     def fetchall(self) -> list[tuple[Any, ...]]:
-        return self._rows
+        return list(self._rows)
+
+    def fetchone(self) -> tuple[Any, ...] | None:
+        return next(self._rows, None)
 
     def close(self) -> None:
         self._marker.close()

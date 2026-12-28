@@ -166,14 +166,16 @@ Not run on AWS yet. Do it on dev first, one stage at a time.
 1. The owner applies the bootstrap lines (`infra/bootstrap`: `deploy_warehouse`, and `AppWarehouse` in the boundary).
 2. Set `sales_warehouse = "load"` and deploy. Run the state machine once. **Check:** the step `Load` is green, and
    `data/sales_names.sqlite` is in the artifacts bucket.
-3. **Check the answers before anybody reads it:** run `python -m eval.warehouse_parity_eval` against the cluster. No line
-   may say `DIFFERENT`.
+3. **Check the answers before anybody reads it.** Copy `data/sales_names.sqlite` from the artifacts bucket. Then run
+   `python -m eval.warehouse_parity_eval --names sales_names.sqlite` with `SALES_WAREHOUSE_URL=dsql://aref_reader@<endpoint>`.
+   It only reads. No line may say `DIFFERENT`.
 4. Set `sales_warehouse = "read"` and deploy. Ask every example question on the page.
 5. Run the forecast pipeline once: only then do forecasts come from the warehouse.
 
 | If this happens | Do this |
 |---|---|
 | Answers are wrong or slow | Set `sales_warehouse = "load"` and deploy: the site reads its own file again |
+| You want `off` after `read` | Go to `load` first and run the forecast pipeline once. Before that, the forecast store in S3 still points to the cluster |
 | "the names file could not be read" when the app starts | The step `Load` never finished: run the state machine |
 | `relation ... does not exist` | The app is more than three versions behind: publish any code change, so it restarts |
 | `LoadMismatch` | Nothing was switched. Run the state machine again; it starts that version from the beginning |

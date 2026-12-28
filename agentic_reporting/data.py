@@ -108,7 +108,7 @@ def run_query(db_path: str | Path, sql: str, row_cap: int = ROW_CAP,
     conn = connect_ro(db_path)
     try:
         schema = warehouse.schema_of(conn)
-        known_columns = warehouse.column_names(conn) if schema else frozenset()
+        known_columns = warehouse.column_kinds(conn) if schema else {}
         if allowed_tables is not None:
             conn.set_authorizer(only_tables(allowed_tables))
         cur = conn.execute(sql)

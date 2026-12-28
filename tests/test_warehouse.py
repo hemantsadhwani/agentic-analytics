@@ -69,6 +69,22 @@ def schemas(url):
     "SELECT substr(OrderDate, 1, 4) || '-Q' || ((CAST(substr(OrderDate, 6, 2) AS INTEGER) + 2) / 3) AS q, "
     "COUNT(*) AS lines FROM FactSales GROUP BY q HAVING lines > 1",
     "SELECT SUM(SalesAmount) FROM FactSales WHERE OrderDate > '2030-01-01'",
+    "SELECT EnglishProductName FROM DimProduct WHERE EnglishProductName NOT LIKE '%helmet%' ORDER BY 1",
+    "WITH y AS (SELECT Channel, SUM(SalesAmount) AS sales FROM FactSales GROUP BY 1) "
+    "SELECT Channel, sales / 100 AS sales FROM y WHERE sales > 100",
+    "SELECT EnglishProductName AS pk FROM DimProduct WHERE ProductKey IN "
+    "(SELECT pk FROM (SELECT ProductKey AS pk FROM DimProduct WHERE Color = 'Red')) ORDER BY 1",
+    "SELECT CAST(AVG(SalesAmount) * 0.0199 AS INTEGER), CAST(-1.9 AS INTEGER), CAST('7' AS INTEGER) "
+    "FROM FactSales",
+    "SELECT SUM(n) / 7, SUM(n) * 10 / COUNT(*) FROM "
+    "(SELECT OrderDate, COUNT(*) AS n FROM FactSales GROUP BY 1)",
+    "SELECT OrderDate, COUNT(*) * 100 / SUM(COUNT(*)) OVER () AS share FROM FactSales GROUP BY 1",
+    "SELECT substr(OrderDate, -2), substr(OrderDate, 1, 4) FROM FactSales GROUP BY 1, 2",
+    "SELECT ROUND(SUM(SalesAmount), -2), MAX(NULL, 5), MIN(3, 5) FROM FactSales",
+    "SELECT ProductSubcategoryKey, COUNT(*) FROM DimProduct GROUP BY 1 LIMIT 2",
+    "SELECT Channel = 'Internet', COUNT(*) FROM FactSales GROUP BY 1",
+    "SELECT 'b' AS name UNION SELECT Channel FROM FactSales UNION SELECT 'a'",
+    'SELECT "version()" AS "Total ($)", SUM(SalesAmount) FROM FactSales WHERE Channel = "Internet"',
 ])
 def test_the_same_answer_as_a_full_file(shop, tmp_path, sql):
     settings, names = shop
@@ -99,6 +115,12 @@ def test_a_table_outside_the_question_is_refused_before_anything_runs(shop, monk
     monkeypatch.setattr(warehouse, "read_rows", lambda *_: pytest.fail("the warehouse was asked"))
     with pytest.raises(sqlite3.DatabaseError, match="prohibited|not authorized"):
         run_query(shop[1], "SELECT COUNT(*) FROM DimCustomer", allowed_tables={"FactSales"})
+
+
+def test_a_line_for_reading_refuses_to_write(shop, monkeypatch):
+    with pytest.raises(sqlite3.DatabaseError, match="read-only transaction"):
+        monkeypatch.setattr("agentic_reporting.postgres_sql.to_postgres", lambda *_: "CREATE TABLE t (a int)")
+        run_query(shop[1], "SELECT COUNT(*) FROM FactSales")
 
 
 def test_the_reader_role_can_read_and_not_write(shop, url):

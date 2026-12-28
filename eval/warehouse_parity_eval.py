@@ -1,14 +1,18 @@
 """Does the warehouse give the same answers as today's file? Every SELECT we have ever stored, on both.
 
-    SALES_WAREHOUSE_URL=postgresql://... python -m eval.warehouse_parity_eval
+    SALES_WAREHOUSE_URL=postgresql://... python -m eval.warehouse_parity_eval    # loads a test database
+    SALES_WAREHOUSE_URL=dsql://aref_reader@... python -m eval.warehouse_parity_eval --names sales_names.sqlite
 
+With ``--names`` it only reads: the version that the names file of the live system belongs to, as the reader.
 No model runs. The statements are the golden queries and the SQL that models wrote in past runs
 (``eval/datasets``, ``eval/results``). Each runs on today's SQLite file and, through the product's own
-``run_query``, on the warehouse. Money may differ by one cent: an exact half cent has no right side.
+``run_query``, on the warehouse. Money may differ by one cent: an exact half cent has no right side. Each
+such statement is printed, so a person can see that it is money.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -33,7 +37,7 @@ ROOT = Path(__file__).resolve().parent
 _SELECT = re.compile(r"\s*(select|with)\b.*\bfrom\b.*\b(Fact|Dim)", re.IGNORECASE | re.DOTALL)
 ONE_CENT = 0.0101
 ROWS = 5_000
-EXAMPLES = 8
+EXAMPLES = 40
 
 
 def stored_queries(folder: Path = ROOT) -> dict[str, str]:
@@ -97,13 +101,12 @@ def _close(a: Any, b: Any, limit: float) -> bool:
 
 
 def main() -> int:
-    url = os.environ["SALES_WAREHOUSE_URL"]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--names", type=Path, help="the live system's names file; "
+                        "without it, a test database is loaded")
+    chosen = parser.parse_args().names
     with tempfile.TemporaryDirectory() as folder:
-        store, _ = gold_run(Path(folder) / "store")
-        started = time.monotonic()
-        schema = load_live(store, load_contract(), Warehouse(url))
-        print(f"loaded {schema} in {time.monotonic() - started:.1f} s")
-        names_file = _names_file(store, Path(folder))
+        names_file = chosen or _load_a_test_database(os.environ["SALES_WAREHOUSE_URL"], Path(folder))
         queries = stored_queries()
         started = time.monotonic()
         with ThreadPoolExecutor(6) as workers:
@@ -112,10 +115,21 @@ def main() -> int:
     for verdict, count in Counter(verdict for verdict, _ in verdicts).most_common():
         print(f"{count:5} {verdict}")
     odd = [(sql, *found) for sql, found in zip(queries, verdicts, strict=True)
-           if found[0].startswith(("DIFFERENT", "refused only"))]
+           if found[0].startswith(("DIFFERENT", "refused only", "same but"))]
+    odd.sort(key=lambda one: one[1] != "DIFFERENT")
     for sql, verdict, detail in odd[:EXAMPLES]:
         print(f"\n{verdict} [{queries[sql]}]: {detail}\n  {' '.join(sql.split())[:300]}")
     return 1 if any(verdict == "DIFFERENT" for verdict, _ in verdicts) else 0
+
+
+def _load_a_test_database(url: str, folder: Path) -> Path:
+    if url.startswith("dsql://"):
+        raise SystemExit("give --names for the live system: this check never writes there")
+    store, _ = gold_run(folder / "store")
+    started = time.monotonic()
+    schema = load_live(store, load_contract(), Warehouse(url))
+    print(f"loaded {schema} in {time.monotonic() - started:.1f} s")
+    return _names_file(store, folder)
 
 
 def _names_file(store: FolderStore, folder: Path) -> Path:

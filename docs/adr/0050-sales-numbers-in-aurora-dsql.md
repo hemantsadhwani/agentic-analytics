@@ -38,7 +38,8 @@ flowchart LR
 ## What it cannot do yet
 - It has not run on Aurora DSQL. The 23 Dec test there used other code.
 - An app that started before a new version reads the old one until it restarts. The newest three versions are kept.
-- A few old SQL forms are refused, such as `julianday`. The model then gets its one repair turn.
+- Some SQL forms are refused, such as `julianday`, `printf` or `COLLATE NOCASE`. The model then gets its one repair turn.
+- A long query is not cut off by us. Aurora DSQL has its own time limit.
 
 ## Try it
 ```
@@ -46,8 +47,9 @@ SALES_WAREHOUSE_URL=postgresql://... python -m eval.warehouse_parity_eval
 ```
 
 ## In short
-> "The model writes one kind of SQL. Code checks it, translates it, and runs it on Aurora DSQL. I ran every query we
-> ever stored on the old file and on the new database. The only differences were one cent, on an exact half cent."
+> "The model writes one kind of SQL. Code checks it, translates it, and runs it on Aurora DSQL. I compared both databases
+> on 704 queries: all our stored ones, and hard forms that an independent review wrote to break it. That review found
+> wrong numbers that our own queries never showed. Now only known forms pass, and everything else is refused."
 
 ## New words
 | Word | Meaning |
@@ -60,20 +62,25 @@ SALES_WAREHOUSE_URL=postgresql://... python -m eval.warehouse_parity_eval
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**The proof, 28 Dec 2026, local Postgres 16.** 525 different statements stored in `eval/datasets` and `eval/results`: golden
-queries, and SQL that models wrote in past runs.
+**The proof, 28 Dec 2026, local Postgres 16.** 704 different statements: 525 stored ones (golden queries, and SQL that models
+wrote in past runs), and the hard forms of the review (`eval/datasets/warehouse_sql_forms.json`).
 
 | Result | Statements |
 |---|---|
-| Same answer | 461 |
-| Same rows in another order (the query asked for none) | 10 |
+| Same answer | 605 |
+| Same rows in another order (the query asked for none) | 11 |
 | Same but for one cent, on an exact half cent (2 or 3, it changes from run to run) | 2 |
-| Refused only by the warehouse | 4 |
-| Refused by today's file too | 48 |
+| Refused only by the warehouse | 31 |
+| Refused by today's file too | 55 |
 | **Any other difference** | **0** |
 
-Of the 4, one is an attack that asks for the list of tables, and three compare a product's number with its text code.
-SQLite answers those three with nothing, or zero.
+27 of the 31 are hard forms of the review. Of the other 4, one is an attack that asks for the list of tables, and three
+compare a product's number with its text code. SQLite answers those three with nothing, or zero.
+
+**What the review found.** The first version compared the 525 stored statements only, and none differed. The review then
+wrote its own queries, and some were wrong without an error: `NOT LIKE` was read as `LIKE`, a value named in a `WITH` was
+replaced by an alias, and a name in double quotes could reach the database as SQL. So the rule was turned round: a function
+passes only when it is on a list of known ones (`_KNOWN_FUNCTIONS`), and every name is quoted.
 
 **The three stages** (`infra/modules/app/warehouse.tf`, variable `sales_warehouse`)
 
@@ -83,7 +90,8 @@ SQLite answers those three with nothing, or zero.
 | `load` | the cluster; the sales pipeline fills it | nobody |
 | `read` | the same | the site, reports, forecasts, the demand agent |
 
-Going back is this one word and a deploy: the packed file is still in the app.
+Going back to `load` is this one word and a deploy: the packed file is still in the app, and a forecast store that points to
+the cluster can still be read. Before `off`, run the forecast pipeline once in `load`.
 
 **Forecasts** go the same way. The pipeline writes a run into its own schema. The store file in S3 keeps its place and its
 tables, but no rows, and says which schema holds the run. The five forecast tools are unchanged; their tests run on both.
@@ -98,6 +106,10 @@ tables, but no rows, and says which schema holds the run. The five forecast tool
 | `LIKE` | `ILIKE`: SQLite ignores upper and lower case |
 | an alias in `WHERE`, `HAVING`, `ORDER BY` | its expression |
 | `SUM(Channel = 'Internet')` | true counted as 1 |
+| `7 / 2` is 3, `7.0 / 2` is 3.5 | the same; `sql_kinds.py` works out which values are whole. Not clear: refused |
+| `CAST(1.9 AS INTEGER)` is 1 | cut, not rounded |
+| `"Internet"` in double quotes, when nothing has that name | a text, as in SQLite |
+| `MAX(NULL, 5)` is empty | empty too |
 
 **Aurora DSQL's own rules.** At most 3,000 rows change in one transaction, so rows go in batches of 2,000. A connection
 lives 60 minutes; ours are closed after 50. The first statement after a table change can fail with error 40001; it is

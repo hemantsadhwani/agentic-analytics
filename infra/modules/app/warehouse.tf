@@ -44,11 +44,13 @@ locals {
     local.learning_on ? { learning = aws_iam_role.learning[0] } : {},
   ) : {}
 
-  warehouse_reader_env = local.warehouse_read ? {
+  # The address, as soon as the cluster exists: after a step back from "read", the forecast store in S3 still
+  # points to the cluster until the next forecast run. An app without the names file never uses it.
+  warehouse_reader_env = local.warehouse_on ? {
     SALES_WAREHOUSE_URL = "dsql://${local.warehouse_role}@${local.warehouse_endpoint}"
   } : {}
   # The functions that carry the packed file open the names file instead.
-  warehouse_app_env = local.warehouse_read ? merge(local.warehouse_reader_env, { SALES_NAMES_KEY = local.names_key }) : {}
+  warehouse_app_env = merge(local.warehouse_reader_env, local.warehouse_read ? { SALES_NAMES_KEY = local.names_key } : {})
   # The sales pipeline writes as soon as the cluster exists; the forecast pipeline only when it is read.
   warehouse_sales_env = local.warehouse_on ? {
     SALES_WAREHOUSE_URL = "dsql://admin@${local.warehouse_endpoint}"
@@ -56,10 +58,10 @@ locals {
     SALES_READER_ARNS   = join(",", [for key in sort(keys(local.warehouse_readers)) : local.warehouse_readers[key].arn])
     ARTIFACTS_BUCKET    = aws_s3_bucket.artifacts.id
   } : {}
-  warehouse_forecast_env = local.warehouse_read ? merge(local.warehouse_reader_env, {
+  warehouse_forecast_env = merge(local.warehouse_reader_env, local.warehouse_read ? {
     SALES_WAREHOUSE_OWNER_URL = "dsql://admin@${local.warehouse_endpoint}"
     SALES_READER              = local.warehouse_role
-  }) : {}
+  } : {})
 }
 
 resource "aws_dsql_cluster" "sales" {

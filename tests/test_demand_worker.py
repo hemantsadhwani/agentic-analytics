@@ -121,6 +121,22 @@ def status_text(task: Task) -> str:
     return task.status.message.parts[0].text
 
 
+def test_a_review_reads_a_forecast_store_that_is_in_the_warehouse(built, pairs, tmp_path) -> None:
+    """The store file then holds no row, only the name of the schema (ADR-0050)."""
+    from warehouse_helpers import empty_warehouse
+
+    from agentic_reporting.warehouse_write import Readers
+    from forecasting.warehouse_store import publish
+    path = tmp_path / "forecast_store.sqlite"
+    path.write_bytes(built.store.read_bytes())
+    with empty_warehouse() as url:
+        publish(path, "run-1", url, Readers())
+        store = Recording()
+        for code, end in (("accepted", "TASK_STATE_COMPLETED"), ("inside_band", "TASK_STATE_REJECTED")):
+            task_id = new_task(store, *pairs[code])
+            assert review(task_id, TRACE, deps(built, store, forecast_store=lambda: path)) == end
+
+
 # --- refusals: the agent's own data decides ----------------------------------------------------
 
 @pytest.mark.parametrize("code", ["unknown_series", "too_short", "no_record", "inside_band"])

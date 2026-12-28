@@ -19,7 +19,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
@@ -29,15 +29,17 @@ from urllib.parse import urlsplit
 PUBLISHED = "_published"            # the names file's one extra table: which schema holds the numbers
 KEEP_SECONDS = 50 * 60              # Aurora DSQL closes a connection after 60 minutes
 TRIES = 4                           # of one statement, when the tables have just changed
+_KIND_OF_TYPE = {"INTEGER": "whole", "INT": "whole", "REAL": "real", "TEXT": "text",
+                 "": "text"}        # no type: a constant of a view, such as FactSales.Channel
 KEEP_IDLE = 8                       # an investigation asks up to six questions at once
 
 
 @dataclass(frozen=True)
 class Target:
-    """Where the query runs: the schema of the live version, every column name in it (lower case),
-    and the most rows to return."""
+    """Where the query runs: the schema of the live version, every column in it (lower case) with its
+    kind of value, and the most rows to return."""
     schema: str
-    columns: frozenset[str]
+    columns: Mapping[str, str | None]
     row_limit: int
 
 
@@ -51,11 +53,16 @@ def schema_of(names: sqlite3.Connection) -> str | None:
     return names.execute(f"SELECT schema FROM {PUBLISHED}").fetchone()[0] if marked else None
 
 
-def column_names(names: sqlite3.Connection) -> frozenset[str]:
-    """Every column of every table and view, in lower case."""
-    rows = names.execute("SELECT DISTINCT lower(c.name) FROM sqlite_master AS t, "
+def column_kinds(names: sqlite3.Connection) -> dict[str, str | None]:
+    """Every column of every table and view, in lower case: ``whole``, ``real`` or ``text``, or None when
+    two tables use the name for different things."""
+    rows = names.execute("SELECT DISTINCT lower(c.name), upper(c.type) FROM sqlite_master AS t, "
                          "pragma_table_info(t.name) AS c WHERE t.type IN ('table', 'view')")
-    return frozenset(row[0] for row in rows)
+    kinds: dict[str, str | None] = {}
+    for name, declared in rows:
+        kind = _KIND_OF_TYPE.get(declared)
+        kinds[name] = kind if kinds.get(name, kind) == kind else None
+    return kinds
 
 
 def read_rows(sql: str, target: Target, values: Sequence[Any] = ()) -> list[tuple[Any, ...]]:
@@ -75,7 +82,8 @@ def read_rows(sql: str, target: Target, values: Sequence[Any] = ()) -> list[tupl
 
 
 def _fetch(sql: str) -> list[tuple[Any, ...]]:
-    with _pool().connection() as connection:
+    """In a transaction of its own: only there does ``read_only`` hold, and the database refuses a write."""
+    with _pool().connection() as connection, connection.transaction():
         return connection.execute(sql).fetchall()
 
 
@@ -92,7 +100,9 @@ def again_after_a_change[T](action: Callable[[], T]) -> T:
 
 
 def _plain(value: Any) -> Any:
-    """A sum of whole numbers comes back as an exact decimal; the app works with int and float."""
+    """The app works with int and float, as SQLite gives them: 1 for true, no exact decimals."""
+    if isinstance(value, bool):
+        return int(value)
     if not isinstance(value, Decimal):
         return value
     whole = value.is_finite() and value.as_tuple().exponent == 0

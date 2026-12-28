@@ -100,9 +100,14 @@ run "warehouse_load_fills_it_and_the_site_stays" {
     error_message = "the sales pipeline writes as the owner"
   }
   assert {
-    condition = (!contains(keys(local.chat_env), "SALES_WAREHOUSE_URL") && !contains(keys(local.chat_env), "SALES_NAMES_KEY")
+    condition = (!contains(keys(local.chat_env), "SALES_NAMES_KEY") && local.sales_data_key == var.data_key
     && !contains(keys(aws_lambda_function.pipeline[0].environment[0].variables), "SALES_WAREHOUSE_OWNER_URL"))
-    error_message = "load: the site and the forecasts do not know the warehouse yet"
+    error_message = "load: the site keeps its own file, and no forecast is written to the warehouse"
+  }
+  assert {
+    condition = (local.chat_env["SALES_WAREHOUSE_URL"] == "dsql://aref_reader@mockclusterid.dsql.ap-south-1.on.aws"
+    && aws_lambda_function.pipeline[0].environment[0].variables["SALES_WAREHOUSE_URL"] == local.chat_env["SALES_WAREHOUSE_URL"])
+    error_message = "load after read: a forecast store that points to the warehouse can still be read"
   }
 }
 
