@@ -59,7 +59,6 @@
 - store_name (string)
 - number_employees (bigint)
 - product_line (string)
-- annual_sales (decimal(19,4))
 - year_opened (bigint)
 
 ## Table dim_promotion

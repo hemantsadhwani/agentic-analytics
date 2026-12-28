@@ -66,7 +66,6 @@ Reseller shops that buy bikes to sell them on.
 - store_name (string)
 - number_employees (bigint)
 - product_line (string)
-- annual_sales (decimal(19,4)) - The shop's own yearly sales in USD, not ours to it
 - year_opened (bigint)
 
 ## Table dim_promotion

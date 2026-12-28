@@ -27,8 +27,10 @@ NOT_SENT = {"dim_customer"}
 COLUMNS_NOT_SENT = {"annual_sales"}
 MAX_SECONDS = 20 * 60
 TAGS = {"project": "agentic"}
-PROMPT = ("Draft a business ontology for sales reporting from this table catalogue: the business entities and "
-          "their parent levels, the relations between them, and the business metrics with how each is calculated.")
+PROMPT = (
+    "Draft a business ontology for sales reporting from this table catalogue: the business entities and "
+    "their parent levels, the relations between them, and the business metrics with how each is "
+    "calculated.")
 NAME_LISTS = {
     "Product categories": "SELECT DISTINCT EnglishProductCategoryName FROM DimProductCategory",
     "Product subcategories": "SELECT DISTINCT EnglishProductSubcategoryName FROM DimProductSubcategory",
