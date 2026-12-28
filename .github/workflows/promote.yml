@@ -88,6 +88,12 @@ jobs:
       RELEASE: ${{ inputs.release }}
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
+      # Which parts prod switches on: GitHub variables, so the release dev tested goes to prod unchanged and
+      # a switch is a promote of the same release (docs/runbooks/prod_and_deploys.md, part G). Unset = off.
+      # Unsetting one after it was on plans a delete, and the plan guard stops it.
+      TF_VAR_sales_pipeline_enabled: ${{ vars.PROD_SALES_PIPELINE || 'false' }}
+      TF_VAR_sales_warehouse: ${{ vars.PROD_SALES_WAREHOUSE || 'off' }}
+      TF_VAR_long_investigations_enabled: ${{ vars.PROD_LONG_INVESTIGATIONS || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
