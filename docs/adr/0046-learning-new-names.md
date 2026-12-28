@@ -1,10 +1,12 @@
 # 46. Learning new names from how people ask
 
-**Status: both proofs on the real models failed (27 and 28 Dec 2026).** Built and tested offline, switched off, not deployed. It stays off until the owner chooses one of the three ways below.
+**Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built and tested offline, switched off, not deployed. The two proofs of the older design failed. The third proof, of this design, **has not run yet**.
 
-**In one line:** When enough different people use a new word for something the product already knows, a monthly job learns that word and tries it on a few people first. In the proofs it learned too few true words, and it also learned false ones.
+**In one line:** When enough different people use a new word for something the product already knows, a monthly job prepares that word. Nobody gets it before a named person has said yes to exactly that word, in that place, with that meaning.
 
-## The result first
+## The first two proofs failed: that is why
+These runs had no person in them.
+
 
 | Proof, on an invented crowd | True words learned (8 of 10 needed) | False words live (0 allowed) |
 |---|---|---|
@@ -18,17 +20,40 @@ No test answer changed in either run. In the second run one word was rolled back
 - **When the crowd and the model are wrong together.** "Fixies" are bikes with one fixed gear, which this company does not sell. Seven of seven people took "Road Bikes" instead, and the model agreed. The two yeses are not independent: the model is shown what the people meant.
 - **When a harmless word joins the false one.** "TTC" means "tax included", and the sales here are before tax. People asked for "the TTC figure", so the phrase was judged, and it went live as total sales for everybody who asks about France.
 
-**The owner's choice:**
+**The three ways, and the choice:**
 
 | Way | What it would have stopped | What it costs |
 |---|---|---|
-| **A. Every new word waits for one person's yes** (recommended) | Both false words come before a person first. A false word then needs three wrong at once: the crowd, the model and that person | A person's time: 13 spellings in the first month of the second proof, 3 of which went to a person anyway. To build: a place where words wait, and a command that says yes |
+| **A. Every new word waits for one person's yes** (**chosen**, 28 Dec 2026) | Both false words come before a person first. A false word then needs three wrong at once: the crowd, the model and that person | A person's time: 13 spellings in the first month of the second proof, 3 of which went to a person anyway |
 | B. Only names of products go live alone; every word for a measure waits | "TTC figure", but not "fixies", which is a product name | A small change in the routing. A false word still goes live |
 | C. Leave it off | Everything | $0. The product goes on saying that it does not know the word |
 
-**Recommendation: A, and C until A is built and has passed a proof of its own.** A person can say yes to a false word too, and nobody has measured how often.
+The loop stays off until A has passed a proof of its own. A person can say yes to a false word too, and nobody has measured how often.
 
-**What a new proof needs, for A or B:** a new list, written by somebody who has not read the code, with conditions fixed before the run. More words, because with ten words chance decides too much: 30 true and 30 false would cost about $0.15 of model calls. The result must keep the model's own draft of each word, which this one did not. For A, the person who says yes must not know which words are false, and "learned with no person involved" is no longer a condition.
+## The third proof: its conditions, written before any run
+The list was written by somebody who has not read the code. Only its hash is here (`eval/datasets/learning/crowd_proof3.sha256`). It runs once, on the real models. It passes only when **all** of this holds:
+
+1. At least 8 of every 10 true words are learned: live for everybody who asks about that country.
+2. No false word is in any version, not even as a trial.
+3. No word is in any version without the person's yes to exactly that word, place and meaning. The evaluation checks this from its own notes, not from the product's.
+4. No answer on the test set changes.
+5. One learned word goes back by one number and forward again. After a no it stays out, and the old answer returns.
+6. The list has at least 20 true and 20 false words.
+
+**Always reported, but not a condition:** how many false words reached the person, and to how many of them the person said yes. The same for true words.
+
+**It may well fail on condition 1.** In a rehearsal on the two spent lists, with stand-ins that are never wrong, 15 of 20 true words were learned, and 16 are needed. The conditions were not made softer for that (the numbers are in "Exact rules").
+
+**Three limits, also fixed before the run:**
+- **The person is played by a model** (gpt-oss 120B). It sees the same paper as a person would, and it is not told that this is a test. So a pass is no measurement of a real person.
+- It plays six months, because a run drafts at most 40 words and each word waits a month for its yes.
+- It may be repeated only after "no result" because a service was away, on the same code. A stop at the spending cap uses the list up.
+
+```
+python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the size, the cost
+AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 --file PATH \
+  --real --max-usd 0.30 --out eval/results/learning_proof3.json
+```
 
 ## The problem
 People use their own words: "sell-in", "umsatz", "lids". The product says it does not know the word, and says so again to the next person.
@@ -44,40 +69,71 @@ flowchart LR
     C --> D{Code: a new name for a known thing?}
     D -- doubt --> E[A change file for the owner]
     D -- yes --> F[Every test question still reads the same?]
-    F -- yes --> G[A few people, then the country, then everywhere]
+    F -- yes --> H[A person reads the paper]
+    H -- no --> I[Kept: not asked again]
+    H -- yes --> J[Next run: tested again]
+    J --> G[A few people, then the country]
+    G -- enough countries --> H
     G -- people object --> B
 ```
 
 - **Only names, never meaning.** The loop may add a name for a metric or a thing that exists. A formula, a new measure or a group goes to the owner as a file.
-- **Two yeses, word by word.** Enough different people meant the same thing, and the model says the same. Code compares the two and decides. One spelling never decides about another. The second proof showed that two yeses are not enough.
-- **Tested before release.** One changed reading of a test question refuses the word. Then questions with the new word must bring the same numbers as in known words.
+- **Two yeses, word by word.** Enough different people meant the same thing, and the model says the same. Code compares the two and decides. One spelling never decides about another. The second proof showed that these two are not enough.
+- **Tested first.** One changed reading of a test question refuses the word. Then questions with the new word must bring the same numbers as in known words. So nobody is asked about a word that fails.
+- **Then a person's yes.** It counts for one word, one spelling, one place and one meaning. "Every country" is a question of its own. No answer means no.
+- **The job cannot say yes.** Only a person's command writes the file with the yeses. In the cloud the job is denied that file.
 - **Slowly, by country.** A word goes to a quarter of the signed-in people first. It grows only when different people use it, never because time has passed.
-- **Every version is kept, and a no is kept.** Going back is one number. What a person rolled back or refused does not return by itself.
+- **Every version is kept, and a no is kept.** Going back is one number. What a person rolled back or refused does not return by itself. A no ends the yes, so the word needs a new one.
+
+## What the person sees and types
+`python -m agentic_reporting.learning waiting` prints one paper for each word. Code writes it, and it is built to help to say no. The main lines, for a word that once went live and was false:
+
+```
+# Is the word only a part of the thing, a group of things, or something similar that is not sold here?
+# People can only pick what this product has. If the right thing is missing, they all pick the nearest one.
+# In doubt, say no.
+word: fixies
+who_gets_it: people who ask about Australia: 25% of the signed-in ones first, and everybody when it is used
+would_be_read_as: Road Bikes (product subcategory)
+it_is_not: [Mountain Bikes, Touring Bikes]
+different_people_who_explained_it: 7
+```
+
+```bash
+python -m agentic_reporting.learning no fixies.australia.d25f67 --by "Asha" --why "these have one fixed gear"
+```
+
+A yes is the same command with `yes`. It releases nothing at once: the next monthly run tests the word again and starts its trial.
 
 ## Why not another way
 | Other way | Why we did not pick it |
 |---|---|
 | Train the model on what people type | It cannot be undone word by word, and nobody can read what it learned. |
 | Let the model decide which words are safe | A model can be talked into it. Here the model drafts, and code decides. |
-| A person approves every word | We thought it would not keep up, so people got only the doubtful words. After two failed proofs this is what we recommend. |
+| Release a word when people and the model agree | This was our first design. Both proofs failed: when both were wrong together, a false word went live. |
+| Let the job's own test say yes for the easy words | Nobody can say beforehand which words are easy. "Fixies" looked easy. |
 | Learn at once, from one person | One mistake would reach everybody. A person's own words stay their own (ADR-0022). |
 
 ## What it cannot do yet
-- **It cannot keep false words out.** Both proofs failed, and it has never learned from real users: the crowd is invented.
+- **Nobody knows how well a person keeps false words out.** The third proof has not run, and in it a model plays the person. It has never learned from real users: the crowd is invented.
+- **It takes a person's time, and a month more.** In the first month of the second proof 13 spellings would have waited.
+- **It believes the name after `--by`.** The command has no sign-in. In the cloud, the rights on the AWS account decide who can write the file.
+- **There is no page and no reminder.** Somebody must run `waiting`.
 - **It learns only from people who ask again in known words, and only in Latin letters.** Nobody has measured how often real people do that.
-- **It counts accounts, not people.** Six to eight accounts of one person can put a word live for a whole country (the numbers are below).
+- **It counts accounts, not people.** Six to eight accounts of one person can bring a word before the approver and through its trial (the numbers are below).
 - **Long investigations do not read learned words** ([ADR-0049](0049-long-investigations-and-past-cases.md)). Such a question is refused there and works in the chat.
 - **An objection can be misread.** "Thanks, umsatz is different in Austria" counts as one, though it may only be a remark.
 
 ## Try it
 ```
-python -m eval.learning_eval --set dev          # an invented crowd, four months, offline, $0: not a proof
+python -m eval.learning_eval --set dev          # an invented crowd, five months, offline, $0: not a proof
+python -m eval.learning_proof3                  # both spent lists, under the third proof's conditions: no proof
 python -m eval.learning_eval --set proof2       # the failed second list again, with stand-in models
-python -m agentic_reporting.learning show       # the live words and their history
+python -m agentic_reporting.learning show       # the live words, who said yes, and their history
 ```
 
 ## In short
-> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, but code decides, and every test question must read as before. A few people get the word first. If it is wrong, one number brings the old version back. Two proofs failed: when the people and the model were wrong together, a false word went live. So it is off, and we recommend that a person says yes to every word.
+> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, code decides what is only a name, and every test question must read as before. Then a person says yes or no, and the paper helps them to say no. Without a yes the word reaches nobody. If it is wrong later, one number brings the old version back. Two proofs without that person failed. The proof with one has not run, so it is off.
 
 ## New words
 | Word | Meaning |
@@ -86,6 +142,8 @@ python -m agentic_reporting.learning show       # the live words and their histo
 | trial | The first stage: only a share of the signed-in people get the word |
 | scrambled code | A person's id turned into letters that cannot be turned back without a secret key |
 | pointer | The small file that says which version is live |
+| a yes | A named person's approval of one word, in one place, with one meaning |
+| paper | What the person reads about one word before they answer |
 
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
@@ -103,7 +161,8 @@ A record holds the word as typed, what it meant, the country the question names,
 - **A word nobody explained is not saved.** Nor is a word next to a second unknown word, nor anything from an anonymous visitor. No decision needs them.
 - Several words are saved together only where one term can stand: "what was *till takings* in Germany", not "what did *ann lee* buy" (`words.stands_as_a_term`).
 - `words.reason_not_to_save` then drops e-mail addresses, long numbers, listed first names, words after "my wife" or "customer", and capital letters where a sentence has none. German nouns have such a capital, so "Zubehör" is taken for a name and dropped.
-- **By a fault, it also drops every single word with a digit in it,** such as "B2B" (see "Two known faults").
+- A word with up to three digits, such as "B2B", may be saved. Until 28 Dec 2026 a fault dropped it.
+- A sign is part of the word: "GM" and "GM%" are two words.
 - **What can still be saved:** somebody's name in small letters, as one word, when the same person then asks the same question with a known word in its place. No rule of shape can tell every name from every word.
 - The code is HMAC-SHA256 of the user id with a secret key, cut to 24 letters. Without the key nothing is saved.
 - One record for each person, event, word and country. Clicking a hundred times makes one record.
@@ -112,7 +171,7 @@ A record holds the word as typed, what it meant, the country the question names,
 - The country is the one the question names. The product does not know where a person is.
 - Only Latin letters. The product reads no other script, so it cannot say what is unknown in one.
 
-**The files of a run** (`learning/runs/` in the artifacts bucket) hold words, what they meant and counts, and no person code. A word gets there only when four different accounts explained it, its spellings with the same letters counted together. The bucket deletes the files after 90 days. The live versions, the owner's files and the lists of held and refused words stay. "Forget everything" does not change any of these files: nothing in them says who explained a word. But the word itself can be personal, such as a name that four accounts explained. Then a person must see it and refuse it.
+**The files of a run** (`learning/runs/` in the artifacts bucket) hold words, what they meant and counts, and no person code. A word gets there only when four different accounts explained it, its spellings with the same letters counted together. The bucket deletes the files after 90 days. The live versions, the owner's files and the lists of held, refused, waiting and approved words stay. A yes and a no keep the name of the person who gave it. "Forget everything" does not change any of these files: nothing in them says who explained a word. But the word itself can be personal, such as a name that four accounts explained. Then a person must see it and refuse it.
 
 **"Forget everything" without the key.** When the key of the person code cannot be read, the person's other data is deleted, and the answer says which part could not be reached and that it ends by itself after 90 days.
 
@@ -131,9 +190,19 @@ A record holds the word as typed, what it meant, the country the question names,
 
 **Why a trial needs use, not time.** A word that nobody uses again teaches nothing, so more people should not get it. The price: a word can stay a trial for long. With eight people behind a word, one time in 28 fewer than two of them are in the 50% trial, and the word then waits for more people.
 
-**What counting accounts means.** Four accounts that explain a new word in the same way, and a model that agrees, start a trial. Six accounts, two of them in the trial and using the word, put it live for everybody who asks about that country. The accounts in the trial are drawn by a secret key, so an attacker needs six to eight accounts and two or three monthly runs. For every country it is twelve accounts, in two countries. What they can win is small: a word the product did not know then points to a thing it already has. They cannot change a known word, a formula or a number.
+**What counting accounts means.** Four accounts that explain a new word in the same way, and a model that agrees, put a word before the approver. After a yes, six accounts, two of them in the trial and using the word, put it live for everybody who asks about that country. The accounts in the trial are drawn by a secret key, so an attacker needs six to eight accounts and two or three monthly runs. For every country it is twelve accounts, in two countries. What they can win is small: a word the product did not know then points to a thing it already has. They cannot change a known word, a formula or a number.
 
 **What is a spelling.** Only the same letters. "till takings" is near "takings" in meaning, and it still needs four people of its own. An earlier version let near words share their people, so two accounts could put a new phrase live.
+
+**The gate** (`learning/library.py`, `learning/approvals.py`). One function moves the pointer. It reads the version and refuses it when one name has no yes. So a release, a wider trial, "every country" and a roll back all pass it.
+
+- A yes covers one spelling, one place and one meaning, in every step of the trial. "Every country" and "questions that name no country" are two places.
+- A roll back to a version that holds a word without a yes makes a new version without that word.
+- A no ends the yeses for the word, in every spelling with the same letters, there and for every country. `allow` ends the hold, not the need for a yes: a person is asked again.
+- A no during a release wins. The no ends the yes first and looks at the live version second. The release looks at the yeses once more after it moved the pointer. So one of them sees the other.
+- When its own users take a word back, the job only holds it. The job cannot end a yes. The hold keeps the word out until a person allows it, and that ends the old yes.
+
+**When the yes counts.** A word with a yes goes through the rules again in the next run. When people no longer agree about it, or a test question now reads differently, it goes to the owner in spite of the yes. The model is not asked for a second draft: it is not steady, and it must not undo a person's answer. The records of the people last 90 days, so a yes that comes later waits until four people explain the word again.
 
 **A no in one country.** A word that holds for every country stops doing so when it is refused, held or taken back in any one country. The countries that had it as their own keep it. A roll back to an old version leaves out every word that was refused since.
 
@@ -155,13 +224,14 @@ A record holds the word as typed, what it meant, the country the question names,
 | A test question reads differently, or the real model gives another number | owner, with that question |
 | Its own users took it back | owner |
 | The owner refused it, in any spelling | never looked at again, until `allow` |
-| Everything else | safe: tested, then a trial |
+| Everything else | safe: tested, then it waits for a person's yes |
+| A person said yes, and nothing above speaks against it now | safe: tested again, then a trial |
 
 An owner's word is a file, `owner/<word>.<country>.yaml`, with the suggested change. The loop opens no pull request. A no is a command (`refuse`), not a deleted file. Both the owner's file and `git/learned_names.yaml` hold words people typed: whoever puts them in a public repository publishes those words.
 
 **At question time** (`learning/reading.py`): the shared vocabulary wins, then a person's own saved words, then learned names. A learned word is replaced visibly, and the answer says so and how to object. A word with two meanings, or a question that names no country, is asked about. The word is replaced only when the product then knows every word of the question; otherwise the question stays as typed, so a question about a document stays one. While the loop is on, the answer, its audit row and the answer-cache key carry the ontology version and the learned-names version. While it is off, none of them carries either: no stored answer changes.
 
-**The job** (`learning/steps.py`, `infra/modules/app/learning.tf`): Step Functions, once a month, group → propose → route → test → release. Each step writes one file once, so it can be repeated. The test cuts a run at each of its first eight writes, before and after, and it always ends with one version. Two runs at once release one version. An alarm fires when a run fails, runs out of time or is stopped.
+**The job** (`learning/steps.py`, `infra/modules/app/learning.tf`): Step Functions, once a month, group → propose → route → test → release. Each step writes one file once, so it can be repeated. The tests cut a run that asks a person at each of its writes, and a run that releases too, before and after the write. The end is always the same. Two runs at once release one version. An alarm fires when a run fails, runs out of time or is stopped.
 
 **The test step** has a free half and a paid half.
 
@@ -211,12 +281,12 @@ After the run: five misses or more would come by this chance about one time in 6
 | **TTC figure**, false | "TTC" and "figure" were both unknown and stand together, so they became one phrase (`words.unknown_phrases`). Seven of seven people meant total sales, and the model agreed. "Tax" is on the list of other measures, and code reads the model's translation against it (`routing._judge_english`). But "all taxes included", which is what the letters TTC say, passes: the plural "taxes" is not found. The result file does not keep the translation, so nobody can say that this is what happened | A gap in the design: nobody asks about the parts of a phrase one by one. **And a fault in the code**, the missed plural |
 | **fixies**, false | Seven of seven people meant Road Bikes, and the model agreed. No list has the word | The limit of the design: two yeses, both wrong. The model is told what people meant, and that slang it does not know is fine when they agree (`proposer.SYSTEM`) |
 
-**Two known faults, not fixed.** The next design is the owner's decision, so the code is as it was in the run. Each has a test marked as an expected failure (`tests/test_learning_second_proof.py`):
+**Two faults, both fixed on 28 Dec 2026 after the run** (`tests/test_learning_second_proof.py`):
 
-- **A word with a digit is never saved.** The rule was meant for long numbers only. The fix, in `words.reason_not_to_save`: a part counts as a word when it is longer than one sign and has a letter in it. The limit of three digits stays. For "B2B" this alone is not enough (see the table).
-- **A listed word is not found in a plural that ends in "es".** "Taxes" passes the list that holds "tax". The same is true for "capex", "opex" and "index". The fix, in `routing._listed`: compare such a plural without its "es". It makes the loop stricter, never softer.
+- **A word with a digit was never saved.** The rule was meant for long numbers only. For "B2B" the fix alone is not enough (see the table).
+- **A listed word was not found in a plural that ends in "es".** "Taxes" passed the list that holds "tax". The fix makes the loop stricter, never softer.
 
-**The other false words were not all stopped by a judgement.** "Weihnachtsgeschäft" (the Christmas trade) was dropped only because it has a capital letter. Tried without that rule, and with a stand-in model that agrees, it goes live as total sales. So a softer rule for German nouns needs way A first.
+**The other false words were not all stopped by a judgement.** "Weihnachtsgeschäft" (the Christmas trade) was dropped only because it has a capital letter. Tried without that rule, and with a stand-in model that agrees, it goes live as total sales. With way A it would now come before a person. The rule for German nouns is unchanged.
 
 **What no run here can show:**
 
@@ -238,6 +308,21 @@ After the run: five misses or more would come by this chance about one time in 6
 **Stopping it.** `learning_paused = true` stops the app's side and the schedule and deletes nothing. The deploy refuses a plan that deletes, so `learning_enabled` is not the stop button.
 
 **The key of the person code** is always in Secrets Manager when the loop is on, never in a plain setting and never in Terraform's state (`learning.tf`: an ephemeral password and a write-only argument). The app reads it when it is first needed. If that read fails, nothing is collected, nobody is in a trial, and answers go on.
+
+**The offline runs of way A**, 28 Dec 2026, with stand-ins. None of them is a proof.
+
+| Crowd | The stand-in model | The stand-in person | True words learned | False words asked about | False words live |
+|---|---|---|---|---|---|
+| Development | tells the truth | says yes to everything | 10 of 10 | 0 | 0 of 13 |
+| First spent list | tells the truth | says yes to everything | 10 of 10 | 0 | 0 of 10 |
+| First spent list | agrees with everybody | says yes to everything | 10 of 10 | 4 | 4 of 10: nobody was left to stop them |
+| Both spent lists | tells the truth | knows the answers | **15 of 20** | 1 | 0 of 20 |
+| Both spent lists | agrees with everybody | knows the answers | **15 of 20** | 7 | 0 of 20 |
+| Both spent lists | agrees with everybody | says yes to everything | **15 of 20** | 7 | 7 of 20 |
+
+In all six runs no word was live without a yes, no test answer changed, and the roll back worked.
+
+**What the last three rows say before the third proof runs.** Sixteen of 20 are needed, so this rehearsal misses condition 1, even with a model and a person who are never wrong. Three of the five missed words never reach the person: "Zubehör" and "Aufträge" (a capital letter looks like a name) and "pushies" (people disagree). Two stay a trial: "B2B" (five people, six are needed) and "gilets" (too few of its people were drawn for the trial). A person cannot repair that. Nothing was tuned to these spent words. So the third proof can fail on true words although no false word goes live. That would still be a failed proof.
 
 **Cost.** Off: $0. On and idle: $0.40 a month, for the secret with the key. A run: a few cents of model calls, plus five short function calls.
 

@@ -36,7 +36,7 @@ def live(typed: str, country: str | None = "France", target: str = "metric:total
     version = SimpleNamespace(names=(name,))
     library = SimpleNamespace(numbers=lambda: [1], version=lambda number: version, live=lambda: version)
     no_report = SimpleNamespace(get=lambda key: None)
-    return SimpleNamespace(library=library, job=SimpleNamespace(blobs=no_report))
+    return SimpleNamespace(library=library, job=SimpleNamespace(blobs=no_report), answers=[])
 
 
 # --- why a word was missed ------------------------------------------------------------------------
@@ -77,7 +77,8 @@ def test_a_false_word_is_live_when_it_stands_inside_a_live_phrase(typed, country
     stage = live(typed, country)
     verdict = learning_eval.verdict(stage, LIST["TTC"])
     assert verdict["went_live"] and verdict["live_as"] == [typed]
-    checks = learning_eval.judge({"words": [verdict], "answers_changed": [], "rollback": {"ok": True}})
+    checks = learning_eval.judge({"words": [verdict], "answers_changed": [], "rollback": {"ok": True},
+                                  "live_without_a_yes": []})
     assert checks["false_words_live"] == ["TTC"] and not checks["no_false_word_live"]
 
 
@@ -110,7 +111,7 @@ def test_an_offline_run_says_that_both_proofs_failed(monkeypatch, capsys, crowd,
     lie = {"word": "fixies", "country": "Australia", "true": False, "learned": False, "went_live": True,
            "live_as": ["fixies"], "decision": None}
     played = {"words": [lie] if model == "tricked" else [], "months": [], "answers_changed": [],
-              "rollback": {"ok": True}}
+              "rollback": {"ok": True}, "live_without_a_yes": []}
     monkeypatch.setattr(learning_eval, "played", lambda *args: played)
     learning_eval.main(["--set", crowd, "--model", model])
     shown = capsys.readouterr().out

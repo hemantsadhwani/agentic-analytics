@@ -17,7 +17,7 @@ from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.words import word_key
 from agentic_reporting.providers import router
 from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
-from eval import learning_crowd, learning_eval, learning_proof, learning_real
+from eval import learning_crowd, learning_eval, learning_proof, learning_real, learning_rounds
 from eval.learning_crowd import CodeSQL, Counted, ServiceAway
 
 pytestmark = needs_aw
@@ -39,7 +39,8 @@ CROWD = {
     "about": "INVENTED, for a test", "starts": "2027-01-01", "person_key": "invented key",
     "people": [{"id": person, "country": "Germany"} for person in PEOPLE],
     "words": [sealed_word(number, true) for true in (True, False) for number in range(10)]}
-PLAYED = {"words": [], "months": [], "answers_changed": [], "rollback": {"ok": True}}
+PLAYED = {"words": [], "months": [], "answers_changed": [], "rollback": {"ok": True},
+          "live_without_a_yes": []}
 
 
 @pytest.fixture
@@ -125,7 +126,7 @@ def test_a_sealed_list_needs_ten_true_and_ten_false_words(sealed, tmp_path):
     with pytest.raises(SystemExit, match="10 true and 9 false words, not 10 of each"):
         run("--file", sealed, "--dry-run")
     good = {"words": [{"word": "w", "true": True, "learned": True, "went_live": True}] * 10,
-            "answers_changed": [], "rollback": {"ok": True}}
+            "answers_changed": [], "rollback": {"ok": True}, "live_without_a_yes": []}
     assert learning_eval.judge(good)["passed"] and not learning_eval.judge(good, sealed=True)["passed"]
 
 
@@ -155,7 +156,7 @@ def test_a_model_that_may_not_be_asked_uses_nothing_up(sealed, tmp_path, stand_i
     assert once() == [] and written["outcome"] == "not started"
 
 
-def test_the_real_models_are_all_three_asked_before(monkeypatch):
+def test_the_real_models_are_all_asked_before(monkeypatch):
     asked = []
 
     class Answers:
@@ -178,7 +179,8 @@ def test_the_real_models_are_all_three_asked_before(monkeypatch):
     real = learning_real.real_models(1.0)
     assert asked == []
     real.try_out()
-    assert asked == ["the embedder", "the chat's model", "deepseek.v3.2"] and real.bill() == (0.002, 2)
+    assert asked == ["the embedder", "the chat's model", "deepseek.v3.2", "openai.gpt-oss-120b-1:0"]
+    assert real.bill() == (0.003, 3)
 
 
 def test_a_wrong_result_folder_stops_before_anything(sealed, tmp_path, stand_ins):
@@ -188,13 +190,13 @@ def test_a_wrong_result_folder_stops_before_anything(sealed, tmp_path, stand_ins
 
 
 def test_every_month_is_saved_when_it_is_known(sealed, tmp_path, stand_ins, monkeypatch):
-    out, real_step = tmp_path / "result.json", learning_eval.steps.run_all
+    out, real_step = tmp_path / "result.json", learning_rounds.steps.run_all
 
     def stopped_in_march(job, run):
         if run == "month-3":
             raise SystemExit("stopped at the spending cap: $0.25")
         return real_step(job, run)
-    monkeypatch.setattr(learning_eval.steps, "run_all", stopped_in_march)
+    monkeypatch.setattr(learning_rounds.steps, "run_all", stopped_in_march)
     assert run("--file", sealed, "--real", "--out", out) == 3
     result = json.loads(out.read_text("utf-8"))
     assert (result["outcome"], len(result["months"]), len(result["words"])) == ("no result", 2, 20)
