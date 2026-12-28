@@ -5,7 +5,7 @@ reporting rule were written before the run: whatever the table shows is what we 
 
 Two parts. The first run (15 Dec) compares four arms and is the registered measurement. The
 second part (16 Dec) records what we changed because of it, and the product measured again on
-the development questions.
+the development questions. A third part (27 Dec) measures the product on harder questions.
 
 ## What ran
 
@@ -27,7 +27,7 @@ the development questions.
 
 - **A, off.** The product with investigations switched off: what a visitor got before.
 - **B, one agent.** One model loop with all four tools, the same playbook text and the same caps.
-- **C, the product.** Planner, four specialists in parallel, code checker, checked writer.
+- **C, the product until 27 Dec 2026.** Planner, four specialists in parallel, code checker, checked writer.
 - **D, fixed plan.** The product with the standard plan only: no planner, no model picks, no model follow-up. The same writer.
 
 From commit `3ed2117` both C and D also hold the code minimum: one sales task, added by code to every plan, that runs the standard splits with no model call.
@@ -126,9 +126,74 @@ What it says:
 2. **It costs about 16% more per answer** ($0.0084 against $0.0072): three more query calls, no more model calls to speak of, and a writer that reads more findings.
 3. **The slowest answers are model latency**, not the rule: 32.1 s, 25.5 s and 21.5 s in three answers, with no throttled call and no timed-out task.
 4. **This is not a fresh test.** The rule was written after seeing these misses and measured on the same 16 development questions. The held-out questions were run once, on `a7d58b7`, and not again. 48 of 48 shows the rule does what it says.
-5. **The planner is still unproven as a planner.** With the code minimum it cannot miss a standard driver, and it costs about four times the fixed plan. What it adds beyond the standard splits is not measured by this set.
+5. **The planner is still unproven as a planner** (on this set; for harder questions see the next part). With the code minimum it cannot miss a standard driver, and it costs about four times the fixed plan. What it adds beyond the standard splits is not measured by this set.
 
 The runs at `805d2df` and `0377bfa` also carry three wording fixes that change no label: the forecast band's level ("80%") is a fact, so a true sentence naming it passes the number check; the forecast verdict is a code-written line, present in all 6 answers where the actual can be compared with the band (4 of 6 before); and every wording of "moved the other way" is checked against the part it is said of.
+
+## Harder questions (27 Dec 2026)
+
+In these questions the part that holds most of the change sits in a split the fixed plan never runs: country, region,
+product model or colour. A search with rules fixed before any model run picked 14 of them
+(`eval/datasets/golden/make_investigate_hard.py`): 7 for development and 7 held out. The held-out 7 ran once, after the change below.
+
+First, the product as it was. 7 development questions, three times each, on Bedrock from a laptop, code at commit `e4a265a`:
+
+| | C, the planner on every question | D, the fixed plan |
+|---|---|---|
+| Right | **13 of 21** | **1 of 21** |
+| Missed the driver | 8 | 20 |
+| Wrong number, or a cause with no source | 0 | 0 |
+| Model calls per answer | 7.95 | 2.29 |
+| Cost per answer | $0.0071 | $0.0015 |
+| Typical time (p50) / slow (p95) | 32.2 s / 60.7 s | 3.8 s / 20.0 s |
+
+What it says:
+
+1. **The planner side earns its cost here.** The model picked a split outside the standard ones and found the driver.
+2. **It is not reliable: 8 of 21 were missed.** In all 8, no agent measured the right split. In 3 of the 8 a sales task had
+   also run past its 15 seconds.
+3. **A rule on the standard splits cannot tell when the planner is needed.** In all 7 questions one part of a standard
+   split already holds the whole change or more, so the result looks complete when it is not.
+4. **Code could do this without a model.** Measuring every split a question allows took 0.1 to 0.5 s of SQL on a laptop, and
+   it holds the driver in all 7. That follows from how the questions were chosen: each driver is the top part of one
+   split. So this set does not show what a planner adds beyond measuring every split.
+
+The product was slow in this run: 32.2 s against 7.7 s on 16 Dec. No call was throttled, and the cause was not looked into.
+Results: `eval/results/investigate_eval_2026-12-27_hard_dev_cd_e4a265a.json`.
+
+### After the change: code first (arm E)
+
+Code now measures every split, and the planner plans round 2 only when no part stands out (ADR-0035). Product code at commit
+`6807697`, three repeats, same models. The pass rule was written before the build:
+[the plan](../plans/2026-12-27-planner-only-when-needed.md), step 6. The held-out questions ran once, with the code frozen.
+
+| Questions | | C, planner on every question | D, fixed plan | **E, code first** |
+|---|---|---|---|---|
+| Harder, development | Right | 13 of 21 | 1 of 21 | **21 of 21** |
+| | Cost, p50 | $0.0071, 32.2 s | $0.0015, 3.8 s | $0.0016, 2.9 s |
+| **Harder, held out** | Right | 15 of 21 | not run | **21 of 21** |
+| | Cost, p50 | $0.0076, 19.3 s | | $0.0016, 4.7 s |
+| Standard, development | Right | not run again | 48 of 48 | **48 of 48** |
+| | Cost, p50 | | $0.0018, 5.7 s | $0.0024, 7.2 s |
+| Standard, held out | Right | not run again | 21 of 24 | **21 of 24** |
+| | Cost, p50 | | $0.0014, 2.8 s | $0.0016, 5.4 s |
+
+The rule passed: as often right as D on standard questions at 1.28 times its cost (limit 1.5), at least as often right as C
+on harder ones, and nothing answered that should be refused. The three standard held-out misses are one question the gate
+declines in both arms (h05).
+
+**How to read it.**
+- **21 of 21 on harder questions is close to true by design.** The questions were chosen by the same rule code now uses to
+  pick the splits it shows. It proves the build does what it says. It does not prove skill on another kind of question.
+- **The planner's own round is hardly tested.** It ran in 3 of these answers, all on one percent question. Over 1,209 changes
+  in the sample data, no part stands out in 44 (4%). No question set covers those yet.
+- **The answer's words often name another part.** "Right" means the driver is in the text or in a table on the page. On the
+  harder questions the text itself named it in 6 of 21 (development) and 10 of 21 (held out). Several parts can each hold
+  about the whole change (Road Bikes, France), and the summary picks one.
+- **The standard held-out questions had been run before** (15 Dec), so that row is a second look, not a fresh test.
+- **Times are from a laptop, with runs side by side,** so compare within a row only.
+
+Results: `eval/results/investigate_eval_2026-12-27_*_6807697.json`. Cost of these runs: $0.44.
 
 ## What arm B was given
 
@@ -167,9 +232,9 @@ for one case are stored in the results file.
 ## Run it again
 
 ```bash
-export AWS_PROFILE=agentic AWS_REGION=ap-south-1 NEPTUNE_GRAPH_ID=<graph id>
+export AWS_PROFILE=agentic AWS_REGION=ap-south-1 NEPTUNE_GRAPH_ID=<graph id> DOC_INDEX_BUCKET=<vectors bucket>
 python -m eval.investigate_eval --split dev --arms A --repeats 1 --forecast-store <store> --out out.json --append
-python -m eval.investigate_eval --split dev --arms BCD --repeats 3 --forecast-store <store> --out out.json --append
+python -m eval.investigate_eval --split dev --arms BCDE --repeats 3 --forecast-store <store> --out out.json --append
 python -m eval.investigate_eval --fake      # offline, the CI gate
 ```
 

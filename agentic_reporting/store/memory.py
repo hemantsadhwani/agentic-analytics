@@ -26,6 +26,7 @@ from agentic_reporting.store.base import (
     check_limit,
     check_names,
     is_expired,
+    rising_number,
 )
 
 
@@ -46,10 +47,15 @@ class MemoryStore(BruteForceNearest):
     def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
             options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
-        text = body_text(body)
+        text, number = body_text(body), rising_number(body, options)
         with self._lock:
-            if options.create_only and self._live((owner, kind, key)) is not None:
+            live = self._live((owner, kind, key))
+            if options.create_only and live is not None:
                 return False
+            if number is not None and live is not None:
+                held = json.loads(live[0]).get(options.rising)
+                if held is not None and held >= number:
+                    return False
             self._items[(owner, kind, key)] = (text, options.expires_at)
             return True
 
@@ -60,13 +66,15 @@ class MemoryStore(BruteForceNearest):
         return None if row is None else json.loads(row[0])
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]:
+              limit: int = 50, after: str | None = None) -> list[Item]:
         check_names(owner, kind)
         limit = check_limit(limit)
         with self._lock:
             mine = [k for (o, kd, k) in list(self._items) if o == owner and kd == kind]
             rows = [(k, r) for k in mine if (r := self._live((owner, kind, k))) is not None]
         rows.sort(key=lambda kr: kr[0], reverse=newest_first)
+        if after is not None:
+            rows = [(k, r) for k, r in rows if (k < after if newest_first else k > after)]
         return [(k, json.loads(r[0])) for k, r in rows[:limit]]
 
     def delete(self, owner: str, kind: str, key: str) -> bool:

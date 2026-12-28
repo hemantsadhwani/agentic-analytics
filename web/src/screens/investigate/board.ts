@@ -67,7 +67,7 @@ export type BoardModel = {
 export const IDLE_TEXT = {
   gate: "Is this a 'why did it change' question on one known metric?",
   measure: "Both totals, the change, data completeness",
-  planner: "Splits the question into tasks, one agent each",
+  planner: "Code measures every split; the planner is asked when no part stands out",
   checker: "Checks every finding against its own rows",
   writer: "A short summary. Every number, every name and every cause word is checked.",
   record: "The plan, tasks, queries, checks, cost and time are stored.",
@@ -88,6 +88,13 @@ const TASK_ID = /:([^:]+)(?::\d+)?$/;
 /** The task id a sub-agent run belongs to ("<run>:t2" or "<run>:t2:2" for a retry). */
 export function taskOf(subId: string): string | null {
   return TASK_ID.exec(subId)?.[1] ?? null;
+}
+
+/** Who planned, in two or three words: code first (with or without the planner after it), the
+ *  planner, or the standard plan code falls back to. */
+function planMaker(plan: Plan | null): string {
+  if (plan?.plan_note) return plan.plan_by === "planner" ? "code, then planner" : "planned by code";
+  return plan?.plan_by === "standard" ? "standard plan" : "planner";
 }
 
 const lastPlan = (s: RunSnapshot["state"]): Plan | null => {
@@ -204,7 +211,7 @@ export function boardModel(
   if (investigated) {
     const choosing = open("follow_up");
     const making = open("plan") || !tasks.length;
-    const planned = `${plural(r1, "task", "tasks")} · ${plan?.plan_by === "standard" ? "standard plan" : "planner"}${r2 ? ` · ${plural(r2, "follow-up", "follow-ups")}` : ""}`;
+    const planned = `${plural(r1, "task", "tasks")} · ${planMaker(plan)}${r2 ? ` · ${plural(r2, "follow-up", "follow-ups")}` : ""}`;
     planner = live(choosing || making, choosing ? "Choosing follow-ups after reading the findings" : "Making the plan", tasks.length ? { state: "done", text: planned } : { state: "idle", text: IDLE_TEXT.planner });
   }
 

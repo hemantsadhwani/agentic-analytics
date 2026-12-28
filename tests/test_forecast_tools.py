@@ -6,10 +6,14 @@ numbers they come from are in ``tests/forecast_fixtures.py``.
 
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 from forecast_fixtures import EXPLANATIONS, FORECASTS, RUN, build_store
 from forecast_fixtures import rows as fixture_rows
+from warehouse_helpers import empty_warehouse
 
+from agentic_reporting.warehouse_write import Readers
 from forecasting import contracts, store, tools
 from forecasting.contracts import (
     BacktestReportIn,
@@ -18,14 +22,21 @@ from forecasting.contracts import (
     GetForecastIn,
     ListSeriesIn,
 )
+from forecasting.warehouse_store import publish
 
 
-@pytest.fixture(scope="module")
-def conn(tmp_path_factory):
+@pytest.fixture(scope="module", params=["file", "warehouse"])
+def conn(request, tmp_path_factory):
+    """Every test runs twice: on the store file, and on the same run in the warehouse (ADR-0050)."""
     path = build_store(tmp_path_factory.mktemp("forecast") / "store.sqlite")
-    connection = store.open_ro(path)
-    yield connection
-    connection.close()
+    if request.param == "file":
+        with closing(store.open_ro(path)) as connection:
+            yield connection
+        return
+    with empty_warehouse() as url:
+        publish(path, RUN["run_id"], url, Readers())
+        with closing(store.open_ro(path)) as connection:
+            yield connection
 
 
 def rows_of(result, column):

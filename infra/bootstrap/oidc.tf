@@ -114,3 +114,51 @@ resource "aws_iam_role_policy_attachment" "deploy_document_index" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy_document_index.arn
 }
+
+# Secrets Manager (infra/modules/app/secrets.tf): only secrets named aref-dev-* and aref-prod-*.
+# A managed policy of its own, for the same length limit.
+resource "aws_iam_policy" "deploy_secrets" {
+  name        = "aref-deploy-secrets"
+  description = "aref-deploy: the secrets aref-dev-* and aref-prod-* (ADR-0044)."
+  policy = templatefile("${path.module}/secrets_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_secrets" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_secrets.arn
+}
+
+# The sales tables (infra/modules/app/sales.tf): Glue databases aref_dev_sales_* and aref_prod_sales_*,
+# Athena workgroups aref-dev-* and aref-prod-*. Making the tables only: no right to run a query.
+resource "aws_iam_policy" "deploy_sales" {
+  name        = "aref-deploy-sales"
+  description = "aref-deploy: the sales databases and tables in Glue, and their Athena workgroups (ADR-0047)."
+  policy = templatefile("${path.module}/sales_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_sales" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_sales.arn
+}
+
+# The sales warehouse (infra/modules/app/warehouse.tf): Aurora DSQL clusters that carry this project's tag.
+# A cluster's id is random, so the tag is what limits it. No right to sign in to a database.
+resource "aws_iam_policy" "deploy_warehouse" {
+  name        = "aref-deploy-warehouse"
+  description = "aref-deploy: the Aurora DSQL clusters tagged project=agentic-ref (ADR-0050)."
+  policy = templatefile("${path.module}/warehouse_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_warehouse" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_warehouse.arn
+}

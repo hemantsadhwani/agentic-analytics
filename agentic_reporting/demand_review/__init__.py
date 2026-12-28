@@ -18,7 +18,7 @@ its own address, to review that forecast. This package is the caller's side only
 **The switch.** ``DEMAND_ENABLED`` = "1" turns the feature on, if the five settings below are
 set too. Anything else: the page shows no panel, the investigation adds no review target, and
 nothing is called. Settings (Terraform sets them): ``DEMAND_AGENT_URL``, ``DEMAND_TOKEN_URL``,
-``DEMAND_CLIENT_ID``, ``DEMAND_CLIENT_SECRET``, ``DEMAND_RESOURCE``.
+``DEMAND_CLIENT_ID``, ``DEMAND_CLIENT_SECRET`` (or ``_ID``: ``secret_store``), ``DEMAND_RESOURCE``.
 
 **Who may sign is the agent's rule, not ours.** The agent checks the planner group and the
 four-eyes rule on every decision. The view's ``can_sign`` only lets the page explain itself
@@ -44,7 +44,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from agentic_reporting import jsonlines
+from agentic_reporting import jsonlines, secret_store
 from agentic_reporting.demand_review.errors import (
     AgentNotFound,
     AgentRefused,
@@ -77,7 +77,7 @@ def switched_on() -> bool:
 
 def enabled() -> bool:
     """The feature is on in this process: the switch is "1" and every setting is present."""
-    return switched_on() and all(os.environ.get(k, "").strip() for k in SETTINGS)
+    return switched_on() and all(secret_store.is_set(k) for k in SETTINGS)
 
 
 def agent_host() -> str:
@@ -366,9 +366,14 @@ def from_env() -> Reviews | None:
                 DemandAgent,
             )
             e = os.environ
+            try:
+                secret = secret_store.read("DEMAND_CLIENT_SECRET")
+            except Exception as err:  # noqa: BLE001  no reviews for now; the next request tries again
+                jsonlines.emit({"event": "secret_unreadable", "error": type(err).__name__})
+                return None
             http = httpx.Client(timeout=TIMEOUT, follow_redirects=False)
             app = AppClient(e["DEMAND_TOKEN_URL"].strip(), e["DEMAND_CLIENT_ID"].strip(),
-                            e["DEMAND_CLIENT_SECRET"].strip(), e["DEMAND_RESOURCE"].strip())
+                            secret, e["DEMAND_RESOURCE"].strip())
             tokens = ClientCredentials(app, http)
             _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), _store())
         return _REVIEWS

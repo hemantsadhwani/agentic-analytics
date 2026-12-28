@@ -93,7 +93,8 @@ function Round({ title, tasks }: { title: string; tasks: PlanTask[] }) {
 
 /** The investigation's plan: one lane per task, side by side, so tasks that run together are
  *  seen together. Status is a word and an icon, never colour alone. The plan says honestly who
- *  made it: the planner model, or the code's standard plan when the model's plan did not pass. */
+ *  made it: code, the planner model, or the code's standard plan when the model's plan did not
+ *  pass; and, in one line, why the planner was or was not asked. */
 export function PlanBlock({ block }: { block: Plan }) {
   const tasks = block.tasks ?? [];
   const first = tasks.filter((t) => (t.round ?? 1) === 1);
@@ -109,12 +110,15 @@ export function PlanBlock({ block }: { block: Plan }) {
         <Workflow aria-hidden className="size-5 text-primary" />
         <h3 className="text-base font-semibold">The plan</h3>
         <span className="rounded-full border bg-muted px-2 py-0.5 text-xs" data-testid="plan-by">
-          {block.plan_by === "planner" ? "Plan by the planner" : "Standard plan (the planner's plan did not pass the checks)"}
+          {block.plan_note
+            ? block.plan_by === "planner" ? "Plan by code, then the planner" : "Plan by code"
+            : block.plan_by === "planner" ? "Plan by the planner" : "Standard plan (the planner's plan did not pass the checks)"}
         </span>
         <StatusPill tone={TONE[block.status] ?? "neutral"} className="ml-auto">
           {PLAN_STATUS[block.status] ?? block.status}
         </StatusPill>
       </header>
+      {block.plan_note ? <p className="text-sm" data-testid="plan-note">{block.plan_note}</p> : null}
       {block.understood?.length ? (
         <ul className="space-y-0.5 text-sm text-muted-foreground" aria-label="What is compared">
           {block.understood.map((u, i) => (

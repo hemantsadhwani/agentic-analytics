@@ -249,6 +249,28 @@ def add_views(db: Path = DEFAULT_DB) -> Path:
     return db
 
 
+def create_table(con: sqlite3.Connection, table: str) -> None:
+    """Create one table of ``SCHEMA`` with its primary and foreign keys."""
+    spec = SCHEMA[table]
+    ddl = [f'"{c}" {t}' + (" PRIMARY KEY" if c == spec.get("pk") else "") for c, t in spec["cols"]]
+    for c, ref in spec.get("fks", {}).items():   # "Table" (same column name) or (table, col)
+        rt, rc = ref if isinstance(ref, tuple) else (ref, c)
+        ddl.append(f'FOREIGN KEY ("{c}") REFERENCES "{rt}"("{rc}")')
+    con.execute(f'CREATE TABLE "{table}" ({", ".join(ddl)})')
+
+
+def finish(con: sqlite3.Connection) -> None:
+    """Indexes, the foreign key check and the views: what every built database gets last."""
+    for fact in ("FactInternetSales", "FactResellerSales"):
+        con.execute(f'CREATE INDEX "ix_{fact}_date" ON "{fact}"("OrderDate")')
+        con.execute(f'CREATE INDEX "ix_{fact}_product" ON "{fact}"("ProductKey")')
+    bad = con.execute("PRAGMA foreign_key_check").fetchall()
+    if bad:
+        raise SystemExit(f"foreign key violations: {bad[:5]}")
+    create_views(con)
+    con.commit()
+
+
 def build(db: Path = DEFAULT_DB, offline: bool = False) -> Path:
     csv.field_size_limit(sys.maxsize if sys.maxsize < 2**31 else 2**31 - 1)
     tmp = db.with_suffix(".tmp")
@@ -257,11 +279,7 @@ def build(db: Path = DEFAULT_DB, offline: bool = False) -> Path:
     con.execute("PRAGMA foreign_keys = ON")
     for table, spec in SCHEMA.items():
         cols = spec["cols"]
-        ddl = [f'"{c}" {t}' + (" PRIMARY KEY" if c == spec.get("pk") else "") for c, t in cols]
-        for c, ref in spec.get("fks", {}).items():   # "Table" (same column name) or (table, col)
-            rt, rc = ref if isinstance(ref, tuple) else (ref, c)
-            ddl.append(f'FOREIGN KEY ("{c}") REFERENCES "{rt}"("{rc}")')
-        con.execute(f'CREATE TABLE "{table}" ({", ".join(ddl)})')
+        create_table(con, table)
         src = SOURCE_COLUMNS[table]
         idx = [src.index(c) for c, _ in cols]
         rows = []
@@ -273,14 +291,7 @@ def build(db: Path = DEFAULT_DB, offline: bool = False) -> Path:
                     raise SystemExit(f"{table}: {len(rec)} fields, expected {len(src)}")
                 rows.append([_value(rec[i], t, c) for i, (c, t) in zip(idx, cols, strict=True)])
         con.executemany(f'INSERT INTO "{table}" VALUES ({", ".join("?" * len(cols))})', rows)
-    for fact in ("FactInternetSales", "FactResellerSales"):
-        con.execute(f'CREATE INDEX "ix_{fact}_date" ON "{fact}"("OrderDate")')
-        con.execute(f'CREATE INDEX "ix_{fact}_product" ON "{fact}"("ProductKey")')
-    bad = con.execute("PRAGMA foreign_key_check").fetchall()
-    if bad:
-        raise SystemExit(f"foreign key violations: {bad[:5]}")
-    create_views(con)
-    con.commit()
+    finish(con)
     con.close()
     tmp.replace(db)
     return db

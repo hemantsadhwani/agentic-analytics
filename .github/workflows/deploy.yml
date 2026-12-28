@@ -42,6 +42,7 @@ on:
       - 'specs/**'
       - 'skills/**'
       - 'demand_agent/**'
+      - 'sales_pipeline/**'
       - 'samples/**'
       - 'infra/**'
       - 'web/**'

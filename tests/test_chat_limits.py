@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-import pytest
 from session_helpers import Q_CANADA, book_sql, make_db, make_deps
 
 from agentic_reporting.chat_limits import Limits, check_limits
+from agentic_reporting.day_budget import MemoryBudget
 from agentic_reporting.identity import User
 from agentic_reporting.session import ask_as
 from agentic_reporting.store.base import ORG
@@ -30,8 +30,18 @@ def test_new_accounts_do_not_add_to_the_bill(tmp_path):
 
 
 def test_dollars_spent_by_everybody_count_together(tmp_path):
-    deps = deps_with(tmp_path, usd=0.3, team_usd_per_day=0.5)
+    deps = deps_with(tmp_path, usd=0.3)
+    deps.budget = MemoryBudget(100, 0.5)
     assert [status(deps, name) for name in ("a", "b", "c")] == ["answered", "answered", "limited"]
+    assert "everybody together" in ask_as(User("late"), Q_CANADA, deps).answer.text
+
+
+def test_public_questions_and_signed_in_ones_stop_at_the_same_cap(tmp_path):
+    deps = deps_with(tmp_path, usd=0.3)
+    deps.budget = MemoryBudget(100, 0.5)
+    deps.budget.spend(0.3)                                      # the public chat, earlier today
+    assert deps.budget.admit() and status(deps, "a") == "answered"
+    assert status(deps, "b") == "limited" and not deps.budget.admit()
 
 
 def test_somebody_past_their_own_limit_cannot_use_up_the_shared_one(tmp_path):
@@ -49,14 +59,12 @@ def test_questions_at_the_same_moment_cannot_pass_the_shared_limit(tmp_path):
 
 
 def test_without_the_setting_nothing_shared_is_counted(tmp_path, monkeypatch):
-    for name in ("CHAT_TEAM_DAILY_CALLS", "CHAT_TEAM_DAILY_USD"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("CHAT_TEAM_DAILY_CALLS", raising=False)
     deps = deps_with(tmp_path)
-    assert Limits.from_env().team() == {} and status(deps, "a") == "answered"
+    assert Limits.from_env().team_calls_per_day is None and status(deps, "a") == "answered"
     assert deps.store.query(ORG, "budget") == []
 
 
 def test_the_cloud_settings_are_read(monkeypatch):
     monkeypatch.setenv("CHAT_TEAM_DAILY_CALLS", "500")
-    monkeypatch.setenv("CHAT_TEAM_DAILY_USD", "1")
-    assert Limits.from_env().team() == {"calls": 500, "usd": pytest.approx(1.0)}
+    assert Limits.from_env().team_calls_per_day == 500

@@ -36,7 +36,14 @@ It does **not** answer, and says so with options instead:
 1. **Scope, by code.** The metric, the filters and the two periods come from the product's own
    resolvers. The data's completeness is checked: a period that runs past one source's data
    is not like for like, and that note leads the answer.
-2. **Plan, by a model, on top of a minimum by code.** **Round 1's minimum** (`round1_minimum`
+2. **Code first** (`planner` in `rules.yaml`, mode `when_needed`). Code measures every split
+   the scope allows, one SQL query for each, and runs the forecast check and the document
+   search. The page shows the standard splits, and each other split where one part **stands
+   out**: it holds at least half of the change and leads the next part by a quarter of it. If
+   a part stands out, code runs round 2 too. If none does, or the metric is a percent, the
+   planner plans round 2 (step 5). The plan says which, in one line. Modes `always` and
+   `never` put the planner on every question, or on none.
+   **In mode `always`, a model plans on top of a minimum by code.** **Round 1's minimum** (`round1_minimum`
    in `agents.yaml`): in every plan (the planner's, a repaired one or the standard plan) code
    adds a sales task of its own that runs the standard splits, the first three standard cuts
    the scope allows (channel, product category, sales territory group for a total; the next
@@ -86,7 +93,7 @@ It does **not** answer, and says so with options instead:
 |---|---|---|
 | `SKILL.md` | people, the catalog | this page |
 | `agents.yaml` | code; the catalogue lines go into the planner prompts | the four agents (label, what each finds, when to use it, when not), the standard plan, the standard cuts, the round-1 minimum, the standard follow-up, the round-2 minimum |
-| `rules.yaml` | code only | the caps, the per-agent task limits, the forbidden cause words, the data-gap threshold |
+| `rules.yaml` | code only | the caps, when the planner is asked, the per-agent task limits, the forbidden cause words, the data-gap threshold |
 | `prompts/planner.md` | the planner model | how to split the question |
 | `prompts/follow_up.md` | the planner model | when to add a second round |
 | `prompts/cuts.md` | the sales analyst's model | how to pick cuts |

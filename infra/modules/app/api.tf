@@ -1,5 +1,5 @@
 # The chat API: API Gateway HTTP API (throttled) -> one Lambda (zip, arm64, Python 3.12).
-# Least privilege: the function may invoke two Bedrock models in this region, update one
+# Least privilege: the function may invoke the chat model, its backup and the embedding model, update one
 # DynamoDB table, read the forecast store from the artifacts bucket, and write its own logs.
 
 resource "random_password" "origin" {
@@ -20,6 +20,13 @@ resource "aws_dynamodb_table" "budget" {
     enabled        = true
   }
   point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
+  dynamic "server_side_encryption" {        # full size: our own key (capacity.tf); else the key AWS owns
+    for_each = local.full_size ? [1] : []
+    content {
+      enabled     = true
+      kms_key_arn = local.own_key_arn
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "chat" {
@@ -51,12 +58,10 @@ data "aws_iam_policy_document" "chat" {
     data.aws_iam_policy_document.chat_guardrail.json,   # guardrail.tf: empty with the guardrail off
   ]
   statement {
-    sid     = "BedrockTwoModelsInRegion"
+    sid     = "BedrockModelsInRegion"
     actions = ["bedrock:InvokeModel"] # the Converse API is authorised as InvokeModel
-    resources = [
-      "arn:aws:bedrock:${local.region}::foundation-model/${var.chat_model}",
-      "arn:aws:bedrock:${local.region}::foundation-model/${var.embed_model}",
-    ]
+    # the chat model, its backup (backup.tf) and the embedding model
+    resources = concat(local.writer_model_arns, ["arn:aws:bedrock:${local.region}::foundation-model/${var.embed_model}"])
   }
   statement {
     sid       = "BudgetCounter"
@@ -97,9 +102,9 @@ locals {
     EMBEDDER               = "titan"
     DOC_INDEX_BUCKET       = local.doc_index_bucket # doc_index.tf
     BUDGET_TABLE           = aws_dynamodb_table.budget.name
-    DAILY_CALL_CAP         = tostring(var.daily_call_cap)
-    DAILY_USD_CAP          = tostring(var.daily_usd_cap)
-    MODEL_READ_TIMEOUT_S   = "12" # one try of one model call (aws_clients.py): two fit in the 29 s
+    DAILY_CALL_CAP         = tostring(local.size.public_calls)
+    DAILY_USD_CAP          = tostring(local.size.usd_a_day) # everybody together: public, signed in, reports
+    MODEL_READ_TIMEOUT_S   = "12"                           # one try of one model call (aws_clients.py): two fit in the 29 s
     MODEL_ATTEMPTS         = "2"
     ORIGIN_SECRET          = random_password.origin.result
     DEMO_WORKDIR           = "/tmp/demo"
@@ -109,12 +114,13 @@ locals {
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
     }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
-  local.chat_demand_env, local.observability_env, local.chat_guardrail_env)
+    local.chat_demand_env, local.observability_env, local.chat_guardrail_env, local.backup_env, local.chat_long_env,
+  local.chat_learning_env, local.warehouse_app_env)
   # observability.tf always sets AR_ENV, and AR_TRACE_EXPORT / AR_METRICS_NAMESPACE unless off;
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always
   # sets DEMAND_ENABLED ("0" when the agent does not exist) and, with the agent, where it is
-  # and the sales assistant's client id and secret (sensitive)
+  # and the sales assistant's client id and secret (sensitive); long_investigation.tf and learning.tf: empty unless on
 }
 
 resource "aws_lambda_function" "chat" {
@@ -166,8 +172,8 @@ resource "aws_apigatewayv2_stage" "default" {
   name        = "$default"
   auto_deploy = true
   default_route_settings {
-    throttling_rate_limit  = var.api_rate_limit
-    throttling_burst_limit = var.api_burst_limit
+    throttling_rate_limit  = local.size.api_rate
+    throttling_burst_limit = local.size.api_burst
   }
 }
 

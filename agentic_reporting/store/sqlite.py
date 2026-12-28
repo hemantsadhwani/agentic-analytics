@@ -28,6 +28,7 @@ from agentic_reporting.store.base import (
     check_limit,
     check_names,
     is_expired,
+    rising_number,
 )
 
 DDL = """
@@ -63,14 +64,23 @@ class SqliteStore(BruteForceNearest):
     def put(self, owner: str, kind: str, key: str, body: dict[str, Any],
             options: PutOptions = PUT) -> bool:
         check_names(owner, kind, key)
-        text = body_text(body)
-        if options.create_only:
+        text, number = body_text(body), rising_number(body, options)
+        if number is not None:
+            # One statement, so it is atomic: insert, or replace an expired row or one with a lower number.
+            sql = ("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
+                   "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
+                   "expires_at = excluded.expires_at "
+                   "WHERE (state.expires_at IS NOT NULL AND state.expires_at <= ?) "
+                   "OR COALESCE(json_extract(state.body, '$.' || ?) < ?, 1)")
+            args: tuple[Any, ...] = (owner, kind, key, text, options.expires_at, self.clock(),
+                                     options.rising, number)
+        elif options.create_only:
             # One statement, so it is atomic: insert, or replace only an EXPIRED row.
             sql = ("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
                    "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
                    "expires_at = excluded.expires_at "
                    "WHERE state.expires_at IS NOT NULL AND state.expires_at <= ?")
-            args: tuple[Any, ...] = (owner, kind, key, text, options.expires_at, self.clock())
+            args = (owner, kind, key, text, options.expires_at, self.clock())
         else:
             sql = ("INSERT INTO state (owner, kind, key, body, expires_at) VALUES (?, ?, ?, ?, ?) "
                    "ON CONFLICT (owner, kind, key) DO UPDATE SET body = excluded.body, "
@@ -87,14 +97,14 @@ class SqliteStore(BruteForceNearest):
         return None if row is None else json.loads(row[0])
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]:
+              limit: int = 50, after: str | None = None) -> list[Item]:
         check_names(owner, kind)
         limit = check_limit(limit)
-        order = "DESC" if newest_first else "ASC"     # one of two literals, never user text
+        order, behind = ("DESC", "<") if newest_first else ("ASC", ">")   # literals, never user text
         with self._conn() as c:
             rows = c.execute(f"SELECT key, body FROM state WHERE owner = ? AND kind = ? AND {_LIVE} "
-                             f"ORDER BY key {order} LIMIT ?",
-                             (owner, kind, self.clock(), limit)).fetchall()
+                             f"AND (? IS NULL OR key {behind} ?) ORDER BY key {order} LIMIT ?",
+                             (owner, kind, self.clock(), after, after, limit)).fetchall()
         return [(k, json.loads(b)) for k, b in rows]
 
     def delete(self, owner: str, kind: str, key: str) -> bool:

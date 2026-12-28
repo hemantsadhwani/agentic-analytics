@@ -7,7 +7,7 @@
 #   report Lambda (up to report_timeout_s) --> Bedrock (about 7 calls) --> pause at the gate
 #
 # Least privilege: each role gets exactly these two tables, the reports/ prefix of the
-# artifacts bucket, and (report Lambda only) one Bedrock model.
+# artifacts bucket, and (report Lambda only) the writing model and its backup.
 
 locals {
   web_prefix = "reports" # every page the web gate writes: s3://<artifacts>/reports/...
@@ -34,9 +34,10 @@ locals {
     REPORT_RUNS_PER_USER = tostring(var.report_runs_per_user)
     REPORT_RUNS_PER_DAY  = tostring(var.report_runs_per_day)
     CHAT_DAILY_CALLS     = tostring(var.web_daily_calls_per_user)
+    CHAT_DAILY_USD       = tostring(var.web_daily_usd_per_user)
     # everybody signed in, together (chat_limits.py): anybody with a Google account can sign in
-    CHAT_TEAM_DAILY_CALLS = tostring(var.web_daily_calls_total)
-    CHAT_TEAM_DAILY_USD   = tostring(var.web_daily_usd_total)
+    # Their dollars are on the one cap everybody shares, DAILY_USD_CAP (api.tf, day_budget.py).
+    CHAT_TEAM_DAILY_CALLS = tostring(local.size.signed_in_calls)
     AUTH_ISSUER           = local.auth_issuer
     AUTH_CLIENT_ID        = local.auth_client
   }, local.google_on ? { AUTH_USERINFO_URL = "${local.auth_page_url}/oauth2/userInfo" } : {}) : {}
@@ -65,10 +66,18 @@ resource "aws_dynamodb_table" "state" {
     enabled        = true
   }
   point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
+  dynamic "server_side_encryption" {        # full size: our own key (capacity.tf); else the key AWS owns
+    for_each = local.full_size ? [1] : []
+    content {
+      enabled     = true
+      kms_key_arn = local.own_key_arn
+    }
+  }
 }
 
 # Paused report runs (agentic_reporting/checkpoint.py, table_definition): LangGraph's
-# DynamoDBSaver. The shape is the package's: PK and SK, both strings, no TTL.
+# DynamoDBSaver. The shape is the package's: PK and SK, both strings, and ttl: a run that waits
+# 90 days for its approver is deleted (checkpoint.py, KEEP_DAYS).
 resource "aws_dynamodb_table" "checkpoints" {
   count        = local.auth_on ? 1 : 0
   name         = "${local.name}-checkpoints"
@@ -83,7 +92,18 @@ resource "aws_dynamodb_table" "checkpoints" {
     name = "SK"
     type = "S"
   }
+  ttl {
+    attribute_name = "ttl"
+    enabled        = true
+  }
   point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
+  dynamic "server_side_encryption" {        # full size: our own key (capacity.tf); else the key AWS owns
+    for_each = local.full_size ? [1] : []
+    content {
+      enabled     = true
+      kms_key_arn = local.own_key_arn
+    }
+  }
 }
 
 # --- the report Lambda ---------------------------------------------------------------------------
@@ -104,9 +124,14 @@ resource "aws_iam_role" "report" {
 data "aws_iam_policy_document" "report" {
   count = local.auth_on ? 1 : 0
   statement {
-    sid       = "BedrockOneModelInRegion"
+    sid       = "BedrockWriterModelsInRegion"
     actions   = ["bedrock:InvokeModel"] # the Converse API is authorised as InvokeModel
-    resources = ["arn:aws:bedrock:${local.region}::foundation-model/${var.chat_model}"]
+    resources = local.writer_model_arns # the chat model and its backup (backup.tf)
+  }
+  statement {
+    sid       = "BudgetCounter" # the one daily dollar cap (day_budget.py)
+    actions   = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
+    resources = [aws_dynamodb_table.budget.arn]
   }
   statement {
     sid       = "StateTable"
@@ -180,7 +205,10 @@ resource "aws_lambda_function" "report" {
       FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
       PYTHONIOENCODING       = "utf-8"
       ANTHROPIC_API_KEY      = ""
-    }, local.observability_env)
+      BUDGET_TABLE           = aws_dynamodb_table.budget.name
+      DAILY_CALL_CAP         = tostring(local.size.public_calls)
+      DAILY_USD_CAP          = tostring(local.size.usd_a_day)
+    }, local.observability_env, local.backup_env, local.warehouse_app_env)
   }
   depends_on = [aws_cloudwatch_log_group.report, aws_iam_role_policy.report]
 }
@@ -248,12 +276,13 @@ resource "aws_s3_object" "site_config" {
   key           = "config.json"
   content_type  = "application/json"
   cache_control = "no-cache"
-  content = jsonencode({
+  # "long_investigations": true only when they are on; the page then shows their screen (ADR-0049).
+  content = jsonencode(merge({
     env = reverse(split("-", var.name))[0] # "dev" or "prod": the page shows it
     auth = local.auth_on ? merge({
       domain    = local.auth_page_url
       client_id = local.auth_client
       scope     = join(" ", local.auth_scopes)
     }, local.google_on ? { google = true } : {}) : null
-  })
+  }, local.long_on ? { long_investigations = true } : {}))
 }

@@ -25,7 +25,7 @@ Steps of ``ask_as``, in order:
    changes the question adds one plain sentence to ``rewrites``.
 5. **Ask** the standalone question. The rewrites go first in the answer's assumptions.
 6. **Save** the turn (small: no rows, the SQL's sha256 only) and write the audit line with
-   the user, thread, turn and raw message.
+   the user, thread, turn and raw message. A thread is deleted ``KEEP_DAYS`` after its last use.
 
     python -m agentic_reporting.session threads --user asha
     python -m agentic_reporting.session show <thread> --user asha
@@ -50,22 +50,22 @@ from typing import Any
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from agentic_reporting import chat, followup, memory, preferences, progress
+from agentic_reporting import answer_cache, chat, followup, memory, preferences, progress
 from agentic_reporting.chat_limits import Limits, charge, check_limits
 from agentic_reporting.identity import User, local_user, owner_of
 from agentic_reporting.ratelimit import RateLimiter, open_limiter
 from agentic_reporting.store import StateStore, open_store
+from agentic_reporting.store.base import PutOptions
 
 MAX_TURNS = 50                # turns in one thread; then "start a new thread"
 TITLE_CHARS = 80
 TEXT_CHARS = 2000             # answer text kept in a turn (rows are never kept)
+KEEP_DAYS = 90                # a thread, its turns and past questions, counted from their last write
 ASKED = "asked"               # past answered questions, for "you asked before"
 ASKED_MIN_SIMILARITY = 0.6    # chosen for the fake embedder; no real model measured
 ASKED_MAX = 2
 NO_THREAD = ("There is no thread with that id among your threads. Leave out --thread (or "
              "use --new-thread) to start a new one.")
-FORGET_ALL_ASK = ("This deletes your saved terms, your default scope, your past questions and "
-                  "all your other threads. Reply 'yes' to confirm.")
 
 
 @dataclass
@@ -81,9 +81,12 @@ class Deps:
     graph: Any = None             # graph_chat.Graph: the knowledge graph route (ADR-0030)
     reader: Any = None            # reader.Reader: the tuned question reader (ADR-0032), or off
     investigator: Any = None      # investigate.Investigator (ADR-0035): set per turn, or off
+    learner: Any = None           # learning.learner.Learner (ADR-0046), or off
     embedder: Any = None          # for "you asked before"; None switches it off
+    cases: Any = None             # long_investigation.cases.Cases (ADR-0049), or off
     audit: Path | None = None
     limits: Limits = field(default_factory=Limits.from_env)
+    budget: Any = None            # day_budget: the one dollar cap everybody shares, or none (a laptop)
     clock: Callable[[], float] = time.time
 
 
@@ -112,6 +115,11 @@ class Turn:
 
 def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds")
+
+
+def _keep(now: float) -> PutOptions:
+    """Conversations are deleted ``KEEP_DAYS`` after their last use; saved terms never are."""
+    return PutOptions(expires_at=int(now) + KEEP_DAYS * 86400)
 
 
 def turn_key(thread: str, n: int) -> str:
@@ -164,18 +172,23 @@ def remembered(store: StateStore, owner: str) -> str:
         "; ".join(f"{v['label']} = {v['value']}" for v in sc.values()) if sc else "none"),
         f"Past threads: {n}{'+' if n == 200 else ''}.",
         f"Past questions kept for suggestions: {asked}{'+' if asked == 200 else ''}.",
+        f"Threads and past questions are deleted {KEEP_DAYS} days after you last use them.",
         "I remember only what you told me to. Say 'forget <term>' or 'forget everything'."]
     return "\n".join(out)
 
 
-def forget_everything(store: StateStore, owner: str, keep_thread: str) -> str:
-    """Real deletes: terms, default scope, past questions, every other thread."""
+def forget_everything(store: StateStore, owner: str, keep_thread: str, cases: Any = None) -> str:
+    """Real deletes: terms, default scope, past questions, every other thread, own past cases."""
+    from agentic_reporting.long_investigation import forget
     n_terms = _delete_kind(store, owner, memory.TERM)
     _delete_kind(store, owner, preferences.PREF)
     _delete_kind(store, owner, ASKED)
     n_threads = sum(delete_thread(store, owner, t) for t, _ in threads(store, owner)
                     if t != keep_thread)
-    return (f"Done. Deleted {n_terms} saved terms, your default scope, your past questions and "
+    # Also while long investigations are off (ADR-0049): cases may be left from when they were on.
+    n_cases = cases.forget(owner) if cases is not None else forget.everything(store, owner)
+    past = f"{n_cases} past cases, " if n_cases or cases is not None else ""
+    return (f"Done. Deleted {n_terms} saved terms, {past}your default scope, your past questions and "
             f"{n_threads} other threads. This thread stays until you start a new one. Your "
             "daily limits are not reset. Records of your investigations stay 90 days.")
 
@@ -203,7 +216,9 @@ def command(user: User, message: str, deps: Deps,
     g, idx = chat.knowledge(deps.db)
     last, at = context.last, context.at
     if last and last.get("pending") == "forget_all" and memory.YES_RE.match(message):
-        text = forget_everything(deps.store, owner, context.thread)
+        text = forget_everything(deps.store, owner, context.thread, deps.cases)
+        if deps.learner is not None and not deps.learner.forget(user.user_id):
+            text = f"{text.removeprefix('Done. ')} {memory.NOT_REACHED}"
         return _memory_answer("answered", message, text), {}
     if (pc := preferences.parse_command(message)) is not None:
         kind, what, value = pc
@@ -219,7 +234,8 @@ def command(user: User, message: str, deps: Deps,
         return _memory_answer("answered", message, remembered(deps.store, owner)), {}
     if c.kind == "forget_all":
         options = [{"label": "yes, forget everything", "rephrase": "yes"}]
-        return _memory_answer("clarify", message, FORGET_ALL_ASK, options), {"pending": "forget_all"}
+        asked = memory.forget_all_ask(words=deps.learner is not None, cases=deps.cases is not None)
+        return _memory_answer("clarify", message, asked, options), {"pending": "forget_all"}
     if c.kind == "forget":
         text = memory.forget_term(deps.store, owner, c.phrase)
         return _memory_answer("answered", message, text), {}
@@ -237,7 +253,8 @@ def remember_asked(deps: Deps, owner: str, question: str, at: str) -> None:
     """Keep an answered standalone question for "you asked before" (repeats overwrite)."""
     vec = deps.embedder.embed([question], kind="query")[0]
     key = hashlib.sha256(_norm_q(question).encode("utf-8")).hexdigest()
-    deps.store.put(owner, ASKED, key, {"question": question, "at": at, "embedding": vec})
+    body = {"question": question, "at": at, "embedding": vec}
+    deps.store.put(owner, ASKED, key, body, _keep(deps.clock()))
 
 
 def asked_before(deps: Deps, owner: str, message: str) -> list[dict[str, Any]]:
@@ -283,6 +300,43 @@ def _turn_body(t: Turn, message: str, at: str, extra: dict[str, Any]) -> dict[st
             **extra}
 
 
+def _ask_turn(user: User, message: str, deps: Deps, context: TurnContext, n: int) -> Turn:
+    """Steps 4 and 5: the message as one standalone question, asked like anybody's."""
+    owner, extra = owner_of(user), _audit_extra(user, context.thread, n, message)
+    with progress.stage("rewrite"):
+        fu, notes, used = rewrite(user, message, deps, context.last)
+    standalone = message
+    if fu.clarify is not None:
+        ans = fu.clarify
+        chat._Audit(deps.audit).write(ans, extra)
+    else:
+        learned = deps.learner.names_for(user.user_id) if deps.learner is not None else None
+        options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
+                                  forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
+                                  investigator=deps.investigator, readers=user.groups,
+                                  audit_extra=extra, learned=learned)
+        ans = (answer_cache if fu.standalone == message else chat).ask(
+            fu.standalone, deps.db, deps.sql_provider, deps.answer_provider, options=options)
+        # With a learned name the question that was really asked is the one with the name put in.
+        standalone = ans.question if ans.learned else fu.standalone
+    lead = [f'Read as: "{standalone}"'] if standalone != message else []
+    ans.assumptions = lead + notes + ans.assumptions
+    if deps.embedder is not None and ans.status == "not_understood":
+        ans.options += asked_before(deps, owner, message)
+    if deps.embedder is not None and ans.status == "answered":
+        remember_asked(deps, owner, standalone, context.at)
+    return Turn(ans, context.thread, n, standalone, notes, used, fu.metric)
+
+
+def _teach(user: User, message: str, deps: Deps, last: dict[str, Any] | None, t: Turn) -> dict[str, Any]:
+    """What this turn says about words goes to the learning loop (ADR-0046); off: nothing. Returns
+    what the next turn needs to know, kept in this person's own turn."""
+    if deps.learner is None:
+        return {}
+    from agentic_reporting.learning.learner import WatchedTurn
+    return deps.learner.watch_turn(user.user_id, WatchedTurn(message, t.standalone, t.answer, last))
+
+
 def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -> Turn:
     """One turn for ``user`` (steps in the module docstring)."""
     owner = owner_of(user)
@@ -319,32 +373,13 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         t = Turn(ans, thread, n, message)
         audit.write(ans, _audit_extra(user, thread, n, message))
     else:
-        # 4. rewrite, 5. ask
-        with progress.stage("rewrite"):
-            fu, notes, used = rewrite(user, message, deps, last)
-        if fu.clarify is not None:
-            ans = fu.clarify
-            audit.write(ans, _audit_extra(user, thread, n, message))
-        else:
-            options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
-                                      forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,
-                                      investigator=deps.investigator, readers=user.groups,
-                                      audit_extra=_audit_extra(user, thread, n, message))
-            ans = chat.ask(fu.standalone, deps.db, deps.sql_provider, deps.answer_provider,
-                           options=options)
-        standalone = fu.standalone if fu.clarify is None else message
-        lead = [f'Read as: "{standalone}"'] if standalone != message else []
-        ans.assumptions = lead + notes + ans.assumptions
-        if deps.embedder is not None and ans.status == "not_understood":
-            ans.options += asked_before(deps, owner, message)
-        t = Turn(ans, thread, n, standalone, notes, used, fu.metric)
-        if deps.embedder is not None and ans.status == "answered":
-            remember_asked(deps, owner, standalone, at)
+        t = _ask_turn(user, message, deps, TurnContext(thread, last, at), n)     # 4. rewrite, 5. ask
+    extra_body = {**extra_body, **_teach(user, message, deps, last, t)}
     charge(owner, deps, now, t.answer.cost_usd)
     # 6. save the turn and the thread
-    deps.store.put(owner, "turn", turn_key(thread, n), _turn_body(t, message, at, extra_body))
+    deps.store.put(owner, "turn", turn_key(thread, n), _turn_body(t, message, at, extra_body), _keep(now))
     tbody.update(turns=n, updated_at=at)
-    deps.store.put(owner, "thread", thread, tbody)
+    deps.store.put(owner, "thread", thread, tbody, _keep(now))
     return t
 
 
@@ -392,7 +427,9 @@ def _print_thread(store: StateStore, owner: str, thread: str) -> int:
         print(NO_THREAD)
         return 1
     for n in range(1, int(body["turns"]) + 1):
-        tb = store.get(owner, "turn", turn_key(thread, n)) or {}
+        tb = store.get(owner, "turn", turn_key(thread, n))
+        if tb is None:              # expired
+            continue
         print(f"[{n}] you: {tb.get('message')}")
         if tb.get("standalone") != tb.get("message"):
             print(f"    read as: {tb.get('standalone')}")

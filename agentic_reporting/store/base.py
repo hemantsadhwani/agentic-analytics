@@ -2,7 +2,8 @@
 
 An item is addressed by three names: ``(owner, kind, key)``.
 
-* ``owner`` is the partition (ADR-0019): ``"org"`` or ``"u:<user id>"``. Every method takes
+* ``owner`` is the partition (ADR-0019): ``"org"`` (or one of its parts, ``shard_owner``) or
+  ``"u:<user id>"``. Every method takes
   it first, and no method reads across owners. That is the isolation design.
 * ``kind`` groups items of one sort: ``chat_turn``, ``report_run``, ``budget``.
 * ``key`` names one item inside an owner's kind. Callers that want time order use keys that
@@ -29,6 +30,7 @@ from agentic_reporting.identity import ORG, valid_user_id
 MAX_LIMIT = 200          # most items one query returns
 MAX_K = 50               # most neighbours one nearest() returns
 _KIND = re.compile(r"[a-z][a-z0-9_]{0,31}")
+_ORG_PART = re.compile(re.escape(ORG) + r"\.[1-9][0-9]?")
 _COUNTER = _KIND         # counter names follow the same rule as kinds
 _BAD_KEY_CHAR = re.compile(r"[#\x00-\x1f\x7f]")    # '#' joins kind and key in DynamoDB
 
@@ -40,9 +42,13 @@ Hit = tuple[str, dict[str, Any], float]            # (key, body, cosine similari
 @dataclass(frozen=True)
 class PutOptions:
     """How ``put`` writes: ``create_only`` refuses to replace a live item (``put`` returns
-    False); ``expires_at`` (unix seconds) is when the item is gone, None = never."""
+    False); ``expires_at`` (unix seconds) is when the item is gone, None = never. ``rising`` names
+    a whole number in the body that may only go up: a write whose number is not higher than the one
+    in the live item's body is refused (False), so a late writer cannot undo a newer one. A plain ``put``
+    may set any number; the next rising write is compared with that one."""
     create_only: bool = False
     expires_at: int | None = None
+    rising: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +70,8 @@ class StateStore(Protocol):
     def get(self, owner: str, kind: str, key: str) -> dict[str, Any] | None: ...
 
     def query(self, owner: str, kind: str, *, newest_first: bool = True,
-              limit: int = 50) -> list[Item]: ...
+              limit: int = 50, after: str | None = None) -> list[Item]:
+        """At most ``limit`` items in key order. ``after``: start behind this key, to read on."""
 
     def delete(self, owner: str, kind: str, key: str) -> bool: ...
 
@@ -76,9 +83,15 @@ class StateStore(Protocol):
 
 # --- checks -------------------------------------------------------------------------------
 
+def shard_owner(n: int) -> str:
+    """Part ``n`` of what everybody shares: ``org``, ``org.1``, ``org.2``, ... For rows that every
+    answer writes: one owner is one DynamoDB partition, and that takes 1,000 writes a second."""
+    return ORG if n == 0 else f"{ORG}.{n}"
+
+
 def valid_owner(owner: object) -> bool:
-    """``"org"``, or ``"u:"`` followed by a valid user id."""
-    if owner == ORG:
+    """``"org"`` or a part of it, or ``"u:"`` followed by a valid user id."""
+    if owner == ORG or (isinstance(owner, str) and _ORG_PART.fullmatch(owner)):
         return True
     return isinstance(owner, str) and owner.startswith("u:") and valid_user_id(owner[2:])
 
@@ -106,6 +119,18 @@ def body_text(body: object) -> str:
         return json.dumps(body, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError) as e:
         raise ValueError(f"body is not JSON-serialisable: {e}") from e
+
+
+def rising_number(body: dict[str, Any], options: PutOptions) -> int | None:
+    """The body's number that may only go up, or None when the write does not ask for one."""
+    if options.rising is None:
+        return None
+    if options.create_only:
+        raise ValueError("create_only and rising do not go together")
+    number = body.get(options.rising)
+    if _COUNTER.fullmatch(options.rising) is None or type(number) is not int:
+        raise ValueError(f"a rising write needs a whole number under {options.rising!r}, got {number!r}")
+    return number
 
 
 def check_limit(limit: int) -> int:

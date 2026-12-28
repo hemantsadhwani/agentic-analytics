@@ -1,6 +1,6 @@
 # 35. "Why did it change?" is answered by several agents, and code owns every number
 
-**In one line:** On the same questions and the same model, one agent holding every tool was right in 35 of 48 answers at 2 cents each; four specialists whose numbers are computed by code were right in 47 of 48 at under 1 cent. A model planner added nothing we could measure over a fixed plan, so code now runs the standard splits itself and the planner only adds to them.
+**In one line:** On the same questions and the same model, one agent holding every tool was right in 35 of 48 answers at 2 cents each; four specialists whose numbers are computed by code were right in 47 of 48 at under 1 cent. A model planner added nothing we could measure over code that tries every split, so since 27 Dec 2026 code goes first and the planner is asked only when no part of any split stands out.
 
 ## The problem
 The chat answers one question with one route: one query, or one tool, or one document search.
@@ -9,6 +9,8 @@ Before this change the product answered every such question with "not understood
 One model holding every tool in one loop is the obvious fix. We built it as a control and measured it (arm B below).
 
 ## What we chose
+
+*This section is the design of 15 and 16 Dec 2026. What runs now is in "Code first" below; this design is still there as mode `always`.*
 
 ```mermaid
 flowchart LR
@@ -95,15 +97,37 @@ The planner's one miss was not noise. Two more runs of the product on the same 1
 - **What it cost.** About $0.0012 more per answer (16%): the writer reads more findings. No cap value changed.
 - **The one wrong number in the second run** was the 15-second timeout described above. With the code minimum, that run would have kept its three standard splits.
 - **How to read 48 of 48.** The rule was written after seeing these misses and measured on the same development questions. It shows the rule does what it says. It is not a fresh test: the held-out questions were run once, before the change, and were not run again.
-- **The planner is still unproven as a planner.** It now cannot do worse than the fixed plan on a standard driver, and it costs about four times as much. What it adds (further splits, drill-downs, which agents to ask) is not measured by this question set. The next measurement uses questions whose drivers lie off the standard splits, with fresh held-out questions.
+- **The planner is still unproven as a planner.** It now cannot do worse than the fixed plan on a standard driver, and it costs about four times as much. What it adds (further splits, drill-downs, which agents to ask) is not measured by this question set. The next measurement uses questions whose drivers lie off the standard splits, with fresh held-out questions. (Done on 27 Dec 2026 for the development questions: 13 of 21 right against 1 of 21 for the fixed plan; see [the evidence](../evidence/multi_agent_value.md).)
 
 The second and third runs also carry three wording fixes made on 16 Dec 2026, none of which changes a label: the forecast band's level ("80%") is a fact read from the forecasting config, so a true sentence naming it passes the number check; the forecast verdict is a code-written line; and every wording of "moved the other way" is checked against the part it is said of, not only those exact words.
+
+## Code first (27 Dec 2026)
+
+**Decision (Hemant, 27 Dec 2026): code measures every split; the planner is asked only when none stands out.** This replaces the decision of 16 Dec that the planner stays on every question.
+
+```mermaid
+flowchart LR
+    M[Measure: code] --> E[Every split, forecast, documents: code]
+    E --> O{Does a part stand out?}
+    O -->|yes| K[Code picks round 2]
+    O -->|no| P[Planner picks round 2: model]
+    K --> W[Check, then write]
+    P --> W
+```
+
+- **Why.** On harder questions the planner missed the driver in 8 of 21 answers, each time because nobody had measured the right split. One split is one SQL query, and all of them took 0.1 to 0.5 s.
+- **Stands out** means: at least half of the whole change, and a quarter of it ahead of the next part. "No Discount" never counts, because it is every normal sale.
+- **What the page shows.** The standard splits, and each other split where a part stands out. One line says why the planner was or was not asked.
+- **What it bought.** Held-out harder questions, run once: 21 of 21 right against 15 of 21 with the planner on every question, at about a fifth of the cost. Standard questions: the same as the fixed plan.
+- **What it does not show.** Those questions were chosen by the same rule, so the score is close to true by design. The planner's own round is hardly tested: no part stands out in about 4% of the changes in the sample data. [The numbers and their limits](../evidence/multi_agent_value.md).
+- **Why not a rule on the standard splits alone.** In all 7 harder development questions a standard split already looked complete, so such a rule would skip the planner exactly when it is needed.
+- **The way back.** `planner_mode = "always"` in Terraform.
 
 ## Why not another way
 | Other way | Why we did not pick it |
 |---|---|
 | One agent with all the tools in one loop | Measured (arm B): 35 right of 48 against 47, five stated causes, 2.8 times the cost. |
-| A fixed plan, no planner | Measured (arm D): as good as the planner on this set, at a quarter of the cost. Its splits now run in every plan, by code. The plan itself stays the fallback; the planner stays, to be tested on harder questions (see above). |
+| A fixed plan, no planner | Measured (arm D): as good as the planner on this set, at a quarter of the cost. It misses a driver that lies off its three splits: 1 right of 21 on harder questions. Code first keeps its shape and measures every split. |
 | Let the model write the SQL, as the chat's query route does | The spike caught a wrong join that passed every guard and returned wrong numbers. Here code compiles each query from a typed ask. |
 | A hand-off supervisor or a swarm | Hand-offs run in series and add a model call per hop. These tasks are independent, so they fan out. |
 | A second framework (CrewAI, AutoGen) | LangGraph is already the report orchestrator. `StateGraph` with `Send` gives parallel fan-out and typed state. |
@@ -113,7 +137,7 @@ The second and third runs also carry three wording fixes made on 16 Dec 2026, no
 | A model as the judge of the answer | Every claim here is arithmetic or a citation, so code checks it (ADR-0002). |
 
 ## What it costs us
-- **The planner costs money and time we cannot yet justify.** About $0.0065 and 4 seconds more per answer than the fixed plan, for no measured gain on this set.
+- **More tables on the page.** A question can show up to seven splits, and the summary names only some of them.
 - **It is one deployment.** The four specialists are agents in the sense that each has a decision, tools, a check and a budget. They are not separate services. We say so.
 - **It finds where and when, never why.** A reader who wants a cause gets evidence and no verdict. That is the design, and it limits the answer.
 - **A second model.** The planner, the follow-up, the analyst's picks and the summary use `PLANNER_MODEL` (DeepSeek V3.2). The documents agent keeps the chat model and the relationships agent keeps the graph route's models. In the planner trial Gemma 3 12B got 17% of plans fully right and DeepSeek V3.2 73%.

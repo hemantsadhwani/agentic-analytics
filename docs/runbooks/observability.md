@@ -13,12 +13,12 @@ export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 |---|---|---|
 | Spans | One JSON line per span (`"event": "span"`) in the log group of the function that made it | nothing |
 | Metrics | One line per answer (`"event": "answer_metrics"`), which CloudWatch turns into four metrics in the namespace `Aref` | nothing without traffic |
-| Alarms | Seven per environment, all to the SNS topic `aref-<env>-alarms` | about $0.10 a month per metric an alarm reads |
+| Alarms | Nine per environment, all to the SNS topic `aref-<env>-alarms` | about $0.10 a month per metric an alarm reads |
 | Table recovery | Point-in-time recovery on the four DynamoDB tables | billed by table size: cents |
 | Dependency scan | `.github/workflows/scan.yml` | nothing |
 | Trace under each answer | The answer's last block (`trace`), built from the request's own spans (`trace_view.py`) | nothing |
 | Operations page | `/ops` on the site; `GET /api/ops` and `GET /api/ops/trace/{key}` read two small items per answer in `aref-<env>-state` (kinds `ops` and `ops_trace`, kept 7 days; `ops.py`) | DynamoDB writes: cents |
-| Dashboard | `aref-<env>-overview` in CloudWatch (`infra/modules/app/dashboard.tf`): the operator's view next to the alarms | free for the first three in the account |
+| Dashboard | `aref-<env>-overview` in CloudWatch (`infra/modules/app/dashboard.tf`): the operator's view next to the alarms, with one line for each agent (tasks, errors, seconds) | free for the first three in the account |
 
 Nothing here is a server, a container or a database of ours. No function has a new permission:
 spans and metrics are log lines, every function could already write its own log, and the
@@ -127,6 +127,8 @@ that topic; prod mails the address in the repository variable `PROD_ALARM_EMAIL`
 | `aref-<env>-report-failures` | A report run ended as failed, or the report function hit its time limit. The row on the Reports page says why |
 | `aref-<env>-pipeline-errors` | The forecast pipeline function failed |
 | `aref-<env>-budget-near-cap` | Answers in the last 24 hours reached 80% of the daily question cap |
+| `aref-<env>-model-backups` | The chat model could not answer and the backup model did. Look for `model_backup` lines: `error` says why |
+| `aref-<env>-guardrail-skipped` | A Bedrock guardrail check failed and the answer went on without it. Look for `guardrail_skipped` lines |
 
 ```bash
 aws cloudwatch describe-alarms --alarm-name-prefix aref-<env>- \

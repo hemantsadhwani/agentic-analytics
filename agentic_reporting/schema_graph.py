@@ -285,7 +285,7 @@ def _read_schema(db_path: str | Path) -> _SqliteSchema:
     try:
         listed = conn.execute(
             "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') "
-            "AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+            "AND name NOT LIKE 'sqlite_%' AND name <> '_published' ORDER BY name").fetchall()
         tables = [r[0] for r in listed]
         views = {r[0] for r in listed if r[1] == "view"}
         cols: dict[str, list[tuple[str, str, bool]]] = {}

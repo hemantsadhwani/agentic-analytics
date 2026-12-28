@@ -18,7 +18,8 @@ what is tested locally is what is deployed.
    calls are under ``DAILY_CALL_CAP`` and today's spend under ``DAILY_USD_CAP``. The
    admission is one conditional write, so parallel requests cannot overshoot the call cap;
    the dollar cap can be passed by at most the requests already in flight. In AWS the
-   counter is a DynamoDB item; locally it is in memory.
+   counter is a DynamoDB item; locally it is in memory. The dollars are everybody's: the
+   signed-in chat and the reports add theirs to the same counter (``day_budget``).
 4. **The chatbot's own checks** (ADR-0006): read-only SQL over linked tables, filters checked,
    numbers checked, documents cited.
 
@@ -34,15 +35,15 @@ import os
 import re
 import shutil
 import sys
-import threading
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 from agentic_reporting import jsonlines
+from agentic_reporting.day_budget import DynamoBudget, MemoryBudget, budget_from_env
 from agentic_reporting.providers.model_names import public_reading, shown_name
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,100 +52,6 @@ MAX_QUESTION = 300
 MAX_ROWS = 50
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _METRIC = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-
-
-# --- budget -------------------------------------------------------------------------------
-
-def today() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d")
-
-
-class MemoryBudget:
-    """Local stand-in for the DynamoDB counter."""
-
-    def __init__(self, call_cap: int, usd_cap: float) -> None:
-        self.call_cap, self.usd_cap = call_cap, usd_cap
-        self.days: dict[str, dict[str, float]] = {}
-        self.lock = threading.Lock()
-
-    def admit(self) -> bool:
-        with self.lock:
-            d = self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})
-            if d["calls"] >= self.call_cap or d["spent_usd"] >= self.usd_cap:
-                return False
-            d["calls"] += 1
-            return True
-
-    def add_calls(self, n: int) -> None:
-        """Model calls past the one ``admit`` counted (an investigation makes several)."""
-        with self.lock:
-            self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})["calls"] += n
-
-    def spend(self, usd: float) -> None:
-        with self.lock:
-            self.days.setdefault(today(), {"calls": 0, "spent_usd": 0.0})["spent_usd"] += usd
-
-    def status(self) -> dict[str, Any]:
-        d = self.days.get(today(), {"calls": 0, "spent_usd": 0.0})
-        return {"day": today(), "calls": int(d["calls"]), "spent_usd": round(d["spent_usd"], 6),
-                "call_cap": self.call_cap, "usd_cap": self.usd_cap}
-
-
-class DynamoBudget:
-    """One item per UTC day: ``{day, calls, spent_usd, expires}``; expired by TTL after 30 days."""
-
-    def __init__(self, table: str, call_cap: int, usd_cap: float, client: Any = None,
-                 key_prefix: str = "") -> None:
-        self.table, self.call_cap, self.usd_cap = table, call_cap, usd_cap
-        self._client = client
-        self.key_prefix = key_prefix      # "investigate#": a second counter in the same table
-
-    def _key(self) -> dict[str, Any]:
-        return {"day": {"S": self.key_prefix + today()}}
-
-    @property
-    def client(self) -> Any:
-        if self._client is None:
-            import boto3
-            self._client = boto3.client("dynamodb")
-        return self._client
-
-    def admit(self) -> bool:
-        expires = int((datetime.now(UTC) + timedelta(days=30)).timestamp())
-        try:
-            self.client.update_item(
-                TableName=self.table, Key=self._key(),
-                UpdateExpression="ADD calls :one SET expires = :exp",
-                ConditionExpression="attribute_not_exists(calls) OR "
-                                    "(calls < :cap AND (attribute_not_exists(spent_usd) "
-                                    "OR spent_usd < :usd))",
-                ExpressionAttributeValues={":one": {"N": "1"}, ":cap": {"N": str(self.call_cap)},
-                                           ":usd": {"N": str(self.usd_cap)},
-                                           ":exp": {"N": str(expires)}})
-            return True
-        except self.client.exceptions.ConditionalCheckFailedException:
-            return False
-
-    def spend(self, usd: float) -> None:
-        if usd > 0:
-            self.client.update_item(
-                TableName=self.table, Key=self._key(),
-                UpdateExpression="ADD spent_usd :c",
-                ExpressionAttributeValues={":c": {"N": f"{usd:.8f}"}})
-
-    def add_calls(self, n: int) -> None:
-        """Model calls past the one ``admit`` counted (an investigation makes several)."""
-        if n > 0:
-            self.client.update_item(
-                TableName=self.table, Key=self._key(), UpdateExpression="ADD calls :n",
-                ExpressionAttributeValues={":n": {"N": str(int(n))}})
-
-    def status(self) -> dict[str, Any]:
-        item = self.client.get_item(TableName=self.table, Key=self._key(),
-                                    ConsistentRead=True).get("Item", {})
-        return {"day": today(), "calls": int(item.get("calls", {}).get("N", 0)),
-                "spent_usd": round(float(item.get("spent_usd", {}).get("N", 0)), 6),
-                "call_cap": self.call_cap, "usd_cap": self.usd_cap}
 
 
 # --- the app ------------------------------------------------------------------------------
@@ -182,6 +89,9 @@ class Demo:
         # SQL, answers and forecast picks). Off unless READER_MODEL_ID is set.
         from agentic_reporting.reader import reader_from_env
         self.reader = reader_from_env()
+        # The learning loop (ADR-0046): None unless LEARNING_ENABLED is "1".
+        from agentic_reporting.learning.learner import learner_from_env
+        self.learner = learner_from_env(self.db, self.investigation_store)
 
     def current_forecasts(self) -> Any:
         """The forecast route's settings for this request. None here: the public demo has no
@@ -280,14 +190,15 @@ class Demo:
         if not self.budget.admit():
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
-        from agentic_reporting import metrics, ops, reader
-        from agentic_reporting.chat import AskOptions, ask
+        from agentic_reporting import answer_cache, metrics, ops, reader
+        from agentic_reporting.chat import AskOptions
         t0 = time.perf_counter()
         with metrics.answering() as m:      # one metrics line per answer; a raise is an error
             options = AskOptions(metric=metric, documents=self.docs,
                                  forecasts=self.current_forecasts(), graph=self.knowledge_graph(),
-                                 reader=self.reader, investigator=self.investigator(body))
-            a = ask(q, self.db, self.sql_p, self.ans_p, options=options)
+                                 reader=self.reader, investigator=self.investigator(body),
+                                 learned=self.learner.names_for(None) if self.learner else None)
+            a = answer_cache.ask(q, self.db, self.sql_p, self.ans_p, options=options)
             m.update(route=a.route, status=a.status, cost_usd=a.cost_usd)
         try:
             self.budget.spend(a.cost_usd)
@@ -300,7 +211,7 @@ class Demo:
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,
-             **reader.audit_fields(a.reader)})
+             **reader.audit_fields(a.reader), **({"versions": a.versions} if a.versions else {})})
         return 200, out
 
 
@@ -339,18 +250,25 @@ def lambda_setup() -> DemoSetup:
     tmp.mkdir(parents=True, exist_ok=True)
     src_db = ROOT / "samples" / "adventureworks.sqlite"
     db = tmp / src_db.name
-    if not db.exists():
+    if names_key := os.environ.get("SALES_NAMES_KEY"):
+        _fetch_names(names_key, db)
+    elif not db.exists():
         shutil.copy2(src_db, db)
     embedder = os.environ.get("EMBEDDER", "titan")
     idx_name = f"docs_{db.stem}_{embedder}.sqlite"
     src_idx = ROOT / ".agentic_reporting" / idx_name
     if src_idx.exists() and not (tmp / idx_name).exists():
         shutil.copy2(src_idx, tmp / idx_name)
-    table = os.environ.get("BUDGET_TABLE")
-    calls, usd = int(os.environ.get("DAILY_CALL_CAP", "300")), float(os.environ.get("DAILY_USD_CAP", "1.0"))
-    budget = DynamoBudget(table, calls, usd) if table else MemoryBudget(calls, usd)
-    return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget,
+    return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget_from_env(),
                      enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true")
+
+
+def _fetch_names(key: str, path: Path) -> None:
+    """The names file of the live version (ADR-0050). No file, no start: old numbers are never a fallback."""
+    from forecasting.remote_store import S3Object, StoreCache
+    cache = StoreCache(S3Object(os.environ["ARTIFACTS_BUCKET"], key), path)
+    if cache.current() is None:
+        raise RuntimeError(f"the names file could not be read: {cache.last_error or key + ' does not exist'}")
 
 
 def _app() -> Demo:

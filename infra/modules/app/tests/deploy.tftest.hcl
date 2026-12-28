@@ -606,6 +606,27 @@ run "investigate_planner_model_granted_once_with_the_graph" {
   }
 }
 
+run "investigate_planner_mode_can_go_back" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    planner_mode = "always"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.environment[0].variables["INVESTIGATE_PLANNER"] == "always"
+    error_message = "planner_mode reaches the functions as INVESTIGATE_PLANNER"
+  }
+}
+
+run "investigate_planner_mode_must_be_known" {
+  command = plan
+  variables {
+    name         = "aref-dev"
+    planner_mode = "sometimes"
+  }
+  expect_failures = [var.planner_mode]
+}
+
 run "investigate_kill_switch" {
   command = plan
   variables {
@@ -927,8 +948,8 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
   }
   assert {
     condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
-    f.environment[0].variables["CHAT_TEAM_DAILY_CALLS"] == "500" && f.environment[0].variables["CHAT_TEAM_DAILY_USD"] == "1"])
-    error_message = "the signed-in chat has one daily limit for everybody together"
+    f.environment[0].variables["CHAT_TEAM_DAILY_CALLS"] == "500" && f.environment[0].variables["CHAT_DAILY_USD"] == "0.1" && f.environment[0].variables["DAILY_USD_CAP"] == "0.3"])
+    error_message = "the signed-in chat has one daily question limit for everybody together, and the one dollar cap"
   }
   assert {
     condition     = aws_cognito_user_group.finance[0].name == "finance"
@@ -1017,10 +1038,10 @@ run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
     error_message = "one dashboard, named so the deploy role may manage it (aref-dev-*)"
   }
   assert {
-    condition = (length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets) == 7
+    condition = (length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets) == 8
       && [for w in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets : w.type]
-    == ["metric", "metric", "metric", "metric", "metric", "alarm", "log"])
-    error_message = "three answer widgets, two function widgets, the alarms, the slowest answers"
+    == ["metric", "metric", "metric", "metric", "metric", "alarm", "log", "log"])
+    error_message = "three answer widgets, two function widgets, the alarms, the slowest answers, the agents"
   }
   assert {
     condition = toset([for m in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[3].properties.metrics : m[3]]) == toset([
@@ -1037,8 +1058,8 @@ run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
     error_message = "the public Operations page's two read-only routes reach the service"
   }
   assert {
-    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 7
-    error_message = "the alarms widget shows all seven alarms"
+    condition     = length(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[5].properties.alarms) == 9
+    error_message = "the alarms widget shows all nine alarms"
   }
   assert {
     condition = (strcontains(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[6].properties.query, "SOURCE '/aws/lambda/aref-dev-service' | SOURCE '/aws/lambda/aref-dev-agui'")
@@ -1056,7 +1077,7 @@ run "dashboard_without_metrics_or_switched_off" {
     metrics_namespace = ""
   }
   assert {
-    condition     = [for w in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets : w.type] == ["metric", "metric", "alarm", "log"]
+    condition     = [for w in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets : w.type] == ["metric", "metric", "alarm", "log", "log"]
     error_message = "no answer metrics: no answer widgets, the rest stays"
   }
 }

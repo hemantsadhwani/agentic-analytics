@@ -36,7 +36,8 @@ def test_the_pipeline_image_holds_the_demand_agent() -> None:
 def _tree(root: Path, extra: dict[str, str]) -> None:
     base = {"forecasting/Dockerfile.lambda": "FROM x", "forecasting/requirements-lambda.txt": "",
             "forecasting/sql/demand_monthly.sql": "select 1", "infra/buildspec.yml": "version: 0.2",
-            "agentic_reporting/__init__.py": "", "specs/a.yaml": "a: 1"}
+            "agentic_reporting/__init__.py": "", "specs/a.yaml": "a: 1",
+            **dict.fromkeys(package_pipeline_source.QUESTIONS, "{}")}
     for name, text in {**base, **extra}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
@@ -143,17 +144,29 @@ def test_no_scan_no_table_admin_no_secrets_manager_and_nothing_always_on() -> No
     for word in ("dynamodb:Scan", "dynamodb:*", "secretsmanager:", "provisioned_concurrency",
                  "reserved_concurrent_executions", "aws_cloudwatch_metric_alarm", "aws_scheduler_schedule"):
         assert word not in DEMAND_TF.replace("no Scan", ""), word
-    deploy = json.loads(re.sub(r"\$\{(\w+)\}", "x", (INFRA / "bootstrap" / "deploy_policy.json.tftpl")
-                               .read_text(encoding="utf-8")))
-    # why the environment holds the client secret: the deploy role cannot use Secrets Manager
-    assert not any("secretsmanager" in json.dumps(st) for st in deploy["Statement"])
+
+
+def test_secrets_manager_rights_stop_at_our_own_secrets() -> None:
+    """The deploy role makes secrets named aref-dev-* and aref-prod-*; a function may only read one."""
+    ours = re.compile(r"arn:aws:secretsmanager:x:x:secret:aref-(dev|prod)-\*")
+    seen = {}
+    for name in ("secrets_policy", "boundary", "deploy_policy"):
+        text = (INFRA / "bootstrap" / f"{name}.json.tftpl").read_text(encoding="utf-8")
+        policy = json.loads(re.sub(r"\$\{(\w+)\}", "x", text))
+        seen[name] = [st for st in policy["Statement"] if "secretsmanager" in json.dumps(st)]
+        assert all(ours.fullmatch(arn) for st in seen[name] for arn in st["Resource"]), name
+    assert [st["Action"] for st in seen["boundary"]] == ["secretsmanager:GetSecretValue"]
+    assert len(seen["secrets_policy"]) == 1 and seen["deploy_policy"] == []
 
 
 def test_the_client_secret_is_marked_sensitive_where_it_flows() -> None:
     secret = "aws_cognito_user_pool_client.sales_assistant[0].client_secret"
-    assert f"DEMAND_CLIENT_SECRET = sensitive({secret})" in DEMAND_TF
+    secrets_tf = (APP / "secrets.tf").read_text(encoding="utf-8")
+    assert f"DEMAND_CLIENT_SECRET = local.demand_on ? sensitive({secret})" in secrets_tf
+    assert secret not in DEMAND_TF
     outputs = "\n".join(p.read_text(encoding="utf-8") for p in
-                        [*APP.glob("outputs*.tf"), APP / "demand.tf", *INFRA.glob("envs/*/outputs*.tf")])
+                        [*APP.glob("outputs*.tf"), APP / "demand.tf", APP / "secrets.tf",
+                         *INFRA.glob("envs/*/outputs*.tf")])
     assert "client_secret" not in "".join(re.findall(r'output "\w+" \{.*?\n\}', outputs, re.S))
 
 

@@ -29,7 +29,7 @@ flowchart LR
 - `check.py` checks every number, with no model.
 - `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
 - `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
-- `investigate/` answers "why did it change?" with a planner and four agents at the same time (see "More detail").
+- `investigate/` answers "why did it change?" with code first, four agents, and a planner when no part stands out (see "More detail").
 - `demand_agent/` is a second agent, deployed on its own. The sales assistant asks it for a forecast review over A2A (see "More detail").
 
 ## Try it
@@ -130,17 +130,17 @@ buffered routes drop it. Without both, a "why" question gets the answer it got b
 flowchart LR
     Q[Question] --> G[Gate: code]
     G --> M[Measure: code]
-    M --> P[Planner: model, typed plan]
-    P --> S[Sales analyst]
-    P --> F[Forecast check]
-    P --> D[Documents]
-    P --> R[Relationships]
+    M --> S[Sales analyst: every split, by code]
+    M --> F[Forecast check]
+    M --> D[Documents]
     S --> C[Checker: code]
     F --> C
     D --> C
-    R --> C
-    C -->|one more round, at most| P
-    C --> W[Writer: code lines + checked summary]
+    C --> O{A part stands out?}
+    O -->|yes: code picks| R2[One more round: drill, documents, relationships]
+    O -->|no| P[Planner: model] --> R2
+    R2 --> C2[Checker: code]
+    C2 --> W[Writer: code lines + checked summary]
     W --> A[Answer + run record]
 ```
 
@@ -154,13 +154,14 @@ straight on. The tasks of one round run in parallel, up to 6 at once.
 |---|---|---|
 | Gate (`gate.py`) | all of it: why-word, one governed metric, two periods; refuse a target question; ask about a tie | none |
 | Measure (`investigator.prepare`, `completeness.py`, `cuts.py`) | both totals, the change, each period's completeness, a like-for-like figure when a source is missing | none |
-| Plan (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
+| Code first (`code_first.py`) | measures every split; keeps the standard ones and those where a part stands out; plans round 2 itself when one does | none |
+| Plan, in mode `always` only (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
 | Sales analyst (`agents.py`, `cuts.py`) | runs the standard splits; checks the picks; skips a repeat; compiles and runs the SQL for each period; every share | which further cuts and drill-downs, from a typed list |
 | Forecast check | an MCP tool call; inside or outside the band | none |
 | Documents | finds the promotions and data notes that match the dates and channel | which passages to cite (the documents route, on the chat model) |
 | Relationships | the graph route's guard; a template answer | the Cypher query (the graph route) |
 | Checker (`checker.py`) | every finding against its own rows; one retry for a failed pick | none |
-| Second round (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
+| Second round, when no part stands out (`planner.follow_up`) | turns the pick into a task; adds the playbook's minimum tasks | which mover to look at next |
 | Writer (`writer.py`) | the lines, the headline, the data-gap lines, the forecast verdict when it can be compared; checks the summary's numbers, cause words and names | a summary of at most 3 sentences, from the lines only |
 
 The planner, the cut picks, the second round and the summary use `PLANNER_MODEL`
@@ -178,6 +179,34 @@ inside one request, and never waits for a person. So it has no checkpointer
 (`graph.build(checkpointer=None)`). Its durable trace is the run record: one item per run in the
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `investigate/record.py`).
+
+### Long investigations: the same team as a job (ADR-0049, off by default, not deployed)
+
+The quick route above lives in one request. A long one is a job on AWS Step Functions, and each
+step is one short call of the function `aref-<env>-long`:
+
+```
+page -- /api/me/long* --> chat service -- StartExecution / SendTaskSuccess --> state machine
+                               |                                                   | one step per call
+                               v                                                   v
+                         state table  <-- each step's result, once --  aref-<env>-long --> models
+                               |                                                   |
+                          past cases  <-------- after an approval -----------------+
+```
+
+The steps reuse the parts of the quick route: `prepare`, `code_first`, the planner, the agents, the
+checker and the writer. What is new is around them, in `agentic_reporting/long_investigation/`:
+
+- `steps.py` asks at every step: is the job wanted, may this person read the data, is it the same data?
+  Once the answer is written it stands: new data or a pause takes no approval away.
+- `here.py` lets the API do a job's last steps when Step Functions cannot be woken.
+- `ledger.py` keeps each step's result once, and counts its dollars once.
+- `rounds.py` and `judge.py` hold the stop rule. No model decides when to stop.
+- `desk.py` is everything the API may do, with the owner from the token.
+- `cases.py` keeps where a change sat, never a figure, and checks its readers twice.
+
+`eval/state_machine.py` runs the definition file that Terraform deploys, so the tests stop a worker at
+every write of the real order of steps.
 
 ### A second agent over A2A: the forecast review (ADR-0036)
 
@@ -219,6 +248,35 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
 (`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
+### Learning new names (ADR-0046; both proofs failed; off, not deployed)
+
+In the second proof 5 of 10 true words were learned and 2 false ones went live. So it stays off until its
+next design is chosen and proved. This is how the present one works.
+
+People ask with their own words. When a signed-in person asks again in known words, the app saves the
+one word it did not understand, what it meant, the country, the day and a scrambled person code. A word
+nobody explains is not saved. Once a month a job turns words that enough different people explained in
+the same way into names the product knows.
+
+```
+a question  ->  learning/learner.py   saves the word and what it meant (state table, 90 days)
+                                              |
+Step Functions, monthly (learning.tf):  group -> propose -> route -> test -> release
+                                              |                         |
+                     owner/<word>.yaml  <- a doubt             versions/<n>.json + live.json
+                                                                        |
+the next question  <-  learning/reading.py   puts the known words in, below the vocabulary and
+                                             below the person's own saved words
+```
+
+| Step (`learning/`) | What it does | Model |
+|---|---|---|
+| Group (`grouping.py`, `rollout.py`) | Counts different people for each word and country; spellings with the same letters are counted together; moves live words wider or takes them back | none |
+| Propose (`proposer.py`) | One typed draft for each word; it may only point to a thing that exists | DeepSeek V3.2 |
+| Route (`routing.py`) | Safe, the owner's, never, or wait | none |
+| Test (`regression.py`, `paid.py`) | Every open golden question must read as before; then questions with each new word must bring the rows of the known words | the chat model |
+| Release (`library.py`) | A new version that never changes, and one move of the pointer | none |
+
 ### Modules
 
 | Module | Role |
@@ -237,12 +295,16 @@ copy of the typed parts, and a test proves it equals the agent's.
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `ask.py` | CLI: question → linked subset → SQL → rows. |
+| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). Off by default, not deployed. Nothing in `agentic_reporting` reads its tables yet. |
 
 ### Properties and where each one is enforced
 
 | Property | Enforced by | Proven by |
 |---|---|---|
 | Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
+| Learned names cannot change a known word | `learning/reading.py` (`_replaceable`), `learning/routing.py` | `tests/test_learning_in_use.py`, `tests/test_learning_routing.py` |
+| One learned word never decides about another, and a person's no is kept | `learning/grouping.py`, `learning/desk.py`, `learning/library.py` (`Blocks`) | `tests/test_learning_safeguards.py` |
+| A learning run releases once, whatever stops it | `learning/library.py`, one file per step | `tests/test_learning_steps.py` |
 | SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
 | No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |
 | Human publish gate | `gate_node` → `interrupt()` | `tests/test_graph.py`, `tests/test_cli.py` |

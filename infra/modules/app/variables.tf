@@ -39,9 +39,9 @@ variable "daily_call_cap" {
 }
 
 variable "daily_usd_cap" {
-  description = "Model spend admitted per UTC day, in US dollars (list-price estimate)."
+  description = "Model dollars a UTC day for everybody together: public chat, signed-in chat and reports (list-price estimate)."
   type        = number
-  default     = 1
+  default     = 0.3
 }
 
 variable "api_rate_limit" {

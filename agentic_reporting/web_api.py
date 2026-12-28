@@ -25,7 +25,7 @@ the token and turns exceptions into HTTP codes.
 **Why report runs go to a second Lambda.** A report run makes about 7 model calls and takes
 20 to 60 s. API Gateway gives up on a request after 30 s. So ``POST /api/reports/run`` only
 writes a "queued" row and invokes the report Lambda *asynchronously* (``InvocationType=
-Event``: AWS queues the call and answers at once). The report Lambda (``report_worker``)
+Event``: AWS queues the call and answers at once). The report Lambda (``report_run``)
 runs the graph to the gate, saves the pause in the DynamoDB checkpointer and writes the
 preview page. The page polls ``GET /api/reports/{thread}``. A decision makes no model call
 (render and publish only), so it runs here, inside the 30 s.
@@ -52,20 +52,20 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting import report_rows
+from agentic_reporting.day_budget import budget_from_env
 from agentic_reporting.demo_api import MAX_QUESTION, log, origin_refused, public
 from agentic_reporting.identity import ORG, NotSignedIn, User, is_google, owner_of, user_from_claims
 from agentic_reporting.names import bearer_token, userinfo_from_env, with_first_name
+from agentic_reporting.report_run import run_report
 from agentic_reporting.store.base import AddOptions
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN_KIND = report_rows.KIND       # one row per report run started on the web (owner org)
 MAX_BODY = 4096
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")       # a thread id: one safe file-name segment
 _THREAD = re.compile(r"^/api/me/threads/([^/]+)$")
 _REPORT = re.compile(r"^/api/reports/([^/]+)$")
 _DECISION = re.compile(r"^/api/reports/([^/]+)/decision$")
-OPEN = ("queued", "running")      # a run the report Lambda may still work on
 
 
 def is_web_path(path: str) -> bool:
@@ -122,13 +122,15 @@ class WebStores:
     which a report run carries in its state.
     ``limiter`` is the per-minute question limit. On AWS it is ``RATE_LIMIT=dynamodb://<state
     table>``, so every Lambda copy shares one count (ADR-0020). None: in memory, each copy
-    counts on its own (enough for tests and dev on one machine)."""
+    counts on its own (enough for tests and dev on one machine).
+    ``budget`` is the one dollar cap that every route shares (``day_budget``); None: no cap."""
     store: Any
     checkpointer: Any
     blobs: Any
     blob_url: str | None = None
     store_url: str | None = None
     limiter: Any = None
+    budget: Any = None
 
 
 @dataclass(frozen=True)
@@ -156,13 +158,14 @@ class Web:
         self.invoke = invoke
         self.userinfo = userinfo         # Cognito's userInfo, for a Google user's first name (names.py)
         self.blob_url, self.store_url = stores.blob_url, stores.store_url
-        self.limiter = stores.limiter or MemoryRateLimiter()
+        self.limiter, self.budget = stores.limiter or MemoryRateLimiter(), stores.budget
         self.skills_root = Path(settings.skills_root)
         self.runs_per_user, self.runs_per_day = settings.runs_per_user, settings.runs_per_day
         self.enabled = settings.enabled  # the kill switch (DEMO_ENABLED) stops report runs too
         self.clock = clock
         self._graph: Any = None
         self._deps: Any = None
+        self._desk: Any = None
 
     # --- shared helpers ---------------------------------------------------------------------
     def graph(self) -> Any:
@@ -176,18 +179,39 @@ class Web:
         from agentic_reporting.skills import skill_folders
         return [p.name for p in skill_folders(self.skills_root)]
 
+    def desk(self) -> Any:
+        """The desk of the long investigations (ADR-0049), or None while they are off."""
+        from agentic_reporting import switches
+        if self._desk is None and switches.long_investigations():
+            from agentic_reporting.long_investigation.wiring import desk_from_web
+            self._desk = desk_from_web(self)
+        return self._desk
+
     def deps(self, app: Any) -> Any:
         """``session.Deps`` from the chat app: the same database, models and documents as the
         public page, plus this user's state store and limiter. ``embedder=None``: the "you
         asked before" hint is off in the cloud (it would add a model call per question)."""
         from agentic_reporting.session import Deps
         if self._deps is None:
-            self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter, clock=self.clock)
+            self._deps = Deps(app.db, app.sql_p, app.ans_p, self.store, self.limiter, clock=self.clock,
+                              budget=self.budget)
         self._deps.documents = app.docs                   # new uploads may have arrived
         self._deps.forecasts = app.current_forecasts()    # the store may have changed
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
+        self._deps.cases = self._past_cases()             # for "forget everything"
+        self._deps.learner = getattr(app, "learner", None)
         return self._deps
+
+    def _past_cases(self) -> Any:
+        """The desk's past cases, or None. A desk that cannot be built stops the long investigations, never
+        the chat: with None, "forget everything" still deletes the cases, as while the feature is off."""
+        try:
+            desk = self.desk()
+        except Exception as error:  # noqa: BLE001  the chat answers without this feature
+            log({"event": "long_unavailable", "error": type(error).__name__})
+            return None
+        return desk.cases if desk is not None else None
 
     # --- chat ---------------------------------------------------------------------------------
     def ask(self, user: User, body: dict[str, Any], app: Any) -> tuple[int, dict[str, Any]]:
@@ -213,12 +237,13 @@ class Web:
             m.update(route=t.answer.route, status=t.status, cost_usd=t.answer.cost_usd)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
-             "latency_ms": int((time.perf_counter() - t0) * 1000)})
+             "latency_ms": int((time.perf_counter() - t0) * 1000),
+             **({"versions": t.answer.versions} if t.answer.versions else {})})
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
         from agentic_reporting import ops
-        ops.record(self.store, m, seconds=m["seconds"])   # owner "org": numbers only, no user id
+        ops.record(self.store, m, seconds=m["seconds"])   # shared rows: numbers only, no user id
         return 200, {"thread": t.thread, "turn": t.turn, "message": msg,
                      "standalone": t.standalone,
                      "read_as": t.standalone if t.standalone != msg else None,
@@ -271,7 +296,9 @@ class Web:
             return 404, {"error": "not_found", "message": "No such thread among your threads."}
         turns = []
         for n in range(1, int(body.get("turns", 0)) + 1):
-            tb = self.store.get(owner, "turn", turn_key(thread, n)) or {}
+            tb = self.store.get(owner, "turn", turn_key(thread, n))
+            if tb is None:                 # an old turn of a thread still in use: expired (session.py)
+                continue
             turns.append({k: tb.get(k) for k in ("at", "message", "standalone", "status", "route",
                                                  "text", "rewrites", "options")})
         return 200, {"id": thread, "title": body.get("title"), "turns": turns}
@@ -296,6 +323,9 @@ class Web:
         allowed = self.skills()
         if skill not in allowed:
             return 400, {"error": "bad_request", "message": f"Pick a report: {', '.join(allowed)}."}
+        if self.budget is not None and not self.budget.under_cap():
+            return 429, {"error": "budget", "message": "Today's budget for everybody together is "
+                         "used up. It resets at 00:00 UTC."}
         now = self.clock()
         if not report_rows.count_run(self.store, owner_of(user), self.runs_per_user, now):
             return 429, {"error": "limit", "message": f"You have started {self.runs_per_user} "
@@ -328,7 +358,7 @@ class Web:
 
     def report(self, user: User, thread: str) -> tuple[int, dict[str, Any]]:
         """One run, with its page: the published report if there is one, else the preview."""
-        row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
+        row = self.store.get(ORG, RUN_KIND, thread) if report_rows.valid_thread(thread) else None
         if row is None:
             return 404, {"error": "not_found", "message": "No such report run."}
         row = report_rows.shown(self.store, row, self.clock())
@@ -345,7 +375,7 @@ class Web:
             return 400, {"error": "bad_request", "message": "Send decision approve or reject."}
         if edits is not None and not isinstance(edits, dict):
             return 400, {"error": "bad_request", "message": "edits must be {section: {text, reason}}."}
-        row = self.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
+        row = self.store.get(ORG, RUN_KIND, thread) if report_rows.valid_thread(thread) else None
         if row is None:
             return 404, {"error": "not_found", "message": "No such report run."}
         if not report_rows.claim(self.store, thread, user.user_id, self.clock()):
@@ -386,76 +416,6 @@ class Web:
         return 200, row
 
 
-# --- the report Lambda -----------------------------------------------------------------------
-
-def run_report(thread: str, web: Web, *, db: str | Path, provider: Any = None,
-               forecast_store: str | None = None) -> dict[str, Any]:
-    """Run one queued report to the gate. Called by the report Lambda (or a test).
-
-    The row written by ``Web.run`` says which skill and who started it; the event carries
-    only the thread id, so the worker never trusts a caller for "who". If the thread already
-    has a checkpoint (AWS retried after a timeout), it continues from the last saved step.
-    """
-    from agentic_reporting.approval import is_paused
-    from agentic_reporting.graph import (
-        ReportRequest,
-        build_graph,
-        config,
-        initial_state,
-        preview_key,
-        write_preview,
-    )
-    row = web.store.get(ORG, RUN_KIND, thread) if _ID.fullmatch(thread) else None
-    if row is None or row.get("status") not in OPEN:
-        log({"event": "report_skipped", "thread": thread, "status": (row or {}).get("status")})
-        return row or {"thread": thread, "status": "unknown"}
-    name = os.environ.get("LLM_PROVIDER", "").strip().lower()
-    why = ("paused by its owner (kill switch)" if not web.enabled else
-           "no real model is configured (LLM_PROVIDER)" if provider is None and name in ("", "fake")
-           else None)                     # the cloud never drafts with the fake model
-    if why:
-        row.update(status="failed", error=why)
-        report_rows.save(web.store, row, web.clock())
-        return row
-    row["status"] = "running"
-    report_rows.save(web.store, row, web.clock())
-    graph = build_graph(web.checkpointer, provider=provider, store=web.store, blobs=web.blobs)
-    cfg = config(thread)
-    try:
-        snap = graph.get_state(cfg)
-        if not is_paused(snap):            # a retry may find the run already at the gate
-            payload = None if snap.values else initial_state(ReportRequest(
-                skill=str(web.skills_root / row["skill"]), db_path=str(db),
-                provider=getattr(provider, "name", None) or name, thread=thread,
-                started_by=row["started_by"], blob_store=web.blob_url, state_store=web.store_url,
-                forecast_store=forecast_store,
-                max_llm_calls=int(os.environ.get("REPORT_MAX_LLM_CALLS", "20")),
-                max_usd=float(os.environ.get("REPORT_MAX_USD", "0.05"))))
-            for _ in graph.stream(payload, cfg, stream_mode="updates", durability="sync"):
-                pass
-            snap = graph.get_state(cfg)
-        if is_paused(snap):
-            write_preview(snap.values, web.blobs)
-            row.update(status="paused", preview=preview_key(thread), summary=report_rows.summary(snap.values))
-        else:
-            row.update(status="stopped", error=snap.values.get("stop_reason") or "did not reach the gate")
-    except Exception as e:  # noqa: BLE001  record the failure on the row the page reads
-        row.update(status="failed", error=f"{type(e).__name__}: {str(e)[:200]}")
-    return _ended(web, row)
-
-
-def _ended(web: Web, row: dict[str, Any]) -> dict[str, Any]:
-    """Save how the run ended, log it, and count a run that did not reach the gate. The worker
-    itself ends normally, so only this count tells the alarm (``observability.tf``)."""
-    report_rows.save(web.store, row, web.clock())
-    log({"event": "report_run", "thread": row["thread"], "status": row["status"],
-         "summary": row.get("summary"), "error": row.get("error")})
-    if row["status"] != "paused":
-        from agentic_reporting import metrics
-        metrics.count("ReportFailures")
-    return row
-
-
 # --- Lambda wiring -------------------------------------------------------------------------------
 
 _WEB: Web | None = None
@@ -479,7 +439,8 @@ def web_from_env() -> Web | None:
                        checkpointer_for(f"dynamodb://{e['CHECKPOINT_TABLE']}"),
                        open_blobs(e["BLOB_STORE"]),
                        blob_url=e["BLOB_STORE"], store_url=f"dynamodb://{e['STATE_TABLE']}",
-                       limiter=open_limiter())          # $RATE_LIMIT, else in memory
+                       limiter=open_limiter(),          # $RATE_LIMIT, else in memory
+                       budget=budget_from_env() if e.get("BUDGET_TABLE") else None)
     settings = WebSettings(runs_per_user=int(e.get("REPORT_RUNS_PER_USER", "3")),
                            runs_per_day=int(e.get("REPORT_RUNS_PER_DAY", "20")),
                            enabled=e.get("DEMO_ENABLED", "false").lower() == "true")

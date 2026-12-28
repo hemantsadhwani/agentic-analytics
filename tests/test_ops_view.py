@@ -14,6 +14,7 @@ import pytest
 from agentic_reporting import metrics, ops, trace_view, tracing
 from agentic_reporting.blocks import blocks_from_answer
 from agentic_reporting.store import open_store
+from agentic_reporting.store.base import shard_owner
 
 SECRET = "my secret question about Canada"
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
@@ -142,6 +143,21 @@ def test_rows_summary_and_one_trace_from_the_store():
     assert one["trace"]["type"] == "trace"          # the page reads it as a Trace block (found on dev)
     assert ops.trace(store, "../etc/passwd") is None and ops.trace(store, keys[2] + "x") is None
     assert SECRET not in json.dumps(s) and SECRET not in json.dumps(one)
+
+
+def test_answers_are_spread_over_partitions_and_old_rows_are_still_read():
+    store = open_store("memory://")
+    t0 = 2_000_000_000.0
+    seen = {"route": "sql", "status": "answered", "trace": trace_view.view(SPANS)}
+    keys = [ops.record(store, seen, seconds=1.0, now=t0 + i) for i in range(64)]
+    per_part = [len(store.query(shard_owner(n), "ops", limit=200)) for n in range(ops.SHARDS)]
+    assert sum(per_part) == 64 and max(per_part) < 24                     # no part takes most of them
+    assert ops.summary(store, now=t0 + 100, cache=False)["totals"]["answers"] == 64
+    assert all(ops.trace(store, k) for k in keys)
+    old = "2033-05-18T03:33:10.000Z-abcdef"                               # written before the split
+    store.put("org", "ops", old, {"at": old[:24], "route": "sql", "status": "answered"})
+    store.put("org", "ops_trace", old, trace_view.view(SPANS))
+    assert ops.trace(store, old)["key"] == old
 
 
 def test_no_store_and_a_broken_store_never_raise():

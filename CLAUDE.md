@@ -67,6 +67,19 @@ web/                   the React console (ADR-0031); web/csp.json = the ONE CSP 
                        Answers carry kpis/share blocks (code arithmetic on returned rows, blocks.py).
                        /investigate = the public investigation page (web/src/screens/Investigate.tsx + investigate/:
                        run board, the three example questions); the Ask page links to it
+sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sales] = pyarrow): OFF, not deployed; the site
+                       still reads its SQLite file. specs/sales_tables.yaml = the contract, read by the code AND by
+                       infra/modules/app/sales.tf (after a change: `python -m sales_pipeline contract --write`). steps.py =
+                       land, plan, silver, gold, balance, publish, load, refresh; NEXT must equal the state machine (a test).
+                       gold/live.json = the one pointer; live/ = a copy for Athena. Rows never vanish: silver, quarantine or
+                       repeats. A person's decisions = decisions.py; roll_back also withdraws the files (rollback.py). A run
+                       that leaves rows waiting or a file refused ends needs_a_person = the alarm. monthly_sales runs the formulas of specs/metrics.yaml. Any change to the package, the
+                       contract or metrics.yaml makes a new version. Proof: `python -m eval.sales_gold_eval` (27 golden
+                       questions, every cell). Runbook docs/runbooks/sales_pipeline.md
+warehouse              numbers in Aurora DSQL (ADR-0050): OFF, never run on AWS. sales_warehouse = off | load | read. Models keep
+                       writing SQLite's SQL; agentic_reporting/postgres_sql.py translates it inside data.run_query, after SQLite
+                       checked it on the names file (no sales rows). Writers: sales_pipeline/warehouse_load.py and
+                       forecasting/warehouse_store.py. Tests need TEST_POSTGRES_URL. Proof: `python -m eval.warehouse_parity_eval`
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
                        load_adventureworks.py = Microsoft AdventureWorks DW (MIT), pinned commit +
                        sha256 per file, no customer PII; cache in samples/.cache/ (git-ignored)
@@ -75,8 +88,8 @@ eval/                  report_eval.py + schema_linking_eval.py + chat_eval.py + 
                        chat_eval --provider bedrock-converse --model M = real chatbot benchmark;
                        model_bench.py = real Bedrock calls, picks the model by cost per passing report
                        (NOT a CI gate; results committed in eval/results/);
-                       investigate_eval.py = investigations in four arms (A today's chat, B one agent with all tools,
-                       C the product, D standard plan only); --fake runs in CI, real runs write eval/results/
+                       investigate_eval.py = investigations in five arms (A today's chat, B one agent with all tools,
+                       C the planner on every question, D standard plan only, E the product: code first); --fake runs in CI, real runs write eval/results/
                        redteam_eval.py = the red-team gate (ADR-0034): datasets/redteam/ dev set (tune) and
                        sealed set (hashed, ran once per arm 17 Dec 2026); --fake (models assumed tricked) runs
                        in CI job `redteam`; runbook docs/runbooks/redteam.md, evidence docs/evidence/redteam.md
@@ -89,6 +102,23 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
+agentic_reporting/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (public chat, signed-in chat, reports;
+                       table aref-<env>-budget; caps set in infra/envs/*/main.tf). chat_limits = questions per person and
+                       together. report_run = the report Lambda's work. providers/backup.py = the backup model
+                       (BACKUP_MODEL; one try each; line model_backup + alarm). answer_cache.py = kept SQL answers, OFF
+                       (ANSWER_CACHE unset). secret_store.py = a secret by value or from Secrets Manager. Terraform:
+                       capacity.tf (demo | full; full is designed, never applied), backup.tf, secrets.tf.
+                       Threads and paused runs are deleted 90 days after their last use
+agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Functions job, and past cases (S3 Vectors).
+                       OFF (Terraform long_investigations_enabled = false), not deployed; the owner applies a boundary
+                       change first (docs/runbooks/long_investigations.md). desk.py = the API's rules, steps.py = one
+                       step (rights + data version asked again each time), ledger.py = a result once, dollars once,
+                       here.py = the API ends a job that Step Functions does not wake, forget.py = "forget everything",
+                       cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
+                       eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
+                       eval/long_investigation_eval.py --fake runs in CI. Off (switches.py), the service loads none of its
+                       modules and no langgraph (tests/test_long_routes.py); on, create_app loads routes/long.py, which
+                       loads it. "Forget everything" loads forget.py alone, also while off
 agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
                        span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both
@@ -133,7 +163,10 @@ agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/
                        types, typed hops, bounded paths, only resolved names) + namespace scoping + read transaction,
                        timeout, row cap; eval/cypher_eval.py = 24 golden graph questions, answers from SQL
 agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
-                       metric + two periods) → measure (investigator.prepare, completeness, cuts) → planner.py (typed
+                       metric + two periods) → measure (investigator.prepare, completeness, cuts) → code_first.py (code
+                       measures EVERY split, shows the standard ones + those where a part stands out; the planner plans
+                       round 2 only when none does; mode in rules.yaml `planner`, INVESTIGATE_PLANNER, Terraform
+                       planner_mode; `always` = the planner on every question: planner.py, typed
                        plan, validated, one repair, else the standard plan) → four agents at once (agents.py: sales
                        analyst = code runs the standard splits in its own task (round 1's minimum), the model picks further cuts, code compiles SQL; forecast = MCP tool, no model; documents = the
                        governed documents route over promotion + data_note sources; relationships = graph route) on a
@@ -175,6 +208,20 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
+agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, learned monthly. OFF
+                       (LEARNING_ENABLED unset; Terraform learning_enabled = false), NOT deployed. learner.py = the
+                       app's side; steps.py = group, propose, route, test, release (each writes one file once);
+                       routing.py = code decides, never the model; library.py = versions + pointer; lists and limits in
+                       specs/learning.yaml. `python -m agentic_reporting.learning show|rollback|take-back|refuse|allow`.
+                       Saved: only the ONE unknown word a signed-in person then explained; nothing of visitors.
+                       eval/learning_eval.py = INVENTED crowds. BOTH proofs on real models FAILED: 27 Dec 2026, 0 of
+                       10 true words, nothing released; 28 Dec 2026, 5 of 10 true words and 2 false words live
+                       ("fixies", "TTC figure"; the committed eval/results/learning_proof2.json counts 1). Both lists
+                       are spent. Never say that it learns safely, that it passed, or that it learned from real users.
+                       Leave it off: the owner chooses the next design (ADR-0046; recommended: a person says yes to
+                       every word). Two known faults are expected-failure tests in tests/test_learning_second_proof.py;
+                       do not fix them, or tune a rule or list to the spent words, before that choice.
+                       chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
                        specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN

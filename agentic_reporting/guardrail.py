@@ -22,7 +22,8 @@ decides what is checked, and the same guardrail can screen text that never goes 
 
 **Fails open, said so.** A guardrail call that errors (throttled, no right, no answer in
 ``READ_SECONDS``) lets the answer through with ``error`` in its record: the code guards have
-already run, and an outage of a second layer must not take the product down.
+already run, and an outage of a second layer must not take the product down. Each skipped check
+writes a ``guardrail_skipped`` line and counts ``GuardrailSkipped``, which an alarm watches.
 ``AR_GUARDRAIL_FAIL=closed`` reverses that.
 """
 
@@ -32,7 +33,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentic_reporting import progress
+from agentic_reporting import jsonlines, metrics, progress
 
 READ_SECONDS = 4.0          # a second layer may not hold up the answer for longer, twice at most
 
@@ -89,6 +90,8 @@ class BedrockGuardrail:
                                                 guardrailVersion=self.version,
                                                 source=source, content=content)
         except Exception as e:  # noqa: BLE001  the outage of a second layer is recorded, not raised
+            jsonlines.emit({"event": "guardrail_skipped", "source": source, "error": type(e).__name__})
+            metrics.count("GuardrailSkipped")
             return Verdict(blocked=self.fail_closed, error=type(e).__name__)
         blocked, reasons = _reasons(r.get("assessments", []))
         units = {k: int(v) for k, v in (r.get("usage") or {}).items() if isinstance(v, int) and v}

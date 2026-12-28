@@ -130,7 +130,7 @@ def tool_schema(schema: type[BaseModel]) -> dict[str, Any]:
 
 def _is_unsupported(err: Exception) -> bool:
     """A 400 about the request shape (tools, temperature), not a throttle or an outage."""
-    code = getattr(err, "response", {}).get("Error", {}).get("Code", "")
+    code = (getattr(err, "response", None) or {}).get("Error", {}).get("Code", "")
     return code == "ValidationException"
 
 
@@ -139,10 +139,11 @@ class BedrockConverseProvider:
     cost_label = pricing.PRICE_LABEL
 
     def __init__(self, model: str | None = None, region: str | None = None,
-                 client: Any = None) -> None:
+                 client: Any = None, attempts: int | None = None) -> None:
         self.model = model or os.environ.get("LLM_MODEL") or DEFAULT_CONVERSE_MODEL
         self.region = region or os.environ.get("AWS_REGION") or DEFAULT_CONVERSE_REGION
         self._client = client
+        self.attempts = attempts                    # tries per call; None: ``MODEL_ATTEMPTS``
         self._temperature: float | None = 0.0       # dropped if the model refuses it
 
     @property
@@ -150,7 +151,7 @@ class BedrockConverseProvider:
         if self._client is None:
             from agentic_reporting.aws_clients import bedrock_runtime
             try:
-                self._client = bedrock_runtime(self.region)
+                self._client = bedrock_runtime(self.region, attempts=self.attempts)
             except ImportError as e:   # pragma: no cover - depends on extras install
                 raise ProviderUnavailable("boto3 is not installed: pip install -e '.[llm]'") from e
         return self._client

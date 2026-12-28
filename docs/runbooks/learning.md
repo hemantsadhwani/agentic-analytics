@@ -1,0 +1,189 @@
+# Runbook: the learning loop (ADR-0046)
+
+**Do not switch it on.** Both proofs on the real models failed: 0 of 10 true words learned, then 5 of 10
+with 2 false words live. The owner first chooses the next design ([ADR-0046](../adr/0046-learning-new-names.md)).
+
+This page says how to switch it on, look at what was learned, go back, and handle the words that need a
+person. Not deployed: every command against AWS below is **not run yet**. `<env>` is `dev` or `prod`.
+
+```bash
+export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
+```
+
+## 1. Before switching on: the owner applies
+
+The key of the scrambled person code is always in Secrets Manager. So the two rights written for ADR-0044
+must be on AWS first. They are in the files already and were **not applied** by this work:
+
+| File in `infra/bootstrap/` | What it adds |
+|---|---|
+| `secrets_policy.json.tftpl` (policy `aref-deploy-secrets`, attached in `oidc.tf`) | The deploy role may make, read and change secrets named `aref-dev-*` and `aref-prod-*` |
+| `boundary.json.tftpl`, statement `ReadAppSecrets` | A function may read such a secret |
+
+**The bootstrap files carry the rights of four features at once** (sales pipeline, long investigations,
+secrets, sales warehouse). One plan shows all that is not applied yet: at most **6 to add
+(`aref-deploy-sales`, `aref-deploy-secrets` and `aref-deploy-warehouse`, each with its attachment), 1 to change
+(the workload boundary), 0 to destroy**. It is less when some of them are there already.
+Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
+Stop if it shows anything else.
+
+Apply them as `docs/runbooks/demand_agent.md` describes for the sales assistant's secret. If that was done
+already, nothing is left to do. The rest is allowed today: state machines and `states:StartExecution` came
+with document ingestion, `scheduler:*` with the forecasting job. This was read from the policy files, not
+tried on AWS.
+
+Three things to read first:
+
+- Both proofs failed, and false words went live. As the loop is now, it must not be switched on, on dev or
+  on prod. The next design needs a proof of its own first.
+- The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
+  them. `docs/compliance.md` says that a notice and consent screen is not built.
+- The page "My memory" says "Only what you asked it to keep" (`web/src/screens/Chat.tsx`),
+  and "what do you remember?" answers "I remember only what you told me to" (`agentic_reporting/session.py`). With the
+  loop on that is no longer the whole truth. Change both in the same release.
+
+**Monthly cost once it is on:** $0.40 for the secret, a few cents of model calls for the run.
+
+## 2. Switch it on
+
+1. Set `learning_enabled = true` for the environment (`infra/envs/<env>/variables.tf`) and release as
+   usual. It needs sign-in and the pipeline image; without them it creates nothing.
+2. Ask the function whether its image is complete. It must answer `"ok": true` and a count of questions:
+
+```bash
+aws lambda invoke --function-name aref-<env>-learning --payload '{"check":"imports"}' \
+  --cli-binary-format raw-in-base64-out /dev/stdout
+```
+
+From then on the app saves words that signed-in people explain. The first run is on the first of the next month, 03:00 UTC
+(`learning_schedule`). To start one by hand:
+
+```bash
+aws stepfunctions start-execution --state-machine-arn <output learning_state_machine_arn>
+```
+
+## 3. Look at it
+
+```bash
+export LEARNING_STORE=s3://aref-<env>-artifacts-<account>/learning      # output learning_store
+python -m agentic_reporting.learning show
+```
+
+It prints the live version, each word with its stage, the words held or refused, and every move with its
+reason.
+
+| Key under `learning/` | What it is |
+|---|---|
+| `live.json` | The pointer: the live version's number and the history |
+| `versions/000003.json` | One version. It never changes |
+| `held.json` | Words taken back, or rolled back to a smaller trial. The job does not move them up again |
+| `refused.json` | Words the owner said no to |
+| `runs/<run>/report.json` | What a run decided about each word, and why. Deleted after 90 days; the bucket keeps the old version 30 more days |
+| `owner/<word>.<country>.yaml` | A word that needs a person |
+| `judged/<word>.<country>.json` | The job's memory of a word it gave to the owner: when it may look again |
+| `git/learned_names.yaml` | A readable copy of the last released version, for a pull request |
+
+**Words that people typed are in these files.** Read `git/learned_names.yaml` or an owner's file before you
+put it in the public repository.
+
+## 4. Go back
+
+```bash
+python -m agentic_reporting.learning take-back "sell-in" --country France --why "wrong"   # one word
+python -m agentic_reporting.learning rollback --to 3 --why "all of January was wrong"       # one number
+```
+
+Running copies follow within a minute. No release is needed. A word that goes away, or goes back to a
+smaller trial, is held: the next run does not undo it. Rolling forward again ends the hold. So does
+`allow "sell-in" --country France`. A command about a word holds for every spelling with the same letters.
+
+- **A no for one country also ends the word for every country.** Countries that had it as their own keep it.
+- **A refused word does not come back with an old version.** `rollback` then makes a new version without it,
+  and `show` says so.
+
+To stop everything, set `learning_paused = true` and release: the app saves no words and reads no learned
+names, the schedule is off, and nothing is deleted. Do not set `learning_enabled` back to `false` for
+this: that deletes resources, and the deploy refuses such a plan (`infra/plan_guard.py`). It would also
+delete the person key, so everybody would get a new code and be counted twice until the old records expire.
+
+While it is paused, "forget everything" still deletes a person's learning records. The files under
+`learning/` hold no person's code, so nothing in them can be found by person. If a word in them is itself
+personal, refuse it: that takes it out of the live names and out of every later version. Old files under
+`runs/` end after 90 days; `versions/`, `owner/` and `judged/` stay, so delete those by hand if you must.
+
+**How a word is taken back by its users.** At least two different people, and more than 20% of its users,
+must object. An objection names another meaning the product knows ("no, I meant gross margin"), or names
+the word and says that it is wrong ("umsatz does not mean that"). The answer tells people both ways. A
+"no" that does neither is not counted. So when people complain to you, take the word back by hand.
+
+## 5. The owner's files
+
+Each file in `owner/` says why the loop did not decide, how many people explained the word and what they
+meant. A word comes here when code has a doubt, when a test refused it (with the question that clashed),
+or when its own users took it back.
+
+- **Yes:** put the change in a pull request, then delete the file.
+- **No:** say so. The loop then never looks at the word again, in any spelling:
+
+```bash
+python -m agentic_reporting.learning refuse "nopat" --country Canada --why "another measure"
+python -m agentic_reporting.learning allow "nopat" --country Canada       # if you change your mind
+```
+
+A no holds for the word itself, not for a phrase with it: after a no to "TTC", "TTC figure" needs its own.
+Deleting the file alone is not a no. The word is looked at again once four more people have explained it,
+or when people mean something else by it.
+
+A second name for a metric goes in `specs/metrics.yaml`. **Names of products, categories and places have
+no such field in `specs/entities.yaml` yet**, so a yes for one of those needs a small code change first.
+
+## 6. When a run fails
+
+The alarm `aref-<env>-learning-failed` fires when a run fails, runs out of time or is stopped by hand. The
+live names change only in the last step. The run's page in Step Functions names the step; the function's log has one line for each step (`"event": "learning"`).
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `SomebodyElseReleased` (not a failure) | A person or another run moved the pointer during the run | Nothing; the next run reads every record again |
+| `ProviderUnavailable` after all retries | The model was away | Start a new run; paid drafts of a failed run are not reused by another run |
+| A word with "the real model gave another answer ... two times" in `refused` | The question with this word brought other rows than in known words, two times | Read the owner's file. Other words of the run are not touched |
+| A word in `not_tested` | The chat's model was away or gave no answer to the known question, or the money ran out first | Nothing; it is tested in the next run |
+| A word that waits with "spending cap" | The run reached its cap, or half of the day's dollars, before the draft | Nothing; it is judged in the next run |
+| "it changes how this test question is read" or "it turns a document question into a sales question" in `refused` | The word clashes with words people use in another way | Read the owner's file; it has the question |
+| "it went to the owner before" in `decisions` | The owner's file was deleted without a yes or a no | `refuse` the word, or wait: four more people make the job look again |
+| `the person key was not read` in the app's log | Secrets Manager did not answer, or the right is missing | Answers go on and nothing is collected. Check section 1; the app tries again every five minutes |
+
+## 7. Test it without AWS
+
+```bash
+pytest -q tests/test_learning_*.py
+python -m eval.learning_eval --set dev                      # 40 invented people, $0
+python -m eval.learning_eval --set proof --model tricked    # what code alone stops
+python -m eval.learning_eval --set proof2                   # ends with code 1: 5 of 10 here too
+```
+
+Offline runs use stand-in models, so they prove nothing about a model, and they say so. Both proof lists
+ran once on the real models, both failed, and the command refuses a second run.
+
+**A new proof** needs a new list, written by somebody who has not read the code, and a new design to prove.
+ADR-0046 says what else. Put its name in `SEALED` (`eval/learning_proof.py`) and commit only its hash,
+`eval/datasets/learning/crowd_<name>.sha256`. Then run it from the root of the repository:
+
+```bash
+python -m eval.learning_eval --set <name> --file PATH --dry-run      # $0: the hash, the shape, the cost
+AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set <name> --file PATH \
+  --real --max-usd 0.25 --out eval/results/learning_<name>.json
+```
+
+Before the list counts as used, it checks the hash, the ten true and ten false words, the committed code,
+the result file and the sign-in, and asks each of the three models one tiny question. Then it writes
+`eval/results/learning_<name>.once`. The result file is written again after every month. The screen shows
+only numbers; the words are in the `--out` file. For a list of another size, change `LISTED` and
+`NEEDED_TRUE` in `eval/learning_eval.py` before the run.
+
+| It ends with | Exit code | May it run again? |
+|---|---|---|
+| `passed` or `failed` | 0 or 2 | **Never.** It is the result, whatever it says |
+| `NO RESULT`, `may_be_repeated: true` | 3 | Yes, on the same code and with another `--out` name: a service was away |
+| `NO RESULT`, `may_be_repeated: false` (the cap, a fault, no question asked) | 3 | No. The owner decides |
+| "nothing is used up" or "nothing was started" | 1 | Yes: the list was not touched. Repair what it names |

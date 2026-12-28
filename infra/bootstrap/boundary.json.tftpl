@@ -67,6 +67,13 @@
       ]
     },
     {
+      "Sid": "AskWhoAPersonIs",
+      "Effect": "Allow",
+      "Action": ["cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser"],
+      "Resource": "arn:aws:cognito-idp:${region}:${account_id}:userpool/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
       "Sid": "ModelsAcrossAsiaPacific",
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
@@ -136,6 +143,22 @@
         "arn:aws:s3vectors:${region}:${account_id}:bucket/aref-dev-*",
         "arn:aws:s3vectors:${region}:${account_id}:bucket/aref-prod-*"
       ]
+    },
+    {
+      "Sid": "ReadAppSecrets",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": [
+        "arn:aws:secretsmanager:${region}:${account_id}:secret:aref-dev-*",
+        "arn:aws:secretsmanager:${region}:${account_id}:secret:aref-prod-*"
+      ]
+    },
+    {
+      "Sid": "AppWarehouse",
+      "Effect": "Allow",
+      "Action": ["dsql:DbConnect", "dsql:DbConnectAdmin"],
+      "Resource": "arn:aws:dsql:${region}:${account_id}:cluster/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
     },
     {
       "Sid": "MlflowApps",

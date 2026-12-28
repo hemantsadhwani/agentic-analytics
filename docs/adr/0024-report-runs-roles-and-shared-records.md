@@ -152,8 +152,8 @@ as before); `dynamodb://<table>` gives `DynamoDBSaver(table, consistent_read=Tru
 consistent reads, because the resume may come right after the pause.
 
 **Table shape** (`checkpoint.table_definition`, for Terraform): partition key `PK` (string),
-sort key `SK` (string), pay per request. TTL off (the attribute would be `ttl`, written only if
-`ttl_seconds` is set; we do not set it). IAM, from the package's README: `dynamodb:GetItem`,
+sort key `SK` (string), pay per request. TTL on the attribute `ttl`: each
+item is deleted 90 days after it was written (since 27 Dec 2026; off before). IAM, from the package's README: `dynamodb:GetItem`,
 `PutItem`, `Query`, `BatchGetItem`, `BatchWriteItem` on the table.
 
 **Not proven:** a checkpoint above 350 KB must go to S3 (`s3_bucket=`); without it the write

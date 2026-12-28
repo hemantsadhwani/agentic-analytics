@@ -583,3 +583,33 @@ def test_bearer_token_and_userinfo_from_env(monkeypatch):
 def test_terraform_sets_the_userinfo_url_only_when_google_is_on():
     tf = (ROOT / "infra" / "modules" / "app" / "web.tf").read_text(encoding="utf-8")
     assert 'local.google_on ? { AUTH_USERINFO_URL = "${local.auth_page_url}/oauth2/userInfo" } : {}' in tf
+
+
+# --- one dollar cap for every route (day_budget.py) ----------------------------------------------
+
+class CostlyFacts(FactsFakeProvider):
+    """The fake report writer, but each call costs a cent."""
+
+    def complete(self, **kw: Any) -> Any:
+        r = super().complete(**kw)
+        r.cost_usd = 0.01
+        return r
+
+
+def test_a_report_spends_from_the_budget_the_chat_uses(web, chat_app, sales_db):
+    web.budget = chat_app.budget
+    _, row = call(web, chat_app, "POST", "/api/reports/run", {"skill": "tiny-report"})
+    done = web_api.run_report(row["thread"], web, db=sales_db, provider=CostlyFacts())
+    usd = done["summary"]["usd"]
+    assert done["status"] == "paused" and usd > 0
+    assert chat_app.budget.status()["spent_usd"] == pytest.approx(usd)
+
+
+def test_past_the_cap_no_report_starts_and_no_question_is_answered(web, chat_app):
+    web.budget = chat_app.budget
+    web.budget.spend(1.0)
+    code, out = call(web, chat_app, "POST", "/api/reports/run", {"skill": "tiny-report"})
+    assert code == 429 and "everybody together" in out["message"] and web.invoke.calls == []
+    code, turn = call(web, chat_app, "POST", "/api/me/ask", {"message": Q_CANADA})
+    assert code == 200 and turn["answer"]["status"] == "limited"
+    assert chat_app.ask({"question": Q_CANADA})[0] == 429

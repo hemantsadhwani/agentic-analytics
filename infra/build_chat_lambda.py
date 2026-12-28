@@ -40,7 +40,7 @@ DB = ROOT / "samples" / "adventureworks.sqlite"
 SALES_VIEW = "FactSales"
 # The forecasting modules the chat and the MCP Lambda import (a test checks this list is closed).
 READ_SIDE = ["__init__.py", "contracts.py", "tools.py", "store.py", "mcp_server.py", "client.py",
-             "remote_store.py", "mcp_lambda.py"]
+             "remote_store.py", "mcp_lambda.py", "warehouse_store.py"]
 ZIP_LIMIT_MB = 50       # direct upload of a zip to Lambda
 UNZIPPED_LIMIT_MB = 250
 

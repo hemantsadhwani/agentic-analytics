@@ -65,12 +65,26 @@ module "app" {
   reader_model_arn = var.reader_model_arn
   # ADR-0035: investigations on the AG-UI routes; false = the kill switch (env only, no resource)
   investigate_enabled = var.investigate_enabled
+  planner_mode        = var.planner_mode # always = the planner on every question, as before 27 Dec 2026
   # ADR-0036: the demand-planning agent over A2A; false = the kill switch (env only, no resource)
   demand_enabled = var.demand_enabled
   # ADR-0038: document ingestion (uploads bucket, Step Functions, EventBridge); false = nothing in ingest.tf exists
   ingest_enabled = var.ingest_enabled
+  # ADR-0047: sales data through raw, silver and gold; false = nothing in sales.tf exists
+  sales_pipeline_enabled = var.sales_pipeline_enabled
+  # ADR-0050: Aurora DSQL for the numbers: off, load (filled, not read) or read
+  sales_warehouse = var.sales_warehouse
+  # ADR-0049: long investigations (Step Functions) and past cases; false = nothing of long_investigation.tf exists
+  long_investigations_enabled = var.long_investigations_enabled
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
+  # ADR-0044: prod spends at most $0.30 a day on models, dev $0.20, so $0.50 together
+  daily_usd_cap           = 0.3
+  secrets_manager_enabled = var.secrets_manager_enabled
+  # ADR-0046: the learning loop; false = nothing in learning.tf exists
+  learning_enabled  = var.learning_enabled
+  learning_paused   = var.learning_paused
+  learning_schedule = var.learning_schedule
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

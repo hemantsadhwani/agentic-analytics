@@ -18,9 +18,11 @@ started the run, its status, where its page is.
 from __future__ import annotations
 
 import math
+import re
 from datetime import UTC, datetime
 from typing import Any
 
+from agentic_reporting.checkpoint import KEEP_DAYS
 from agentic_reporting.store.base import MAX_LIMIT, ORG, AddOptions, PutOptions, StateStore
 
 KIND = "report_run"
@@ -31,13 +33,19 @@ LISTED = 50                                 # runs on the page
 CLAIM_SECONDS = 60                          # longer than a request may take (30 s)
 # Seconds without a write after which nobody is working on the run. Running: a Lambda lives 900 s
 # at most, and AWS starts its one retry a minute or two later. Queued: AWS drops a call that
-# waited an hour (web.tf, maximum_event_age_in_seconds).
-STALE_SECONDS = {"running": 20 * 60, "queued": 65 * 60}
+# waited an hour (web.tf, maximum_event_age_in_seconds). Paused: its checkpoint is deleted then.
+STALE_SECONDS = {"running": 20 * 60, "queued": 65 * 60, "paused": KEEP_DAYS * 86400}
+_THREAD = re.compile(r"[A-Za-z0-9._-]{1,128}")     # a thread id: one safe file-name segment
+UNDECIDED = f"Nobody decided within {KEEP_DAYS} days, so the draft was deleted. Start it again."
 STALLED = "The run stopped before it finished. Nothing was published; start it again."
 
 
 def iso(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).isoformat(timespec="seconds")
+
+
+def valid_thread(thread: str) -> bool:
+    return _THREAD.fullmatch(thread) is not None
 
 
 def create(store: StateStore, row: dict[str, Any]) -> None:
@@ -74,7 +82,7 @@ def shown(store: StateStore, row: dict[str, Any], now: float) -> dict[str, Any]:
     limit = STALE_SECONDS.get(status or "")
     last_write = row.get("updated_at") or row.get("started_at") or ""
     if limit is not None and last_write < iso(now - limit):
-        return {**row, "status": "failed", "error": STALLED}
+        return {**row, "status": "failed", "error": UNDECIDED if status == "paused" else STALLED}
     return row
 
 

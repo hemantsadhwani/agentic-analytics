@@ -39,6 +39,12 @@ variable "investigate_enabled" {
   default     = true
 }
 
+variable "planner_mode" {
+  description = "When an investigation asks the planner model (ADR-0035): when_needed, always (the way back) or never."
+  type        = string
+  default     = "when_needed"
+}
+
 variable "demand_enabled" {
   description = "Kill switch for the demand-planning agent (ADR-0036) in this environment. false: the sales assistant hides reviews and calls nothing; every resource stays."
   type        = bool
@@ -51,8 +57,50 @@ variable "ingest_enabled" {
   default     = true
 }
 
+variable "sales_pipeline_enabled" {
+  description = "The sales data pipeline (ADR-0047) in this environment. false: nothing of it exists. The owner applies its bootstrap lines first."
+  type        = bool
+  default     = true
+}
+
+variable "sales_warehouse" {
+  description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first."
+  type        = string
+  default     = "load"
+}
+
 variable "guardrail_enabled" {
   description = "Bedrock Guardrails on the chat, after the code guards (ADR-0034). False deletes the guardrail; the code guards carry on."
   type        = bool
   default     = true
+}
+
+variable "secrets_manager_enabled" {
+  description = "Keep the sales assistant's client secret in Secrets Manager ($0.40 a month). Needs the bootstrap rights first."
+  type        = bool
+  default     = false
+}
+
+variable "long_investigations_enabled" {
+  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md."
+  type        = bool
+  default     = false
+}
+
+variable "learning_enabled" {
+  description = "The learning loop (ADR-0046): learn new names for known things, once a month. false: nothing in learning.tf exists and the app behaves as before."
+  type        = bool
+  default     = false
+}
+
+variable "learning_paused" {
+  description = "Stop the learning loop without deleting anything (the deploy refuses a plan that deletes)."
+  type        = bool
+  default     = false
+}
+
+variable "learning_schedule" {
+  description = "When the learning job runs (UTC)."
+  type        = string
+  default     = "cron(0 3 1 * ? *)"
 }

@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting.data import connect_ro
+from agentic_reporting.warehouse import schema_of
+from forecasting.warehouse_store import StoreReader
 
 DEFAULT_STORE = "forecasting/out/forecast_store.sqlite"
 
@@ -108,9 +110,12 @@ def write_store(path: str | Path, *, run: Mapping[str, Any],
     return path
 
 
-def open_ro(path: str | Path | None = None) -> sqlite3.Connection:
-    """Open the store read-only (the product's own lock: ``mode=ro`` and ``query_only``)."""
-    return connect_ro(path or os.environ.get("FORECAST_STORE") or DEFAULT_STORE)
+def open_ro(path: str | Path | None = None) -> sqlite3.Connection | StoreReader:
+    """Open the store read-only (the product's own lock: ``mode=ro`` and ``query_only``). A marker file
+    opens the run it names in the warehouse (``warehouse_store.py``); both answer the same calls."""
+    conn = connect_ro(path or os.environ.get("FORECAST_STORE") or DEFAULT_STORE)
+    schema = schema_of(conn)
+    return StoreReader(conn, schema) if schema else conn
 
 
 def fetch(conn: sqlite3.Connection, sql: str,

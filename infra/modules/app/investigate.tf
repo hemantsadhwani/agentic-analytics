@@ -30,8 +30,19 @@ variable "planner_model" {
   }
 }
 
+variable "planner_mode" {
+  description = "When the planner model is asked (ADR-0035): when_needed = code measures every split first and the planner plans round 2 only when no part stands out; always = the planner plans both rounds, as before 27 Dec 2026 (the way back); never = code only."
+  type        = string
+  default     = "when_needed"
+  validation {
+    condition     = contains(["when_needed", "always", "never"], var.planner_mode)
+    error_message = "planner_mode is when_needed, always or never."
+  }
+}
+
 locals {
   chat_investigate_env = {
+    INVESTIGATE_PLANNER = var.planner_mode
     INVESTIGATE_ENABLED = var.investigate_enabled ? "1" : "0"
     PLANNER_MODEL       = var.planner_model
   }

@@ -6,6 +6,8 @@
 #   row 2  errors and p95 duration of every function of the environment
 #   row 3  the alarms' state · the slowest answers of the period, each with its trace id
 #          (python infra/trace_show.py <name> <trace id> prints that trace as a tree)
+#   row 4  one line for each agent: tasks, errors, p50 and p95 seconds. Read from the span lines
+#          (invoke_agent <agent>, ADR-0037); a query reads a few MB, so it costs almost nothing.
 #
 # The deploy role may manage dashboards named aref-dev-* and aref-prod-* (bootstrap statement
 # AppDashboards, applied 17 Dec 2026). The first three dashboards of an account are free; after
@@ -35,6 +37,7 @@ locals {
     aws_cloudwatch_metric_alarm.pipeline_errors[*].arn,
     aws_cloudwatch_metric_alarm.report_failures[*].arn,
     aws_cloudwatch_metric_alarm.budget_near_cap[*].arn,
+    [for alarm in aws_cloudwatch_metric_alarm.counted : alarm.arn],
   )
 
   # Cut to nothing when the metrics are off (a conditional cannot pick between tuples).
@@ -83,6 +86,16 @@ locals {
         "fields @timestamp, route, status, AnswerSeconds, AnswerCostUsd, trace_id",
         "sort AnswerSeconds desc",
         "limit 20",
+      ]))
+    } },
+    { type = "log", x = 0, y = 18, width = 24, height = 6, properties = {
+      title  = "Each agent: tasks, errors, seconds"
+      region = local.region, view = "table"
+      query = join(" | ", concat([for f in local.dash_functions : "SOURCE '/aws/lambda/${f}'"], [
+        "filter event = \"span\" and name like /^invoke_agent/",
+        "parse name \"invoke_agent *\" as agent",
+        "stats count(*) as tasks, sum(status = \"ERROR\") as errors, pct(ms, 50) / 1000 as p50_seconds, pct(ms, 95) / 1000 as p95_seconds by agent",
+        "sort tasks desc",
       ]))
     } },
   ]

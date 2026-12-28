@@ -11,7 +11,8 @@ name: ci
 #   chat-eval          ── golden chatbot questions on AdventureWorks (downloaded, sha256-pinned):
 #                         ask-back, refusals, understanding, execution, dropped-filter control;
 #                         forecast questions over the fixture store: tool, arguments, numbers,
-#                         four faulty-picker controls and a fabricating writer
+#                         four faulty-picker controls and a fabricating writer; the learning loop
+#                         (ADR-0046): its tests and its invented crowds, offline
 #   demand-agent (3.12, 3.13) ── the demand-planning agent over A2A (ADR-0036) on AdventureWorks:
 #                         the door, the task store on SQLite and DynamoDB (moto), the worker, the
 #                         sales assistant's real client against the real agent in one process, the
@@ -69,7 +70,8 @@ jobs:
       # libraries the tests/test_forecasting_*.py files import; [mcp] = the forecast server and
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
       # [a2a] = the official A2A SDK the demand-planning agent serves with (tests/test_demand_*.py, ADR-0036).
-      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a]"
+      # [sales] = pyarrow, for tests/test_sales_*.py (ADR-0047).
+      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a,sales]"
       - run: make samples PY=python
       - run: pytest -q
 
@@ -111,9 +113,13 @@ jobs:
       # [mcp]: forecast questions read the fixture forecast store over in-process MCP (ADR-0018).
       # [api]: the investigation hook test posts to the service's /api/ask (FastAPI TestClient).
       # [observe]: the OpenTelemetry SDK; without it tests/test_investigate_tracing.py would skip.
-      - run: pip install -e ".[dev,mcp,api,observe]"
+      # [sales]: pyarrow, for the sales data pipeline's Parquet files (ADR-0047).
+      - run: pip install -e ".[dev,mcp,api,observe,sales]"
       - run: python samples/load_adventureworks.py
       - run: python -m eval.chat_eval --fake
+      # Sales data through raw, silver and gold: the golden answers must not change, no real row may wait.
+      - run: python -m eval.sales_gold_eval
+      - run: pytest -q tests/test_sales_real_data.py
       - run: python -m eval.rag_eval --fake
       - run: python -m eval.forecast_chat_eval
       # Investigations (ADR-0035): every investigation test needs AdventureWorks, which the test
@@ -128,6 +134,18 @@ jobs:
       - run: python -c "import opentelemetry.sdk.trace"
       # Investigations (step D): the eval's harness and labels, offline (scripted providers, not a model).
       - run: python -m eval.investigate_eval --fake
+      # Long investigations (ADR-0049): a worker stopped at every point of the deployed state machine, who
+      # may see a past case, then whole jobs through the eval's harness (scripted models, offline).
+      - run: pytest -q tests/test_long_*.py
+      - run: python -m eval.long_investigation_eval --fake
+      # The learning loop (ADR-0046): its tests need AdventureWorks, then the invented crowds play four
+      # months. honest = the drafter tells the truth; tricked = it agrees with everybody, so only the
+      # code can stop a false word. Offline stand-ins, $0: they show that the steps work, and they are no
+      # proof. On the real models both proofs FAILED (0 of 10 true words; then 5 of 10, 2 false ones live).
+      - run: pytest -q tests/test_learning_*.py
+      - run: python -m eval.learning_eval --set dev
+      - run: python -m eval.learning_eval --set proof
+      - run: python -m eval.learning_eval --set proof --model tricked
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
           python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \
@@ -302,8 +320,10 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev,postgres,redis]"
+      - run: pip install -e ".[dev,postgres,redis,sales,warehouse,mcp]"
       - run: pytest -q -rs tests/test_store_contract.py tests/test_ratelimit.py tests/test_blobs.py tests/test_identity.py
+      # The sales warehouse (ADR-0050): the same Postgres stands in for Aurora DSQL.
+      - run: pytest -q -rs tests/test_postgres_sql.py tests/test_warehouse.py tests/test_forecast_tools.py
 
   # ADR-0031. Node is pinned to the version the app was built and tested with. Python is here only
   # to dump the service's two contracts (openapi.json, blocks.schema.json): a route or block change

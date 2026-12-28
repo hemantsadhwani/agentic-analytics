@@ -17,6 +17,7 @@ caller, test or audit line changes. It is set and cleared on the thread that run
 
 Stages (where each is reported):
 
+* ``answer_cache``: looking for a kept answer (``answer_cache``; only when the cache is on)
 * ``understand``: names, metric and tables from the question (``chat._ask``); for a forecast
   question, names and unit (``forecast_chat.forecast_answer``)
 * ``rewrite``: a follow-up turned into a standalone question (``session.ask_as``, signed in)

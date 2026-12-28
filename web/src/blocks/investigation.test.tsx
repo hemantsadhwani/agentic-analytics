@@ -49,6 +49,15 @@ describe("investigation blocks", () => {
     expect(screen.getByText("Partly done")).toBeInTheDocument();
   });
 
+  it("code first: says who planned, and why the planner was or was not asked", () => {
+    const note = "Planner not needed: France holds 102% of the rise (by sales territory country).";
+    const { rerender } = render(<BlockView block={plan({ t1: "done" }, { plan_by: "standard", plan_note: note })} />);
+    expect(screen.getByTestId("plan-by")).toHaveTextContent(/^Plan by code$/);
+    expect(screen.getByTestId("plan-note")).toHaveTextContent(note);
+    rerender(<BlockView block={plan({ t1: "done" }, { plan_by: "planner", plan_note: "Planner called: no part of any split stands out." })} />);
+    expect(screen.getByTestId("plan-by")).toHaveTextContent("Plan by code, then the planner");
+  });
+
   it("a finding: its title, the code's lines, the check mark, the rows behind Show table, its sources", async () => {
     const user = userEvent.setup();
     render(<BlockList blocks={[findings.channel!, findings.documents!]} />);

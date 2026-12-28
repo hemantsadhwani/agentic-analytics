@@ -36,10 +36,10 @@ variable "web_daily_calls_total" {
   default     = 500
 }
 
-variable "web_daily_usd_total" {
-  description = "Model spend of the signed-in chat admitted per UTC day, all users together, in US dollars (list-price estimate)."
+variable "web_daily_usd_per_user" {
+  description = "Model dollars one signed-in person may spend a day, so that one person cannot use up everybody's cap (daily_usd_cap)."
   type        = number
-  default     = 1
+  default     = 0.1
 }
 
 variable "report_timeout_s" {

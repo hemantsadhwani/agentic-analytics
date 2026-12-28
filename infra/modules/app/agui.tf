@@ -73,8 +73,8 @@ resource "aws_lambda_function" "agui" {
   architectures                  = ["arm64"]
   memory_size                    = var.chat_memory_mb
   timeout                        = var.agui_timeout_s
-  reserved_concurrent_executions = var.agui_concurrency # a cap, not provisioned: scales to zero
-  ephemeral_storage { size = 1024 }                     # /tmp: the warehouse copy, the index, the forecast store
+  reserved_concurrent_executions = local.size.streams # a cap, not provisioned: scales to zero
+  ephemeral_storage { size = 1024 }                   # /tmp: the warehouse copy, the index, the forecast store
   environment {
     variables = local.agui_env
   }

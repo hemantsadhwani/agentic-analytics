@@ -27,7 +27,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.runnables import RunnableConfig
 
 from agentic_reporting import progress, tracing
-from agentic_reporting.investigate import agents, checker, planner, record, writer
+from agentic_reporting.investigate import agents, checker, code_first, record, writer
 from agentic_reporting.investigate.limits import CapReached, bounded
 from agentic_reporting.investigate.run import Gap, Run
 from agentic_reporting.investigate.tasks import Found, Result, Task
@@ -68,34 +68,37 @@ def _found(run: Run, results: list[Result]) -> list[Found]:
 
 # --- one task ---------------------------------------------------------------------------------------
 
-def run_one(run: Run, task: Task) -> Result:
-    """Run ``task`` under its time limit, report it to the board and the stream."""
-    run.board.start(task)
+def attempt(run: Run, task: Task) -> Result:
+    """Run ``task`` under its time limit. Never raises: a late, capped or broken task is a
+    ``failed`` result with a plain note. Its findings are not checked yet."""
     t0 = time.perf_counter()
+    budget = min(run.meter.task_timeout(),
+                 max(0.0, run.caps.writer_start_seconds - run.meter.elapsed()))
+    value, err, late = bounded(lambda: agents.execute(run, task), budget, f"investigate-{task.id}")
+    ms = int((time.perf_counter() - t0) * 1000)
+    if late:
+        return Result(task.id, "failed", ms=ms, unfinished=True,
+                      note=f"did not finish within {budget:.0f} s")
+    if isinstance(err, CapReached):
+        return Result(task.id, "failed", ms=ms, unfinished=True, note=f"stopped: {err}")
+    if err is not None:
+        return Result(task.id, "failed", ms=ms,
+                      note=f"failed: {type(err).__name__}: {str(err)[:160]}")
+    value.ms = ms
+    return value
+
+
+def run_one(run: Run, task: Task) -> Result:
+    """``attempt`` the task, check what it found, report it to the board and the stream."""
+    run.board.start(task)
     res: Result | None = None
     try:
         with progress.task(task.id, task.agent, task.label):
             run.board.publish(run.meter)
             record.log(run.id, "task_started", task=task.id, agent=task.agent, round=task.round)
-            budget = min(run.meter.task_timeout(),
-                         max(0.0, run.caps.writer_start_seconds - run.meter.elapsed()))
-            value, err, late = bounded(lambda: agents.execute(run, task), budget,
-                                       f"investigate-{task.id}")
-            ms = int((time.perf_counter() - t0) * 1000)
-            if late:
-                res = Result(task.id, "failed", ms=ms, unfinished=True,
-                             note=f"did not finish within {budget:.0f} s")
+            res = attempt(run, task)
+            if res.unfinished:
                 run.board.unfinished_add(f"{task.label} ({task.id}): {res.note}")
-            elif isinstance(err, CapReached):
-                res = Result(task.id, "failed", ms=ms, unfinished=True,
-                             note=f"stopped: {err}")
-                run.board.unfinished_add(f"{task.label} ({task.id}): {res.note}")
-            elif err is not None:
-                res = Result(task.id, "failed", ms=ms,
-                             note=f"failed: {type(err).__name__}: {str(err)[:160]}")
-            else:
-                res = value
-                res.ms = ms
             for f in res.found:
                 checker.check_finding(f, run)
             status = res.status if res.status in ("done", "skipped") else "failed"
@@ -118,7 +121,7 @@ def run_one(run: Run, task: Task) -> Result:
 def plan_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run = _run(config)
     with tracing.observation("planner", as_type="agent", metadata={"round": 1}):
-        tasks, source, notes = planner.plan(run)
+        tasks, source, notes = code_first.round1(run)
         tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes
     run.board.plan_source = source
@@ -171,9 +174,11 @@ def follow_up_node(state: State, config: RunnableConfig) -> dict[str, Any]:
         return {"round": 2, "tasks": []}
     found = _found(run, state.get("results", []))
     with tracing.observation("planner", as_type="agent", metadata={"round": 2}):
-        tasks, source, notes = planner.follow_up(run, found)
+        tasks, source, notes = code_first.follow_up(run, found)
         tracing.annotate(plan_source=source, tasks=len(tasks))
     run.notes += notes + [f"round 2: {source}"]
+    if run.planner_mode == "when_needed" and source in ("model", "repaired"):
+        run.board.plan_source = "planner"
     live = tasks[:run.caps.tasks_per_round]
     run.board.add(live)
     record.log(run.id, "follow_up", source=source, tasks=[(t.id, t.agent, t.mover) for t in live])

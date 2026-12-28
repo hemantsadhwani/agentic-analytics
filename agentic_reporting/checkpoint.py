@@ -26,6 +26,7 @@ from typing import Any
 DEFAULT_CHECKPOINT_DB = Path(".agentic_reporting") / "checkpoints.sqlite"
 DYNAMODB = "dynamodb://"
 SQLITE = "sqlite:///"
+KEEP_DAYS = 90            # a paused run waits this long for its approver; then DynamoDB deletes it
 
 
 def sqlite_path(url: str | os.PathLike[str]) -> Path | None:
@@ -66,7 +67,7 @@ def checkpointer_for(url: str | os.PathLike[str] | None = None, *, s3_bucket: st
     if not table or "/" in table:
         raise ValueError(f"bad checkpoint URL {url!r}: use dynamodb://<table>")
     from langgraph_checkpoint_aws import DynamoDBSaver
-    return DynamoDBSaver(table, consistent_read=True,
+    return DynamoDBSaver(table, consistent_read=True, ttl_seconds=KEEP_DAYS * 86400,
                          s3_offload_config={"bucket_name": s3_bucket} if s3_bucket else None)
 
 
@@ -74,7 +75,7 @@ def table_definition(table: str) -> dict[str, Any]:
     """``create_table`` arguments for the checkpoint table: the shape ``DynamoDBSaver`` reads.
 
     Two string keys, ``PK`` (partition) and ``SK`` (sort). Pay per request. The saver writes
-    a ``ttl`` attribute only if it is given ``ttl_seconds``; we do not, so TTL is off.
+    each item's end (now + ``KEEP_DAYS``) in ``ttl``; the deployed table deletes by it (``web.tf``).
     """
     return {
         "TableName": table,

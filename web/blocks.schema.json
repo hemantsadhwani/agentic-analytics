@@ -730,7 +730,7 @@
     },
     "Plan": {
       "additionalProperties": false,
-      "description": "Who made the plan (the planner model, or the code's standard plan when the model's\nplan did not pass), its tasks, the run's status and its totals.",
+      "description": "Who made the plan and why, its tasks, the run's status and its totals.",
       "properties": {
         "cost_usd": {
           "anyOf": [
@@ -760,6 +760,11 @@
             "standard"
           ],
           "title": "Plan By",
+          "type": "string"
+        },
+        "plan_note": {
+          "default": "",
+          "title": "Plan Note",
           "type": "string"
         },
         "status": {

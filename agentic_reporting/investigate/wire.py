@@ -40,7 +40,7 @@ class WireTask(_Wire):
     agent: Agent
     label: str                           # AGENT_LABEL[agent]
     ask: str                             # one plain line: what this agent is asked to find
-    round: Literal[1, 2] = 1
+    round: int = Field(default=1, ge=1)  # the quick investigation has two; a long one has more
     status: TaskStatus = "queued"
     steps: list[str] = Field(default_factory=list)
     ms: int | None = None
@@ -67,6 +67,10 @@ class ReviewTarget(_Wire):
 
 def _absent(v: Any) -> bool:
     return v is None
+
+
+def _empty(v: Any) -> bool:
+    return not v
 
 
 class WireFinding(_Wire):
@@ -97,6 +101,8 @@ class WireInvestigation(_Wire):
     question: str
     understood: list[str] = Field(default_factory=list)   # metric, filters, the two periods
     plan_source: Literal["planner", "standard"] = "planner"
+    # why the planner was or was not asked (code_first); left out of the dump when there is none
+    plan_note: str = Field(default="", exclude_if=_empty)
     tasks: list[WireTask] = Field(default_factory=list)
     findings: list[WireFinding] = Field(default_factory=list)
     data_notes: list[str] = Field(default_factory=list)

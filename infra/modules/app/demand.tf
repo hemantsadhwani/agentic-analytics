@@ -100,19 +100,14 @@ locals {
   # Added to the chat environment in api.tf (local.chat_env), so the service, AG-UI and zip chat
   # functions all get it. Off (no pipeline image or no sign-in): DEMAND_ENABLED=0 only.
   #
-  # The client secret. It lives in the Terraform state (encrypted S3, read only by the deploy
-  # role) and in the functions' environment (encrypted at rest by Lambda). Secrets Manager would
-  # be the better home: one place, rotation, and a read that is logged. It is not used here
-  # because neither the deploy role nor the workload boundary (infra/bootstrap) grants any
-  # secretsmanager action, and this release does not widen either.
-  chat_demand_env = local.demand_on ? {
-    DEMAND_ENABLED       = var.demand_enabled ? "1" : "0"
-    DEMAND_AGENT_URL     = local.demand_url
-    DEMAND_TOKEN_URL     = local.demand_token_url
-    DEMAND_CLIENT_ID     = aws_cognito_user_pool_client.sales_assistant[0].id
-    DEMAND_CLIENT_SECRET = sensitive(aws_cognito_user_pool_client.sales_assistant[0].client_secret)
-    DEMAND_RESOURCE      = local.demand_resource
-  } : { DEMAND_ENABLED = "0" }
+  # The client secret comes from secrets.tf: its ARN in Secrets Manager, or the value itself.
+  chat_demand_env = local.demand_on ? merge(local.demand_secret_env, {
+    DEMAND_ENABLED   = var.demand_enabled ? "1" : "0"
+    DEMAND_AGENT_URL = local.demand_url
+    DEMAND_TOKEN_URL = local.demand_token_url
+    DEMAND_CLIENT_ID = aws_cognito_user_pool_client.sales_assistant[0].id
+    DEMAND_RESOURCE  = local.demand_resource
+  }) : { DEMAND_ENABLED = "0" }
 
   # The two HTTP routes the sales assistant serves for reviews (the service's own handlers).
   # Public: the list and one review, read-only. Signed in: ask for one, list and read your own,
@@ -152,6 +147,13 @@ resource "aws_dynamodb_table" "demand_tasks" {
     enabled        = true
   }
   point_in_time_recovery { enabled = true } # restore to any second of the last 35 days
+  dynamic "server_side_encryption" {        # full size: our own key (capacity.tf); else the key AWS owns
+    for_each = local.full_size ? [1] : []
+    content {
+      enabled     = true
+      kms_key_arn = local.own_key_arn
+    }
+  }
 }
 
 # --- sign-in between the agents (the existing pool; its tier stays LITE) --------------------------
@@ -342,12 +344,12 @@ resource "aws_lambda_function" "demand_worker" {
     variables = merge({
       DEMAND_TABLE     = aws_dynamodb_table.demand_tasks[0].name
       ARTIFACTS_BUCKET = aws_s3_bucket.artifacts.id
-      DATA_KEY         = var.data_key
+      DATA_KEY         = local.sales_data_key
       FORECAST_KEY     = local.forecast_key
       DEMAND_MODEL     = var.demand_model
       WORK_DIR         = "/tmp/demand"
       PYTHONIOENCODING = "utf-8"
-    }, local.observability_env)
+    }, local.observability_env, local.warehouse_reader_env)
   }
   depends_on = [aws_cloudwatch_log_group.demand_worker, aws_iam_role_policy.demand_worker,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.demand_worker_pull_shared]

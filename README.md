@@ -36,10 +36,13 @@ company data is used.
 | Sign-in and approval | Each person signs in with Google (a test account remains, reached at `?test-account`, for the four-eyes demo) and keeps their own chats; only an approver, and not the person who started the run, can publish a report. | [ADR-0025](docs/adr/0025-sign-in-and-the-web-gate.md), [0028](docs/adr/0028-continue-with-google.md), [0019](docs/adr/0019-users-and-isolation.md), [0024](docs/adr/0024-report-runs-roles-and-shared-records.md) |
 | Serving | The agent is a FastAPI service in one Docker image: typed requests, an OpenAPI contract, tokens verified inside the service. The same image runs on Lambda or on ECS Fargate. | [ADR-0029](docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md), [evidence](docs/evidence/service_on_ecs.md) |
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
-| Investigations | "Why did it change?" between two periods: a planner, four specialist agents at the same time, a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
+| Investigations | "Why did it change?" between two periods: code measures every split, four specialist agents gather the evidence, and a planner steps in when no part stands out; then a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
+| Long investigations (built and tested offline, not deployed; off by default) | A "why did it change?" question runs as a job on AWS Step Functions: rounds of tests, a stop rule in code, a checked answer that waits for an approver. A stopped worker loses nothing that was kept. What it found becomes a hint that the next question tests first; only readers of its data can find it. | [ADR-0049](docs/adr/0049-long-investigations-and-past-cases.md), [runbook](docs/runbooks/long_investigations.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
+| Learning new names (failed its proofs; off, not deployed) | A monthly job that learns a new word when enough different people use it for a known thing: a model drafts, code decides, a few people get it first, and one number takes it back. **Both proofs on real models failed:** 0 of 10 true words learned, then 5 of 10 with 2 false words live. The next design is open; the recommendation is that a person says yes to every word. | [ADR-0046](docs/adr/0046-learning-new-names.md), [runbook](docs/runbooks/learning.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
+| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. Built and tested offline; off by default and not deployed. The live site still reads its SQLite file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
 | Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
 ### "Why did it change?" investigations
@@ -50,12 +53,12 @@ at once. Code in `agentic_reporting/investigate/` runs it in six parts:
 1. **Gate (code, no model).** A why-word, one governed metric and two periods start an
    investigation. A target question is refused; a word with two meanings is asked about.
 2. **Measure (code).** Both period totals, the change, and how complete each period's data is.
-3. **Standard splits (code) and a planner (a model).** Code always adds one task that splits the
-   change the standard ways (channel, product category, sales territory), with no model call. The
-   planner writes a typed plan on top: tasks, each naming one agent and one ask. Code validates it,
-   repairs it once, and falls back to a standard plan.
+3. **Every split (code), and a planner (a model) when needed.** Code splits the change every way
+   the question allows, one SQL query each. The page keeps the standard splits and those where one
+   part stands out: at least half of the change, and well ahead of the next part. If a part stands
+   out, code picks the next steps. If none does, the planner does. The run board says which.
 4. **Four specialist agents, at the same time** (a LangGraph `StateGraph` with `Send`): a sales
-   analyst (the model picks further cuts from a typed list; code writes the SQL), a forecast check (an MCP
+   analyst (code writes the SQL; in the planner's round a model picks cuts from a typed list), a forecast check (an MCP
    tool call, no model), documents (promotions and data notes, cited), and relationships (the
    knowledge graph, when one is set up).
 5. **Checker (code).** Every finding is read against its rows. One more round, at most, may
@@ -82,8 +85,9 @@ Measured on 16 development questions, three repeats, real models
 ([evidence](docs/evidence/multi_agent_value.md)): one agent holding every tool was right in 35 of
 48 answers at $0.0204 each; the product was right in 47 of 48 at $0.0073. The same run showed no
 gain from the model planner over a fixed plan (48 of 48 at $0.0019), which the ADR says plainly.
-So code now runs the standard splits itself and the planner only adds to them: 48 of 48 at $0.0084
-on the same development questions (not a fresh test; the held-out questions were not run again).
+On 7 held-out harder questions, three repeats, a planner on every question was right in 15 of 21 at
+$0.0076. Code that measures every split was right in 21 of 21 at $0.0016, so code now goes first.
+Those questions were chosen by the rule code uses, so that score is close to true by design.
 
 ### A second agent, reached over A2A
 
@@ -239,8 +243,9 @@ nobody asks, so an idle day costs about nothing.
   front door, its worker, the forecast pipeline, a failed document run, and answers reaching 80% of
   the daily cap. The dashboard `<env>-overview` shows the same numbers.
 - **Optional:** the forecast MCP server as its own Lambda, called with IAM signing.
-- **Limits that save money:** the public page stops at 300 questions or $1 of model spend a
-  day; a signed-in person gets 50 questions and $0.50 a day; report runs are capped at 3 per
+- **Limits that save money:** one dollar cap a day covers the public chat, the
+  signed-in chat and the reports together ($0.30 on prod, $0.20 on dev). The public page also stops
+  at 300 questions, and a signed-in person at 50 questions or $0.10; report runs are capped at 3 per
   person and 20 per team a day, and 20 model calls or $0.05 each; `api_enabled=false` makes
   every question answer 503 with no model call.
 - **What was measured on 5 Dec 2026:** the smoke test passed all three questions; the first
@@ -304,13 +309,14 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, 43 pages, each with a diagram first (numbered 0001 to 0045; 0043 and 0044 are still on their branches) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0050; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
 
 - The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
+- The learning loop does not keep false words out, so it is switched off and not deployed. Both proofs on the real models failed: 0 of 10 true words learned, then 5 of 10 with 2 false words live. The people in both were invented; it has not learned from real users ([ADR-0046](docs/adr/0046-learning-new-names.md)).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
 - The first graph question after an idle spell waits a few seconds (6 to 13 s measured) while the Neptune graph session starts; the answer says so.
 - The checker proves each number came from the data. It cannot prove a sentence made of true numbers is true; the reviewer must read it.
@@ -435,7 +441,12 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0040 the document search on Postgres with pgvector (replaced)](docs/adr/0040-document-index-on-postgres-with-pgvector.md) ·
 [0041 the document search on Amazon S3 Vectors](docs/adr/0041-document-index-on-s3-vectors.md) ·
 [0042 which region for what](docs/adr/0042-which-region-for-what.md) ·
-[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md)
+[0044 designed for one million users](docs/adr/0044-designed-for-one-million-users.md) ·
+[0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
+[0046 learning new names from how people ask (failed its proofs)](docs/adr/0046-learning-new-names.md) ·
+[0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md) ·
+[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md) ·
+[0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

@@ -48,7 +48,9 @@ ROOTS = {
              # the web gate (ADR-0025): report runs and decisions, paused runs in DynamoDB
              "langgraph", "langgraph-checkpoint-aws",
              # the graph route (ADR-0030): the graph schema comes from the ontology (pure Python)
-             "rdflib"],
+             "rdflib",
+             # the sales warehouse (ADR-0050): SQL into Postgres's words, and the line to Aurora DSQL
+             "sqlglot", "psycopg[binary]"],
     # The pipeline image: the [forecast] extra, plus the light core the pipeline imports
     # (agentic_reporting.data reads the warehouse; spec.py uses pydantic and yaml).
     # sagemaker-mlflow: lets MLflow take a SageMaker MLflow App ARN as its tracking URI.
@@ -60,7 +62,9 @@ ROOTS = {
                  # Document ingestion (ADR-0038) runs this image with its own command: pdfplumber
                  # (pdfminer.six) reads a PDF's text and tables, pypdfium2 renders pages and
                  # pictures. Pillow, cryptography and charset-normalizer were already pinned.
-                 "pdfplumber", "pypdfium2"],
+                 "pdfplumber", "pypdfium2",
+                 # The sales warehouse (ADR-0050): the two writers and the readers in this image.
+                 "sqlglot", "psycopg[binary]"],
     # The agent service image (ADR-0029): the chat set, plus the HTTP edge (FastAPI on uvicorn),
     # PyJWT to verify tokens in the service, and boto3 (a plain Python base image lacks it).
     # ag-ui-protocol: the AG-UI events and encoder of /api/agui (ADR-0031); without it those
@@ -69,7 +73,9 @@ ROOTS = {
                 "langgraph-checkpoint-aws", "fastapi", "uvicorn[standard]", "pyjwt[crypto]", "boto3",
                 "rdflib", "ag-ui-protocol",
                 # the A2A client of the demand-planning agent (ADR-0036): plain HTTP+JSON
-                "httpx", "opentelemetry-sdk"],
+                "httpx", "opentelemetry-sdk",
+                # the sales warehouse (ADR-0050), as in the chat set
+                "sqlglot", "psycopg[binary]"],
 }
 # The Lambda Python runtime and its base image already have these; packing a second copy
 # would only add size (and could shadow the runtime's own version).
