@@ -206,11 +206,19 @@ def test_every_image_that_installs_the_project_copies_every_package():
         assert folders <= copied, f"{path.name} does not copy {sorted(folders - copied)}"
 
 
-def test_off_by_default_in_the_module_and_in_both_environments():
-    for path in ("modules/app/sales.tf", "envs/dev/variables.tf", "envs/prod/variables.tf"):
+def test_on_in_dev_and_off_everywhere_else():
+    for path, value in (("modules/app/sales.tf", "false"), ("envs/dev/variables.tf", "true"),
+                        ("envs/prod/variables.tf", "false")):
         text = (ROOT / "infra" / path).read_text(encoding="utf-8")
         block = re.search(r'variable "sales_pipeline_enabled" \{(.*?)\n\}', text, re.S).group(1)
-        assert re.search(r"default\s+= false", block), path
+        assert re.search(rf"default\s+= {value}", block), path
+
+
+def test_only_dev_fills_the_warehouse_and_no_site_reads_it_yet():
+    for env, value in (("dev", "load"), ("prod", "off")):
+        text = (ROOT / "infra" / "envs" / env / "variables.tf").read_text(encoding="utf-8")
+        block = re.search(r'variable "sales_warehouse" \{(.*?)\n\}', text, re.S).group(1)
+        assert f'"{value}"' in block.split("default")[-1], env
 
 
 def test_the_owners_bootstrap_lines_name_only_this_products_tables():
