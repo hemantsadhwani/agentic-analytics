@@ -10,7 +10,7 @@ import pytest
 import sales_helpers as company
 from warehouse_helpers import empty_warehouse
 
-from agentic_reporting import warehouse
+from agentic_reporting import warehouse, warehouse_write
 from agentic_reporting.data import run_query
 from agentic_reporting.long_investigation import choose
 from agentic_reporting.schema_graph import build_schema_graph
@@ -171,6 +171,38 @@ def test_a_missing_row_stops_the_load(shop, url):
     schema = next(iter(schemas(url)))
     with psycopg.connect(url, autocommit=True) as connection, pytest.raises(LoadMismatch):
         _check(connection, f"{schema}.dim_product", table.columns, rows[:-1])
+
+
+def test_a_big_table_is_copied_over_a_few_kept_connections(url, monkeypatch):
+    opened = []
+    monkeypatch.setattr(warehouse_write, "connect",
+                        lambda *a, **k: opened.append(1) or warehouse.connect(*a, **k))
+    with psycopg.connect(url, autocommit=True) as owner:
+        owner.execute("CREATE TABLE many (n integer PRIMARY KEY)")
+        warehouse_write.copy_rows(url, "many", ["n"], [[n] for n in range(41_000)])       # 21 batches
+        assert owner.execute("SELECT COUNT(*), SUM(n) FROM many").fetchone() == (41_000, sum(range(41_000)))
+    assert len(opened) == warehouse_write.CONNECTIONS
+
+
+def test_a_connection_that_does_not_open_in_time_is_tried_again(url, monkeypatch):
+    really, tries = psycopg.connect, []
+
+    def slow_twice(*args, **kwargs):
+        tries.append(1)
+        if len(tries) < 3:
+            raise psycopg.errors.ConnectionTimeout("connection timeout expired")
+        return really(*args, **kwargs)
+    monkeypatch.setattr(psycopg, "connect", slow_twice)
+    warehouse.connect(url).close()
+    assert len(tries) == 3
+
+
+def test_a_warehouse_that_never_opens_is_an_error(monkeypatch):
+    def never(*args, **kwargs):
+        raise psycopg.errors.ConnectionTimeout("connection timeout expired")
+    monkeypatch.setattr(psycopg, "connect", never)
+    with pytest.raises(psycopg.errors.ConnectionTimeout):
+        warehouse.connect("postgresql://nobody@localhost/none")
 
 
 def test_a_dead_connection_is_replaced(shop, url):

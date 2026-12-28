@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 import sales_helpers as company
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from sales_pipeline import raw, steps
 from sales_pipeline.handler import handler
@@ -21,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SALES_TF = (ROOT / "infra" / "modules" / "app" / "sales.tf").read_text(encoding="utf-8")
 sys.path.insert(0, str(ROOT / "infra"))
 
+import linux_deps  # noqa: E402
 import package_pipeline_source  # noqa: E402
 
 BUCKET = "aref-dev-sales-test"
@@ -179,6 +182,23 @@ def test_the_image_holds_the_pipeline_and_the_source_columns_but_no_data(tmp_pat
     docker = (ROOT / "forecasting" / "Dockerfile.lambda").read_text(encoding="utf-8")
     assert "COPY sales_pipeline ${LAMBDA_TASK_ROOT}/sales_pipeline" in docker
     assert re.search(r"^pyarrow==", (ROOT / "forecasting" / "requirements-lambda.txt").read_text(), re.M)
+
+
+@pytest.mark.parametrize(("what", "path"), [("pipeline", "forecasting/requirements-lambda.txt"),
+                                            ("service", "infra/service/requirements.txt")])
+def test_the_pinned_list_of_an_image_has_every_package_it_asks_for(what, path):
+    """The image installs the pinned file and nothing else. A name added only to ``ROOTS`` never gets in."""
+    pinned = {canonicalize_name(line.split("==")[0]) for line in (ROOT / path).read_text().splitlines()
+              if "==" in line}
+    asked = {canonicalize_name(Requirement(root).name) for root in linux_deps.ROOTS[what]}
+    assert asked - pinned - linux_deps.PROVIDED_BY[what] == set()
+    assert "psycopg-binary" in pinned           # the driver's compiled half: an extra, not a name of its own
+
+
+def test_the_deploy_packs_the_warehouse_packages_its_tests_ran_with():
+    deploy = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+    installs = [line for line in deploy.splitlines() if "pip install -e" in line and "forecast" in line]
+    assert installs and all("warehouse" in line for line in installs)
 
 
 def test_every_package_folder_is_listed_so_an_installed_copy_is_complete():

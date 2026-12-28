@@ -34,12 +34,14 @@ def table_exists(owner: Any, schema: str, table: str) -> bool:
 
 
 def copy_rows(url: str, table: str, columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> None:
-    """Every row into ``table``. A batch is one transaction: it is there whole or not at all."""
+    """Every row into ``table``. A batch is one transaction: it is there whole or not at all. The batches
+    are dealt out to a few workers, and each keeps one connection: opening one can take seconds."""
+    batches = list(_batches(rows))
+    shares = [share for start in range(CONNECTIONS) if (share := batches[start::CONNECTIONS])]
     with ThreadPoolExecutor(CONNECTIONS) as workers:
-        waiting = [workers.submit(again_after_a_change, partial(_copy_batch, url, table, columns, batch))
-                   for batch in _batches(rows)]
-        for batch in waiting:
-            batch.result()
+        waiting = [workers.submit(_copy_batches, url, table, columns, share) for share in shares]
+        for share in waiting:
+            share.result()
 
 
 def _batches(rows: Sequence[Sequence[Any]]) -> Iterator[Sequence[Sequence[Any]]]:
@@ -47,14 +49,20 @@ def _batches(rows: Sequence[Sequence[Any]]) -> Iterator[Sequence[Sequence[Any]]]
         yield rows[start:start + ROWS_IN_ONE_TRANSACTION]
 
 
-def _copy_batch(url: str, table: str, columns: Sequence[str], batch: Sequence[Sequence[Any]]) -> None:
+def _copy_batches(url: str, table: str, columns: Sequence[str],
+                  batches: Sequence[Sequence[Sequence[Any]]]) -> None:
     connection = connect(url, read_only=False)
     try:
-        with connection.cursor().copy(f"COPY {table} ({', '.join(columns)}) FROM STDIN") as copy:
-            for row in batch:
-                copy.write_row(row)
+        for batch in batches:
+            again_after_a_change(partial(_copy_batch, connection, table, columns, batch))
     finally:
         connection.close()
+
+
+def _copy_batch(connection: Any, table: str, columns: Sequence[str], batch: Sequence[Sequence[Any]]) -> None:
+    with connection.cursor().copy(f"COPY {table} ({', '.join(columns)}) FROM STDIN") as copy:
+        for row in batch:
+            copy.write_row(row)
 
 
 def let_read(owner: Any, schema: str, readers: Readers) -> None:
