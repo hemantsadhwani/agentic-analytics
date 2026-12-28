@@ -1,6 +1,7 @@
 # Runbook: the sales data pipeline (ADR-0047)
 
-How to switch it on, send a file, read the result, and what to do when a run stops. **Not deployed yet.**
+How to switch it on, send a file, read the result, and what to do when a run stops. On dev since
+28 Dec 2026, off on prod.
 Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`. The live site does not read these tables.
 
 ```bash
@@ -161,14 +162,14 @@ Terraform refuses to delete a bucket with files. The deploy's plan guard stops a
 
 ## The warehouse: the site reads Aurora DSQL (ADR-0050)
 
-Not run on AWS yet. Do it on dev first, one stage at a time.
+On dev since 28 Dec 2026. The same steps for prod, one stage at a time.
 
 1. The owner applies the bootstrap lines (`infra/bootstrap`: `deploy_warehouse`, and `AppWarehouse` in the boundary).
 2. Set `sales_warehouse = "load"` and deploy. Run the state machine once. **Check:** the step `Load` is green, and
    `data/sales_names.sqlite` is in the artifacts bucket.
 3. **Check the answers before anybody reads it.** Copy `data/sales_names.sqlite` from the artifacts bucket. Then run
-   `python -m eval.warehouse_parity_eval --names sales_names.sqlite` with `SALES_WAREHOUSE_URL=dsql://aref_reader@<endpoint>`.
-   It only reads. No line may say `DIFFERENT`.
+   `python -m eval.warehouse_parity_eval --names sales_names.sqlite` with `SALES_WAREHOUSE_URL=dsql://admin@<endpoint>` (your own
+   AWS user has no right to be `aref_reader`). It only reads. No line may say `DIFFERENT`.
 4. Set `sales_warehouse = "read"` and deploy. Ask every example question on the page.
 5. Run the forecast pipeline once: only then do forecasts come from the warehouse.
 

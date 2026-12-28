@@ -10,7 +10,7 @@ import pytest
 import sales_helpers as company
 from warehouse_helpers import empty_warehouse
 
-from agentic_reporting import warehouse
+from agentic_reporting import warehouse, warehouse_write
 from agentic_reporting.data import run_query
 from agentic_reporting.long_investigation import choose
 from agentic_reporting.schema_graph import build_schema_graph
@@ -173,6 +173,78 @@ def test_a_missing_row_stops_the_load(shop, url):
         _check(connection, f"{schema}.dim_product", table.columns, rows[:-1])
 
 
+def test_a_big_table_is_copied_over_a_few_kept_connections(url, monkeypatch):
+    opened = []
+    monkeypatch.setattr(warehouse_write, "connect",
+                        lambda *a, **k: opened.append(1) or warehouse.connect(*a, **k))
+    with psycopg.connect(url, autocommit=True) as owner:
+        owner.execute("CREATE TABLE many (n integer PRIMARY KEY)")
+        warehouse_write.copy_rows(url, "many", ["n"], [[n] for n in range(41_000)])       # 21 batches
+        assert owner.execute("SELECT COUNT(*), SUM(n) FROM many").fetchone() == (41_000, sum(range(41_000)))
+    assert len(opened) == warehouse_write.CONNECTIONS
+
+
+def test_a_connection_that_does_not_open_in_time_is_tried_again(url, monkeypatch):
+    really, tries = psycopg.connect, []
+
+    def slow_twice(*args, **kwargs):
+        tries.append(1)
+        if len(tries) < 3:
+            raise psycopg.errors.ConnectionTimeout("connection timeout expired")
+        return really(*args, **kwargs)
+    monkeypatch.setattr(psycopg, "connect", slow_twice)
+    warehouse.connect(url).close()
+    assert len(tries) == 3
+
+
+def test_a_warehouse_that_never_opens_is_an_error(monkeypatch):
+    def never(*args, **kwargs):
+        raise psycopg.errors.ConnectionTimeout("connection timeout expired")
+    monkeypatch.setattr(psycopg, "connect", never)
+    with pytest.raises(psycopg.errors.ConnectionTimeout):
+        warehouse.connect("postgresql://nobody@localhost/none")
+
+
+COLUMN_TYPES = ("SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema = %s AND table_name = 'fact_sales'")
+FIRST_IN_KEY = ("SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid "
+                "AND a.attnum = i.indkey[0] WHERE i.indisprimary AND i.indrelid = %s::regclass")
+
+
+def test_the_sales_rows_lie_in_date_order_so_a_month_is_found_at_once(shop, url):
+    schema = next(iter(schemas(url)))
+    with psycopg.connect(url) as connection:
+        types = dict(connection.execute(COLUMN_TYPES, (schema,)).fetchall())
+        first = connection.execute(FIRST_IN_KEY, (f"{schema}.fact_sales",)).fetchone()
+        plan = connection.execute(f"EXPLAIN (VERBOSE) SELECT SUM(salesamount) FROM {schema}.factsales "
+                                  "WHERE orderdate BETWEEN '2013-01-01' AND '2013-01-31'").fetchall()
+    assert first == ("order_date",)
+    assert (types["order_date"], types["product_key"]) == ("text", "integer")        # as the app reads them
+    assert "to_char" not in str(plan).lower()
+
+
+def test_the_same_question_on_the_same_version_is_read_once(shop, monkeypatch):
+    _, names = shop
+    asked, really = [], warehouse._fetch
+    monkeypatch.setattr(warehouse, "_fetch", lambda sql: asked.append(sql) or really(sql))
+    first = run_query(names, "SELECT SUM(OrderQuantity) FROM FactSales").rows
+    first[0][0] = -1                                     # a caller may change what it got
+    again = run_query(names, "SELECT SUM(OrderQuantity) FROM FactSales").rows
+    run_query(names, "SELECT MAX(OrderQuantity) FROM FactSales")
+    assert len(asked) == 2 and again != first
+
+
+def test_a_kept_answer_grows_old_and_the_store_stays_small(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(warehouse.time, "monotonic", lambda: clock[0])
+    answers = warehouse.Answers(size=2, seconds=60)
+    for number in range(3):
+        answers.put(f"q{number}", [(number,)])
+    assert (answers.get("q0"), answers.get("q2")) == (None, [(2,)])
+    clock[0] = 61.0
+    assert answers.get("q2") is None
+
+
 def test_a_dead_connection_is_replaced(shop, url):
     _, names = shop
     sql = "SELECT COUNT(*) FROM FactSales"
@@ -180,6 +252,7 @@ def test_a_dead_connection_is_replaced(shop, url):
     with psycopg.connect(url, autocommit=True) as admin:
         admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
                       "WHERE datname = current_database() AND pid <> pg_backend_pid()")
+    warehouse.ANSWERS.clear()
     assert run_query(names, sql).rows == first
 
 

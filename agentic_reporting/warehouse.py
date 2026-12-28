@@ -15,10 +15,12 @@ the same version: one file names both.
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -26,11 +28,15 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urlsplit
 
+log = logging.getLogger(__name__)
+
 PUBLISHED = "_published"            # the names file's one extra table: which schema holds the numbers
 KEEP_SECONDS = 50 * 60              # Aurora DSQL closes a connection after 60 minutes
+OPEN_SECONDS, OPEN_TRIES = 4, 3     # to open one connection
 TRIES = 4                           # of one statement, when the tables have just changed
 _KIND_OF_TYPE = {"INTEGER": "whole", "INT": "whole", "REAL": "real", "TEXT": "text",
                  "": "text"}        # no type: a constant of a view, such as FactSales.Channel
+BIGGEST_KEPT = 1_000                # rows of one answer that is kept in memory
 KEEP_IDLE = 8                       # an investigation asks up to six questions at once
 
 
@@ -72,13 +78,49 @@ def read_rows(sql: str, target: Target, values: Sequence[Any] = ()) -> list[tupl
 
     from agentic_reporting.postgres_sql import to_postgres  # here: only an app with a warehouse needs sqlglot
     translated = to_postgres(sql, target, values)
+    question = f"{os.environ.get('SALES_WAREHOUSE_URL')} {translated}"
+    if (kept := ANSWERS.get(question)) is not None:
+        return list(kept)
     try:
         rows = again_after_a_change(lambda: _fetch(translated))
     except psycopg.OperationalError as error:
         raise WarehouseUnavailable(f"the sales warehouse did not answer: {error}") from error
     except psycopg.Error as error:
         raise sqlite3.DatabaseError(str(error).split("\n")[0]) from error
-    return [tuple(_plain(value) for value in row) for row in rows]
+    answer = [tuple(_plain(value) for value in row) for row in rows]
+    ANSWERS.put(question, answer)
+    return list(answer)
+
+
+class Answers:
+    """The newest answers. A published version never changes, and its schema is named in every query, so the
+    same query has the same answer. One investigation asks 46 queries, and only 20 of them are different."""
+
+    def __init__(self, size: int = 500, seconds: float = 600) -> None:
+        self.size, self.seconds = size, seconds
+        self._kept: OrderedDict[str, tuple[float, list[tuple[Any, ...]]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, question: str) -> list[tuple[Any, ...]] | None:
+        with self._lock:
+            found = self._kept.get(question)
+        return found[1] if found and time.monotonic() - found[0] < self.seconds else None
+
+    def put(self, question: str, rows: list[tuple[Any, ...]]) -> None:
+        if len(rows) > BIGGEST_KEPT:
+            return
+        with self._lock:
+            self._kept[question] = (time.monotonic(), rows)
+            self._kept.move_to_end(question)
+            while len(self._kept) > self.size:
+                self._kept.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._kept.clear()
+
+
+ANSWERS = Answers()
 
 
 def _fetch(sql: str) -> list[tuple[Any, ...]]:
@@ -154,17 +196,28 @@ def _alive(connection: Any) -> bool:
 
 
 def connect(url: str, *, read_only: bool = True) -> Any:
-    """One connection. For ``dsql://`` the password is a token that AWS signs for this program's role."""
+    """One connection. One that does not open in time is tried again: nothing has happened on it yet."""
+    import psycopg
+    for _ in range(OPEN_TRIES - 1):
+        try:
+            return _open(url, read_only)
+        except psycopg.errors.ConnectionTimeout:
+            log.warning("the sales warehouse did not open a connection in %s s; trying again", OPEN_SECONDS)
+    return _open(url, read_only)
+
+
+def _open(url: str, read_only: bool) -> Any:
+    """For ``dsql://`` the password is a token that AWS signs for this program's role."""
     import psycopg
     address = urlsplit(url)
     if address.scheme == "dsql":
         import certifi  # the public roots; a Lambda has no store libpq knows
         connection = psycopg.connect(host=address.hostname, user=address.username, dbname="postgres",
                                      password=_token(address.hostname or "", address.username or ""),
-                                     sslmode="verify-full", sslrootcert=certifi.where(), connect_timeout=5,
-                                     autocommit=True)
+                                     sslmode="verify-full", sslrootcert=certifi.where(),
+                                     connect_timeout=OPEN_SECONDS, autocommit=True)
     else:
-        connection = psycopg.connect(url, autocommit=True, connect_timeout=5)
+        connection = psycopg.connect(url, autocommit=True, connect_timeout=OPEN_SECONDS)
     connection.read_only = read_only
     connection.prepare_threshold = None         # each question is new: nothing to prepare
     return connection

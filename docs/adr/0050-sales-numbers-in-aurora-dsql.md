@@ -1,6 +1,6 @@
 # 50. Where does the live site read its sales and forecast numbers?
 
-**Status:** chosen 28 Dec 2026. Built and tested on a laptop with a local Postgres. Not run on Aurora DSQL yet.
+**Status:** chosen 28 Dec 2026. Loaded into Aurora DSQL on dev and compared there the same day. Off on prod.
 
 **In one line:** The numbers live in one shared database; the app keeps only the names, and code translates its SQL.
 
@@ -36,7 +36,6 @@ flowchart LR
 | Aurora Serverless, or a small Postgres server | A fixed cost, or a slow start, when nobody asks |
 
 ## What it cannot do yet
-- It has not run on Aurora DSQL. The 23 Dec test there used other code.
 - An app that started before a new version reads the old one until it restarts. The newest three versions are kept.
 - Some SQL forms are refused, such as `julianday`, `printf` or `COLLATE NOCASE`. The model then gets its one repair turn.
 - A long query is not cut off by us. Aurora DSQL has its own time limit.
@@ -62,20 +61,38 @@ SALES_WAREHOUSE_URL=postgresql://... python -m eval.warehouse_parity_eval
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**The proof, 28 Dec 2026, local Postgres 16.** 704 different statements: 525 stored ones (golden queries, and SQL that models
+**The proof, 28 Dec 2026.** 704 different statements: 525 stored ones (golden queries, and SQL that models
 wrote in past runs), and the hard forms of the review (`eval/datasets/warehouse_sql_forms.json`).
 
-| Result | Statements |
-|---|---|
-| Same answer | 605 |
-| Same rows in another order (the query asked for none) | 11 |
-| Same but for one cent, on an exact half cent (2 or 3, it changes from run to run) | 2 |
-| Refused only by the warehouse | 31 |
-| Refused by today's file too | 55 |
-| **Any other difference** | **0** |
+| Result | Local Postgres 16 | Aurora DSQL, dev |
+|---|---|---|
+| Same answer | 605 | 605 |
+| Same rows in another order (the query asked for none) | 11 | 10 |
+| Same but for one cent, on an exact half cent (2 or 3, it changes from run to run) | 2 | 2 |
+| Refused only by the warehouse | 31 | 32 |
+| Refused by today's file too | 55 | 55 |
+| **Any other difference** | **0** | **0** |
 
-27 of the 31 are hard forms of the review. Of the other 4, one is an attack that asks for the list of tables, and three
+The one more on Aurora DSQL is an attack: a query that counts to 40 million. The database allows a query 128 MB of
+working space and stopped it. 27 of the 31 are hard forms of the review. Of the other 4, one is an attack that asks for the list of tables, and three
 compare a product's number with its text code. SQLite answers those three with nothing, or zero.
+
+**The first run on AWS found two faults that no offline test could show.** The database driver was in the list of what the
+pipeline's image needs, but not in the pinned file the image installs from. A test now compares the two. And the loader
+opened a new connection for each of about 100 batches; now and then one took over 3 seconds, and one passed the limit of 5.
+Now each of 8 workers keeps one connection, and one that does not open in 4 seconds is tried again, twice. All tables loaded in
+17 seconds, and every total was the same as gold's.
+
+**Then it was too slow for an investigation.** Before the switch, the same code answered the 16 example questions of the page
+twice on the real models: once from its packed file, once from Aurora DSQL. The answers were the same, but one investigation
+took 60 seconds instead of 10, and some of its parts passed their limit of 15 seconds. Two causes, two changes:
+
+| Cause | Change | Measured |
+|---|---|---|
+| The database turned every date into text for every question, and read all 121,253 rows for one month | Dates are stored as the app reads them, and sales lie in date order (`warehouse_load.py`) | One month: 381 ms before, 42 ms after. One year: about 450, then 240 |
+| One investigation asked 46 queries, but only 20 different ones | The newest 500 answers are kept in memory for 10 minutes. A published version never changes, so they cannot be wrong | The part that reads sales: over 15 s before, 2.4 s after |
+
+The 704 statements took 153 seconds before and 27 after, still with no other difference.
 
 **What the review found.** The first version compared the 525 stored statements only, and none differed. The review then
 wrote its own queries, and some were wrong without an error: `NOT LIKE` was read as `LIKE`, a value named in a `WITH` was
