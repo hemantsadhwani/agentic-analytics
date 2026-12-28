@@ -37,12 +37,15 @@ import csv
 import hashlib
 import sqlite3
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / ".cache" / "adventureworks"
 DEFAULT_DB = HERE / "adventureworks.sqlite"
+TRIES, WAIT_SECONDS = 5, 5   # a busy site: waits of 5, 10, 15 and 20 seconds between the tries
 COMMIT = "b47eadc85277f72843647223cde53aa1b85ffcb8"
 BASE = ("https://raw.githubusercontent.com/microsoft/sql-server-samples/" + COMMIT +
         "/samples/databases/adventure-works/data-warehouse-install-script/")
@@ -199,14 +202,28 @@ DATE_COLS = {"FullDateAlternateKey", "DateFirstPurchase", "StartDate", "EndDate"
              "ShipDate"}
 
 
+def _download(url: str) -> bytes:
+    """The file's bytes. A busy site (429, 5xx) or a dropped line is asked again; a missing file is not."""
+    for attempt in range(1, TRIES + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:   # noqa: S310 (pinned https)
+                return r.read()
+        except urllib.error.URLError as error:
+            code = getattr(error, "code", None)
+            busy = code is None or code == 429 or code >= 500
+            if not busy or attempt == TRIES:
+                raise
+        time.sleep(WAIT_SECONDS * attempt)
+    raise AssertionError("unreachable: the last try returns or raises")
+
+
 def fetch(name: str, offline: bool) -> Path:
     path = CACHE / name
     if not path.exists():
         if offline:
             raise SystemExit(f"{path} is not cached; run once without --offline")
         CACHE.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(BASE + name, timeout=120) as r:   # noqa: S310 (pinned https)
-            path.write_bytes(r.read())
+        path.write_bytes(_download(BASE + name))
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if digest != SHA256[name]:
         path.unlink()

@@ -135,6 +135,19 @@ variable "guardrail_enabled" {
   default     = true
 }
 
+variable "document_screening_enabled" {
+  description = "Screen every uploaded document before it is stored (ADR-0048). Needs the bootstrap rights and the sender list first (docs/runbooks/document_screening.md)."
+  type        = bool
+  default     = false
+}
+
+variable "ingest_approved_senders" {
+  description = "Who may upload: JSON, S3 principal id -> name. In CI it comes from the GitHub secret INGEST_APPROVED_SENDERS_PROD: deploy logs are public."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "secrets_manager_enabled" {
   description = "Keep the sales assistant's client secret in Secrets Manager ($0.40 a month). Needs the bootstrap rights first."
   type        = bool

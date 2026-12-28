@@ -13,6 +13,14 @@ Everything a layer produces is a file under one prefix (ADR-0038):
     quarantine/<doc>.jsonl          the ones that failed, each with its reason (never indexed)
     graph/<doc>.jsonl               chunk -> product links, for the knowledge graph (not loaded yet)
 
+With document screening (ADR-0048) also:
+
+    door/<upload>/...               who sent an upload, its virus verdict, and what the door decided
+    screen/<version>/<sha>.json     the paid checks' verdict on a text, so a retry pays nothing twice
+    decisions/<doc>.json            what a person released or rejected, by file and by text
+    blocked/<sha>.json              a file taken out for good, and its bad texts by hash
+    refused/<doc>/<upload>.json     an upload the door refused, under the document's name
+
 No database table: a step's result is a file named after the content's hash, so running a step
 twice writes the same file, and a retry continues where the last attempt stopped.
 
@@ -27,6 +35,7 @@ import os
 import re
 from dataclasses import asdict
 from pathlib import Path
+from threading import Lock
 from typing import Any, Protocol
 
 from agentic_reporting.blobs import LocalBlobs, S3Blobs, check_key
@@ -46,7 +55,20 @@ class Store(Protocol):
 
 
 class LocalStore(LocalBlobs):
-    """A folder: tests and a laptop run."""
+    """A folder: tests and a laptop run. One thread at a time: on Windows a path that another thread is
+    just making can resolve to somewhere else, and the "outside the folder" check then refuses it."""
+
+    def __init__(self, root: str | Path) -> None:
+        super().__init__(root)
+        self._one_at_a_time = Lock()
+
+    def put(self, key: str, data: bytes, content_type: str) -> str:
+        with self._one_at_a_time:
+            return super().put(key, data, content_type)
+
+    def get(self, key: str) -> bytes | None:
+        with self._one_at_a_time:
+            return super().get(key)
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
@@ -99,6 +121,16 @@ def chunks_key(doc_id: str) -> str:
 
 def quarantine_key(doc_id: str) -> str:
     return f"quarantine/{check_doc_id(doc_id)}.jsonl"
+
+
+def blocked_key(sha: str) -> str:
+    """A file that a person took out for good (``decisions.py``): its hash may never land again."""
+    return f"blocked/{sha}.json"
+
+
+def refused_key(doc_id: str, upload: str = "") -> str:
+    """One refused upload under the document's name; with no ``upload``, the folder of all of them."""
+    return f"refused/{check_doc_id(doc_id)}/{upload}{'.json' if upload else ''}"
 
 
 def graph_key(doc_id: str) -> str:

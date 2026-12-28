@@ -147,6 +147,23 @@ resource "aws_iam_role_policy_attachment" "deploy_sales" {
   policy_arn = aws_iam_policy.deploy_sales.arn
 }
 
+# The virus scan of uploads (infra/modules/app/screening.tf, ADR-0048): GuardDuty malware
+# protection plans tagged project=agentic-ref only. Their ARN carries a generated id, never a
+# name, so the tag is the guard. A managed policy of its own, for the same length limit.
+resource "aws_iam_policy" "deploy_malware_scan" {
+  name        = "aref-deploy-malware-scan"
+  description = "aref-deploy: GuardDuty malware protection plans tagged project=agentic-ref only (ADR-0048)."
+  policy = templatefile("${path.module}/malware_scan_policy.json.tftpl", {
+    account_id = local.account_id
+    region     = var.region
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_malware_scan" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_malware_scan.arn
+}
+
 # The sales warehouse (infra/modules/app/warehouse.tf): Aurora DSQL clusters that carry this project's tag.
 # A cluster's id is random, so the tag is what limits it. No right to sign in to a database.
 resource "aws_iam_policy" "deploy_warehouse" {

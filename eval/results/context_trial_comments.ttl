@@ -1,0 +1,677 @@
+@prefix ind: <http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3> a owl:Ontology;
+  rdfs:label "Induced ontology" .
+
+ind:CalendarDay a owl:Class;
+  rdfs:label "Calendar day";
+  rdfs:comment "One calendar day, with its calendar and fiscal period attributes." .
+
+ind:SalesTerritory a owl:Class;
+  rdfs:label "Sales territory";
+  rdfs:comment "A sales region such as Northwest or France that belongs to one country and one territory group." .
+
+ind:TerritoryGroup a owl:Class;
+  rdfs:label "Territory group";
+  rdfs:comment "A group of countries and territories: North America, Europe or Pacific." .
+
+ind:Country a owl:Class;
+  rdfs:label "Country";
+  rdfs:comment "A country in which territories and geographies lie." .
+
+ind:Geography a owl:Class;
+  rdfs:label "Geography";
+  rdfs:comment "A city location of customers and stores, inside a territory." .
+
+ind:Channel a owl:Class;
+  rdfs:label "Sales channel";
+  rdfs:comment "A route to market, either Internet or Reseller." .
+
+ind:Market a owl:Class;
+  rdfs:label "Market";
+  rdfs:comment "A sales territory taken within one sales channel." .
+
+ind:ProductCategory a owl:Class;
+  rdfs:label "Product category";
+  rdfs:comment "Top level of the product hierarchy: Bikes, Components, Clothing or Accessories." .
+
+ind:ProductSubcategory a owl:Class;
+  rdfs:label "Product subcategory";
+  rdfs:comment "A product subcategory such as Helmets or Mountain Bikes that belongs to one category." .
+
+ind:Product a owl:Class;
+  rdfs:label "Product";
+  rdfs:comment "A product row for one price period of a product code, with its cost and prices in USD." .
+
+ind:Store a owl:Class;
+  rdfs:label "Reseller store";
+  rdfs:comment "A reseller shop that buys bikes to sell them on." .
+
+ind:Customer a owl:Class;
+  rdfs:label "Customer";
+  rdfs:comment "An internet customer who places internet orders." .
+
+ind:Promotion a owl:Class;
+  rdfs:label "Promotion";
+  rdfs:comment "A discount campaign with a discount percentage and validity period." .
+
+ind:PromotionType a owl:Class;
+  rdfs:label "Promotion type";
+  rdfs:comment "A type of promotion such as Volume Discount, Seasonal Discount or No Discount." .
+
+ind:Currency a owl:Class;
+  rdfs:label "Currency";
+  rdfs:comment "A currency in which orders are placed." .
+
+ind:SalesReason a owl:Class;
+  rdfs:label "Sales reason";
+  rdfs:comment "A reason an internet customer gives for buying." .
+
+ind:SalesOrder a owl:Class;
+  rdfs:label "Sales order";
+  rdfs:comment "An order of one or more lines in one channel; the order count metric is the number of distinct order numbers." .
+
+ind:SalesOrderLine a owl:Class;
+  rdfs:label "Sales order line";
+  rdfs:comment "One line of an order, internet or reseller, carrying quantity, price, cost and sales amounts." .
+
+ind:territoryInCountry a owl:ObjectProperty;
+  rdfs:label "Territory in country";
+  rdfs:comment "Links a territory to its country.";
+  rdfs:domain ind:SalesTerritory;
+  rdfs:range ind:Country .
+
+ind:territoryInGroup a owl:ObjectProperty;
+  rdfs:label "Territory in group";
+  rdfs:comment "Links a territory to its territory group.";
+  rdfs:domain ind:SalesTerritory;
+  rdfs:range ind:TerritoryGroup .
+
+ind:geographyInTerritory a owl:ObjectProperty;
+  rdfs:label "Geography in territory";
+  rdfs:comment "Links a geography to its sales territory.";
+  rdfs:domain ind:Geography;
+  rdfs:range ind:SalesTerritory .
+
+ind:geographyInCountry a owl:ObjectProperty;
+  rdfs:label "Geography in country";
+  rdfs:comment "Links a geography to its country.";
+  rdfs:domain ind:Geography;
+  rdfs:range ind:Country .
+
+ind:marketTerritory a owl:ObjectProperty;
+  rdfs:label "Market territory";
+  rdfs:comment "The territory of the market.";
+  rdfs:domain ind:Market;
+  rdfs:range ind:SalesTerritory .
+
+ind:marketChannel a owl:ObjectProperty;
+  rdfs:label "Market channel";
+  rdfs:comment "The channel of the market.";
+  rdfs:domain ind:Market;
+  rdfs:range ind:Channel .
+
+ind:subcategoryInCategory a owl:ObjectProperty;
+  rdfs:label "Subcategory in category";
+  rdfs:comment "Links a subcategory to its parent category.";
+  rdfs:domain ind:ProductSubcategory;
+  rdfs:range ind:ProductCategory .
+
+ind:productInSubcategory a owl:ObjectProperty;
+  rdfs:label "Product in subcategory";
+  rdfs:comment "Links a product to its subcategory.";
+  rdfs:domain ind:Product;
+  rdfs:range ind:ProductSubcategory .
+
+ind:storeLocatedIn a owl:ObjectProperty;
+  rdfs:label "Store located in";
+  rdfs:comment "Links a store to its city geography.";
+  rdfs:domain ind:Store;
+  rdfs:range ind:Geography .
+
+ind:hasPromotionType a owl:ObjectProperty;
+  rdfs:label "Has promotion type";
+  rdfs:comment "Links a promotion to its type.";
+  rdfs:domain ind:Promotion;
+  rdfs:range ind:PromotionType .
+
+ind:orderInChannel a owl:ObjectProperty;
+  rdfs:label "Order in channel";
+  rdfs:comment "The channel of the order, Internet or Reseller.";
+  rdfs:domain ind:SalesOrder;
+  rdfs:range ind:Channel .
+
+ind:orderPlacedByCustomer a owl:ObjectProperty;
+  rdfs:label "Placed by customer";
+  rdfs:comment "The customer of an internet order; reseller orders have none.";
+  rdfs:domain ind:SalesOrder;
+  rdfs:range ind:Customer .
+
+ind:orderPlacedByStore a owl:ObjectProperty;
+  rdfs:label "Placed by store";
+  rdfs:comment "The store of a reseller order; internet orders have none.";
+  rdfs:domain ind:SalesOrder;
+  rdfs:range ind:Store .
+
+ind:lineOfOrder a owl:ObjectProperty;
+  rdfs:label "Line of order";
+  rdfs:comment "Links a line to its order.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:SalesOrder .
+
+ind:lineOrderDate a owl:ObjectProperty;
+  rdfs:label "Order date";
+  rdfs:comment "The day the order was placed.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:CalendarDay .
+
+ind:lineForProduct a owl:ObjectProperty;
+  rdfs:label "Line for product";
+  rdfs:comment "The product sold on the line.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:Product .
+
+ind:lineInTerritory a owl:ObjectProperty;
+  rdfs:label "Line in territory";
+  rdfs:comment "The sales territory of the line.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:SalesTerritory .
+
+ind:lineHasPromotion a owl:ObjectProperty;
+  rdfs:label "Line has promotion";
+  rdfs:comment "The promotion applied to the line.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:Promotion .
+
+ind:lineInCurrency a owl:ObjectProperty;
+  rdfs:label "Line in currency";
+  rdfs:comment "The currency of the order; money columns are not converted.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:Currency .
+
+ind:lineHasSalesReason a owl:ObjectProperty;
+  rdfs:label "Line has sales reason";
+  rdfs:comment "A reason given for buying an internet order line.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range ind:SalesReason .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/calendarDayId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The day written as yyyymmdd.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The day name of the date.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/calendarDate>
+  a owl:DatatypeProperty;
+  rdfs:comment "The date of the day.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:date .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/dayName>
+  a owl:DatatypeProperty;
+  rdfs:comment "The weekday name.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/dayOfMonth>
+  a owl:DatatypeProperty;
+  rdfs:comment "The day number within the month.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/monthName>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the month.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/monthNumber>
+  a owl:DatatypeProperty;
+  rdfs:comment "The number of the month in the year.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/calendarQuarter>
+  a owl:DatatypeProperty;
+  rdfs:comment "The calendar quarter of the day.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/calendarYear>
+  a owl:DatatypeProperty;
+  rdfs:comment "The calendar year of the day.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/fiscalQuarter>
+  a owl:DatatypeProperty;
+  rdfs:comment "The fiscal quarter of the day.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#CalendarDay/fiscalYear>
+  a owl:DatatypeProperty;
+  rdfs:comment "The fiscal year of the day.";
+  rdfs:domain ind:CalendarDay;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesTerritory/salesTerritoryId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The territory key that identifies one sales territory.";
+  rdfs:domain ind:SalesTerritory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesTerritory/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The territory name such as Northwest or France.";
+  rdfs:domain ind:SalesTerritory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#TerritoryGroup/territoryGroupId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The group name that identifies it: North America, Europe or Pacific.";
+  rdfs:domain ind:TerritoryGroup;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#TerritoryGroup/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the territory group.";
+  rdfs:domain ind:TerritoryGroup;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Country/countryId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The country name that identifies the country.";
+  rdfs:domain ind:Country;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Country/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the country.";
+  rdfs:domain ind:Country;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Geography/geographyId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The geography key that identifies one city location.";
+  rdfs:domain ind:Geography;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Geography/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The city name of the geography.";
+  rdfs:domain ind:Geography;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Geography/city>
+  a owl:DatatypeProperty;
+  rdfs:comment "The city.";
+  rdfs:domain ind:Geography;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Geography/stateProvince>
+  a owl:DatatypeProperty;
+  rdfs:label "State or province";
+  rdfs:comment "The state or province of the city.";
+  rdfs:domain ind:Geography;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Geography/postalCode>
+  a owl:DatatypeProperty;
+  rdfs:comment "The postal code.";
+  rdfs:domain ind:Geography;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Channel/channelId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The channel name, Internet or Reseller.";
+  rdfs:domain ind:Channel;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Channel/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the channel.";
+  rdfs:domain ind:Channel;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Market/marketId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The combination of one territory and one channel.";
+  rdfs:domain ind:Market;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Market/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the market, built from territory and channel.";
+  rdfs:domain ind:Market;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#ProductCategory/productCategoryId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The category key that identifies the category.";
+  rdfs:domain ind:ProductCategory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#ProductCategory/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The category name such as Bikes.";
+  rdfs:domain ind:ProductCategory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#ProductSubcategory/productSubcategoryId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The subcategory key that identifies the subcategory.";
+  rdfs:domain ind:ProductSubcategory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#ProductSubcategory/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The subcategory name such as Helmets.";
+  rdfs:domain ind:ProductSubcategory;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/productId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The product key of one product row for one price period.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The product name.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/productCode>
+  a owl:DatatypeProperty;
+  rdfs:comment "The business code shared by all price periods of a product, such as HL-U509-R.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/color>
+  a owl:DatatypeProperty;
+  rdfs:comment "The color of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/standardCost>
+  a owl:DatatypeProperty;
+  rdfs:comment "The standard cost in USD.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/listPrice>
+  a owl:DatatypeProperty;
+  rdfs:comment "The list price in USD.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/dealerPrice>
+  a owl:DatatypeProperty;
+  rdfs:comment "The dealer price in USD.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/size>
+  a owl:DatatypeProperty;
+  rdfs:comment "The size of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/productLine>
+  a owl:DatatypeProperty;
+  rdfs:comment "The product line of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/productClass>
+  a owl:DatatypeProperty;
+  rdfs:label "Class";
+  rdfs:comment "The class of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/style>
+  a owl:DatatypeProperty;
+  rdfs:comment "The style of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/modelName>
+  a owl:DatatypeProperty;
+  rdfs:comment "The model name of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/description>
+  a owl:DatatypeProperty;
+  rdfs:comment "The description of the product.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Product/status>
+  a owl:DatatypeProperty;
+  rdfs:comment "Current, or empty for an old price period.";
+  rdfs:domain ind:Product;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/storeId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The store key that identifies one reseller store.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The store name.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/businessType>
+  a owl:DatatypeProperty;
+  rdfs:comment "The business type of the store.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/numberEmployees>
+  a owl:DatatypeProperty;
+  rdfs:label "Number of employees";
+  rdfs:comment "The number of employees of the store.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/storeProductLine>
+  a owl:DatatypeProperty;
+  rdfs:comment "The product line the store carries.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Store/yearOpened>
+  a owl:DatatypeProperty;
+  rdfs:comment "The year the store opened.";
+  rdfs:domain ind:Store;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Customer/customerId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The customer key that identifies one internet customer.";
+  rdfs:domain ind:Customer;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Customer/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the customer.";
+  rdfs:domain ind:Customer;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/promotionId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The promotion key that identifies one campaign.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The promotion name; No Discount is the default.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/discountPct>
+  a owl:DatatypeProperty;
+  rdfs:label "Discount percentage";
+  rdfs:comment "The discount as a fraction, where 0.02 means 2 percent.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/promotionCategory>
+  a owl:DatatypeProperty;
+  rdfs:comment "The category of the promotion.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/startDate>
+  a owl:DatatypeProperty;
+  rdfs:comment "The first day of the promotion.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:date .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Promotion/endDate>
+  a owl:DatatypeProperty;
+  rdfs:comment "The last day of the promotion.";
+  rdfs:domain ind:Promotion;
+  rdfs:range xsd:date .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#PromotionType/promotionTypeId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The type name that identifies it.";
+  rdfs:domain ind:PromotionType;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#PromotionType/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the promotion type.";
+  rdfs:domain ind:PromotionType;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Currency/currencyId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The currency key that identifies one currency.";
+  rdfs:domain ind:Currency;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Currency/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The currency name.";
+  rdfs:domain ind:Currency;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#Currency/currencyCode>
+  a owl:DatatypeProperty;
+  rdfs:comment "The code of the currency.";
+  rdfs:domain ind:Currency;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesReason/salesReasonId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The sales reason key that identifies one reason.";
+  rdfs:domain ind:SalesReason;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesReason/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The name of the sales reason.";
+  rdfs:domain ind:SalesReason;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesReason/salesReasonType>
+  a owl:DatatypeProperty;
+  rdfs:comment "The type of the reason.";
+  rdfs:domain ind:SalesReason;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrder/salesOrderId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The order number.";
+  rdfs:domain ind:SalesOrder;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrder/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The order number used as the order name.";
+  rdfs:domain ind:SalesOrder;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/salesOrderLineId>
+  a owl:DatatypeProperty;
+  rdfs:comment "The order number together with the order line number.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/name>
+  a owl:DatatypeProperty;
+  rdfs:comment "The order number and line number as a label.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:string .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/orderLineNumber>
+  a owl:DatatypeProperty;
+  rdfs:comment "The number of the line within the order.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/shipDate>
+  a owl:DatatypeProperty;
+  rdfs:comment "The day the line was shipped.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:date .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/orderQuantity>
+  a owl:DatatypeProperty;
+  rdfs:comment "The number of units on the line.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:integer .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/unitPrice>
+  a owl:DatatypeProperty;
+  rdfs:comment "The price per unit in USD.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/discountAmount>
+  a owl:DatatypeProperty;
+  rdfs:comment "The discount of the line in USD.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/totalProductCost>
+  a owl:DatatypeProperty;
+  rdfs:comment "The standard cost of the line in USD.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/salesAmount>
+  a owl:DatatypeProperty;
+  rdfs:comment "The sales value of the line in USD after discount, before tax and freight.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/taxAmount>
+  a owl:DatatypeProperty;
+  rdfs:comment "The tax of the line in USD.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .
+
+<http://aws.amazon.com/context/induced/oi-f35b89ceb3ca4e0bb46e030578967fc3#SalesOrderLine/freight>
+  a owl:DatatypeProperty;
+  rdfs:comment "The freight charge of the line in USD.";
+  rdfs:domain ind:SalesOrderLine;
+  rdfs:range xsd:decimal .

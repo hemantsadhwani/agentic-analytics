@@ -200,6 +200,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }} # one Google client for dev and prod
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_ingest_approved_senders: ${{ secrets.INGEST_APPROVED_SENDERS_PROD }} # ADR-0048; unset = nobody
         run: |
           terraform -chdir=infra/envs/prod init -backend-config="bucket=$STATE_BUCKET"
           # The AG-UI URL's host from prod's own state (ADR-0031, agui.tf). As TF_VAR_, not -var:
@@ -234,6 +235,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_ingest_approved_senders: ${{ secrets.INGEST_APPROVED_SENDERS_PROD }} # ADR-0048; unset = nobody
         run: |
           HOST=$(terraform -chdir=infra/envs/prod output -raw agui_url_host 2>/dev/null || true)
           if [ "$HOST" = "$AGUI_HOST" ]; then echo "AG-UI routes already planned with host '$HOST'."; exit 0; fi

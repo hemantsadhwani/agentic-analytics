@@ -40,6 +40,11 @@ SOURCE = "doc"
 EVERYONE = "all"
 
 
+class Rejected(ValueError):
+    """The file is refused (wrong place, wrong type, over a cap, a sender we do not know). Not retried,
+    nothing indexed."""
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -131,7 +136,7 @@ class PageRead(BaseModel):
 class Quarantined(BaseModel):
     """A chunk that failed a check. Stored with the reason, never indexed, never sent to a model."""
     id: str
-    reason: Literal["injection", "pii", "unconfirmed_numbers"]
+    reason: Literal["injection", "pii", "unconfirmed_numbers", "taken_out", "hidden_text"]
     detail: str                                # masked: never the personal data itself
     title: str = ""
     meta: dict[str, Any] = Field(default_factory=dict)

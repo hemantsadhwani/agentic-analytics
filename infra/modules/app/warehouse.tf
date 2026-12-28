@@ -42,6 +42,7 @@ locals {
     local.demand_on ? { demand_worker = aws_iam_role.demand_worker[0] } : {},
     local.long_on ? { long = aws_iam_role.long[0] } : {},
     local.learning_on ? { learning = aws_iam_role.learning[0] } : {},
+    local.screening_on ? { ingest = aws_iam_role.ingest[0] } : {}, # the clash check (ADR-0048)
   ) : {}
 
   # The address, as soon as the cluster exists: after a step back from "read", the forecast store in S3 still

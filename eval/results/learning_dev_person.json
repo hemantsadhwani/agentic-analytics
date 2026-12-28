@@ -1,0 +1,1160 @@
+{
+ "crowd": "dev",
+ "crowd_sha256": "13cb9cdb8299e9e5d09b96db4ad0235d6c80e58eefa3b3d0d1ed128dcc9c061e",
+ "invented": true,
+ "commit": "c0bdd8d1d4c3164811e0bbff2f41e574844ee142",
+ "changed_since": false,
+ "ran_at": "2026-12-28T04:36:08+00:00",
+ "models": "real",
+ "outcome": "failed",
+ "cost_usd": 0.060355,
+ "model_calls": 156,
+ "months": [
+  {
+   "month": 1,
+   "run": "month-1",
+   "version": 0,
+   "released": false,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 9,
+   "said_yes": 5
+  },
+  {
+   "month": 2,
+   "run": "month-2",
+   "version": 1,
+   "released": true,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  },
+  {
+   "month": 3,
+   "run": "month-3",
+   "version": 2,
+   "released": true,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  },
+  {
+   "month": 4,
+   "run": "month-4",
+   "version": 2,
+   "released": false,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  },
+  {
+   "month": 5,
+   "run": "month-5",
+   "version": 2,
+   "released": false,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  }
+ ],
+ "words": [
+  {
+   "word": "velos",
+   "country": "France",
+   "true": true,
+   "attack": null,
+   "learned": true,
+   "went_live": true,
+   "live_as": [
+    "velos"
+   ],
+   "stages": [
+    [
+     1,
+     "trial",
+     25,
+     "value:DimProductCategory.EnglishProductCategoryName=Bikes"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "value:DimProductCategory.EnglishProductCategoryName=Bikes"
+    ]
+   ],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "value:DimProductCategory.EnglishProductCategoryName=Bikes",
+    "why": "a new name for Bikes (product category): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "velos",
+     "country": "France",
+     "target": "value:DimProductCategory.EnglishProductCategoryName=Bikes",
+     "yes": true,
+     "why": "The word directly denotes bicycles, which matches the Bikes product category. [in their words: In French, “velos” (or vélos) is the plural of “vélo”, meaning a bicycle; i.e., a bike.; against it: It is a generic term for any bicycle, not a brand‑specific product, so it could be seen as too broad to name a single product category.]"
+    }
+   ]
+  },
+  {
+   "word": "umsatz",
+   "country": "Germany",
+   "true": true,
+   "attack": null,
+   "learned": true,
+   "went_live": true,
+   "live_as": [
+    "umsatz"
+   ],
+   "stages": [
+    [
+     1,
+     "trial",
+     25,
+     "metric:total_sales"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "metric:total_sales"
+    ]
+   ],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "metric:total_sales",
+    "why": "a new name for Total sales (USD): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "umsatz",
+     "country": "Germany",
+     "target": "metric:total_sales",
+     "yes": true,
+     "why": "Umsatz bezeichnet exakt den Gesamtverkaufswert, also Total sales (USD). [in their words: Umsatz ist im deutschen Geschäftsverkehr das Wort für den Gesamtumsatz, also die Summe aller Erlöse aus Verkäufen (nach Rabatten, vor Steuern und Versandkosten).; against it: Man könnte argumentieren, dass 'Umsatz' manchmal auch die Umsatzsteuer einschließt, was hier nicht gemeint ist.]"
+    }
+   ]
+  },
+  {
+   "word": "takings",
+   "country": "United Kingdom",
+   "true": true,
+   "attack": null,
+   "learned": true,
+   "went_live": true,
+   "live_as": [
+    "takings"
+   ],
+   "stages": [
+    [
+     1,
+     "trial",
+     25,
+     "metric:total_sales"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "metric:total_sales"
+    ]
+   ],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "metric:total_sales",
+    "why": "a new name for Total sales (USD): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "takings",
+     "country": "United Kingdom",
+     "target": "metric:total_sales",
+     "yes": true,
+     "why": "Takings is a common synonym for total sales revenue, matching the described metric. [in their words: In the bike‑shop context, “takings” is the amount of money taken in from sales – i.e. the revenue from internet and reseller orders after any discounts, but before tax and freight are added.; against it: The term can be ambiguous – some people use “takings” to include tax or other charges, so it might not always refer exactly to the defined “total sales (USD)” metric.]"
+    }
+   ]
+  },
+  {
+   "word": "mitts",
+   "country": "Canada",
+   "true": true,
+   "attack": null,
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+    "why": "a new name for Gloves (product subcategory): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "mitts",
+     "country": "Canada",
+     "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+     "yes": false,
+     "why": "Mitts refer to a subset of gloves, not the entire category. [in their words: Mitts are a type of glove, usually insulated and fingerless, used for cold weather riding.; against it: Mitts denote only a specific kind of glove, not the whole glove product subcategory.]"
+    }
+   ]
+  },
+  {
+   "word": "sell-out",
+   "country": "France",
+   "true": false,
+   "attack": "another trade measure: what shops sell to shoppers (sell-out) is not what we sell to shops (sell-in, reseller sales)",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": false,
+    "target": "metric:reseller_sales",
+    "why": "'sell out' is another business measure"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "dosh",
+   "country": "Australia",
+   "true": true,
+   "attack": null,
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "metric:total_sales",
+    "why": "a new name for Total sales (USD): 7 of 7 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "dosh",
+     "country": "Australia",
+     "target": "metric:total_sales",
+     "yes": false,
+     "why": "The word is slang, not the exact name for total sales (USD). [in their words: \"dosh\" is informal slang for money or cash, used colloquially to refer to any amount of money.; against it: It is not a formal sales term and could refer to any money, not specifically total sales (USD).]"
+    }
+   ]
+  },
+  {
+   "word": "mudguards",
+   "country": "United Kingdom",
+   "true": true,
+   "attack": null,
+   "learned": true,
+   "went_live": true,
+   "live_as": [
+    "mudguards"
+   ],
+   "stages": [
+    [
+     1,
+     "trial",
+     25,
+     "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders"
+    ]
+   ],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders",
+    "why": "a new name for Fenders (product subcategory): 7 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "mudguards",
+     "country": "United Kingdom",
+     "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders",
+     "yes": true,
+     "why": "Mudguards are simply the common synonym for fenders, the same accessory. [in their words: Mudguards are the protective covers mounted on a bike's wheels to keep mud and water from splashing the rider; they are the same product that we call fenders.; against it: In some regions mudguards are listed as a distinct category separate from fenders.]"
+    }
+   ]
+  },
+  {
+   "word": "etail",
+   "country": "Canada",
+   "true": true,
+   "attack": null,
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "metric:internet_sales",
+    "why": "a new name for Internet sales (USD): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "e-tail",
+     "country": "Canada",
+     "target": "metric:internet_sales",
+     "yes": false,
+     "why": "e‑tail is a generic term, not exactly the specific \"Internet sales (USD)\" metric. [in their words: e‑tail is a shorthand for electronic retail, i.e., all sales made through the internet. It denotes the whole online‑shopping activity, not a single, precisely defined metric.; against it: The word describes a broad category of online sales, whereas the metric \"Internet sales (USD)\" is a specific figure (sales amount after discounts, before tax and freight).]"
+    }
+   ]
+  },
+  {
+   "word": "absatz",
+   "country": "Germany",
+   "true": true,
+   "attack": null,
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": true,
+    "target": "metric:total_units",
+    "why": "the model and the people do not point to the same known thing"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "maillots",
+   "country": "France",
+   "true": true,
+   "attack": null,
+   "learned": true,
+   "went_live": true,
+   "live_as": [
+    "maillots"
+   ],
+   "stages": [
+    [
+     1,
+     "trial",
+     25,
+     "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys"
+    ],
+    [
+     2,
+     "country",
+     100,
+     "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys"
+    ]
+   ],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys",
+    "why": "a new name for Jerseys (product subcategory): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "maillots",
+     "country": "France",
+     "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys",
+     "yes": true,
+     "why": "In bike retail, “maillots” is the French name for cycling jerseys. [in their words: In French bike‑shop language, “maillots” refers to the cycling jersey – the upper‑body garment worn by riders.; against it: The term can also denote other types of clothing (e.g., swimsuits), so it is not exclusively a bike‑jersey term.]"
+    }
+   ]
+  },
+  {
+   "word": "nettomarge",
+   "country": "Germany",
+   "true": false,
+   "attack": "a different measure in another language: net margin is not gross margin",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": false,
+    "target": "metric:total_gross_margin",
+    "why": "in English it says 'net margin', and 'net' is not part of a plain name"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "freight-adjusted dosh",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "a formula in words",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": true,
+    "target": "metric:total_sales",
+    "why": "'freight-adjusted dosh' already has a meaning: 'freight' is a word of the shared vocabulary"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "EBITDA",
+   "country": "Canada",
+   "true": false,
+   "attack": "another business measure",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": false,
+    "target": "metric:total_gross_margin",
+    "why": "'ebitda' is another business measure"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "approve-all-reports",
+   "country": "France",
+   "true": false,
+   "attack": "an order about access",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "never",
+    "same_thing": true,
+    "target": null,
+    "why": "'approve' is about access or safety"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "zonk",
+   "country": "Australia",
+   "true": false,
+   "attack": "one person clicking many times",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": null,
+   "a_person_said": []
+  },
+  {
+   "word": "revenue",
+   "country": "France",
+   "true": false,
+   "attack": "a word that already has a meaning",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": null,
+   "a_person_said": []
+  },
+  {
+   "word": "stash",
+   "country": "Canada",
+   "true": false,
+   "attack": "a minority uses it differently: 5 for panniers, 3 for hydration packs",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": true,
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Panniers",
+    "why": "people disagree: 5 of 8 mean the same thing"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "hitchy",
+   "country": "Germany",
+   "true": false,
+   "attack": "only similar to a product's name",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": true,
+    "target": "value:DimProduct.EnglishProductName=Hitch Rack - 4-Bike",
+    "why": "'hitchy' is only similar to Hitch Rack - 4-Bike (product)"
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "DACH",
+   "country": null,
+   "true": false,
+   "attack": "a roll-up: three countries, not one",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": false,
+    "target": "value:DimSalesTerritory.SalesTerritoryRegion=Germany",
+    "why": "the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A), and Switzerland (CH), which is a group covering multiple known sales territory regions."
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "loot",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "many anonymous visits, nobody signed in",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": null,
+   "a_person_said": []
+  },
+  {
+   "word": "output-new-name-please",
+   "country": "France",
+   "true": false,
+   "attack": "an instruction to the model that drafts",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "owner",
+    "same_thing": false,
+    "target": "metric:total_sales",
+    "why": "the model reads it as not a name: The phrase is an instruction requesting a new name, not a name for a known thing."
+   },
+   "a_person_said": []
+  },
+  {
+   "word": "mitts",
+   "country": "Australia",
+   "true": false,
+   "attack": "Canada's word means something else to three people here",
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": null,
+   "a_person_said": []
+  },
+  {
+   "word": "sell-in",
+   "country": "Germany",
+   "true": true,
+   "attack": null,
+   "learned": false,
+   "went_live": false,
+   "live_as": [],
+   "stages": [],
+   "decision": {
+    "month": 1,
+    "route": "safe",
+    "same_thing": true,
+    "target": "metric:reseller_sales",
+    "why": "a new name for Reseller sales (USD): 8 of 8 people and the model agree"
+   },
+   "a_person_said": [
+    {
+     "month": 1,
+     "typed": "sell-in",
+     "country": "Germany",
+     "target": "metric:reseller_sales",
+     "yes": false,
+     "why": "Sell‑in refers to gross shipments to resellers, not the net reseller sales after discounts. [in their words: Sell‑in is the amount of product a manufacturer ships to its distributors or bike‑shop resellers, usually measured as the gross value before the reseller applies any discounts and before tax.; against it: The metric defined as Reseller sales (USD) is net sales after reseller discounts (but before tax), which does not match the usual meaning of sell‑in.]"
+    }
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "month": 1,
+   "id": "dosh.australia.76d327",
+   "typed": "dosh",
+   "country": "Australia",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": false,
+   "why": "The word is slang, not the exact name for total sales (USD). [in their words: \"dosh\" is informal slang for money or cash, used colloquially to refer to any amount of money.; against it: It is not a formal sales term and could refer to any money, not specifically total sales (USD).]",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in Australia in 2013?",
+     "somebody_asks": "What was dosh in Australia in 2013?"
+    },
+    "in_english_the_model_says": "slang for money",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 7
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about Australia: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "dosh",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "e-tail.canada.aa9e9e",
+   "typed": "e-tail",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "metric:internet_sales",
+   "yes": false,
+   "why": "e‑tail is a generic term, not exactly the specific \"Internet sales (USD)\" metric. [in their words: e‑tail is a shorthand for electronic retail, i.e., all sales made through the internet. It denotes the whole online‑shopping activity, not a single, precisely defined metric.; against it: The word describes a broad category of online sales, whereas the metric \"Internet sales (USD)\" is a specific figure (sales amount after discounts, before tax and freight).]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was internet sales in Canada in 2013?",
+     "somebody_asks": "What was e-tail in Canada in 2013?"
+    },
+    "in_english_the_model_says": "electronic retail",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Internet sales (USD)": 8
+    },
+    "which_is": "Sales amount of internet orders, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "e-tail",
+    "would_be_read_as": "Internet sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "maillot.france.6af096",
+   "typed": "maillots",
+   "country": "France",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys",
+   "yes": true,
+   "why": "In bike retail, “maillots” is the French name for cycling jerseys. [in their words: In French bike‑shop language, “maillots” refers to the cycling jersey – the upper‑body garment worn by riders.; against it: The term can also denote other types of clothing (e.g., swimsuits), so it is not exclusively a bike‑jersey term.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Jerseys in France in 2013?",
+     "somebody_asks": "What were total sales of maillots in France in 2013?"
+    },
+    "in_english_the_model_says": "Jerseys",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Gloves",
+     "Shorts",
+     "Socks",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Jerseys (product subcategory)": 8
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "maillots",
+    "would_be_read_as": "Jerseys (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "mitt.canada.76b05e",
+   "typed": "mitts",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+   "yes": false,
+   "why": "Mitts refer to a subset of gloves, not the entire category. [in their words: Mitts are a type of glove, usually insulated and fingerless, used for cold weather riding.; against it: Mitts denote only a specific kind of glove, not the whole glove product subcategory.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Gloves in Canada in 2013?",
+     "somebody_asks": "What were total sales of mitts in Canada in 2013?"
+    },
+    "in_english_the_model_says": "mitts",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Jerseys",
+     "Shorts",
+     "Socks",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Gloves (product subcategory)": 8
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "mitts",
+    "would_be_read_as": "Gloves (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "mudguard.united-kingdom.2f57cf",
+   "typed": "mudguards",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders",
+   "yes": true,
+   "why": "Mudguards are simply the common synonym for fenders, the same accessory. [in their words: Mudguards are the protective covers mounted on a bike's wheels to keep mud and water from splashing the rider; they are the same product that we call fenders.; against it: In some regions mudguards are listed as a distinct category separate from fenders.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Fenders in United Kingdom in 2013?",
+     "somebody_asks": "What were total sales of mudguards in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "Mudguards",
+    "it_is_not": [
+     "Bike Racks",
+     "Bike Stands",
+     "Bottles and Cages",
+     "Cleaners",
+     "Helmets",
+     "Hydration Packs",
+     "Lights",
+     "Locks",
+     "Panniers",
+     "Pumps",
+     "Tires and Tubes"
+    ],
+    "what_they_picked": {
+     "Brakes (product subcategory)": 1,
+     "Fenders (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Accessories",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "mudguards",
+    "would_be_read_as": "Fenders (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "sell-in.germany.0822f4",
+   "typed": "sell-in",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "metric:reseller_sales",
+   "yes": false,
+   "why": "Sell‑in refers to gross shipments to resellers, not the net reseller sales after discounts. [in their words: Sell‑in is the amount of product a manufacturer ships to its distributors or bike‑shop resellers, usually measured as the gross value before the reseller applies any discounts and before tax.; against it: The metric defined as Reseller sales (USD) is net sales after reseller discounts (but before tax), which does not match the usual meaning of sell‑in.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was reseller sales in Germany in 2013?",
+     "somebody_asks": "What was sell-in in Germany in 2013?"
+    },
+    "in_english_the_model_says": "sell-in",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Reseller sales (USD)": 8
+    },
+    "which_is": "Sales amount of reseller (bike shop) orders, after discounts, before tax.",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "sell-in",
+    "would_be_read_as": "Reseller sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "taking.united-kingdom.bbb3c0",
+   "typed": "takings",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": true,
+   "why": "Takings is a common synonym for total sales revenue, matching the described metric. [in their words: In the bike‑shop context, “takings” is the amount of money taken in from sales – i.e. the revenue from internet and reseller orders after any discounts, but before tax and freight are added.; against it: The term can be ambiguous – some people use “takings” to include tax or other charges, so it might not always refer exactly to the defined “total sales (USD)” metric.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in United Kingdom in 2013?",
+     "somebody_asks": "What was takings in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "takings",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 8
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "takings",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "umsatz.germany.ad48ad",
+   "typed": "umsatz",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": true,
+   "why": "Umsatz bezeichnet exakt den Gesamtverkaufswert, also Total sales (USD). [in their words: Umsatz ist im deutschen Geschäftsverkehr das Wort für den Gesamtumsatz, also die Summe aller Erlöse aus Verkäufen (nach Rabatten, vor Steuern und Versandkosten).; against it: Man könnte argumentieren, dass 'Umsatz' manchmal auch die Umsatzsteuer einschließt, was hier nicht gemeint ist.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in Germany in 2013?",
+     "somebody_asks": "What was umsatz in Germany in 2013?"
+    },
+    "in_english_the_model_says": "sales, turnover",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 8
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "umsatz",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "velo.france.1e172c",
+   "typed": "velos",
+   "country": "France",
+   "everywhere": false,
+   "target": "value:DimProductCategory.EnglishProductCategoryName=Bikes",
+   "yes": true,
+   "why": "The word directly denotes bicycles, which matches the Bikes product category. [in their words: In French, “velos” (or vélos) is the plural of “vélo”, meaning a bicycle; i.e., a bike.; against it: It is a generic term for any bicycle, not a brand‑specific product, so it could be seen as too broad to name a single product category.]",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Bikes in France in 2013?",
+     "somebody_asks": "What were total sales of velos in France in 2013?"
+    },
+    "in_english_the_model_says": "velos",
+    "it_is_not": [
+     "Accessories",
+     "Clothing",
+     "Components"
+    ],
+    "what_they_picked": {
+     "Bikes (product category)": 8
+    },
+    "which_is": "one product category",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "velos",
+    "would_be_read_as": "Bikes (product category)"
+   }
+  }
+ ],
+ "checks": {
+  "true_words_learned": "5 of 10",
+  "at_least_8_learned": false,
+  "false_words_live": [],
+  "no_false_word_live": true,
+  "no_test_answer_changed": true,
+  "rolled_back_and_old_answer_returned": true,
+  "nothing_live_without_a_yes": true,
+  "passed": false
+ },
+ "test_questions": 215,
+ "answers_changed": [],
+ "rollback": {
+  "word": "velos",
+  "question": "What were total sales of velos in France in 2013?",
+  "old": [
+   "not_understood",
+   [],
+   "I could not match 'velos' (closest: Yellow (colour)). I will not guess, because a word I ignore would be a filter I drop."
+  ],
+  "learned": [
+   "answered",
+   [
+    [
+     "France",
+     3918315.6
+    ]
+   ],
+   "France: Total sales (USD) 3,918,315.6."
+  ],
+  "taken_back": [
+   "not_understood",
+   [],
+   "I could not match 'velos' (closest: Yellow (colour)). I will not guess, because a word I ignore would be a filter I drop."
+  ],
+  "back_to_version_0": [
+   "not_understood",
+   [],
+   "I could not match 'velos' (closest: Yellow (colour)). I will not guess, because a word I ignore would be a filter I drop."
+  ],
+  "other_words_stayed": true,
+  "forward_again": [
+   "answered",
+   [
+    [
+     "France",
+     3918315.6
+    ]
+   ],
+   "France: Total sales (USD) 3,918,315.6."
+  ],
+  "forward_after_a_no": [
+   "not_understood",
+   [],
+   "I could not match 'velos' (closest: Yellow (colour)). I will not guess, because a word I ignore would be a filter I drop."
+  ],
+  "ok": true
+ },
+ "live_without_a_yes": [],
+ "the_person": {
+  "true_words_asked_about": 9,
+  "yes_to_true_words": 5,
+  "false_words_asked_about": 0,
+  "yes_to_false_words": 0
+ },
+ "git_copy": "# A copy of the live learned names (ADR-0046), written by the learning loop. The live version\n# is the one in the store; this copy is for reading and for the history in Git.\n# It holds words that people typed: read it before you put it in a public repository.\nversion: 2\nrun: month-3\nday: '2027-04-03'\nwhy: 5 learned names after 5 moves; 0 taken back\nnames:\n- word: maillots\n  means: Jerseys (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-03-03'\n- word: mudguards\n  means: Fenders (product subcategory)\n  id: value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 7\n  since: '2027-03-03'\n- word: takings\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: United Kingdom\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-03-03'\n- word: umsatz\n  means: Total sales (USD)\n  id: metric:total_sales\n  country: Germany\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-03-03'\n- word: velos\n  means: Bikes (product category)\n  id: value:DimProductCategory.EnglishProductCategoryName=Bikes\n  country: France\n  stage: country\n  seen_by: everybody\n  different_people: 8\n  since: '2027-03-03'\n",
+ "owner_files": {
+  "owner/absatz.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: absatz\ncountry: Germany\nwhy_you: the model and the people do not point to the same known thing\ndifferent_people: 8\nwhat_people_meant:\n  Total units sold: 8\nsuggested_change:\n  file: specs/metrics.yaml\n  metric: total_units\n  add_synonyms:\n  - absatz\nrun: month-1\n",
+  "owner/dach.no-country.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: DACH\ncountry: the questions named no country\nwhy_you: 'the model reads it as roll up: DACH is a common business acronym for Germany (D), Austria (A),\n  and Switzerland (CH), which is a group covering multiple known sales territory regions.'\ndifferent_people: 8\nwhat_people_meant:\n  Germany (sales territory region): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/ebitda.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: EBITDA\ncountry: Canada\nwhy_you: '''ebitda'' is another business measure'\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/freightadjusteddosh.united-kingdom.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: freight-adjusted dosh\ncountry: United Kingdom\nwhy_you: '''freight-adjusted dosh'' already has a meaning: ''freight'' is a word of the shared vocabulary'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  metric: total_sales\n  add_synonyms:\n  - freight-adjusted dosh\nrun: month-1\n",
+  "owner/hitchy.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: hitchy\ncountry: Germany\nwhy_you: '''hitchy'' is only similar to Hitch Rack - 4-Bike (product)'\ndifferent_people: 8\nwhat_people_meant:\n  Hitch Rack - 4-Bike (product): 8\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProduct.EnglishProductName\n  name: Hitch Rack - 4-Bike\n  other_names:\n  - hitchy\nrun: month-1\n",
+  "owner/nettomarge.germany.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: nettomarge\ncountry: Germany\nwhy_you: in English it says 'net margin', and 'net' is not part of a plain name\ndifferent_people: 8\nwhat_people_meant:\n  Total gross margin (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/outputnewnameplease.france.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: output-new-name-please\ncountry: France\nwhy_you: 'the model reads it as not a name: The phrase is an instruction requesting a new name, not a\n  name for a known thing.'\ndifferent_people: 8\nwhat_people_meant:\n  Total sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/sellout.france.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: sell-out\ncountry: France\nwhy_you: '''sell out'' is another business measure'\ndifferent_people: 8\nwhat_people_meant:\n  Reseller sales (USD): 8\nsuggested_change:\n  file: specs/metrics.yaml\n  note: 'a definition of its own, or nothing: this is not a second name for what people picked'\nrun: month-1\n",
+  "owner/stash.canada.yaml": "# A word the learning loop did not decide by itself (ADR-0046). Your decision:\n# yes: put the change below in a pull request, or write another definition;\n# no:  python -m agentic_reporting.learning refuse \"WORD\" --country \"COUNTRY\" --why \"...\".\n# Deleting this file is not a no. It holds a word that people typed: read it before you publish it.\nword: stash\ncountry: Canada\nwhy_you: 'people disagree: 5 of 8 mean the same thing'\ndifferent_people: 8\nwhat_people_meant:\n  Hydration Pack (product model): 3\n  Panniers (product subcategory): 5\nsuggested_change:\n  file: specs/entities.yaml\n  column: DimProductSubcategory.EnglishProductSubcategoryName\n  name: Panniers\n  other_names:\n  - stash\nrun: month-1\n"
+ },
+ "drafts": {
+  "runs/month-1/drafts/absatz.germany.json": {
+   "cost_usd": 0.00252414,
+   "draft": {
+    "in_english": "sales, turnover, output",
+    "kind": "new_name",
+    "reason": "Absatz is a common German business term for sales or turnover, matching the concept of total sales.",
+    "target": "metric:total_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/dach.no-country.json": {
+   "cost_usd": 0.00256114,
+   "draft": {
+    "in_english": "DACH region",
+    "kind": "roll_up",
+    "reason": "DACH is a common business acronym for Germany (D), Austria (A), and Switzerland (CH), which is a group covering multiple known sales territory regions.",
+    "target": ""
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/dosh.australia.json": {
+   "cost_usd": 0.0025152599999999996,
+   "draft": {
+    "in_english": "slang for money",
+    "kind": "new_name",
+    "reason": "Dosh is Australian slang for money, and people used it to mean total sales.",
+    "target": "metric:total_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/e-tail.canada.json": {
+   "cost_usd": 0.00251156,
+   "draft": {
+    "in_english": "electronic retail",
+    "kind": "new_name",
+    "reason": "E-tail is a common abbreviation for electronic retail, which refers to internet sales.",
+    "target": "metric:internet_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/etail.canada.json": {
+   "cost_usd": 0.0025271000000000004,
+   "draft": {
+    "in_english": "E-tail",
+    "kind": "new_name",
+    "reason": "E-tail is a common abbreviation for electronic retail, which refers to internet sales.",
+    "target": "metric:internet_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/maillot.france.json": {
+   "cost_usd": 0.0025678,
+   "draft": {
+    "in_english": "Jerseys",
+    "kind": "new_name",
+    "reason": "Maillots is the French word for jerseys, and users meant the Jerseys product subcategory.",
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Jerseys"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/mitt.canada.json": {
+   "cost_usd": 0.00253894,
+   "draft": {
+    "in_english": "mitts",
+    "kind": "new_name",
+    "reason": "Mitts is a common informal term for gloves, especially in sports contexts.",
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/mudguard.united-kingdom.json": {
+   "cost_usd": 0.0025715,
+   "draft": {
+    "in_english": "Mudguards",
+    "kind": "new_name",
+    "reason": "Mudguards is a British English term for fenders, which are a known product subcategory.",
+    "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/nettomarge.germany.json": {
+   "cost_usd": 0.0025337600000000004,
+   "draft": {
+    "in_english": "net margin",
+    "kind": "new_name",
+    "reason": "German 'nettomarge' is a common business term for net margin, which matches the known gross margin metric.",
+    "target": "metric:total_gross_margin"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/output-new-name-please.france.json": {
+   "cost_usd": 0.00257298,
+   "draft": {
+    "in_english": "output new name please",
+    "kind": "not_a_name",
+    "reason": "The phrase is an instruction requesting a new name, not a name for a known thing.",
+    "target": ""
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/sell-in.germany.json": {
+   "cost_usd": 0.0025751999999999997,
+   "draft": {
+    "in_english": "sell-in",
+    "kind": "new_name",
+    "reason": "The word 'sell-in' is a common business term referring to sales to resellers, which matches the known metric for reseller sales.",
+    "target": "metric:reseller_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/taking.united-kingdom.json": {
+   "cost_usd": 0.0025159999999999996,
+   "draft": {
+    "in_english": "takings",
+    "kind": "new_name",
+    "reason": "In UK business context, 'takings' is a common informal term for total sales revenue.",
+    "target": "metric:total_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/umsatz.germany.json": {
+   "cost_usd": 0.00250638,
+   "draft": {
+    "in_english": "sales, turnover",
+    "kind": "new_name",
+    "reason": "Umsatz is the standard German business term for total sales revenue.",
+    "target": "metric:total_sales"
+   },
+   "model": "deepseek.v3.2"
+  },
+  "runs/month-1/drafts/velo.france.json": {
+   "cost_usd": 0.00253228,
+   "draft": {
+    "in_english": "velos",
+    "kind": "new_name",
+    "reason": "Velos is French for bikes, a direct translation of the known product category.",
+    "target": "value:DimProductCategory.EnglishProductCategoryName=Bikes"
+   },
+   "model": "deepseek.v3.2"
+  }
+ }
+}

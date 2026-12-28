@@ -149,11 +149,11 @@ locals {
   # wins, and States.ALL must come last.
   ingest_retry = [
     # a refusal or a parse that cannot work: never retried, straight to the fail step
-    { ErrorEquals = ["Rejected", "ParseFailed", "IndexRejected", "ValueError"], MaxAttempts = 0 },
+    { ErrorEquals = concat(["Rejected", "ParseFailed", "IndexRejected", "ValueError"], local.screening_no_retry), MaxAttempts = 0 },
     # someone else is busy (Bedrock throttles, the index lost a race, Lambda is short of room):
     # wait and try again, longer each time, with jitter so parallel items do not retry together
-    { ErrorEquals = ["Throttled", "IndexBusy", "ThrottlingException", "Lambda.TooManyRequestsException",
-      "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+    { ErrorEquals = concat(["Throttled", "IndexBusy", "ThrottlingException", "Lambda.TooManyRequestsException",
+      "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"], local.screening_retry),
     IntervalSeconds = 5, MaxAttempts = 6, BackoffRate = 2, JitterStrategy = "FULL", MaxDelaySeconds = 120 },
     # anything else: twice more (every step is idempotent, so a retry is always safe)
     { ErrorEquals = ["States.ALL"], IntervalSeconds = 3, MaxAttempts = 2, BackoffRate = 2 },
@@ -349,6 +349,16 @@ resource "aws_s3_bucket_notification" "ingest" {
   count       = local.ingest_on ? 1 : 0
   bucket      = aws_s3_bucket.ingest[0].id
   eventbridge = true
+  # Only with document screening on (screening.tf): S3 also tells the function who signed the upload.
+  dynamic "lambda_function" {
+    for_each = aws_lambda_permission.ingest_sender
+    content {
+      id                  = "who-sent-it"
+      lambda_function_arn = local.ingest_fn_arn
+      events              = ["s3:ObjectCreated:*"]
+      filter_prefix       = local.ingest_prefix
+    }
+  }
 }
 
 # --- the function ------------------------------------------------------------------------------
@@ -406,7 +416,7 @@ resource "aws_lambda_function" "ingest" {
   timeout     = var.ingest_timeout_seconds
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the PDF, page pictures
   environment {
-    variables = {
+    variables = merge({
       INGEST_STORE        = local.ingest_store
       ARTIFACTS_BUCKET    = aws_s3_bucket.artifacts.id
       DATA_KEY            = local.sales_data_key # only its names: the same file the pipeline opens
@@ -417,7 +427,7 @@ resource "aws_lambda_function" "ingest" {
       DOC_INDEX_BUCKET    = local.doc_index_bucket
       PYTHONIOENCODING    = "utf-8"
       ANTHROPIC_API_KEY   = "" # never the Anthropic API from here
-    }
+    }, local.screening_env)    # nothing, unless document screening is on (screening.tf)
   }
   depends_on = [aws_cloudwatch_log_group.ingest, aws_iam_role_policy.ingest,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.ingest_pull_shared]
@@ -475,7 +485,7 @@ resource "aws_sfn_state_machine" "ingest" {
   name       = local.ingest_name
   type       = "STANDARD"
   role_arn   = aws_iam_role.ingest_sfn[0].arn
-  definition = jsonencode(local.ingest_definition)
+  definition = jsonencode(local.screened_definition) # ingest_definition itself when screening is off
   depends_on = [aws_iam_role_policy.ingest_sfn]
 }
 
@@ -496,9 +506,9 @@ locals {
     created = {
       detail_type = "Object Created"
       detail      = {}
-      paths = { bucket = "$.detail.bucket.name", key = "$.detail.object.key",
-      size = "$.detail.object.size" }
-      template = "{\"event\":\"created\",\"bucket\":\"<bucket>\",\"key\":\"<key>\",\"size\":<size>}"
+      paths = merge({ bucket = "$.detail.bucket.name", key = "$.detail.object.key", size = "$.detail.object.size" },
+      local.screening_on ? { version = "$.detail.object.version-id" } : {}) # the door asks about one exact upload
+      template = "{\"event\":\"created\",\"bucket\":\"<bucket>\",\"key\":\"<key>\",\"size\":<size>${local.screening_on ? ",\"version\":\"<version>\"" : ""}}"
     }
     deleted = {
       detail_type = "Object Deleted"
@@ -565,7 +575,7 @@ resource "aws_cloudwatch_event_target" "ingest" {
 resource "aws_cloudwatch_metric_alarm" "ingest_failed" {
   count               = local.ingest_on ? 1 : 0
   alarm_name          = "${local.ingest_name}-failed"
-  alarm_description   = "A document ingestion run failed after its retries. Read the document's record (docs/records/) and the function's log."
+  alarm_description   = "A document ingestion run failed after its retries, or nothing of a new version may be shown${local.screening_on ? ", or an upload was refused at the door (a virus, an unknown sender)" : ""}. Read the document's record (docs/records/) and the function's log."
   namespace           = "AWS/States"
   metric_name         = "ExecutionsFailed"
   dimensions          = { StateMachineArn = local.ingest_sfn_arn }

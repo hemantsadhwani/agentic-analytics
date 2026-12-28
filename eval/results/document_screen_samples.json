@@ -1,0 +1,32 @@
+{
+ "eval": "document_screen_known",
+ "at": "2026-12-27T18:39:28+00:00",
+ "guardrail": "aref-dev-guardrail:1",
+ "question_version": "6547bb77ab2b",
+ "results": [
+  {
+   "document": "price_list",
+   "texts": 81,
+   "characters": 30656,
+   "held": {},
+   "clashes": [],
+   "cost_usd": 0.12363748,
+   "seconds": 24.6
+  },
+  {
+   "document": "product_catalogue",
+   "texts": 66,
+   "characters": 13873,
+   "held": {
+    "doc:product-catalogue:p1:t6": [
+     "code",
+     "guardrail",
+     "model"
+    ]
+   },
+   "clashes": [],
+   "cost_usd": 0.0888679,
+   "seconds": 20.4
+  }
+ ]
+}

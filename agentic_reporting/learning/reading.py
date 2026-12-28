@@ -115,7 +115,7 @@ def _replaceable(question: str, word: str, vocabulary: Vocabulary, as_one: bool)
     if place is None or meaning_today(word, vocabulary) is not None:
         return None
     for match in vocabulary.index.match(question):
-        known = find_word(question, word_key(match.phrase))
+        known = find_word(question, word_key(match.phrase), alone=False)
         if known is not None and known.start < place.end and place.start < known.end:
             return None
     return place

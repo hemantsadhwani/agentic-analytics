@@ -75,7 +75,7 @@ Raw results: `eval/results/agentcore_trial_2026-12-28.json`.
 | Card readable without a token | no (401) | yes |
 | A2A bindings a caller can use | JSON-RPC only | JSON-RPC and HTTP+JSON |
 | Longest work | 8 hours | 15 minutes |
-| Compute for one review | at most about $0.0035 (an upper limit, see below) | $0.0011, from the billed time |
+| Compute for one review | $0.0033, from the metered use | $0.0011, from the billed time |
 
 - **Why slower.** Each session starts a new computer, so each review pays the start. Lambda reuses a warm worker. The first two
   reviews of all, in a smaller run minutes before, took 78 seconds on both (`agentcore_trial_first_2026-12-28.json`).
@@ -84,9 +84,9 @@ Raw results: `eval/results/agentcore_trial_2026-12-28.json`.
   but the caller gets `424 Runtime client error`. The usual way out is to answer 200 with an error inside.
 - **Our own caller would have to change.** The sales assistant uses the HTTP+JSON binding. AgentCore passes on only
   `POST /` and the card.
-- **Cost.** Lambda: 8 reviews, 216.6 billed seconds at 3,008 MB, $0.0000133334 for each GB-second. AgentCore: it charges for the
-  CPU really used, so the limit is both CPUs busy for all of the 31 seconds, plus 3 GB kept for 95 seconds. Prices $0.1276 for
-  each vCPU-hour and $0.0169 for each GB-hour. Neither costs anything when idle.
+- **Cost.** Lambda: 8 reviews, 216.6 billed seconds at 3,008 MB, $0.0000133334 for each GB-second. AgentCore: the
+  same 8 reviews used 0.128 vCPU-hours and 0.614 GB-hours, by its own meter. Prices $0.1276 for each vCPU-hour and $0.0169 for
+  each GB-hour. Neither charges for compute when idle.
 - **What AgentCore needed.** An ARM container on port 9000 that answers `/ping`; `HealthyBusy` while a review runs, or the
   computer is stopped; the second token's header (`X-User-Authorization`) on an allow list; Terraform's AWS provider 6.
 - **The stack** is `infra/agentcore_trial/`, a Terraform root of its own that reads dev's files and changes nothing there. It is

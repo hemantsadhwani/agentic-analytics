@@ -4,6 +4,9 @@ How uploaded PDFs reach the chat, how to switch ingestion on, how to upload, rem
 document, what to do when a run fails, and what it costs. Profile `agentic`, ap-south-1. `<env>`
 is `dev` or `prod`; every name starts with `aref-<env>`.
 
+**Screening** (approved senders, a virus scan, a model question on every text, a look for hidden words) is built and off by default:
+[its own runbook](document_screening.md), [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md).
+
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 ```
@@ -119,6 +122,7 @@ python -m agentic_reporting.ingest --status --store .agentic_reporting/ingest
 | Record status / error | Meaning | What to do |
 |---|---|---|
 | `rejected` (`Rejected`) | The file broke a rule: not a PDF, too big (20 MB), too many pages (60), pictures (80) or scanned pages (10), wrong folder | Nothing is indexed. Fix the file; upload again. A refusal is not an outage: the execution succeeds. |
+| `not published` (`NothingToPublish`) | No text of the new version may be shown: all are held, or it has none. The live version stays, unless it is this very file | The alarm rings, so a person looks. See `quarantined` in the record. With screening on: [release or take out](document_screening.md). Else upload a corrected file |
 | `failed` (`ParseFailed`) | The parser gave up on the file | Open the record's `error.cause`. Try the file on a laptop with the CLI. |
 | `failed` (`Throttled`, `IndexBusy`) after retries | Bedrock said slow down six times; or other runs replaced the index four times in a row | Upload again later; every step continues where it stopped. |
 | `failed` (`IndexRejected`) | The new index failed its gate (a quarantined chunk in it, a chunk missing, a duplicate id) | The old index stays. This is a bug: open an issue with the record. |

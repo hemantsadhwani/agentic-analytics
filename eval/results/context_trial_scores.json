@@ -1,0 +1,217 @@
+{
+ "scored_on": "2026-12-28",
+ "how": "read by hand against specs/metrics.yaml and specs/entities.yaml, by the rules in docs/plans/2026-12-28-aws-context-trial.md",
+ "not_scored": "6 metrics and 3 entities of the operations sample: their tables were not sent",
+ "runs": {
+  "names": {
+   "metrics": {
+    "total_sales": {
+     "mark": "right",
+     "draft_says": "metricFormula: for example total sales as the sum of sales amount"
+    },
+    "total_orders": {
+     "mark": "missed"
+    },
+    "total_units": {
+     "mark": "missed"
+    },
+    "total_gross_margin": {
+     "mark": "missed"
+    },
+    "gross_margin_pct": {
+     "mark": "missed"
+    },
+    "internet_sales": {
+     "mark": "missed"
+    },
+    "internet_orders": {
+     "mark": "missed"
+    },
+    "internet_units": {
+     "mark": "missed"
+    },
+    "internet_gross_margin": {
+     "mark": "missed"
+    },
+    "reseller_sales": {
+     "mark": "missed"
+    },
+    "reseller_orders": {
+     "mark": "missed"
+    },
+    "reseller_units": {
+     "mark": "missed"
+    },
+    "reseller_gross_margin": {
+     "mark": "missed"
+    }
+   },
+   "entities": {
+    "product": {
+     "mark": "right",
+     "draft_says": "productInSubcategory: Product -> ProductSubcategory"
+    },
+    "product model": {
+     "mark": "detail only",
+     "draft_says": "Product/modelName"
+    },
+    "product subcategory": {
+     "mark": "right",
+     "draft_says": "subcategoryInCategory: ProductSubcategory -> ProductCategory"
+    },
+    "product category": {
+     "mark": "right",
+     "draft_says": "class ProductCategory"
+    },
+    "colour": {
+     "mark": "detail only",
+     "draft_says": "Product/color"
+    },
+    "sales territory group": {
+     "mark": "right",
+     "draft_says": "class TerritoryGroup"
+    },
+    "state or province": {
+     "mark": "detail only",
+     "draft_says": "Geography/stateProvince; geographyInTerritory"
+    },
+    "reseller": {
+     "mark": "right",
+     "draft_says": "class Store"
+    },
+    "business type": {
+     "mark": "detail only",
+     "draft_says": "Store/businessType"
+    },
+    "promotion": {
+     "mark": "right",
+     "draft_says": "class Promotion"
+    },
+    "sales territory region": {
+     "mark": "other parent",
+     "draft_says": "territoryInGroup: SalesTerritory -> TerritoryGroup; country is only a detail"
+    },
+    "sales territory country": {
+     "mark": "detail only",
+     "draft_says": "SalesTerritory/country"
+    }
+   },
+   "totals": {
+    "metrics": {
+     "right": 1,
+     "missed": 12
+    },
+    "entities": {
+     "right": 6,
+     "detail only": 5,
+     "other parent": 1
+    }
+   }
+  },
+  "comments": {
+   "metrics": {
+    "total_sales": {
+     "mark": "missed"
+    },
+    "total_orders": {
+     "mark": "right",
+     "draft_says": "SalesOrder: the order count metric is the number of distinct order numbers (our own column comment says so)"
+    },
+    "total_units": {
+     "mark": "missed"
+    },
+    "total_gross_margin": {
+     "mark": "missed"
+    },
+    "gross_margin_pct": {
+     "mark": "missed"
+    },
+    "internet_sales": {
+     "mark": "missed"
+    },
+    "internet_orders": {
+     "mark": "missed"
+    },
+    "internet_units": {
+     "mark": "missed"
+    },
+    "internet_gross_margin": {
+     "mark": "missed"
+    },
+    "reseller_sales": {
+     "mark": "missed"
+    },
+    "reseller_orders": {
+     "mark": "missed"
+    },
+    "reseller_units": {
+     "mark": "missed"
+    },
+    "reseller_gross_margin": {
+     "mark": "missed"
+    }
+   },
+   "entities": {
+    "product": {
+     "mark": "right",
+     "draft_says": "productInSubcategory: Product -> ProductSubcategory"
+    },
+    "product model": {
+     "mark": "detail only",
+     "draft_says": "Product/modelName"
+    },
+    "product subcategory": {
+     "mark": "right",
+     "draft_says": "subcategoryInCategory: ProductSubcategory -> ProductCategory"
+    },
+    "product category": {
+     "mark": "right",
+     "draft_says": "class ProductCategory"
+    },
+    "colour": {
+     "mark": "detail only",
+     "draft_says": "Product/color"
+    },
+    "sales territory group": {
+     "mark": "right",
+     "draft_says": "class TerritoryGroup"
+    },
+    "state or province": {
+     "mark": "detail only",
+     "draft_says": "Geography/stateProvince; geographyInTerritory"
+    },
+    "reseller": {
+     "mark": "right",
+     "draft_says": "class Store"
+    },
+    "business type": {
+     "mark": "detail only",
+     "draft_says": "Store/businessType"
+    },
+    "promotion": {
+     "mark": "right",
+     "draft_says": "class Promotion"
+    },
+    "sales territory region": {
+     "mark": "right",
+     "draft_says": "territoryInCountry: SalesTerritory -> Country"
+    },
+    "sales territory country": {
+     "mark": "other parent",
+     "draft_says": "class Country, but the group hangs on the territory, not on the country"
+    }
+   },
+   "totals": {
+    "metrics": {
+     "missed": 12,
+     "right": 1
+    },
+    "entities": {
+     "right": 7,
+     "detail only": 4,
+     "other parent": 1
+    }
+   }
+  }
+ }
+}

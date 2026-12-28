@@ -146,6 +146,12 @@ run "learning_on" {
     error_message = "the job reads the records and changes none of them, deletes nothing, and has no wildcard grant"
   }
   assert {
+    condition = [for s in jsondecode(aws_iam_role_policy.learning[0].policy).Statement : [s.Action, s.Resource]
+      if s.Effect == "Deny"] == [[["s3:PutObject"],
+    ["${aws_s3_bucket.artifacts.arn}/learning/yeses.json"]]]
+    error_message = "the job can never write the file with the yeses: only a person says yes"
+  }
+  assert {
     condition = alltrue([for s in jsondecode(aws_iam_role_policy.chat_learning[0].policy).Statement :
     s.Action == ["s3:GetObject"] || s.Action == ["secretsmanager:GetSecretValue"]])
     error_message = "the app reads the learned names and can never write them"

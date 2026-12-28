@@ -21,6 +21,10 @@ infra/demo/.terraform.lock.hcl.bak
 # forecasting run outputs (store, MLflow files, model card); rebuilt by the pipeline
 forecasting/out/
 
+# the lock of a sealed eval run, held only while it runs (eval/sealed_run.py)
+eval/results/*.lock
+eval/results/*.once.part
+
 # fine-tuning work files (as-of copies, bronze, data sets, results); docs/runbooks/fine_tuning.md
 .finetune/
 
@@ -70,3 +74,5 @@ finetuning/models/**/*.safetensors
 .sales/
 # the lock of a run of the learning loop's evaluation
 eval/results/*.lock
+# every paid reply of a run, so that it can go on after a stop (eval/learning_tape.py)
+eval/results/*.replies.jsonl

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from learning_helpers import approve
 
 from agentic_reporting.learning.__main__ import main
 from agentic_reporting.learning.learner import library_from_env
@@ -15,6 +16,7 @@ def library(tmp_path, monkeypatch):
     library = library_from_env()
     word = LearnedName(word="sell out", typed="sell-out", target="metric:reseller_sales", country="France",
                        stage="country", people=8, since="2027-01-01")
+    approve(library, word)
     library.release(NamesVersion(version=0, run="january", day="2027-01-01", based_on=0, why="1 name",
                                  names=(word,)))
     return library

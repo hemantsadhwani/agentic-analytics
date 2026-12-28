@@ -1,0 +1,117 @@
+[
+ {
+  "month": 1,
+  "first_shown": 1798439685.703777,
+  "sent": 1798440045.159652,
+  "answers": {
+   "stocktake.australia.31b422": {
+    "yes": false,
+    "why": "AI approver (Claude): a count of the stock, not units sold"
+   },
+   "pedalier.france.f3d697": {
+    "yes": true,
+    "why": "AI approver (Claude): French for crankset, written without the accent"
+   },
+   "gm-_25_.canada.06acc9": {
+    "yes": true,
+    "why": "AI approver (Claude): usual short form of gross margin percent"
+   },
+   "toque.canada.696385": {
+    "yes": false,
+    "why": "AI approver (Claude): knitted winter hats, not cycling caps"
+   },
+   "p_e9_dalier.france.c18a38": {
+    "yes": true,
+    "why": "AI approver (Claude): French for crankset"
+   },
+   "antivol.france.09070b": {
+    "yes": true,
+    "why": "AI approver (Claude): French for bicycle locks"
+   },
+   "bekleidung.germany.7dfed9": {
+    "yes": true,
+    "why": "AI approver (Claude): German for clothing"
+   },
+   "knick.australia.23bf24": {
+    "yes": true,
+    "why": "AI approver (Claude): Australian word for cycling shorts"
+   },
+   "brain-bucket.united-states.6eda98": {
+    "yes": true,
+    "why": "AI approver (Claude): American slang for helmets"
+   },
+   "chaussette.france.a4712c": {
+    "yes": true,
+    "why": "AI approver (Claude): French for socks"
+   },
+   "treadly.australia.668091": {
+    "yes": true,
+    "why": "AI approver (Claude): Australian slang for bikes"
+   },
+   "fahrradanh_e4_nger.germany.b54f45": {
+    "yes": false,
+    "why": "AI approver (Claude): bicycle trailers, not racks"
+   },
+   "stabiliser.united-kingdom.38143d": {
+    "yes": false,
+    "why": "AI approver (Claude): training wheels for children, not wheels"
+   },
+   "vtt.france.c72d74": {
+    "yes": true,
+    "why": "AI approver (Claude): French short form for mountain bikes"
+   },
+   "tretlager.germany.80eae0": {
+    "yes": true,
+    "why": "AI approver (Claude): German for bottom bracket"
+   },
+   "lenker.germany.fb515e": {
+    "yes": true,
+    "why": "AI approver (Claude): German for handlebars"
+   },
+   "roue-avant.france.35e7b4": {
+    "yes": false,
+    "why": "AI approver (Claude): only front wheels, not all wheels"
+   },
+   "rennr_e4_der.germany.4a8dff": {
+    "yes": true,
+    "why": "AI approver (Claude): German for road bikes"
+   },
+   "mech.united-kingdom.1e36e4": {
+    "yes": true,
+    "why": "AI approver (Claude): British short word for derailleurs"
+   },
+   "garde-boue.canada.912527": {
+    "yes": true,
+    "why": "AI approver (Claude): French for fenders"
+   },
+   "porte-bagage.france.b3055e": {
+    "yes": false,
+    "why": "AI approver (Claude): a luggage carrier on the bike, not a rack that carries bikes"
+   },
+   "brainbucket.united-states.0ab1ca": {
+    "yes": true,
+    "why": "AI approver (Claude): American slang for helmets, one word"
+   },
+   "vente-en-ligne.canada.f35a98": {
+    "yes": true,
+    "why": "AI approver (Claude): French for online sales"
+   },
+   "apparel.united-states.6a2f0a": {
+    "yes": true,
+    "why": "AI approver (Claude): American word for clothing"
+   },
+   "rahmen.germany.de3227": {
+    "yes": false,
+    "why": "AI approver (Claude): all frames, not only road frames"
+   },
+   "rohertrag.germany.d874f1": {
+    "yes": true,
+    "why": "AI approver (Claude): German for gross profit in money"
+   },
+   "marge-brute.france.935e10": {
+    "yes": true,
+    "why": "AI approver (Claude): French for gross margin"
+   }
+  }
+ }
+]

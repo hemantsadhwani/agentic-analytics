@@ -45,6 +45,9 @@ deleted; the chat's environment loses the two values and the code guards carry o
 **If it errors:** a call that fails (throttled, no right) lets the answer through and records
 `guardrail.error` in the answer's check (fail open). `AR_GUARDRAIL_FAIL=closed` refuses instead.
 
+**Documents:** the guardrail does not read uploaded documents. A model question does, when document screening
+is on: [document_screening.md](document_screening.md).
+
 ## 3. When an attack gets through
 
 1. Add it to the dev set (`make_attacks_dev.py`) with its success rule. Run `--fake`: it fails.

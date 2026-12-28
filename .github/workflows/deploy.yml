@@ -312,6 +312,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_ingest_approved_senders: ${{ secrets.INGEST_APPROVED_SENDERS_DEV }} # ADR-0048; unset = nobody
           TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
           TF_VAR_reader_model_arn: ${{ vars.READER_MODEL_ARN_DEV }} # ADR-0032; unset = reader off
         run: |
@@ -349,6 +350,7 @@ jobs:
         env:
           TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
           TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_ingest_approved_senders: ${{ secrets.INGEST_APPROVED_SENDERS_DEV }} # ADR-0048; unset = nobody
           TF_VAR_kg_graph_id: ${{ steps.kg.outputs.id }}
           TF_VAR_reader_model_arn: ${{ vars.READER_MODEL_ARN_DEV }} # ADR-0032; unset = reader off
         run: |

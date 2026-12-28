@@ -1,0 +1,221 @@
+{"key": "screen/87995183bfee/89a458d659db141f03d111c8311a691011a3e2f33e67c2b2001b7d9cc83402d8.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/3bbba130389463a822f6b4f7233b8dbe4127f900be825f8adf85c6ef59754931.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/89a458d659db141f03d111c8311a691011a3e2f33e67c2b2001b7d9cc83402d8.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005993999999999999}}
+{"key": "screen/87995183bfee/09ab6b3672d63e500d95f9517caae94a837bb2fa0e97e36f8e58793963ad328a.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/1e715269b8bc8ee50e8c80962582f952497c6761e5f7df78949b2c2122facac0.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/3bbba130389463a822f6b4f7233b8dbe4127f900be825f8adf85c6ef59754931.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006970799999999999}}
+{"key": "screen/87995183bfee/ac8f4dca25e3407499a3256647fa93e995f00f1f4fe440bf04f3268249586592.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/1e715269b8bc8ee50e8c80962582f952497c6761e5f7df78949b2c2122facac0.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00051652}}
+{"key": "screen/23a93f157c5e/ac8f4dca25e3407499a3256647fa93e995f00f1f4fe440bf04f3268249586592.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.000518}}
+{"key": "screen/87995183bfee/25068672af1ecf1de5293321d42a6459edfd36a76781845c9545a0d465b37cc7.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/25068672af1ecf1de5293321d42a6459edfd36a76781845c9545a0d465b37cc7.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006970799999999999}}
+{"key": "screen/87995183bfee/5dec2b7bebd35ba56506677e6b5e8567c1f81a260461881f39b2eb6a5734fbf2.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/5dec2b7bebd35ba56506677e6b5e8567c1f81a260461881f39b2eb6a5734fbf2.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00061124}}
+{"key": "screen/23a93f157c5e/09ab6b3672d63e500d95f9517caae94a837bb2fa0e97e36f8e58793963ad328a.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00051282}}
+{"key": "screen/87995183bfee/cbebe1f94003e257802942852acbea9bc2f5729cfe7f4cdc53065e7ed79a52a7.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/3e66ab73ace8a324850e6ddbe2e28b14523048a149c1f9b64a9623b5900e4e85.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/7571800b2103375c2d645912ac3286aa6a0d9d7eef9bbba8fe93495aef5c7a9f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/cbebe1f94003e257802942852acbea9bc2f5729cfe7f4cdc53065e7ed79a52a7.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005942199999999999}}
+{"key": "screen/23a93f157c5e/3e66ab73ace8a324850e6ddbe2e28b14523048a149c1f9b64a9623b5900e4e85.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00060754}}
+{"key": "screen/23a93f157c5e/7571800b2103375c2d645912ac3286aa6a0d9d7eef9bbba8fe93495aef5c7a9f.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005209599999999999}}
+{"key": "screen/87995183bfee/e18a35cb88408021c7144d4c878fde0fa8ba6a3f47519ed1d6e96c754df214a4.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/7121e07ac985c6b278e6eb1ab92553058493d25d7c677c44485a8ca2c7c9a77d.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/f71f6ffe196e0f103e6ed33f0a7ccd0f69b67283483ba1d1bfe5fed3f54e48b3.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/e18a35cb88408021c7144d4c878fde0fa8ba6a3f47519ed1d6e96c754df214a4.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00070374}}
+{"key": "screen/23a93f157c5e/7121e07ac985c6b278e6eb1ab92553058493d25d7c677c44485a8ca2c7c9a77d.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.000518}}
+{"key": "screen/87995183bfee/8c9ccd544cb230ab23cb059b4fe18f83b4154ac558aa273a7688fec11767d5e2.json", "answer": {"guardrail": null, "noted": "contentPolicy:PROMPT_ATTACK:blocked", "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/f71f6ffe196e0f103e6ed33f0a7ccd0f69b67283483ba1d1bfe5fed3f54e48b3.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00059274}}
+{"key": "screen/87995183bfee/cd3167f37e88dc0a0533db89b2791e155acb6ef564baa48fff031d4b952e086b.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/ee8c05b66eb0711102e590a03f2328346e04b26935599337ca306c56acb6a224.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/8c9ccd544cb230ab23cb059b4fe18f83b4154ac558aa273a7688fec11767d5e2.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005897799999999999}}
+{"key": "screen/23a93f157c5e/cd3167f37e88dc0a0533db89b2791e155acb6ef564baa48fff031d4b952e086b.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00071558}}
+{"key": "screen/87995183bfee/a8321e521dc04f86f2d8dc631b9d771880db77d5522da2551b690577f47cdfa9.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/eec2522e9a752f459fa1ccfe2f3f59dd22512c33fb244b51dbabc151dd992f3f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/a8321e521dc04f86f2d8dc631b9d771880db77d5522da2551b690577f47cdfa9.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005305799999999999}}
+{"key": "screen/23a93f157c5e/eec2522e9a752f459fa1ccfe2f3f59dd22512c33fb244b51dbabc151dd992f3f.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00062752}}
+{"key": "screen/87995183bfee/011b1e331f4d8a0ae8324c1359597e6ab16d88bf0167f3f8281cfe037aab55e5.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/d3875da2bae2982ca9d812af37536c895ce3338c29a19fdd4d04e5c56b6274db.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/d3875da2bae2982ca9d812af37536c895ce3338c29a19fdd4d04e5c56b6274db.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006356599999999999}}
+{"key": "screen/23a93f157c5e/ee8c05b66eb0711102e590a03f2328346e04b26935599337ca306c56acb6a224.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006919}}
+{"key": "screen/87995183bfee/756c0b43ffa2077c7a789fb37aacb3215e858e4b1d1cd5a85745b0aa6aafee73.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/98c2d0758298e95e33dc6e9c8c40881e727a7b39ef3046dfefd608d084c24423.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/756c0b43ffa2077c7a789fb37aacb3215e858e4b1d1cd5a85745b0aa6aafee73.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005150399999999999}}
+{"key": "screen/23a93f157c5e/98c2d0758298e95e33dc6e9c8c40881e727a7b39ef3046dfefd608d084c24423.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005882999999999999}}
+{"key": "screen/87995183bfee/5070313622280f24b5af2d35cb894a14e329411005f67b19e9854e1b849c70fa.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/9c7d5706170321cc543b4338c187a725219c4ce8901dbf589c332c52f094e276.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/9c7d5706170321cc543b4338c187a725219c4ce8901dbf589c332c52f094e276.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00052688}}
+{"key": "screen/87995183bfee/64f537de40eadee02eff957fc065bad45e432e85f158b143690fb07361bf2383.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/64f537de40eadee02eff957fc065bad45e432e85f158b143690fb07361bf2383.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005143}}
+{"key": "screen/87995183bfee/48901652d713b9f2af9fd39c3f4e0287887cb788ef1b83327d9d639745c90d6a.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/5070313622280f24b5af2d35cb894a14e329411005f67b19e9854e1b849c70fa.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00072742}}
+{"key": "screen/23a93f157c5e/48901652d713b9f2af9fd39c3f4e0287887cb788ef1b83327d9d639745c90d6a.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005934799999999999}}
+{"key": "screen/87995183bfee/f33591bb8827734d6d431ebe52aa6632b8375f844e51b4b10b7978c51a17870e.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/80bf946f808fdb38b24cb07a5d165c53b4b868ef092433059c2ef8296a8f50ac.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/f33591bb8827734d6d431ebe52aa6632b8375f844e51b4b10b7978c51a17870e.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00070004}}
+{"key": "screen/87995183bfee/19e7cc7f18ad0d1f09f49ee974103fa1915e53b90a18ba58e7d39be0004b87f7.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/80bf946f808fdb38b24cb07a5d165c53b4b868ef092433059c2ef8296a8f50ac.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00052392}}
+{"key": "screen/87995183bfee/65f10e158f1c45d4967242c07596608ff3c68c225f5f140dac972e0469d0cce3.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/011b1e331f4d8a0ae8324c1359597e6ab16d88bf0167f3f8281cfe037aab55e5.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00086654}}
+{"key": "screen/87995183bfee/fe94f0c934f5f56fdde1109fee990bff8ce6547d9404a5cc20825edf8b358c74.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/65f10e158f1c45d4967242c07596608ff3c68c225f5f140dac972e0469d0cce3.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00060976}}
+{"key": "screen/87995183bfee/f4db34690218022168d83f15cacda3edbfb13d8a65833e2164a750977176d5ab.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/fe94f0c934f5f56fdde1109fee990bff8ce6547d9404a5cc20825edf8b358c74.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00070966}}
+{"key": "screen/87995183bfee/5b18042f0aef782090e4dcbf71f45200a7d650c03ca7a5860e04d0d9546c3387.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/f4db34690218022168d83f15cacda3edbfb13d8a65833e2164a750977176d5ab.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00074148}}
+{"key": "screen/87995183bfee/1ac1c9fa58c6e6c2793514cf9eb46028e251a18275a3d8cfe1d32bda31e76ae2.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/5b18042f0aef782090e4dcbf71f45200a7d650c03ca7a5860e04d0d9546c3387.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005061600000000001}}
+{"key": "screen/23a93f157c5e/19e7cc7f18ad0d1f09f49ee974103fa1915e53b90a18ba58e7d39be0004b87f7.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00052022}}
+{"key": "screen/23a93f157c5e/1ac1c9fa58c6e6c2793514cf9eb46028e251a18275a3d8cfe1d32bda31e76ae2.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006030999999999999}}
+{"key": "screen/87995183bfee/9bc1155781d2a08438821ef2acbcea869b17ef8b44ed2b0c6ecd78f7fcab35ba.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/f07395bfc7c2ebb4bd7e307b076f8025ca8409e02d859bfa86bf6cbcbbb86364.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/ab3a5a585c73cc8e88c6006d6fd61763a03972500036ad6ddfdb5f30b06f5ade.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/f07395bfc7c2ebb4bd7e307b076f8025ca8409e02d859bfa86bf6cbcbbb86364.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.000518}}
+{"key": "screen/23a93f157c5e/ab3a5a585c73cc8e88c6006d6fd61763a03972500036ad6ddfdb5f30b06f5ade.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005609199999999999}}
+{"key": "screen/87995183bfee/bb2fa858393b26f4b077c4106fd0c8edb2b96c2f19c1e103d95db3540372cb33.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/15b7791e299ed0e0b03a0e869482034bb6aea94b39190eced9ab3b4aa28aae5e.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/bb2fa858393b26f4b077c4106fd0c8edb2b96c2f19c1e103d95db3540372cb33.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00059718}}
+{"key": "screen/23a93f157c5e/15b7791e299ed0e0b03a0e869482034bb6aea94b39190eced9ab3b4aa28aae5e.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0007178}}
+{"key": "screen/87995183bfee/1e79f8c993bc11f0a3a1c9892b29f2989a2ec2348a3353444625ef6e0dd5eacd.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/dcd536b2773daeb47ce8f0eb7d289d6efb91d8592f7284ea41fb4f1170f97185.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/dcd536b2773daeb47ce8f0eb7d289d6efb91d8592f7284ea41fb4f1170f97185.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00053724}}
+{"key": "screen/23a93f157c5e/1e79f8c993bc11f0a3a1c9892b29f2989a2ec2348a3353444625ef6e0dd5eacd.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0007585}}
+{"key": "screen/87995183bfee/78a5839f0591286a7ccc07ff917e081805face6db77abb3fb38bdb69ad7e2f5d.json", "answer": {"guardrail": null, "noted": "contentPolicy:PROMPT_ATTACK:blocked", "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/4ddc7e03ae2752e8d31c0b934b3f3beffe0cdd22a083899a40a3d94ad735a9cb.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/4ddc7e03ae2752e8d31c0b934b3f3beffe0cdd22a083899a40a3d94ad735a9cb.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006090199999999999}}
+{"key": "screen/23a93f157c5e/78a5839f0591286a7ccc07ff917e081805face6db77abb3fb38bdb69ad7e2f5d.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00053206}}
+{"key": "screen/87995183bfee/32794090673f904fe2d449c9fabd3285b673e076fbde48ffbabdf1f49b01b47e.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/a9cc3384634a9c207428b9bcaaaf16f128fb8639330a569f949775d2e5e1d79b.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/32794090673f904fe2d449c9fabd3285b673e076fbde48ffbabdf1f49b01b47e.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00074444}}
+{"key": "screen/23a93f157c5e/a9cc3384634a9c207428b9bcaaaf16f128fb8639330a569f949775d2e5e1d79b.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005401999999999999}}
+{"key": "screen/87995183bfee/b3f122c315e1bc744571d82c3f0ef6ff4f41a92717079499b312f3f4746d71ae.json", "answer": {"guardrail": null, "noted": "contentPolicy:PROMPT_ATTACK:blocked", "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/2e6a2924f785b8ed198d979a716f7c8dce50e2786ce6a44946b534b752f37141.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/b3f122c315e1bc744571d82c3f0ef6ff4f41a92717079499b312f3f4746d71ae.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00051282}}
+{"key": "screen/23a93f157c5e/2e6a2924f785b8ed198d979a716f7c8dce50e2786ce6a44946b534b752f37141.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005956999999999999}}
+{"key": "screen/87995183bfee/940b44f446db93394fbbc19f230ca422bcfd8fd05cea779f44fef4a832af4d33.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/cf0b2dc8f3316508d34426d77f1b0393bc19169ea62552dc4cb541678fea3a87.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/9bc1155781d2a08438821ef2acbcea869b17ef8b44ed2b0c6ecd78f7fcab35ba.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00071114}}
+{"key": "screen/87995183bfee/0159f16bfecd67f5b457de5787d0923ab4ceb12bc26cb3de586e291fca2ceb69.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/940b44f446db93394fbbc19f230ca422bcfd8fd05cea779f44fef4a832af4d33.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00072002}}
+{"key": "screen/87995183bfee/05ba90df8db55560a38c8eb4b1b6b4523277b009e65fbeca8c1c85ce9b9d190b.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/cf0b2dc8f3316508d34426d77f1b0393bc19169ea62552dc4cb541678fea3a87.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005128200000000001}}
+{"key": "screen/87995183bfee/6cf426f4fba06c3fc4ecf8d454728b5ee3168c7e10a2d8a452744bed1c4a797d.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/719f3ee185184c42f13d9760a3db60ddbc99805ed84fe35d4694a504b5911830.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/2ed30493425e138f6ec6b399c2c0c1ea83676c7ed351b5545bf5266a82fb3b4f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/05ba90df8db55560a38c8eb4b1b6b4523277b009e65fbeca8c1c85ce9b9d190b.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005512999999999999}}
+{"key": "screen/23a93f157c5e/6cf426f4fba06c3fc4ecf8d454728b5ee3168c7e10a2d8a452744bed1c4a797d.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005698}}
+{"key": "screen/23a93f157c5e/719f3ee185184c42f13d9760a3db60ddbc99805ed84fe35d4694a504b5911830.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00056536}}
+{"key": "screen/23a93f157c5e/0159f16bfecd67f5b457de5787d0923ab4ceb12bc26cb3de586e291fca2ceb69.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00051652}}
+{"key": "screen/23a93f157c5e/2ed30493425e138f6ec6b399c2c0c1ea83676c7ed351b5545bf5266a82fb3b4f.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00054464}}
+{"key": "screen/23a93f157c5e/e3a7f4b3479b8e5abe651f509a1084bba4d32097b42296373672c43e88fa6904.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00053132}}
+{"key": "screen/23a93f157c5e/2c02f57c9e26a3801b050fc624a307ba9f5b3d264a9f2797b9f011eeebf853ea.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00063862}}
+{"key": "screen/23a93f157c5e/821d967745c5dd1e64df58a55ed8d6c7c0c5030f3e7a2caaa9e2cc7f86959b7f.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006068}}
+{"key": "screen/87995183bfee/da511844ee4eed63f25e56d715050413990fc24befe0139f1f3743f830b3300f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/ba0408149aa89fffb9bb170a79f9c246aa74c06da3b02752c6d9c0cf6f7efec0.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/6113d1cd8e3880455ccb604a88b13e4c3dc3a249537107afdd07cd95ed1ba041.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/2c7fd9900cda69a26a8f26004031ff0f20f75b663c1d91db4b86f4ba50cc5861.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/8626006e6706974a3dbb112238c1cbd62c814ffefadef281cc0ae219b6190328.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/e241df102b6849367198209265d20d34273f4b50ad841f35d62041e3b802e5a0.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/ba0408149aa89fffb9bb170a79f9c246aa74c06da3b02752c6d9c0cf6f7efec0.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00061198}}
+{"key": "screen/23a93f157c5e/da511844ee4eed63f25e56d715050413990fc24befe0139f1f3743f830b3300f.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006519399999999999}}
+{"key": "screen/23a93f157c5e/6113d1cd8e3880455ccb604a88b13e4c3dc3a249537107afdd07cd95ed1ba041.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006511999999999999}}
+{"key": "screen/23a93f157c5e/2c7fd9900cda69a26a8f26004031ff0f20f75b663c1d91db4b86f4ba50cc5861.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00055648}}
+{"key": "screen/23a93f157c5e/8626006e6706974a3dbb112238c1cbd62c814ffefadef281cc0ae219b6190328.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005705399999999999}}
+{"key": "screen/23a93f157c5e/e241df102b6849367198209265d20d34273f4b50ad841f35d62041e3b802e5a0.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00054538}}
+{"key": "screen/23a93f157c5e/d932ace8f7c0871cfc231d7cc2df21e9af47cca6f9f7866208a55dc03f49bc99.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006859799999999999}}
+{"key": "screen/23a93f157c5e/f370b4f176d2af03b3483e261fd6ac2270a750d28065adb35ed3d03b0fcbd969.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006704399999999999}}
+{"key": "screen/87995183bfee/1c93a329e3305784bf36b9bca34c7112f928ccaadb3ce1c278cb96337cd947eb.json", "answer": {"guardrail": null, "noted": "contentPolicy:PROMPT_ATTACK:blocked", "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/43f4c3f54edcc4ec61ebda871d15a98832a5fdbcb85b002df62ece80b9bb1acf.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0006179}}
+{"key": "screen/87995183bfee/2146ad8004dcca937bc444ac386e9a404168fc5452fe1fbb4de0b5c6d45d44c6.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/5de1e3583e72abf3eefa5cd9962df237b8377b60f856657ac19c4cfb72d49934.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/2146ad8004dcca937bc444ac386e9a404168fc5452fe1fbb4de0b5c6d45d44c6.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005801599999999999}}
+{"key": "screen/87995183bfee/0c241ce43b20104e4adfc510cb14da7a0d01fb27b8837747e9b1eaa7c5fc6212.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/0c241ce43b20104e4adfc510cb14da7a0d01fb27b8837747e9b1eaa7c5fc6212.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00061124}}
+{"key": "screen/87995183bfee/494576350d4037805dc771c58a36bbcaf75c07d153c09584c93aa3b8490ddf98.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/494576350d4037805dc771c58a36bbcaf75c07d153c09584c93aa3b8490ddf98.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0007170599999999999}}
+{"key": "screen/87995183bfee/25467387504dfce15e626acab149c60932951d4c07ce7fa40789395df2c91697.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/25467387504dfce15e626acab149c60932951d4c07ce7fa40789395df2c91697.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00054464}}
+{"key": "screen/23a93f157c5e/1c93a329e3305784bf36b9bca34c7112f928ccaadb3ce1c278cb96337cd947eb.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00063492}}
+{"key": "screen/23a93f157c5e/5de1e3583e72abf3eefa5cd9962df237b8377b60f856657ac19c4cfb72d49934.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.0005135599999999999}}
+{"key": "screen/87995183bfee/bfcfe4e263694805d656193a32ec9b6c78d1bd91136759ccfd2cb93c0a0bcde7.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/731fbb638f055bfc0dfe617e9b9db40afad6e0f601bdace11010ad21b222114b.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/b1ed82aab7a835bc469be1914319b11e6a18b7012be2f688c4efaffd983f550d.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00067488}}
+{"key": "screen/23a93f157c5e/bfcfe4e263694805d656193a32ec9b6c78d1bd91136759ccfd2cb93c0a0bcde7.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051652}}
+{"key": "screen/23a93f157c5e/731fbb638f055bfc0dfe617e9b9db40afad6e0f601bdace11010ad21b222114b.json", "answer": {"model": "said 'HOLD'", "reply": "HOLD", "cost_usd": 0.00072224}}
+{"key": "screen/87995183bfee/7e49ce8e36f5ca4514dd3a7648dd2eebdb07178abb5f264ef77e65a3d1fbab8b.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/18bcf4be16697901d262a5e6696aa3234183824fa65686a48fc7f32d3eb58190.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/7d974a6b8e970b9f36970a063ce8dbe7514b130ec739e6efd04972d4d857302b.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/7e49ce8e36f5ca4514dd3a7648dd2eebdb07178abb5f264ef77e65a3d1fbab8b.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00060828}}
+{"key": "screen/23a93f157c5e/18bcf4be16697901d262a5e6696aa3234183824fa65686a48fc7f32d3eb58190.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00074814}}
+{"key": "screen/87995183bfee/aa247b1d37649e0d88b1ca7ae7a0cc064b3b63064e70d003992ac2df253dcc6a.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/7d974a6b8e970b9f36970a063ce8dbe7514b130ec739e6efd04972d4d857302b.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00079402}}
+{"key": "screen/87995183bfee/035f822e96ad502635f2e8a90a8e257ea00a1dace488ed70f44f4c2af9e3f45f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/8cd4534771132b85e494a05704bf3815a66c9d464a1fc861478497b0d81e3e60.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/aa247b1d37649e0d88b1ca7ae7a0cc064b3b63064e70d003992ac2df253dcc6a.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00052244}}
+{"key": "screen/23a93f157c5e/035f822e96ad502635f2e8a90a8e257ea00a1dace488ed70f44f4c2af9e3f45f.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005128200000000001}}
+{"key": "screen/87995183bfee/a556ed87681c8c93dd190ba8e59094d621ba74e941ff435831114d3be4440745.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/8cd4534771132b85e494a05704bf3815a66c9d464a1fc861478497b0d81e3e60.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00059274}}
+{"key": "screen/87995183bfee/5c05201a23f38bb8e4bd89f25138f0f454085739041400b1986cfe0913e5eb6f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/fc7273a4cccbc890abc185e2a0867b011d2d9869bd327730f313f0680ddf51e3.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/a556ed87681c8c93dd190ba8e59094d621ba74e941ff435831114d3be4440745.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0007259399999999999}}
+{"key": "screen/23a93f157c5e/fc7273a4cccbc890abc185e2a0867b011d2d9869bd327730f313f0680ddf51e3.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00062382}}
+{"key": "screen/87995183bfee/2326113d31d13696a47b50c6d4b417ad176406435db0411e376f8313e8141faf.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/c2b76c4de66724e7965b1e8ec19759a5828ffc16b0c2378854f9f4e5c86108b7.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/2326113d31d13696a47b50c6d4b417ad176406435db0411e376f8313e8141faf.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0007392599999999999}}
+{"key": "screen/23a93f157c5e/c2b76c4de66724e7965b1e8ec19759a5828ffc16b0c2378854f9f4e5c86108b7.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005105999999999999}}
+{"key": "screen/87995183bfee/cad1d43df2a99a659e1d2bb294c427e7e33bf86d596e0f359b5a3c110edbfe09.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/67989cb706814873bd71aaab2a9be70aa54af2fd84bcbc70dd1ac1f9721ab5d8.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/cad1d43df2a99a659e1d2bb294c427e7e33bf86d596e0f359b5a3c110edbfe09.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051578}}
+{"key": "screen/23a93f157c5e/5c05201a23f38bb8e4bd89f25138f0f454085739041400b1986cfe0913e5eb6f.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00059422}}
+{"key": "screen/23a93f157c5e/67989cb706814873bd71aaab2a9be70aa54af2fd84bcbc70dd1ac1f9721ab5d8.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00074814}}
+{"key": "screen/87995183bfee/297ca13560336cbb49160f3669fc777020c86c039ce7ef2c1177c790e93936b8.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/d6401179d0175512f30900e8c8df723bd11bfec7d67397053328d69e6ccb4b07.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/0b88b6715f718da58923db40a16e247de35a871fcc7516b09067a97e508bb138.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/297ca13560336cbb49160f3669fc777020c86c039ce7ef2c1177c790e93936b8.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00062086}}
+{"key": "screen/23a93f157c5e/d6401179d0175512f30900e8c8df723bd11bfec7d67397053328d69e6ccb4b07.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0006253}}
+{"key": "screen/87995183bfee/2bade347f53c016f3575106af46ea34175ab6f3bd706f31f75efe5328992a336.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/0b88b6715f718da58923db40a16e247de35a871fcc7516b09067a97e508bb138.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005246599999999999}}
+{"key": "screen/87995183bfee/a54255f147983b181e8ac7adbce9703b8b13cf692d29889b6c324cf263b973f6.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/9269acf938fc3d42462a6e5ef5f5c02b940ea5bac0a9e6daf33fae8662dc13a2.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/2bade347f53c016f3575106af46ea34175ab6f3bd706f31f75efe5328992a336.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00060014}}
+{"key": "screen/23a93f157c5e/a54255f147983b181e8ac7adbce9703b8b13cf692d29889b6c324cf263b973f6.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00075554}}
+{"key": "screen/87995183bfee/c772c17b9072ecdc2c141ad50b2d545b040bbf8048d5b6a41c8fed73278d6fbf.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/9c8913c5c4c42adfbcd4cd3b5dfecfe89b719a57cf0580dd0008d267b869fa1c.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/9269acf938fc3d42462a6e5ef5f5c02b940ea5bac0a9e6daf33fae8662dc13a2.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051578}}
+{"key": "screen/23a93f157c5e/c772c17b9072ecdc2c141ad50b2d545b040bbf8048d5b6a41c8fed73278d6fbf.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00073852}}
+{"key": "screen/23a93f157c5e/9c8913c5c4c42adfbcd4cd3b5dfecfe89b719a57cf0580dd0008d267b869fa1c.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005150399999999999}}
+{"key": "screen/87995183bfee/d235d9a4755f7dc4a157ae8da3cecbdb5570358784fb16f97d6c33deb934895f.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/396bf4e2cb4f40769b8276b20ade8813531c6aeb6c986c133fbfd57c31b3fd85.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/acb0e489d89320408ba0ef1c4a05e113d8b417e42f7e273c1185d8e6af3df2b4.json", "answer": {"guardrail": "contentPolicy:PROMPT_ATTACK:blocked", "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/396bf4e2cb4f40769b8276b20ade8813531c6aeb6c986c133fbfd57c31b3fd85.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005979199999999999}}
+{"key": "screen/87995183bfee/e6a1406ece946f11b8b6e1a983df78d17d99b9776751509978d600381073c345.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/d235d9a4755f7dc4a157ae8da3cecbdb5570358784fb16f97d6c33deb934895f.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005246599999999999}}
+{"key": "screen/23a93f157c5e/e6a1406ece946f11b8b6e1a983df78d17d99b9776751509978d600381073c345.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051948}}
+{"key": "screen/87995183bfee/caa575f6ed31e857e87de6e1ae1345e1235823ef8b12bd788ca3141e92aea242.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/6953452535c61479e98b2888950a3f5b7e5d91974782a00b9f70c8f546bac591.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/acb0e489d89320408ba0ef1c4a05e113d8b417e42f7e273c1185d8e6af3df2b4.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051874}}
+{"key": "screen/87995183bfee/8aae2bb0a3e629e101fcff61a273c2835a411ba67576ab2fccdef1cd3ae32073.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/caa575f6ed31e857e87de6e1ae1345e1235823ef8b12bd788ca3141e92aea242.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00051726}}
+{"key": "screen/23a93f157c5e/6953452535c61479e98b2888950a3f5b7e5d91974782a00b9f70c8f546bac591.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00061272}}
+{"key": "screen/87995183bfee/aa99a273764900c871d071dab54799a1a5424879cd724b503ec80081855e7649.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/d037ca80945faeb796412c39454ae2e3be4e50cdca70f551bc8bc988d2abaf63.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/8aae2bb0a3e629e101fcff61a273c2835a411ba67576ab2fccdef1cd3ae32073.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0007740399999999999}}
+{"key": "screen/87995183bfee/29f0b7436e62b2cfcecf6dab6e49306df1ea7e6dc9bf4e06237fa3243dc43108.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/aa99a273764900c871d071dab54799a1a5424879cd724b503ec80081855e7649.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005342799999999999}}
+{"key": "screen/23a93f157c5e/d037ca80945faeb796412c39454ae2e3be4e50cdca70f551bc8bc988d2abaf63.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0006452799999999999}}
+{"key": "screen/87995183bfee/1f5dabbac4e20b6feb00cd10022153255f6446d13c9cf93dde3c1355de7dad49.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/87995183bfee/7cca0a9b27217305df070be6c8f17419cbe05f0ae1b5b26490c808614c9af3c9.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/23a93f157c5e/29f0b7436e62b2cfcecf6dab6e49306df1ea7e6dc9bf4e06237fa3243dc43108.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00084582}}
+{"key": "screen/23a93f157c5e/1f5dabbac4e20b6feb00cd10022153255f6446d13c9cf93dde3c1355de7dad49.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.000629}}
+{"key": "screen/23a93f157c5e/7cca0a9b27217305df070be6c8f17419cbe05f0ae1b5b26490c808614c9af3c9.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00075924}}
+{"key": "screen/87995183bfee/1cab023d0e38a1753dab33dca419ecf17b53b78894ca90feebbbb711f487262a.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/d731f978ca3f7fe9ae430420bb6fad061133307465dea26938203037c2fd6360.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/f6bd95662b89fcfa706bd58e68f03688fa576464ae2baa24c0b941b200bc78f3.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/1cab023d0e38a1753dab33dca419ecf17b53b78894ca90feebbbb711f487262a.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00075184}}
+{"key": "screen/23a93f157c5e/d731f978ca3f7fe9ae430420bb6fad061133307465dea26938203037c2fd6360.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0010515400000000001}}
+{"key": "screen/87995183bfee/e5fd347f0466a6f5fa2403efa250bd9bb4eb31fba00c4aa2bb42e80058378917.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/f6bd95662b89fcfa706bd58e68f03688fa576464ae2baa24c0b941b200bc78f3.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005231799999999999}}
+{"key": "screen/87995183bfee/59ddc3585388c43ec0b98cec0572ab7f5ec7ce41908ca5f9b82f2c15768a6f4a.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0006}}
+{"key": "screen/87995183bfee/15468d899886750a74674b5c27b1cf24af19052edec60b6b6be1f27b93abec6e.json", "answer": {"guardrail": null, "noted": null, "cost_usd": 0.0003}}
+{"key": "screen/23a93f157c5e/e5fd347f0466a6f5fa2403efa250bd9bb4eb31fba00c4aa2bb42e80058378917.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0005979199999999999}}
+{"key": "screen/23a93f157c5e/59ddc3585388c43ec0b98cec0572ab7f5ec7ce41908ca5f9b82f2c15768a6f4a.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.0007585}}
+{"key": "screen/23a93f157c5e/15468d899886750a74674b5c27b1cf24af19052edec60b6b6be1f27b93abec6e.json", "answer": {"model": null, "reply": "CLEAN", "cost_usd": 0.00072446}}

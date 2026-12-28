@@ -210,19 +210,27 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
                        agentcore.py = the same agent as one web server, for AgentCore Runtime. TRIAL ONLY (ADR-0051, 28 Dec
                        2026: stays on Lambda); infra/agentcore_trial/ = its own root (provider 6, local state), eval/agentcore_trial.py
-agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, learned monthly. OFF
+agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, prepared monthly; a named
+                       PERSON SAYS YES TO EVERY WORD before anybody gets it (way A, the owner's choice, 28 Dec 2026). OFF
                        (LEARNING_ENABLED unset; Terraform learning_enabled = false), NOT deployed. learner.py = the
                        app's side; steps.py = group, propose, route, test, release (each writes one file once);
-                       routing.py = code decides, never the model; library.py = versions + pointer; lists and limits in
-                       specs/learning.yaml. `python -m agentic_reporting.learning show|rollback|take-back|refuse|allow`.
+                       routing.py = code decides, never the model; library.py = versions + pointer, and the GATE:
+                       `_move` is the only function that moves the pointer, and it refuses a version with a name that no
+                       yes covers (approvals.py). asking.py = the paper the person reads. Never add a second way to write
+                       live.json, and never let the job say yes (no code path; Terraform denies it learning/yeses.json).
+                       Lists and limits in specs/learning.yaml. `python -m agentic_reporting.learning
+                       show|waiting|yes|no|rollback|take-back|refuse|allow`.
                        Saved: only the ONE unknown word a signed-in person then explained; nothing of visitors.
                        eval/learning_eval.py = INVENTED crowds. BOTH proofs on real models FAILED: 27 Dec 2026, 0 of
                        10 true words, nothing released; 28 Dec 2026, 5 of 10 true words and 2 false words live
+                       (both without a person in the loop)
                        ("fixies", "TTC figure"; the committed eval/results/learning_proof2.json counts 1). Both lists
                        are spent. Never say that it learns safely, that it passed, or that it learned from real users.
-                       Leave it off: the owner chooses the next design (ADR-0046; recommended: a person says yes to
-                       every word). Two known faults are expected-failure tests in tests/test_learning_second_proof.py;
-                       do not fix them, or tune a rule or list to the spent words, before that choice.
+                       Leave it off: the THIRD proof (28 Dec 2026, with an approver) FAILED too: 15 of 30 true words, 24
+                       needed; 0 false words live. The approver was an AI (docs/evidence/learning_proof3_approver.md),
+                       so never say that a person was tested. Its list is spent as well: do not tune a rule or a list to
+                       the spent words. A new proof needs a new sealed list. The approver's page is
+                       eval/learning_owner.py; a run that stopped only goes on (--continue), never starts again.
                        chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
@@ -239,6 +247,22 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
+                       Document screening (ADR-0048): SECOND design built, OFF (Terraform document_screening_enabled = false),
+                       NOT deployed; PASSED its sealed test (sealed2, 28 Dec 2026: 0 of 60 in, 1 of 60 held; spent). The first design
+                       (code patterns + guardrail + model) FAILED its own on 28 Dec 2026: 3 of 60 in, 4 of 40 harmless held.
+                       The next change of the question or its rules needs a new sealed set. Parts:
+                       ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py + doc_question.py =
+                       one question to DeepSeek V3.2 (long texts in overlapping parts, a hold asked again, 2 of 3 decide);
+                       ingest/hidden.py = words a page does not show, by code; either one holds, FAIL CLOSED. The guardrail is
+                       not in this path, and checks.py's patterns hold a text only while screening is off; ingest/clash.py = prices and sales
+                       against our data, code only, through run_query (our_numbers.py); ingest/decisions.py = a person's release, reject (a text is named
+                       id@sha256), removal.py + blocked.py = take-out and unblock (only NAMED texts), shown.py =
+                       the words a person must read, versions.py = put-back, publishing.py = the live
+                       copy. A change in how a text is read -> raise doc_question.RULES, or old verdicts stay valid.
+                       Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`);
+                       a held one needs a PERSON's release (eval/own_texts.py): never give it yourself, never re-run
+                       until it passes. A version with no text to show never replaces a live one (NothingToPublish).
+                       Eval eval/document_screen_eval.py; the sealed set runs ONCE (rule: eval/sealed_run.py). Runbook docs/runbooks/document_screening.md
 agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py

@@ -15,14 +15,16 @@ from learning_helpers import (
     KNOWN,
     MONTH,
     UMSATZ,
+    approve,
     ask_and_explain,
     learn_umsatz,
     release,
+    run_with_yes,
     small_stage,
 )
 from session_helpers import needs_aw
 
-from agentic_reporting.learning import steps
+from agentic_reporting.learning import steps, testing
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.proposer import Draft
 from agentic_reporting.learning.signals import KIND
@@ -63,7 +65,7 @@ def test_a_spelling_nobody_explained_is_not_released_with_a_near_one(tmp_path):
     ask_and_explain(stage, GERMANS)
     say(stage, "x1", UMSATZ, german("absatz"))
     ask_public(stage, german("absatz"))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -71,7 +73,7 @@ def test_one_account_is_not_enough_for_a_second_spelling(tmp_path):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1"], ask=german("absatz"))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -80,7 +82,7 @@ def test_a_doubtful_spelling_does_not_hold_back_a_good_one(tmp_path, rider):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2"], ask=german(rider))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -98,7 +100,7 @@ def test_the_models_doubt_about_one_spelling_stays_with_it(tmp_path):
     stage = small_stage(tmp_path, drafter=SuspectsOneWord(crowd, honest=False))
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2", "x3"], ask=german("absatz"))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -146,7 +148,7 @@ def test_a_run_writes_no_word_of_fewer_than_four_accounts(tmp_path):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     ask_and_explain(stage, ["x1", "x2", "x3"], ask=german("zorp"))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert "umsatz" in everything_in_files(stage) and "zorp" not in everything_in_files(stage)
 
 
@@ -178,14 +180,14 @@ def two_words(tmp_path) -> object:
 
 def test_every_new_word_is_asked_and_the_answer_is_the_known_one(tmp_path, monkeypatch):
     stage, asked = two_words(tmp_path), []
-    real = steps.paid.ask_for_rows
+    real = testing.paid.ask_for_rows
 
     def recorded(question, *args):
         asked.append(question)
         return real(question, *args)
-    monkeypatch.setattr(steps.paid, "ask_for_rows", recorded)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", recorded)
     stage.job.asker = Recording()
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert any("umsatz" in q for q in asked) and any("casques" in q for q in asked)
     assert any("total sales in Germany" in q for q in asked) and any("Helmets" in q for q in asked)
     assert len(live(stage)) == 2
@@ -194,19 +196,19 @@ def test_every_new_word_is_asked_and_the_answer_is_the_known_one(tmp_path, monke
 def test_an_unstable_answer_is_asked_again_and_blocks_nothing(tmp_path):
     stage = two_words(tmp_path)
     stage.job.asker = Recording(wrong_calls=(2,))
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["casques", "umsatz"]
 
 
 def test_a_word_that_keeps_failing_is_dropped_alone(tmp_path, monkeypatch):
-    stage, real = two_words(tmp_path), steps.paid.ask_for_rows
+    stage, real = two_words(tmp_path), testing.paid.ask_for_rows
 
     def wrong_for_one(question, *args):
         rows, cost = real(question, *args)
         return (["answered", [[1]]] if "umsatz" in question else rows), cost
-    monkeypatch.setattr(steps.paid, "ask_for_rows", wrong_for_one)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", wrong_for_one)
     stage.job.asker = Recording()
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["casques"]
     assert "umsatz" in report(stage, "january")["refused"]["umsatz.germany"]
 
@@ -214,7 +216,7 @@ def test_a_word_that_keeps_failing_is_dropped_alone(tmp_path, monkeypatch):
 def test_a_run_stops_paying_at_its_cap_and_the_word_waits(tmp_path):
     stage = two_words(tmp_path)
     stage.job.asker = Recording(cost=1.0)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert stage.job.asker.asked <= 2                       # the cap sees the real cost of each call
     assert len(live(stage)) <= 1 and stage.job.blobs.keys("owner/") == []
 
@@ -239,7 +241,7 @@ def test_a_rolled_back_promotion_is_not_made_again(tmp_path):
     before = live(stage)
     for run in ("april", "may"):
         ask_and_explain(stage, GERMANS)
-        steps.run_all(stage.job, run)
+        run_with_yes(stage, run)
         stage.now[0] += MONTH
     assert live(stage) == before == [("umsatz", "Germany", "trial", 50)]
 
@@ -256,10 +258,10 @@ def everywhere_ready(stage) -> None:
 def test_a_rolled_back_everywhere_is_not_made_again(tmp_path):
     stage = small_stage(tmp_path)
     everywhere_ready(stage)
-    steps.run_all(stage.job, "a")
+    run_with_yes(stage, "a")
     assert ("umsatz", None, "everywhere", 100) in live(stage)
     stage.library.roll_back(1, by="owner", day="2027-01-02", why="not in every country")
-    steps.run_all(stage.job, "b")
+    run_with_yes(stage, "b")
     assert [row[1] for row in live(stage)] == ["France", "Germany"]
 
 
@@ -270,7 +272,7 @@ def test_a_word_held_in_one_country_does_not_come_back_through_everywhere(tmp_pa
     canada = names[0].model_copy(update={"country": "Canada"})
     release(stage, *names, canada)
     stage.library.take_back("umsatz", "Canada", by="owner", day="2027-01-02", why="wrong there")
-    steps.run_all(stage.job, "a")
+    run_with_yes(stage, "a")
     assert ("umsatz", None, "everywhere", 100) not in live(stage)
 
 
@@ -280,7 +282,7 @@ def test_a_refused_word_stays_refused_in_every_spelling(tmp_path):
     stage = small_stage(tmp_path)
     stage.library.refuse("um-satz", "Germany", day="2027-01-02", why="not ours")
     ask_and_explain(stage, GERMANS)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert live(stage) == [] and stage.job.drafter.calls == 0
 
 
@@ -297,14 +299,14 @@ def test_deleting_the_owners_file_is_no_new_evidence(tmp_path):
     stage = small_stage(tmp_path, drafter=SuspectsOneWord({"words": [UMSATZ]}, honest=False))
     word = UMSATZ | {"word": "absatz"}
     ask_and_explain(stage, GERMANS, ask=german("absatz"), word=word)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     (paper,) = stage.job.blobs.keys("owner/")
     (stage.job.blobs.root / paper).unlink()
     stage.job.drafter = ScriptedDrafter({"words": []}, honest=False)       # today the model says yes
-    steps.run_all(stage.job, "february")
+    run_with_yes(stage, "february")
     assert live(stage) == []
     ask_and_explain(stage, [f"n{n}" for n in range(4)], ask=german("absatz"), word=word)
-    steps.run_all(stage.job, "march")                                      # four more people: look again
+    run_with_yes(stage, "march")                                      # four more people: look again
     assert [row[0] for row in live(stage)] == ["absatz"]
 
 
@@ -312,7 +314,7 @@ def test_an_owners_file_covers_the_words_other_spellings(tmp_path):
     stage = small_stage(tmp_path, drafter=ScriptedDrafter({"words": []}, honest=False))
     stage.job.blobs.put("owner/nopat.germany.yaml", b"with the owner", "application/yaml")
     ask_and_explain(stage, GERMANS, ask=german("no-pat"), then=MARGIN_ASK)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert live(stage) == []
 
 
@@ -326,7 +328,7 @@ def test_a_no_about_something_else_takes_nothing_back(tmp_path):
         say(stage, person, UMSATZ, "No discount this time, what was umsatz in Germany in 2012?")
         say(stage, person, UMSATZ, "no, that is wrong")
     stage.now[0] += 1
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -336,7 +338,7 @@ def test_one_person_cannot_take_a_word_from_everybody(tmp_path):
     stage.now[0] += 100 * 86400                                 # every earlier record has expired
     say(stage, "n1", UMSATZ, ASK)
     say(stage, "n1", UMSATZ, f"No, I meant {MARGIN_ASK}")
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -346,7 +348,7 @@ def test_a_word_taken_back_leaves_the_owner_a_file(tmp_path):
     for person in GERMANS[:3]:
         say(stage, person, UMSATZ, ASK)
         say(stage, person, UMSATZ, f"No, I meant {MARGIN_ASK}")
-    steps.run_all(stage.job, "later")
+    run_with_yes(stage, "later")
     assert live(stage) == []
     paper = stage.job.blobs.get("owner/umsatz.germany.yaml").decode()
     assert "taken back" in paper and "gross margin" in paper.lower()
@@ -358,7 +360,7 @@ def test_a_word_without_a_country_never_skips_the_countries(tmp_path):
     stage = small_stage(tmp_path)
     for month in range(5):
         ask_and_explain(stage, GERMANS, "What was umsatz in 2013?", "What were total sales in 2013?")
-        steps.run_all(stage.job, f"m{month}")
+        run_with_yes(stage, f"m{month}")
         stage.now[0] += MONTH
     assert {row[2] for row in live(stage)} == {"trial"}
     answers = [say(stage, person, UMSATZ | {"id": "c"}, "What was umsatz in Canada in 2013?")
@@ -373,7 +375,7 @@ def test_the_same_people_in_two_countries_count_once(tmp_path):
     for country in ("Germany", "France"):
         for person in GERMANS:
             say(stage, person, UMSATZ | {"id": country}, f"What was umsatz in {country} in 2013?")
-    steps.run_all(stage.job, "a")                                   # 8 people twice are not 16
+    run_with_yes(stage, "a")                                   # 8 people twice are not 16
     assert ("umsatz", None, "everywhere", 100) not in live(stage)
 
 
@@ -388,7 +390,7 @@ def test_unexplained_and_barely_explained_words_do_not_fill_the_run(tmp_path):
         for person in range(9):
             say(stage, f"s{person}", UMSATZ | {"id": junk}, german(junk))
         ask_and_explain(stage, ["s1", "s2", "s3"], ask=german(junk), word=UMSATZ | {"id": junk})
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert [row[0] for row in live(stage)] == ["umsatz"]
 
 
@@ -397,10 +399,10 @@ def test_unexplained_and_barely_explained_words_do_not_fill_the_run(tmp_path):
 def test_a_trial_nobody_uses_stays_as_small_as_it_was(tmp_path):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     for month in ("february", "march"):
         stage.now[0] += 20 * 86400
-        steps.run_all(stage.job, month)
+        run_with_yes(stage, month)
     assert live(stage) == [("umsatz", "Germany", "trial", 25)]
 
 
@@ -411,7 +413,12 @@ def test_a_second_take_back_works_like_the_first(tmp_path):
     learn_umsatz(stage)
     first = stage.library.live().version
     stage.library.take_back("umsatz", "Germany", by="owner", day="2027-05-01", why="wrong")
+    name = stage.library.version(first).names[0]
     stage.library.roll_back(first, by="owner", day="2027-05-02", why="right after all")
+    assert live(stage) == []                                        # its yes ended with the take back
+    approve(stage.library, name)
+    stage.library.roll_back(first, by="owner", day="2027-05-02", why="right after all")
+    assert live(stage) == [("umsatz", "Germany", "country", 100)]
     number = stage.library.take_back("umsatz", "Germany", by="owner", day="2027-05-03", why="wrong again")
     assert live(stage) == [] and stage.library.live().version == number
 
@@ -433,8 +440,8 @@ def test_a_document_question_is_not_turned_into_a_sales_question(tmp_path, quest
 def test_the_test_step_asks_document_questions_with_the_new_word(tmp_path, monkeypatch):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
-    monkeypatch.setattr(steps.regression.reading, "_fully_read", lambda *args: True)   # the guard is gone
-    assert steps.run_all(stage.job, "january")["released"] is False
+    monkeypatch.setattr(testing.regression.reading, "_fully_read", lambda *args: True)   # the guard is gone
+    assert run_with_yes(stage, "january")["released"] is False
     assert "document question" in report(stage, "january")["refused"]["umsatz.germany"]
 
 
@@ -464,11 +471,11 @@ def test_a_word_refused_by_the_test_gets_a_file_and_is_not_paid_for_again(tmp_pa
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
     stage.job.questions = (ASK,)                                    # a test question that holds the word
-    steps.run_all(stage.job, "january")
+    run_with_yes(stage, "january")
     assert ASK in stage.job.blobs.get("owner/umsatz.germany.yaml").decode()
     (Path(stage.job.blobs.root) / "owner/umsatz.germany.yaml").unlink()
     ask_and_explain(stage, GERMANS)
-    steps.run_all(stage.job, "february")
+    run_with_yes(stage, "february")
     assert stage.job.drafter.calls == 1 and live(stage) == []
 
 

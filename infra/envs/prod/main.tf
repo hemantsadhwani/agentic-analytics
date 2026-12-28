@@ -78,6 +78,9 @@ module "app" {
   long_investigations_enabled = var.long_investigations_enabled
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
+  # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists
+  document_screening_enabled = var.document_screening_enabled
+  ingest_approved_senders    = var.ingest_approved_senders
   # ADR-0044: prod spends at most $0.30 a day on models, dev $0.20, so $0.50 together
   daily_usd_cap           = 0.3
   secrets_manager_enabled = var.secrets_manager_enabled

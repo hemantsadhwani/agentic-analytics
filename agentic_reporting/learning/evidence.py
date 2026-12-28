@@ -31,11 +31,13 @@ from agentic_reporting import followup, memory
 from agentic_reporting.learning.targets import Vocabulary, meaning_of, metric_id, phrase, value_id
 from agentic_reporting.learning.understanding import fully_read, understanding
 from agentic_reporting.learning.words import (
+    KEY_PIECE,
     MAX_WORDS,
     TypedWord,
     bare,
     find_word,
     only_unknown,
+    stands_alone,
     stands_as_a_term,
     word_key,
 )
@@ -55,17 +57,18 @@ _SAYS_IT_IS_WRONG = re.compile(
 _SAYS_IT_IS_NOT = re.compile(rf"#\s+(?:is|was|are|were){_NOT}\s+(.+)", re.IGNORECASE)
 _SAYS_WHAT_IT_MEANS = re.compile(
     r"(?<!what )#\s+(?:means|meant)\s+(.+)|\bby\s+#\s+(?:i|we)\s+(?:meant|mean)\s+(.+)", re.IGNORECASE)
-_PIECE = re.compile(r"[^\W_]+")
 NOTHING_KNOWN = ""                 # the meaning of an objection that names nothing the product knows
 
 
 def _marked(message: str, word: str) -> str:
     """The message with "#" for the word, in every spelling with the same letters, and for quotes round it."""
-    message = message.replace("#", " ")
-    pieces = [(m.start(), m.end()) for m in _PIECE.finditer(message)]
+    if "#" not in word:
+        message = message.replace("#", " ")
+    pieces = [(m.start(), m.end()) for m in KEY_PIECE.finditer(message)]
     wanted, marked, done = bare(word), "", 0
     for first, (start, _) in enumerate(pieces):
-        ends = (end for _, end in pieces[first:first + MAX_WORDS] if bare(message[start:end]) == wanted)
+        ends = (end for _, end in pieces[first:first + MAX_WORDS]
+                if bare(message[start:end]) == wanted and stands_alone(message, start, end))
         if start >= done and (end := next(ends, None)) is not None:
             marked, done = f"{marked}{message[done:start]}#", end
     return re.sub(r"['\"‘’“”]*#['\"‘’“”]*(?=\W|$)", "#", marked + message[done:])
