@@ -1,0 +1,15 @@
+# Who answered in the third proof of learned words
+
+Written on 28 Dec 2026, after the run had started and **before any card was answered**. See [ADR-0046](../adr/0046-learning-new-names.md).
+
+**The approver is an AI, not a person.** The plan was that the owner answers. When the 27 cards of the first month were on the
+page, the owner chose that an AI answers instead: Claude, the assistant that also reviewed this feature and ran the proof.
+
+- **What this proof can show now:** how the design does with a careful AI approver.
+- **What it cannot show:** how well a person keeps false words out. That is still not measured.
+- **What the AI knew:** the pass mark, the size of the list (60 words) and the two spent lists. It had not opened the sealed list.
+  It had seen two cards, "pedaliers" and "stocktake", when it checked that the page works.
+- **How it answers:** from the cards alone and its own knowledge of the words, by the rules on the page. In doubt, no.
+- **In the result file** the program still writes "the owner", because its code may not change during the run. Every answer
+  therefore begins its reason with "AI approver (Claude)".
+- No condition, threshold or count was changed.
