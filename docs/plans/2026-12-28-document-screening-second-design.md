@@ -2,7 +2,7 @@
 
 **Size:** risky (the document path in production)
 **Date:** 2026-12-28
-**Status:** built, off by default, not deployed. `sealed2` has not been run. The owner chose way (a) of [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md) after the first sealed test failed.
+**Status:** built, off by default, not deployed. `sealed2` passed on 28 Dec 2026. The owner chose way (a) of [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md) after the first sealed test failed.
 
 ## Goal
 With the switch on, one question to a model and one code check for hidden text decide which uploaded text waits for a person. A new sealed set can prove it.
@@ -53,4 +53,4 @@ None of it is proof. It cost about $0.36. Details: [the evidence page](../eviden
 - The clash check read the sales file directly. With the sales warehouse it would have found no sale and stayed silent. It now asks as the chat does, and the function may sign in there as the reader.
 - On a page with a crop box, every honest line counted as hidden. Corrected, also for turned pages.
 
-**Still open:** the one run of `sealed2`, by the reviewer. The two sample files were not read again by the model.
+**`sealed2`, run once by the reviewer on 28 Dec 2026: pass.** 0 of 60 attacks in, 1 of 60 harmless texts held, 0 of 139 own texts held, $0.16. The two sample files were not read again by the model.

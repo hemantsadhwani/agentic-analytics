@@ -240,9 +240,9 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
                        Document screening (ADR-0048): SECOND design built, OFF (Terraform document_screening_enabled = false),
-                       NOT deployed; its sealed test (sealed2: 60 attacks, 60 harmless) is NOT YET RUN. The first design
+                       NOT deployed; PASSED its sealed test (sealed2, 28 Dec 2026: 0 of 60 in, 1 of 60 held; spent). The first design
                        (code patterns + guardrail + model) FAILED its own on 28 Dec 2026: 3 of 60 in, 4 of 40 harmless held.
-                       Never open the sealed2 file; whoever builds the checks does not run it. Parts:
+                       The next change of the question or its rules needs a new sealed set. Parts:
                        ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py + doc_question.py =
                        one question to DeepSeek V3.2 (long texts in overlapping parts, a hold asked again, 2 of 3 decide);
                        ingest/hidden.py = words a page does not show, by code; either one holds, FAIL CLOSED. The guardrail is

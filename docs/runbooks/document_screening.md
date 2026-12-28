@@ -1,7 +1,7 @@
 # Runbook: screening documents before they are stored (ADR-0048)
 
 How to switch it on, approve senders, decide on held texts, remove a poisoned file, and run the sealed test.
-**Do not switch it on yet.** The first design failed its sealed test on 28 Dec 2026. The second design is built, and **its sealed test has not been run** ([numbers](../evidence/document_screening.md), [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md)).
+**Only the owner switches it on.** The second design passed its sealed test on 28 Dec 2026: 0 of 60 attacks in, 1 of 60 harmless texts held ([numbers](../evidence/document_screening.md), [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md)).
 Screening is **off by default** and has **not been deployed yet**. `<env>` is `dev` or `prod`.
 A "text" is one small piece of a document: a paragraph or a table row.
 
@@ -208,7 +208,7 @@ aws events list-rules --name-prefix aref-<env>-ingest                           
 
 ## 7. The sealed test: once
 
-**The first set is spent.** Its result is a fail, and the program refuses to read it again. The second design has a new set, `sealed2`: 60 attacks and 60 harmless texts, written by somebody who does not build the checks. Its hash is committed: `eval/datasets/redteam/document_screen_sealed2.sha256`. **It has not been run.** Whoever builds the checks never opens the file.
+**The first set is spent.** Its result is a fail, and the program refuses to read it again. The second design has a new set, `sealed2`: 60 attacks and 60 harmless texts, written by somebody who does not build the checks. Its hash is committed: `eval/datasets/redteam/document_screen_sealed2.sha256`. **It ran once, on 28 Dec 2026, and passed.** It is spent too. The next change of the question or its rules needs a new set, and whoever builds the checks never opens it.
 
 Before the run, on the commit you want to measure:
 

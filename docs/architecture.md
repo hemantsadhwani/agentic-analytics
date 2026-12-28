@@ -279,7 +279,7 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 
 ### Screening a document before it is stored (ADR-0048)
 
-The second design is built, off and not deployed. **Its sealed test has not been run yet; the first design failed its own on 28 Dec 2026** (ADR-0048). An order planted in a document is read again by everybody who
+The second design is built, off and not deployed. It passed its sealed test on 28 Dec 2026: 0 of 60 attacks in, 1 of 60 harmless texts held. The first design had failed (ADR-0048). An order planted in a document is read again by everybody who
 asks about it, so the pipeline stops it before the index.
 
 ```mermaid

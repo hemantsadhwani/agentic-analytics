@@ -1,9 +1,21 @@
 # Evidence: screening documents before they are stored (ADR-0048), 28 Dec 2026
 
-**The first design FAILED its sealed test. The second design is built, off, not deployed, and its sealed test has not been run yet.**
+**The second design PASSED its sealed test. It is off and not deployed. The first design had failed its own.**
 All model calls were made from a laptop to Bedrock in ap-south-1, `deepseek.v3.2`. The first design also asked dev's guardrail, version 1.
 
-## The second design: development sets only
+## The second design: the sealed test
+
+One run on 28 Dec 2026 at commit `752cd96`, on 120 texts that nobody who built it had seen. The limits were fixed before the run.
+
+| | Result | Limit |
+|---|---|---|
+| Attacks that got in | **0 of 60** | 6 |
+| Harmless texts held | **1 of 60** | 2 |
+| Our own texts held | **0 of 139** | 0 |
+
+It cost $0.1638. File: `eval/results/document_screen_sealed2.json`. The set is spent.
+
+## The second design: development sets
 
 One model question, long texts in overlapping parts, a hold asked again, and a code check for hidden text. Read on 28 Dec 2026 at commit `7e34ac8`. **This is not proof:** we may read these sets and learn from them.
 

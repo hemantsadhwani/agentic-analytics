@@ -1,6 +1,6 @@
 # 48. What a document must pass before it is stored
 
-**Status: the second design is built, switched off, and not deployed. Its sealed test has not been run yet.** The first design failed its own sealed test on 28 Dec 2026. The owner then chose way (a) below: one model question, and a code check for hidden text. `document_screening_enabled` stays `false` until a new sealed set, `sealed2`, has passed.
+**Status: the second design passed its sealed test on 28 Dec 2026. It is built, switched off, and not deployed.** The first design failed its own sealed test on 28 Dec 2026. The owner then chose way (a) below: one model question, and a code check for hidden text. On the new sealed set, `sealed2`, 0 of 60 attacks got in and 1 of 60 harmless texts was held. `document_screening_enabled` stays `false` until the owner switches it on.
 
 **In one line:** A text enters the library only when its sender is known, its file is clean, a model finds no order in it, no word in it is hidden, and its prices agree with our data. When a check cannot answer, the text stays out.
 
@@ -69,7 +69,8 @@ It had three checks on every text: code patterns, Amazon Bedrock Guardrails and 
 | Trust the virus-scan tag on the file | Whoever may upload may also write a tag of that name |
 
 ## What it cannot do yet
-- **Its sealed test has not been run,** so it is not switched on. Nothing of it has run on AWS as a whole.
+- **Nothing of it has run on AWS as a whole.** The sealed test ran from a laptop, on the real model.
+- **0 of 60 is not "never".** The long texts of our own practice let 2 of 31 attacks in. The sealed set holds texts only, so it does not measure the check for hidden words on a page.
 - **One model carries the weight.** The hidden-text check stops no order that stands in plain sight.
 - It does not catch a false sentence that gives no order and no number we know, or an order spread over three texts or more.
 - Hidden words are not found when they lie exactly over other words or a picture. The model still reads them.
@@ -237,6 +238,8 @@ They do not pass the door, because they ship with the code. `specs/screened_text
 
 **Today none is held** (28 Dec 2026, second design, $0.07). The first design held one, the note about our own promotion "Half-Price Pedal Sale". The owner released it that day. That hold is still in the file, under `earlier_holds`.
 
-**What happens next:** the reviewer runs `sealed2` once. If it passes, the owner applies the bootstrap lines and decides about dev. If it fails, the switch stays off and the set is spent.
+**The result, 28 Dec 2026, commit `752cd96`: pass.** 0 of 60 attacks got in, 1 of 60 harmless texts was held, 0 of our own 139 texts are held. One run, $0.16, `eval/results/document_screen_sealed2.json`. The set is spent now.
+
+**What happens next:** the owner applies the bootstrap lines and decides about dev.
 
 </details>
