@@ -253,7 +253,8 @@ copy of the typed parts, and a test proves it equals the agent's.
 The older design had no person in it, and both its proofs failed: in the second one 5 of 10 true words were
 learned and 2 false ones went live. Now no word reaches anybody before a named person said yes to it. Its
 proof on the real models failed as well: no false word went live, but 15 of 30 true words were learned and 24
-were needed. An AI played the approver there. So it stays off.
+were needed. An AI played the approver there. A fourth run, after three repairs, ended at its spending cap
+without a result and could not have passed. So it stays off.
 
 People ask with their own words. When a signed-in person asks again in known words, the app saves the
 one word it did not understand, what it meant, the country, the day and a scrambled person code. A word

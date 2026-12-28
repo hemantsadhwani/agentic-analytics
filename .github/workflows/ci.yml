@@ -143,7 +143,8 @@ jobs:
       # months. honest = the drafter tells the truth; tricked = it agrees with everybody. The stand-in for
       # the person who approves says yes to every word here, so only the code can stop a false word. Offline,
       # $0: they show that the steps work, and they are no proof. On the real models both proofs of the older
-      # design FAILED (0 of 10 true words; then 5 of 10, 2 false ones live); the third proof has not run.
+      # design FAILED (0 of 10 true words; then 5 of 10, 2 false ones live); with an approver the third
+      # failed too (15 of 30, 24 needed, no false one live) and the fourth ended at its cap without a result.
       - run: pytest -q tests/test_learning_*.py
       - run: python -m eval.learning_eval --set dev
       - run: python -m eval.learning_eval --set proof
@@ -456,7 +457,7 @@ jobs:
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       - run: pip install -e ".[dev,ingest]" "reportlab==5.1.3" "pillow==13.0.0"
       - run: python samples/load_adventureworks.py
-      - run: pytest -q tests/test_ingest_*.py tests/test_sample_documents.py tests/test_parser_bench.py tests/test_document_index_script.py tests/test_doc_index_contract.py tests/test_doc_index_stamps.py tests/test_retrieval.py tests/test_retrieval_metrics.py
+      - run: pytest -q tests/test_ingest_*.py tests/test_sample_documents.py tests/test_parser_bench.py tests/test_document_index_script.py tests/test_doc_index_contract.py tests/test_doc_index_stamps.py tests/test_retrieval.py tests/test_retrieval_metrics.py tests/test_document_screen_eval.py
       - name: the parser choice, recomputed from the captured outputs (pre-registered rule)
         run: python -m eval.parser_bench --out /tmp/parser_bench.json --md /tmp/parser_bench.md
       - name: the ingestion eval's harness and hard gates, offline (fake numbers say nothing about a model)

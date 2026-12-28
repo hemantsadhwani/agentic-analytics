@@ -28,13 +28,13 @@ from typing import Any
 
 from agentic_reporting import secret_store
 from agentic_reporting.blobs import open_blobs
-from agentic_reporting.learning import evidence
+from agentic_reporting.learning import evidence, terms
 from agentic_reporting.learning.library import Library, LiveNames
 from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
 from agentic_reporting.learning.signals import Event, Signal, Signals, day_of, person_code
 from agentic_reporting.learning.targets import Vocabulary, countries_in, vocabulary_of
-from agentic_reporting.learning.words import CapitalNouns, reason_not_to_save, unknown_phrases
+from agentic_reporting.learning.words import CapitalNouns, reason_not_to_save
 
 log = logging.getLogger(__name__)
 PERSON_KEY = "LEARNING_PERSON_KEY"
@@ -104,9 +104,8 @@ class Learner:
             except Exception as error:  # noqa: BLE001  a lesson is never worth an answer
                 log.warning("learning signal not saved: %s", type(error).__name__)
         remember: dict[str, Any] = {}
-        if turn.answer.unknown:
-            words = unknown_phrases(turn.answer.question, turn.answer.unknown)
-            remember["unknown"] = [word.text for word in words]
+        if unknown := terms.not_understood(turn.answer, vocabulary_of(self.db)):
+            remember["unknown"] = unknown
         if turn.answer.learned:
             remember["learned"] = turn.answer.learned
         return remember
@@ -137,8 +136,7 @@ class Learner:
         if learned:
             self._save_corrections(turn.message, last, code, vocabulary)
         says_no = learned and evidence.is_correction(turn.message)      # that never explains another word
-        if turn.answer.status == "answered" and last.get("unknown") and not says_no \
-                and not self._was_offered(turn, last):
+        if turn.answer.status == "answered" and last.get("unknown") and not says_no:
             self._save_meaning(turn, last, code, vocabulary)
         if turn.answer.status == "answered":
             for used in turn.answer.learned or []:
@@ -146,16 +144,19 @@ class Learner:
 
     def _save_meaning(self, turn: WatchedTurn, last: dict[str, Any], code: str,
                       vocabulary: Vocabulary) -> None:
-        """The person said the last question again, in words the product knows."""
+        """The person said the last question again, in words the product knows: their own, or ours."""
         asked = last["standalone"]
         found = evidence.explained(asked, last["unknown"], turn.asked, vocabulary)
         if found is None:
             return
         word, meant = found
+        took = self._was_offered(turn, last)
+        if took and not evidence.may_be_taken(meant, self.policy.suggestions_teach):
+            return
         countries = self._countries(asked, vocabulary)
         if reason_not_to_save(word, asked, self.policy.first_names, self._capital_nouns(countries)) is None:
             for country in countries:
-                self._save("meant", word.text, code, country, meant)
+                self._save("took" if took else "meant", word.text, code, country, meant)
 
     def _capital_nouns(self, countries: list[str | None]) -> CapitalNouns | None:
         """The rule for capital letters, when every country of the question writes its nouns with one."""

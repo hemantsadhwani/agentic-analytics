@@ -29,6 +29,7 @@ HOW_TO_ANSWER = """Your answer decides what everybody there is told. Look for a 
 - Do you know the word yourself, as people in that place use it? If not, look it up or ask somebody there.
 Slang, a short form or a foreign word is no reason to say no. What counts is what people there mean by it.
 People can only pick what this product has. If the right thing is missing, they all pick the nearest one.
+Somebody who only took our own suggestion took the nearest thing that we offered. That proves less still.
 The model was told what they picked, so its yes is no second opinion.
 In doubt, say no. A no costs little: the product goes on saying that it does not know the word."""
 
@@ -40,6 +41,7 @@ class Evidence:
     meant: dict[str, int]                    # target → different people
     draft: Draft | None = None
     countries: tuple[str, ...] = ()          # for "every country": where the word is live already
+    only_took: int = 0                       # people who only took the product's own suggestion
 
 
 def waiting_word(name: LearnedName, evidence: Evidence, vocabulary: Vocabulary, day: str) -> Waiting:
@@ -58,6 +60,8 @@ def _paper(name: LearnedName, evidence: Evidence, vocabulary: Vocabulary) -> dic
              "example": {"somebody_asks": with_word, "and_gets_the_answer_to": known},
              "different_people_who_explained_it": sum(evidence.meant.values()),
              "what_they_picked": people_by_label(evidence.meant, vocabulary)}
+    if evidence.only_took:
+        paper["of_them_only_took_our_own_suggestion"] = evidence.only_took
     if len(parts := typed_words(name.typed)) > 1:
         paper["each_part_alone"] = {part.text: _known_as(part.text, vocabulary) for part in parts}
     if evidence.draft is not None:

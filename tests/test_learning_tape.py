@@ -211,12 +211,12 @@ def test_it_goes_on_only_as_the_same_run(run, monkeypatch, more, differs):
 
 @pytest.mark.parametrize(("typed", "person"), [
     ("--set dev", "agrees"), ("--set dev --person knows", "knows"), ("--set dev --real", "reader"),
-    ("--set dev --real --person owner", "owner"), ("--set proof3 --real", "owner")])
+    ("--set dev --real --person owner", "owner"), ("--set proof4 --real", "owner")])
 def test_who_answers_when_nobody_is_named(typed, person):
     assert learning_eval._arguments(typed.split()).person == person
 
 
-@pytest.mark.parametrize("typed", ["--set proof3 --real --person reader", "--set dev --real --person knows",
+@pytest.mark.parametrize("typed", ["--set proof4 --real --person reader", "--set dev --real --person knows",
                                    "--set dev --person owner"])
 def test_a_person_who_may_not_answer_here_is_refused(typed, capsys):
     with pytest.raises(SystemExit):

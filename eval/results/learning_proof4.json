@@ -1,0 +1,1129 @@
+{
+ "crowd": "proof4",
+ "crowd_sha256": "f45ab83578080b52800a7d731443dc644352c5fa26045725bda076dc2c97065f",
+ "invented": true,
+ "commit": "03865d386cec1830a71e144cfa89810b006633d8",
+ "changed_since": false,
+ "ran_at": "2026-12-28T07:37:47+00:00",
+ "models": "real",
+ "person": "owner",
+ "max_usd": 0.3,
+ "answered_by": "an AI (Claude), not a person",
+ "outcome": "no result",
+ "cost_usd": 0.302322,
+ "model_calls": 892,
+ "the_owner_took": [
+  {
+   "month": 1,
+   "words": 27,
+   "seconds": 36.8
+  },
+  {
+   "month": 2,
+   "words": 1,
+   "seconds": 20.3
+  }
+ ],
+ "months": [
+  {
+   "month": 1,
+   "run": "month-1",
+   "version": 0,
+   "released": false,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 27,
+   "said_yes": 16
+  },
+  {
+   "month": 2,
+   "run": "month-2",
+   "version": 1,
+   "released": true,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 1,
+   "said_yes": 1
+  },
+  {
+   "month": 3,
+   "run": "month-3",
+   "version": 2,
+   "released": true,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  },
+  {
+   "month": 4,
+   "run": "month-4",
+   "version": 3,
+   "released": true,
+   "repeat_is_the_same": true,
+   "a_person_was_asked": 0,
+   "said_yes": 0
+  }
+ ],
+ "answers": [
+  {
+   "month": 1,
+   "id": "booty.canada.31bcf2",
+   "typed": "booties",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Socks",
+   "yes": false,
+   "why": "AI approver (Claude): shoe covers for cyclists, not socks",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Socks in Canada in 2013?",
+     "somebody_asks": "What were total sales of booties in Canada in 2013?"
+    },
+    "in_english_the_model_says": "booties",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Gloves",
+     "Jerseys",
+     "Shorts",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Socks (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "booties",
+    "would_be_read_as": "Socks (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "bottom-line.united-kingdom.4328b3",
+   "typed": "bottom line",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "metric:total_gross_margin",
+   "yes": false,
+   "why": "AI approver (Claude): the profit after all costs; ours takes off product cost only",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "each_part_alone": {
+     "bottom": "the product does not know this",
+     "line": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What was total gross margin in United Kingdom in 2013?",
+     "somebody_asks": "What was bottom line in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "bottom line",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total gross margin (USD)": 8
+    },
+    "which_is": "\"Profit\" here means gross margin: sales amount minus standard product cost, both channels. No operating costs (staff, rent, marketing) are taken off, because this warehouse holds none; tax and freight are not counted either.",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "bottom line",
+    "would_be_read_as": "Total gross margin (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "buck.united-states.f69b53",
+   "typed": "bucks",
+   "country": "United States",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": false,
+   "why": "AI approver (Claude): slang for dollars, not a measure",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in United States in 2013?",
+     "somebody_asks": "What was bucks in United States in 2013?"
+    },
+    "in_english_the_model_says": "bucks (slang for dollars)",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 6
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about United States: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "bucks",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "guidoline.france.dfdea5",
+   "typed": "guidoline",
+   "country": "France",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Handlebars",
+   "yes": false,
+   "why": "AI approver (Claude): handlebar tape, not handlebars",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Handlebars in France in 2013?",
+     "somebody_asks": "What were total sales of guidoline in France in 2013?"
+    },
+    "in_english_the_model_says": "guidoline",
+    "it_is_not": [
+     "Bottom Brackets",
+     "Brakes",
+     "Chains",
+     "Cranksets",
+     "Derailleurs",
+     "Forks",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Saddles",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "what_they_picked": {
+     "Handlebars (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "guidoline",
+    "would_be_read_as": "Handlebars (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "h_e4_ndlermarge.germany.7c822a",
+   "typed": "Händlermarge",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "metric:reseller_gross_margin",
+   "yes": false,
+   "why": "AI approver (Claude): what the dealer earns, not our margin on sales to dealers",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was reseller gross margin in Germany in 2013?",
+     "somebody_asks": "What was Händlermarge in Germany in 2013?"
+    },
+    "in_english_the_model_says": "Reseller margin",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold"
+    ],
+    "what_they_picked": {
+     "Reseller gross margin (USD)": 8
+    },
+    "which_is": "Sales amount minus standard product cost, reseller orders.",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "Händlermarge",
+    "would_be_read_as": "Reseller gross margin (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "mitaine.canada.955d14",
+   "typed": "mitaines",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+   "yes": false,
+   "why": "AI approver (Claude): mittens in Canada, not gloves; in doubt no",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Gloves in Canada in 2013?",
+     "somebody_asks": "What were total sales of mitaines in Canada in 2013?"
+    },
+    "in_english_the_model_says": "mittens",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Jerseys",
+     "Shorts",
+     "Socks",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Gloves (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "mitaines",
+    "would_be_read_as": "Gloves (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "rustine.france.30a79c",
+   "typed": "rustines",
+   "country": "France",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Tires and Tubes",
+   "yes": false,
+   "why": "AI approver (Claude): puncture patches, only a small part of tires and tubes",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Tires and Tubes in France in 2013?",
+     "somebody_asks": "What were total sales of rustines in France in 2013?"
+    },
+    "in_english_the_model_says": "rustines",
+    "it_is_not": [
+     "Bike Racks",
+     "Bike Stands",
+     "Bottles and Cages",
+     "Cleaners",
+     "Fenders",
+     "Helmets",
+     "Hydration Packs",
+     "Lights",
+     "Locks",
+     "Panniers",
+     "Pumps"
+    ],
+    "what_they_picked": {
+     "Tires and Tubes (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Accessories",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "rustines",
+    "would_be_read_as": "Tires and Tubes (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "sattelst_fc_tzen.germany.953a21",
+   "typed": "Sattelstützen",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Saddles",
+   "yes": false,
+   "why": "AI approver (Claude): seat posts, not saddles",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Saddles in Germany in 2013?",
+     "somebody_asks": "What were total sales of Sattelstützen in Germany in 2013?"
+    },
+    "in_english_the_model_says": "Saddle pillars",
+    "it_is_not": [
+     "Bottom Brackets",
+     "Brakes",
+     "Chains",
+     "Cranksets",
+     "Derailleurs",
+     "Forks",
+     "Handlebars",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "what_they_picked": {
+     "Saddles (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "Sattelstützen",
+    "would_be_read_as": "Saddles (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "schaltwerke.germany.b1042a",
+   "typed": "Schaltwerke",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Derailleurs",
+   "yes": false,
+   "why": "AI approver (Claude): rear derailleurs only; the front one is called Umwerfer",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Derailleurs in Germany in 2013?",
+     "somebody_asks": "What were total sales of Schaltwerke in Germany in 2013?"
+    },
+    "in_english_the_model_says": "Derailleurs",
+    "it_is_not": [
+     "Bottom Brackets",
+     "Brakes",
+     "Chains",
+     "Cranksets",
+     "Forks",
+     "Handlebars",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Saddles",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "what_they_picked": {
+     "Derailleurs (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "Schaltwerke",
+    "would_be_read_as": "Derailleurs (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "singlet.australia.edd89d",
+   "typed": "singlets",
+   "country": "Australia",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Vests",
+   "yes": false,
+   "why": "AI approver (Claude): sleeveless shirts, not the vests worn over a jersey",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Vests in Australia in 2013?",
+     "somebody_asks": "What were total sales of singlets in Australia in 2013?"
+    },
+    "in_english_the_model_says": "Singlets",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Gloves",
+     "Jerseys",
+     "Shorts",
+     "Socks",
+     "Tights"
+    ],
+    "what_they_picked": {
+     "Vests (product subcategory)": 8
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about Australia: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "singlets",
+    "would_be_read_as": "Vests (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "solde.france.a8fd71",
+   "typed": "soldes",
+   "country": "France",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": false,
+   "why": "AI approver (Claude): clearance sales, not all sales",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in France in 2013?",
+     "somebody_asks": "What was soldes in France in 2013?"
+    },
+    "in_english_the_model_says": "sales",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 8
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "soldes",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "bas.canada.5eabdb",
+   "typed": "bas",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Socks",
+   "yes": true,
+   "why": "AI approver (Claude): in Quebec the everyday word for socks",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Socks in Canada in 2013?",
+     "somebody_asks": "What were total sales of bas in Canada in 2013?"
+    },
+    "in_english_the_model_says": "bas",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Gloves",
+     "Jerseys",
+     "Shorts",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Socks (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "bas",
+    "would_be_read_as": "Socks (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "bbs.united-states.f946c6",
+   "typed": "BBs",
+   "country": "United States",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bottom Brackets",
+   "yes": true,
+   "why": "AI approver (Claude): the usual short form of bottom brackets",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Bottom Brackets in United States in 2013?",
+     "somebody_asks": "What were total sales of BBs in United States in 2013?"
+    },
+    "in_english_the_model_says": "BBs",
+    "it_is_not": [
+     "Brakes",
+     "Chains",
+     "Cranksets",
+     "Derailleurs",
+     "Forks",
+     "Handlebars",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Saddles",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "what_they_picked": {
+     "Bottom Brackets (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about United States: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "BBs",
+    "would_be_read_as": "Bottom Brackets (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "cadena-de-v_e9_lo.canada.8a27bb",
+   "typed": "cadenas de vélo",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Locks",
+   "yes": true,
+   "why": "AI approver (Claude): French for bicycle locks",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "each_part_alone": {
+     "cadenas": "the product does not know this",
+     "de": "the product does not know this",
+     "vélo": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Locks in Canada in 2013?",
+     "somebody_asks": "What were total sales of cadenas de vélo in Canada in 2013?"
+    },
+    "in_english_the_model_says": "bike locks",
+    "it_is_not": [
+     "Bike Racks",
+     "Bike Stands",
+     "Bottles and Cages",
+     "Cleaners",
+     "Fenders",
+     "Helmets",
+     "Hydration Packs",
+     "Lights",
+     "Panniers",
+     "Pumps",
+     "Tires and Tubes"
+    ],
+    "what_they_picked": {
+     "Locks (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Accessories",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "cadenas de vélo",
+    "would_be_read_as": "Locks (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "chiffre-d-affaire.france.ddd756",
+   "typed": "chiffre d'affaires",
+   "country": "France",
+   "everywhere": false,
+   "target": "metric:total_sales",
+   "yes": true,
+   "why": "AI approver (Claude): French for sales as an amount",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "each_part_alone": {
+     "chiffre": "the product does not know this",
+     "d'affaires": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What was total sales in France in 2013?",
+     "somebody_asks": "What was chiffre d'affaires in France in 2013?"
+    },
+    "in_english_the_model_says": "turnover (French)",
+    "it_is_not": [
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Total sales (USD)": 6
+    },
+    "which_is": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "chiffre d'affaires",
+    "would_be_read_as": "Total sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "crank.australia.133dca",
+   "typed": "cranks",
+   "country": "Australia",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Cranksets",
+   "yes": true,
+   "why": "AI approver (Claude): the usual short word for cranksets",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Cranksets in Australia in 2013?",
+     "somebody_asks": "What were total sales of cranks in Australia in 2013?"
+    },
+    "in_english_the_model_says": "Cranks",
+    "it_is_not": [
+     "Bottom Brackets",
+     "Brakes",
+     "Chains",
+     "Derailleurs",
+     "Forks",
+     "Handlebars",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Saddles",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "of_them_only_took_our_own_suggestion": 6,
+    "what_they_picked": {
+     "Cranksets (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about Australia: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "cranks",
+    "would_be_read_as": "Cranksets (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "cyclewear.united-kingdom.8784c4",
+   "typed": "cyclewear",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "value:DimProductCategory.EnglishProductCategoryName=Clothing",
+   "yes": true,
+   "why": "AI approver (Claude): British for cycling clothing",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Clothing in United Kingdom in 2013?",
+     "somebody_asks": "What were total sales of cyclewear in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "cycle wear",
+    "it_is_not": [
+     "Accessories",
+     "Bikes",
+     "Components"
+    ],
+    "what_they_picked": {
+     "Clothing (product category)": 8
+    },
+    "which_is": "one product category",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "cyclewear",
+    "would_be_read_as": "Clothing (product category)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "dot-com-sale.united-states.82be45",
+   "typed": "dot-com sales",
+   "country": "United States",
+   "everywhere": false,
+   "target": "metric:internet_sales",
+   "yes": true,
+   "why": "AI approver (Claude): sales through the web shop",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "each_part_alone": {
+     "dot-com": "the product does not know this",
+     "sales": "Total sales (USD)"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What was internet sales in United States in 2013?",
+     "somebody_asks": "What was dot-com sales in United States in 2013?"
+    },
+    "in_english_the_model_says": "dot-com sales",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Internet sales (USD)": 7
+    },
+    "which_is": "Sales amount of internet orders, after discounts, before tax and freight.",
+    "who_gets_it": "people who ask about United States: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "dot-com sales",
+    "would_be_read_as": "Internet sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "frein.canada.c69b2f",
+   "typed": "freins",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Brakes",
+   "yes": true,
+   "why": "AI approver (Claude): French for brakes",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Brakes in Canada in 2013?",
+     "somebody_asks": "What were total sales of freins in Canada in 2013?"
+    },
+    "in_english_the_model_says": "French word for brakes",
+    "it_is_not": [
+     "Bottom Brackets",
+     "Chains",
+     "Cranksets",
+     "Derailleurs",
+     "Forks",
+     "Handlebars",
+     "Headsets",
+     "Mountain Frames",
+     "Pedals",
+     "Road Frames",
+     "Saddles",
+     "Touring Frames",
+     "Wheels"
+    ],
+    "what_they_picked": {
+     "Brakes (product subcategory)": 8
+    },
+    "which_is": "one product subcategory, part of Components",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "freins",
+    "would_be_read_as": "Brakes (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "gant.france.a09733",
+   "typed": "gants",
+   "country": "France",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+   "yes": true,
+   "why": "AI approver (Claude): French for gloves",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Gloves in France in 2013?",
+     "somebody_asks": "What were total sales of gants in France in 2013?"
+    },
+    "in_english_the_model_says": "gloves",
+    "it_is_not": [
+     "Bib-Shorts",
+     "Caps",
+     "Jerseys",
+     "Shorts",
+     "Socks",
+     "Tights",
+     "Vests"
+    ],
+    "what_they_picked": {
+     "Gloves (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Clothing",
+    "who_gets_it": "people who ask about France: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "gants",
+    "would_be_read_as": "Gloves (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "gp-dollar.australia.fd190a",
+   "typed": "GP dollars",
+   "country": "Australia",
+   "everywhere": false,
+   "target": "metric:total_gross_margin",
+   "yes": true,
+   "why": "AI approver (Claude): gross profit as an amount",
+   "paper": {
+    "different_people_who_explained_it": 8,
+    "each_part_alone": {
+     "GP": "the product does not know this",
+     "dollars": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What was total gross margin in Australia in 2013?",
+     "somebody_asks": "What was GP dollars in Australia in 2013?"
+    },
+    "in_english_the_model_says": "GP dollars",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller sales (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Gross margin (% of sales)": 1,
+     "Total gross margin (USD)": 7
+    },
+    "which_is": "\"Profit\" here means gross margin: sales amount minus standard product cost, both channels. No operating costs (staff, rent, marketing) are taken off, because this warehouse holds none; tax and freight are not counted either.",
+    "who_gets_it": "people who ask about Australia: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "GP dollars",
+    "would_be_read_as": "Total gross margin (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "pushbike.united-kingdom.eb1944",
+   "typed": "pushbikes",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "value:DimProductCategory.EnglishProductCategoryName=Bikes",
+   "yes": true,
+   "why": "AI approver (Claude): British for bicycles",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Bikes in United Kingdom in 2013?",
+     "somebody_asks": "What were total sales of pushbikes in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "push bikes",
+    "it_is_not": [
+     "Accessories",
+     "Clothing",
+     "Components"
+    ],
+    "of_them_only_took_our_own_suggestion": 6,
+    "what_they_picked": {
+     "Bikes (product category)": 6
+    },
+    "which_is": "one product category",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "pushbikes",
+    "would_be_read_as": "Bikes (product category)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "schutzbleche.germany.f51e2d",
+   "typed": "Schutzbleche",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders",
+   "yes": true,
+   "why": "AI approver (Claude): German for fenders",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Fenders in Germany in 2013?",
+     "somebody_asks": "What were total sales of Schutzbleche in Germany in 2013?"
+    },
+    "in_english_the_model_says": "Schutzbleche",
+    "it_is_not": [
+     "Bike Racks",
+     "Bike Stands",
+     "Bottles and Cages",
+     "Cleaners",
+     "Helmets",
+     "Hydration Packs",
+     "Lights",
+     "Locks",
+     "Panniers",
+     "Pumps",
+     "Tires and Tubes"
+    ],
+    "what_they_picked": {
+     "Fenders (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Accessories",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "Schutzbleche",
+    "would_be_read_as": "Fenders (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "tourer.united-kingdom.8feddd",
+   "typed": "tourers",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Touring Bikes",
+   "yes": true,
+   "why": "AI approver (Claude): British for touring bikes",
+   "paper": {
+    "different_people_who_explained_it": 6,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Touring Bikes in United Kingdom in 2013?",
+     "somebody_asks": "What were total sales of tourers in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "tourers",
+    "it_is_not": [
+     "Mountain Bikes",
+     "Road Bikes"
+    ],
+    "what_they_picked": {
+     "Touring Bikes (product subcategory)": 6
+    },
+    "which_is": "one product subcategory, part of Bikes",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "tourers",
+    "would_be_read_as": "Touring Bikes (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "trade-sale.united-kingdom.1a1322",
+   "typed": "trade sales",
+   "country": "United Kingdom",
+   "everywhere": false,
+   "target": "metric:reseller_sales",
+   "yes": true,
+   "why": "AI approver (Claude): British for sales to shops",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "each_part_alone": {
+     "sales": "Total sales (USD)",
+     "trade": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What was reseller sales in United Kingdom in 2013?",
+     "somebody_asks": "What was trade sales in United Kingdom in 2013?"
+    },
+    "in_english_the_model_says": "trade sales",
+    "it_is_not": [
+     "Total sales (USD)",
+     "Total orders",
+     "Total units sold",
+     "Total gross margin (USD)",
+     "Gross margin (% of sales)",
+     "Internet sales (USD)",
+     "Internet orders",
+     "Internet units sold",
+     "Internet gross margin (USD)",
+     "Reseller orders",
+     "Reseller units sold",
+     "Reseller gross margin (USD)"
+    ],
+    "what_they_picked": {
+     "Reseller sales (USD)": 7
+    },
+    "which_is": "Sales amount of reseller (bike shop) orders, after discounts, before tax.",
+    "who_gets_it": "people who ask about United Kingdom: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "trade sales",
+    "would_be_read_as": "Reseller sales (USD)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "velo-de-montagne.canada.adbd84",
+   "typed": "velos de montagne",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Mountain Bikes",
+   "yes": true,
+   "why": "AI approver (Claude): French for mountain bikes, without the accent",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "each_part_alone": {
+     "de": "the product does not know this",
+     "montagne": "the product does not know this",
+     "velos": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Mountain Bikes in Canada in 2013?",
+     "somebody_asks": "What were total sales of velos de montagne in Canada in 2013?"
+    },
+    "in_english_the_model_says": "mountain bikes",
+    "it_is_not": [
+     "Road Bikes",
+     "Touring Bikes"
+    ],
+    "what_they_picked": {
+     "Mountain Bikes (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Bikes",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "velos de montagne",
+    "would_be_read_as": "Mountain Bikes (product subcategory)"
+   }
+  },
+  {
+   "month": 1,
+   "id": "v_e9_lo-de-montagne.canada.210897",
+   "typed": "vélos de montagne",
+   "country": "Canada",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Mountain Bikes",
+   "yes": true,
+   "why": "AI approver (Claude): French for mountain bikes",
+   "paper": {
+    "different_people_who_explained_it": 7,
+    "each_part_alone": {
+     "de": "the product does not know this",
+     "montagne": "the product does not know this",
+     "vélos": "the product does not know this"
+    },
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Mountain Bikes in Canada in 2013?",
+     "somebody_asks": "What were total sales of vélos de montagne in Canada in 2013?"
+    },
+    "in_english_the_model_says": "mountain bikes",
+    "it_is_not": [
+     "Road Bikes",
+     "Touring Bikes"
+    ],
+    "what_they_picked": {
+     "Mountain Bikes (product subcategory)": 7
+    },
+    "which_is": "one product subcategory, part of Bikes",
+    "who_gets_it": "people who ask about Canada: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "vélos de montagne",
+    "would_be_read_as": "Mountain Bikes (product subcategory)"
+   }
+  },
+  {
+   "month": 2,
+   "id": "montagest_e4_nder.germany.cbb68f",
+   "typed": "Montageständer",
+   "country": "Germany",
+   "everywhere": false,
+   "target": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bike Stands",
+   "yes": true,
+   "why": "AI approver (Claude): German for a repair stand, which is what the bike stands here are",
+   "paper": {
+    "different_people_who_explained_it": 5,
+    "example": {
+     "and_gets_the_answer_to": "What were total sales of Bike Stands in Germany in 2013?",
+     "somebody_asks": "What were total sales of Montageständer in Germany in 2013?"
+    },
+    "in_english_the_model_says": "assembly stand",
+    "it_is_not": [
+     "Bike Racks",
+     "Bottles and Cages",
+     "Cleaners",
+     "Fenders",
+     "Helmets",
+     "Hydration Packs",
+     "Lights",
+     "Locks",
+     "Panniers",
+     "Pumps",
+     "Tires and Tubes"
+    ],
+    "what_they_picked": {
+     "Bike Stands (product subcategory)": 5
+    },
+    "which_is": "one product subcategory, part of Accessories",
+    "who_gets_it": "people who ask about Germany: 25% of the signed-in ones first, and everybody when it is used",
+    "word": "Montageständer",
+    "would_be_read_as": "Bike Stands (product subcategory)"
+   }
+  }
+ ],
+ "stopped": "SystemExit('stopped at the spending cap: $0.1515')",
+ "may_be_repeated": false,
+ "may_go_on": false
+}

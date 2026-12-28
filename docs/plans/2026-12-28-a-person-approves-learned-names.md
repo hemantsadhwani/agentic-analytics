@@ -60,4 +60,6 @@ The loop is off by default. `git revert` of the branch brings the old design bac
 
 **The third proof ran on 28 Dec 2026 and failed:** 15 of 30 true words, 24 needed; no false word live; every other condition held; $0.154. An AI answered in place of the owner. ADR-0046 says where the words were lost.
 
-**Open.** Whether to repair the four causes in code and prove it again on a new list.
+**The fourth proof, the same day, after three repairs (approved by the owner):** no result. It reached its cap of $0.30, and it could not have passed. ADR-0046 has the details.
+
+**Open.** Nothing in this plan. The loop stays off.

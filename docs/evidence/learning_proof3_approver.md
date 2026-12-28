@@ -20,3 +20,6 @@ page, the owner chose that an AI answers instead: Claude, the assistant that als
 **Added after the run.** It failed: 15 of 30 true words were learned, 24 were needed ([ADR-0046](../adr/0046-learning-new-names.md)).
 The AI said yes to all 18 true words it saw and no to all 6 false ones. The list itself says that it was written by Claude too,
 blind to the code. Author and approver know the same words, so these numbers are kinder than a test between two people.
+
+**The fourth proof** (28 Dec 2026) was answered by the same AI, which had also made the three repairs before it. It had not opened
+the list. The result file says so in `answered_by`. It was right about all 27 different words that it saw: 16 true, 11 false.

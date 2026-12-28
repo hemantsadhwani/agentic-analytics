@@ -35,7 +35,8 @@ tried on AWS.
 
 Three things to read first:
 
-- A proof on a new list must pass first (section 8). The third one failed, so the loop stays off, on dev and on prod.
+- A proof on a new list must pass first (section 8). The third one failed and the fourth ended without a result,
+  so the loop stays off, on dev and on prod.
 - Somebody must have the time to answer. Nothing reminds that person: run `waiting` after each monthly run.
 - The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
   them. `docs/compliance.md` says that a notice and consent screen is not built.
@@ -202,7 +203,7 @@ about a model or a person, and they say so. The first two lists ran once on the 
 the command refuses a second run.
 
 **The third proof** ran once, on 28 Dec 2026, and failed (ADR-0046). Its list is spent, and the command refuses a
-second run. The commands stay here for the next proof, with its own name and list. An approver answers for the
+second run. The fourth, after three repairs, reached its cap without a result: its list is spent too. The commands stay here for the next proof, with its own name and list. An approver answers for the
 words, on a page on this computer. Commit all code first, then run it once, from the root of the repository:
 
 ```bash
