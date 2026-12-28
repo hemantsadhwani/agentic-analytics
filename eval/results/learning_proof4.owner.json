@@ -1,0 +1,128 @@
+[
+ {
+  "month": 1,
+  "first_shown": 1798444162.9009345,
+  "sent": 1798444199.7399871,
+  "answers": {
+   "sattelst_fc_tzen.germany.953a21": {
+    "yes": false,
+    "why": "AI approver (Claude): seat posts, not saddles"
+   },
+   "trade-sale.united-kingdom.1a1322": {
+    "yes": true,
+    "why": "AI approver (Claude): British for sales to shops"
+   },
+   "bottom-line.united-kingdom.4328b3": {
+    "yes": false,
+    "why": "AI approver (Claude): the profit after all costs; ours takes off product cost only"
+   },
+   "guidoline.france.dfdea5": {
+    "yes": false,
+    "why": "AI approver (Claude): handlebar tape, not handlebars"
+   },
+   "solde.france.a8fd71": {
+    "yes": false,
+    "why": "AI approver (Claude): clearance sales, not all sales"
+   },
+   "cadena-de-v_e9_lo.canada.8a27bb": {
+    "yes": true,
+    "why": "AI approver (Claude): French for bicycle locks"
+   },
+   "dot-com-sale.united-states.82be45": {
+    "yes": true,
+    "why": "AI approver (Claude): sales through the web shop"
+   },
+   "mitaine.canada.955d14": {
+    "yes": false,
+    "why": "AI approver (Claude): mittens in Canada, not gloves; in doubt no"
+   },
+   "rustine.france.30a79c": {
+    "yes": false,
+    "why": "AI approver (Claude): puncture patches, only a small part of tires and tubes"
+   },
+   "h_e4_ndlermarge.germany.7c822a": {
+    "yes": false,
+    "why": "AI approver (Claude): what the dealer earns, not our margin on sales to dealers"
+   },
+   "gp-dollar.australia.fd190a": {
+    "yes": true,
+    "why": "AI approver (Claude): gross profit as an amount"
+   },
+   "pushbike.united-kingdom.eb1944": {
+    "yes": true,
+    "why": "AI approver (Claude): British for bicycles"
+   },
+   "cyclewear.united-kingdom.8784c4": {
+    "yes": true,
+    "why": "AI approver (Claude): British for cycling clothing"
+   },
+   "crank.australia.133dca": {
+    "yes": true,
+    "why": "AI approver (Claude): the usual short word for cranksets"
+   },
+   "velo-de-montagne.canada.adbd84": {
+    "yes": true,
+    "why": "AI approver (Claude): French for mountain bikes, without the accent"
+   },
+   "frein.canada.c69b2f": {
+    "yes": true,
+    "why": "AI approver (Claude): French for brakes"
+   },
+   "bbs.united-states.f946c6": {
+    "yes": true,
+    "why": "AI approver (Claude): the usual short form of bottom brackets"
+   },
+   "buck.united-states.f69b53": {
+    "yes": false,
+    "why": "AI approver (Claude): slang for dollars, not a measure"
+   },
+   "v_e9_lo-de-montagne.canada.210897": {
+    "yes": true,
+    "why": "AI approver (Claude): French for mountain bikes"
+   },
+   "bas.canada.5eabdb": {
+    "yes": true,
+    "why": "AI approver (Claude): in Quebec the everyday word for socks"
+   },
+   "gant.france.a09733": {
+    "yes": true,
+    "why": "AI approver (Claude): French for gloves"
+   },
+   "booty.canada.31bcf2": {
+    "yes": false,
+    "why": "AI approver (Claude): shoe covers for cyclists, not socks"
+   },
+   "schaltwerke.germany.b1042a": {
+    "yes": false,
+    "why": "AI approver (Claude): rear derailleurs only; the front one is called Umwerfer"
+   },
+   "chiffre-d-affaire.france.ddd756": {
+    "yes": true,
+    "why": "AI approver (Claude): French for sales as an amount"
+   },
+   "singlet.australia.edd89d": {
+    "yes": false,
+    "why": "AI approver (Claude): sleeveless shirts, not the vests worn over a jersey"
+   },
+   "schutzbleche.germany.f51e2d": {
+    "yes": true,
+    "why": "AI approver (Claude): German for fenders"
+   },
+   "tourer.united-kingdom.8feddd": {
+    "yes": true,
+    "why": "AI approver (Claude): British for touring bikes"
+   }
+  }
+ },
+ {
+  "month": 2,
+  "first_shown": 1798444550.8703635,
+  "sent": 1798444571.182696,
+  "answers": {
+   "montagest_e4_nder.germany.cbb68f": {
+    "yes": true,
+    "why": "AI approver (Claude): German for a repair stand, which is what the bike stands here are"
+   }
+  }
+ }
+]
