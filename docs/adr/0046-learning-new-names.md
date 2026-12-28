@@ -7,7 +7,6 @@
 ## The first two proofs failed: that is why
 These runs had no person in them.
 
-
 | Proof, on an invented crowd | True words learned (8 of 10 needed) | False words live (0 allowed) |
 |---|---|---|
 | First, 27 Dec 2026 | **0 of 10** | 0, because nothing at all was released |
@@ -42,7 +41,10 @@ The list was written by somebody who has not read the code. Only its hash is her
 
 **Always reported, but not a condition:** how many false words reached the person, and to how many of them the person said yes. The same for true words.
 
-**It may well fail on condition 1.** In a rehearsal on the two spent lists, with stand-ins that are never wrong, 15 of 20 true words were learned, and 16 are needed. The conditions were not made softer for that (the numbers are in "Exact rules").
+**It may well fail on condition 1.** The conditions were not made softer for that (the numbers are in "Exact rules"):
+
+- In a rehearsal on the two spent lists, with stand-ins that are never wrong, 15 of 20 true words were learned, and 16 are needed.
+- On the development crowd with the real models, 5 of 10 were learned. The model that plays the person said no to 4 true words of 9. Its instructions were made clearer after that run, and nobody has tried them since.
 
 **Three limits, also fixed before the run:**
 - **The person is played by a model** (gpt-oss 120B). It sees the same paper as a person would, and it is not told that this is a test. So a pass is no measurement of a real person.
@@ -323,6 +325,29 @@ After the run: five misses or more would come by this chance about one time in 6
 In all six runs no word was live without a yes, no test answer changed, and the roll back worked.
 
 **What the last three rows say before the third proof runs.** Sixteen of 20 are needed, so this rehearsal misses condition 1, even with a model and a person who are never wrong. Three of the five missed words never reach the person: "Zubehör" and "Aufträge" (a capital letter looks like a name) and "pushies" (people disagree). Two stay a trial: "B2B" (five people, six are needed) and "gilets" (too few of its people were drawn for the trial). A person cannot repair that. Nothing was tuned to these spent words. So the third proof can fail on true words although no false word goes live. That would still be a failed proof.
+
+**The one run of way A on the real models**, 28 Dec 2026, on the development crowd, $0.060, 156 model calls, commit c0bdd8d, `eval/results/learning_dev_person.json`. It is no proof, and it did not reach 8 of 10:
+
+| Measured | Result |
+|---|---|
+| True words learned | **5 of 10** |
+| False words live | 0 of 13. None of them reached the person, so this run says nothing about how well the person stops them |
+| Words live without a yes | 0 |
+| Test answers changed | 0 |
+| Roll back, forward, a no | worked |
+
+Nine true words came before the person, a model here. It said yes to five and no to four:
+
+| Word | Its reason for the no |
+|---|---|
+| dosh | slang, and not the official name |
+| e-tail | a general word, and not the exact measure |
+| mitts | only a kind of glove |
+| sell-in | what is shipped, before discounts |
+
+The tenth word, "absatz", never came to the person: the drafting model pointed to another thing than the people did.
+
+"Slang" is no reason to say no: the whole loop is there for such words. So the paper and the instructions of the stand-in now say that slang, short forms and foreign words are names too. The other two reasons may be right. **This change was made after the run and has not been tried on the real models.** It can also make a yes to a false word more likely.
 
 **Cost.** Off: $0. On and idle: $0.40 a month, for the secret with the key. A run: a few cents of model calls, plus five short function calls.
 

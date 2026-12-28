@@ -43,3 +43,17 @@ A web page for the approver, a sign-in for the command, any change while the loo
 
 ## Rollback
 The loop is off by default. `git revert` of the branch brings the old design back; nothing is stored anywhere yet.
+
+## Record
+**What changed.** No learned word goes live without a named person's yes. The older design is described in ADR-0046 as history.
+
+**Different from the plan.**
+
+- `learning/blocks.py` is new too: the held and refused words moved out of `library.py`, which would have passed 400 lines.
+- Terraform denies the job the file with the yeses, on top of the missing code path. No bootstrap right was added.
+- A word that waits is tested before a person sees it, so nobody is asked about a word that fails.
+- The crowds now talk for five months, and six in the third proof: every word waits a month for its yes.
+
+**Runs.** Offline, the development crowd and the first spent list pass. The rehearsal of the third proof on both spent lists learns 15 of 20 true words, where 16 are needed. The one paid run on the development crowd learned 5 of 10, with no false word live, for $0.060: the model that plays the person said no to four true words. The paper was made clearer after it, and that has not been tried on the real models.
+
+**Open.** The third proof. Another development run before it is the owner's decision.
