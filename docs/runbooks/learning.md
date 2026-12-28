@@ -194,7 +194,7 @@ pytest -q tests/test_learning_*.py
 python -m eval.learning_eval --set dev                      # 40 invented people, $0
 python -m eval.learning_eval --set proof --model tricked    # what code alone stops
 python -m eval.learning_eval --set proof2                   # ends with code 1: too few true words here too
-python -m eval.learning_proof3                              # both spent lists: ends with code 1, 15 of 20
+python -m eval.learning_proof3 --person knows               # both spent lists: 17 of 20, 16 are needed
 ```
 
 Offline runs use stand-in models and a stand-in person (`--person agrees` or `knows`), so they prove nothing

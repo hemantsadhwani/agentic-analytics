@@ -9,7 +9,7 @@ settings:
   min_people_a_spelling: 2  # of them for this very spelling; only the same letters ("etail", "e-tail") share
   trial_steps: [25, 50]     # percent of signed-in people who see a new word first, run by run
   trial_people: 2           # different people who used the word again, before it goes any wider
-  country_people: 6         # different people in all, before everybody in the country gets it
+  country_people: 4         # different people in all, before everybody in the country gets it: as in min_people
   everywhere_countries: 2   # countries that already use the word the same way, and none another way
   everywhere_people: 12     # different people in all those countries, before it holds in every country
   max_corrected: 0.2        # share of a word's users who mean something else; above it, it is taken back

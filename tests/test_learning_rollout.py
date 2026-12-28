@@ -132,3 +132,8 @@ def test_a_trial_is_a_steady_share_of_signed_in_people():
     assert 0.2 < len(seen) / len(who) < 0.3
     assert set(seen) <= {person for person in who if released(percent=50).seen_by(person)}
     assert not released().seen_by(None) and not released().seen_by("anonymous")
+
+
+def test_a_word_with_enough_people_for_a_yes_has_enough_for_its_country():
+    """Otherwise a person says yes to a word that then stays a trial for good."""
+    assert SETTINGS.country_people <= SETTINGS.min_people
