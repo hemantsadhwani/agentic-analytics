@@ -48,6 +48,9 @@ mock_provider "aws" {
   mock_resource "aws_cognito_user_pool" {
     defaults = { id = "ap-south-1_mock", endpoint = "cognito-idp.ap-south-1.amazonaws.com/ap-south-1_mock" }
   }
+  mock_resource "aws_dsql_cluster" {
+    defaults = { identifier = "mockclusterid", arn = "arn:aws:dsql:ap-south-1:111122223333:cluster/mockclusterid" }
+  }
   mock_resource "aws_sfn_state_machine" {
     defaults = { arn = "arn:aws:states:ap-south-1:111122223333:stateMachine:mock" }
   }
@@ -131,11 +134,11 @@ run "on_with_everything_it_needs" {
   assert {
     condition = (nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["DOCUMENT_SCREENING"]) == "on"
       && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["DOCUMENT_SCREEN_MODEL"]) == "deepseek.v3.2"
-      && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["AR_GUARDRAIL_ID"]) == "mockid"
-      && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["AR_GUARDRAIL_VERSION"]) == "1"
+      && length([for name in keys(aws_lambda_function.ingest[0].environment[0].variables) : name if strcontains(name, "GUARDRAIL")]) == 0
+      && !contains(keys(aws_lambda_function.ingest[0].environment[0].variables), "SALES_WAREHOUSE_URL")
       && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["INGEST_APPROVED_SENDERS"]) == "{\"AROAEXAMPLEID\":\"finance\"}"
     && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["INGEST_PARSER"]) == "own")
-    error_message = "the function learns the switch, the model, the existing guardrail and the sender list, and keeps the rest"
+    error_message = "the function learns the switch, the model and the sender list, and nothing of a guardrail; it keeps the rest"
   }
   assert {
     condition = (toset(keys(jsondecode(aws_sfn_state_machine.ingest[0].definition).States)) == toset(concat(keys(local.ingest_definition.States),
@@ -226,10 +229,9 @@ run "on_with_everything_it_needs" {
   assert {
     condition = ({ for s in jsondecode(aws_iam_role_policy.ingest_screening[0].policy).Statement : s.Sid => [s.Action, s.Resource] } == {
       AskTheScreeningModel = [["bedrock:InvokeModel"], ["arn:aws:bedrock:ap-south-1::foundation-model/deepseek.v3.2"]]
-      ApplyTheOneGuardrail = [["bedrock:ApplyGuardrail"], ["arn:aws:bedrock:ap-south-1:111122223333:guardrail/mockid"]]
       CountTheDaysDollars  = [["dynamodb:GetItem", "dynamodb:UpdateItem"], ["arn:aws:dynamodb:ap-south-1:111122223333:table/mock"]]
     TellGoneFromDenied = [["s3:ListBucket"], ["arn:aws:s3:::mock"]] })
-    error_message = "the function gains one model, one guardrail and the listing of its own uploads bucket"
+    error_message = "the function gains one model, its own dollar counter and the listing of its own uploads bucket: no guardrail"
   }
 }
 
@@ -309,7 +311,7 @@ run "a_sender_list_that_is_not_json_stops_the_plan" {
   expect_failures = [terraform_data.screening_is_complete]
 }
 
-run "without_the_guardrail_the_plan_stops" {
+run "it_does_not_need_the_guardrail" {
   command = plan
   variables {
     name                       = "aref-dev"
@@ -317,7 +319,45 @@ run "without_the_guardrail_the_plan_stops" {
     document_screening_enabled = true
     ingest_approved_senders    = "{\"AROAEXAMPLEID\":\"finance\"}"
   }
-  expect_failures = [terraform_data.screening_is_complete]
+  assert {
+    condition     = length(aws_bedrock_guardrail.chat) == 0 && length(aws_iam_role_policy.ingest_screening) == 1
+    error_message = "the second design asks no guardrail (ADR-0048), so it runs without one"
+  }
+}
+
+# The clash check compares prices and sales with ours, so it reads where the live numbers are (ADR-0050).
+run "with_the_warehouse_the_clash_check_reads_the_live_numbers" {
+  command = apply
+  variables {
+    name                       = "aref-dev"
+    ingest_enabled             = true
+    document_screening_enabled = true
+    ingest_approved_senders    = "{\"AROAEXAMPLEID\":\"finance\"}"
+    sales_pipeline_enabled     = true
+    sales_warehouse            = "read"
+  }
+  assert {
+    condition = (nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["SALES_WAREHOUSE_URL"]) == local.chat_env["SALES_WAREHOUSE_URL"]
+      && nonsensitive(aws_lambda_function.ingest[0].environment[0].variables["DATA_KEY"]) == "data/sales_names.sqlite"
+      && contains(keys(aws_iam_role_policy.warehouse_reader), "ingest")
+    && !strcontains(aws_iam_role_policy.warehouse_reader["ingest"].policy, "DbConnectAdmin"))
+    error_message = "the ingestion function signs in as the reader, and as nothing more"
+  }
+}
+
+run "with_the_warehouse_and_screening_off_the_ingestion_function_reads_no_numbers" {
+  command = apply
+  variables {
+    name                   = "aref-dev"
+    ingest_enabled         = true
+    sales_pipeline_enabled = true
+    sales_warehouse        = "read"
+  }
+  assert {
+    condition = (!contains(keys(aws_iam_role_policy.warehouse_reader), "ingest")
+    && !contains(keys(aws_lambda_function.ingest[0].environment[0].variables), "SALES_WAREHOUSE_URL"))
+    error_message = "off: no right and no setting that was not there before"
+  }
 }
 
 run "without_ingestion_the_plan_stops_and_nothing_is_made" {

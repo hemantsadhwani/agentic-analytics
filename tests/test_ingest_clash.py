@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import shutil
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -201,3 +204,32 @@ def test_every_price_of_ours_agrees_and_ten_times_that_price_does_not() -> None:
                 wrong.append(f"Number: {number.upper()}; {kind.capitalize()}: {price * 10:,.2f}.")
     assert clashes("\n".join(right)) == []
     assert prices > 1000 and len(clashes("\n".join(wrong))) == prices
+
+
+def test_sales_are_compared_when_the_file_holds_only_names(tmp_path, monkeypatch) -> None:
+    """Since ADR-0050 the pipeline may open a names file: no sales row, and a schema of the warehouse. The
+    check must read the numbers from there. Read from the file it would find no sale and never speak."""
+    pytest.importorskip("sqlglot")
+    from agentic_reporting import warehouse
+    from agentic_reporting.postgres_sql import to_postgres
+    names, asked = names_file(tmp_path), []
+
+    def read_rows(sql: str, target: warehouse.Target) -> list:
+        asked.append(to_postgres(sql, target))                   # refuses what it cannot translate
+        with contextlib.closing(sqlite3.connect(DB)) as full:
+            return full.execute(sql).fetchall()
+    monkeypatch.setattr(warehouse, "read_rows", read_rows)
+    chunk = Chunk(id="doc:x:p1:t0", source="doc", title="x", text="Internet sales in France in 2012 were $5.")
+    assert [c.stated for c in clash.find_clashes([chunk], load(names))] == ["5"]
+    assert load(names).prices == load(DB).prices and all('"sales_v1"' in sql for sql in asked)
+
+
+def names_file(folder) -> Path:
+    path = folder / "names.sqlite"
+    shutil.copy(DB, path)
+    with contextlib.closing(sqlite3.connect(path)) as names, names:
+        for table in ("FactInternetSales", "FactResellerSales"):
+            names.execute(f"DELETE FROM {table}")
+        names.execute("CREATE TABLE _published (version TEXT NOT NULL, schema TEXT NOT NULL)")
+        names.execute("INSERT INTO _published VALUES ('v1', 'sales_v1')")
+    return path

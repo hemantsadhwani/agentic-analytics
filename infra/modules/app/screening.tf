@@ -11,17 +11,18 @@
 #
 #   Route -> Door (asks every 10 s, ten minutes at most) -> Land -> ... -> Check -> Index
 #
-# Check then runs the three text checks: code patterns, the guardrail of guardrail.tf and one
-# question to DeepSeek V3.2 (agentic_reporting/doc_screen.py).
+# Check then asks DeepSeek V3.2 one question about every text (agentic_reporting/doc_screen.py), looks
+# for hidden text by code, and compares stated prices and sales with ours. The guardrail of
+# guardrail.tf has no part in it, so the function gets no right to use it (ADR-0048, second design).
 #
-# Cost when idle: zero. GuardDuty bills per object scanned and per GB, the guardrail per text unit,
-# the model per token; nothing here runs until a file lands.
+# Cost when idle: zero. GuardDuty bills per object scanned and per GB, the model per token; nothing
+# here runs until a file lands.
 #
 # The deploy role and the workload boundary need new rights before this can be switched on
 # (infra/bootstrap is applied by the owner only; docs/runbooks/document_screening.md).
 
 variable "document_screening_enabled" {
-  description = "Screen every uploaded document before it is stored: approved senders, virus scan, three text checks, clash check (ADR-0048). false: nothing in screening.tf exists. Needs ingest_enabled, guardrail_enabled, a sender list and the bootstrap lines."
+  description = "Screen every uploaded document before it is stored: approved senders, virus scan, a model question and a check for hidden text, clash check (ADR-0048). false: nothing in screening.tf exists. Needs ingest_enabled, a sender list and the bootstrap lines."
   type        = bool
   default     = false
 }
@@ -54,15 +55,13 @@ locals {
   approved_senders_wrong = nonsensitive(try(length([for id, name in jsondecode(var.ingest_approved_senders) : id
   if !can(regex("^(AIDA|AROA)[A-Z0-9]+$", id)) || !can(regex("[[:alpha:]]", name)) || !can(tostring(name))]), 1))
 
-  screening_env = { for k, v in {
+  screening_env = { for k, v in merge({
     DOCUMENT_SCREENING      = "on"
     DOCUMENT_SCREEN_MODEL   = local.screening_model
-    AR_GUARDRAIL_ID         = lookup(local.chat_guardrail_env, "AR_GUARDRAIL_ID", "")
-    AR_GUARDRAIL_VERSION    = lookup(local.chat_guardrail_env, "AR_GUARDRAIL_VERSION", "")
     INGEST_APPROVED_SENDERS = var.ingest_approved_senders
     BUDGET_TABLE            = aws_dynamodb_table.budget.name
     SCREENING_DAILY_USD_CAP = tostring(var.document_screening_daily_usd_cap)
-  } : k => v if local.screening_on }
+  }, local.warehouse_reader_env) : k => v if local.screening_on } # the clash check reads our numbers there
 
   # A check that did not answer is retried like any other busy service, then the run fails.
   screening_retry = local.screening_on ? ["ScreenUnavailable"] : []
@@ -126,8 +125,8 @@ resource "terraform_data" "screening_is_complete" {
   count = var.document_screening_enabled ? 1 : 0
   lifecycle {
     precondition {
-      condition     = local.ingest_on && var.guardrail_enabled
-      error_message = "document_screening_enabled needs ingest_enabled (with its image) and guardrail_enabled: the guardrail is one of the three checks."
+      condition     = local.ingest_on
+      error_message = "document_screening_enabled needs ingest_enabled (with its image)."
     }
     precondition {
       condition     = local.approved_senders_count > 0
@@ -151,8 +150,6 @@ resource "aws_iam_role_policy" "ingest_screening" {
     Statement = [
       { Sid = "AskTheScreeningModel", Effect = "Allow", Action = ["bedrock:InvokeModel"],
       Resource = ["arn:aws:bedrock:${local.region}::foundation-model/${local.screening_model}"] },
-      { Sid = "ApplyTheOneGuardrail", Effect = "Allow", Action = ["bedrock:ApplyGuardrail"],
-      Resource = [for g in aws_bedrock_guardrail.chat : g.guardrail_arn] },
       # The day's dollars for screening: one item a day of its own in the budget table.
       { Sid      = "CountTheDaysDollars", Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:UpdateItem"],
         Resource = [aws_dynamodb_table.budget.arn],
