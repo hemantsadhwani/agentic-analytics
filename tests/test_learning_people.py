@@ -56,10 +56,10 @@ def test_a_list_that_is_too_small_is_refused_without_its_numbers():
     assert learning_proof3.size_problems({"words": [{"true": n < 20} for n in range(40)]}) == []
 
 
-def test_the_third_list_has_only_its_hash_here_and_has_not_run():
+def test_the_third_list_has_only_its_hash_here_and_may_not_run_again():
     assert not (learning_proof.CROWDS / "crowd_proof3.json").exists()
     assert len((learning_proof.CROWDS / "crowd_proof3.sha256").read_text("utf-8").split()[0]) == 64
-    assert learning_proof.may_run("proof3")
+    assert not learning_proof.may_run("proof3") and not learning_proof.may_go_on("proof3")
     with pytest.raises(SystemExit, match="needs --file"):
         learning_eval.main(["--set", "proof3"])
 

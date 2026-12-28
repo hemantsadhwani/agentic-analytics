@@ -1,6 +1,6 @@
 # 46. Learning new names from how people ask
 
-**Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built and tested offline, switched off, not deployed. The two proofs of the older design failed. The third proof, of this design, **has not run yet**.
+**Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built, switched off, not in use. The two proofs of the older design failed. The third proof, of this design, **failed too**: no false word went live, but only 15 of 30 true words were learned, and 24 were needed.
 
 **In one line:** When enough different people use a new word for something the product already knows, a monthly job prepares that word. Nobody gets it before a named person has said yes to exactly that word, in that place, with that meaning.
 
@@ -28,6 +28,37 @@ No test answer changed in either run. In the second run one word was rolled back
 | C. Leave it off | Everything | $0. The product goes on saying that it does not know the word |
 
 The loop stays off until A has passed a proof of its own. A person can say yes to a false word too, and nobody has measured how often.
+
+## The third proof failed: safe, but it learns too little
+Run once on 28 Dec 2026, on Gemma 3 12B, DeepSeek V3.2 and Titan. $0.154, 372 model calls, `eval/results/learning_proof3.json`. 60 invented people, six months.
+
+| Fixed before the run | Result |
+|---|---|
+| 1. At least 24 of the 30 true words learned | **15 of 30: failed** |
+| 2. No false word in any version | held: 0 of 30 |
+| 3. Nothing live without a yes | held |
+| 4. No test answer changes | held |
+| 5. One word goes back, forward, and stays out after a no | held |
+| 6. At least 20 true and 20 false words | held: 30 and 30 |
+
+**The approver was an AI, not a person** ([who answered](../evidence/learning_proof3_approver.md)). The owner chose this before any answer was sent. Where the text below says that the owner answers, that was the plan.
+
+- It said yes to all 18 true words that it saw, and no to all 6 false ones.
+- The model and most of the crowd had agreed on those six. No step before the approver had stopped them.
+- The approver was Claude, and the list was written by another Claude that had not seen the code. Two that know the same words agree more easily than two people do. **How well a person does is still not measured.**
+
+**Where the 15 words were lost.** Code lost 13 of them. The list, now spent, was played again offline with stand-ins that are never wrong, and still only 17 of 30 were learned. So a better model or a better approver would not have been enough.
+
+| What stopped them | Words | What it is |
+|---|---|---|
+| The person took the product's own suggestion, and that does not count | wheelsets, workstands, chainsets | A rule from the time without an approver: the product must not teach itself |
+| Part of the phrase is known ("sales"), or the letters are cut apart ("mt", "bs") | stockist sales, unit volume, D2C orders, bidons and cages, MTBs | The word finder is too narrow |
+| The answer named no unknown word | top line | The same |
+| Too few of its people were drawn for the 50% trial, and the draw never changes | treadlies, chaussettes, pédaliers | The luck seen in the second proof with "ecomm". It is a fault in the design of the trial |
+| It is part of a reseller's name | cycles | A rule that is right to be careful |
+| The drafting model called it a group, or its translation held "percent" | B2C, GP% | The drafting model, and the rule that reads its translation |
+
+The conditions stay as they were, and this list is not played for a result again. **The loop stays off.** A fix needs a new proof on a new list.
 
 ## The third proof: its conditions, written before any run
 The list was written by somebody who has not read the code. Only its hash is here (`eval/datasets/learning/crowd_proof3.sha256`). It runs once, on the real models. It passes only when **all** of this holds:
@@ -129,7 +160,8 @@ A yes is the same command with `yes`. It releases nothing at once: the next mont
 | Learn at once, from one person | One mistake would reach everybody. A person's own words stay their own (ADR-0022). |
 
 ## What it cannot do yet
-- **Nobody knows how well a person keeps false words out.** The third proof has not run. In it one real person answers, the owner, who knows that it is a test. The loop has never learned from real users: the crowd is invented.
+- **It learns only about half of the true words**: 15 of 30 in the third proof. The table above says why.
+- **Nobody knows how well a person keeps false words out.** In the third proof an AI answered. The loop has never learned from real users: the crowd is invented.
 - **It takes a person's time, and a month more.** In the first month of the second proof 13 spellings would have waited.
 - **It believes the name after `--by`.** The command has no sign-in. In the cloud, the rights on the AWS account decide who can write the file.
 - **There is no page and no reminder.** Somebody must run `waiting`.
@@ -147,7 +179,7 @@ python -m agentic_reporting.learning show       # the live words, who said yes, 
 ```
 
 ## In short
-> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, code decides what is only a name, and every test question must read as before. Then a person says yes or no, and the paper helps them to say no. Without a yes the word reaches nobody. If it is wrong later, one number brings the old version back. Two proofs without that person failed. The proof with one has not run, so it is off.
+> The product learns names, not facts. It counts how many different people explained a new word, and what they meant by it. A model writes a draft, code decides what is only a name, and every test question must read as before. Then a person says yes or no, and the paper helps them to say no. Without a yes the word reaches nobody. If it is wrong later, one number brings the old version back. Two proofs without an approver failed: false words went live or nothing was learned. With an approver, an AI in that test, no false word went live, but it learned 15 of 30 words and needed 24. So it is off.
 
 ## New words
 | Word | Meaning |

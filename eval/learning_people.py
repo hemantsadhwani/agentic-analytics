@@ -9,7 +9,8 @@ Reader     a model that reads the same paper as a person would, and nothing else
 ``Reader`` is not told that this is a test, nor that some words were made to be false. Its model comes from
 another maker than the one that drafts and the one that answers, so the three do not share their mistakes by
 birth. **It is still a model and not a person.** In the one paid development run it said no to 4 of 9 true
-words. So in the third proof the owner answers: a real person, on a local page (``learning_owner.py``).
+words. So the third proof has a page where a person answers (``learning_owner.py``). On 28 Dec 2026 an AI
+answered there, by the owner's choice (``docs/evidence/learning_proof3_approver.md``).
 """
 
 from __future__ import annotations

@@ -16,3 +16,7 @@ page, the owner chose that an AI answers instead: Claude, the assistant that als
 
 **Correction, minutes later, still before anything was sent.** One card had a click already: the owner had chosen "yes" for
 "stocktake". It was never sent. The AI judged all 27 cards itself, that one too, and answered "no" there.
+
+**Added after the run.** It failed: 15 of 30 true words were learned, 24 were needed ([ADR-0046](../adr/0046-learning-new-names.md)).
+The AI said yes to all 18 true words it saw and no to all 6 false ones. The list itself says that it was written by Claude too,
+blind to the code. Author and approver know the same words, so these numbers are kinder than a test between two people.

@@ -1,4 +1,4 @@
-"""The learning loop (ADR-0046): new names for things the product already knows. OFF: its proof has not run.
+"""The learning loop (ADR-0046): new names for things the product already knows. OFF: its proofs failed.
 
     collect   a word nobody understood, and what the person turned out to mean   (every question)
     group     words with one meaning become one item, with its different people  (the monthly run)

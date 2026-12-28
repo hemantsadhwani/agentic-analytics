@@ -17,8 +17,9 @@ run without that: from the start again, and only after a service that was away.
 Nothing here prints a word of a sealed list, not even in an error.
 
 **The first two lists are used up, and both runs FAILED** (ADR-0046). They are in the repository now and may
-be played offline. The third list has not run: only its hash is here, and its conditions are in
-``learning_proof3.py``. A further proof needs a new list, a new name here, and conditions fixed before.
+be played offline. The third list ran on 28 Dec 2026 and FAILED too. Only its hash is here;
+its conditions are in ``learning_proof3.py``. A further proof needs a new list, a new
+name here, and conditions fixed before.
 """
 
 from __future__ import annotations

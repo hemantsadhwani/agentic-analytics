@@ -58,4 +58,6 @@ The loop is off by default. `git revert` of the branch brings the old design bac
 
 **Added later the same day, by the owner's decision.** The owner answers in the third proof, in place of a model, on a local page (`eval/learning_owner.py`, `learning_owner_page.html`). An interrupted run can go on without a second paid question (`eval/learning_tape.py`). A German noun is no longer taken for a person's name (`capital_nouns` in `specs/learning.yaml`). The rehearsal still learned 15 of 20 true words. Then `country_people` went from 6 to 4, the number at which a person is asked, also by the owner's decision: 17 of 20.
 
-**Open.** The third proof.
+**The third proof ran on 28 Dec 2026 and failed:** 15 of 30 true words, 24 needed; no false word live; every other condition held; $0.154. An AI answered in place of the owner. ADR-0046 says where the words were lost.
+
+**Open.** Whether to repair the four causes in code and prove it again on a new list.

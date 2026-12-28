@@ -226,10 +226,11 @@ agentic_reporting/learning/   the learning loop (ADR-0046): new names for known 
                        (both without a person in the loop)
                        ("fixies", "TTC figure"; the committed eval/results/learning_proof2.json counts 1). Both lists
                        are spent. Never say that it learns safely, that it passed, or that it learned from real users.
-                       Leave it off: the THIRD proof (eval/learning_proof3.py, conditions in ADR-0046) has NOT run. Its
-                       list is sealed: only the hash is here, never open it, and do not tune a rule or a list to the spent
-                       words. In it the OWNER plays the person, on a local page (eval/learning_owner.py); a run that
-                       stopped only goes on (--continue, eval/learning_tape.py), never starts again.
+                       Leave it off: the THIRD proof (28 Dec 2026, with an approver) FAILED too: 15 of 30 true words, 24
+                       needed; 0 false words live. The approver was an AI (docs/evidence/learning_proof3_approver.md),
+                       so never say that a person was tested. Its list is spent as well: do not tune a rule or a list to
+                       the spent words. A new proof needs a new sealed list. The approver's page is
+                       eval/learning_owner.py; a run that stopped only goes on (--continue), never starts again.
                        chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from

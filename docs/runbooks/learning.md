@@ -1,8 +1,8 @@
 # Runbook: the learning loop (ADR-0046)
 
 **Do not switch it on yet.** Since 28 Dec 2026 a person says yes to every word before anybody gets it. That
-design is built and tested offline, but its proof on the real models has not run. The older design, without a
-person, failed both of its proofs ([ADR-0046](../adr/0046-learning-new-names.md)).
+design failed its proof on the real models: no false word went live, but it learned 15 of 30 true words and needed
+24. The older design, without a person, failed both of its proofs ([ADR-0046](../adr/0046-learning-new-names.md)).
 
 This page says how to switch it on, answer for the words that wait, look at what was learned, go back, and
 handle the words that need another decision. Not deployed: every command against AWS below is **not run yet**. `<env>` is `dev` or `prod`.
@@ -35,7 +35,7 @@ tried on AWS.
 
 Three things to read first:
 
-- The third proof must run and pass first (section 8). Until then the loop stays off, on dev and on prod.
+- A proof on a new list must pass first (section 8). The third one failed, so the loop stays off, on dev and on prod.
 - Somebody must have the time to answer. Nothing reminds that person: run `waiting` after each monthly run.
 - The app then keeps words that signed-in people typed, for 90 days. ADR-0046 says what can still be in
   them. `docs/compliance.md` says that a notice and consent screen is not built.
@@ -201,8 +201,9 @@ Offline runs use stand-in models and a stand-in person (`--person agrees` or `kn
 about a model or a person, and they say so. The first two lists ran once on the real models, both failed, and
 the command refuses a second run.
 
-**The third proof** has not run. Its six conditions are in ADR-0046. In it the owner answers for the words, on a
-page on this computer. Commit all code first, then run it once, from the root of the repository:
+**The third proof** ran once, on 28 Dec 2026, and failed (ADR-0046). Its list is spent, and the command refuses a
+second run. The commands stay here for the next proof, with its own name and list. An approver answers for the
+words, on a page on this computer. Commit all code first, then run it once, from the root of the repository:
 
 ```bash
 python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the shape, the cost
