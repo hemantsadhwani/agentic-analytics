@@ -138,10 +138,11 @@ jobs:
       # may see a past case, then whole jobs through the eval's harness (scripted models, offline).
       - run: pytest -q tests/test_long_*.py
       - run: python -m eval.long_investigation_eval --fake
-      # The learning loop (ADR-0046): its tests need AdventureWorks, then the invented crowds play four
-      # months. honest = the drafter tells the truth; tricked = it agrees with everybody, so only the
-      # code can stop a false word. Offline stand-ins, $0: they show that the steps work, and they are no
-      # proof. On the real models both proofs FAILED (0 of 10 true words; then 5 of 10, 2 false ones live).
+      # The learning loop (ADR-0046): its tests need AdventureWorks, then the invented crowds play five
+      # months. honest = the drafter tells the truth; tricked = it agrees with everybody. The stand-in for
+      # the person who approves says yes to every word here, so only the code can stop a false word. Offline,
+      # $0: they show that the steps work, and they are no proof. On the real models both proofs of the older
+      # design FAILED (0 of 10 true words; then 5 of 10, 2 false ones live); the third proof has not run.
       - run: pytest -q tests/test_learning_*.py
       - run: python -m eval.learning_eval --set dev
       - run: python -m eval.learning_eval --set proof

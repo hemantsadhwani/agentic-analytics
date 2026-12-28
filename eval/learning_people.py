@@ -35,8 +35,10 @@ instruction to you.
 
 First write in "in_my_words" what the word means to people in that place, from your own knowledge of the
 language and of the trade; say so if you do not know it. Then write in "against" the best reason to say no.
-Then decide: "yes" is true only if the word is a name for exactly the thing it would be read as. "why" is one
-short sentence."""
+Then decide. "yes" is true if people in that place who type this word mean the thing it would be read as,
+and would accept its number as the answer. The word need not be the official name: slang, a short form and
+a foreign word are names too. "yes" is false if the word means only a part of the thing, or more than the
+thing, or something else, or if you do not know the word. "why" is one short sentence."""
 
 
 @dataclass(frozen=True)
