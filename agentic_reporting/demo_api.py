@@ -250,7 +250,9 @@ def lambda_setup() -> DemoSetup:
     tmp.mkdir(parents=True, exist_ok=True)
     src_db = ROOT / "samples" / "adventureworks.sqlite"
     db = tmp / src_db.name
-    if not db.exists():
+    if names_key := os.environ.get("SALES_NAMES_KEY"):
+        _fetch_names(names_key, db)
+    elif not db.exists():
         shutil.copy2(src_db, db)
     embedder = os.environ.get("EMBEDDER", "titan")
     idx_name = f"docs_{db.stem}_{embedder}.sqlite"
@@ -259,6 +261,14 @@ def lambda_setup() -> DemoSetup:
         shutil.copy2(src_idx, tmp / idx_name)
     return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget_from_env(),
                      enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true")
+
+
+def _fetch_names(key: str, path: Path) -> None:
+    """The names file of the live version (ADR-0050). No file, no start: old numbers are never a fallback."""
+    from forecasting.remote_store import S3Object, StoreCache
+    cache = StoreCache(S3Object(os.environ["ARTIFACTS_BUCKET"], key), path)
+    if cache.current() is None:
+        raise RuntimeError(f"the names file could not be read: {cache.last_error or key + ' does not exist'}")
 
 
 def _app() -> Demo:

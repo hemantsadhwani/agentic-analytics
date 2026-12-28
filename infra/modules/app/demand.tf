@@ -344,12 +344,12 @@ resource "aws_lambda_function" "demand_worker" {
     variables = merge({
       DEMAND_TABLE     = aws_dynamodb_table.demand_tasks[0].name
       ARTIFACTS_BUCKET = aws_s3_bucket.artifacts.id
-      DATA_KEY         = var.data_key
+      DATA_KEY         = local.sales_data_key
       FORECAST_KEY     = local.forecast_key
       DEMAND_MODEL     = var.demand_model
       WORK_DIR         = "/tmp/demand"
       PYTHONIOENCODING = "utf-8"
-    }, local.observability_env)
+    }, local.observability_env, local.warehouse_reader_env)
   }
   depends_on = [aws_cloudwatch_log_group.demand_worker, aws_iam_role_policy.demand_worker,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.demand_worker_pull_shared]

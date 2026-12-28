@@ -138,7 +138,7 @@ jobs:
           sed -n 's/^sha256=/sha256=/p' web-pack.txt >> "$GITHUB_OUTPUT"
       # The zip pins each package to the version installed HERE (infra/linux_deps.py), so the
       # tests below and the zip use the same versions.
-      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology,a2a]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,aws,api,ontology,a2a,sales,warehouse]"
       - run: make samples PY=python && python samples/load_adventureworks.py
       - run: pytest -q
 

@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting import jsonlines
+from agentic_reporting.warehouse_write import Readers
 from forecasting.remote_store import MISSING, error_code
 
 # Upload order matters: the store is LAST (see the module docstring).
@@ -110,10 +111,22 @@ def upload_outputs(client: Any, out: Path, folder: S3Folder, run_id: str,
     return keys
 
 
+def publish_store(store_file: Path, run_id: str) -> None:
+    """With a warehouse (ADR-0050), the numbers go there and the file only names the run."""
+    url = os.environ.get("SALES_WAREHOUSE_OWNER_URL")
+    if not url:
+        return
+    from forecasting.warehouse_store import publish
+    schema = publish(store_file, run_id, url, Readers(os.environ["SALES_READER"]))
+    log({"status": "in_the_warehouse", "schema": schema})
+
+
 # Everything a monthly run loads, including the model libraries that models.py imports only
-# when a model runs.
+# when a model runs. The last three are the sales warehouse's (ADR-0050): they load only when it is on, and
+# the sales pipeline runs this image too. On 28 Dec 2026 its first load found no driver here.
 CHECK_IMPORTS = ("forecasting.pipeline", "forecasting.registry", "statsforecast",
-                 "statsforecast.models", "lightgbm", "mlforecast")
+                 "statsforecast.models", "lightgbm", "mlforecast",
+                 "psycopg", "certifi", "agentic_reporting.postgres_sql")
 
 
 def check_imports() -> dict[str, Any]:
@@ -163,6 +176,7 @@ def handler(event: dict[str, Any] | None, context: Any = None, *, client: Any = 
                          quiet=True)
     result = run(db, out, options)
     info, decision = result["run"], result["decision"]
+    publish_store(out / "forecast_store.sqlite", info["run_id"])
     keys = upload_outputs(client, out, S3Folder(cfg["bucket"], cfg["prefix"]), info["run_id"], names)
     summary = {"run_id": info["run_id"], "trained_through": info["trained_through"],
                "git_commit": info["git_commit"], "model_version": info["model_version"],

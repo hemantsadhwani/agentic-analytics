@@ -165,7 +165,7 @@ run "sales_state_machine" {
   assert {
     condition = (jsondecode(aws_sfn_state_machine.sales[0].definition).StartAt == "Start"
       && { for n, s in jsondecode(aws_sfn_state_machine.sales[0].definition).States : n => s.Next if s.Type == "Task" }
-      == { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched",
+      == { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched", Load = "Refresh",
     Refresh = "Refreshed", Fail = "Failed" })
     error_message = "the steps in the design's order"
   }

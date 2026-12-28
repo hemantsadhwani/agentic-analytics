@@ -1,0 +1,1713 @@
+{
+ "started": "2026-12-28T02:50:25+00:00",
+ "cases": [
+  [
+   "Accessories|Canada",
+   "2013-06"
+  ],
+  [
+   "Bikes|Australia",
+   "2013-06"
+  ],
+  [
+   "Bikes|Canada",
+   "2013-06"
+  ],
+  [
+   "Components|Central",
+   "2013-06"
+  ],
+  [
+   "Components|France",
+   "2013-06"
+  ],
+  [
+   "Components|United Kingdom",
+   "2013-06"
+  ]
+ ],
+ "places": {
+  "agentcore": {
+   "card": {
+    "without_a_token": 401,
+    "with_a_token": 200,
+    "says_the_right_address": [
+     true
+    ],
+    "bindings": [
+     "JSONRPC"
+    ]
+   },
+   "reviews": [
+    {
+     "series": "Accessories|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 1.89,
+     "verdict_s": 33.1,
+     "agent_s": 30.6,
+     "note_source": "model",
+     "cost_usd": 9.9e-05,
+     "same": {
+      "seriesId": "Accessories|Canada",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 34.0,
+       "p10": 553.0,
+       "p90": 1289.0,
+       "insideBand": false,
+       "actual": 541.0,
+       "forecastP50": 725.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "ses",
+      "gainPct": 20.4,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 33.9,
+        "isBaseline": false,
+        "biasPct": -23.6,
+        "modelName": "auto_arima",
+        "wapePct": 32.1,
+        "forecast": 724.6
+       },
+       {
+        "isChampion": false,
+        "errorPct": 48.2,
+        "isBaseline": true,
+        "biasPct": -10.1,
+        "modelName": "ses",
+        "wapePct": 25.5,
+        "forecast": 801.6
+       },
+       {
+        "isChampion": false,
+        "errorPct": 49.9,
+        "isBaseline": false,
+        "biasPct": -9.8,
+        "modelName": "auto_ets",
+        "wapePct": 26.2,
+        "forecast": 811.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 49.9,
+        "isBaseline": true,
+        "biasPct": -9.0,
+        "modelName": "naive",
+        "wapePct": 26.3,
+        "forecast": 811.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 51.6,
+        "isBaseline": false,
+        "biasPct": -6.2,
+        "modelName": "theta",
+        "wapePct": 26.4,
+        "forecast": 820.4
+       },
+       {
+        "isChampion": false,
+        "errorPct": 30.3,
+        "isBaseline": true,
+        "biasPct": -16.6,
+        "modelName": "mean3",
+        "wapePct": 29.1,
+        "forecast": 705.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -4.1,
+        "isBaseline": false,
+        "biasPct": -42.0,
+        "modelName": "lgbm_global",
+        "wapePct": 43.0,
+        "forecast": 519.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -84.7,
+        "isBaseline": true,
+        "biasPct": -81.4,
+        "modelName": "seasonal_naive",
+        "wapePct": 81.4,
+        "forecast": 83.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 15.2,
+       "timesTypical": 2.2,
+       "absErrorPct": 33.9,
+       "closerModels": [
+        "lgbm_global"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 725 units; the actual was 541 (34.0% over). The 80% band was 553 to 1,289.",
+       "This miss is 2.2 times the champion's typical one-month miss on this series (15.2%).",
+       "ses beats auto_arima on this series: its WAPE is 20.4% lower.",
+       "1 of 7 other models missed this month by less than half as much: lgbm_global.",
+       "Verdict: raise this series at the next model review. ses has a WAPE 20.4% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Australia",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 2.64,
+     "verdict_s": 35.2,
+     "agent_s": 32.3,
+     "note_source": "model",
+     "cost_usd": 9.8e-05,
+     "same": {
+      "seriesId": "Bikes|Australia",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 40.7,
+       "p10": 321.0,
+       "p90": 726.0,
+       "insideBand": false,
+       "actual": 295.0,
+       "forecastP50": 415.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "theta",
+      "gainPct": 23.8,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 40.7,
+        "isBaseline": false,
+        "biasPct": -0.3,
+        "modelName": "auto_arima",
+        "wapePct": 29.9,
+        "forecast": 415.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 33.6,
+        "isBaseline": false,
+        "biasPct": -7.3,
+        "modelName": "theta",
+        "wapePct": 22.8,
+        "forecast": 394.2
+       },
+       {
+        "isChampion": false,
+        "errorPct": 36.6,
+        "isBaseline": true,
+        "biasPct": -9.9,
+        "modelName": "ses",
+        "wapePct": 23.2,
+        "forecast": 403.1
+       },
+       {
+        "isChampion": false,
+        "errorPct": 40.7,
+        "isBaseline": true,
+        "biasPct": -7.1,
+        "modelName": "naive",
+        "wapePct": 23.4,
+        "forecast": 415.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 8.4,
+        "isBaseline": true,
+        "biasPct": -16.7,
+        "modelName": "mean3",
+        "wapePct": 23.5,
+        "forecast": 319.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 33.2,
+        "isBaseline": false,
+        "biasPct": -10.5,
+        "modelName": "auto_ets",
+        "wapePct": 23.7,
+        "forecast": 393.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -22.7,
+        "isBaseline": false,
+        "biasPct": -33.4,
+        "modelName": "lgbm_global",
+        "wapePct": 34.7,
+        "forecast": 228.1
+       },
+       {
+        "isChampion": false,
+        "errorPct": -64.1,
+        "isBaseline": true,
+        "biasPct": -72.5,
+        "modelName": "seasonal_naive",
+        "wapePct": 72.5,
+        "forecast": 106.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 32.8,
+       "timesTypical": 1.2,
+       "absErrorPct": 40.7,
+       "closerModels": [
+        "mean3"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 415 units; the actual was 295 (40.7% over). The 80% band was 321 to 726.",
+       "This miss is 1.2 times the champion's typical one-month miss on this series (32.8%).",
+       "theta beats auto_arima on this series: its WAPE is 23.8% lower.",
+       "1 of 7 other models missed this month by less than half as much: mean3.",
+       "Verdict: raise this series at the next model review. theta has a WAPE 23.8% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 2.14,
+     "verdict_s": 34.3,
+     "agent_s": 31.1,
+     "note_source": "model",
+     "cost_usd": 0.000101,
+     "same": {
+      "seriesId": "Bikes|Canada",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 82.5,
+       "p10": 271.0,
+       "p90": 1215.0,
+       "insideBand": false,
+       "actual": 269.0,
+       "forecastP50": 491.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "lgbm_global",
+      "gainPct": 42.7,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 82.7,
+        "isBaseline": false,
+        "biasPct": 4.9,
+        "modelName": "auto_arima",
+        "wapePct": 26.1,
+        "forecast": 491.5
+       },
+       {
+        "isChampion": false,
+        "errorPct": 23.7,
+        "isBaseline": false,
+        "biasPct": -8.4,
+        "modelName": "lgbm_global",
+        "wapePct": 14.9,
+        "forecast": 332.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 3.0,
+        "isBaseline": true,
+        "biasPct": -3.4,
+        "modelName": "seasonal_naive",
+        "wapePct": 20.2,
+        "forecast": 277.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 90.2,
+        "isBaseline": true,
+        "biasPct": 1.9,
+        "modelName": "ses",
+        "wapePct": 24.8,
+        "forecast": 511.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 86.1,
+        "isBaseline": true,
+        "biasPct": 3.7,
+        "modelName": "mean3",
+        "wapePct": 25.9,
+        "forecast": 500.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 94.7,
+        "isBaseline": false,
+        "biasPct": 8.8,
+        "modelName": "theta",
+        "wapePct": 27.0,
+        "forecast": 523.8
+       },
+       {
+        "isChampion": false,
+        "errorPct": 116.7,
+        "isBaseline": false,
+        "biasPct": 11.3,
+        "modelName": "auto_ets",
+        "wapePct": 29.2,
+        "forecast": 582.8
+       },
+       {
+        "isChampion": false,
+        "errorPct": 159.9,
+        "isBaseline": true,
+        "biasPct": 3.7,
+        "modelName": "naive",
+        "wapePct": 33.8,
+        "forecast": 699.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 26.3,
+       "timesTypical": 3.1,
+       "absErrorPct": 82.7,
+       "closerModels": [
+        "lgbm_global",
+        "seasonal_naive"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 491 units; the actual was 269 (82.5% over). The 80% band was 271 to 1,215.",
+       "This miss is 3.1 times the champion's typical one-month miss on this series (26.3%).",
+       "lgbm_global beats auto_arima on this series: its WAPE is 42.7% lower.",
+       "2 of 7 other models missed this month by less than half as much: lgbm_global, seasonal_naive.",
+       "Verdict: raise this series at the next model review. lgbm_global has a WAPE 42.7% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|Central",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 1.84,
+     "verdict_s": 33.0,
+     "agent_s": 30.6,
+     "note_source": "model",
+     "cost_usd": 0.0001,
+     "same": {
+      "seriesId": "Components|Central",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 600.0,
+       "p10": 33.0,
+       "p90": 343.0,
+       "insideBand": false,
+       "actual": 15.0,
+       "forecastP50": 105.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "lgbm_global",
+      "gainPct": 16.7,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 599.3,
+        "isBaseline": false,
+        "biasPct": 5.8,
+        "modelName": "auto_arima",
+        "wapePct": 40.8,
+        "forecast": 104.9
+       },
+       {
+        "isChampion": false,
+        "errorPct": 175.4,
+        "isBaseline": false,
+        "biasPct": -19.4,
+        "modelName": "lgbm_global",
+        "wapePct": 34.0,
+        "forecast": 41.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 66.7,
+        "isBaseline": true,
+        "biasPct": -27.3,
+        "modelName": "seasonal_naive",
+        "wapePct": 40.4,
+        "forecast": 25.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 1004.4,
+        "isBaseline": true,
+        "biasPct": 18.6,
+        "modelName": "mean3",
+        "wapePct": 71.1,
+        "forecast": 165.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 1177.8,
+        "isBaseline": false,
+        "biasPct": 35.2,
+        "modelName": "theta",
+        "wapePct": 73.7,
+        "forecast": 191.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 1238.5,
+        "isBaseline": true,
+        "biasPct": 29.1,
+        "modelName": "ses",
+        "wapePct": 73.8,
+        "forecast": 200.8
+       },
+       {
+        "isChampion": false,
+        "errorPct": 1391.4,
+        "isBaseline": false,
+        "biasPct": 31.4,
+        "modelName": "auto_ets",
+        "wapePct": 76.3,
+        "forecast": 223.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 1113.3,
+        "isBaseline": true,
+        "biasPct": 16.1,
+        "modelName": "naive",
+        "wapePct": 87.1,
+        "forecast": 182.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 26.1,
+       "timesTypical": 22.9,
+       "absErrorPct": 599.3,
+       "closerModels": [
+        "lgbm_global",
+        "seasonal_naive"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 105 units; the actual was 15 (600.0% over). The 80% band was 33 to 343.",
+       "This miss is 22.9 times the champion's typical one-month miss on this series (26.1%).",
+       "lgbm_global beats auto_arima on this series: its WAPE is 16.7% lower.",
+       "2 of 7 other models missed this month by less than half as much: lgbm_global, seasonal_naive.",
+       "Verdict: raise this series at the next model review. lgbm_global has a WAPE 16.7% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|France",
+     "period": "2013-06",
+     "state": "TASK_STATE_COMPLETED",
+     "answer_s": 2.55,
+     "verdict_s": 34.1,
+     "agent_s": 30.8,
+     "note_source": "model",
+     "cost_usd": 9.7e-05,
+     "same": {
+      "seriesId": "Components|France",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 2728.6,
+       "p10": 118.0,
+       "p90": 462.0,
+       "insideBand": false,
+       "actual": 7.0,
+       "forecastP50": 198.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "auto_ets",
+      "gainPct": 0.0,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 2733.3,
+        "isBaseline": false,
+        "biasPct": 15.5,
+        "modelName": "auto_arima",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": false,
+        "biasPct": 15.5,
+        "modelName": "auto_ets",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": false,
+        "biasPct": 15.5,
+        "modelName": "lgbm_global",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": true,
+        "biasPct": 15.5,
+        "modelName": "mean3",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": true,
+        "biasPct": 15.5,
+        "modelName": "naive",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": true,
+        "biasPct": 15.5,
+        "modelName": "seasonal_naive",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": true,
+        "biasPct": 15.5,
+        "modelName": "ses",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       },
+       {
+        "isChampion": false,
+        "errorPct": 2733.3,
+        "isBaseline": false,
+        "biasPct": 15.5,
+        "modelName": "theta",
+        "wapePct": 91.9,
+        "forecast": 198.3
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 104.0,
+       "timesTypical": 26.3,
+       "absErrorPct": 2733.3,
+       "closerModels": []
+      },
+      "verdict": "watch",
+      "reasons": [
+       "The forecast for June 2013 was 198 units; the actual was 7 (2728.6% over). The 80% band was 118 to 462.",
+       "This miss is 26.3 times the champion's typical one-month miss on this series (104.0%).",
+       "No other model beats auto_arima on this series: the best, auto_ets, has the same WAPE.",
+       "0 of 7 other models missed this month by less than half as much.",
+       "Verdict: watch this series. The miss is unusual, and no model would have done better by the gate's margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|United Kingdom",
+     "period": "2013-06",
+     "state": "TASK_STATE_COMPLETED",
+     "answer_s": 2.62,
+     "verdict_s": 33.3,
+     "agent_s": 29.6,
+     "note_source": "model",
+     "cost_usd": 9.5e-05,
+     "same": {
+      "seriesId": "Components|United Kingdom",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 200.0,
+       "p10": 97.0,
+       "p90": 377.0,
+       "insideBand": false,
+       "actual": 54.0,
+       "forecastP50": 162.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "auto_ets",
+      "gainPct": 0.0,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 199.4,
+        "isBaseline": false,
+        "biasPct": 13.8,
+        "modelName": "auto_arima",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": false,
+        "biasPct": 13.8,
+        "modelName": "auto_ets",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": false,
+        "biasPct": 13.8,
+        "modelName": "lgbm_global",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": true,
+        "biasPct": 13.8,
+        "modelName": "mean3",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": true,
+        "biasPct": 13.8,
+        "modelName": "naive",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": true,
+        "biasPct": 13.8,
+        "modelName": "seasonal_naive",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": true,
+        "biasPct": 13.8,
+        "modelName": "ses",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 199.4,
+        "isBaseline": false,
+        "biasPct": 13.8,
+        "modelName": "theta",
+        "wapePct": 69.2,
+        "forecast": 161.7
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 49.7,
+       "timesTypical": 4.0,
+       "absErrorPct": 199.4,
+       "closerModels": []
+      },
+      "verdict": "watch",
+      "reasons": [
+       "The forecast for June 2013 was 162 units; the actual was 54 (200.0% over). The 80% band was 97 to 377.",
+       "This miss is 4.0 times the champion's typical one-month miss on this series (49.7%).",
+       "No other model beats auto_arima on this series: the best, auto_ets, has the same WAPE.",
+       "0 of 7 other models missed this month by less than half as much.",
+       "Verdict: watch this series. The miss is unusual, and no model would have done better by the gate's margin."
+      ]
+     }
+    }
+   ],
+   "rules": [
+    {
+     "rule": "no token at all",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': 'Missing Authentication Token'}"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a changed agent token",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': 'Invalid Signature for bearerToken'}"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a person's token as the agent's",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': \"Claim 'client_id' value mismatch with configuration"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "no person",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a changed person's token",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a token that may only read",
+     "expected": [
+      403,
+      "missing_scope"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "the planner who asked signs",
+     "expected": [
+      403,
+      "four_eyes"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a person who is no planner signs",
+     "expected": [
+      403,
+      "not_a_planner"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a second person signs, in another session",
+     "expected": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "got": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "waited": true,
+     "refused": false,
+     "exact": true
+    }
+   ]
+  },
+  "lambda": {
+   "card": {
+    "without_a_token": 200,
+    "with_a_token": 200,
+    "says_the_right_address": [
+     true,
+     true
+    ],
+    "bindings": [
+     "JSONRPC",
+     "HTTP+JSON"
+    ]
+   },
+   "reviews": [
+    {
+     "series": "Accessories|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 0.21,
+     "verdict_s": 49.1,
+     "agent_s": 48.8,
+     "note_source": "model",
+     "cost_usd": 9.9e-05,
+     "same": {
+      "seriesId": "Accessories|Canada",
+      "period": "2013-06",
+      "record": {
+       "forecastP50": 725.0,
+       "errorPct": 34.0,
+       "bandLevel": 80.0,
+       "actual": 541.0,
+       "p90": 1289.0,
+       "insideBand": false,
+       "p10": 553.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "ses",
+      "gainPct": 20.4,
+      "models": [
+       {
+        "biasPct": -23.6,
+        "errorPct": 33.9,
+        "wapePct": 32.1,
+        "forecast": 724.6,
+        "modelName": "auto_arima",
+        "isBaseline": false,
+        "isChampion": true
+       },
+       {
+        "biasPct": -10.1,
+        "errorPct": 48.2,
+        "wapePct": 25.5,
+        "forecast": 801.6,
+        "modelName": "ses",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -9.8,
+        "errorPct": 49.9,
+        "wapePct": 26.2,
+        "forecast": 811.0,
+        "modelName": "auto_ets",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -9.0,
+        "errorPct": 49.9,
+        "wapePct": 26.3,
+        "forecast": 811.0,
+        "modelName": "naive",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -6.2,
+        "errorPct": 51.6,
+        "wapePct": 26.4,
+        "forecast": 820.4,
+        "modelName": "theta",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -16.6,
+        "errorPct": 30.3,
+        "wapePct": 29.1,
+        "forecast": 705.0,
+        "modelName": "mean3",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -42.0,
+        "errorPct": -4.1,
+        "wapePct": 43.0,
+        "forecast": 519.0,
+        "modelName": "lgbm_global",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -81.4,
+        "errorPct": -84.7,
+        "wapePct": 81.4,
+        "forecast": 83.0,
+        "modelName": "seasonal_naive",
+        "isBaseline": true,
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 33.9,
+       "typicalAbsErrorPct": 15.2,
+       "timesTypical": 2.2,
+       "closerModels": [
+        "lgbm_global"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 725 units; the actual was 541 (34.0% over). The 80% band was 553 to 1,289.",
+       "This miss is 2.2 times the champion's typical one-month miss on this series (15.2%).",
+       "ses beats auto_arima on this series: its WAPE is 20.4% lower.",
+       "1 of 7 other models missed this month by less than half as much: lgbm_global.",
+       "Verdict: raise this series at the next model review. ses has a WAPE 20.4% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Australia",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 1.27,
+     "verdict_s": 29.4,
+     "agent_s": 25.9,
+     "note_source": "model",
+     "cost_usd": 9.8e-05,
+     "same": {
+      "seriesId": "Bikes|Australia",
+      "period": "2013-06",
+      "record": {
+       "forecastP50": 415.0,
+       "errorPct": 40.7,
+       "bandLevel": 80.0,
+       "actual": 295.0,
+       "p90": 726.0,
+       "insideBand": false,
+       "p10": 321.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "theta",
+      "gainPct": 23.8,
+      "models": [
+       {
+        "biasPct": -0.2,
+        "errorPct": 40.7,
+        "wapePct": 29.9,
+        "forecast": 415.0,
+        "modelName": "auto_arima",
+        "isBaseline": false,
+        "isChampion": true
+       },
+       {
+        "biasPct": -7.3,
+        "errorPct": 33.6,
+        "wapePct": 22.8,
+        "forecast": 394.2,
+        "modelName": "theta",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -9.9,
+        "errorPct": 36.6,
+        "wapePct": 23.2,
+        "forecast": 403.1,
+        "modelName": "ses",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -7.1,
+        "errorPct": 40.7,
+        "wapePct": 23.4,
+        "forecast": 415.0,
+        "modelName": "naive",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -16.7,
+        "errorPct": 8.4,
+        "wapePct": 23.5,
+        "forecast": 319.7,
+        "modelName": "mean3",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": -10.5,
+        "errorPct": 33.2,
+        "wapePct": 23.7,
+        "forecast": 393.0,
+        "modelName": "auto_ets",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -33.4,
+        "errorPct": -22.7,
+        "wapePct": 34.7,
+        "forecast": 228.1,
+        "modelName": "lgbm_global",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": -72.5,
+        "errorPct": -64.1,
+        "wapePct": 72.5,
+        "forecast": 106.0,
+        "modelName": "seasonal_naive",
+        "isBaseline": true,
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 40.7,
+       "typicalAbsErrorPct": 32.8,
+       "closerModels": [
+        "mean3"
+       ],
+       "timesTypical": 1.2
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 415 units; the actual was 295 (40.7% over). The 80% band was 321 to 726.",
+       "This miss is 1.2 times the champion's typical one-month miss on this series (32.8%).",
+       "theta beats auto_arima on this series: its WAPE is 23.8% lower.",
+       "1 of 7 other models missed this month by less than half as much: mean3.",
+       "Verdict: raise this series at the next model review. theta has a WAPE 23.8% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 0.25,
+     "verdict_s": 24.7,
+     "agent_s": 23.8,
+     "note_source": "model",
+     "cost_usd": 0.000101,
+     "same": {
+      "seriesId": "Bikes|Canada",
+      "period": "2013-06",
+      "record": {
+       "p10": 271.0,
+       "errorPct": 82.5,
+       "bandLevel": 80.0,
+       "actual": 269.0,
+       "p90": 1215.0,
+       "insideBand": false,
+       "forecastP50": 491.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "lgbm_global",
+      "gainPct": 42.7,
+      "models": [
+       {
+        "biasPct": 4.9,
+        "errorPct": 82.7,
+        "wapePct": 26.1,
+        "forecast": 491.5,
+        "isBaseline": false,
+        "modelName": "auto_arima",
+        "isChampion": true
+       },
+       {
+        "biasPct": -8.4,
+        "errorPct": 23.7,
+        "wapePct": 14.9,
+        "forecast": 332.7,
+        "isBaseline": false,
+        "modelName": "lgbm_global",
+        "isChampion": false
+       },
+       {
+        "biasPct": -3.4,
+        "errorPct": 3.0,
+        "wapePct": 20.2,
+        "forecast": 277.0,
+        "isBaseline": true,
+        "modelName": "seasonal_naive",
+        "isChampion": false
+       },
+       {
+        "biasPct": 1.9,
+        "errorPct": 90.2,
+        "wapePct": 24.8,
+        "forecast": 511.7,
+        "isBaseline": true,
+        "modelName": "ses",
+        "isChampion": false
+       },
+       {
+        "biasPct": 3.7,
+        "errorPct": 86.1,
+        "wapePct": 25.9,
+        "forecast": 500.7,
+        "isBaseline": true,
+        "modelName": "mean3",
+        "isChampion": false
+       },
+       {
+        "biasPct": 8.8,
+        "errorPct": 94.7,
+        "wapePct": 27.0,
+        "forecast": 523.8,
+        "isBaseline": false,
+        "modelName": "theta",
+        "isChampion": false
+       },
+       {
+        "biasPct": 11.3,
+        "errorPct": 116.7,
+        "wapePct": 29.2,
+        "forecast": 582.8,
+        "isBaseline": false,
+        "modelName": "auto_ets",
+        "isChampion": false
+       },
+       {
+        "biasPct": 3.7,
+        "errorPct": 159.9,
+        "wapePct": 33.8,
+        "forecast": 699.0,
+        "isBaseline": true,
+        "modelName": "naive",
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 82.7,
+       "typicalAbsErrorPct": 26.3,
+       "closerModels": [
+        "lgbm_global",
+        "seasonal_naive"
+       ],
+       "timesTypical": 3.1
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 491 units; the actual was 269 (82.5% over). The 80% band was 271 to 1,215.",
+       "This miss is 3.1 times the champion's typical one-month miss on this series (26.3%).",
+       "lgbm_global beats auto_arima on this series: its WAPE is 42.7% lower.",
+       "2 of 7 other models missed this month by less than half as much: lgbm_global, seasonal_naive.",
+       "Verdict: raise this series at the next model review. lgbm_global has a WAPE 42.7% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|Central",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 0.13,
+     "verdict_s": 24.1,
+     "agent_s": 23.3,
+     "note_source": "model",
+     "cost_usd": 0.0001,
+     "same": {
+      "seriesId": "Components|Central",
+      "period": "2013-06",
+      "record": {
+       "p10": 33.0,
+       "errorPct": 600.0,
+       "bandLevel": 80.0,
+       "actual": 15.0,
+       "p90": 343.0,
+       "insideBand": false,
+       "forecastP50": 105.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "lgbm_global",
+      "gainPct": 16.7,
+      "models": [
+       {
+        "biasPct": 5.8,
+        "errorPct": 599.3,
+        "wapePct": 40.8,
+        "forecast": 104.9,
+        "isBaseline": false,
+        "modelName": "auto_arima",
+        "isChampion": true
+       },
+       {
+        "biasPct": -19.4,
+        "errorPct": 175.4,
+        "wapePct": 34.0,
+        "forecast": 41.3,
+        "isBaseline": false,
+        "modelName": "lgbm_global",
+        "isChampion": false
+       },
+       {
+        "biasPct": -27.3,
+        "errorPct": 66.7,
+        "wapePct": 40.4,
+        "forecast": 25.0,
+        "isBaseline": true,
+        "modelName": "seasonal_naive",
+        "isChampion": false
+       },
+       {
+        "biasPct": 18.6,
+        "errorPct": 1004.4,
+        "wapePct": 71.1,
+        "forecast": 165.7,
+        "isBaseline": true,
+        "modelName": "mean3",
+        "isChampion": false
+       },
+       {
+        "biasPct": 35.2,
+        "errorPct": 1177.8,
+        "wapePct": 73.7,
+        "forecast": 191.7,
+        "isBaseline": false,
+        "modelName": "theta",
+        "isChampion": false
+       },
+       {
+        "biasPct": 29.1,
+        "errorPct": 1238.5,
+        "wapePct": 73.8,
+        "forecast": 200.8,
+        "isBaseline": true,
+        "modelName": "ses",
+        "isChampion": false
+       },
+       {
+        "biasPct": 31.4,
+        "errorPct": 1391.4,
+        "wapePct": 76.3,
+        "forecast": 223.7,
+        "isBaseline": false,
+        "modelName": "auto_ets",
+        "isChampion": false
+       },
+       {
+        "biasPct": 16.1,
+        "errorPct": 1113.3,
+        "wapePct": 87.1,
+        "forecast": 182.0,
+        "isBaseline": true,
+        "modelName": "naive",
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 599.3,
+       "typicalAbsErrorPct": 26.1,
+       "closerModels": [
+        "lgbm_global",
+        "seasonal_naive"
+       ],
+       "timesTypical": 22.9
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 105 units; the actual was 15 (600.0% over). The 80% band was 33 to 343.",
+       "This miss is 22.9 times the champion's typical one-month miss on this series (26.1%).",
+       "lgbm_global beats auto_arima on this series: its WAPE is 16.7% lower.",
+       "2 of 7 other models missed this month by less than half as much: lgbm_global, seasonal_naive.",
+       "Verdict: raise this series at the next model review. lgbm_global has a WAPE 16.7% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|France",
+     "period": "2013-06",
+     "state": "TASK_STATE_COMPLETED",
+     "answer_s": 0.1,
+     "verdict_s": 24.0,
+     "agent_s": 23.1,
+     "note_source": "model",
+     "cost_usd": 9.7e-05,
+     "same": {
+      "seriesId": "Components|France",
+      "period": "2013-06",
+      "record": {
+       "forecastP50": 198.0,
+       "errorPct": 2728.6,
+       "bandLevel": 80.0,
+       "actual": 7.0,
+       "p90": 462.0,
+       "insideBand": false,
+       "p10": 118.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "auto_ets",
+      "gainPct": 0.0,
+      "models": [
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "auto_arima",
+        "isBaseline": false,
+        "isChampion": true
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "auto_ets",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "lgbm_global",
+        "isBaseline": false,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "mean3",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "naive",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "seasonal_naive",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "ses",
+        "isBaseline": true,
+        "isChampion": false
+       },
+       {
+        "biasPct": 15.5,
+        "errorPct": 2733.3,
+        "wapePct": 91.9,
+        "forecast": 198.3,
+        "modelName": "theta",
+        "isBaseline": false,
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 2733.3,
+       "typicalAbsErrorPct": 104.0,
+       "closerModels": [],
+       "timesTypical": 26.3
+      },
+      "verdict": "watch",
+      "reasons": [
+       "The forecast for June 2013 was 198 units; the actual was 7 (2728.6% over). The 80% band was 118 to 462.",
+       "This miss is 26.3 times the champion's typical one-month miss on this series (104.0%).",
+       "No other model beats auto_arima on this series: the best, auto_ets, has the same WAPE.",
+       "0 of 7 other models missed this month by less than half as much.",
+       "Verdict: watch this series. The miss is unusual, and no model would have done better by the gate's margin."
+      ]
+     }
+    },
+    {
+     "series": "Components|United Kingdom",
+     "period": "2013-06",
+     "state": "TASK_STATE_COMPLETED",
+     "answer_s": 0.09,
+     "verdict_s": 24.1,
+     "agent_s": 23.3,
+     "note_source": "model",
+     "cost_usd": 9.5e-05,
+     "same": {
+      "seriesId": "Components|United Kingdom",
+      "period": "2013-06",
+      "record": {
+       "p10": 97.0,
+       "errorPct": 200.0,
+       "bandLevel": 80.0,
+       "actual": 54.0,
+       "p90": 377.0,
+       "insideBand": false,
+       "forecastP50": 162.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "auto_ets",
+      "gainPct": 0.0,
+      "models": [
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": false,
+        "modelName": "auto_arima",
+        "isChampion": true
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": false,
+        "modelName": "auto_ets",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": false,
+        "modelName": "lgbm_global",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": true,
+        "modelName": "mean3",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": true,
+        "modelName": "naive",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": true,
+        "modelName": "seasonal_naive",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": true,
+        "modelName": "ses",
+        "isChampion": false
+       },
+       {
+        "biasPct": 13.8,
+        "errorPct": 199.4,
+        "wapePct": 69.2,
+        "forecast": 161.7,
+        "isBaseline": false,
+        "modelName": "theta",
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "absErrorPct": 199.4,
+       "typicalAbsErrorPct": 49.7,
+       "closerModels": [],
+       "timesTypical": 4.0
+      },
+      "verdict": "watch",
+      "reasons": [
+       "The forecast for June 2013 was 162 units; the actual was 54 (200.0% over). The 80% band was 97 to 377.",
+       "This miss is 4.0 times the champion's typical one-month miss on this series (49.7%).",
+       "No other model beats auto_arima on this series: the best, auto_ets, has the same WAPE.",
+       "0 of 7 other models missed this month by less than half as much.",
+       "Verdict: watch this series. The miss is unusual, and no model would have done better by the gate's margin."
+      ]
+     }
+    }
+   ],
+   "rules": [
+    {
+     "rule": "no token at all",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a changed agent token",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a person's token as the agent's",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "no person",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      403,
+      "no_user"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a changed person's token",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      403,
+      "no_user"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a token that may only read",
+     "expected": [
+      403,
+      "missing_scope"
+     ],
+     "got": [
+      403,
+      "missing_scope"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "the planner who asked signs",
+     "expected": [
+      403,
+      "four_eyes"
+     ],
+     "got": [
+      403,
+      "four_eyes"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a person who is no planner signs",
+     "expected": [
+      403,
+      "not_a_planner"
+     ],
+     "got": [
+      403,
+      "not_a_planner"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a second person signs, in another session",
+     "expected": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "got": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "waited": true,
+     "refused": false,
+     "exact": true
+    }
+   ]
+  }
+ },
+ "ended": "2026-12-28T02:52:47+00:00",
+ "summary": {
+  "reviews": 6,
+  "same_decision": 6,
+  "same_in_every_figure": 5,
+  "agentcore": {
+   "failed": 0,
+   "median_answer_s": 2.34,
+   "slowest_answer_s": 2.64,
+   "median_verdict_s": 33.7,
+   "rules_kept": 9,
+   "rules": 9,
+   "rules_with_our_own_answer": 1
+  },
+  "lambda": {
+   "failed": 0,
+   "median_answer_s": 0.17,
+   "slowest_answer_s": 1.27,
+   "median_verdict_s": 24.4,
+   "rules_kept": 9,
+   "rules": 9,
+   "rules_with_our_own_answer": 9
+  }
+ }
+}

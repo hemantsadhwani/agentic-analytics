@@ -4,7 +4,7 @@
 #        |
 #   EventBridge Scheduler  aref-<env>-sales-daily              once a day
 #        v
-#   state machine  aref-<env>-sales   land -> plan -> silver -> gold -> balance -> publish -> refresh
+#   state machine  aref-<env>-sales   land -> plan -> silver -> gold -> balance -> publish -> load -> refresh
 #        |                            nothing new: straight to the end; a person must look: Failed, alarm
 #        v
 #   aref-<env>-sales   the pipeline image with its own command (sales_pipeline.handler), one step per call
@@ -12,7 +12,7 @@
 #   Glue databases aref_<env>_sales_gold, _silver, _ops, read with the Athena workgroup aref-<env>-sales
 #
 # The tables' columns come from specs/sales_tables.yaml, the file the pipeline itself reads.
-# The live site reads none of this: its SQLite file stays until release 4.
+# The live site reads none of this, unless the warehouse is on (warehouse.tf, ADR-0050).
 #
 # Off by default. The deploy role may not touch Glue or Athena yet: the owner applies one bootstrap policy
 # first (docs/runbooks/sales_pipeline.md). The function itself needs neither.
@@ -69,12 +69,12 @@ locals {
     { ErrorEquals = ["States.ALL"], IntervalSeconds = 5, MaxAttempts = 2, BackoffRate = 2 }, # every step can be repeated
   ]
   # step -> the state after it. A step with choices goes to its "<Step>ed?" state first.
-  sales_steps = { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched", Refresh = "Refreshed" }
+  sales_steps = { Land = "Plan", Plan = "Planned", Silver = "Cleaned", Gold = "Balance", Balance = "Balanced", Publish = "Switched", Load = "Refresh", Refresh = "Refreshed" }
   sales_choices = {
-    Planned   = { new_version = "Silver", unchanged = "Refresh", waiting = "Waiting" }
+    Planned   = { new_version = "Silver", unchanged = "Load", waiting = "Waiting" }
     Cleaned   = { cleaned = "Gold" }
     Balanced  = { balanced = "Publish" }
-    Switched  = { published = "Refresh", moved = "Plan" }
+    Switched  = { published = "Load", moved = "Plan" }
     Refreshed = { refreshed = "Done" }
   }
   sales_definition = {
@@ -311,10 +311,10 @@ resource "aws_lambda_function" "sales" {
   memory_size = var.sales_memory_mb
   timeout     = 300 # one step; a whole run on the sample took 6 s on a laptop
   environment {
-    variables = {
+    variables = merge({
       SALES_BUCKET     = local.sales_bucket
       PYTHONIOENCODING = "utf-8"
-    }
+    }, local.warehouse_sales_env)
   }
   depends_on = [aws_cloudwatch_log_group.sales, aws_iam_role_policy.sales, aws_ecr_repository_policy.pipeline]
 }

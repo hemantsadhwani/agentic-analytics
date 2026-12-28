@@ -249,10 +249,10 @@ resource "aws_lambda_function" "pipeline" {
     # + MLFLOW_TRACKING_URI when an MLflow App is set (mlflow.tf); otherwise unchanged
     variables = merge({
       ARTIFACTS_BUCKET = aws_s3_bucket.artifacts.id
-      DATA_KEY         = var.data_key
+      DATA_KEY         = local.sales_data_key
       FORECAST_PREFIX  = "forecast/"
       WORK_DIR         = "/tmp/pipeline"
-    }, local.pipeline_mlflow_env)
+    }, local.pipeline_mlflow_env, local.warehouse_forecast_env)
   }
   depends_on = [aws_cloudwatch_log_group.pipeline, aws_iam_role_policy.pipeline,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.pipeline_pull_shared]

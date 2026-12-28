@@ -208,7 +208,7 @@ resource "aws_lambda_function" "report" {
       BUDGET_TABLE           = aws_dynamodb_table.budget.name
       DAILY_CALL_CAP         = tostring(local.size.public_calls)
       DAILY_USD_CAP          = tostring(local.size.usd_a_day)
-    }, local.observability_env, local.backup_env)
+    }, local.observability_env, local.backup_env, local.warehouse_app_env)
   }
   depends_on = [aws_cloudwatch_log_group.report, aws_iam_role_policy.report]
 }

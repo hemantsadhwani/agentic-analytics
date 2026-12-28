@@ -24,7 +24,7 @@ from a2a.server.agent_execution import AgentExecutor
 from a2a.server.routes import create_agent_card_routes, create_jsonrpc_routes, create_rest_routes
 from starlette.applications import Starlette
 
-from demand_agent.card import BASE_URL, CARD_CACHE, build_card, card_modifier
+from demand_agent.card import BASE_URL, BINDINGS, CARD_CACHE, build_card, card_modifier
 from demand_agent.door import RPC_PATH, Door, Signin
 from demand_agent.executor import (
     Dispatch,
@@ -58,6 +58,7 @@ class Deps:
     token_url: str
     resource: str
     daily_cap: int = 40
+    bindings: tuple[str, ...] = BINDINGS    # what the card offers: fewer when the host passes fewer
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -72,14 +73,15 @@ def build_app(deps: Deps, *, executor: AgentExecutor | None = None,
               outer: Callable[[ASGI], ASGI] | None = None, check_decisions: bool = True) -> ASGI:
     """The whole agent as one ASGI app. ``outer`` replaces the front door (conformance mode
     only); without it the door is always there and needs ``deps.signin``."""
-    card = build_card(BASE_URL.get(), deps.token_url, deps.resource)
+    card = build_card(BASE_URL.get(), deps.token_url, deps.resource, deps.bindings)
     handler = ReviewRequestHandler(
         agent_executor=executor or ReviewExecutor(deps.store, deps.dispatch, deps.daily_cap),
         task_store=deps.store, agent_card=card, validate_input_modes=True, store=deps.store,
         check_decisions=check_decisions)
     ctx = ReviewContextBuilder()
     routes = [*create_agent_card_routes(card, card_modifier=card_modifier(deps.token_url,
-                                                                          deps.resource),
+                                                                          deps.resource,
+                                                                          deps.bindings),
                                         cache_control=CARD_CACHE),
               *create_jsonrpc_routes(handler, rpc_url=RPC_PATH, context_builder=ctx),
               *create_rest_routes(handler, context_builder=ctx)]

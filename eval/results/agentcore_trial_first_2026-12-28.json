@@ -1,0 +1,772 @@
+{
+ "started": "2026-12-28T02:45:57+00:00",
+ "cases": [
+  [
+   "Accessories|Canada",
+   "2013-06"
+  ],
+  [
+   "Bikes|Australia",
+   "2013-06"
+  ]
+ ],
+ "places": {
+  "agentcore": {
+   "card": {
+    "without_a_token": 401,
+    "with_a_token": 200,
+    "says_the_right_address": [
+     true
+    ],
+    "bindings": [
+     "JSONRPC"
+    ]
+   },
+   "reviews": [
+    {
+     "series": "Accessories|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 8.73,
+     "verdict_s": 78.0,
+     "agent_s": 68.0,
+     "note_source": "model",
+     "cost_usd": 9.9e-05,
+     "same": {
+      "seriesId": "Accessories|Canada",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 34.0,
+       "p10": 553.0,
+       "p90": 1289.0,
+       "insideBand": false,
+       "actual": 541.0,
+       "forecastP50": 725.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "ses",
+      "gainPct": 20.4,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 33.9,
+        "isBaseline": false,
+        "biasPct": -23.6,
+        "modelName": "auto_arima",
+        "wapePct": 32.1,
+        "forecast": 724.6
+       },
+       {
+        "isChampion": false,
+        "errorPct": 48.2,
+        "isBaseline": true,
+        "biasPct": -10.1,
+        "modelName": "ses",
+        "wapePct": 25.5,
+        "forecast": 801.6
+       },
+       {
+        "isChampion": false,
+        "errorPct": 49.9,
+        "isBaseline": false,
+        "biasPct": -9.8,
+        "modelName": "auto_ets",
+        "wapePct": 26.2,
+        "forecast": 811.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 49.9,
+        "isBaseline": true,
+        "biasPct": -9.0,
+        "modelName": "naive",
+        "wapePct": 26.3,
+        "forecast": 811.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 51.6,
+        "isBaseline": false,
+        "biasPct": -6.2,
+        "modelName": "theta",
+        "wapePct": 26.4,
+        "forecast": 820.4
+       },
+       {
+        "isChampion": false,
+        "errorPct": 30.3,
+        "isBaseline": true,
+        "biasPct": -16.6,
+        "modelName": "mean3",
+        "wapePct": 29.1,
+        "forecast": 705.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -4.1,
+        "isBaseline": false,
+        "biasPct": -42.0,
+        "modelName": "lgbm_global",
+        "wapePct": 43.0,
+        "forecast": 519.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -84.7,
+        "isBaseline": true,
+        "biasPct": -81.4,
+        "modelName": "seasonal_naive",
+        "wapePct": 81.4,
+        "forecast": 83.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 15.2,
+       "timesTypical": 2.2,
+       "absErrorPct": 33.9,
+       "closerModels": [
+        "lgbm_global"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 725 units; the actual was 541 (34.0% over). The 80% band was 553 to 1,289.",
+       "This miss is 2.2 times the champion's typical one-month miss on this series (15.2%).",
+       "ses beats auto_arima on this series: its WAPE is 20.4% lower.",
+       "1 of 7 other models missed this month by less than half as much: lgbm_global.",
+       "Verdict: raise this series at the next model review. ses has a WAPE 20.4% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Australia",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 8.72,
+     "verdict_s": 77.3,
+     "agent_s": 68.0,
+     "note_source": "model",
+     "cost_usd": 9.8e-05,
+     "same": {
+      "seriesId": "Bikes|Australia",
+      "period": "2013-06",
+      "record": {
+       "bandLevel": 80.0,
+       "errorPct": 40.7,
+       "p10": 321.0,
+       "p90": 726.0,
+       "insideBand": false,
+       "actual": 295.0,
+       "forecastP50": 415.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "theta",
+      "gainPct": 23.8,
+      "models": [
+       {
+        "isChampion": true,
+        "errorPct": 40.7,
+        "isBaseline": false,
+        "biasPct": -0.3,
+        "modelName": "auto_arima",
+        "wapePct": 29.9,
+        "forecast": 415.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 33.6,
+        "isBaseline": false,
+        "biasPct": -7.3,
+        "modelName": "theta",
+        "wapePct": 22.8,
+        "forecast": 394.2
+       },
+       {
+        "isChampion": false,
+        "errorPct": 36.6,
+        "isBaseline": true,
+        "biasPct": -9.9,
+        "modelName": "ses",
+        "wapePct": 23.2,
+        "forecast": 403.1
+       },
+       {
+        "isChampion": false,
+        "errorPct": 40.7,
+        "isBaseline": true,
+        "biasPct": -7.1,
+        "modelName": "naive",
+        "wapePct": 23.4,
+        "forecast": 415.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": 8.4,
+        "isBaseline": true,
+        "biasPct": -16.7,
+        "modelName": "mean3",
+        "wapePct": 23.5,
+        "forecast": 319.7
+       },
+       {
+        "isChampion": false,
+        "errorPct": 33.2,
+        "isBaseline": false,
+        "biasPct": -10.5,
+        "modelName": "auto_ets",
+        "wapePct": 23.7,
+        "forecast": 393.0
+       },
+       {
+        "isChampion": false,
+        "errorPct": -22.7,
+        "isBaseline": false,
+        "biasPct": -33.4,
+        "modelName": "lgbm_global",
+        "wapePct": 34.7,
+        "forecast": 228.1
+       },
+       {
+        "isChampion": false,
+        "errorPct": -64.1,
+        "isBaseline": true,
+        "biasPct": -72.5,
+        "modelName": "seasonal_naive",
+        "wapePct": 72.5,
+        "forecast": 106.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 32.8,
+       "timesTypical": 1.2,
+       "absErrorPct": 40.7,
+       "closerModels": [
+        "mean3"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 415 units; the actual was 295 (40.7% over). The 80% band was 321 to 726.",
+       "This miss is 1.2 times the champion's typical one-month miss on this series (32.8%).",
+       "theta beats auto_arima on this series: its WAPE is 23.8% lower.",
+       "1 of 7 other models missed this month by less than half as much: mean3.",
+       "Verdict: raise this series at the next model review. theta has a WAPE 23.8% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    }
+   ],
+   "rules": [
+    {
+     "rule": "no token at all",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': 'Missing Authentication Token'}"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a changed agent token",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': 'Invalid Signature for bearerToken'}"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "a person's token as the agent's",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "{'code': -32001, 'message': \"Claim 'client_id' value mismatch with configuration"
+     ],
+     "refused": true,
+     "exact": false
+    },
+    {
+     "rule": "no person",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": false,
+     "exact": false
+    },
+    {
+     "rule": "a changed person's token",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": false,
+     "exact": false
+    },
+    {
+     "rule": "a token that may only read",
+     "expected": [
+      403,
+      "missing_scope"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": false,
+     "exact": false
+    },
+    {
+     "rule": "the planner who asked signs",
+     "expected": [
+      403,
+      "four_eyes"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": false,
+     "exact": false
+    },
+    {
+     "rule": "a person who is no planner signs",
+     "expected": [
+      403,
+      "not_a_planner"
+     ],
+     "got": [
+      424,
+      "{'code': -32055, 'message': 'Runtime client error - Please check your CloudWatch"
+     ],
+     "refused": false,
+     "exact": false
+    },
+    {
+     "rule": "a second person signs, in another session",
+     "expected": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "got": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "waited": true,
+     "refused": false,
+     "exact": true
+    }
+   ]
+  },
+  "lambda": {
+   "card": {
+    "without_a_token": 200,
+    "with_a_token": 200,
+    "says_the_right_address": [
+     true,
+     true
+    ],
+    "bindings": [
+     "JSONRPC",
+     "HTTP+JSON"
+    ]
+   },
+   "reviews": [
+    {
+     "series": "Accessories|Canada",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 1.2,
+     "verdict_s": 87.7,
+     "agent_s": 68.1,
+     "note_source": "model",
+     "cost_usd": 9.9e-05,
+     "same": {
+      "seriesId": "Accessories|Canada",
+      "period": "2013-06",
+      "record": {
+       "errorPct": 34.0,
+       "p10": 553.0,
+       "bandLevel": 80.0,
+       "forecastP50": 725.0,
+       "actual": 541.0,
+       "insideBand": false,
+       "p90": 1289.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "ses",
+      "gainPct": 20.4,
+      "models": [
+       {
+        "modelName": "auto_arima",
+        "errorPct": 33.9,
+        "biasPct": -23.6,
+        "isChampion": true,
+        "isBaseline": false,
+        "wapePct": 32.1,
+        "forecast": 724.6
+       },
+       {
+        "modelName": "ses",
+        "errorPct": 48.2,
+        "biasPct": -10.1,
+        "isChampion": false,
+        "isBaseline": true,
+        "wapePct": 25.5,
+        "forecast": 801.6
+       },
+       {
+        "modelName": "auto_ets",
+        "errorPct": 49.9,
+        "biasPct": -9.8,
+        "isChampion": false,
+        "isBaseline": false,
+        "wapePct": 26.2,
+        "forecast": 811.0
+       },
+       {
+        "modelName": "naive",
+        "errorPct": 49.9,
+        "biasPct": -9.0,
+        "isChampion": false,
+        "isBaseline": true,
+        "wapePct": 26.3,
+        "forecast": 811.0
+       },
+       {
+        "modelName": "theta",
+        "errorPct": 51.6,
+        "biasPct": -6.2,
+        "isChampion": false,
+        "isBaseline": false,
+        "wapePct": 26.4,
+        "forecast": 820.4
+       },
+       {
+        "modelName": "mean3",
+        "errorPct": 30.3,
+        "biasPct": -16.6,
+        "isChampion": false,
+        "isBaseline": true,
+        "wapePct": 29.1,
+        "forecast": 705.0
+       },
+       {
+        "modelName": "lgbm_global",
+        "errorPct": -4.1,
+        "biasPct": -42.0,
+        "isChampion": false,
+        "isBaseline": false,
+        "wapePct": 43.0,
+        "forecast": 519.0
+       },
+       {
+        "modelName": "seasonal_naive",
+        "errorPct": -84.7,
+        "biasPct": -81.4,
+        "isChampion": false,
+        "isBaseline": true,
+        "wapePct": 81.4,
+        "forecast": 83.0
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 15.2,
+       "absErrorPct": 33.9,
+       "timesTypical": 2.2,
+       "closerModels": [
+        "lgbm_global"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 725 units; the actual was 541 (34.0% over). The 80% band was 553 to 1,289.",
+       "This miss is 2.2 times the champion's typical one-month miss on this series (15.2%).",
+       "ses beats auto_arima on this series: its WAPE is 20.4% lower.",
+       "1 of 7 other models missed this month by less than half as much: lgbm_global.",
+       "Verdict: raise this series at the next model review. ses has a WAPE 20.4% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    },
+    {
+     "series": "Bikes|Australia",
+     "period": "2013-06",
+     "state": "TASK_STATE_INPUT_REQUIRED",
+     "answer_s": 2.56,
+     "verdict_s": 68.2,
+     "agent_s": 48.8,
+     "note_source": "model",
+     "cost_usd": 9.8e-05,
+     "same": {
+      "seriesId": "Bikes|Australia",
+      "period": "2013-06",
+      "record": {
+       "actual": 295.0,
+       "p10": 321.0,
+       "bandLevel": 80.0,
+       "forecastP50": 415.0,
+       "errorPct": 40.7,
+       "insideBand": false,
+       "p90": 726.0
+      },
+      "champion": "auto_arima",
+      "bestOther": "theta",
+      "gainPct": 23.8,
+      "models": [
+       {
+        "modelName": "auto_arima",
+        "errorPct": 40.7,
+        "forecast": 415.0,
+        "biasPct": -0.2,
+        "isBaseline": false,
+        "wapePct": 29.9,
+        "isChampion": true
+       },
+       {
+        "modelName": "theta",
+        "errorPct": 33.6,
+        "forecast": 394.2,
+        "biasPct": -7.3,
+        "isBaseline": false,
+        "wapePct": 22.8,
+        "isChampion": false
+       },
+       {
+        "modelName": "ses",
+        "errorPct": 36.6,
+        "forecast": 403.1,
+        "biasPct": -9.9,
+        "isBaseline": true,
+        "wapePct": 23.2,
+        "isChampion": false
+       },
+       {
+        "modelName": "naive",
+        "errorPct": 40.7,
+        "forecast": 415.0,
+        "biasPct": -7.1,
+        "isBaseline": true,
+        "wapePct": 23.4,
+        "isChampion": false
+       },
+       {
+        "modelName": "mean3",
+        "errorPct": 8.4,
+        "forecast": 319.7,
+        "biasPct": -16.7,
+        "isBaseline": true,
+        "wapePct": 23.5,
+        "isChampion": false
+       },
+       {
+        "modelName": "auto_ets",
+        "errorPct": 33.2,
+        "forecast": 393.0,
+        "biasPct": -10.5,
+        "isBaseline": false,
+        "wapePct": 23.7,
+        "isChampion": false
+       },
+       {
+        "modelName": "lgbm_global",
+        "errorPct": -22.7,
+        "forecast": 228.1,
+        "biasPct": -33.4,
+        "isBaseline": false,
+        "wapePct": 34.7,
+        "isChampion": false
+       },
+       {
+        "modelName": "seasonal_naive",
+        "errorPct": -64.1,
+        "forecast": 106.0,
+        "biasPct": -72.5,
+        "isBaseline": true,
+        "wapePct": 72.5,
+        "isChampion": false
+       }
+      ],
+      "miss": {
+       "typicalAbsErrorPct": 32.8,
+       "absErrorPct": 40.7,
+       "timesTypical": 1.2,
+       "closerModels": [
+        "mean3"
+       ]
+      },
+      "verdict": "re_evaluate",
+      "reasons": [
+       "The forecast for June 2013 was 415 units; the actual was 295 (40.7% over). The 80% band was 321 to 726.",
+       "This miss is 1.2 times the champion's typical one-month miss on this series (32.8%).",
+       "theta beats auto_arima on this series: its WAPE is 23.8% lower.",
+       "1 of 7 other models missed this month by less than half as much: mean3.",
+       "Verdict: raise this series at the next model review. theta has a WAPE 23.8% lower on it, at or above the gate's 5% margin."
+      ]
+     }
+    }
+   ],
+   "rules": [
+    {
+     "rule": "no token at all",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a changed agent token",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a person's token as the agent's",
+     "expected": [
+      401,
+      "unauthorized"
+     ],
+     "got": [
+      401,
+      "unauthorized"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "no person",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      403,
+      "no_user"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a changed person's token",
+     "expected": [
+      403,
+      "no_user"
+     ],
+     "got": [
+      403,
+      "no_user"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a token that may only read",
+     "expected": [
+      403,
+      "missing_scope"
+     ],
+     "got": [
+      403,
+      "missing_scope"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "the planner who asked signs",
+     "expected": [
+      403,
+      "four_eyes"
+     ],
+     "got": [
+      403,
+      "four_eyes"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a person who is no planner signs",
+     "expected": [
+      403,
+      "not_a_planner"
+     ],
+     "got": [
+      403,
+      "not_a_planner"
+     ],
+     "refused": true,
+     "exact": true
+    },
+    {
+     "rule": "a second person signs, in another session",
+     "expected": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "got": [
+      200,
+      "TASK_STATE_COMPLETED"
+     ],
+     "waited": true,
+     "refused": false,
+     "exact": true
+    }
+   ]
+  }
+ },
+ "ended": "2026-12-28T02:49:10+00:00",
+ "summary": {
+  "reviews": 2,
+  "same_verdict": 1,
+  "agentcore": {
+   "failed": 0,
+   "median_answer_s": 8.73,
+   "slowest_answer_s": 8.73,
+   "median_verdict_s": 77.65,
+   "rules_kept": 4,
+   "rules": 9,
+   "rules_with_our_own_answer": 1
+  },
+  "lambda": {
+   "failed": 0,
+   "median_answer_s": 1.88,
+   "slowest_answer_s": 2.56,
+   "median_verdict_s": 77.95,
+   "rules_kept": 9,
+   "rules": 9,
+   "rules_with_our_own_answer": 9
+  }
+ }
+}

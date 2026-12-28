@@ -1,6 +1,6 @@
 """The pipeline's one Lambda function: one step per call. The state machine picks the step.
 
-    {"step": "land" | "plan" | "silver" | "gold" | "balance" | "publish" | "refresh", "state": {...}}
+    {"step": "land" | "plan" | "silver" | "gold" | "balance" | "publish" | "load" | "refresh", "state": {...}}
     {"step": "fail", "state": {...}, "error": "...", "cause": "..."}
     {"step": "decide", "target": "<file id or version>", "decision": "...", "reason": ""}
                                                         withdrawn, accepted or undecided
@@ -8,7 +8,8 @@
                                                         that made the live one different are withdrawn
     {"check": "imports"}                                load everything, touch nothing
 
-Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET``.
+Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET``; and, once the app reads the warehouse,
+``SALES_WAREHOUSE_URL``, ``SALES_READER``, ``SALES_READER_ARNS`` (comma between two) and ``ARTIFACTS_BUCKET``.
 """
 
 from __future__ import annotations
@@ -18,16 +19,24 @@ from functools import lru_cache
 from typing import Any
 
 from agentic_reporting import jsonlines
+from agentic_reporting.warehouse_write import Readers
 from sales_pipeline import publish, raw
 from sales_pipeline.contract import load_contract
 from sales_pipeline.run import new_run
-from sales_pipeline.steps import STEPS, Settings, State, fail, refresh
+from sales_pipeline.steps import STEPS, Settings, State, fail, load, refresh
 from sales_pipeline.storage import open_store
+from sales_pipeline.warehouse_load import Warehouse
 
 
 @lru_cache(maxsize=1)
 def _settings_from_env() -> Settings:
-    return Settings(open_store(f"s3://{os.environ['SALES_BUCKET']}"), load_contract())
+    url = os.environ.get("SALES_WAREHOUSE_URL")
+    warehouse = None
+    if url:
+        arns = tuple(arn for arn in os.environ.get("SALES_READER_ARNS", "").split(",") if arn)
+        readers = Readers(os.environ["SALES_READER"], arns)
+        warehouse = Warehouse(url, readers, open_store(f"s3://{os.environ['ARTIFACTS_BUCKET']}"))
+    return Settings(open_store(f"s3://{os.environ['SALES_BUCKET']}"), load_contract(), warehouse)
 
 
 def _by_a_person(settings: Settings, event: dict[str, Any]) -> State:
@@ -36,7 +45,7 @@ def _by_a_person(settings: Settings, event: dict[str, Any]) -> State:
         return raw.decide(settings.store, event["target"], event["decision"], event.get("reason", ""))
     state = new_run()
     live = publish.roll_back(settings.store, event["version"], state["started_at"], state["run_id"])
-    return refresh(settings, {**state, "version": live.version})
+    return refresh(settings, load(settings, {**state, "version": live.version}))
 
 
 def _run_step(settings: Settings, event: dict[str, Any]) -> State:
