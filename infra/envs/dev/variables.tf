@@ -95,9 +95,9 @@ variable "secrets_manager_enabled" {
 }
 
 variable "long_investigations_enabled" {
-  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md."
+  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md. On in dev since 28 Dec 2026."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "learning_enabled" {

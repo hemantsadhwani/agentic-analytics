@@ -180,7 +180,7 @@ inside one request, and never waits for a person. So it has no checkpointer
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `investigate/record.py`).
 
-### Long investigations: the same team as a job (ADR-0049, off by default, not deployed)
+### Long investigations: the same team as a job (ADR-0049, on in dev, not on prod)
 
 The quick route above lives in one request. When it stops at a limit, the page offers to continue. The long one is a job on AWS Step Functions, and each
 step is one short call of the function `aref-<env>-long`:

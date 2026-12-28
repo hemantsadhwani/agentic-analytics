@@ -3,7 +3,7 @@
 How to switch long investigations on, watch one, stop a stuck one, delete a past case, and switch it
 all off. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today:** built and tested offline, not deployed.
+**State today:** switched on in dev on 28 Dec 2026. Not on prod.
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
@@ -12,7 +12,7 @@ TF=terraform          # 1.11+
 
 ## 1. Switch it on
 
-`long_investigations_enabled` defaults to `false`. Off, one thing exists: a rule on the artifacts bucket that
+`long_investigations_enabled` is `true` in dev and `false` in prod. Off, one thing exists: a rule on the artifacts bucket that
 deletes files under `reports/long/` after 90 days.
 
 **No new permission is needed.** The right to ask the user pool for a person's groups (`AskWhoAPersonIs`) was
@@ -28,8 +28,7 @@ python infra/document_index.py cases --env <env>        # "created index cases-.
 **2. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
 Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
 
-The answer to "what do you remember?" (`agentic_reporting/session.py`) does not mention past cases. Change it in
-the same release.
+The answer to "what do you remember?" names a person's past cases when there are any.
 
 ## 2. Check it after the deploy
 

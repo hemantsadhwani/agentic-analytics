@@ -1,6 +1,6 @@
 # 49. How does an investigation run for longer than one request, and remember what it found?
 
-**Status:** built and tested offline, 28 Dec 2026. Made simpler the same day, after the owner's review: no approval, and new data never stops a job. Not deployed. Off by default.
+**Status:** built and tested offline, 28 Dec 2026. Made simpler the same day, after the owner's review: no approval, and new data never stops a job. On in dev since that evening, off on prod.
 
 **In one line:** A "why did it change?" question that needs more time than one request runs as a job of short steps on AWS Step Functions, on its own copy of the data, and what it found becomes a hint for the next question, never a fact.
 

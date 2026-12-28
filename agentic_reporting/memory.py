@@ -70,6 +70,16 @@ def _clean(s: str) -> str:
     return s.strip().strip(_QUOTES).strip()
 
 
+def past_cases(store: Any, owner: str) -> list[str]:
+    """The line about a person's past cases (ADR-0049); no line for a person without one."""
+    from agentic_reporting.long_investigation import forget
+    count = len(forget.mine(store, owner))
+    if not count:
+        return []
+    return [f"Past cases from your long investigations: {count}{'+' if count == 200 else ''}. "
+            "They help later questions, for people who may read the same data."]
+
+
 def forget_all_ask(*, words: bool, cases: bool) -> str:
     """The question before "forget everything": it names learned words (ADR-0046) and past cases
     (ADR-0049) only where this deployment keeps them."""
