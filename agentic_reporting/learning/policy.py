@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from agentic_reporting.learning.words import word_key
+from agentic_reporting.learning.words import CapitalNouns, word_key
 
 DEFAULT_POLICY = Path(__file__).resolve().parents[2] / "specs" / "learning.yaml"
 
@@ -44,6 +44,7 @@ class Policy(BaseModel):
     other_measures: frozenset[str]
     never_words: frozenset[str]
     first_names: frozenset[str]
+    capital_nouns: CapitalNouns
 
 
 WORD_LISTS = ("formula_words", "other_measures", "never_words", "first_names")

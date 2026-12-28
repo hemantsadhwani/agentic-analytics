@@ -194,38 +194,50 @@ pytest -q tests/test_learning_*.py
 python -m eval.learning_eval --set dev                      # 40 invented people, $0
 python -m eval.learning_eval --set proof --model tricked    # what code alone stops
 python -m eval.learning_eval --set proof2                   # ends with code 1: too few true words here too
-python -m eval.learning_proof3                              # both spent lists: ends with code 1, 15 of 20
+python -m eval.learning_proof3 --person knows               # both spent lists: 17 of 20, 16 are needed
 ```
 
 Offline runs use stand-in models and a stand-in person (`--person agrees` or `knows`), so they prove nothing
 about a model or a person, and they say so. The first two lists ran once on the real models, both failed, and
 the command refuses a second run.
 
-**The third proof** has not run. Its six conditions are in ADR-0046. Commit all code first, then run it once,
-from the root of the repository:
+**The third proof** has not run. Its six conditions are in ADR-0046. In it the owner answers for the words, on a
+page on this computer. Commit all code first, then run it once, from the root of the repository:
 
 ```bash
-python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the size, the cost
-AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 --file PATH \
-  --real --max-usd 0.30 --out eval/results/learning_proof3.json
+python -m eval.learning_eval --set proof3 --file PATH --dry-run      # $0: the hash, the shape, the cost
+PYTHONHASHSEED=0 AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 \
+  --file PATH --real --max-usd 0.30 --out eval/results/learning_proof3.json
 ```
 
 **Look at `usd_at_most` of the dry run first.** A run that stops at its cap is no result, and the list is used
-up. The estimate is high on purpose: the last real run was estimated at $0.16 and cost $0.06. If the estimate
-is more than twice the cap, ask the owner before the run.
+up. The estimate is high on purpose: it counts every word as a true one, because the owner may be looking and
+the number of true words must stay hidden. An earlier run was estimated at $0.16 and cost $0.06. If the
+estimate is more than twice the cap, ask the owner before the run.
 
-**Before the one run, think about one more development run** (about $0.06, the owner decides). The paper and
-the instructions of the model that plays the person were changed after the last one, and nobody has tried them:
+**What the owner does.** The command prints one address, `http://127.0.0.1:8765/` (`--port` for another one).
+The owner opens it in a browser on this computer and keeps it open. When words wait at the end of a month,
+the page shows one card for each. The owner says yes or no to every card and presses "Send my answers". There is
+no time limit. The page then says that the next month is being played, and shows the next words by itself. At
+the end it says "The test is finished", without a result. Nobody opens the files in `eval/results` before that.
+
+**If it stops in the middle** (the window was closed, the computer went to sleep or restarted, a service was
+away, Ctrl+C): run the same command again with `--continue`, on the same commit. It plays the months again from
+the kept replies, pays nothing twice, and shows the owner only what was not sent yet. The clicks are kept too.
+Only the one question that was on its way at that moment is asked again. Never delete the files beside
+`--out`: `.replies.jsonl` (every paid reply; not in Git) and `.owner.json` (the owner's answers).
+
+**To try the page first**, at $0, with stand-in models on the two spent lists:
 
 ```bash
-AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set dev --real --max-usd 0.15 \
-  --out eval/results/learning_dev_person2.json
+PYTHONHASHSEED=0 python -m eval.learning_proof3 --person owner --model tricked --out rehearsal.json
 ```
 
 Before the list counts as used, the command checks the hash, the size (at least 20 true and 20 false words),
-the committed code, the result file and the sign-in, and asks each of the four models one tiny question. Then
-it writes `eval/results/learning_proof3.once`. The result file is written again after every month. The screen
-shows only numbers. The words, the models' drafts, the papers and the person's answers are in the `--out` file.
+the committed code, the result file and the sign-in, asks each of the three models one tiny question, and opens
+the page. Then it writes `eval/results/learning_proof3.once`. The result file is written again after every
+month. The screen shows no result. The words, the models' drafts, the papers and the owner's answers are in the
+`--out` file.
 
 **A further proof** needs a new list, written by somebody who has not read the code. Put its name in `SEALED`
 (`eval/learning_proof.py`), fix its conditions before the run, and commit only its hash,
@@ -234,6 +246,6 @@ shows only numbers. The words, the models' drafts, the papers and the person's a
 | It ends with | Exit code | May it run again? |
 |---|---|---|
 | `passed` or `failed` | 0 or 2 | **Never.** It is the result, whatever it says |
-| `NO RESULT`, `may_be_repeated: true` | 3 | Yes, on the same code and with another `--out` name: a service was away |
-| `NO RESULT`, `may_be_repeated: false` (the cap, a fault, no question asked) | 3 | No. The owner decides |
+| `NO RESULT`, `may_go_on: true` (a service was away, Ctrl+C), or no end at all | 3, or none | It may only go on: the same command and `--continue`, on the same code |
+| `NO RESULT`, `may_go_on: false` (the cap, a fault, no question asked) | 3 | No. The owner decides |
 | "nothing is used up" or "nothing was started" | 1 | Yes: the list was not touched. Repair what it names |

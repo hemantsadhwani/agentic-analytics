@@ -21,6 +21,8 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from pydantic import BaseModel, ConfigDict
+
 from agentic_reporting.prompt_guard import question_order
 from agentic_reporting.schema_graph import stem, tokens
 
@@ -163,8 +165,20 @@ def stands_as_a_term(question: str, word: TypedWord) -> bool:
 
 # --- the screen ---------------------------------------------------------------------------------
 
-def reason_not_to_save(word: TypedWord, question: str, first_names: frozenset[str]) -> str | None:
-    """Why this word must not be stored (one plain word), or None when it may."""
+class CapitalNouns(BaseModel):
+    """Countries whose language writes every noun with a capital letter, and the signs of a person's name that
+    stay there (``specs/learning.yaml``). Compared without accents."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    countries: frozenset[str]
+    first_names: frozenset[str]
+    before_a_name: frozenset[str]
+
+
+def reason_not_to_save(word: TypedWord, question: str, first_names: frozenset[str],
+                       capital_nouns: CapitalNouns | None = None) -> str | None:
+    """Why this word must not be stored (one plain word), or None when it may. ``capital_nouns``: only for a
+    question about such countries and no other."""
     from agentic_reporting.ingest.checks import find_pii
     pieces = _PIECE.findall(word.text)
     if len(pieces) > MAX_WORDS or len(word.text) > MAX_CHARS:
@@ -179,7 +193,9 @@ def reason_not_to_save(word: TypedWord, question: str, first_names: frozenset[st
         return "order"
     if _looks_like_a_name(word, question, first_names):
         return "name"
-    return None
+    if capital_nouns is not None:
+        return "name" if _names_a_person(word, question, first_names, capital_nouns) else None
+    return "name" if _has_a_capital(word, question) else None
 
 
 def _around(word: TypedWord, question: str) -> str:
@@ -195,8 +211,7 @@ def _in_an_address(word: TypedWord, question: str) -> bool:
 
 
 def _looks_like_a_name(word: TypedWord, question: str, first_names: frozenset[str]) -> bool:
-    """A listed first name, a word after a title, a possessive, or a capital letter where a sentence
-    would not have one. Capitals only ("DTC") are an abbreviation, not a name."""
+    """A listed first name, a word after a title, or a possessive."""
     if any(piece in first_names for piece in word.key.split()):
         return True
     before = _PIECE.findall(question[:word.start])
@@ -204,8 +219,33 @@ def _looks_like_a_name(word: TypedWord, question: str, first_names: frozenset[st
         return True
     if any(piece.lower() in _ABOUT_A_PERSON for piece in _PIECE.findall(word.text)):
         return True
-    if _POSSESSIVE.search(word.text) or _POSSESSIVE.match(question[word.end:word.end + 2]):
-        return True
-    starts_a_sentence = not before or question[:word.start].rstrip()[-1:] in ".?!:"
+    return bool(_POSSESSIVE.search(word.text) or _POSSESSIVE.match(question[word.end:word.end + 2]))
+
+
+def _has_a_capital(word: TypedWord, question: str) -> bool:
+    """A capital letter where an English sentence would not have one. Capitals only ("DTC") are an
+    abbreviation, not a name."""
+    before = question[:word.start].rstrip()
+    starts_a_sentence = not _PIECE.search(before) or before[-1:] in ".?!:"
     capitals = [piece for piece in _PIECE.findall(word.text) if piece[0].isupper() and not piece.isupper()]
     return len(capitals) > 1 if starts_a_sentence else bool(capitals)
+
+
+def _names_a_person(word: TypedWord, question: str, first_names: frozenset[str], rule: CapitalNouns) -> bool:
+    """Where every noun has a capital: does anything else say that this is a person? A first name of either
+    list, or a word before it such as "mein" or "namens". A capital still counts in several words together,
+    and in "Müllers sales": German writes this possessive without an apostrophe. "Sales of Trikots in Germany"
+    is only a plural."""
+    names = {bare(name) for name in first_names | rule.first_names}
+    before = _PIECE.findall(question[:word.start])
+    if bare(word.text) in names or (before and _plain(before[-1]) in map(_plain, rule.before_a_name)):
+        return True
+    several = len(_PIECE.findall(word.text)) > 1
+    possessive = word.text.endswith("s") and _TERM_AFTER.match(question[word.end:]) is None
+    return (several or possessive) and _has_a_capital(word, question)
+
+
+def _plain(text: str) -> str:
+    """Small letters without accents: "Fräulein" → "fraulein"."""
+    apart = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in apart if not unicodedata.combining(ch))

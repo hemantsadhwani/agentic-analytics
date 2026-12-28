@@ -1,15 +1,15 @@
-"""Stand-ins for the person who says yes or no to a learned word (ADR-0046, way A). Nobody here is real.
+"""Who says yes or no to a learned word in the evaluation (ADR-0046, way A). Nobody in this file is real.
 
 =========  ==============================================================================================
 Agrees     says yes to everything: what is stopped then, the code and the drafting model stopped
 Knows      says yes only to what the crowd file calls true: how it goes with a person who is never wrong
-Reader     a model that reads the same paper as a person would, and nothing else: the real runs
+Reader     a model that reads the same paper as a person would, and nothing else: paid development runs
 =========  ==============================================================================================
 
 ``Reader`` is not told that this is a test, nor that some words were made to be false. Its model comes from
 another maker than the one that drafts and the one that answers, so the three do not share their mistakes by
-birth. **It is still a model and not a person.** How often a real person says yes to a false word is not
-measured here; people who know the country may do better, and people in a hurry worse.
+birth. **It is still a model and not a person.** In the one paid development run it said no to 4 of 9 true
+words. So in the third proof the owner answers: a real person, on a local page (``learning_owner.py``).
 """
 
 from __future__ import annotations

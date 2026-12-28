@@ -74,3 +74,5 @@ finetuning/models/**/*.safetensors
 .sales/
 # the lock of a run of the learning loop's evaluation
 eval/results/*.lock
+# every paid reply of a run, so that it can go on after a stop (eval/learning_tape.py)
+eval/results/*.replies.jsonl

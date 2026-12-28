@@ -49,10 +49,10 @@ def test_eight_of_ten_true_words_are_needed_whatever_the_size(words, needed):
     assert learning_proof3.judge(result(words=verdicts(words, 0, 30)))["true_words_needed"] == needed
 
 
-def test_a_list_that_is_too_small_is_refused_in_numbers():
+def test_a_list_that_is_too_small_is_refused_without_its_numbers():
     small = {"words": [{"word": "zorbel", "true": n < 10} for n in range(20)]}
     (problem,) = learning_proof3.size_problems(small)
-    assert "10 true and 10 false" in problem and "zorbel" not in problem
+    assert "at least 20 true and 20 false" in problem and "10" not in problem and "zorbel" not in problem
     assert learning_proof3.size_problems({"words": [{"true": n < 20} for n in range(40)]}) == []
 
 

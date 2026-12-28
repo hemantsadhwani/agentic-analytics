@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words that wait for you</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --page: #f5f7f6; --card: #ffffff; --text: #1f2a2a; --soft: #566363; --line: #d5dddb;
+  --accent: #1d6b62; --accent-soft: #e3f0ee; --warn: #8a4b00; --warn-soft: #fff3df;
+  --gap: 16px; --round: 12px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 17px/1.55 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 32px var(--gap) 140px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 var(--gap); }
+h2 { font-size: 26px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.rules, .card, .message { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 20px 24px; margin-bottom: 24px; }
+.rules { background: var(--accent-soft); border-color: var(--accent); }
+.rules p { margin: 0 0 8px; }
+.rules ul { margin: 8px 0 0; padding-left: 22px; }
+dl { margin: var(--gap) 0; display: grid; grid-template-columns: 190px 1fr; gap: 10px 20px; }
+dt { color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+dd small { display: block; color: var(--soft); font-size: 15px; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: var(--gap) 0 0; }
+legend { padding: 0; font-weight: 600; float: left; width: 100%; margin-bottom: 10px; }
+.choices { display: flex; gap: 12px; clear: both; }
+.choices label { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 120px; min-height: 48px; padding: 0 20px; border: 2px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.choices label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choices label:has(input:focus-visible), input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choices input { width: 20px; height: 20px; accent-color: var(--accent); }
+.why { display: block; margin-top: var(--gap); color: var(--soft); }
+.why input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; font: inherit; color: var(--text); border: 1px solid #7d8b89; border-radius: 8px; background: var(--card); }
+.saved { min-height: 1.5em; margin: 8px 0 0; color: var(--soft); font-size: 15px; }
+footer { position: fixed; inset: auto 0 0 0; background: var(--card); border-top: 1px solid var(--line); }
+footer div { max-width: 820px; margin: 0 auto; padding: 14px var(--gap); display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+button { min-height: 48px; padding: 0 24px; font: inherit; font-weight: 600; color: #ffffff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+button:disabled { background: #e4e9e8; color: var(--soft); cursor: not-allowed; }
+#trouble { position: sticky; top: 0; z-index: 1; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: var(--round); padding: 14px 20px; margin-bottom: 24px; }
+[hidden] { display: none !important; }
+@media (max-width: 600px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 12px; } .choices label { flex: 1; min-width: 0; } footer div { flex-wrap: wrap; } footer button { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="trouble" role="alert" hidden></div>
+  <div id="content" aria-live="polite"><p>Loading.</p></div>
+</main>
+<footer id="bar" hidden><div><span id="progress" role="status"></span><button id="send" type="button" disabled>Send my answers</button></div></footer>
+<script>
+"use strict";
+const content = document.getElementById("content"), trouble = document.getElementById("trouble");
+const bar = document.getElementById("bar"), send = document.getElementById("send");
+const progress = document.getElementById("progress");
+const PLAYING = "Thank you. The next month is being played. Keep this page open.";
+const FIRST = "The first month is being played. This takes some minutes. Keep this page open.";
+let shown = null;                    // the state this page was built from
+let token = "";
+const answers = new Map();           // id -> {yes, why}
+const unsaved = new Map();           // id -> the same, until the program has kept it
+
+function make(tag, text, className) {        // text only: a word is something people typed, never HTML
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function row(list, name, value, note) {
+  const cell = make("dd", value);
+  if (note) cell.append(make("small", note));
+  list.append(make("dt", name), cell);
+}
+const pairs = (counts) => Object.entries(counts).map(([name, value]) => `${name}: ${value}`).join("; ");
+
+function rules() {
+  const box = make("section", undefined, "rules");
+  box.append(make("h1", "Is this the right number to show to somebody there who types this word?"));
+  const list = make("ul");
+  for (const line of [
+    "Yes: it is the same thing under another name. Slang, a short form or a foreign word is fine.",
+    "No: it is only a part of the thing, more than the thing, or something else.",
+    "No: you are not sure. A no costs little. The product then says that it does not know the word.",
+    "People can only pick what this product has. If the right thing is missing, they pick the nearest one.",
+    "A no also counts for other spellings with the same letters.",
+    "You may look a word up. Take the time you need. Every click is saved."]) list.append(make("li", line));
+  box.append(list);
+  return box;
+}
+
+function card(entry, number) {
+  const paper = entry.paper, box = make("article", undefined, "card"), list = make("dl");
+  const title = make("h2", paper.word);
+  title.id = `word-${number}`;
+  box.setAttribute("aria-labelledby", title.id);
+  row(list, "Who gets it", paper.who_gets_it);
+  row(list, "It would be read as", paper.would_be_read_as, paper.which_is);
+  if (paper.it_is_not.length) row(list, "It is not", paper.it_is_not.join(", "));
+  row(list, "Example", `Somebody asks: ${paper.example.somebody_asks}`,
+    `They get the answer to: ${paper.example.and_gets_the_answer_to}`);
+  row(list, "People who explained it", `${paper.different_people_who_explained_it} different people`,
+    `What they picked: ${pairs(paper.what_they_picked)}`);
+  if (paper.each_part_alone) row(list, "Each part alone", pairs(paper.each_part_alone));
+  if (paper.in_english_the_model_says) row(list, "In English", paper.in_english_the_model_says,
+    "The model's own words, no second opinion. It was told what people picked.");
+  const form = make("fieldset"), choices = make("div", undefined, "choices");
+  form.append(make("legend", `May "${paper.word}" be read this way?`), choices);
+  const why = make("input"), saved = make("p", "", "saved");
+  why.type = "text"; why.maxLength = 500; why.value = (entry.answer && entry.answer.why) || "";
+  saved.id = `saved-${number}`;
+  const say = () => {
+    const chosen = form.querySelector("input[type=radio]:checked");
+    keep(entry.id, {yes: chosen ? chosen.value === "yes" : null, why: why.value}, saved);
+  };
+  for (const [value, text] of [["yes", "Yes"], ["no", "No"]]) {
+    const label = make("label"), input = make("input");
+    input.type = "radio"; input.name = `answer-${number}`; input.value = value;
+    input.checked = Boolean(entry.answer) && entry.answer.yes === (value === "yes");
+    input.addEventListener("change", say);
+    label.append(input, make("span", text));
+    choices.append(label);
+  }
+  let typing = 0;
+  why.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(say, 400); });
+  why.addEventListener("change", () => { clearTimeout(typing); say(); });
+  const reason = make("label", "Reason, if you like", "why");
+  reason.append(why);
+  form.append(reason, saved);
+  box.append(title, list, form);
+  if (entry.answer) { answers.set(entry.id, entry.answer); saved.textContent = "Saved."; }
+  return box;
+}
+
+async function call(path, body) {
+  const options = body === undefined ? {} : {method: "POST", body: JSON.stringify(body),
+    headers: {"Content-Type": "application/json", "X-Token": token}};
+  const reply = await fetch(path, {cache: "no-store", ...options});
+  if (reply.status === 403) token = "";                      // the program was started again
+  if (!reply.ok) throw new Error(`answer ${reply.status}`);
+  return reply.json();
+}
+
+function keep(id, answer, saved) {
+  answers.set(id, answer);
+  unsaved.set(id, {answer, saved});
+  saved.textContent = "Saving.";
+  count();
+  flush();
+}
+let flushing = false;
+async function flush() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    for (const [id, item] of [...unsaved]) {
+      await call("/answer", {id, ...item.answer});
+      if (unsaved.get(id) === item) { unsaved.delete(id); item.saved.textContent = "Saved."; }
+    }
+    trouble.hidden = true;
+  } catch { lost(); }
+  flushing = false;
+  count();
+  if (unsaved.size && trouble.hidden) flush();               // something was typed meanwhile
+}
+function lost() {
+  trouble.textContent = "The program does not answer at the moment. What was marked as saved is safe. "
+    + "Keep this page open: it goes on by itself when the program is back.";
+  trouble.hidden = false;
+}
+function count() {
+  if (!shown || shown.phase !== "asking") return;
+  const done = shown.cards.filter((entry) => typeof (answers.get(entry.id) || {}).yes === "boolean").length;
+  progress.textContent = `${done} of ${shown.cards.length} answered`;
+  send.disabled = done < shown.cards.length || unsaved.size > 0;
+}
+send.addEventListener("click", async () => {
+  send.disabled = true;
+  try { await call("/send", {}); message(PLAYING); shown = {...shown, phase: "playing"}; }
+  catch { lost(); count(); }
+});
+function message(text) {
+  const box = make("section", undefined, "message");
+  box.append(make("h1", text));
+  content.replaceChildren(box);
+  document.title = text === PLAYING || text === FIRST ? "Please wait" : "The test has ended";
+  bar.hidden = true;
+  window.scrollTo(0, 0);
+}
+
+function show(state) {
+  shown = state;
+  if (state.phase === "asking") {
+    document.title = "Words that wait for you";
+    content.replaceChildren(rules(), ...state.cards.map(card));
+    bar.hidden = false;
+    count();
+  } else if (state.phase === "finished") message("The test is finished. Thank you. You can close this page.");
+  else if (state.phase === "stopped") message("The test has stopped. Please tell the person who started it.");
+  else message(state.month ? PLAYING : FIRST);
+}
+async function look() {
+  let state;
+  try { state = await call("/state"); } catch { lost(); return; }
+  token = state.token;
+  if (shown === null) { trouble.hidden = true; show(state); return; }
+  if (unsaved.size && state.phase === "asking" && state.month === shown.month) { flush(); return; }
+  if (unsaved.size && state.phase === "playing") { lost(); return; }     // started again, not yet back here
+  trouble.hidden = true;
+  if (state.phase === "finished" || state.phase === "stopped") { if (shown.phase !== state.phase) show(state); }
+  else if (state.phase === "asking" && (shown.phase !== "asking" || state.month !== shown.month)) location.reload();
+  else if (state.phase === "playing" && shown.phase === "asking") location.reload();
+}
+async function always() {
+  await look();
+  if (!shown || (shown.phase !== "finished" && shown.phase !== "stopped")) setTimeout(always, 3000);
+}
+always();
+</script>
+</body>
+</html>

@@ -56,4 +56,6 @@ The loop is off by default. `git revert` of the branch brings the old design bac
 
 **Runs.** Offline, the development crowd and the first spent list pass. The rehearsal of the third proof on both spent lists learns 15 of 20 true words, where 16 are needed. The one paid run on the development crowd learned 5 of 10, with no false word live, for $0.060: the model that plays the person said no to four true words. The paper was made clearer after it, and that has not been tried on the real models.
 
-**Open.** The third proof. Another development run before it is the owner's decision.
+**Added later the same day, by the owner's decision.** The owner answers in the third proof, in place of a model, on a local page (`eval/learning_owner.py`, `learning_owner_page.html`). An interrupted run can go on without a second paid question (`eval/learning_tape.py`). A German noun is no longer taken for a person's name (`capital_nouns` in `specs/learning.yaml`). The rehearsal still learned 15 of 20 true words. Then `country_people` went from 6 to 4, the number at which a person is asked, also by the owner's decision: 17 of 20.
+
+**Open.** The third proof.

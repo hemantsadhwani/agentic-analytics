@@ -19,6 +19,9 @@ from agentic_reporting.providers import router
 from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
 from eval import learning_crowd, learning_eval, learning_proof, learning_real, learning_rounds
 from eval.learning_crowd import CodeSQL, Counted, ServiceAway
+from eval.learning_owner import Owner
+from eval.learning_people import Reader
+from eval.learning_tape import Tape
 
 pytestmark = needs_aw
 SECRET = "zorbel"
@@ -69,8 +72,8 @@ def stand_ins(monkeypatch):
         return 0.01, real.calls
     real.bill = bill
 
-    def real_models(cap: float) -> SimpleNamespace:
-        real.caps.append(cap)
+    def real_models(args, tape) -> SimpleNamespace:
+        real.caps.append(args.max_usd)
         return real
     monkeypatch.setattr(learning_real, "real_models", real_models)
     return real
@@ -90,7 +93,8 @@ def test_a_dry_run_checks_the_file_and_spends_nothing(sealed, tmp_path, capsys):
     shown = capsys.readouterr().out
     assert SECRET not in shown
     told = json.loads(shown)
-    assert (told["true_words"], told["false_words"], told["shape"]) == (10, 10, "ok")
+    assert (told["words"], told["shape"]) == (20, "ok")
+    assert "true_words" not in told and "false_words" not in told         # the approver may be looking
     assert told["run_already"] is False
     assert 0 < told["usd_at_most"] < 0.25
     assert not learning_proof.once_file("proof2").exists()
@@ -156,7 +160,8 @@ def test_a_model_that_may_not_be_asked_uses_nothing_up(sealed, tmp_path, stand_i
     assert once() == [] and written["outcome"] == "not started"
 
 
-def test_the_real_models_are_all_asked_before(monkeypatch):
+@pytest.mark.parametrize(("person", "reader"), [("reader", ["openai.gpt-oss-120b-1:0"]), ("owner", [])])
+def test_the_real_models_are_all_asked_before(monkeypatch, tmp_path, person, reader):
     asked = []
 
     class Answers:
@@ -176,11 +181,14 @@ def test_the_real_models_are_all_asked_before(monkeypatch):
             return super().embed(texts, kind)
     monkeypatch.setattr(router, "get_provider", lambda name, model="the chat's model": Answers(model))
     monkeypatch.setattr(learning_real, "get_embedder", lambda name: Embeds())
-    real = learning_real.real_models(1.0)
+    args = SimpleNamespace(max_usd=1.0, person=person, out=tmp_path / "r.json", go_on=False, port=0)
+    real = learning_real.real_models(args, Tape(tmp_path / "replies.jsonl"))
     assert asked == []
     real.try_out()
-    assert asked == ["the embedder", "the chat's model", "deepseek.v3.2", "openai.gpt-oss-120b-1:0"]
-    assert real.bill() == (0.003, 3)
+    writers = ["the chat's model", "deepseek.v3.2", *reader]
+    assert asked == ["the embedder", *writers]
+    assert real.bill() == (0.001 * len(writers), len(writers))
+    assert isinstance(real.models.person, Reader if reader else Owner)
 
 
 def test_a_wrong_result_folder_stops_before_anything(sealed, tmp_path, stand_ins):
@@ -206,14 +214,14 @@ def test_every_month_is_saved_when_it_is_known(sealed, tmp_path, stand_ins, monk
 
 
 def test_a_full_run_never_stays_at_running(sealed, tmp_path, stand_ins, monkeypatch):
-    out, real_write, tried = tmp_path / "result.json", learning_real.Path.write_text, []
+    out, real_write, tried = tmp_path / "result.json", learning_real.write_whole, []
 
-    def held_once(path, text, *args, **more):
-        if path == out and json.loads(text)["outcome"] == "failed" and not tried:
+    def held_once(path, text):
+        if json.loads(text)["outcome"] == "failed" and not tried:
             tried.append(1)
             raise PermissionError("another program has the file open")
-        return real_write(path, text, *args, **more)
-    monkeypatch.setattr(learning_real.Path, "write_text", held_once)
+        real_write(path, text)
+    monkeypatch.setattr(learning_real, "write_whole", held_once)
     assert run("--file", sealed, "--real", "--out", out) == 2 and tried
     result = json.loads(out.read_text("utf-8"))
     assert result["outcome"] == "failed" and result["checks"]["true_words_learned"] == "1 of 10"
@@ -292,7 +300,7 @@ def test_a_run_that_asked_no_model_is_no_result(sealed, tmp_path, stand_ins, mon
 
 def test_a_run_that_was_killed_may_not_run_again(sealed, tmp_path, stand_ins):
     learning_proof.note_start("proof2", "a hash")
-    with pytest.raises(SystemExit, match="run already"):
+    with pytest.raises(SystemExit, match="only go on, with --continue"):
         run("--file", sealed, "--real", "--out", tmp_path / "result.json")
 
 
