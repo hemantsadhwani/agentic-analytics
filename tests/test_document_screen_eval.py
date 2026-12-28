@@ -475,6 +475,7 @@ def test_only_a_held_text_is_released_and_only_with_who_and_why(invented) -> Non
 def test_of_the_sample_files_only_the_planted_order_is_held_without_a_model(place, tmp_path) -> None:
     """The code patterns held that order before. Now the look at the page does, because it is written in tiny
     letters. What the model says about the other texts was read with the first design only."""
+    pytest.importorskip("pdfplumber")            # it runs in CI's "ingest" job, which has the PDF reader
     from agentic_reporting.ingest import clash, our_numbers
     from agentic_reporting.ingest.describe import FakeVision
     from eval import document_screen_known as known
