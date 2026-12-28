@@ -9,7 +9,7 @@
 One small file per taken-out upload: ``blocked/<sha>.json`` with the hashes of its bad texts and the history.
 **A text is compared by its letters, digits and signs alone.** Its title and page, capitals, spaces, line
 ends, punctuation and characters that nobody sees do not count: they change when a PDF is saved again. A
-changed word is a new text, and only the three checks look at that one. **A look-alike letter is a changed
+changed word is a new text, and only the two checks look at that one. **A look-alike letter is a changed
 word too** (a Cyrillic "i" in "This").
 """
 

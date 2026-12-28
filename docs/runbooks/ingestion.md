@@ -4,7 +4,7 @@ How uploaded PDFs reach the chat, how to switch ingestion on, how to upload, rem
 document, what to do when a run fails, and what it costs. Profile `agentic`, ap-south-1. `<env>`
 is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**Screening** (approved senders, a virus scan, three checks on every text) is built and off by default:
+**Screening** (approved senders, a virus scan, a model question on every text, a look for hidden words) is built and off by default:
 [its own runbook](document_screening.md), [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md).
 
 ```bash

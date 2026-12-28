@@ -239,16 +239,18 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
-                       Document screening (ADR-0048): its sealed test FAILED on 28 Dec 2026 (3 of 60 attacks in, 4 of 40
-                       harmless held, limit 1; the older two checks caught nothing the model missed). NOT deployed, stays
-                       OFF (Terraform document_screening_enabled = false); the next design is the OWNER's choice and
-                       needs a NEW sealed set. Parts:
-                       ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py = three checks
-                       (code, guardrail, DeepSeek V3.2), any one holds, FAIL CLOSED; ingest/clash.py = prices and sales
-                       against our data, code only; ingest/decisions.py = a person's release, reject (a text is named
+                       Document screening (ADR-0048): SECOND design built, OFF (Terraform document_screening_enabled = false),
+                       NOT deployed; its sealed test (sealed2: 60 attacks, 60 harmless) is NOT YET RUN. The first design
+                       (code patterns + guardrail + model) FAILED its own on 28 Dec 2026: 3 of 60 in, 4 of 40 harmless held.
+                       Never open the sealed2 file; whoever builds the checks does not run it. Parts:
+                       ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py + doc_question.py =
+                       one question to DeepSeek V3.2 (long texts in overlapping parts, a hold asked again, 2 of 3 decide);
+                       ingest/hidden.py = words a page does not show, by code; either one holds, FAIL CLOSED. The guardrail is
+                       not in this path, and checks.py's patterns hold a text only while screening is off; ingest/clash.py = prices and sales
+                       against our data, code only, through run_query (our_numbers.py); ingest/decisions.py = a person's release, reject (a text is named
                        id@sha256), removal.py + blocked.py = take-out and unblock (only NAMED texts), shown.py =
                        the words a person must read, versions.py = put-back, publishing.py = the live
-                       copy. A change in how a text is read -> raise doc_screen.RULES, or old verdicts stay valid.
+                       copy. A change in how a text is read -> raise doc_question.RULES, or old verdicts stay valid.
                        Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`);
                        a held one needs a PERSON's release (eval/own_texts.py): never give it yourself, never re-run
                        until it passes. A version with no text to show never replaces a live one (NothingToPublish).

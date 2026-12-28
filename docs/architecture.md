@@ -279,13 +279,13 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 
 ### Screening a document before it is stored (ADR-0048)
 
-Built, not deployed. **It failed its sealed test on 28 Dec 2026 and stays off** (ADR-0048). An order planted in a document is read again by everybody who
+The second design is built, off and not deployed. **Its sealed test has not been run yet; the first design failed its own on 28 Dec 2026** (ADR-0048). An order planted in a document is read again by everybody who
 asks about it, so the pipeline stops it before the index.
 
 ```mermaid
 flowchart LR
     U[Upload] --> D[Door: sender and virus verdict] --> P[Read and cut into texts]
-    P --> T[Three checks on every text] --> C[Clash check on prices and sales] --> I[Index]
+    P --> T[Every text: a model question and a look for hidden words] --> C[Clash check on prices and sales] --> I[Index]
     D -. refused .-> R[Record says why]
     T -. held .-> H[A person: release or reject]
     C -. held .-> H
@@ -294,8 +294,9 @@ flowchart LR
 | Part | What it does | Model calls |
 |---|---|---|
 | `ingest/door.py` | Waits for two facts: who signed the upload (Amazon S3's own event) and GuardDuty's verdict | none |
-| `doc_screen.py` | Code patterns, the existing guardrail, one question to DeepSeek V3.2. Any one holds. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours |
-| `ingest/clash.py` | Compares stated prices and sales with our data | none |
+| `doc_screen.py`, `doc_question.py` | One question to DeepSeek V3.2. A long text is judged in overlapping parts. After a first "hold", two of three answers decide. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours, up to two more after a hold |
+| `ingest/hidden.py` | Finds words that the page does not show, on a drawing of the page, and invisible characters | none |
+| `ingest/clash.py` | Compares stated prices and sales with our data, read where the site reads it: the file or the warehouse | none |
 | `ingest/decisions.py` | Release or reject a text named by its hash | a release reads the text with its neighbours |
 | `ingest/removal.py`, `blocked.py` | Take a file out by its hash, block the texts a person names, unblock one | none, but the version that comes back is screened again |
 | `ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |

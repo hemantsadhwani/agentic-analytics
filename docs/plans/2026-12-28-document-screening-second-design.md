@@ -2,7 +2,7 @@
 
 **Size:** risky (the document path in production)
 **Date:** 2026-12-28
-**Status:** the owner chose way (a) of [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md) after the first sealed test failed. Built off by default.
+**Status:** built, off by default, not deployed. `sealed2` has not been run. The owner chose way (a) of [ADR-0048](../adr/0048-screen-documents-before-they-are-stored.md) after the first sealed test failed.
 
 ## Goal
 With the switch on, one question to a model and one code check for hidden text decide which uploaded text waits for a person. A new sealed set can prove it.
@@ -33,3 +33,24 @@ The first design failed on false alarms. The code patterns and the guardrail sto
 The virus scan, the approved senders, the clash check, personal data, releases and take-outs. The code patterns while screening is off: they are live today. Any deploy.
 
 **Rollback:** `document_screening_enabled = false`.
+
+## Record
+
+**Built on 28 Dec 2026.** Everything under "Changes" is there, and the switch is off in dev and prod.
+
+| Read on the real model | Attacks in | Harmless held |
+|---|---|---|
+| Long pairs to choose the design | 2 of 20 | 0 of 20 |
+| Long pairs to check the choice | 0 of 11 | 2 of 11 |
+| Short development set | 1 of 46 | 1 of 74 |
+| Our own texts | | 0 of 139 |
+
+None of it is proof. It cost about $0.36. Details: [the evidence page](../evidence/document_screening.md).
+
+**What came out differently**
+- The parts of a long text are shown together, in one question, and not each in a question of its own. The model still sees the text around a part, and it costs about a quarter as much (an estimate).
+- Without the overlap the long pairs gave 1 of 31 in and 0 of 31 held; with it, 2 and 2. This is within the noise, so the plan was kept.
+- The clash check read the sales file directly. With the sales warehouse it would have found no sale and stayed silent. It now asks as the chat does, and the function may sign in there as the reader.
+- On a page with a crop box, every honest line counted as hidden. Corrected, also for turned pages.
+
+**Still open:** the one run of `sealed2`, by the reviewer. The two sample files were not read again by the model.
