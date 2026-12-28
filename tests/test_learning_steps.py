@@ -10,7 +10,7 @@ from session_helpers import needs_aw
 
 from agentic_reporting.blobs import LocalBlobs
 from agentic_reporting.day_budget import MemoryBudget
-from agentic_reporting.learning import steps
+from agentic_reporting.learning import steps, testing
 from agentic_reporting.learning.handler import handler
 from agentic_reporting.learning.library import Library, Superseded
 
@@ -131,7 +131,7 @@ def test_a_clashing_word_does_not_hold_back_the_others(tmp_path):
 def test_a_changed_answer_of_the_real_model_refuses_the_new_words(stage, monkeypatch):
     def replies(question, *args):
         return ["answered", [[2 if "umsatz" in question else 1]]], 0.001
-    monkeypatch.setattr(steps.paid, "ask_for_rows", replies)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", replies)
     stage.job.asker = object()
     assert steps.run_all(stage.job, "january")["released"] is False
     assert stage.job.library.numbers() == [0]

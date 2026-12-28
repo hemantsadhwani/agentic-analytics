@@ -14,7 +14,7 @@ import pytest
 from learning_helpers import ASK, GERMANS, KNOWN, UMSATZ, ask_and_explain, learn_umsatz, release, small_stage
 from session_helpers import needs_aw
 
-from agentic_reporting.learning import steps
+from agentic_reporting.learning import steps, testing
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.signals import KIND
 from agentic_reporting.providers.base import ProviderUnavailable
@@ -95,7 +95,7 @@ def test_a_word_is_refused_only_after_two_real_differences(tmp_path, monkeypatch
     def scripted(question, *args):
         asked.append(question)
         return next(replies, one), 0.0
-    monkeypatch.setattr(steps.paid, "ask_for_rows", scripted)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", scripted)
     stage.job.asker = object()
     steps.run_all(stage.job, "january")
     assert asked[0::2][:3] == [KNOWN_FORM] * 3 and live(stage) == [("umsatz", "Germany", "trial")]

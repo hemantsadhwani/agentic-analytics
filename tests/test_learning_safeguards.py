@@ -22,7 +22,7 @@ from learning_helpers import (
 )
 from session_helpers import needs_aw
 
-from agentic_reporting.learning import steps
+from agentic_reporting.learning import steps, testing
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.proposer import Draft
 from agentic_reporting.learning.signals import KIND
@@ -178,12 +178,12 @@ def two_words(tmp_path) -> object:
 
 def test_every_new_word_is_asked_and_the_answer_is_the_known_one(tmp_path, monkeypatch):
     stage, asked = two_words(tmp_path), []
-    real = steps.paid.ask_for_rows
+    real = testing.paid.ask_for_rows
 
     def recorded(question, *args):
         asked.append(question)
         return real(question, *args)
-    monkeypatch.setattr(steps.paid, "ask_for_rows", recorded)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", recorded)
     stage.job.asker = Recording()
     steps.run_all(stage.job, "january")
     assert any("umsatz" in q for q in asked) and any("casques" in q for q in asked)
@@ -199,12 +199,12 @@ def test_an_unstable_answer_is_asked_again_and_blocks_nothing(tmp_path):
 
 
 def test_a_word_that_keeps_failing_is_dropped_alone(tmp_path, monkeypatch):
-    stage, real = two_words(tmp_path), steps.paid.ask_for_rows
+    stage, real = two_words(tmp_path), testing.paid.ask_for_rows
 
     def wrong_for_one(question, *args):
         rows, cost = real(question, *args)
         return (["answered", [[1]]] if "umsatz" in question else rows), cost
-    monkeypatch.setattr(steps.paid, "ask_for_rows", wrong_for_one)
+    monkeypatch.setattr(testing.paid, "ask_for_rows", wrong_for_one)
     stage.job.asker = Recording()
     steps.run_all(stage.job, "january")
     assert [row[0] for row in live(stage)] == ["casques"]
@@ -433,7 +433,7 @@ def test_a_document_question_is_not_turned_into_a_sales_question(tmp_path, quest
 def test_the_test_step_asks_document_questions_with_the_new_word(tmp_path, monkeypatch):
     stage = small_stage(tmp_path)
     ask_and_explain(stage, GERMANS)
-    monkeypatch.setattr(steps.regression.reading, "_fully_read", lambda *args: True)   # the guard is gone
+    monkeypatch.setattr(testing.regression.reading, "_fully_read", lambda *args: True)   # the guard is gone
     assert steps.run_all(stage.job, "january")["released"] is False
     assert "document question" in report(stage, "january")["refused"]["umsatz.germany"]
 
