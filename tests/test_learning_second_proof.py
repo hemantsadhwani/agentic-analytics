@@ -64,8 +64,9 @@ def test_a_listed_word_is_found_in_its_plural(english):
 
 
 @pytest.mark.parametrize("typed", ["Zubehör", "Aufträge", "Weihnachtsgeschäft"])
-def test_a_german_noun_is_taken_for_a_name(typed):
-    """As the ADR says. It lost two true words here, and it also stopped a false one, the third."""
+def test_without_the_rule_for_germany_a_noun_is_taken_for_a_name(typed):
+    """As in the second proof. It lost two true words there, and it also stopped a false one, the third. The
+    rule for Germany that came after it: ``test_learning_german_nouns.py``."""
     assert screened(LIST[typed]["ask"][0].replace("{word}", typed), typed) == "name"
 
 

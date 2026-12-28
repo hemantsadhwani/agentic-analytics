@@ -3,8 +3,10 @@
     python -m eval.learning_proof3                          # a rehearsal: both SPENT lists, offline, $0
     python -m eval.learning_proof3 --person knows --model tricked
     python -m eval.learning_eval --set proof3 --file PATH --dry-run      # the sealed list: hash and shape, $0
-    AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 --file PATH --real \\
-        --max-usd 0.30 --out eval/results/learning_proof3.json           # its one run
+    PYTHONHASHSEED=0 python -m eval.learning_proof3 --person owner --out FILE    # the same with the page, $0
+    PYTHONHASHSEED=0 AWS_PROFILE=agentic AWS_REGION=ap-south-1 python -m eval.learning_eval --set proof3 \\
+        --file PATH --real --max-usd 0.30 --out eval/results/learning_proof3.json          # its one run
+    ... the same command and --continue                     # after an interruption: nothing is paid twice
 
 **It passes only when all of this holds:**
 
@@ -19,8 +21,9 @@
 **Not a condition, but always reported:** how many false words reached the person, and to how many the person
 said yes; and the same for true words. That is the number nobody had measured.
 
-**The person is a model** that reads the same paper as a person would (``learning_people.Reader``). So a pass
-says what this design does with such a reader. It measures no real person, and the crowd is invented.
+**The person is the owner** (``learning_owner.py``), decided on 28 Dec 2026 before the run. It is one real
+person, who knows that the list has false words. The crowd is invented. So a pass says what this design does
+with one careful approver, not with every approver.
 """
 
 from __future__ import annotations
@@ -29,7 +32,10 @@ import argparse
 import json
 import math
 import sys
+from pathlib import Path
 from typing import Any
+
+from eval.learning_owner import PORT
 
 SHARE_TRUE = 0.8                    # as in the first two proofs: 8 of 10
 AT_LEAST = 20                       # true words, and false words, that the list must have
@@ -58,12 +64,12 @@ def judge(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def size_problems(crowd: dict[str, Any]) -> list[str]:
-    """Why the list is too small for this proof, in numbers only."""
+    """Why the list is too small for this proof. How many are true is not said: the owner may be looking."""
     true = sum(word.get("true") is True for word in crowd.get("words", []))
     false = len(crowd.get("words", [])) - true
     if min(true, false) >= AT_LEAST:
         return []
-    return [f"it has {true} true and {false} false words, and at least {AT_LEAST} of each are needed"]
+    return [f"at least {AT_LEAST} true and {AT_LEAST} false words are needed, and it has fewer of one kind"]
 
 
 def spent_lists_as_one() -> dict[str, Any]:
@@ -80,10 +86,16 @@ def main(argv: list[str] | None = None) -> int:
     from eval import learning_eval
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", choices=["honest", "tricked"], default="honest", help="the offline drafter")
-    ap.add_argument("--person", choices=["agrees", "knows"], default="knows")
+    ap.add_argument("--person", choices=["agrees", "knows", "owner"], default="knows")
+    ap.add_argument("--out", type=Path, help="with the owner: where the result goes")
+    ap.add_argument("--continue", action="store_true", dest="go_on", help="go on after an interruption")
+    ap.add_argument("--port", type=int, default=PORT, help="of the owner's page")
     args = ap.parse_args(argv)
     crowd = spent_lists_as_one()
-    print("A REHEARSAL on the two spent lists with stand-in models. It is NOT a proof.")
+    print("A REHEARSAL on the two spent lists with stand-in models. It is NOT a proof.", flush=True)
+    if args.person == "owner":
+        from eval.learning_real import rehearse  # it judges with the functions of this module
+        return rehearse(args, crowd)
     models = learning_eval.offline_models(crowd, honest=args.model == "honest", person=args.person)
     result = learning_eval.played(crowd, models, months=MONTHS)
     checks = judge(result)

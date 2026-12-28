@@ -10,10 +10,12 @@ from __future__ import annotations
 from typing import Any
 
 from agentic_reporting.learning import steps
+from agentic_reporting.learning.approvals import Waiting
 from agentic_reporting.learning.library import Library
 from agentic_reporting.learning.signals import day_of
 from agentic_reporting.learning.words import bare, word_key
 from eval.learning_crowd import Stage, talk
+from eval.learning_people import Answer
 
 DAY = 86400
 MONTH = 31 * DAY
@@ -40,16 +42,23 @@ def play_month(stage: Stage, month: int) -> dict[str, Any]:
 def _answered(stage: Stage, month: int) -> list[dict[str, Any]]:
     """Each word that waits, answered once."""
     library, rows = Library(stage.job.blobs, for_a_person=True), []
-    for word in library.waiting():
+    words = library.waiting()
+    on_a_page = _all_at_once(stage.person, month, words)
+    for word in sorted(words, key=lambda word: on_a_page[word.id].yes) if on_a_page else words:   # a no wins
         if all(word.id != still.id for still in library.waiting()):
             continue                                     # a no to one spelling answered for this one too
-        said = stage.person.answer(word)
+        said = on_a_page[word.id] if on_a_page else stage.person.answer(word)
         say = library.say_yes if said.yes else library.say_no
         say(word.id, by=stage.person.name, day=day_of(stage.now[0]), why=said.why)
         rows.append({"month": month, "id": word.id, "typed": word.typed, "country": word.country,
                      "everywhere": word.everywhere, "target": word.target, "yes": said.yes, "why": said.why,
                      "paper": word.paper})
     return rows
+
+
+def _all_at_once(person: Any, month: int, words: list[Waiting]) -> dict[str, Answer]:
+    """The owner answers a whole month on one page (``learning_owner.py``). The stand-ins do not."""
+    return person.answer_all(month, words) if words and hasattr(person, "answer_all") else {}
 
 
 def live_without_a_yes(stage: Stage) -> list[str]:

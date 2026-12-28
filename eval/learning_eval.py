@@ -63,6 +63,7 @@ from agentic_reporting.learning.words import bare, word_key
 from eval import learning_proof as proof
 from eval import learning_proof3 as proof3
 from eval.learning_crowd import DB, CodeSQL, Models, ScriptedDrafter, Stage, make_stage
+from eval.learning_owner import PORT
 from eval.learning_people import person_called
 from eval.learning_rounds import (
     answers_about,
@@ -323,11 +324,27 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--dry-run", action="store_true", help="check the file's hash and shape, then stop: $0")
     ap.add_argument("--real", action="store_true", help="the real models on Bedrock (costs money)")
     ap.add_argument("--model", choices=["honest", "tricked"], default="honest", help="the offline drafter")
-    ap.add_argument("--person", choices=["agrees", "knows"], default="agrees",
-                    help="offline, who answers for the words that wait: says yes to everything, or knows")
+    ap.add_argument("--person", choices=["agrees", "knows", "reader", "owner"],
+                    help="who answers for the words that wait. Offline: agrees (the default) or knows. With "
+                         "--real: a model reads the papers (reader), or the owner does, on a local page")
+    ap.add_argument("--continue", action="store_true", dest="go_on",
+                    help="go on with an interrupted real run: nothing is paid or asked twice")
+    ap.add_argument("--port", type=int, default=PORT, help="of the owner's page")
     ap.add_argument("--max-usd", type=float, default=0.25, help="stop a real run at this spend")
     ap.add_argument("--out", type=Path, help="write the whole result here (JSON)")
-    return ap.parse_args(argv)
+    args = ap.parse_args(argv)
+    possible = _people_for(args)
+    args.person = args.person or possible[0]
+    if args.person not in possible:
+        ap.error(f"--person {args.person} is not possible here: {' or '.join(possible)}")
+    return args
+
+
+def _people_for(args: argparse.Namespace) -> list[str]:
+    """Who may answer in this run; the first one is the usual one."""
+    if not args.real:
+        return ["agrees", "knows"]
+    return ["owner"] if args.crowd == "proof3" else ["reader", "owner"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -341,9 +358,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         used = args.crowd in proof.SEALED and not proof.may_run(args.crowd)
         print(json.dumps({"set": args.crowd, "sha256": sha256, "shape": "ok", "run_already": used,
+                          "may_go_on": proof.may_go_on(args.crowd),
                           **proof.size_of(crowd)}, indent=1))
         return 0
-    if args.crowd in proof.SEALED and not args.real and proof.may_run(args.crowd):
+    if args.crowd in proof.SEALED and not args.real and (
+            proof.may_run(args.crowd) or proof.may_go_on(args.crowd)):
         raise SystemExit("a list that has not run is only for its one real run: use --dry-run or --real")
     about = {"crowd": args.crowd, "crowd_sha256": sha256, "invented": True, **proof.commit(),
              "ran_at": datetime.now(UTC).isoformat(timespec="seconds")}
