@@ -25,7 +25,7 @@ ALLOWED = ("agentic_reporting.tokens", "agentic_reporting.identity", "agentic_re
            "agentic_reporting.tracing", "agentic_reporting.jsonlines")
 LOCAL_ONLY = ("demand_agent.devkeys", "demand_agent.sample", "demand_agent.conformance",
               "demand_agent.__main__")
-HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker")
+HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker", "demand_agent.agentcore")
 
 
 def imports_of(path: Path) -> set[str]:
