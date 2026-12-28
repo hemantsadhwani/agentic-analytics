@@ -50,3 +50,8 @@ Dev and prod, agent contexts, connections, learning from traces, publishing the 
 ## Cost and way back
 Expected $0: the first 3,750 agent units are free, once. After that $0.04 a unit. The pages do not say how many units a draft uses,
 so run A goes first and is cancelled after 20 minutes. Everything is deleted at the end.
+
+## Record (28 Dec 2026)
+- **What changed.** Two drafts were made in Ireland, saved, scored and deleted.
+- **Why.** To know what AWS Context takes off our hands: the things and links, not the metrics. It failed the pass mark.
+- **Proof.** `eval/results/context_trial_scores.json`, [ADR-0052](../adr/0052-aws-context-drafts-things-not-metrics.md).

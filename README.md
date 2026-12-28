@@ -312,7 +312,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0051; not every number is used) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0052; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -450,7 +450,8 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md) ·
 [0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md) ·
 [0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md) ·
-[0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md)
+[0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md) ·
+[0052 AWS Context drafts things and links, not metrics (tried)](docs/adr/0052-aws-context-drafts-things-not-metrics.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
