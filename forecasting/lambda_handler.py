@@ -122,9 +122,11 @@ def publish_store(store_file: Path, run_id: str) -> None:
 
 
 # Everything a monthly run loads, including the model libraries that models.py imports only
-# when a model runs.
+# when a model runs. The last three are the sales warehouse's (ADR-0050): they load only when it is on, and
+# the sales pipeline runs this image too. On 28 Dec 2026 its first load found no driver here.
 CHECK_IMPORTS = ("forecasting.pipeline", "forecasting.registry", "statsforecast",
-                 "statsforecast.models", "lightgbm", "mlforecast")
+                 "statsforecast.models", "lightgbm", "mlforecast",
+                 "psycopg", "certifi", "agentic_reporting.postgres_sql")
 
 
 def check_imports() -> dict[str, Any]:

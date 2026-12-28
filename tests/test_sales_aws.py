@@ -234,8 +234,8 @@ def test_on_in_dev_and_off_everywhere_else():
         assert re.search(rf"default\s+= {value}", block), path
 
 
-def test_only_dev_fills_the_warehouse_and_no_site_reads_it_yet():
-    for env, value in (("dev", "load"), ("prod", "off")):
+def test_dev_reads_the_warehouse_and_prod_has_none_yet():
+    for env, value in (("dev", "read"), ("prod", "off")):
         text = (ROOT / "infra" / "envs" / env / "variables.tf").read_text(encoding="utf-8")
         block = re.search(r'variable "sales_warehouse" \{(.*?)\n\}', text, re.S).group(1)
         assert f'"{value}"' in block.split("default")[-1], env

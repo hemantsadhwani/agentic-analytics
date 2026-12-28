@@ -67,8 +67,8 @@ web/                   the React console (ADR-0031); web/csp.json = the ONE CSP 
                        Answers carry kpis/share blocks (code arithmetic on returned rows, blocks.py).
                        /investigate = the public investigation page (web/src/screens/Investigate.tsx + investigate/:
                        run board, the three example questions); the Ask page links to it
-sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sales] = pyarrow): OFF, not deployed; the site
-                       still reads its SQLite file. specs/sales_tables.yaml = the contract, read by the code AND by
+sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sales] = pyarrow): on dev since 28 Dec 2026,
+                       off on prod. specs/sales_tables.yaml = the contract, read by the code AND by
                        infra/modules/app/sales.tf (after a change: `python -m sales_pipeline contract --write`). steps.py =
                        land, plan, silver, gold, balance, publish, load, refresh; NEXT must equal the state machine (a test).
                        gold/live.json = the one pointer; live/ = a copy for Athena. Rows never vanish: silver, quarantine or
@@ -76,7 +76,7 @@ sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sa
                        that leaves rows waiting or a file refused ends needs_a_person = the alarm. monthly_sales runs the formulas of specs/metrics.yaml. Any change to the package, the
                        contract or metrics.yaml makes a new version. Proof: `python -m eval.sales_gold_eval` (27 golden
                        questions, every cell). Runbook docs/runbooks/sales_pipeline.md
-warehouse              numbers in Aurora DSQL (ADR-0050): OFF, never run on AWS. sales_warehouse = off | load | read. Models keep
+warehouse              numbers in Aurora DSQL (ADR-0050): sales_warehouse = off | load | read. Dev reads it since 28 Dec 2026, prod off. Models keep
                        writing SQLite's SQL; agentic_reporting/postgres_sql.py translates it inside data.run_query, after SQLite
                        checked it on the names file (no sales rows). Writers: sales_pipeline/warehouse_load.py and
                        forecasting/warehouse_store.py. Tests need TEST_POSTGRES_URL. Proof: `python -m eval.warehouse_parity_eval`
@@ -208,6 +208,8 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
+                       agentcore.py = the same agent as one web server, for AgentCore Runtime. TRIAL ONLY (ADR-0051, 28 Dec
+                       2026: stays on Lambda); infra/agentcore_trial/ = its own root (provider 6, local state), eval/agentcore_trial.py
 agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, learned monthly. OFF
                        (LEARNING_ENABLED unset; Terraform learning_enabled = false), NOT deployed. learner.py = the
                        app's side; steps.py = group, propose, route, test, release (each writes one file once);

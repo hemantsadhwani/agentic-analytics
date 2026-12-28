@@ -15,7 +15,7 @@ resource "aws_cognito_user_pool_domain" "trial" {
 resource "aws_cognito_resource_server" "agent" {
   user_pool_id = aws_cognito_user_pool.trial.id
   identifier   = local.name
-  name         = "Demand agent (trial)"
+  name         = "Demand agent trial"
   dynamic "scope" {
     for_each = ["review.request", "review.read", "review.sign"]
     content {

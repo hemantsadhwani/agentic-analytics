@@ -66,7 +66,7 @@ variable "sales_pipeline_enabled" {
 variable "sales_warehouse" {
   description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first."
   type        = string
-  default     = "load"
+  default     = "read"
 }
 
 variable "guardrail_enabled" {

@@ -68,15 +68,7 @@ resource "aws_lambda_function_url" "front" {
   authorization_type = "NONE"
 }
 
-resource "aws_lambda_permission" "url" {
-  count                  = local.on
-  statement_id           = "FunctionURLAllowPublicAccess"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.agent["front"].function_name
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
+# Making the URL adds the permission to call it; the second one, to run the function through it, is ours.
 resource "aws_lambda_permission" "through_the_url_only" {
   count                    = local.on
   statement_id             = "InvokeOnlyThroughTheURL"

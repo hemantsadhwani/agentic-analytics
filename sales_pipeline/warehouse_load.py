@@ -29,7 +29,11 @@ from samples.load_adventureworks import SALES_VIEW, SALES_VIEW_COLUMNS, SCHEMA
 NAMES_KEY = "data/sales_names.sqlite"       # the one file the app opens
 KEEP_VERSIONS = 3                           # an app that started earlier still reads the version it opened
 DONE = "load_done"                          # a schema without this table is not complete
-_TYPES = {"string": "text"}
+# As the app reads them. A date is text, as in SQLite: turning 121,253 dates into text for each question took
+# most of its time.
+_TYPES = {"string": "text", "date": "text", "bigint": "integer"}
+# The database stores rows in the order of the key. Sales lie in date order, so one month is found at once.
+_FIRST_IN_KEY = {"fact_sales": "order_date"}
 
 
 class LoadMismatch(RuntimeError):
@@ -89,9 +93,11 @@ def _fill(owner: Any, store: Store, contract: Contract, version: str, url: str) 
 
 
 def _create_table(schema: str, table: Table) -> str:
-    columns = [f"{c.name} {_TYPES.get(c.type, c.type)}{' NOT NULL' if c.name in table.key else ''}"
+    first = _FIRST_IN_KEY.get(table.gold)
+    key = [first, *table.key] if first else table.key
+    columns = [f"{c.name} {_TYPES.get(c.type, c.type)}{' NOT NULL' if c.name in key else ''}"
                for c in table.columns]
-    return f"CREATE TABLE {schema}.{table.gold} ({', '.join(columns)}, PRIMARY KEY ({', '.join(table.key)}))"
+    return f"CREATE TABLE {schema}.{table.gold} ({', '.join(columns)}, PRIMARY KEY ({', '.join(key)}))"
 
 
 def _check(owner: Any, table: str, columns: list[Column], rows: list[dict[str, Any]]) -> None:
@@ -106,7 +112,7 @@ def _check(owner: Any, table: str, columns: list[Column], rows: list[dict[str, A
 
 # ------------------------------------------------------------------ the names the app uses
 def views(contract: Contract) -> dict[str, str]:
-    """One view for each table of today's database: the same names, dates as text, money as a plain number.
+    """One view for each table of today's database: the same names, and money as a plain number.
     ``{schema}`` stands for the schema."""
     out = {}
     for source_table, spec in SCHEMA.items():
@@ -128,11 +134,7 @@ def _view(table: Table, wanted: list[str], only: str, first: str = "") -> str:
 
 
 def _as_the_app_reads_it(column: Column) -> str:
-    if column.type == "date":
-        return f"TO_CHAR({column.name}, 'YYYY-MM-DD')"
     if column.type.startswith("decimal"):
         return f"CAST({column.name} AS double precision)"
-    if column.type == "bigint":
-        return f"CAST({column.name} AS integer)"        # so a sum stays a whole number, as in SQLite
     return column.name
 

@@ -62,7 +62,7 @@ def test_two_equal_sides_agree_and_every_rule_is_kept(built, monkeypatch) -> Non
     monkeypatch.setattr(trial, "AT_ONCE", 1)
     result = run(built)
     found = trial.summary(result)
-    assert found["same_verdict"] == found["reviews"] == 1, result["places"]["agentcore"]["reviews"]
+    assert found["same_in_every_figure"] == found["same_decision"] == found["reviews"] == 1
     for name in ("agentcore", "lambda"):
         assert [r for r in result["places"][name]["rules"] if not r["exact"]] == []
         assert found[name]["rules_kept"] == found[name]["rules"] == 9
@@ -76,7 +76,7 @@ def test_a_side_with_other_numbers_is_not_the_same(built, monkeypatch) -> None:
         frame["p50"] = frame["p50"] * 1.1
         return frame
     found = trial.summary(run(built, retest=other_numbers))
-    assert (found["same_verdict"], found["reviews"]) == (0, 1)
+    assert (found["same_decision"], found["same_in_every_figure"], found["reviews"]) == (0, 0, 1)
 
 
 def test_an_unexpected_answer_is_written_down_and_the_run_goes_on(built, monkeypatch) -> None:

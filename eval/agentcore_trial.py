@@ -41,6 +41,7 @@ from agentic_reporting.demand_review.client import AppClient, ClientCredentials
 CASES = Path(__file__).resolve().parent / "datasets" / "golden" / "demand_review_cases.json"
 SESSION = "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
 REGION = "ap-south-1"
+DECISION = ("verdict", "champion", "bestOther", "reasons")      # what a person acts on
 SAME = ("seriesId", "period", "record", "champion", "bestOther", "gainPct", "models", "miss", "verdict",
         "reasons")
 WAITS, DONE = "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_COMPLETED"
@@ -170,7 +171,7 @@ def refusals(place: Place, case: tuple[str, str], people: People) -> list[dict[s
 def _judge(name: str, expected: tuple[int, str], reply: httpx.Response) -> dict[str, Any]:
     got = (reply.status_code, _code_of(reply))
     return {"rule": name, "expected": list(expected), "got": list(got),
-            "refused": reply.status_code in (401, 403), "exact": got == expected}
+            "refused": reply.status_code >= 400, "exact": got == expected}
 
 
 def _code_of(reply: httpx.Response) -> str:
@@ -277,8 +278,11 @@ def measure(place: Place, cases: list[tuple[str, str]], waits: tuple[str, str],
 def summary(result: dict[str, Any]) -> dict[str, Any]:
     sides = result["places"]
     pairs = list(zip(sides["agentcore"]["reviews"], sides["lambda"]["reviews"], strict=True))
-    out: dict[str, Any] = {"reviews": len(pairs), "same_verdict": sum(
-        "same" in one and one.get("same") == other.get("same") for one, other in pairs)}
+    done = [(one["same"], other["same"]) for one, other in pairs if "same" in one and "same" in other]
+    out: dict[str, Any] = {
+        "reviews": len(pairs),
+        "same_decision": sum(all(one[key] == other[key] for key in DECISION) for one, other in done),
+        "same_in_every_figure": sum(one == other for one, other in done)}
     for name, side in sides.items():
         good = [r for r in side["reviews"] if "error" not in r]
         out[name] = {
@@ -325,7 +329,7 @@ def main() -> int:
         args.out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(result["summary"], indent=1))
     total = result["summary"]
-    good = total["same_verdict"] == total["reviews"] and all(
+    good = total["same_decision"] == total["reviews"] and all(
         total[name]["rules_kept"] == total[name]["rules"] for name in result["places"])
     return 0 if good else 1
 

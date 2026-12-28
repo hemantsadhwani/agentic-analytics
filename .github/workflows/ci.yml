@@ -71,7 +71,7 @@ jobs:
       # client (tests/test_forecast_mcp.py, tests/test_forecast_report.py).
       # [a2a] = the official A2A SDK the demand-planning agent serves with (tests/test_demand_*.py, ADR-0036).
       # [sales] = pyarrow, for tests/test_sales_*.py (ADR-0047).
-      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a,sales]"
+      - run: pip install -e ".[dev,observe,forecast,mcp,api,a2a,sales,warehouse]"
       - run: make samples PY=python
       - run: pytest -q
 

@@ -9,7 +9,7 @@
 | `demand_agent/app.py`, `card.py`, `door.py`, `config.py`, `lambda_front.py` | Small openings: the card's address and bindings can be given, the worker function is optional |
 | `infra/agentcore_trial/` | A Terraform root of its own: sign-in pool, task table, the image, and both runtimes side by side |
 | `eval/agentcore_trial.py` | The same reviews on both: verdicts, sign-in rules, time and cost |
-| `docs/adr/0051-...md` | The decision, written after the run |
+| `docs/adr/0051-demand-agent-stays-on-lambda.md` | The decision, written after the run |
 
 ## Reuse
 The whole agent: app, door, executor, task store, worker. The image is dev's pipeline image plus this code.
@@ -32,3 +32,8 @@ gateway, memory and identity services.
 
 ## Cost and way back
 Under $1. `terraform destroy` removes everything.
+
+## Record (28 Dec 2026)
+- **What changed.** The agent can run as one container on AgentCore Runtime. It stays on Lambda.
+- **Why.** Same decisions in 6 of 6 reviews and all 9 rules kept, but slower to answer, and our refusal reasons are lost.
+- **Proof.** `eval/results/agentcore_trial_2026-12-28.json`, [ADR-0051](../adr/0051-demand-agent-stays-on-lambda.md).

@@ -27,6 +27,7 @@ forecasting/out/
 # cloud dev stack (infra/modules, infra/envs): build outputs, provider plugins, local state
 infra/**/build/
 infra/**/.build/
+infra/**/*.plan
 infra/**/.terraform/
 infra/**/*.tfstate
 infra/**/*.tfstate.*
