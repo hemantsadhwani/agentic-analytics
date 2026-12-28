@@ -40,6 +40,7 @@ _TYPED_WORD = re.compile(r"[#$€£¥]?[^\W_]+(?:[-'’][^\W_]+)*(?:[+#]|\s?[%�
 _ALONE_BEFORE = re.compile(r"(?:^|[\s\"'‘’“”«(\[{,;:!?…–—])$")
 _SUM_BEFORE = re.compile(r"[/*+=×÷%‰]\s*$")
 _ALONE_AFTER = re.compile(r"(?!\s*[/*+=×÷%‰])(?:$|[\s\"'‘’“”»)\]},;:!?…–—]|\.(?!\w))")
+_SHORT_FORMS = re.compile(r"[A-Z]{2,}s")
 _POSSESSIVE = re.compile(r"['’]s$", re.IGNORECASE)
 _TITLES = frozenset({"mr", "mrs", "ms", "dr", "prof", "herr", "frau", "monsieur", "madame", "sir"})
 _ABOUT_A_PERSON = frozenset({
@@ -224,10 +225,11 @@ def _looks_like_a_name(word: TypedWord, question: str, first_names: frozenset[st
 
 def _has_a_capital(word: TypedWord, question: str) -> bool:
     """A capital letter where an English sentence would not have one. Capitals only ("DTC") are an
-    abbreviation, not a name."""
+    abbreviation, not a name, and so is their plural ("MTBs")."""
     before = question[:word.start].rstrip()
     starts_a_sentence = not _PIECE.search(before) or before[-1:] in ".?!:"
-    capitals = [piece for piece in _PIECE.findall(word.text) if piece[0].isupper() and not piece.isupper()]
+    capitals = [piece for piece in _PIECE.findall(word.text)
+                if piece[0].isupper() and not piece.isupper() and not _SHORT_FORMS.fullmatch(piece)]
     return len(capitals) > 1 if starts_a_sentence else bool(capitals)
 
 

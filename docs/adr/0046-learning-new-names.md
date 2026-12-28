@@ -58,7 +58,22 @@ Run once on 28 Dec 2026, on Gemma 3 12B, DeepSeek V3.2 and Titan. $0.154, 372 mo
 | It is part of a reseller's name | cycles | A rule that is right to be careful |
 | The drafting model called it a group, or its translation held "percent" | B2C, GP% | The drafting model, and the rule that reads its translation |
 
-The conditions stay as they were, and this list is not played for a result again. **The loop stays off.** A fix needs a new proof on a new list.
+The conditions stay as they were, and this list is not played for a result again. **The loop stays off** until a new proof on a new list passes.
+
+## Three repairs, and the fourth proof (written before its run)
+The owner approved the repair of the first three causes and one more run, at most $0.30.
+
+| Cause | Repair | What still protects |
+|---|---|---|
+| Our own suggestion did not count | It counts, as an event of its own (`took`). Only for a measure, a product category or a subcategory (`suggestions_teach`), never for a shop, a place or a single product | The paper says how many people did no more than take our suggestion. Every word still needs a yes |
+| The word finder was too narrow (`learning/terms.py`) | It takes the whole term: "D2C orders", "bidons and cages", "top line". "MTBs" is a short form, not a name | Whoever only leaves a word out explains nothing: "VAT-inclusive sales", then "total sales". "Salary of <somebody>" is no term |
+| The 50% trial could hold a word for good | A third step: everybody signed in. Visitors still do not get the word | The step still needs two people who typed the word again |
+
+**What the spent lists say, offline and with stand-ins that are never wrong:** 26 of 30 on the third list (17 before), 8 of 10 on the second, 10 of 10 on the first. No false word went live. These are no proof: the causes were found on the third list. The real drafting model lost two more words there, so a pass is not sure.
+
+**Not repaired, on purpose:** the two losses of the drafting model, and three rules that are right to be careful. "Wheelsets" and "cycles" are part of names in the data. "D2C orders" is found now, and is then stopped, because it would turn a question about a document into a question about sales.
+
+**The fourth proof:** a new list of 30 true and 30 false words, by a Claude that saw no code and no other list (`eval/datasets/learning/crowd_proof4.sha256`). The six conditions below hold without a change: 24 of 30 are needed. It runs once. **An AI answers again: Claude, which also made these repairs**, by the owner's earlier choice. It has not opened the list. So this proof, too, says nothing about a real person.
 
 ## The third proof: its conditions, written before any run
 The list was written by somebody who has not read the code. Only its hash is here (`eval/datasets/learning/crowd_proof3.sha256`). It runs once, on the real models. It passes only when **all** of this holds:
@@ -229,16 +244,16 @@ A record holds the word as typed, what it meant, the country the question names,
 |---|---|
 | Different people who gave a meaning, before a trial | 4; spellings with the same letters ("etail", "e-tail") are counted together, and each needs 2 of its own |
 | Share of them that must agree | 80% |
-| Trial steps | 25%, then 50% of signed-in people; the second step needs 2 people who said the word again |
+| Trial steps | 25%, then 50%, then all signed-in people; each step needs 2 people who said the word again |
 | Trial to country | 2 people used it in the trial, 6 different people in all |
 | Country to everywhere | 2 countries where it is live, 12 different people in them, nobody who means something else, no hold or refusal in any country |
 | Taken back | more than 20% of its users object, and at least 2 people |
 | New words drafted in one run | 40, the best explained first |
 | Model dollars in one run | $0.25 for all steps, and at most half of what everybody may spend that day |
 
-**Why a trial needs use, not time.** A word that nobody uses again teaches nothing, so more people should not get it. The price: a word can stay a trial for long. With eight people behind a word, one time in 28 fewer than two of them are in the 50% trial, and the word then waits for more people.
+**Why a trial needs use, not time.** A word that nobody uses again teaches nothing, so more people should not get it. The price: a word can stay a trial for long. With eight people behind a word, one time in 28 fewer than two of them are in the 50% trial. The third step, everybody signed in, ends that wait.
 
-**What counting accounts means.** Four accounts that explain a new word in the same way, and a model that agrees, put a word before the approver. After a yes, six accounts, two of them in the trial and using the word, put it live for everybody who asks about that country. The accounts in the trial are drawn by a secret key, so an attacker needs six to eight accounts and two or three monthly runs. For every country it is twelve accounts, in two countries. What they can win is small: a word the product did not know then points to a thing it already has. They cannot change a known word, a formula or a number.
+**What counting accounts means.** Four accounts that explain a new word in the same way, and a model that agrees, put a word before the approver. After a yes, four accounts, two of them in the trial and using the word, put it live for everybody who asks about that country. The accounts in the trial are drawn by a secret key, so an attacker needs six to eight accounts and two or three monthly runs. For every country it is twelve accounts, in two countries. What they can win is small: a word the product did not know then points to a thing it already has. They cannot change a known word, a formula or a number.
 
 **What is a spelling.** Only the same letters. "till takings" is near "takings" in meaning, and it still needs four people of its own. An earlier version let near words share their people, so two accounts could put a new phrase live.
 

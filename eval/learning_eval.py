@@ -6,7 +6,7 @@
     python -m eval.learning_eval --set dev --model tricked      # offline: what the CODE alone stops
     AWS_PROFILE=agentic python -m eval.learning_eval --set dev --real --max-usd 0.10
 
-The sealed lists ``proof`` and ``proof2`` are used up. ``proof3`` waits for its one run, with conditions of
+The sealed lists ``proof``, ``proof2`` and ``proof3`` are used up. ``proof4`` has one run, with conditions of
 its own (``learning_proof3.py``). ``learning_proof.py`` guards all three. What a run on the real models does
 is in ``learning_real.py``.
 
@@ -330,6 +330,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--continue", action="store_true", dest="go_on",
                     help="go on with an interrupted real run: nothing is paid or asked twice")
     ap.add_argument("--port", type=int, default=PORT, help="of the owner's page")
+    ap.add_argument("--answered-by", default="", help="who answers on that page, for the result file")
     ap.add_argument("--max-usd", type=float, default=0.25, help="stop a real run at this spend")
     ap.add_argument("--out", type=Path, help="write the whole result here (JSON)")
     args = ap.parse_args(argv)
@@ -344,14 +345,14 @@ def _people_for(args: argparse.Namespace) -> list[str]:
     """Who may answer in this run; the first one is the usual one."""
     if not args.real:
         return ["agrees", "knows"]
-    return ["owner"] if args.crowd == "proof3" else ["reader", "owner"]
+    return ["owner"] if args.crowd in proof3.WITH_AN_APPROVER else ["reader", "owner"]
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments(argv)
     crowd, sha256 = proof.load(args.crowd, args.file)
     problems = proof.problems_of(crowd, LISTED if args.crowd in proof3.SPENT else None)
-    if args.crowd == "proof3":
+    if args.crowd in proof3.WITH_AN_APPROVER:
         problems += proof3.size_problems(crowd)
     if problems:
         raise SystemExit("this list cannot be played:\n  " + "\n  ".join(problems))

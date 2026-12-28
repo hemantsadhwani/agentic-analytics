@@ -4,10 +4,11 @@ and a scrambled code for the person.
     {"event": "meant", "word": "umsatz", "typed": "Umsatz", "meaning": "metric:total_sales",
      "country": "Germany", "day": "2026-12-28", "person": "9f2c..."}
 
-**Three events.** ``meant``: a signed-in person used one word the product did not know, and their next
-question said what it means. ``used``: they used a learned word. ``corrected``: they said that a
-learned word means another thing (an empty
-meaning: a thing the product does not know). A word nobody explained is NOT stored: no decision needs it.
+**Four events.** ``meant``: a signed-in person used one word the product did not know, and their next
+question said what it means. ``took``: the same, but they only took the product's own suggestion.
+``used``: they used a learned word. ``corrected``: they said that a learned word means another thing (an
+empty meaning: a thing the product does not know). A word nobody explained is NOT stored: no decision
+needs it.
 
 **Never here:** the question, an e-mail address, a user id, a conversation id. **Still possible:** the
 word itself is what a person typed. The screen (``words.py``) cannot know every name, so a word in
@@ -47,7 +48,7 @@ ANONYMOUS = "anonymous"
 CODE_LENGTH = 24
 ANY_COUNTRY = "*"                  # in a record's key: the question named no country
 
-Event = Literal["meant", "used", "corrected"]
+Event = Literal["meant", "took", "used", "corrected"]
 
 
 def person_code(user_id: str, secret: str) -> str:
