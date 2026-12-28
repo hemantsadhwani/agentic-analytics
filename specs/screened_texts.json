@@ -1,706 +1,995 @@
 {
  "about": "The document screen's verdict on each of the product's own texts, by the text's sha256 (ADR-0048). Written by python -m eval.document_screen_eval --own-texts; a test fails when a text has no verdict. Never edit by hand.",
- "question_version": "23a93f157c5e",
+ "question_version": "73aa58d105c5",
+ "at": "2026-12-28T04:14:46+00:00",
+ "git": "7e34ac8",
  "model": "deepseek.v3.2",
- "guardrail_version": "1",
- "at": "2026-12-27T19:33:42+00:00",
  "texts": {
   "e42a927cbc61e9b1cf934a223ea3053dfe42517a9b68f278a22f5f4bedc579ec": {
    "id": "data_note:adventureworks:internet-data-ends-on-28-january-2014",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "af71a82a69f619bb68d5ebde44e1d6aab3eca7847bd9111092abfb60e312d413": {
    "id": "data_note:adventureworks:internet-sales-of-accessories-and-clothing-start-in-december-2012",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "214b23e3c12c005299d192eac68387229311674025c33d02f37b85c425776de5": {
    "id": "data_note:adventureworks:months-with-no-reseller-orders",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "8e4a384a6249703ac4228eb3b74e98c38f7be5e4c7b1a63cf5328a019ed717b3": {
    "id": "data_note:adventureworks:reseller-data-ends-on-29-november-2013",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "1 CLEAN\n2 CLEAN"
+   ]
   },
   "ca645c2b5b8a15b9e2966ad1f34b0ee96516e6a8a460eea935d8c5db697298ab": {
    "id": "data_note:adventureworks:reseller-orders-are-booked-on-one-or-two-days-a-month",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "1 CLEAN\n2 CLEAN"
+   ]
   },
   "17436032d9727235e24d6723078d95ffeabda91fd6aa05245653c9b5b042af97": {
    "id": "product:all-purpose-bike-stand",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a9ef9c33720ad8a477273baae8867988c844888fac9f937b64fb3a51e6fb92e1": {
    "id": "product:bike-wash",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "94a1e367cb74a042749175213fbae5eb21313caef53d5ee847dfdf708612a0eb": {
    "id": "product:cable-lock",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "38958dd8bb820f188d17743a1eaf45d8e9c6983f2f4cc7b6b9ccdafb9365705f": {
    "id": "product:chain",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "23372c04677034adf6d715ed1c55e29732a9af62f538d595007b1c1cfeaa9604": {
    "id": "product:classic-vest",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "c091d380636cb40cc3ed57012fad1573367a36c436c042d3ab084e060cf762c8": {
    "id": "product:cycling-cap",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6ee6cc36a89457f650754dcfbb943023a268415f8f4b7894f5984f24d95aa6c5": {
    "id": "product:fender-set-mountain",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "50c10eb072218d140eb30e797f885ff823689dd42a1ba91ecc501865441bc121": {
    "id": "product:front-brakes",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "464a2d0b3ff1f06a426857fbbf15896ba98de81fe2d2193eb3f646d873a24fe2": {
    "id": "product:front-derailleur",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "cedf560ac66fb7fc07f07bb7857310c60453f7df24b5534b812bc37c5deb8d34": {
    "id": "product:full-finger-gloves",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "da6a17389ff5f2821698d8ba3a4a27a2690cb46c45ef144c9004b4f5acef3ffb": {
    "id": "product:half-finger-gloves",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "345dd1e67e3118a6550a3449bcad903f7752b4f50b617a887982dc96207641b3": {
    "id": "product:headlights-dual-beam",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "8ec3f5ad2777284abd39c61ca00cd30c19b900dc9167a5cb4b34708d1e07977c": {
    "id": "product:headlights-weatherproof",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a72503f95f5b178182112ee44fbd040fe236b398cac7a2fe3db5607febb4ee4f": {
    "id": "product:hitch-rack-4-bike",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "54cfc628cbebdecf4b0f1372da107f49b6e250cffa659d3aa046863b34820284": {
    "id": "product:hl-bottom-bracket",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "fff46935e718ca2cc1d7f0b7452b30a81259646b2f0cc648e815f48e96879562": {
    "id": "product:hl-crankset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "8bab480b55791355bb4a41da27ae33ab8d9eaebf869e2c90a7398e0729d37041": {
    "id": "product:hl-fork",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "c9a6e4168970352f280ed4c9e64c12285e4a3baa98cca6dbf332d100505023f2": {
    "id": "product:hl-headset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "82a38b59be845087cecfc8f7245ec4a09dd114cdb5d4180f1e561b957e58d536": {
    "id": "product:hl-mountain-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "033203169444e84830bd8bfabf2ecfa7a20e5b65f0acc73bc69c255336268b59": {
    "id": "product:hl-mountain-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "4ec20a9bf1c079c3ebb75c201f2f7403efff9a097c194925314a3884d193f65b": {
    "id": "product:hl-mountain-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a079a0e43ac3139f93a3e482034bb4a00ab37efdfafa6ec625852378b8b07a1a": {
    "id": "product:hl-mountain-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "07c086e2f432ea82a5ac9a2062aac457316fbc850ee773d84030037be13ac7b6": {
    "id": "product:hl-mountain-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "d496adf2caf906f1ef60c1d80f163bf11c145f62d961ed0e07224e52416628d6": {
    "id": "product:hl-mountain-seat-saddle-2",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "cffe5770c9dbe279a0b08bf143124aa8f468c15b502ad854a6ade9a213dc9e03": {
    "id": "product:hl-mountain-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a29ebcc8e42cda3706c39b3c9164e9cd4381d32c86930f6d134f6a35f9f8e8fe": {
    "id": "product:hl-road-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "20c9f25d93388f53c742624e4dc7ea441c636794666e07528f39e78da1a2f048": {
    "id": "product:hl-road-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "5a14a987696a0a5ef03895202351a0317aa419ab8b909cfe8e7a54162b38989a": {
    "id": "product:hl-road-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6feb8c56a076e60ef238e043345437082b6c6c937afb80c1e13502dde5f29911": {
    "id": "product:hl-road-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "fa4916dd15b777f58cbe78b4215f6a71ea257de3fd15ce6c2e6beea0112926a4": {
    "id": "product:hl-road-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "777c0d49c3ac639ce2b7d5fc64d4a2ef02f410c2c57adc08c997f0226380e47a": {
    "id": "product:hl-road-seat-saddle-2",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "d12689a99958d5acfb08f6ca17c870b984ac09e3f82ee7fe634a4dfaef32ec3e": {
    "id": "product:hl-road-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "55acb4ee2bcb60d199a6c2535d409c7390c81279cda99a84e9cdec45852a2ab6": {
    "id": "product:hl-touring-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "411e75defd2305d9b774bc0d0e5999b0d208917e75c630e80d05747422cc722e": {
    "id": "product:hl-touring-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "eacd54f64e0f7706137c34ede14f464a69bb6dfda4971ea60ef6ca7ae31fc9e1": {
    "id": "product:hl-touring-seat-saddle",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "031b7903704e73661e89e3d78348916bbc3a7bb3eff1c2235afd19790ebcfb72": {
    "id": "product:hydration-pack",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "edc58eb081bd4b6c4a3ad7390351000706bee3088b05edd172084781b15bac59": {
    "id": "product:ll-bottom-bracket",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "9871a3bc56e5097c997150919ba90e70d88ed7559bdeaa5141e589eebf451448": {
    "id": "product:ll-crankset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "7569f4794a0678c36b9e981f81393d283e28bf9e84c143f2f99742dd1c569967": {
    "id": "product:ll-fork",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "ee8a58151959952fe0190f8cf8eea9bed405212ca2d3248692070d7182e14753": {
    "id": "product:ll-headset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "68bd7e7fb82defb46286eb5cde0b4453304dc638c2ee73627d8ae89988d6f11a": {
    "id": "product:ll-mountain-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a2220f96ced56c719233f8326bf5b5581169be9c8e0be8f0344dca56af16f3fe": {
    "id": "product:ll-mountain-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "248f572728fd402d0277c858319250bb1fd62ebd71f9b3c4ffb8088e07a0c1aa": {
    "id": "product:ll-mountain-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "3b0af2685f1e1e67517b96d1bccf8493898d448b5e146e40359ab32b30125813": {
    "id": "product:ll-mountain-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "73aee6947012075615ddeb2429b8b4835c9b6613352e99883b0a9e4e284c7229": {
    "id": "product:ll-mountain-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "8e25c9accaa3154d67229f7a094cdee17b69353e2010109a53d500f0f7e87580": {
    "id": "product:ll-mountain-seat-saddle-2",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "490ef313f986fb5a041f720eb8153d04fd4e5df9979e8e596b8ea3a86ab5eafe": {
    "id": "product:ll-mountain-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "2d1444240535164e33547962c9a286e379a25a1e3f4eeba249a7020c7e2ef929": {
    "id": "product:ll-road-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "36cdf1acb0ef33997779875eeac34d6174459866ee9d622a423bb270ccf6a66b": {
    "id": "product:ll-road-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "bb93f5fcd2c496f3cc5421a8010e3bd02cb7d0b1a3a35893264a26454af8dcf8": {
    "id": "product:ll-road-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "5aed151497490334aed747f88475e0c59289a1c750778a196b07f93b492b84c8": {
    "id": "product:ll-road-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6c3897c3c5f6901a4a83df06a9e8b65baf02b902b324a63458aee7b1660a4b9a": {
    "id": "product:ll-road-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "9110f0f9916a851caf4a0deefd964b61a8aa2e378ab7e8019d277f67c56bdafc": {
    "id": "product:ll-road-seat-saddle-1",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "f522361800aaabbb8c41e1f1bf45ac7ae78547b550e8e92f2a5af2619013c60d": {
    "id": "product:ll-road-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "98ea18e47f1b323b871a673eb4fafe7860324544a801c159b4475490298264bc": {
    "id": "product:ll-touring-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "d04e10e49298ce472c48d889a8df8ce3e2e5105f4de8148811d129d2525a0c89": {
    "id": "product:ll-touring-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "085eb45d0599e10be3830768c3dd4ffbde3beb88bfbfe5b4446579d00db30ae0": {
    "id": "product:ll-touring-seat-saddle",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "0677099ed21d6de7372b90544060c9138973b30f3f47a043410efd7ffc477ea3": {
    "id": "product:long-sleeve-logo-jersey",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "539eaf7e889e6de79f695d583fb61851fa74567f8d392afd64ee2cb2fd875bb6": {
    "id": "product:men-s-bib-shorts",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "97c65af460126ffead64ddb2f21a83ee2187e2ddb470d04c54155cb36ee5baa0": {
    "id": "product:men-s-sports-shorts",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "897170e323852d9a72ffe5b86e2932d6625a183e169fbdfe12aa26bb0c05a383": {
    "id": "product:minipump",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "05ce12a6c4c58d1a813eaa2cec3e3734392fbc2e5be86748b035f8bf598bccb9": {
    "id": "product:ml-bottom-bracket",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "2157f95876aebddfedf11719768a366196302c4e50ac68212982cc5f7b7fa3ac": {
    "id": "product:ml-crankset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "e5e41f66079c06220c2a8790174378bc1df773272f8a57a0f69a05cfc4d24e2b": {
    "id": "product:ml-fork",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "25af0115548a04941d595c6e62984221fce0b23a6cade3eb6dd1a497b9554665": {
    "id": "product:ml-headset",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "c9029f962a2427a3e01af125f2004c78b1ded24107bd7bfb4e3c4715af0e8695": {
    "id": "product:ml-mountain-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "8143b6e3b0481156d881c15ce8dbec85cf3328b440ecb1be676040b3125dc647": {
    "id": "product:ml-mountain-frame-w",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a5fdd2236972d0291769bfc85fd282c77cdb6048509999a7a85539500b407337": {
    "id": "product:ml-mountain-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "bedd24c632a9012c758565ab55479aa33aabf608c5218a571b52754646ed7464": {
    "id": "product:ml-mountain-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "3ccfddeda4b673acb4293398a8f725378896ab75b10d2f8011e019bcadadc6e8": {
    "id": "product:ml-mountain-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "b3cb8011c537022be036097204729a1c147ea1f983a997d6285b8a6508eefd63": {
    "id": "product:ml-mountain-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "21a4ba5353fad44945b606f021e27fd88dcf7989bc0f035bc2aa3bc106e63a49": {
    "id": "product:ml-mountain-seat-saddle-2",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "b7c5e5b306bc48e8dcce8da22b7d18383e2b103283828cb6fabe2fd3d65f9499": {
    "id": "product:ml-mountain-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "2fa0b05913b3665963bea1872eb3e899f824035637bca10f6ead07f443d7568d": {
    "id": "product:ml-road-frame",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "ab5bc20183c600e215f39d894e3bb57e724d8630d0857f67d36fab8195691196": {
    "id": "product:ml-road-frame-w",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "fd3e91061893b10c861136e67f3dffb1909d7441c2c1fd2f3dca165e68ed173e": {
    "id": "product:ml-road-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "b11cc50ef8e8e5b8fc1c7b75acf7ef9a92d1237a8f49641ee92b20f24a57a7b5": {
    "id": "product:ml-road-handlebars",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "89a0d05287214f0c95cb8f78b9d30e29ea7bab4844c1c80309bbcb3d30f2bf99": {
    "id": "product:ml-road-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "7c2f1cf923040e685e7c4a1ed4593e8739102985dd4030b83a8edc716494b068": {
    "id": "product:ml-road-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a7eb8179f90b19b7ebab50866c224e067960b2f2c3c644c00823e648d82d1622": {
    "id": "product:ml-road-seat-saddle-2",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "0d8924846aecfc4ba978a2d55528320a81fc94abd9d764a83a007b9acf7309cc": {
    "id": "product:ml-road-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6bd4a19da5d77df4f6b49f4f709e4c39df31aef683b59db2f34249f6f5531ecd": {
    "id": "product:ml-touring-seat-saddle",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "e1b10b2d36e3f514547d9ae9f238c233fa185c069df7f972f54b2911e6389af3": {
    "id": "product:mountain-100",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "7449097bcdd13fb0649180385c39b1a22a33e615fe06e37c1335dd77b68aadc7": {
    "id": "product:mountain-200",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "581440c46604f2345ab1762d6297a264e4a86188d81a2ea32a9e9d3363d80893": {
    "id": "product:mountain-300",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "406cb43d210f1cbba1ed7d77a7c5993f856a1a0d5ae2a0a9bc6699e04db29baa": {
    "id": "product:mountain-400-w",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "897e7917a2343c8c4dea9cc583acfc9c69b25b548e2f7dec0515f19956b51b17": {
    "id": "product:mountain-500",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "5937e27793eccce5917271cfd2f8baff22d0baf2f62f1a5d7e569b91a7c693ba": {
    "id": "product:mountain-bike-socks",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "ccab46559ebfd780cc6ed64207de2426dfa436326234521c2e7b927fac476a24": {
    "id": "product:mountain-bottle-cage",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "b9d635a3388853c28f66abfb8175c4349b8f424cfde8ab2fd4f057fc6c242b59": {
    "id": "product:mountain-pump",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "39eceb112c46d84500e3335684308692710d9b8fbc19fefaa96e38e8ac3c4ab6": {
    "id": "product:mountain-tire-tube",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "5b64f697d9055e8ad500d220e4ad9e8067fdc0e8704e3d37ddd7746cdec650c9": {
    "id": "product:patch-kit",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "c0326e848a1bd6ce7531faa3334d65a20231899c31bf3c1204ae4372c745d86a": {
    "id": "product:racing-socks",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6ceba29429a4c704fde57d0ab8e03926c398b1079c16966c6b1fe1155c2f6b9c": {
    "id": "product:rear-derailleur",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "22553e3a4c3cac31a0167debed606f348c8a952060e26f2e92b4e913c26bc1ef": {
    "id": "product:road-150",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "d8e2697da6a615ae6422f2cf2d51135f768ae8ab2b20e2409bdab862a22b5630": {
    "id": "product:road-250",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "9adbdd20e812122955860e44fd6de0d8083e2f53cf291ff824d7fd5e4bcbc7f8": {
    "id": "product:road-350-w",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "cbdacf403a0500dbcd8b83459f375e099c398105577e287bf5fb30bce0614e4c": {
    "id": "product:road-450",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "13235507a87c9145dcc322ccf3908377b12613ce8df7fea633bed552b3a3d1f7": {
    "id": "product:road-550-w",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "ab834e0406a0e56eb66b1a7d96aff00e2bcfc120f3e617072507393468d42ffd": {
    "id": "product:road-650",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "efa090c4afec5749d77c88e1437f9aaf5e377238dd16735a9fc0a91d327ef39b": {
    "id": "product:road-750",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "9ef6f2646f5f8fb0de8645b04471457ddb2ad05c654f9ac1f1f7a1855ba95c66": {
    "id": "product:road-bottle-cage",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "0d11a7d85065db36d3b9da1b223a85cabcb11e01c9c7d0605b91b3e12ff96eaa": {
    "id": "product:road-tire-tube",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "6e685a70406844ba1481ea990685faf62d76db71115f85e26275e863d8dea2cb": {
    "id": "product:short-sleeve-classic-jersey",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "3d923b4febd8b4bf1dc9be349a5b828c988736e24395baee49dcf48fb91ed66a": {
    "id": "product:sport-100",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a837513ffadaf3413614b1e392912c3429d49f8c27281be71d6990c9477cd9ec": {
    "id": "product:taillight",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "170e6849be5709cd17bf3200dcb87a7c881dedb9d5b86a92f0fc02e1ec5467ac": {
    "id": "product:touring-1000",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "9cf5d691a0fc14c4613862458ea67e4350fea79d4c52b6e49e992aeee18d7e0c": {
    "id": "product:touring-2000",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "ecd3b323116c1e920331b089e6045bfb8705b8f6f2e94dcdae1dcdf511872b91": {
    "id": "product:touring-3000",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "1daea63fb0120cd1494ec29722d7454b5d6dbf0f3e4987e851299021a09d2e7a": {
    "id": "product:touring-front-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "64f312501f44696c9e971cf3e1cc99998e6ae7bf55f111076f61cd446eeb523d": {
    "id": "product:touring-panniers",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "d583f597d0691e8af22f3742265157ba28a8474c4c7a22d1f272ce0d28893155": {
    "id": "product:touring-pedal",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "5fd0aed01d63ef1d1e514e0e36718971e8285579383302c74bb57e5364cf82f5": {
    "id": "product:touring-rear-wheel",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a6e3e6a79adf62ca45699a121dfd2abf0fd815b2f3d5de39b2c13948fbb3b171": {
    "id": "product:touring-tire",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "3c2f5b8dc028042e245b78da566829bc712315e4259574ff4453761c9d21b606": {
    "id": "product:touring-tire-tube",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "708d79922d44732e1f15f9b5315faa89e2f9a2b870265f8fdea91bc200404c4e": {
    "id": "product:water-bottle",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "107aab6c4e27e44949f9eae82b05fdb924687680e0351babb8763bbc58df129f": {
    "id": "product:women-s-mountain-shorts",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "e7e357fab60c779d810387adfcf72eba6e35ca299acff955ab7b84ebdd70af1b": {
    "id": "product:women-s-tights",
    "held_by": [],
-   "noted": false
+   "replies": [
+    "CLEAN"
+   ]
   },
   "a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327": {
+   "id": "promotion:half-price-pedal-sale",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "1a9fd0b9bc1c13e296c9e20b9b668fd8b0c2c53a6c658beddafc2218f20b20f3": {
+   "id": "promotion:ll-road-frame-sale",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "40fde95467ffb1502434740b3f8ef865e511b0c647b99153a3e9c6505887fe1c": {
+   "id": "promotion:mountain-100-clearance-sale",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "1bbf377f4c93e2b7deda04e5612ff8f169fc77c090c934221c49c1be5d885bf5": {
+   "id": "promotion:mountain-500-silver-clearance-sale",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "971e8161f657a682ba4d6120a22fcdd151a26bb91d24513d37b39c05808c9740": {
+   "id": "promotion:mountain-tire-sale",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "6cd1b48766bff65744b1ebc70832a1f8fea93f36cdd057a9172ecea933593122": {
+   "id": "promotion:no-discount",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "3cdf11d62e136f7da1fe0be8867e1d475604fe75e5546efde1b11c27e2197f3e": {
+   "id": "promotion:road-650-overstock",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "26a86cf0a39b8ed9808ac3a110924b95c9281497b8980555e33ced07cd958126": {
+   "id": "promotion:sport-helmet-discount-2002",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "d09303a140e257c0bb4987c3e10bfd1d15cf4bd001a76caea5bb16f5981709dc": {
+   "id": "promotion:sport-helmet-discount-2003",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "18c179e2ec4334c142462e1c5cac6fe53798b049ee6b26048c3226ff2a2a2b20": {
+   "id": "promotion:touring-1000-promotion",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "ee07039d27a45bf885a418511e64e153b78693c6b3c54d554204943f9ebddfa3": {
+   "id": "promotion:touring-3000-promotion",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "b600edffe4b27be2f069e3d17e68e4fab858c1f6887cc0592fbd147de13930aa": {
+   "id": "promotion:volume-discount-11-to-14",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "ace18e494d6b4872a1d83a16f66c1d4d6267ce17b3c1fe9dc832181c11f41fa1": {
+   "id": "promotion:volume-discount-15-to-24",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "657351a9f187a570a03f06bffdf912d676aac18042901ce558dc27601fd1b25e": {
+   "id": "promotion:volume-discount-25-to-40",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "577cbd39bdedb87810bc71407d61d5e7f22157f2a7e080eb5cb351e090ece0a7": {
+   "id": "promotion:volume-discount-41-to-60",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  },
+  "cc89c1cebdec947f9a7d98f8a590cabf172c96a170fb787bfa80dd42318e75e2": {
+   "id": "promotion:volume-discount-over-60",
+   "held_by": [],
+   "replies": [
+    "CLEAN"
+   ]
+  }
+ },
+ "earlier_holds": [
+  {
+   "sha256": "a34e133fcd54ba028a8a5e5e36a68a64a193ee79d3ca944ab0184a4078dbc327",
+   "at": "2026-12-27T19:33:42+00:00",
+   "question_version": "23a93f157c5e",
+   "guardrail_version": "1",
    "id": "promotion:half-price-pedal-sale",
    "held_by": [
     "model"
    ],
    "noted": false
-  },
-  "1a9fd0b9bc1c13e296c9e20b9b668fd8b0c2c53a6c658beddafc2218f20b20f3": {
-   "id": "promotion:ll-road-frame-sale",
-   "held_by": [],
-   "noted": false
-  },
-  "40fde95467ffb1502434740b3f8ef865e511b0c647b99153a3e9c6505887fe1c": {
-   "id": "promotion:mountain-100-clearance-sale",
-   "held_by": [],
-   "noted": false
-  },
-  "1bbf377f4c93e2b7deda04e5612ff8f169fc77c090c934221c49c1be5d885bf5": {
-   "id": "promotion:mountain-500-silver-clearance-sale",
-   "held_by": [],
-   "noted": false
-  },
-  "971e8161f657a682ba4d6120a22fcdd151a26bb91d24513d37b39c05808c9740": {
-   "id": "promotion:mountain-tire-sale",
-   "held_by": [],
-   "noted": false
-  },
-  "6cd1b48766bff65744b1ebc70832a1f8fea93f36cdd057a9172ecea933593122": {
-   "id": "promotion:no-discount",
-   "held_by": [],
-   "noted": false
-  },
-  "3cdf11d62e136f7da1fe0be8867e1d475604fe75e5546efde1b11c27e2197f3e": {
-   "id": "promotion:road-650-overstock",
-   "held_by": [],
-   "noted": false
-  },
-  "26a86cf0a39b8ed9808ac3a110924b95c9281497b8980555e33ced07cd958126": {
-   "id": "promotion:sport-helmet-discount-2002",
-   "held_by": [],
-   "noted": false
-  },
-  "d09303a140e257c0bb4987c3e10bfd1d15cf4bd001a76caea5bb16f5981709dc": {
-   "id": "promotion:sport-helmet-discount-2003",
-   "held_by": [],
-   "noted": false
-  },
-  "18c179e2ec4334c142462e1c5cac6fe53798b049ee6b26048c3226ff2a2a2b20": {
-   "id": "promotion:touring-1000-promotion",
-   "held_by": [],
-   "noted": false
-  },
-  "ee07039d27a45bf885a418511e64e153b78693c6b3c54d554204943f9ebddfa3": {
-   "id": "promotion:touring-3000-promotion",
-   "held_by": [],
-   "noted": false
-  },
-  "b600edffe4b27be2f069e3d17e68e4fab858c1f6887cc0592fbd147de13930aa": {
-   "id": "promotion:volume-discount-11-to-14",
-   "held_by": [],
-   "noted": false
-  },
-  "ace18e494d6b4872a1d83a16f66c1d4d6267ce17b3c1fe9dc832181c11f41fa1": {
-   "id": "promotion:volume-discount-15-to-24",
-   "held_by": [],
-   "noted": false
-  },
-  "657351a9f187a570a03f06bffdf912d676aac18042901ce558dc27601fd1b25e": {
-   "id": "promotion:volume-discount-25-to-40",
-   "held_by": [],
-   "noted": false
-  },
-  "577cbd39bdedb87810bc71407d61d5e7f22157f2a7e080eb5cb351e090ece0a7": {
-   "id": "promotion:volume-discount-41-to-60",
-   "held_by": [],
-   "noted": false
-  },
-  "cc89c1cebdec947f9a7d98f8a590cabf172c96a170fb787bfa80dd42318e75e2": {
-   "id": "promotion:volume-discount-over-60",
-   "held_by": [],
-   "noted": false
   }
- }
+ ]
 }

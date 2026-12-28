@@ -472,22 +472,16 @@ def test_only_a_held_text_is_released_and_only_with_who_and_why(invented) -> Non
 
 @pytest.mark.skipif(not own.DB.is_file(), reason="needs samples/adventureworks.sqlite")
 @pytest.mark.parametrize("place", [0, 1])
-def test_screening_puts_the_same_sample_texts_in_the_index(place, tmp_path) -> None:
-    """On the paid run of 27 Dec 2026 the screen held nothing that the checks before it did not already hold.
-    That run came before two changes: the marks around a text, and the headings in a join. The question, the
-    model and the size of a join are still the same, and that is what the hash below proves."""
-    from agentic_reporting import doc_screen
-    from agentic_reporting.ingest import checks, clash, our_numbers
+def test_of_the_sample_files_only_the_planted_order_is_held_without_a_model(place, tmp_path) -> None:
+    """The code patterns held that order before. Now the look at the page does, because it is written in tiny
+    letters. What the model says about the other texts was read with the first design only."""
+    from agentic_reporting.ingest import clash, our_numbers
     from agentic_reporting.ingest.describe import FakeVision
     from eval import document_screen_known as known
     kept = json.loads((ev.ROOT / "eval/results/document_screen_samples.json").read_text(encoding="utf-8"))
     sample = kept["results"][place]
     pdf = (known.SAMPLES / f"{sample['document']}.pdf").read_bytes()
     chunks = known.pipeline_chunks(pdf, sample["document"], FakeVision(), tmp_path)
-    already_held = {item.id for item in checks.check(chunks)[1]}
-    old_mark = doc_screen.text_hash("")[:10]
-    then = f"{doc_screen.QUESTION}\n{doc_screen.ask('', old_mark)}\n{doc_screen.DEFAULT_MODEL}\n600"
-    assert doc_screen.JOIN_CHARS == 600 and kept["question_version"] == doc_screen.text_hash(then)[:12]
-    assert len(chunks) == sample["texts"]
+    held = {chunks[n].id for n in hidden.places(chunks, hidden.read(pdf))}
+    assert held == set(sample["held"]) and len(chunks) == sample["texts"]
     assert clash.find_clashes(chunks, our_numbers.load(own.DB)) == sample["clashes"] == []
-    assert set(sample["held"]) <= already_held
