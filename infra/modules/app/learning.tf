@@ -197,7 +197,7 @@ resource "aws_iam_role_policy" "learning" {
       { Sid = "TellMissingFromDenied", Effect = "Allow", Action = ["s3:ListBucket"],
       Resource = [aws_s3_bucket.artifacts.arn] },
       { Sid = "ReadWarehouse", Effect = "Allow", Action = ["s3:GetObject"],
-      Resource = ["${aws_s3_bucket.artifacts.arn}/${var.data_key}"] },
+      Resource = ["${aws_s3_bucket.artifacts.arn}/${local.sales_data_key}"] },
       { Sid = "DraftAndTestModels", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
       Resource = local.learning_model_arns },
       { Sid = "BudgetCounter", Effect = "Allow", Action = ["dynamodb:UpdateItem", "dynamodb:GetItem"],
@@ -220,7 +220,7 @@ resource "aws_lambda_function" "learning" {
   timeout     = 900                 # the test step asks the real model some twenty questions
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy
   environment {
-    variables = {
+    variables = merge({
       LEARNING_STORE       = local.learning_store
       LEARNING_DRAFT_MODEL = var.learning_draft_model
       STATE_TABLE          = aws_dynamodb_table.state[0].name
@@ -228,12 +228,12 @@ resource "aws_lambda_function" "learning" {
       DAILY_CALL_CAP       = tostring(local.size.public_calls)
       DAILY_USD_CAP        = tostring(local.size.usd_a_day) # the one cap everybody shares
       ARTIFACTS_BUCKET     = aws_s3_bucket.artifacts.id
-      DATA_KEY             = var.data_key
+      DATA_KEY             = local.sales_data_key
       LLM_PROVIDER         = "bedrock-converse"
       LLM_MODEL            = var.chat_model # the test asks the model the people get
       PYTHONIOENCODING     = "utf-8"
       ANTHROPIC_API_KEY    = "" # never the Anthropic API from here
-    }
+    }, local.warehouse_reader_env)
   }
   depends_on = [aws_cloudwatch_log_group.learning, aws_iam_role_policy.learning,
   aws_ecr_repository_policy.pipeline, aws_iam_role_policy.learning_pull_shared]

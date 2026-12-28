@@ -154,6 +154,13 @@
       ]
     },
     {
+      "Sid": "AppWarehouse",
+      "Effect": "Allow",
+      "Action": ["dsql:DbConnect", "dsql:DbConnectAdmin"],
+      "Resource": "arn:aws:dsql:${region}:${account_id}:cluster/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
       "Sid": "MlflowApps",
       "Effect": "Allow",
       "Action": "sagemaker:CallMlflowAppApi",

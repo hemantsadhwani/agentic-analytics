@@ -53,10 +53,10 @@ $TF -chdir=infra/bootstrap plan -out=boot.tfplan        # expect: 1 to change (t
 $TF -chdir=infra/bootstrap apply boot.tfplan
 ```
 
-**The bootstrap files carry the rights of three features at once** (sales pipeline, long investigations,
-secrets). One plan shows all that is not applied yet: at most **4 to add
-(`aref-deploy-sales` and `aref-deploy-secrets`, each with its attachment), 1 to change (the workload boundary), 0 to
-destroy**. It is 2 to add when the secrets policy is there already.
+**The bootstrap files carry the rights of four features at once** (sales pipeline, long investigations,
+secrets, sales warehouse). One plan shows all that is not applied yet: at most **6 to add
+(`aref-deploy-sales`, `aref-deploy-secrets` and `aref-deploy-warehouse`, each with its attachment), 1 to change
+(the workload boundary), 0 to destroy**. It is less when some of them are there already.
 Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
 Stop if it shows anything else.
 

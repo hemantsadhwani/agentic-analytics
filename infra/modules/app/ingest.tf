@@ -383,7 +383,7 @@ resource "aws_iam_role_policy" "ingest" {
       Resource = [aws_s3_bucket.artifacts.arn] },
       # The value names for the chunks' product stamps.
       { Sid = "ReadWarehouse", Effect = "Allow", Action = ["s3:GetObject"],
-      Resource = ["${aws_s3_bucket.artifacts.arn}/${var.data_key}"] },
+      Resource = ["${aws_s3_bucket.artifacts.arn}/${local.sales_data_key}"] },
       { Sid = "VisionAndEmbeddingModels", Effect = "Allow", Action = ["bedrock:InvokeModel"], # Converse is authorised as InvokeModel
       Resource = local.ingest_model_arns },
       { Sid = "WriteTheDocumentIndex", Effect = "Allow", Action = concat(local.doc_index_read, ["s3vectors:PutVectors", "s3vectors:DeleteVectors"]),
@@ -409,7 +409,7 @@ resource "aws_lambda_function" "ingest" {
     variables = {
       INGEST_STORE        = local.ingest_store
       ARTIFACTS_BUCKET    = aws_s3_bucket.artifacts.id
-      DATA_KEY            = var.data_key # the same warehouse file the pipeline reads
+      DATA_KEY            = local.sales_data_key # only its names: the same file the pipeline opens
       INGEST_PARSER       = var.ingest_parser
       INGEST_VISION_MODEL = var.ingest_vision_model
       INGEST_SECOND_MODEL = var.ingest_second_model

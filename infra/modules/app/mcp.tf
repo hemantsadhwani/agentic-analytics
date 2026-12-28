@@ -54,12 +54,12 @@ resource "aws_lambda_function" "mcp" {
   memory_size      = 512
   timeout          = 30
   environment {
-    variables = {
+    variables = merge({
       ARTIFACTS_BUCKET       = aws_s3_bucket.artifacts.id
       FORECAST_KEY           = local.forecast_key
       FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
       PYTHONIOENCODING       = "utf-8"
-    }
+    }, local.warehouse_reader_env)
   }
   depends_on = [aws_cloudwatch_log_group.mcp, aws_iam_role_policy.mcp]
 }

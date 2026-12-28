@@ -1,6 +1,7 @@
 # Runbook: the sales data pipeline (ADR-0047)
 
-How to switch it on, send a file, read the result, and what to do when a run stops. **Not deployed yet.**
+How to switch it on, send a file, read the result, and what to do when a run stops. On dev since
+28 Dec 2026, off on prod.
 Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`. The live site does not read these tables.
 
 ```bash
@@ -17,10 +18,10 @@ The deploy role may not touch Glue or Athena today. One new managed policy lets 
 
 Apply the bootstrap by hand, never from a workflow.
 
-**The bootstrap files carry the rights of three features at once** (sales pipeline, long investigations,
-secrets). One plan shows all that is not applied yet: at most **4 to add
-(`aref-deploy-sales` and `aref-deploy-secrets`, each with its attachment), 1 to change (the workload boundary), 0 to
-destroy**. It is 2 to add when the secrets policy is there already.
+**The bootstrap files carry the rights of four features at once** (sales pipeline, long investigations,
+secrets, sales warehouse). One plan shows all that is not applied yet: at most **6 to add
+(`aref-deploy-sales`, `aref-deploy-secrets` and `aref-deploy-warehouse`, each with its attachment), 1 to change
+(the workload boundary), 0 to destroy**. It is less when some of them are there already.
 Applying it for one feature gives the rights of the others too. They do nothing while those features are off.
 Stop if it shows anything else.
 
@@ -158,3 +159,24 @@ the next release. New files still land in raw, so nothing is lost. Without the r
 `sales_pipeline_enabled = false` and release. On dev the bucket goes with everything in it (`force_destroy`). On prod
 Terraform refuses to delete a bucket with files. The deploy's plan guard stops a plan that deletes: see
 `prod_and_deploys.md` for how an owner lets one through.
+
+## The warehouse: the site reads Aurora DSQL (ADR-0050)
+
+On dev since 28 Dec 2026. The same steps for prod, one stage at a time.
+
+1. The owner applies the bootstrap lines (`infra/bootstrap`: `deploy_warehouse`, and `AppWarehouse` in the boundary).
+2. Set `sales_warehouse = "load"` and deploy. Run the state machine once. **Check:** the step `Load` is green, and
+   `data/sales_names.sqlite` is in the artifacts bucket.
+3. **Check the answers before anybody reads it.** Copy `data/sales_names.sqlite` from the artifacts bucket. Then run
+   `python -m eval.warehouse_parity_eval --names sales_names.sqlite` with `SALES_WAREHOUSE_URL=dsql://admin@<endpoint>` (your own
+   AWS user has no right to be `aref_reader`). It only reads. No line may say `DIFFERENT`.
+4. Set `sales_warehouse = "read"` and deploy. Ask every example question on the page.
+5. Run the forecast pipeline once: only then do forecasts come from the warehouse.
+
+| If this happens | Do this |
+|---|---|
+| Answers are wrong or slow | Set `sales_warehouse = "load"` and deploy: the site reads its own file again |
+| You want `off` after `read` | Go to `load` first and run the forecast pipeline once. Before that, the forecast store in S3 still points to the cluster |
+| "the names file could not be read" when the app starts | The step `Load` never finished: run the state machine |
+| `relation ... does not exist` | The app is more than three versions behind: publish any code change, so it restarts |
+| `LoadMismatch` | Nothing was switched. Run the state machine again; it starts that version from the beginning |

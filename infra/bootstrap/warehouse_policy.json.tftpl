@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "MakeAppWarehouses",
+      "Effect": "Allow",
+      "Action": ["dsql:CreateCluster", "dsql:TagResource"],
+      "Resource": "arn:aws:dsql:${region}:${account_id}:cluster/*",
+      "Condition": {"StringEquals": {"aws:RequestTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "ManageAppWarehouses",
+      "Effect": "Allow",
+      "Action": [
+        "dsql:GetCluster", "dsql:UpdateCluster", "dsql:DeleteCluster", "dsql:ListTagsForResource",
+        "dsql:TagResource", "dsql:UntagResource", "dsql:GetVpcEndpointServiceName"
+      ],
+      "Resource": "arn:aws:dsql:${region}:${account_id}:cluster/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/project": "agentic-ref"}}
+    },
+    {
+      "Sid": "FirstClusterNeedsItsServiceRole",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::${account_id}:role/aws-service-role/dsql.amazonaws.com/*",
+      "Condition": {"StringEquals": {"iam:AWSServiceName": "dsql.amazonaws.com"}}
+    }
+  ]
+}

@@ -42,6 +42,7 @@ from demand_agent.contracts import (
 
 BASE_URL: ContextVar[str] = ContextVar("demand_base_url", default="http://localhost")
 CARD_CACHE = "public, max-age=300"       # five minutes: the card changes only with a deploy
+BINDINGS = ("JSONRPC", "HTTP+JSON")      # the A2A bindings the app serves; the first is preferred
 REPO = "https://github.com/hemantsadhwani/agentic-analytics"
 JSON = "application/json"
 AGENT_SCHEME = "agentToken"
@@ -53,7 +54,8 @@ EXAMPLE = json.dumps({"kind": "forecast_review_request", "version": CONTRACT_VER
                       "series_id": "total", "period": "2013-06", "trace_id": "inv-example-0001"})
 
 
-def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
+def build_card(base_url: str, token_url: str, resource: str,
+               bindings: tuple[str, ...] = BINDINGS) -> AgentCard:
     base = base_url.rstrip("/")
     scopes = {f"{resource}/{s}": words for s, words in SCOPE_WORDS.items()}
     card = AgentCard(
@@ -67,9 +69,8 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
         provider=AgentProvider(organization="Demand planning (supply chain)", url=REPO),
         documentation_url=REPO,
         supported_interfaces=[
-            AgentInterface(url=base, protocol_binding="JSONRPC", protocol_version="1.0"),
-            AgentInterface(url=base, protocol_binding="HTTP+JSON", protocol_version="1.0"),
-        ],
+            AgentInterface(url=base, protocol_binding=binding, protocol_version="1.0")
+            for binding in bindings],
         capabilities=AgentCapabilities(streaming=False, push_notifications=False,
                                        extended_agent_card=False),
         default_input_modes=[JSON],
@@ -104,8 +105,9 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
     return card
 
 
-def card_modifier(token_url: str, resource: str) -> Callable[[AgentCard], Awaitable[AgentCard]]:
+def card_modifier(token_url: str, resource: str, bindings: tuple[str, ...] = BINDINGS
+                  ) -> Callable[[AgentCard], Awaitable[AgentCard]]:
     """The SDK's per-request card hook: the same card, at this request's own address."""
     async def modify(card: AgentCard) -> AgentCard:
-        return build_card(BASE_URL.get(), token_url, resource)
+        return build_card(BASE_URL.get(), token_url, resource, bindings)
     return modify

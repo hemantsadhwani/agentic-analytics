@@ -295,7 +295,7 @@ the next question  <-  learning/reading.py   puts the known words in, below the 
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `ask.py` | CLI: question → linked subset → SQL → rows. |
-| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). Off by default, not deployed. Nothing in `agentic_reporting` reads its tables yet. |
+| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). On dev since 28 Dec 2026, off on prod. With the warehouse on (ADR-0050) the site reads its published version from Aurora DSQL. |
 
 ### Properties and where each one is enforced
 

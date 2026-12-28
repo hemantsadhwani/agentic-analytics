@@ -60,7 +60,13 @@ variable "ingest_enabled" {
 variable "sales_pipeline_enabled" {
   description = "The sales data pipeline (ADR-0047) in this environment. false: nothing of it exists. The owner applies its bootstrap lines first."
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "sales_warehouse" {
+  description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first."
+  type        = string
+  default     = "read"
 }
 
 variable "guardrail_enabled" {

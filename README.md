@@ -42,7 +42,7 @@ company data is used.
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and seven alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Learning new names (failed its proofs; off, not deployed) | A monthly job that learns a new word when enough different people use it for a known thing: a model drafts, code decides, a few people get it first, and one number takes it back. **Both proofs on real models failed:** 0 of 10 true words learned, then 5 of 10 with 2 false words live. The next design is open; the recommendation is that a person says yes to every word. | [ADR-0046](docs/adr/0046-learning-new-names.md), [runbook](docs/runbooks/learning.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
-| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. Built and tested offline; off by default and not deployed. The live site still reads its SQLite file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
+| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. The site can then read the published version from Aurora DSQL, with no copy of the sales in the app. On dev since 28 Dec 2026; prod still reads its packed file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [ADR-0050](docs/adr/0050-sales-numbers-in-aurora-dsql.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
 | Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
 ### "Why did it change?" investigations
@@ -122,6 +122,9 @@ right outcomes on real models (17 Dec 2026, before deploy): 6 reviews waited for
 were completed by the agent. On the live site, one review of June 2013 came back in 43 seconds, and
 a second person signed it. Since the speed release (on prod 17 Dec 2026) a review takes about 25
 seconds warm and 45 from a cold start on dev; it took 60 and 137 before.
+
+The same agent also ran on Amazon Bedrock AgentCore Runtime, beside Lambda, in a measured trial (28 Dec 2026). The decisions
+were the same in 6 of 6 reviews. It stays on Lambda: [ADR-0051](docs/adr/0051-demand-agent-stays-on-lambda.md).
 
 Limits, said plainly: both agents run in one AWS account, so the boundary is identity, not
 accounts. The sales assistant is the only caller we operate. No streaming and no push.
@@ -309,7 +312,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0049; not every number is used) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0051; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -445,7 +448,9 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0045 which agent pattern for which job](docs/adr/0045-which-agent-pattern-for-which-job.md) ·
 [0046 learning new names from how people ask (failed its proofs)](docs/adr/0046-learning-new-names.md) ·
 [0047 sales data: raw, silver, gold](docs/adr/0047-sales-data-pipeline.md) ·
-[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md)
+[0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md) ·
+[0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md) ·
+[0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
