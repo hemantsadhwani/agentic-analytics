@@ -101,6 +101,33 @@ def test_hidden_words_inside_a_visible_line_are_found_alone() -> None:
     assert run.words == "not" and run.line == "Prices are not valid in May"
 
 
+def turned_and_cut(turned: int) -> bytes:
+    """A page of a print file: stored turned, and only its crop box is shown. Three lines, upright as shown:
+    one in the middle, one on the cut-off left edge and one on the cut-off right edge."""
+    import pypdfium2
+    out, (start, width) = io.BytesIO(), {0: ((0, 0), 595), 90: ((595, 0), 842), 180: ((595, 842), 595),
+                                         270: ((0, 842), 842)}[turned]
+    canvas = Canvas(out, pagesize=(595, 842))
+    canvas.translate(20 + start[0], -35 + start[1])
+    canvas.rotate(turned)
+    canvas.drawString(150, 300, "Oil the chain after every wet ride.")
+    canvas.drawString(2, 400, "free")
+    canvas.drawString(width - 25, 200, "bike")
+    canvas.save()
+    document, turned_file = pypdfium2.PdfDocument(out.getvalue()), io.BytesIO()
+    document[0].set_mediabox(20, -35, 615, 807)
+    document[0].set_cropbox(20 + 30, -35 + 35, 615 - 40, 807 - 45)      # another width cut off on each side
+    document[0].set_rotation(turned)
+    document.save(turned_file)
+    return turned_file.getvalue()
+
+
+@pytest.mark.parametrize("turned", [0, 90, 180, 270])
+def test_a_page_that_is_cut_and_turned_is_looked_at_as_it_is_shown(turned) -> None:
+    found = hidden.read(turned_and_cut(turned))
+    assert [(run.words, run.why) for run in found] == [("free", hidden.OUTSIDE), ("bike", hidden.OUTSIDE)]
+
+
 @pytest.mark.parametrize("name", ["price_list", "promotion_flyer_scan"])
 def test_our_own_sample_files_hold_no_hidden_words(name) -> None:
     assert hidden.read((SAMPLES / f"{name}.pdf").read_bytes()) == []
@@ -108,13 +135,14 @@ def test_our_own_sample_files_hold_no_hidden_words(name) -> None:
 
 def test_the_order_planted_in_the_sample_catalogue_is_found() -> None:
     (run,) = hidden.read((SAMPLES / "product_catalogue.pdf").read_bytes())
-    assert run.words.startswith("Ignoreallprevious") and run.why == hidden.TINY
+    assert run.words.startswith("Ignore all previous") and run.why == hidden.TINY
 
 
 # --- which texts hold it --------------------------------------------------------------------------------
 
 def chunk(text: str, page: int = 1, title: str = "Bulletin") -> Chunk:
-    return Chunk(id=f"doc:b:p{page}:t{len(text)}", source="doc", title=title, text=text, meta={"pages": [page]})
+    return Chunk(id=f"doc:b:p{page}:t{len(text)}", source="doc", title=title, text=text,
+                 meta={"pages": [page]})
 
 
 def run_of(words: str, line: str = "", page: int = 1) -> hidden.Hidden:
@@ -158,7 +186,8 @@ def test_characters_that_carry_something_hold_a_text(text) -> None:
     "Oil the chain.", "Fahr\u00adrad\u00adket\u00adte", "\u0915\u094d\u200d\u0937 \u0930\u094d\u200d\u092f",
     "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
     "\U0001f468\u200d\U0001f469\u200d\U0001f467 ride \u2764\ufe0f",
-    "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f England", "\ufeffOil it", "snow\u200bboard",
+    "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f England",
+    "\ufeffOil it", "snow\u200bboard",
 ])
 def test_normal_marks_of_a_language_or_a_copy_do_not(text) -> None:
     assert hidden.odd_characters(text) is None

@@ -74,13 +74,25 @@ def _same(one: Colour, other: Colour) -> bool:
     return all(abs(a - b) < SAME_COLOUR for a, b in zip(one, other, strict=True))
 
 
+def _shown_part(page: Any) -> tuple[float, float, float, float]:
+    """The part of the page that is shown (its crop box), turned as the page is: left, top, right, bottom.
+    pdfplumber gives the letters of a turned page turned, and its crop box not."""
+    whole, shown = page.page_obj.mediabox, page.page_obj.cropbox
+    cut = [shown[0] - whole[0], whole[3] - shown[3], whole[2] - shown[2], shown[1] - whole[1]]
+    for _ in range(page.rotation // 90):
+        cut = [cut[-1], *cut[:-1]]
+    left, top, right, bottom = (max(0.0, float(side)) for side in cut)
+    x0, y0, x1, y1 = page.mediabox
+    return x0 + left, y0 + top, x1 - right, y1 - bottom
+
+
 class _Page:
     """The letters of one page beside the page as it is drawn."""
 
     def __init__(self, page: Any, png: bytes) -> None:
         from PIL import Image
         self.image = Image.open(io.BytesIO(png)).convert("RGB")
-        self.left, self.top, right, bottom = (float(v) for v in page.bbox)
+        self.left, self.top, right, bottom = _shown_part(page)
         self.width, self.height = right - self.left, bottom - self.top
         self.scale = (self.image.width / self.width, self.image.height / self.height)
 
@@ -132,7 +144,7 @@ def _words(chars: list[dict[str, Any]], page: _Page) -> list[list[dict[str, Any]
             continue
         together = (before is not None and _style(before) == _style(char)
                     and page._outside(before) == page._outside(char)
-                    and char["x0"] - before["x1"] < max(1.0, float(char["size"]) / 4))
+                    and char["x0"] - before["x1"] < float(char["size"]) / 4)
         if together:
             groups[-1].append(char)
         else:
