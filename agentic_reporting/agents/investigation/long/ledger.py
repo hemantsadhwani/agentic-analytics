@@ -22,9 +22,9 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple, Protocol
 
-from agentic_reporting.agents.investigation.long.records import Job, iso, seconds_of
+from agentic_reporting.agents.investigation.long.records import iso, seconds_of
 from agentic_reporting.core.chat_limits import KIND as DAY_KIND
 from agentic_reporting.core.day_budget import step_mark
 from agentic_reporting.core.store.base import AddOptions, PutOptions, StateStore
@@ -33,6 +33,26 @@ LOG = logging.getLogger(__name__)
 STEP = "long_step"
 INLINE_BYTES = 200_000          # a DynamoDB item holds 400 KB, the key and the rest included
 BLOB_FOLDER = "long"
+
+
+class Job(Protocol):
+    """Whatever has steps: a long investigation, or a case of the control tower."""
+    @property
+    def id(self) -> str: ...
+
+    @property
+    def owner(self) -> str: ...
+
+
+class DayBook(NamedTuple):
+    """Where the dollars of a day are counted: an owner's counter of one kind."""
+    owner: str
+    kind: str
+
+
+def own_day(job: Job) -> DayBook:
+    """The day of the job's owner, together with what they spend in the chat."""
+    return DayBook(job.owner, DAY_KIND)
 
 
 @dataclass(frozen=True)
@@ -51,6 +71,7 @@ class Ledger:
     keep_days: int = 90
     clock: Callable[[], float] = field(default=time.time)
     inline_bytes: int = INLINE_BYTES
+    book_of: Callable[[Job], DayBook] = own_day         # whose day pays for a job
 
     def once(self, job: Job, step: str, work: Callable[[], Done]) -> Done:
         """The step's kept result; ``work`` makes it when there is none."""
@@ -109,7 +130,8 @@ class Ledger:
             return
         day = iso(self.clock())[:10]
         expires = int(seconds_of(f"{day}T00:00:00+00:00")) + 3 * 86400
-        for charge in (lambda: self.store.add(job.owner, DAY_KIND, day, {"usd": done.usd},
+        book = self.book_of(job)
+        for charge in (lambda: self.store.add(book.owner, book.kind, day, {"usd": done.usd},
                                               AddOptions(expires_at=expires)),
                        lambda: self.budget is not None and self.budget.spend(done.usd)):
             try:
@@ -118,12 +140,13 @@ class Ledger:
                 LOG.warning("$%.6f of %s is in no book: %s", done.usd, job.id, type(e).__name__)
 
     def _charge(self, job: Job, step: str, record: dict[str, Any]) -> None:
-        """The person's day and everybody's day, each once, on the day the result was kept."""
+        """The day that pays and everybody's day, each once, on the day the result was kept."""
         if record["usd"] <= 0:
             return
         day, mark = record["at"][:10], step_mark(self._key(job, step))
         expires = int(seconds_of(f"{day}T00:00:00+00:00")) + 3 * 86400
-        self.store.add(job.owner, DAY_KIND, day, {"usd": record["usd"], mark: 1},
+        book = self.book_of(job)
+        self.store.add(book.owner, book.kind, day, {"usd": record["usd"], mark: 1},
                        AddOptions(limits={mark: 1}, expires_at=expires))
         if self.budget is not None:
             self.budget.spend_once(self._key(job, step), record["usd"], day)
