@@ -1,13 +1,13 @@
 # 59. Where does the code of one agent live?
 
-**Status:** Decided 29 Dec 2026, not built yet. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
+**Status:** Decided and done 29 Dec 2026, on the branch of the [control tower](../plans/2026-12-29-sales-control-tower.md). Not deployed yet. Five files are still over 600 lines. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
 
-**In one line:** One folder for each agent, with its facts, prompts and tests beside its code; dead code goes, and no product file is over 600 lines.
+**In one line:** One folder for each agent, with its facts, prompts and tests beside its code; dead code goes, and the ceiling for a product file is 600 lines.
 
 ## The problem
-83 modules lie side by side in one folder. To change one agent, a newcomer must first find its parts among all the others.
-Small helpers are written several times, and thirteen product files are over 600 lines.
-Code from tried and dropped ideas still stands next to the code that runs.
+83 modules lay side by side in one folder. To change one agent, a newcomer had to find its parts among all the others.
+Small helpers were written several times, and thirteen product files were over 600 lines.
+Code from tried and dropped ideas still stood next to the code that runs.
 
 ## What we chose
 
@@ -29,20 +29,26 @@ flowchart LR
 ## Why not another way
 | Other way | Why we did not pick it |
 |---|---|
-| Leave the layout, and write a better map | The map is there already. It lists 387 modules and does not say which belong together |
+| Leave the layout, and write a better map | The map was there already. It listed 387 modules and did not say which belong together |
 | A repo for each agent | They share the checker, the state and the sign-in. Those would be copied, and copies drift |
 | Move first, delete later | Then dead code is moved, reviewed and tested for nothing |
 | Rewrite while moving | A review could not tell a move from a change |
 
 ## What it cannot do yet
-- **Nothing is moved or deleted by this page.** The number of lines removed is reported afterwards, not promised.
+- **The package did not get smaller.** Old code went, and the control tower came in the same days (numbers below).
+- Five product files are still over 600 lines.
+- One old function stays: `aref-<env>-chat`. Its removal deletes AWS resources, so a person must run that plan by hand.
 - A folder shows where code is. It does not make a hard function easy.
 
 ## Try it
-Nothing to run yet. The size of today's code is in [the code map](../CODEMAP.md).
+```
+git ls-files 'agentic_reporting/*.py' 'demand_agent/*.py' | xargs wc -l | sort -n | tail     # the longest product files
+make lint                                       # fails when a file or a function over its limit grows
+```
+The size of every module today: [the code map](../CODEMAP.md).
 
 ## In short
-> Each agent has one folder: what it is, its prompts, its tests and its code. I delete first, then move, then tidy, in separate commits, and after each step the numbers must be the same. The aim is that a new engineer opens a folder and can follow it.
+> Each agent has one folder: what it is, its prompts, its tests and its code. I delete first, then move, then tidy, in separate commits, and after each step the numbers must be the same. The aim is that a new engineer opens a folder and can follow it. [Start here](../guide/start_here.md) follows one case through all of them.
 
 ## New words
 | Word | Meaning |
@@ -60,7 +66,7 @@ Nothing to run yet. The size of today's code is in [the code map](../CODEMAP.md)
 |---|---|
 | `agents/sales_chat/` | chat, SQL writer, question reader, documents, forecast and graph questions |
 | `agents/report/`, `agents/investigation/` | the report workflow; the quick and the long investigation |
-| `agents/action/`, `agents/improvement/` | new ([ADR-0055](0055-one-action-behind-an-approval.md), [ADR-0058](0058-the-improvement-team.md)) |
+| `agents/action/`, `agents/improvement/` | new with the tower ([ADR-0055](0055-one-action-behind-an-approval.md), [ADR-0058](0058-the-improvement-team.md)) |
 | `workflows/tower/` | the watcher, the case steps, the records ([ADR-0053](0053-sales-control-tower.md)) |
 | `core/` | models, guards, number checker, tracing, state, sign-in, budgets, prompt loader |
 | `data/`, `api/` | warehouse, ontology, documents; routes and service |
@@ -72,11 +78,29 @@ Nothing to run yet. The size of today's code is in [the code map](../CODEMAP.md)
 2. No CI job, workflow, Terraform file or runbook command names it.
 3. The decision page and the evidence keep the numbers, and name the last commit that held the code.
 
-**Counted on 29 Dec 2026, on `main`:**
+**Before: counted on `main`, commit `fbe6688`, 28 Dec 2026:**
 - 387 modules, 80,039 lines and 4,612 functions in the whole repo (`docs/CODEMAP.md`).
 - 83 modules directly in `agentic_reporting/`.
 - Product files over 600 lines: `chat.py` 1,350, `blocks.py` 1,075, `schema_graph.py` 999, `data/ingest/describe.py` 987, `ontology.py` 912, `forecast_chat.py` 852, `graphdb.py` 808, `service.py` 718, `render_html.py` 701, `demand_agent/taskstore.py` 678, `agents/investigation/agents.py` 635, `agents/investigation/planner.py` 628, `graph.py` 627.
 - The same small helper in several files: `_words`, `_iso` and `_now` in 4 each; `new_id`, `_pct`, `_round` and `_month` in 3 each.
+
+**What was done, in this order:**
+1. **Delete:** eight commits took out 101 files, 75 of them Python, and 16,785 lines (JSON files are not in the lines). Gone: the learning loop, the section writer, the AgentCore and AWS Context trials, two model providers nothing used, the old page and the first demo's Terraform.
+2. **Move:** twelve commits only move. One sorts the package into folders, and one does the same for the tests. Ten split a big file into a package of small modules.
+3. **Tidy:** shared helpers have one home, such as `core/text.py`, `core/clock.py` and `core/aws_clients.py`. Every agent has its `agent.yaml` and its prompts as files.
+
+**After: counted at commit `b538d62`, 29 Dec 2026** (Python files and lines):
+
+| | Before | After |
+|---|---|---|
+| Modules directly in `agentic_reporting/` | 83 | 1 |
+| Product files over 600 lines | 13 | 5 |
+| Product files over 400 lines | 30 | 20 |
+| Product: `agentic_reporting`, `demand_agent`, `forecasting`, `sales_pipeline` | 288 files, 55,804 lines | 414 files, 59,182 lines |
+| `finetuning/` | 28 files, 4,675 lines | 19 files, 3,355 lines |
+| Tests | 214 files, 45,673 lines | 240 files, 47,178 lines |
+
+The five over 600 lines at that commit: `agents/sales_chat/chat.py` 1,315, `api/service.py` 714, `demand_agent/taskstore.py` 678, `agents/investigation/agents.py` 635 and `agents/investigation/planner.py` 628.
 
 **What stays from ADR-0039.** Its limits for new code hold: 400 lines for a module, 50 for a function. The 600 is the new ceiling for the old files. The list of exceptions in `ruff.toml` may only get shorter.
 

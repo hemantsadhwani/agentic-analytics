@@ -1,22 +1,22 @@
 # 57. Which prompt gave this answer?
 
-**Status:** Decided and built 29 Dec 2026. The release gate has not run on the real models yet.
+**Status:** Decided and built 29 Dec 2026. Not deployed yet. The release gate has not run on the real models yet.
 
 **In one line:** Every prompt is a file with a hash, every agent has one page of facts, every release has a record, and no release reaches prod before the real models passed a fixed set of questions.
 
 ## The problem
-A change of one line in a prompt can change every answer. Today many prompts sit inside Python files.
-A trace shows the model of a call, but not which prompt text it was given.
+A change of one line in a prompt can change every answer. Many prompts sat inside Python files.
+A trace showed the model of a call, but not which prompt text it was given.
 CI tests with a fake model. So a prompt that the real model misreads can pass every test.
 
 ## What we chose
 
 ```mermaid
 flowchart LR
-    P[Prompt file and its hash] --> T[On every model call's trace]
+    P[Prompt file and its hash] --> T[On a text model call's trace]
     P --> R[Release record: prompts, models, scores by agent]
     Y[agent.yaml] --> R
-    R --> G{Release gate: 29 questions, real models}
+    R --> G{Release gate: 34 questions, real models}
     G -- at or above the marks --> O[Prod]
     G -- below --> X[Refused]
 ```
@@ -38,8 +38,9 @@ flowchart LR
 ## What it cannot do yet
 - **The gate has not run on the real models yet.** Its first run needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied).
 - It does not ask the graph database, the fine-tuned question reader or the picture prompts.
+- Not every model call has a stamp. Calls that read a picture make no trace step. The document pipeline sends no traces.
 - Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.
-- 29 questions catch a broken prompt, not a small loss of quality.
+- 34 questions catch a broken prompt, not a small loss of quality.
 - A recorded reply shows what the model said then. The gate must ask it again when a prompt or a model changes.
 
 ## Try it
@@ -49,7 +50,7 @@ python -m agentic_reporting.core.release_record --check  # the committed record 
 ```
 
 ## In short
-> For any answer I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 29 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
+> For any answer I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 34 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
 
 ## New words
 | Word | Meaning |
@@ -63,11 +64,11 @@ python -m agentic_reporting.core.release_record --check  # the committed record 
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 - **Files:** `agents/<agent>/prompts/<name>.md` and `agents/<agent>/agent.yaml`. The word for the pattern comes from [ADR-0045](0045-which-agent-pattern-for-which-job.md).
-- **Stamps on each model call's trace:** agent, prompt name and hash, release. Never the prompt's text.
+- **Stamps on the trace of a text model call:** agent, prompt name and hash, release (`core/stamps.py`). Never the prompt's text.
 - **The release record** (`release.json`, written by `.github/workflows/deploy.yml`) holds the release, the commit, the two images, two file hashes and the run id. For each agent it also holds the hashes of its prompts, models, skills and specs.
 - **The gate** (`eval/release_gate.py`) runs in `promote.yml`, in the release's own commit, before anything in AWS changes.
   - It compares the release with the one prod runs now, and asks only the agents whose hashes differ. Every other agent keeps its last score.
-  - The questions are in each agent's `evals/gate.json`: sales chat 12, investigation 7, demand agent 6, report 4. The pass mark is in its `agent.yaml`.
+  - The questions are in each agent's `evals/gate.json`: sales chat 12, investigation 7, demand agent 6, action 5, report 4. The pass mark is in its `agent.yaml`. The improvement team has none: its [proof](0058-the-improvement-team.md) measures it.
   - Below a mark, the promote is refused. So is a run that reaches $0.10: it writes nothing.
   - Scores go to `releases/<sha7>/scores.json`. The Quality page reads `releases/score_history.json`.
   - A release made before the gate passes without a test, so that going back always works.

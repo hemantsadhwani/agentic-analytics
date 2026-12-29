@@ -1,6 +1,6 @@
 # 58. How does a mistake become an improvement?
 
-**Status:** Built 29 Dec 2026, not deployed. It replaces the learning loop of [ADR-0046](0046-learning-new-names.md). The proof below was written before anything was built; **it has not run**.
+**Status:** Built 29 Dec 2026. Not deployed yet, and not run on real models. It replaces the learning loop of [ADR-0046](0046-learning-new-names.md). The proof below was written before anything was built; **it has not run**.
 
 **In one line:** A second team of agents reads the failures, writes a test that fails, changes a prompt or a spec, and opens a pull request that a person approves.
 
@@ -46,7 +46,7 @@ This runs all steps on the 20 faults with a scripted model, for free. It shows t
 ```
 python -m eval.improvement_proof --fake
 ```
-How it is built and started: [the team's README](../../agentic_reporting/agents/improvement/README.md).
+How it is built and started: [the team's README](../../agentic_reporting/agents/improvement/README.md) and [the runbook](../runbooks/improvement_team.md).
 
 ## In short
 > Failures go to a second team. It writes a test that fails, then changes a prompt until the test passes and nothing else got worse. It cannot touch code, and a person approves each change. I plant twenty faults and count how many it finds and repairs. The marks were fixed first, and I report the result whatever it is.

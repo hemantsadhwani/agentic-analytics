@@ -1,6 +1,6 @@
 # 56. Where does feedback go?
 
-**Status:** Decided and built 29 Dec 2026; not deployed yet. Code: `agentic_reporting/core/feedback.py` and `feedback_export.py`.
+**Status:** Decided and built 29 Dec 2026. Not deployed yet, and not run on real models. Code: `agentic_reporting/core/feedback.py` and `feedback_export.py`.
 
 **In one line:** Every signal, from a person or from code, becomes the same small record, and one file a night holds them all.
 
