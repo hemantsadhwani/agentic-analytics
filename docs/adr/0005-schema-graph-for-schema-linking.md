@@ -40,7 +40,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
+python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
 python -m eval.schema_linking_eval --fake
 ```
 
@@ -79,9 +79,9 @@ answer, net in the next). Handing a model the whole schema makes all three more 
 and on a real warehouse the whole schema does not fit in a prompt anyway.
 
 ### Decision
-**The graph holds the map; the warehouse holds the rows.** `agentic_reporting/schema_graph.py`
+**The graph holds the map; the warehouse holds the rows.** `agentic_reporting/data/schema_graph/`
 builds a `networkx` graph from SQLite metadata only (`sqlite_master`, `PRAGMA table_info`,
-`PRAGMA foreign_key_list`). No data row is read; `tests/test_schema_graph.py` proves it with
+`PRAGMA foreign_key_list`). No data row is read; `tests/agents/sales_chat/test_schema_graph.py` proves it with
 an authorizer that denies every non-metadata read during the build.
 
 * Nodes: tables, columns, join keys, governed metrics, metric synonyms.
@@ -111,7 +111,7 @@ metric is loaded into a database's graph only if its table and columns exist the
 (`{sql, uses_metrics, rationale}`) whose prompt holds only `LinkResult.subset()`: the linked
 tables and columns, the join path and the metric definitions. The answer is refused unless
 it passes the report-spec guard (`validate_sql`: one `SELECT`, no `;`, no comments, no write
-keyword) and names only linked metrics. Execution goes through `data.run_query`: `mode=ro`,
+keyword) and names only linked metrics. Execution goes through `query.run_query`: `mode=ro`,
 `PRAGMA query_only`, the 200-row cap, and a new fourth lock, a SQLite authorizer that allows
 reads of the linked tables only. A query that reaches outside the link fails to prepare.
 

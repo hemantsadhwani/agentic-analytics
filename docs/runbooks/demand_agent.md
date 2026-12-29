@@ -24,7 +24,7 @@ none of it is created, and the sales assistant gets `DEMAND_ENABLED=0` only.
 | Lambda (image) | `aref-<env>-demand` | The front door. A function URL with auth `NONE`: the agent card at `/.well-known/agent-card.json` is public; every task call must carry a bearer token, which the code checks. 1024 MB, 30 s. |
 | Lambda (image) | `aref-<env>-demand-worker` | Does one review: reads the warehouse and the forecast store from S3, calls one model, writes the result. 3,008 MB (two CPUs; Terraform var `demand_worker_memory_mb`), 600 s, 1 GB of `/tmp`. AWS retries it 0 times; the code retries once itself. |
 | DynamoDB table | `aref-<env>-demand-tasks` | The agent's tasks and its daily counter. `pk`/`sk`, items expire by the `ttl` attribute. On demand. |
-| Cognito resource server | `aref-<env>-demand` | Three scopes: `review.request`, `review.read`, `review.sign`. |
+| Cognito resource server | `aref-<env>-demand` | Four scopes: `review.request`, `review.request.tower` (the control tower asks, with no person), `review.read`, `review.sign`. |
 | Cognito app client | `aref-<env>-sales-assistant` | The sales assistant's own identity. `client_credentials` only, with a secret; no person signs in through it. Access tokens last 60 minutes. |
 | Cognito group | `demand-planner` | Members may sign off a review, never one they asked for themselves. |
 | IAM roles | `aref-<env>-demand`, `aref-<env>-demand-worker` | Both wear the workload boundary. Front door: items on the task table, invoke the worker, its logs. Worker: read the warehouse and the forecast store, items on the task table, one Bedrock model, its logs. In prod both may also pull dev's pipeline image. |
@@ -134,7 +134,7 @@ sleep 5; aws logs get-query-results --query-id "$QID"
 Logs Insights finds `trace_id` on its own when a log line is one JSON object. Both sides name the
 field `trace_id` and the review `task_id` in every line about a review: the sales assistant's
 events start with `demand_review_`, the agent's with `demand_` (the worker's with
-`demand_worker_`). `tests/test_demand_interop.py` proves one trace id joins both sides' lines,
+`demand_worker_`). `tests/demand_agent/test_demand_interop.py` proves one trace id joins both sides' lines,
 and that no token is in any of them. The investigation's own lines use `trace`
 ([investigations.md](investigations.md) section 8); they are a different id.
 Logs Insights bills per GB of log data scanned; a one-day window over these four groups is small.
@@ -190,7 +190,7 @@ places, both encrypted at rest:
 
 With `secrets_manager_enabled = true` the second place changes: the functions carry only the ARN of a
 secret in AWS Secrets Manager (`DEMAND_CLIENT_SECRET_ID`) and read it when they first need it
-(`agentic_reporting/secret_store.py`, `infra/modules/app/secrets.tf`). CloudTrail then logs each read,
+(`agentic_reporting/core/secret_store.py`, `infra/modules/app/secrets.tf`). CloudTrail then logs each read,
 and it costs $0.40 a month. It is off by default, because the deploy role and the workload boundary
 need new rights first. To switch it on:
 
@@ -211,7 +211,7 @@ The limits that follow:
   by an admin, followed by a normal deploy so the functions get it. Not verified here: whether
   Cognito's own secret-rotation API (a second secret on the same client) suits this, and whether
   the pinned provider (5.100.0) can manage it.
-- The secret only gets tokens with the three review scopes for this one resource server. It cannot
+- The secret only gets tokens with the four review scopes for this one resource server. It cannot
   sign a person in, and it gives no AWS rights.
 
 ## 8. The smoke test
@@ -257,12 +257,12 @@ aws lambda invoke --function-name aref-dev-pipeline --cli-binary-format raw-in-b
 
 A 502 from the agent's address with `PermissionError` in `/aws/lambda/aref-<env>-demand` means
 the image's files are not readable by the function's user. `infra/package_pipeline_source.py`
-sets the mode (`READABLE`); `tests/test_demand_infra.py` checks it.
+sets the mode (`READABLE`); `tests/demand_agent/test_demand_infra.py` checks it.
 
 **One winner when many sign at once, on the real table.** With AWS credentials:
 
 ```bash
-DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/test_demand_store.py -k eight_signers
+DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/demand_agent/test_demand_store.py -k eight_signers
 ```
 
 It writes under random names, counts against its own "day", and deletes its rows.

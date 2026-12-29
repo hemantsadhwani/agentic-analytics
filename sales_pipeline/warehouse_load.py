@@ -17,8 +17,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.warehouse import connect
-from agentic_reporting.warehouse_write import Readers, copy_rows, drop_old, let_read, table_exists
+from agentic_reporting.data.warehouse import connect
+from agentic_reporting.data.warehouse_write import Readers, copy_rows, drop_old, let_read, table_exists
 from sales_pipeline.contract import Column, Contract, Table
 from sales_pipeline.names_file import build_names_file
 from sales_pipeline.parquet import read_rows, table_key

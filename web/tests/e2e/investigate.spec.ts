@@ -12,12 +12,12 @@ async function seriousOrCritical(page: Page) {
 }
 
 test.describe("Investigate page (public, API mocked)", () => {
-  test("the nav entry shows signed out and opens the page; the Ask page has one quiet link, no chip row", async ({ page }) => {
+  test("the link at the foot shows signed out and opens the page; the Ask page has one quiet link, no chip row", async ({ page }) => {
     await installMocks(page);
-    await page.goto("/");
+    await page.goto("/ask");
     await expect(page.getByRole("group", { name: "Investigate" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Why did it change? Multi-agent investigations" })).toHaveAttribute("href", "/investigate");
-    const nav = page.getByRole("navigation", { name: "Main" });
+    const nav = page.getByRole("navigation", { name: "More" });
     await nav.getByRole("link", { name: "Investigate", exact: true }).click();
     await expect(page).toHaveURL(/\/investigate$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Why did it change?");
@@ -129,7 +129,7 @@ test.describe("Investigate page (public, API mocked)", () => {
 test.describe("Investigate on the Ask page (API mocked)", () => {
   test("a why-question asked on Ask still runs the investigation there, plan included", async ({ page }) => {
     await installMocks(page);
-    await page.goto("/?q=" + encodeURIComponent(Q));
+    await page.goto("/ask?q=" + encodeURIComponent(Q));
     const answer = page.getByRole("article", { name: Q });
     await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
     await expect(answer.locator("[data-task]")).toHaveCount(5);

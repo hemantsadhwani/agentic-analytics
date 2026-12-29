@@ -14,8 +14,8 @@ The three arms use the same model and the same 34 golden questions
   means, the words with two meanings and the question to ask, the joins that are safe, the
   roll-ups, and the rule for the last complete date. This is "put the semantic layer in the
   prompt", which is what most teams do first.
-* **C, enforced by code.** The product itself (``agentic_reporting.chat.ask``): code picks the
-  metric, resolves the names, anchors the dates, refuses unsafe joins and checks the SQL; the
+* **C, enforced by code.** The product itself (``agentic_reporting.agents.sales_chat.chat.ask``): code picks
+  the metric, resolves the names, anchors the dates, refuses unsafe joins and checks the SQL; the
   model only writes the SQL over the subset code chose.
 
 Arms A and B may answer with SQL, ask a clarifying question, or refuse, so asking and refusing
@@ -244,7 +244,7 @@ def label(q: dict[str, Any], status: str, sql: str | None, correct: bool) -> str
 # --- the arms --------------------------------------------------------------------------------
 
 def run_prompt_arm(arm: str, q: dict[str, Any], provider: Any, system: str) -> dict[str, Any]:
-    from agentic_reporting.data import run_query
+    from agentic_reporting.data.query import run_query
     t0 = time.perf_counter()
     r: dict[str, Any] = {"arm": arm, "question": q["question"], "metric_choice": q.get("metric"),
                          "expected_status": q["expected_status"]}
@@ -343,8 +343,8 @@ def main(argv: list[str] | None = None) -> int:
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["questions"]
 
     if args.fake:
-        from agentic_reporting.chat import golden_sql
-        from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+        from agentic_reporting.agents.sales_chat.chat import golden_sql
+        from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
         extra = golden_sql(DB) | {question_key(q["question"]): (q["reference_sql"],
                                                                  [q["expected_metric"]])
                                   for q in golden if q.get("reference_sql")}
@@ -354,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         import os
         os.environ["LLM_MODEL"] = args.model
-        from agentic_reporting.providers.router import get_provider
+        from agentic_reporting.core.providers.router import get_provider
         sql_p = ans_p = prompt_p = get_provider(args.provider)
         label_ = f"{args.provider}/{args.model}"
 

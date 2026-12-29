@@ -69,12 +69,12 @@ Arm B is the ReAct agent, C the planner on every question, D the fixed plan, E t
 
 | Step | Pattern | What it is | Where the product uses it |
 |---|---|---|---|
-| 1 | Code or a template | No model call | Routing; an answer that is one number (`chat.py`) |
-| 2 | Routing and a prompt chain | Fixed steps, a model inside some | Chat (`chat.py`); reports, one section per step (`graph.py`) |
-| 3 | Parallel workflow | A fixed plan; independent steps at the same time | Every investigation starts here: all splits, the forecast check, the documents (`investigate/code_first.py`) |
-| 4 | Evaluator and repair | A checker sends bad work back, once | Every flow (`check.py`, `investigate/checker.py`, `demand_agent/note.py`) |
-| 5 | Plan-and-execute | A model writes the plan; workers run it; one more round | The investigation team, when no part stands out (`investigate/planner.py`) |
-| 6 | ReAct | One model loops: think, act, read the result | Capped at two turns in the sales specialist (`investigate/agents.py`); uncapped only as the eval's control (`eval/investigate_single_agent.py`) |
+| 1 | Code or a template | No model call | Routing; an answer that is one number (`agents/sales_chat/chat/code_sentences.py`) |
+| 2 | Routing and a prompt chain | Fixed steps, a model inside some | Chat (`agents/sales_chat/chat/`); reports, one section per step (`agents/report/graph/`) |
+| 3 | Parallel workflow | A fixed plan; independent steps at the same time | Every investigation starts here: all splits, the forecast check, the documents (`agents/investigation/code_first.py`) |
+| 4 | Evaluator and repair | A checker sends bad work back, once | Every flow (`check.py`, `agents/investigation/checker.py`, `demand_agent/note.py`) |
+| 5 | Plan-and-execute | A model writes the plan; workers run it; one more round | The investigation team, when no part stands out (`agents/investigation/planner/`) |
+| 6 | ReAct | One model loops: think, act, read the result | Capped at two turns in the sales specialist (`agents/investigation/agents/sales_analyst.py`); uncapped only as the eval's control (`eval/investigate_single_agent.py`) |
 | 7 | Autonomous agent | It loops until its own stop rule | Not built |
 
 **The four parts of the product.**

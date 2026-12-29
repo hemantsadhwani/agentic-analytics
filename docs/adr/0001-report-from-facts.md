@@ -43,8 +43,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
-pytest -q tests/test_spec.py tests/test_data.py
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
+pytest -q tests/agents/report/test_spec.py tests/data/test_data.py
 ```
 
 ## In short
@@ -81,7 +81,7 @@ A report is a **spec** (`specs/*.yaml`): a title and a list of sections. Each se
 read-only `SELECT` plus a drafting instruction and a word limit. The spec is the template,
 kept in git, reviewed like code, and versioned by the sha256 of its bytes.
 
-For each section the pipeline runs the SQL (`data.py`), flattens every numeric cell into a
+For each section the pipeline runs the SQL (`data/query.py`), flattens every numeric cell into a
 fact keyed `<column>[<row>]`, and hands the model only that section's rows and facts
 (`draft.py`). The model returns prose plus the fact key of every number it used, validated
 against a Pydantic schema. The model never sees other sections' data, never sees the
@@ -100,9 +100,9 @@ Results are capped at 200 rows; a truncated result is flagged to the model.
 * Computation lives in SQL, where it is reproducible and reviewable. "Month-on-month
   change" is a `LAG()` in the spec, not arithmetic in a prompt.
 * Section-by-section drafting makes each call small and each failure local, and lets the
-  graph checkpoint after every section (`graph.py`).
+  graph checkpoint after every section (`agents/report/graph/`).
 * A cross-section narrative ("revenue fell because the West region shrank") can only use
   numbers its own query returns. Sections cannot depend on each other yet.
-* Tests: `tests/test_spec.py`, `tests/test_data.py`.
+* Tests: `tests/agents/report/test_spec.py`, `tests/data/test_data.py`.
 
 </details>

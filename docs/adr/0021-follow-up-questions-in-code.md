@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 python -m eval.chat_threads_eval
-pytest -q tests/test_followup.py tests/test_session.py
+pytest -q tests/agents/sales_chat/test_followup.py tests/agents/sales_chat/test_session.py
 ```
 
 ## In short
@@ -64,8 +64,8 @@ pytest -q tests/test_followup.py tests/test_session.py
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Code:** `agentic_reporting/followup.py` (the rules), `agentic_reporting/session.py`
-(`ask_as`: one turn), small changes in `agentic_reporting/chat.py` (`audit_extra`, the
+**Code:** `agentic_reporting/agents/sales_chat/followup/` (the rules), `agentic_reporting/agents/sales_chat/session/`
+(`ask_as`: one turn), small changes in `agentic_reporting/agents/sales_chat/chat/` (`audit_extra`, the
 `limited` status, the CLI flags).
 
 **The rules, tried in order** (`followup.rewrite`):
@@ -90,7 +90,7 @@ edit.
 * the metric words of the last question are not one run of words;
 * the read-back check fails.
 
-**The read-back check** (`followup.recheck`): the rewritten text is parsed with the same code
+**The read-back check** (`recheck` in `followup/carry_over.py`): the rewritten text is parsed with the same code
 (value index, time rules, schema linking). Its (values, time phrase, metric, ambiguous word)
 must equal exactly what was intended. Tested by breaking the edit on purpose
 (`test_the_recheck_drops_a_wrong_rewrite`).

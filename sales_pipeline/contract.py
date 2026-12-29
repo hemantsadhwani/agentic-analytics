@@ -18,7 +18,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 ROOT = Path(__file__).resolve().parent.parent
 CONTRACT_FILE = ROOT / "specs" / "sales_tables.yaml"
 FACT = "sales"                  # silver name of the one table that holds money
-MONTHLY = "monthly_sales"
 
 
 class _Strict(BaseModel):
@@ -131,9 +130,3 @@ def load_contract(path: Path = CONTRACT_FILE) -> Contract:
     """The contract, read and checked once per process."""
     raw: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
     return Contract.model_validate(raw)
-
-
-def databases(name: str) -> dict[str, str]:
-    """Glue database names of one environment: ``aref-dev`` -> ``aref_dev_sales_gold`` and so on."""
-    base = name.replace("-", "_")
-    return {layer: f"{base}_sales_{layer}" for layer in ("gold", "silver", "ops")}

@@ -74,6 +74,11 @@ data "aws_iam_policy_document" "chat" {
     resources = ["${aws_s3_bucket.artifacts.arn}/${local.forecast_key}"]
   }
   statement {
+    sid       = "ReadTheReleaseScores" # the Quality page (core/quality.py); the release gate writes the file
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.artifacts.arn}/releases/score_history.json"]
+  }
+  statement {
     # Without it, S3 answers a missing store with 403, not 404, and "no store yet" would
     # look like a permission error in the logs. It lists key names only, never contents.
     sid       = "TellMissingFromDenied"
@@ -113,14 +118,14 @@ locals {
     FORECAST_CHECK_SECONDS = tostring(var.forecast_check_seconds)
     PYTHONIOENCODING       = "utf-8"
     ANTHROPIC_API_KEY      = ""
-    }, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
+    }, local.tower_env, local.chat_mcp_env, local.chat_web_env, local.chat_graph_env, local.chat_reader_env, local.chat_investigate_env,
     local.chat_demand_env, local.observability_env, local.chat_guardrail_env, local.backup_env, local.chat_long_env,
-  local.chat_learning_env, local.warehouse_app_env)
+  local.warehouse_app_env, local.tickets_env)
   # observability.tf always sets AR_ENV, and AR_TRACE_EXPORT / AR_METRICS_NAMESPACE unless off;
   # each empty unless switched on (mcp.tf, web.tf, graph.tf, reader.tf); investigate.tf always
   # sets INVESTIGATE_ENABLED (the kill switch, "1" or "0") and PLANNER_MODEL; demand.tf always
   # sets DEMAND_ENABLED ("0" when the agent does not exist) and, with the agent, where it is
-  # and the sales assistant's client id and secret (sensitive); long_investigation.tf and learning.tf: empty unless on
+  # and the sales assistant's client id and secret (sensitive); long_investigation.tf and tower.tf: empty unless on
 }
 
 resource "aws_lambda_function" "chat" {
@@ -128,7 +133,7 @@ resource "aws_lambda_function" "chat" {
   role                           = aws_iam_role.chat.arn
   runtime                        = "python3.12"
   architectures                  = ["arm64"]
-  handler                        = "agentic_reporting.cloud_api.lambda_handler"
+  handler                        = "agentic_reporting.api.cloud_api.lambda_handler"
   filename                       = var.chat_lambda_zip
   source_code_hash               = filebase64sha256(var.chat_lambda_zip)
   memory_size                    = var.chat_memory_mb

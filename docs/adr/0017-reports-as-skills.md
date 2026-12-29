@@ -40,9 +40,9 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.skills list
-python -m agentic_reporting.run --skill quarterly-business-review --provider fake
-pytest -q tests/test_skills.py tests/test_skill_lint.py
+python -m agentic_reporting.agents.report.skills list
+python -m agentic_reporting.agents.report.run --skill quarterly-business-review --provider fake
+pytest -q tests/agents/report/test_skills.py tests/agents/report/test_skill_lint.py
 ```
 
 ## In short
@@ -95,7 +95,7 @@ skills/monthly-business-review/
 ```
 
 ### The rules of the loader
-* **The loader returns the same `ReportSpec`** (`agentic_reporting/skills.py`). It reads
+* **The loader returns the same `ReportSpec`** (`agentic_reporting/agents/report/skills.py`). It reads
   `report.yaml`, swaps each file reference for the file's text, expands includes, and adds
   `prompts/style.md` after each section's prompt (one blank line between). The result goes
   through the same Pydantic model as a YAML spec, so the SQL guard (`validate_sql`),
@@ -121,7 +121,7 @@ skills/monthly-business-review/
   audit row; an edit to a metric the skill does not use leaves the version alone (tested).
   It takes the place of the spec's sha256: same state field, same report footer, same audit
   column. The footer says `skill <name>` instead of `spec <name>`.
-* **Running one:** `python -m agentic_reporting.run --skill monthly-business-review`. The
+* **Running one:** `python -m agentic_reporting.agents.report.run --skill monthly-business-review`. The
   small specs `sales_mbr.yaml`, `ops_weekly.yaml` and the eval's `forecast_outlook.yaml` stay
   plain YAML; they are test fixtures.
 
@@ -132,7 +132,7 @@ skills/monthly-business-review/
    such as `tolerance` or `skip_number_check` fails the load (tested). In the check step the
    number checker runs first, exactly as for a plain spec; the skill's problems are added to
    the same list. They get the same single repair and the same display at the human gate.
-2. **No golden, no merge.** `tests/test_skill_lint.py` fails if a skill has no `golden.json`,
+2. **No golden, no merge.** `tests/agents/report/test_skill_lint.py` fails if a skill has no `golden.json`,
    and `eval/report_eval.py` runs every `skills/*/golden.json` with the three fake providers.
 
 ### A skill is data, not code
@@ -179,7 +179,7 @@ There is no `checks.py` and no Python inside a skill. Two reasons:
 ### Phase 2: metrics, the spine, and a second skill
 * **A metric expression names its table in full** (`FactSales.SalesAmount`), so a query that
   uses `{{ metric: ... }}` must read that table without an alias. This is checked by running
-  the SQL, not by the loader: `tests/test_skill_lint.py` runs every SQL section of every skill
+  the SQL, not by the loader: `tests/agents/report/test_skill_lint.py` runs every SQL section of every skill
   on its sample database when the file is present, and a wrong use fails with SQLite's own
   message ("no such column: FactSales.SalesAmount"). A loader check would need a SQL parser
   (or a fragile regex) to tell `FROM FactSales` from `FROM FactSales AS f`; SQLite already
@@ -206,7 +206,7 @@ There is no `checks.py` and no Python inside a skill. Two reasons:
   * The HTML page took its period only from a `month` column. A quarter has none, so the
     first quarterly page showed the run date as its heading and "vs last period" on its
     tiles. This was the one place where "a new report is only a folder" did not hold. It was
-    fixed afterwards with one small, general change in `render_html.py`: the headline row
+    fixed afterwards with one small, general change in `render_html/`: the headline row
     may carry `period`, `prior_period` and `year_ago_period` text columns, and the page
     shows them as written. So the honest claim is: a new report needs no Python change
     unless it needs a new kind of page element.
@@ -223,12 +223,12 @@ There is no `checks.py` and no Python inside a skill. Two reasons:
 
 ### How to run it
 ```
-python -m agentic_reporting.skills list
-python -m agentic_reporting.skills show monthly-business-review
-python -m agentic_reporting.skills show quarterly-business-review
-python -m agentic_reporting.run --skill monthly-business-review --provider fake \
+python -m agentic_reporting.agents.report.skills list
+python -m agentic_reporting.agents.report.skills show monthly-business-review
+python -m agentic_reporting.agents.report.skills show quarterly-business-review
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake \
     [--forecast-store forecasting/out/forecast_store.sqlite]
-pytest -q tests/test_skills.py tests/test_skill_lint.py
+pytest -q tests/agents/report/test_skills.py tests/agents/report/test_skill_lint.py
 python -m eval.report_eval --fake
 ```
 

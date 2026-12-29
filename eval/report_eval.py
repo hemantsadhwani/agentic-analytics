@@ -16,7 +16,7 @@ publish, with ``--no-gate``) three times:
    number must never reach the page. Every section must publish it as ``[unverified]``.
 
 A golden file with ``"forecast_store": "fixture"`` also gets the fixture forecast store
-(``forecasting/fixture_store.py``, literal numbers) in the temp dir, passed to the graph, so
+(``eval/fixture_store.py``, literal numbers) in the temp dir, passed to the graph, so
 its forecast sections are fetched over the in-process MCP client. Their numbers go through the
 same checks, and each must show its provenance line.
 
@@ -86,14 +86,14 @@ def build_forecast_store(kind: str | None, where: Path) -> Path | None:
     """The forecast store a golden asks for, or None. Only the fixture store exists today."""
     if kind is None:
         return None
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     return build_store(where / "forecast_store.sqlite")
 
 
 def without_provenance(text: str) -> str:
     """Section text minus its forecast provenance line (run id, hash, months): that line is
     drawn by code from the tool's meta, not written by the model, so it is not checked."""
-    from agentic_reporting.render import FORECAST_PREFIX
+    from agentic_reporting.agents.report.render import FORECAST_PREFIX
     return "\n".join(line for line in text.splitlines()
                      if not line.startswith(f"_{FORECAST_PREFIX} ")).strip()
 
@@ -118,7 +118,7 @@ def parse_report(md: str) -> tuple[dict[str, str], dict[str, dict[str, float]]]:
 
 def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any,
              forecast_store: Path | None = None) -> dict[str, Any]:
-    from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
+    from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
 
     graph = build_graph(provider=provider)
     thread = f"eval-{golden['name']}-{type(provider).__name__}"
@@ -135,8 +135,8 @@ def run_once(golden: dict[str, Any], db: Path, out: Path, provider: Any,
 
 def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> list[str]:
     """Failures for a run that must publish with zero unverified numbers."""
-    from agentic_reporting.graph import skill_problems_by_section
-    from agentic_reporting.providers.fake import FABRICATED
+    from agentic_reporting.agents.report.graph import skill_problems_by_section
+    from agentic_reporting.core.providers.fake import FABRICATED
 
     fails: list[str] = []
     path = state.get("published_path")
@@ -166,7 +166,7 @@ def check_clean(golden: dict[str, Any], state: dict[str, Any], label: str) -> li
 def section_number_problems(g: dict[str, Any], text: str, cited: dict[str, Any],
                             state: dict[str, Any], label: str) -> list[str]:
     """One section's failures: a number not in its Sources, a required fact not cited."""
-    from agentic_reporting.check import scan, with_row_count
+    from agentic_reporting.core.check import scan, with_row_count
     fails = []
     # The row count is a fact the checker allows ("the five models" when five rows came
     # back) but Sources do not list, so add it here too (with_row_count, as check.py does).
@@ -184,7 +184,7 @@ def section_number_problems(g: dict[str, Any], text: str, cited: dict[str, Any],
 
 def check_provenance(state: dict[str, Any], md: str, label: str) -> list[str]:
     """Every forecast section was fetched and shows its provenance line on the page."""
-    from agentic_reporting.render import forecast_line
+    from agentic_reporting.agents.report.render import forecast_line
 
     fails: list[str] = []
     for sec in state["spec"]["sections"]:
@@ -201,7 +201,7 @@ def check_provenance(state: dict[str, Any], md: str, label: str) -> list[str]:
 
 def check_fabricating(golden: dict[str, Any], state: dict[str, Any], label: str) -> list[str]:
     """Failures for a run whose model fabricates through the repair."""
-    from agentic_reporting.providers.fake import FABRICATED
+    from agentic_reporting.core.providers.fake import FABRICATED
 
     fails: list[str] = []
     path = state.get("published_path")
@@ -242,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.fake:
         ap.error("pass --fake (a real-provider golden run is not implemented yet)")
 
-    from agentic_reporting.providers.fake import FabricatingProvider, FactsFakeProvider
+    from agentic_reporting.core.providers.fake import FabricatingProvider, FactsFakeProvider
 
     goldens = report_goldens()
     if not goldens:

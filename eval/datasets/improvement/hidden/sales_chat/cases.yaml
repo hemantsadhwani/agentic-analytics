@@ -1,0 +1,146 @@
+# The hidden cases of the agent sales_chat. Only the gate opens this folder; the agents that write tests and fixes never do.
+cases:
+- id: hidden-answer-territories
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question: Which countries have the most orders?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["country", "total_orders"], "rows": [["United States", 12041], ["Australia", 6843]], "facts": {"total_orders[0]": 12041, "total_orders[1]": 6843}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has:
+    - 12,041
+    - 6,843
+    max_sentences: 3
+    only_given_numbers: true
+  sample: The United States has the most orders, 12,041, and Australia has 6,843.
+- id: hidden-forecast-accessories
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question from the forecast table: What do you predict for accessories?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "p10", "p50", "p90"], "rows": [["2014-02", 2210, 2874, 3390]], "facts": {"p10[0]": 2210, "p50[0]": 2874, "p90[0]": 3390}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - forecast
+    - expected
+    - projected
+    has_not:
+    - will
+  sample: Accessories are expected to sell 2874 units in 2014-02.
+- id: hidden-document-price
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+  reply: document
+  input: |-
+    QUESTION:
+    How much does the Sport-100 helmet weigh?
+
+    PASSAGES_JSON:
+    [{"id": "product:sport-100", "title": "Product model Sport-100 (Helmets, Accessories)", "text": "Universal fit, well-vented, lightweight, snap-on visor."}]
+
+    Return the JSON object only.
+  checks:
+    has:
+    - '"found":false'
+  sample: '{"found":false,"text":"","citations":[]}'
+- id: hidden-document-visor
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+  reply: document
+  input: |-
+    QUESTION:
+    Does the Sport-100 helmet have a visor?
+
+    PASSAGES_JSON:
+    [{"id": "product:sport-100", "title": "Product model Sport-100 (Helmets, Accessories)", "text": "Universal fit, well-vented, lightweight, snap-on visor."}]
+
+    Return the JSON object only.
+  checks:
+    has:
+    - '"found":true'
+    - visor
+  sample: '{"found":true,"text":"The Sport-100 has a snap-on visor.","citations":["product:sport-100"]}'
+- id: hidden-sql-top
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+  reply: sql
+  input: |-
+    QUESTION:
+    Which are the top 7 subcategories by units sold?
+
+    LINKED_SCHEMA_JSON:
+    {"group_by": ["DimProductSubcategory.EnglishProductSubcategoryName"], "join_path": ["FactSales.ProductKey = DimProduct.ProductKey", "DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey"], "metrics": {"total_units": {"description": "Units sold through internet and reseller orders together.", "expression": "SUM(FactSales.OrderQuantity)", "grain": "order line, both channels; sum over any dimension or period", "label": "Total units sold", "time_column": "FactSales.OrderDate"}}, "tables": {"DimProduct": {"ProductKey": "INTEGER", "ProductSubcategoryKey": "INTEGER"}, "DimProductSubcategory": {"EnglishProductSubcategoryName": "TEXT", "ProductSubcategoryKey": "INTEGER"}, "FactSales": {"OrderDate": "TEXT", "OrderQuantity": "INTEGER", "ProductKey": "INTEGER"}}}
+  checks:
+    has:
+    - LIMIT 7
+    - SUM(FactSales.OrderQuantity)
+  sample: SELECT DimProductSubcategory.EnglishProductSubcategoryName, SUM(FactSales.OrderQuantity) AS total_units
+    FROM FactSales GROUP BY 1 ORDER BY 2 DESC LIMIT 7
+- id: hidden-turnover
+  agent: sales_chat
+  kind: question
+  input: What was the turnover in France?
+  checks:
+    has:
+    - 'metric: total_sales'
+    - SalesTerritoryRegion = France
+- id: hidden-profit-online
+  agent: sales_chat
+  kind: question
+  input: What is the online profit by category?
+  checks:
+    has:
+    - 'metric: internet_gross_margin'
+    - 'group: DimProductCategory.EnglishProductCategoryName'
+- id: hidden-gross-profit
+  agent: sales_chat
+  kind: question
+  input: Show the gross profit.
+  checks:
+    has:
+    - 'metric: total_gross_margin'
+    - FactSales.SalesAmount - FactSales.TotalProductCost
+- id: hidden-quantity
+  agent: sales_chat
+  kind: question
+  input: What quantity did we sell in Europe?
+  checks:
+    has:
+    - 'metric: total_units'
+    - SUM(FactSales.OrderQuantity)
+    - SalesTerritoryGroup = Europe
+- id: hidden-clothing
+  agent: sales_chat
+  kind: question
+  input: How many online orders were there for Clothing?
+  checks:
+    has:
+    - 'metric: internet_orders'
+    - EnglishProductCategoryName = Clothing
+- id: hidden-colour
+  agent: sales_chat
+  kind: question
+  input: What are the units by color?
+  checks:
+    has:
+    - 'metric: total_units'
+    - 'group: DimProduct.Color'

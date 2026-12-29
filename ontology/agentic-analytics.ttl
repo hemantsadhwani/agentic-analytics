@@ -6,7 +6,7 @@
 
 <https://github.com/hemantsadhwani/agentic-analytics/ontology> a owl:Ontology ;
     rdfs:label "Agentic analytics ontology"@en ;
-    rdfs:comment "Generated from specs/entities.yaml by agentic_reporting.ontology. Do not edit by hand."@en ;
+    rdfs:comment "Generated from specs/entities.yaml by agentic_reporting.data.ontology. Do not edit by hand."@en ;
     owl:versionInfo "entities spec e551fbacd1c6" .
 
 ar:CustomerSegment a owl:Class ;

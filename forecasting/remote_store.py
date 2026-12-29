@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import jsonlines
+from agentic_reporting.core import jsonlines
 
 MISSING = {"404", "NoSuchKey", "NotFound"}
 CHUNK = 1 << 20

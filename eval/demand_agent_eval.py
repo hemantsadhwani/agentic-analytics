@@ -30,7 +30,7 @@ Also reported: the verdict mix, the note's source (model or code), model calls, 
 p50/p95 seconds of the accepted reviews.
 
 ``--fake``: the offline note model (``NoteFake``) and the full backtest computed ONCE and
-reused by every review (``demand_agent.sample``); it proves the harness, the rules and the
+reused by every review (``eval.demand_sample``); it proves the harness, the rules and the
 plumbing, NOT a model's notes. A real run re-tests every model for each accepted review, as
 the cloud worker does, and calls the real note model; ``--limit`` caps the accepted reviews
 it runs and ``--max-usd`` stops it before the spend passes the cap.
@@ -46,7 +46,6 @@ import json
 import math
 import re
 import sqlite3
-import subprocess
 import sys
 import time
 import uuid
@@ -55,6 +54,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from eval import recorded
+from eval.git_state import short_commit
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -99,7 +101,7 @@ class Env:
 
     def __init__(self, store: Path, db: Path, provider: Any, retest: Any = None,
                  label: str = "") -> None:
-        from agentic_reporting.tokens import TokenVerifier
+        from agentic_reporting.core.tokens import TokenVerifier
         from demand_agent.devkeys import DevKeys
         from demand_agent.door import Signin
 
@@ -739,14 +741,6 @@ def select(golden: dict[str, Any], store: Path, ids: str, limit: int | None
     return cases, same
 
 
-def _git() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -764,7 +758,7 @@ class Setup:
 def fake_setup(store: Path | None, db: Path) -> Setup:
     """--fake: the offline note model and the full backtest computed once (on a built store if none)."""
     from demand_agent.note import NoteFake
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
     if store is None:
         built = sample(db)
         return Setup(NoteFake, built.store, built.retest, "fake note model, one backtest reused")
@@ -773,8 +767,8 @@ def fake_setup(store: Path | None, db: Path) -> Setup:
 
 def real_note_model(provider: str, model: str) -> Any:
     """The real note model, made only when a review asks for it."""
-    from agentic_reporting.providers import get_provider
-    return get_provider(provider, model)
+    from agentic_reporting.core.providers import get_provider
+    return recorded.wrap(get_provider(provider, model))
 
 
 def real_setup(args: argparse.Namespace) -> Setup:
@@ -825,7 +819,7 @@ def main(argv: list[str] | None = None) -> int:
         print(stopped)
     if args.out:
         body = {"about": "Demand-agent eval (ADR-0036); labels by code, see eval/demand_agent_eval.py.",
-                "at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
+                "at": datetime.now(UTC).isoformat(timespec="seconds"), "git": short_commit(),
                 "fake": args.fake, "env": setup.label, "store_sha256": _sha(setup.store),
                 "store_matches_case_file": same, "cases_sha256": _sha(CASES),
                 "stopped": stopped or None, "summary": s, "results": results}
@@ -841,7 +835,7 @@ def backtest_once(store: Path, db: Path) -> Any:
     """--fake on a given store: compute the full backtest once, on the store's own month."""
     import pandas as pd
 
-    from demand_agent.sample import Sample
+    from eval.demand_sample import Sample
     from forecasting import models
     from forecasting.backtest import run_backtest
     from forecasting.panel import load_panel
@@ -853,4 +847,4 @@ def backtest_once(store: Path, db: Path) -> Any:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

@@ -24,9 +24,10 @@
 locals {
   # Merged into the chat environment (api.tf: the zip chat, service and AG-UI functions), the
   # report function (web.tf) and the demand front door and worker (demand.tf). The values come
-  # from var.name, var.trace_export and var.metrics_namespace (variables_observability.tf).
+  # from var.name, var.release, var.trace_export and var.metrics_namespace (variables_observability.tf).
   observability_env = merge(
     { AR_ENV = local.name },
+    var.release != "" ? { AR_RELEASE = var.release } : {},
     var.trace_export != "off" ? { AR_TRACE_EXPORT = var.trace_export } : {},
     var.metrics_namespace != "" ? { AR_METRICS_NAMESPACE = var.metrics_namespace } : {},
   )
@@ -205,7 +206,7 @@ resource "aws_cloudwatch_metric_alarm" "budget_near_cap" {
   alarm_actions       = [aws_sns_topic.alarms.arn]
 }
 
-# The public Operations page (/ops on the site; agentic_reporting/ops.py): two read-only routes on
+# The public Operations page (/ops on the site; agentic_reporting/core/ops.py): two read-only routes on
 # the agent service. Every /api route is declared on API Gateway (no catch-all); the stage's
 # throttling covers them, and the service caches the summary for 60 s.
 resource "aws_apigatewayv2_route" "ops" {

@@ -26,8 +26,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.data import run_query
-from agentic_reporting.schema_graph import load_metrics
+from agentic_reporting.data.query import run_query
+from agentic_reporting.data.schema_graph import load_metrics
 from sales_pipeline.__main__ import copy_sample
 from sales_pipeline.contract import Contract, load_contract
 from sales_pipeline.parquet import read_rows, table_key

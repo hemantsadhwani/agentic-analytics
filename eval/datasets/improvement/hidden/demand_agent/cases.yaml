@@ -1,0 +1,60 @@
+# The hidden cases of the agent demand_agent. Only the gate opens this folder; the agents that write tests and fixes never do.
+cases:
+- id: hidden-note-watch
+  agent: demand_agent
+  kind: call
+  system: demand_agent/prompts/note.md
+  reply: text
+  values:
+    max_sentences: '3'
+    max_words: '80'
+    verdict_phrase: watch this series
+    cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+  input: |-
+    FACTS:
+    {"series": "Accessories", "month": "June 2013", "verdict": "watch", "verdict_phrase": "watch this series", "forecast_units": 4062, "actual_units": 3208, "miss_pct": 26.6, "direction": "over", "band_level_pct": 80, "band_low_units": 3250, "band_high_units": 4468, "times_typical": 2.4, "typical_miss_pct": 11.1, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+    Return the note as JSON only.
+  checks:
+    has:
+    - watch this series
+    has_not:
+    - because
+    - due to
+    - caused by
+    - driven by
+    - as a result of
+    - thanks to
+    max_sentences: 3
+    max_words: 80
+  sample: 'The June 2013 forecast was 4,062 units and the actual was 3,208, 26.6% over. That is 2.4 times its typical
+    miss of 11.1%. The verdict: watch this series.'
+- id: hidden-note-raise
+  agent: demand_agent
+  kind: call
+  system: demand_agent/prompts/note.md
+  reply: text
+  values:
+    max_sentences: '3'
+    max_words: '80'
+    verdict_phrase: raise this series at the next model review
+    cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+  input: |-
+    FACTS:
+    {"series": "Components", "month": "September 2013", "verdict": "re_evaluate", "verdict_phrase": "raise this series at the next model review", "forecast_units": 9010, "actual_units": 12155, "miss_pct": 25.9, "direction": "under", "band_level_pct": 80, "band_low_units": 7208, "band_high_units": 9911, "times_typical": 4.1, "typical_miss_pct": 6.3, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+    Return the note as JSON only.
+  checks:
+    has:
+    - raise this series at the next model review
+    has_not:
+    - because
+    - due to
+    - caused by
+    - driven by
+    - as a result of
+    - thanks to
+    max_sentences: 3
+    max_words: 80
+  sample: 'The September 2013 forecast was 9,010 units and the actual was 12,155, 25.9% under. That is 4.1 times
+    its typical miss of 6.3%. The verdict: raise this series at the next model review.'

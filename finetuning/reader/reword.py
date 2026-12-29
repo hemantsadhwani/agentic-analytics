@@ -26,7 +26,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from agentic_reporting.metric_words import metric_words_ok
+from agentic_reporting.agents.sales_chat.metric_words import metric_words_ok
 from finetuning.reader import config, verify
 from finetuning.reader import vocab as vocab_mod
 from finetuning.reader.schema import ReadRequest

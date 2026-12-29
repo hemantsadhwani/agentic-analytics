@@ -1,0 +1,51 @@
+# What the sales chat is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
+name: sales_chat
+job: Answer one question about sales, forecasts, documents or how names relate, with every number checked by code.
+owner: analytics-team
+pattern: [routing, prompt chain, evaluator and repair]
+models:
+  - id: google.gemma-3-12b-it
+    used_for: the SQL, the first graph query, the forecast tool, and the words of an answer
+  - id: deepseek.v3.2
+    used_for: the graph query when the first model's is refused, the check of new documents, and the backup of the model above
+  - id: amazon.nova-micro-v1:0
+    used_for: the question reader, a tuned copy (READER_MODEL_ID names its deployment; not set means no reader)
+  - id: apac.amazon.nova-lite-v1:0
+    used_for: captions of pictures and scanned pages when a document comes in
+  - id: amazon.titan-embed-text-v2:0
+    used_for: search in the documents
+prompts:
+  - answer
+  - describe_caption
+  - describe_read
+  - describe_system
+  - document_answer
+  - forecast_answer
+  - forecast_pick
+  - read_request
+  - screen_each_part
+  - screen_one_word
+  - screen_task
+  - sql_writer
+  - text_to_cypher
+tools:
+  - {name: governed_sql, access: read}
+  - {name: graph_query, access: read}
+  - {name: document_search, access: read}
+  - {name: list_series, access: read}
+  - {name: get_forecast, access: read}
+  - {name: forecast_vs_actual, access: read}
+  - {name: explain_forecast, access: read}
+  - {name: backtest_report, access: read}
+limits:
+  steps: 15         # the longest path: two models try the graph (8 calls, 4 queries), then the documents (1 search, 2 calls)
+  cost_usd: none    # what applies: one signed-in person's dollars a day (CHAT_DAILY_USD, core/chat_limits.py),
+                    # and the whole system's daily budget (core/day_budget.py)
+  seconds: 120      # the streaming function's timeout (agui_timeout_s); /api/ask stops at 29
+eval:
+  set: eval/datasets/golden/chat_questions_adventureworks.json     # run by eval/chat_eval.py
+  pass_mark: 1.0    # the script's own rule; Gemma got 34 of 34 on 9 Dec 2026
+talks_to:
+  - {who: investigation, how: state}
+  - {who: forecast store, how: mcp}
+  - {who: demand_agent, how: a2a}

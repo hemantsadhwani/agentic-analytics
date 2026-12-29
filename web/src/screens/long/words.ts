@@ -1,4 +1,4 @@
-// Words for the codes of a long investigation (agentic_reporting/long_investigation/views.py).
+// Words for the codes of a long investigation (agentic_reporting/agents/investigation/long/views.py).
 import type { Tone } from "@agentic/console-kit/status-pill";
 import type { LongJob } from "@/api/long";
 

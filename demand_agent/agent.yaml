@@ -1,0 +1,21 @@
+# What the demand agent is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
+name: demand_agent
+job: Review one forecast that missed, give the verdict in code, and write a short note for a demand planner.
+owner: Demand planning (supply chain)
+pattern: [prompt chain, evaluator and repair]
+models:
+  - id: google.gemma-3-12b-it
+    used_for: the words of the note
+prompts: [note]
+tools:
+  - {name: backtest, access: read}
+limits:
+  steps: 10         # 8 models tested again, and at most 2 model calls for the note
+  cost_usd: none    # what applies: a number of reviews a day (DEMAND_DAILY_CAP, 40); its dollars are not
+                    # counted in the sales system's daily budget
+  seconds: 600      # the worker function's timeout (infra/modules/app/demand.tf)
+eval:
+  set: eval/datasets/golden/demand_review_cases.json     # run by eval/demand_agent_eval.py
+  pass_mark: 1.0    # the script's own rule; Gemma got 235 of 235 on 17 Dec 2026
+talks_to:
+  - {who: sales_chat, how: a2a}

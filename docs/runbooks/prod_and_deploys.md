@@ -53,8 +53,9 @@ Costs are AWS list prices as I understand them, **not checked on the pricing pag
    You should see `arn:aws:iam::<account>:user/agentic-builder`, never another project's user.
    Cost: $0.
 
-3. **Publish the workflows, then read this repository's OIDC subject.** The four workflows sit in
-   `.github/workflows/`: `ci.yml`, `deploy.yml`, `promote.yml`, `destroy.yml`. Push to `main`, then open the repository's
+3. **Publish the workflows, then read this repository's OIDC subject.** The workflows sit in
+   `.github/workflows/`. Four matter here: `ci.yml`, `deploy.yml`, `promote.yml`, `destroy.yml`. The other two are
+   `scan.yml` (looks for known holes in the packages) and `improve.yml` ([its runbook](improvement_team.md)). Push to `main`, then open the repository's
    **Actions** tab. The `deploy` run shows one green job, **Show the OIDC subject**, and the
    others skipped (no role yet). Its log ends with:
    ```
@@ -290,9 +291,8 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     - `chat_lambda.zip: OK` (the zip the build job made);
     - the plan guard's `Plan: 0 to add, N to change, 0 to destroy.`, all updates: the chat and
       report functions (the zip built on Linux), the pipeline function if a new image was built,
-      and site files whose content changed (more if `infra/site/` was redesigned since dev's last
-      apply; new files show as adds). If the guard says `STOP`, nothing was applied: read the
-      listed deletes;
+      and `config.json`. The page's files are not in the plan (ADR-0031). If the guard says `STOP`,
+      nothing was applied: read the listed deletes;
     - `all checks passed` (the smoke test);
     - the release: `digest=sha256:...`, `image_uri=...@sha256:...`, `release_tag=release-<sha7>`,
       three `upload: ... to s3://aref-dev-artifacts-<account>/releases/<sha7>/...` lines
@@ -320,6 +320,9 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     - `release.json` (its `commit` starts with `<sha7>`, its `image_uri` is step 25's);
     - `digest=sha256:...` and `image_uri=...` from `resolve`, equal to `release.json`'s;
     - `chat_lambda.zip: OK` (the zip dev ran, checked against the sha256 stored with it);
+    - the release gate (ADR-0057): `release-<sha7> against release-...: to measure: ...`, a score for each
+      agent, and its cost. When no agent changed it says `no agent` and costs $0. It needs the deploy
+      role's right from step 40;
     - the plan guard's `Plan: 0 to add, N to change, 0 to destroy.` On this first promotion: the
       chat and report functions (prod was made from the laptop's zip), the pipeline function if
       the digest differs from `release-f94d7de`'s, site files that changed (new files are adds),
@@ -371,7 +374,8 @@ would then fail. Destroy prod first (step 31), or leave dev up.
 
 ## Part F: the React console and the AG-UI stream (ADR-0031)
 
-Nothing in this part has run yet. It says what each step should show.
+**This part has run:** dev has served the React console since 9 Dec 2026 (commit `24cfecd`), and prod does so too. What each
+step showed was not written down, so its rows under Evidence are empty. Each step below says what it should show.
 
 **What changes, in one picture.** The page is no longer Terraform objects: the build job builds
 `web/` once and packs `web.zip`; the dev job uploads it after the apply; the release keeps it;
@@ -402,7 +406,7 @@ flowchart LR
 | 7. Smoke test, then the release | A failed smoke test makes no release; dev keeps the new page; prod is untouched. |
 
 In the window between steps 2 and 5 the old page runs under the new strict CSP. It loads only its
-own CSS and scripts (`tests/test_web_deploy.py::test_the_old_page_files_are_csp_clean`), so it
+own CSS and scripts (`tests/infra/test_web_deploy.py::test_the_old_page_files_are_csp_clean`), so it
 works, except its report preview: a `srcdoc` frame inherits the page's CSP, which blocks the
 report's inline style and script.
 
@@ -414,7 +418,7 @@ report's inline style and script.
     statement names every response headers policy in the account. On 8 Dec 2026 the account had
     no custom one (`aws cloudfront list-response-headers-policies --type custom`: none).
     ```bash
-    $PY -m pytest -q tests/test_deploy_pipeline.py
+    $PY -m pytest -q tests/infra/test_deploy_pipeline.py
     $TF -chdir=infra/bootstrap plan -out=boot.tfplan
     $TF -chdir=infra/bootstrap apply boot.tfplan
     ```
@@ -492,6 +496,21 @@ report's inline style and script.
     `assets/` object only when it is older than 30 days AND no `web.zip` of the last 10 releases
     holds it (a page open in a tab, or a rollback, may still ask for it). Not automated yet.
 
+## Part G: the right the release gate needs (ADR-0057)
+
+Not applied yet (29 Dec 2026). Until it is, a promote of a release whose agents changed stops at the gate, before
+anything in prod changes.
+
+40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
+    `aref-deploy-release-gate` allows `bedrock:InvokeModel` on Gemma 3 12B and DeepSeek V3.2 in this
+    region, and nothing else.
+    ```bash
+    $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
+    $TF -chdir=infra/bootstrap apply bootstrap.tfplan
+    ```
+    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy and its attachment. If the
+    plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
+
 ## What could fail on the first run (most likely first)
 
 1. **The role cannot be taken on:** `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
@@ -517,8 +536,8 @@ report's inline style and script.
    unknown. Use `$TF` from step 1.
 7. **A stale lock** after a cancelled run: `Error acquiring the state lock`. Make sure no run is
    active, then `$TF -chdir=infra/envs/<env> force-unlock <lock id>`.
-8. **GitHub minutes:** a private repository has a monthly allowance; one deploy uses about
-   25 to 40 runner minutes, one promotion about 5 to 10 (see the cost table).
+8. **GitHub minutes:** GitHub does not bill standard runners in a public repository, and this one is public. A private
+   copy has a monthly allowance: one deploy uses about 25 to 40 runner minutes, one promotion about 5 to 10.
 9. **Promote refuses the release:** `No release release-... in S3 (no zip)`. Only releases made by
    `deploy.yml` after this change have a zip in S3; `release-f94d7de` (tagged by hand on 5 Dec)
    has an image but no zip, so it cannot be promoted, by design. Use the release the deploy run's
@@ -539,21 +558,29 @@ report's inline style and script.
 14. **ADR-0031, `/chat` answers `403` (S3's AccessDenied XML):** the path function is not on the
    site behaviour, or not published. `/` and `/privacy.html` still work.
 
+15. **The release gate refuses (ADR-0057).** Nothing was applied, and prod runs what it ran. Read the named
+   questions in the step's log.
+   - `below its pass mark`: a changed prompt or model answers worse. Fix it, deploy to dev, promote the new release.
+   - `AccessDenied` on `bedrock:InvokeModel`: step 40 was not applied.
+   - The money limit was reached: run it again. Replies that were paid once are read back from dev's bucket.
+
 ## What it costs
 
 | Item | Price assumed (not checked) | Use | Cost |
 |---|---|---|---|
 | State bucket | S3 about $0.025 per GB-month | two state files, about 0.5 MB, 90 days of old versions | about $0 |
-| Prod at rest | as dev: 2 alarms × $0.10 a month; S3 and DynamoDB tiny | always on | about $0.007 a day |
+| Prod at rest, 5 Dec 2026 | 2 alarms × $0.10 a month; S3 and DynamoDB tiny. There are [more alarms](observability.md) since | always on | about $0.007 a day then |
 | Released images | ECR about $0.10 per GB-month | dev's repository keeps up to 20 `release-*` images of about 0.7 GB, plus the last 5 | about $0.002 per image per day |
 | Prod schedule | Lambda 2 GB × about 120 s | once a month | about $0.003 a month |
 | One deploy run | CodeBuild $0.05 only if the image source changed; Titan under $0.0001; a smoke test about $0.001 | per push to `main` that touches the product | $0.001 to $0.06 |
 | One promotion | a smoke test about $0.001 | by hand | about $0.001 |
+| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops; not measured yet |
 | Releases in S3 | S3 about $0.025 per GB-month | one zip of about 17 MB per release | about $0.0004 per release per month |
-| GitHub Actions | private repository: free minutes each month, then billed per minute | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 within the allowance |
+| GitHub Actions | standard runners are free in a public repository | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 |
 | Bootstrap, IAM, OIDC | free | once | $0 |
 
-**Per idle day, dev and prod together:** about $0.02 (4 alarms, one or two images, S3).
+**Per idle day, dev and prod together, on 5 Dec 2026:** about $0.02 (4 alarms, one or two images, S3). Parts added since have
+their idle cost in their own runbooks.
 
 ## Evidence
 

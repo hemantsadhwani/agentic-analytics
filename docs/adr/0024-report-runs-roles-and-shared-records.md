@@ -42,8 +42,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --user ravi
-python -m agentic_reporting.run --resume --thread <thread> --decision approve --user asha --role approver
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --user ravi
+python -m agentic_reporting.agents.report.run --resume --thread <thread> --decision approve --user asha --role approver
 ```
 
 ## In short
@@ -75,7 +75,7 @@ python -m agentic_reporting.run --resume --thread <thread> --decision approve --
 A report is shared because the team reads it and a schedule may start it. If each run were
 owned by its starter, a scheduled run would have no owner, and an approver could not see it.
 
-### The one door: `agentic_reporting/approval.py`
+### The one door: `agentic_reporting/agents/report/approval.py`
 - `decide(graph, thread, user, decision, note="", *, four_eyes=None)` checks, in order: the
   thread exists and is paused at the gate (else `NotPaused`); `"approver" in user.roles` (else
   `NotAllowed`, a `PermissionError`); with four-eyes on, `decision == "approve"` and
@@ -84,9 +84,9 @@ owned by its starter, a scheduled run would have no owner, and an approver could
   `{"decision", "by": user.user_id, "roles", "note"}`. The note is cut to 500 characters.
 - **Why before:** LangGraph keeps the first answer given to a paused run. We tested a node
   that raised on a bad answer: every later answer replayed the same bad answer and failed.
-  So a refusal must never reach the graph. `tests/test_report_users.py` proves a refused user
+  So a refusal must never reach the graph. `tests/agents/report/test_report_users.py` proves a refused user
   leaves the run paused, and an approver can still decide it.
-- **Backstop in the gate** (`graph.read_answer`): an answer without a valid user id or without
+- **Backstop in the gate** (`read_answer` in `agents/report/graph/gate.py`): an answer without a valid user id or without
   the `approver` role is recorded as `rejected`, never published. It fails closed, it does not
   raise (see above). Tested with three hand-made answers.
 - `decided_by` is `user.user_id`. `$REPORT_APPROVER` and `DEFAULT_APPROVER` are gone; a test
@@ -102,11 +102,11 @@ owned by its starter, a scheduled run would have no owner, and an approver could
 - The user is `started_by` on a new run and the decider on `--resume --decision`.
 - A refusal prints `REFUSED thread=<t>: <reason>. Nothing was published or recorded.` and
   exits **3**. A bad `--user` exits 2.
-- The printed hint is `approve: python -m agentic_reporting.run --resume --thread <t> --decision
+- The printed hint is `approve: python -m agentic_reporting.agents.report.run --resume --thread <t> --decision
   approve --role approver [--checkpoint-db <path>]`. A test runs it exactly as printed.
 - `--note "..."` adds a note to the audit row.
 
-### The audit log on the state store: `agentic_reporting/audit.py`
+### The audit log on the state store: `agentic_reporting/core/audit.py`
 - Owner `org`, kind `audit`, key = thread id, written with `create_only=True`. A replay
   writes no second row, on every back end. Tested on memory, SQLite and DynamoDB (moto).
 - Rows gain `started_by` and `note`. `created_at` is the gate's `decided_at`, saved in the
@@ -163,6 +163,6 @@ all threads" instead of open threads. Run against real DynamoDB on 5 Dec 2026 (A
 runs paused, one approved, one rejected).
 
 ### Tests
-`tests/test_report_users.py`, `tests/test_cli.py`, `tests/test_graph.py`.
+`tests/agents/report/test_report_users.py`, `tests/agents/report/test_cli.py`, `tests/agents/report/test_graph.py`.
 
 </details>

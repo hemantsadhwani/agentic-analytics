@@ -52,7 +52,7 @@ ROOTS = {
              # the sales warehouse (ADR-0050): SQL into Postgres's words, and the line to Aurora DSQL
              "sqlglot>=30,<31", "psycopg[binary]>=3.2,<4"],
     # The pipeline image: the [forecast] extra, plus the light core the pipeline imports
-    # (agentic_reporting.data reads the warehouse; spec.py uses pydantic and yaml).
+    # (agentic_reporting.data.query reads the warehouse; spec.py uses pydantic and yaml).
     # sagemaker-mlflow: lets MLflow take a SageMaker MLflow App ARN as its tracking URI.
     # The demand-planning agent (ADR-0036) runs this same image with its own two commands: the
     # official A2A SDK with its routes (a2a-sdk[fastapi]) and PyJWT to verify both tokens.

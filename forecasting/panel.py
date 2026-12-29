@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from agentic_reporting.data import run_query
+from agentic_reporting.data.query import run_query
 from forecasting import config
 from forecasting.contracts import LEVELS, MIN_HISTORY, series_id
 from forecasting.hierarchy import sum_panel

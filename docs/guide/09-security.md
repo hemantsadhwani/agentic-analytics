@@ -38,7 +38,7 @@ On the web, people sign in (Cognito), and the service checks every token itself.
 ## Try it
 
 ```
-pytest -q tests/test_spec.py tests/test_data.py
+pytest -q tests/agents/report/test_spec.py tests/data/test_data.py
 ```
 
 ## Common mistakes
@@ -77,9 +77,9 @@ Every query, from a report spec or from the chatbot's model, passes four locks:
 | Lock | What it stops | Where |
 |---|---|---|
 | SQL text check | anything but one `SELECT`; `;`, comments, and words like `DROP`, `ATTACH`, `PRAGMA` | `spec.validate_sql` |
-| Read-only connection | the database file is opened in read-only mode, so SQLite refuses writes | `data.connect_ro` |
-| Read-only setting | `PRAGMA query_only = ON` on the connection | `data.connect_ro` |
-| Table allow-list | the chatbot's query may read only the tables the linker chose; anything else fails before it runs | `data.only_tables` |
+| Read-only connection | the database file is opened in read-only mode, so SQLite refuses writes | `query.connect_ro` |
+| Read-only setting | `PRAGMA query_only = ON` on the connection | `query.connect_ro` |
+| Table allow-list | the chatbot's query may read only the tables the linker chose; anything else fails before it runs | `query.only_tables` |
 
 **In an enterprise.** A database role with `SELECT` only, on a read replica, plus
 **row-level security** (RLS): the database itself filters rows by the user's region or
@@ -122,7 +122,7 @@ and a test exist.
 | LLM07 System prompt leakage | secrets in prompts | prompts hold no secrets or keys | built |
 | LLM08 Vector and embedding weaknesses | attacks through the search index | retrieved text treated as data, instruction-like chunks quarantined at ingestion, numbers checked against cited chunks, one embedding model per index ([chapter 13](13-rag-in-this-build.md)); a permission filter before ranking is designed for the enterprise version (row-level security on chunks) | built, except the permission filter (designed) |
 | LLM09 Misinformation | confident wrong answers | number checker; ask instead of guess; show SQL and assumptions | built |
-| LLM10 Unbounded consumption | runaway cost or denial of service | per-run budgets (`budget.py`); fail-closed pricing; one repair, never a loop; daily caps for the public page and for each person (`demo_api.py`, `session.py`); a per-minute limit (`ratelimit.py`) and API Gateway throttling; caps on each investigation and a daily count | built |
+| LLM10 Unbounded consumption | runaway cost or denial of service | per-run budgets (`budget.py`); fail-closed pricing; one repair, never a loop; daily caps for the public page and for each person (`demo_api.py`, `agents/sales_chat/session/`); a per-minute limit (`ratelimit.py`) and API Gateway throttling; caps on each investigation and a daily count | built |
 
 ### Prompt injection, in a little more detail
 
@@ -146,14 +146,14 @@ very little.
 ### Layer 4. Everything is recorded
 
 * Reports: one audit row per publish or reject, with model, cost and spec version.
-* Chatbot, on the command line only (`python -m agentic_reporting.chat`, with or without
+* Chatbot, on the command line only (`python -m agentic_reporting.agents.sales_chat.chat`, with or without
   `--user`; on by default): one line per question in a local file, each holding the SHA-256
   fingerprint of the previous line (a **hash chain**). Editing or deleting an old line breaks
   the chain, so tampering shows.
 * Chatbot in the cloud: no hash chain. The public page prints one JSON log line per question
   (`demo_api.py`); the signed-in chat sets no audit file (`web_api.py`).
 * Investigations: one run record per run in the state table (plan, tasks, findings, checks,
-  model calls and cost), kept 90 days (`investigate/record.py`).
+  model calls and cost), kept 90 days (`agents/investigation/record.py`).
 
 **In an enterprise.** Logs go to a central, append-only store with retention rules, alerts on
 unusual use, and access reviews.
@@ -161,9 +161,9 @@ unusual use, and access reviews.
 ### What is not built yet (say it first)
 
 * Row-level security per user.
-* Dependency vulnerability scanning in CI.
 
-Built since this list was first written: sign-in and roles (Cognito with Google or an
+Built since this list was first written: a scan of the packages for known holes
+(`.github/workflows/scan.yml`; it warns and stops no deploy), sign-in and roles (Cognito with Google or an
 admin-made account, the `approver` group: `infra/modules/app/auth.tf`; tokens checked in the
 service: `tokens.py`; owners and roles: `identity.py`), and rate limits, daily caps and a kill
 switch for the public page (`ratelimit.py`, `demo_api.py`, `api_enabled`).

@@ -69,7 +69,7 @@ sources:
     kind: files
     label: data note
     # Facts about the AdventureWorks data itself (where it ends, months with no orders), one
-    # per "## " section. Each one is checked against the warehouse by tests/test_investigate_docs.py.
+    # per "## " section. Each one is checked against the warehouse by tests/agents/investigation/test_investigate_docs.py.
     requires: [FactInternetSales, FactResellerSales]
     folder: specs/data_notes
 

@@ -6,6 +6,8 @@
 > nothing when idle (ADR-0029). The Kubernetes files exist for a laptop cluster; no EKS cluster is running.
 > Checkpoints on AWS are in DynamoDB, not Postgres (ADR-0024).
 
+> `infra/demo/`, named below, was the first demo stack. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 ## The problem
 We have two kinds of agent work: weekly reports and a live chatbot.
 Today the chatbot is one cloud function with a 29-second limit.
@@ -102,7 +104,7 @@ shared state, traces. It must not tie the business logic to one cloud's agent AP
 with the approver. Nothing in `agentic_reporting/` imports a cloud SDK for hosting.
 
 **2. Models stay serverless.** Bedrock serves them (default `google.gemma-3-12b-it`, fallback
-`deepseek.v3.2`, ADR-0004 and `eval/model_bench.py`), in-region, through `agentic_reporting/providers/`.
+`deepseek.v3.2`, ADR-0004 and `eval/model_bench.py`), in-region, through `agentic_reporting/core/providers/`.
 The AWS library retries a throttled call with backoff, inside the time limits of `aws_clients.py`; the
 daily budgets are in `demo_api.py` and `chat_limits.py`. Going on with the fallback model when the first
 one is throttled is **designed, not built**. At

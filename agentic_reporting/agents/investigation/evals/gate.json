@@ -1,0 +1,12 @@
+{
+ "about": "What the release gate asks the investigation: changes with one clear part, two hard ones that need the planner, and one question it must not answer. Each case was right in every real run kept in eval/results/ when it was chosen, three times (27 Dec 2026).",
+ "questions": [
+  {"eval": "investigate_eval", "case": "i02"},
+  {"eval": "investigate_eval", "case": "i04"},
+  {"eval": "investigate_eval", "case": "i05"},
+  {"eval": "investigate_eval", "case": "i11"},
+  {"eval": "investigate_eval", "case": "x03"},
+  {"eval": "investigate_eval", "case": "x06"},
+  {"eval": "investigate_eval", "case": "i14"}
+ ]
+}

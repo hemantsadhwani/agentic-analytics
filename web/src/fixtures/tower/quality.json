@@ -1,0 +1,64 @@
+{
+  "scores": [
+    {
+      "agent": "action",
+      "release": "release-abc1234",
+      "score": 0.93,
+      "pass_mark": 0.9,
+      "measured_at": "2026-12-29T09:30:00Z"
+    },
+    {
+      "agent": "investigation",
+      "release": "release-abc1234",
+      "score": 0.97,
+      "pass_mark": 0.9,
+      "measured_at": "2026-12-29T09:30:00Z"
+    },
+    {
+      "agent": "investigation",
+      "release": "release-9f8e7d6",
+      "score": 0.93,
+      "pass_mark": 0.9,
+      "measured_at": "2026-12-22T09:30:00Z"
+    }
+  ],
+  "feedback": [
+    {
+      "week": "2026-12-28",
+      "signal": "approve",
+      "count": 3
+    },
+    {
+      "week": "2026-12-28",
+      "signal": "edit",
+      "count": 1
+    },
+    {
+      "week": "2026-12-28",
+      "signal": "thumb_down",
+      "count": 2
+    },
+    {
+      "week": "2026-12-21",
+      "signal": "thumb_up",
+      "count": 6
+    }
+  ],
+  "notes": [
+    {
+      "id": "n-1",
+      "at": "2026-12-28T09:30:00Z",
+      "agent": "action",
+      "found": "No rule says that the ticket must name the region.",
+      "file": "agentic_reporting/agents/action/prompts/ticket.md",
+      "failing_test": "A ticket about one region must name it.",
+      "fix": "The prompt now asks for the region in the title.",
+      "pull_request": "https://github.com/hemantsadhwani/agentic-analytics/pulls?q=is%3Apr+%22found-d-0123456789ab%22"
+    }
+  ],
+  "planted_faults": null,
+  "without_planted_fault": [
+    "action",
+    "improvement"
+  ]
+}

@@ -39,7 +39,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_check.py tests/test_check_probes.py tests/test_check_mutation.py
+pytest -q tests/core/test_check.py tests/core/test_check_probes.py tests/core/test_check_mutation.py
 python -m eval.report_eval --fake
 ```
 
@@ -84,7 +84,7 @@ must be something an auditor can re-run and get the same answer.
 * The model's own `numbers_used` citations are verified separately and reported as
   `bad_citations`; they never make a number supported.
 
-The graph (`graph.py`) runs the check after drafting. Failing sections get **one** repair
+The graph (`agents/report/graph/`) runs the check after drafting. Failing sections get **one** repair
 call that quotes the unsupported numbers back. Whatever is still unsupported after that is
 shown at the human gate and, if approved, is replaced by `[unverified]` in the published
 report (`render.py`). The unverified values themselves are not printed on the page.
@@ -98,13 +98,13 @@ not by the model.
   section) is possible and is the known limit of this approach.
 * Derived numbers the model computes itself ("a gap of 3,829") are rejected by design. If a
   report needs a derived number, the spec's SQL computes it.
-* Tests: `tests/test_check.py`; the eval's `fabricate-once` / `fabricate-always` runs prove
+* Tests: `tests/core/test_check.py`; the eval's `fabricate-once` / `fabricate-always` runs prove
   the repair and `[unverified]` paths (`eval/report_eval.py`).
 
 ### Amendment, 2026-11-12: checker v2 (probes and mutation testing)
 
 A self-audit ran hand-written sentences against v1 and found escapes and false positives.
-Every probe is now a regression test (`tests/test_check_probes.py`).
+Every probe is now a regression test (`tests/core/test_check_probes.py`).
 
 * **Escapes closed.** Scaled numbers (`112k`, `1.2M`, `0.11 million`, `1.1 lakh`, `2 crore`),
   multipliers (`3x`), units (`250ms`), number words (`one hundred and sixty`,
@@ -121,7 +121,7 @@ Every probe is now a regression test (`tests/test_check_probes.py`).
 * **Attribution hints.** A true number whose cited column, or (multi-row results) whose row
   label, is not named in its sentence produces a warning shown at the gate. It is a hint, not
   proof: meaning stays the reviewer's job.
-* **Mutation test.** `tests/test_check_mutation.py` corrupts every number of an honest section
+* **Mutation test.** `tests/core/test_check_mutation.py` corrupts every number of an honest section
   53 ways (scale, digit swap, sign or direction flip, `k` suffix, number words). Every mutant
   more than 0.5% from the truth is rejected; the ones within 0.5% are equivalent by the
   tolerance rule and counted, not hidden.

@@ -26,7 +26,7 @@
 #
 # Who may call, and how. Two kinds of token, both from the existing user pool:
 #   * machine tokens: the sales assistant's own client (client_credentials), with the scopes of
-#     the resource server below (review.request, review.read, review.sign);
+#     the resource server below (review.request, review.request.tower, review.read, review.sign);
 #   * user tokens: a person signed in on the web client; members of the group demand-planner
 #     may sign off a review, never one they asked for themselves.
 #
@@ -82,6 +82,7 @@ locals {
   demand_resource = "${local.name}-demand" # the resource server identifier: the scopes' prefix
   demand_scopes = [
     { name = "review.request", description = "Open a forecast review" },
+    { name = "review.request.tower", description = "Open a forecast review that the control tower asks for" },
     { name = "review.read", description = "Read a review" },
     { name = "review.sign", description = "Deliver a demand planner's decision" },
   ]

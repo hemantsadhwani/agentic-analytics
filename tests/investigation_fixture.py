@@ -1,4 +1,4 @@
-"""One investigation as the wire carries it (``investigate/wire.py``), for the stream and block
+"""One investigation as the wire carries it (``agents/investigation/wire.py``), for the stream and block
 tests. The lines are copied from a real run of "Why did total sales fall in December 2013?" on
 dev's data (Step B, 15 Dec 2026); the tables are cut down to their first rows. Nothing here is
 computed: it only plays the contract.
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentic_reporting.investigate.wire import (
+from agentic_reporting.agents.investigation.wire import (
     AGENT_LABEL,
     WireFinding,
     WireInvestigation,

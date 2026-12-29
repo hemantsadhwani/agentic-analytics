@@ -2,6 +2,7 @@ import { useId } from "react";
 import { Loader2 } from "lucide-react";
 import type { RunSnapshot, SubAgent } from "@/agui/run";
 import { StatusPill } from "@agentic/console-kit/status-pill";
+import { Thumbs } from "@/oversight/Thumbs";
 import { BlockList } from "./BlockList";
 import { StepTree } from "./components/StepTree";
 import { WorkflowPanel } from "./components/WorkflowPanel";
@@ -73,6 +74,7 @@ export function AnswerView({
             <h2 id={headingId} className="text-2xl font-bold tracking-tight text-balance first-letter:uppercase">{run.state.question || question}</h2>
           </header>
           <BlockList blocks={omit?.length ? run.state.blocks.filter((b) => !omit.includes(b?.type)) : run.state.blocks} onChoice={onChoice} workflow={workflow} />
+          {trace && run.status === "done" ? <Thumbs key={trace.trace_id} subject={{ kind: "answer", id: trace.trace_id }} /> : null}
           {run.mode === "compat" ? (
             <p className="text-xs text-muted-foreground">
               Compatibility view: this service does not stream steps yet, so the answer is shown as text and rows.

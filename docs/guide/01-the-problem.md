@@ -38,7 +38,7 @@ The model gets very little freedom, on purpose.
 
 ```
 python samples/load_adventureworks.py
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
 ```
 
 ## Common mistakes

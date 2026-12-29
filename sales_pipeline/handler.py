@@ -18,8 +18,8 @@ import os
 from functools import lru_cache
 from typing import Any
 
-from agentic_reporting import jsonlines
-from agentic_reporting.warehouse_write import Readers
+from agentic_reporting.core import jsonlines
+from agentic_reporting.data.warehouse_write import Readers
 from sales_pipeline import publish, raw
 from sales_pipeline.contract import load_contract
 from sales_pipeline.run import new_run

@@ -45,8 +45,8 @@ flowchart LR
 
 ## Try it
 ```
-NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
-NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic pytest -q tests/test_graphdb.py tests/test_graph_chat.py
+NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite
+NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic pytest -q tests/data/test_graphdb.py tests/agents/sales_chat/test_graph_chat.py
 ```
 
 ## In short
@@ -65,7 +65,7 @@ NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic pytest -q tests/test_graphdb.py tests
 
 **Measured 7 Dec 2026, ap-south-1.** Load of AdventureWorks: 1,623 nodes, 3,101 relationships,
 5.4 s warm, 12.7 s from idle; parity exact. Cold first query on a fresh session: 5.9 s.
-`tests/test_graphdb.py` + `tests/test_graph_chat.py` on Neptune: 138 passed, 4 skipped (the
+`tests/data/test_graphdb.py` + `tests/agents/sales_chat/test_graph_chat.py` on Neptune: 138 passed, 4 skipped (the
 small fixture skips four AdventureWorks-only checks); the read-only check ran with a federation token. Cypher benchmark
 on Neptune (`eval/results/cypher_bench_neptune_gemma-3-12b_2026-12-07.json`): 24/24, dev 16/16
 (12 without the fallback), held-out 8/8 (7 without), $0.012404 in all; controls: 23/23 writes
@@ -97,8 +97,8 @@ singular and plural); has a relation word (in, under, roll up to, belong to, loc
 of, of business type, come in, has, have). All 23 golden graph read questions match, none of the
 19 golden document questions.
 
-**Files.** `agentic_reporting/graphdb.py` (`NeptuneBackend`, `Neo4jBackend`),
-`agentic_reporting/text_to_cypher.py`, `agentic_reporting/graph_chat.py`, `infra/neptune_graph.py`,
-`infra/modules/app/graph.tf`, `tests/test_graph_chat.py`, `.github/workflows/deploy.yml` (ensure,
+**Files.** `agentic_reporting/data/graphdb/` (`NeptuneBackend`, `Neo4jBackend`),
+`agentic_reporting/agents/sales_chat/text_to_cypher/`, `agentic_reporting/agents/sales_chat/graph_chat.py`, `infra/neptune_graph.py`,
+`infra/modules/app/graph.tf`, `tests/agents/sales_chat/test_graph_chat.py`, `.github/workflows/deploy.yml` (ensure,
 load, parity, live graph tests), `promote.yml` (ensure, load, parity). Revisits ADR-0016.
 </details>

@@ -13,7 +13,7 @@ per 1,000 requests at the box's hourly price, and the break-even load against No
     python bench.py --prompts bench_prompts.json --precision bf16 --prefix-cache on --out cells.json
 
 The pure parts (percentiles, the summary, the cost maths, the SSE parser) are unit-tested in
-tests/test_reader_bench.py; the network part is exercised only on the box.
+tests/finetuning/test_reader_bench.py; the network part is exercised only on the box.
 """
 
 from __future__ import annotations

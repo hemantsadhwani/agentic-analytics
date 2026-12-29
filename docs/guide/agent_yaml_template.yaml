@@ -1,0 +1,38 @@
+# Copy this file to agentic_reporting/agents/<agent>/agent.yaml and change every value.
+# agentic_reporting/core/agent_manifest.py checks it: every field but skills must be here, and no other field may be.
+
+# The agent's name: the same as its folder.
+name: example_agent
+# What the agent is for, in one sentence.
+job: Write a short ticket from the facts of one case.
+# The team that answers for it.
+owner: Sales control tower team
+# How it works, in the words of ADR-0045, the main pattern first: code or a template, routing, prompt chain, parallel workflow, evaluator and repair, plan-and-execute, ReAct.
+pattern: [prompt chain, evaluator and repair]
+# Every model it calls (the default id, before any setting changes it), and for which work.
+models:
+  - id: google.gemma-3-12b-it
+    used_for: the words of the ticket
+# Its prompt files: a name here is the file prompts/<name>.md, and every file there must be named here. [] only when a skill below holds them.
+prompts: [ticket]
+# The tools it may call; write = the tool changes something, read = it does not. No tools: [].
+tools:
+  - name: open_ticket
+    access: write
+# The most one run may take: steps (model and tool calls together), US dollars, seconds.
+# cost_usd is a number only where code stops the run at it, as in the report (REPORT_MAX_USD) and the investigation (its own cap).
+# Otherwise write the word none, and say in a comment what does apply.
+limits:
+  steps: 6
+  cost_usd: none    # what applies: one person's daily cap, and the whole system's daily budget (core/day_budget.py)
+  seconds: 30
+# The questions that test it, and the share it must get right before a release (0.9 is 90%).
+eval:
+  set: agentic_reporting/agents/example_agent/evals/cases.json
+  pass_mark: 0.9
+# Who it talks to, and how: state (same process), mcp (a tool server), a2a (another team's agent), files. Nobody: [].
+talks_to:
+  - who: tickets
+    how: mcp
+# The folders under skills/ it runs, _shared too when a skill includes a file from it. None: leave the field out.
+skills: [monthly-business-review, _shared]

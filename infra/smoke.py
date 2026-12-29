@@ -16,8 +16,8 @@ its provenance (the run that made it). The cost per answer is printed from the r
 
 ``--site`` (ADR-0031, the React console; needs ``web/csp.json`` from the same commit):
   * the page: ``/`` serves the app (its root element and a hashed script), a screen path
-    (``/chat``, ``/investigate``, ``/ops``, ``/reports/<id>``) and ``/?q=`` serve the same index.html (the
-    path function),
+    (``/cases/<id>``, ``/ask``, ``/reports/<id>`` and the others) and ``/?q=`` serve the same
+    index.html (the path function),
     ``/privacy.html``, ``/config.json`` and ``/report-frame.html`` still answer, a hashed asset is
     cached for a year;
   * headers: the strict CSP on ``/`` (web/csp.json's directives; connect-src may add the sign-in
@@ -172,8 +172,8 @@ def json_has_key(body: bytes, key: str) -> bool:
 def screen_path_problems(base: str, root: bytes) -> list[str]:
     """Every screen path and ``/?q=`` must serve the same index.html as ``/``."""
     out = []
-    for path in ["/chat", "/investigate", "/ops", "/reports/smoke-none",
-                 "/?q=" + urllib.parse.quote("What were sales in 2013?")]:
+    for path in ["/cases", "/cases/smoke-none", "/approvals", "/agents", "/ops", "/quality", "/ask", "/chat",
+                 "/investigate", "/reports/smoke-none", "/?q=" + urllib.parse.quote("Sales in 2013?")]:
         c, _, b = fetch(base + path)
         if c != 200 or b != root:
             out.append(f"{path}: HTTP {c}, {'same' if b == root else 'not the same'} page as /")

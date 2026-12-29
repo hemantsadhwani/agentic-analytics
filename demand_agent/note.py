@@ -1,6 +1,6 @@
 """The note: at most three sentences for the demand planner, written by a model and checked by code.
 
-The same pattern as the investigation's summary (``agentic_reporting/investigate/writer.py``),
+The same pattern as the investigation's summary (``agentic_reporting/agents/investigation/writer.py``),
 in small:
 
 1. one model call. The prompt (``prompts/note.md``) gets ONLY the facts code computed, as
@@ -14,7 +14,7 @@ in small:
    joined (``note_source="code"``). A review never waits on a model.
 
 Model calls, tokens and cost are counted from each response (``LLMResponse.cost_usd`` is the
-provider's own estimate from the repo's price table, ``agentic_reporting/providers/pricing.py``).
+provider's own estimate from the repo's price table, ``agentic_reporting/core/providers/pricing.py``).
 
 ``NoteFake`` is the offline model of local mode, the tests and ``--fake`` evals: it writes a
 correct note from the facts, so the model path and the check run with no network and $0.
@@ -25,16 +25,17 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.providers import LLMResponse
+import agentic_reporting.core.prompts as prompts
+import agentic_reporting.core.tracing as tracing
+from agentic_reporting.core.providers import LLMResponse
 from demand_agent import rules
 from demand_agent.events import short_error
 
-PROMPT = Path(__file__).resolve().parent / "prompts" / "note.md"
+NOTE_PROMPT = prompts.load("demand_agent", "note")
 NOTE_TOKENS = 300
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,]*(?:\.\d+)?")
 _END = re.compile(r"[.!?](?=\s|$)")
@@ -115,10 +116,11 @@ def check_note(text: str, verdict: str, allowed: set[str]) -> list[str]:
 
 
 def system_prompt(verdict: str) -> str:
-    return PROMPT.read_text(encoding="utf-8").format(
-        max_sentences=rules.NOTE_MAX_SENTENCES, max_words=rules.NOTE_MAX_WORDS,
-        verdict_phrase=rules.PHRASES[verdict],
-        cause_words=", ".join(f'"{w}"' for w in rules.CAUSE_WORDS))
+    """The note prompt with this verdict's phrase in it."""
+    filled = prompts.fill(NOTE_PROMPT, max_sentences=rules.NOTE_MAX_SENTENCES,
+                          max_words=rules.NOTE_MAX_WORDS, verdict_phrase=rules.PHRASES[verdict],
+                          cause_words=", ".join(f'"{w}"' for w in rules.CAUSE_WORDS))
+    return filled + "\n"           # the line break the measured prompt ended with; the loader drops it
 
 
 def write_note(provider: Any, facts: dict[str, Any], verdict: str, allowed: set[str],
@@ -134,8 +136,9 @@ def write_note(provider: Any, facts: dict[str, Any], verdict: str, allowed: set[
             user + "\n\nREPAIR: your previous note was rejected: " + json.dumps(problems)
             + f"\nPrevious note: {previous}\nWrite it again, fixing every problem.")
         try:
-            resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
-                                     messages=[{"role": "user", "content": content}])
+            with tracing.using(NOTE_PROMPT):
+                resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
+                                         messages=[{"role": "user", "content": content}])
         except Exception as exc:  # noqa: BLE001  a model failure never fails the review
             out.attempts.append({"error": short_error(exc)})
             break

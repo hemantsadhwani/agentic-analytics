@@ -41,7 +41,7 @@ locals {
     local.auth_on ? { report = aws_iam_role.report[0] } : {},
     local.demand_on ? { demand_worker = aws_iam_role.demand_worker[0] } : {},
     local.long_on ? { long = aws_iam_role.long[0] } : {},
-    local.learning_on ? { learning = aws_iam_role.learning[0] } : {},
+    local.tower_on ? { tower = aws_iam_role.tower[0] } : {},
     local.screening_on ? { ingest = aws_iam_role.ingest[0] } : {}, # the clash check (ADR-0048)
   ) : {}
 

@@ -1,0 +1,24 @@
+# What the report agent is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
+name: report
+job: Write a business review section by section from rows that code has read, and stop for a person's approval.
+owner: analytics-team
+pattern: [prompt chain, evaluator and repair]
+models:
+  - id: google.gemma-3-12b-it
+    used_for: the words of each section
+  - id: deepseek.v3.2
+    used_for: the backup when the model above cannot answer
+prompts: [draft]    # what one section must say is in the skills' own prompt files
+tools:
+  - {name: governed_sql, access: read}
+  - {name: get_forecast, access: read}
+limits:
+  steps: 27         # 20 model calls (REPORT_MAX_LLM_CALLS) and the rows of the monthly review's 7 sections
+  cost_usd: 0.05    # REPORT_MAX_USD; code asks before each section and drafts nothing more at the limit (core/budget.py)
+  seconds: 300      # the report function's timeout (report_timeout_s)
+eval:
+  set: eval/datasets/golden/sales_mbr.json      # run by eval/report_eval.py, with ops_weekly.json and each skill's golden.json
+  pass_mark: 1.0    # the script's own rule; Gemma got 6 of 6 on 15 Nov 2026
+talks_to:
+  - {who: forecast store, how: mcp}
+skills: [monthly-business-review, quarterly-business-review, _shared]

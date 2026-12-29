@@ -61,7 +61,7 @@ class Metered:
 
 
 def run_report(golden: dict[str, Any], db: Path, out: Path, provider: Any) -> dict[str, Any]:
-    from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
+    from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
 
     graph = build_graph(provider=provider)
     thread = f"bench-{golden['spec']}-{provider.model}"
@@ -74,7 +74,7 @@ def run_report(golden: dict[str, Any], db: Path, out: Path, provider: Any) -> di
 
 def bench_model(model: str, goldens: list[dict[str, Any]], dbs: dict[str, Path],
                 out: Path) -> dict[str, Any]:
-    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+    from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
 
     prov = Metered(BedrockConverseProvider(model=model))
     sections = first_ok = final_ok = failures = warnings = reports_ok = 0

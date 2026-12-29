@@ -130,8 +130,8 @@ result shapes, no subprocess. It can also use `stdio`, or `http` with `FORECAST_
   caller that expects newer data gets `stale`.
 * A new forecast question means a new tool or a new column in `contracts.py`, then a
   release. That is slower than free SQL, and it is the point: the contract is reviewed.
-* Tested offline: `tests/test_forecast_tools.py` (golden tables and every refusal) and
-  `tests/test_forecast_mcp.py` (in-process MCP session, plus a real stdio and a real HTTP
+* Tested offline: `tests/forecasting/test_forecast_tools.py` (golden tables and every refusal) and
+  `tests/forecasting/test_forecast_mcp.py` (in-process MCP session, plus a real stdio and a real HTTP
   server as subprocesses) against a fixture store with literal numbers
   (`tests/forecast_fixtures.py`).
 

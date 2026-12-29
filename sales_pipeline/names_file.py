@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from agentic_reporting.warehouse import PUBLISHED
+from agentic_reporting.data.warehouse import PUBLISHED
 from sales_pipeline.contract import Contract
 from sales_pipeline.storage import Store
 from sales_pipeline.today_db import build_today_db

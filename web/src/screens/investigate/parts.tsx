@@ -7,7 +7,7 @@ import { cn } from "@agentic/console-kit/cn";
 import { seconds, type AgentName, type Card, type CardState, type ColumnState } from "./board";
 
 /** The four specialists: identity colour (one per agent, everywhere on the page), role, and the
- *  technique each one uses (backed by agentic_reporting/investigate/agents.py and the modules it
+ *  technique each one uses (backed by agentic_reporting/agents/investigation/agents.py and the modules it
  *  calls: cuts.py, forecast_evidence.py, doc_index.py, graph_chat.py). */
 export const AGENT_META: Record<
   AgentName,

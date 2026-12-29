@@ -63,7 +63,7 @@ export function Marketing() {
 
       <section id="features" className="mx-auto max-w-6xl px-6 py-10">
         <Kicker>What it does</Kicker>
-        <h2 className="text-3xl font-bold">One assistant for sales questions, forecasts and reports.</h2>
+        <h2 className="text-3xl font-bold">Ask about sales and forecasts, and draft reports.</h2>
         <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <article className="space-y-2 rounded-xl border bg-card p-4">
             <Step><MessageCircle className="size-5" /></Step>

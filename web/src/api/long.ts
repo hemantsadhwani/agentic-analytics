@@ -1,6 +1,6 @@
 // Long investigations and past cases (ADR-0049) over the typed client. The types come from
 // openapi.json (`npm run gen`); the service builds every field by code
-// (agentic_reporting/long_investigation/views.py).
+// (agentic_reporting/agents/investigation/long/views.py).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { POLL_MS } from "./queries";

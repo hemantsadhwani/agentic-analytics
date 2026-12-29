@@ -43,8 +43,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Ask", () => {
-  it("/?q= fills the box and asks, exactly once", async () => {
-    mount("/?q=" + encodeURIComponent("What were internet sales by product category in 2013?"));
+  it("/ask?q= fills the box and asks, exactly once", async () => {
+    mount("/ask?q=" + encodeURIComponent("What were internet sales by product category in 2013?"));
     expect(screen.getByLabelText("Your question")).toHaveValue("What were internet sales by product category in 2013?");
     await screen.findByText("Internet sales (USD) by Product Category");
     expect(f.calls.filter((c) => c.url === "/api/agui")).toHaveLength(1);
@@ -52,13 +52,13 @@ describe("Ask", () => {
   });
 
   it("a ?q= over 300 characters is ignored", async () => {
-    mount("/?q=" + "x".repeat(301));
+    mount("/ask?q=" + "x".repeat(301));
     await waitFor(() => expect(f.calls.some((c) => c.url === "/api/health")).toBe(true));
     expect(f.calls.some((c) => c.url === "/api/agui")).toBe(false);
   });
 
   it("the health line, as app.js wrote it", async () => {
-    mount("/");
+    mount("/ask");
     await screen.findByText(/Today: 9 of 300 questions used\./);
     expect(healthLine({ enabled: false, calls: 1, callCap: 2, noForecastStore: false, investigate: null, investigateCaps: null })).toBe("Paused by the owner.");
     expect(healthLine({ enabled: true, calls: 1, callCap: 2, noForecastStore: true, investigate: null, investigateCaps: null })).toMatch(/No forecast store loaded yet\./);
@@ -66,7 +66,7 @@ describe("Ask", () => {
 
   it("a chip asks at once; a refusal shows its choice, and the choice asks the rephrased question", async () => {
     const user = userEvent.setup();
-    mount("/");
+    mount("/ask");
     await user.click(screen.getByRole("button", { name: /A forecast that does not exist/ }));
     await screen.findByText("Forecasts are in units sold, not dollars.");
     expect(screen.getByText("Refused", { selector: "span" })).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("Ask", () => {
       "Total sales by reseller in 2013",
       "Internet sales in the North region in 2013",
     ]);
-    mount("/");
+    mount("/ask");
     expect(screen.getByRole("button", { name: /Refuses a join that double-counts/ })).toBeInTheDocument();
   });
 
@@ -93,13 +93,13 @@ describe("Ask", () => {
       "How much did the online store bring in during 2012?",
       "Top 5 states by online orders in 2012",
     ]);
-    mount("/");
+    mount("/ask");
     expect(screen.getByText("Amazon Nova Micro, fine-tuned")).toBeInTheDocument();
     expect(screen.queryByText(/in Mumbai/)).toBeNull();
   });
 
   it("no Investigate chip row: one quiet link to the Investigate page", () => {
-    mount("/");
+    mount("/ask");
     expect(screen.queryByRole("group", { name: "Investigate" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Why did/ })).toBeNull();
     const link = screen.getByRole("link", { name: "Why did it change? Multi-agent investigations" });
@@ -108,14 +108,14 @@ describe("Ask", () => {
 
   it("typing and Enter asks (keyboard only)", async () => {
     const user = userEvent.setup();
-    mount("/");
+    mount("/ask");
     await user.click(screen.getByLabelText("Your question"));
     await user.keyboard("What were internet sales by product category in 2013?{Enter}");
     await screen.findByText("Internet sales (USD) by Product Category");
   });
 
   it("signed out with Google on: only Google is offered, and the Google caption", () => {
-    mount("/");
+    mount("/ask");
     expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sign in with a test account/ })).not.toBeInTheDocument();
     expect(screen.getByText(/We keep your first name, not your e-mail/)).toBeInTheDocument();

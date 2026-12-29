@@ -41,8 +41,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
-pytest -q tests/test_schema_graph.py
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
+pytest -q tests/agents/sales_chat/test_schema_graph.py
 ```
 
 ## In short
@@ -81,7 +81,7 @@ Words used below:
   path questions in a graph query language (Cypher for Neo4j). It runs as its own service.
 * **Schema graph:** this repo's map of the warehouse (tables, columns, joins, metrics). It is
   a `networkx` graph held in memory, built from the database's own metadata when the app
-  starts (`agentic_reporting/schema_graph.py`). It is not a server and holds no data rows.
+  starts (`agentic_reporting/data/schema_graph/`). It is not a server and holds no data rows.
 * **Scale to zero:** a service that costs nothing while nobody uses it.
 
 ### Decision
@@ -101,8 +101,8 @@ Words used below:
 4. **One more thing to run.** Someone must explain, run and secure every service in the
    product. A server that answers no product question is cost without a reason.
 
-**What exists, and is not on the product path.** `agentic_reporting/graphdb.py` and
-`agentic_reporting/text_to_cypher.py` are an earlier exploration (ADR-0007, step 5): the same
+**What exists, and is not on the product path.** `agentic_reporting/data/graphdb/` and
+`agentic_reporting/agents/sales_chat/text_to_cypher/` are an earlier exploration (ADR-0007, step 5): the same
 graph loaded into a local Neo4j, Cypher roll-ups that equal SQL, and a guarded text-to-Cypher
 path with its own golden questions. Their tests run only when a Neo4j server is configured.
 The chatbot, the reports and the forecasting do not call them.
@@ -121,7 +121,7 @@ time, and a cost estimate for a server that cannot scale to zero. Only then a se
 
 ### Consequences
 * The spine stays files in git (`specs/metrics.yaml`, `specs/entities.yaml`, the time rules in
-  `agentic_reporting/timeframe.py`) plus a view in the warehouse. A change to a definition is
+  `agentic_reporting/agents/sales_chat/timeframe.py`) plus a view in the warehouse. A change to a definition is
   a reviewed diff.
 * The schema graph is rebuilt from the database at start. It costs nothing when idle.
 * The Neo4j exploration stays in the repo as a worked example. Its CI job and tests are

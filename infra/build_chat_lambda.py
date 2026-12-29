@@ -14,6 +14,8 @@ What goes in, and why:
   tools, the contracts, the store reader, the S3 store cache, the MCP Lambda handler. No
   pipeline, so no pandas or LightGBM in this zip.
 * ``specs/`` and ``skills/``: the metrics, entities and document sources the chatbot reads.
+* ``agent.yaml`` and ``prompts/`` of each agent that is deployed on its own (``demand_agent/``), and none of
+  its code: the Agents page shows a card for every agent, and the improvement team reads every prompt.
 * ``samples/adventureworks.sqlite``: the warehouse, read-only. The build refuses a file
   without the ``FactSales`` view (ADR-0014): company totals would then fail in the cloud.
 The forecast store is NOT packed: it changes every pipeline run, so it lives in S3 and the
@@ -44,8 +46,10 @@ READ_SIDE = ["__init__.py", "contracts.py", "tools.py", "store.py", "mcp_server.
 ZIP_LIMIT_MB = 50       # direct upload of a zip to Lambda
 UNZIPPED_LIMIT_MB = 250
 
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(ROOT)]
 from linux_deps import PROVIDED, ROOTS, closure, platform_args  # noqa: E402
+
+from agentic_reporting.core import agent_manifest, prompts  # noqa: E402
 
 
 def check_db(db: Path = DB) -> None:
@@ -79,8 +83,17 @@ def copy_code(pkg: Path) -> None:
         shutil.copy2(ROOT / "forecasting" / name, pkg / "forecasting" / name)
     for folder in ("specs", "skills"):
         shutil.copytree(ROOT / folder, pkg / folder, ignore=ignore)
+    copy_separate_agents(pkg)
     (pkg / "samples").mkdir()
     shutil.copy2(DB, pkg / "samples" / DB.name)
+
+
+def copy_separate_agents(pkg: Path) -> None:
+    """The ``agent.yaml`` and the prompts of every agent whose code is deployed somewhere else."""
+    for agent in prompts.SEPARATE_AGENTS:
+        (pkg / agent).mkdir()
+        shutil.copy2(ROOT / agent / agent_manifest.MANIFEST, pkg / agent)
+        shutil.copytree(ROOT / agent / "prompts", pkg / agent / "prompts")
 
 
 def write_zip(pkg: Path, out: Path) -> tuple[float, float]:

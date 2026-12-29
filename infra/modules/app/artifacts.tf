@@ -55,15 +55,21 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     filter { prefix = local.long_files }
     expiration { days = 90 }
   }
-  # The working files of the learning runs hold words people typed (learning.tf, ADR-0046).
-  dynamic "rule" {
-    for_each = local.learning_on ? [90] : []
-    content {
-      id     = "expire-the-learning-runs"
-      status = "Enabled"
-      filter { prefix = "learning/runs/" }
-      expiration { days = rule.value }
-    }
+  # The nightly feedback files name people by their id: they go when the signals in the table go
+  # (feedback.py KEEP_DAYS).
+  rule {
+    id     = "expire-feedback"
+    status = "Enabled"
+    filter { prefix = "${local.feedback_prefix}/" }
+    expiration { days = 90 }
+  }
+  # The improvement team's groups and diagnoses are made from those files, so they go as late. Always here,
+  # also while the team is off.
+  rule {
+    id     = "expire-improvement"
+    status = "Enabled"
+    filter { prefix = "improvement/" }
+    expiration { days = 90 }
   }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }

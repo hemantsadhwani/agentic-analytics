@@ -87,8 +87,8 @@ class UnsafeSQLProvider:
         self.calls: list[dict[str, Any]] = []
 
     def complete(self, *, system, messages, max_tokens, schema=None, cache_system=True):
-        from agentic_reporting.providers.base import LLMResponse
-        from agentic_reporting.sql_writer import SQLAnswer
+        from agentic_reporting.agents.sales_chat.sql_writer import SQLAnswer
+        from agentic_reporting.core.providers.base import LLMResponse
 
         self.calls.append({"messages": messages})
         answer = SQLAnswer(sql="UPDATE orders SET revenue = 0", uses_metrics=[], rationale="control")
@@ -104,7 +104,7 @@ class NoRowsSQLProvider:
     model = "no-rows-sql-fake-1"
 
     def __init__(self) -> None:
-        from agentic_reporting.providers.fake import FakeSQLProvider
+        from agentic_reporting.core.providers.fake import FakeSQLProvider
         self.inner = FakeSQLProvider()
         self.calls = self.inner.calls
 
@@ -115,8 +115,8 @@ class NoRowsSQLProvider:
 
 
 def run_question(q: dict[str, Any], graph: Any, db: Path, provider: Any) -> dict[str, Any]:
-    from agentic_reporting.schema_graph import link
-    from agentic_reporting.sql_writer import SQLRefused, execute, write_sql
+    from agentic_reporting.agents.sales_chat.sql_writer import SQLRefused, execute, write_sql
+    from agentic_reporting.data.schema_graph import link
 
     lr = link(q["question"], graph)
     linked = (set(lr.tables) == set(q["expected_tables"])
@@ -143,8 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.fake:
         ap.error("pass --fake (a real-provider schema eval is not implemented yet)")
 
-    from agentic_reporting.providers.fake import FakeSQLProvider
-    from agentic_reporting.schema_graph import build_schema_graph
+    from agentic_reporting.core.providers.fake import FakeSQLProvider
+    from agentic_reporting.data.schema_graph import build_schema_graph
     from samples import make_ops_db, make_sales_db
 
     goldens = sorted(GOLDEN_DIR.glob("schema_questions_*.json"))
@@ -201,7 +201,7 @@ class Tally:
 
 def score_question(q: dict[str, Any], sample: SampleDB, provider: Any, tally: Tally) -> None:
     """Checks the reference SQL, scores one question, prints its line and runs both controls."""
-    from agentic_reporting.data import run_query
+    from agentic_reporting.data.query import run_query
     kind, db, graph = sample.kind, sample.db, sample.graph
     tally.questions += 1
     ref = run_query(db, q["reference_sql"]).rows

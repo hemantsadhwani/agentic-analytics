@@ -17,7 +17,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("Ask with a two-period answer, its table and the working open", async ({ page }) => {
       await installMocks(page);
-      await page.goto("/?q=" + encodeURIComponent("Sales of the top five products in 2013 vs 2012?"));
+      await page.goto("/ask?q=" + encodeURIComponent("Sales of the top five products in 2013 vs 2012?"));
       await expect(page.getByRole("figure")).toBeVisible();
       await page.getByRole("button", { name: "Show table" }).click();
       await page.getByRole("button", { name: "Show the work" }).click();
@@ -27,10 +27,10 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("Ask with a refusal and a forecast band", async ({ page }) => {
       await installMocks(page);
-      await page.goto("/?q=" + encodeURIComponent("What is the forecast for Mountain Bikes next quarter?"));
+      await page.goto("/ask?q=" + encodeURIComponent("What is the forecast for Mountain Bikes next quarter?"));
       await expect(page.getByText("You could ask instead:")).toBeVisible();
       expect(await seriousOrCritical(page)).toEqual([]);
-      await page.goto("/?q=" + encodeURIComponent("What is the forecast for Bikes in Germany next quarter?"));
+      await page.goto("/ask?q=" + encodeURIComponent("What is the forecast for Bikes in Germany next quarter?"));
       await expect(page.getByRole("figure")).toBeVisible();
       expect(await seriousOrCritical(page)).toEqual([]);
     });

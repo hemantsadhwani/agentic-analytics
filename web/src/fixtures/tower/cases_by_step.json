@@ -1,0 +1,1001 @@
+{
+  "open": {
+    "id": "C-614505237b",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Components|France",
+    "month": "2013-06",
+    "status": "open",
+    "closed_as": null,
+    "title": "Components in France sold 96% under forecast in June 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 198.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 7.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 96.46,
+        "unit": "percent"
+      }
+    ],
+    "finding": null,
+    "review": null,
+    "action": null,
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0006",
+    "release": "release-abc1234",
+    "replay_run": "r-june-1",
+    "opened_at": "2026-12-29T09:24:00Z",
+    "closes_at": "2027-01-05T09:24:00Z"
+  },
+  "investigate": {
+    "id": "C-d638d80a82",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Components",
+    "month": "2013-06",
+    "status": "investigate",
+    "closed_as": null,
+    "title": "Components sold 47% under forecast in June 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 1349.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 709.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 47.44,
+        "unit": "percent"
+      }
+    ],
+    "finding": null,
+    "review": null,
+    "action": null,
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0006",
+    "release": "release-abc1234",
+    "replay_run": "r-june-1",
+    "opened_at": "2026-12-29T09:24:00Z",
+    "closes_at": "2027-01-05T09:24:00Z"
+  },
+  "review": {
+    "id": "C-3087a9ce31",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Bikes|Canada",
+    "month": "2013-06",
+    "status": "review",
+    "closed_as": null,
+    "title": "Bikes in Canada sold 45% under forecast in June 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 491.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 269.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 45.21,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
+        "By channel: Reseller -445 (more than the whole fall); Internet +15 (moved the other way).",
+        "Forecast check: the actual 269 units in June 2013 was outside the 80% band the forecast expected (middle 491)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 699,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -430,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -61.5,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 645.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 200.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -445.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 103.5
+      },
+      "region": "Canada"
+    },
+    "review": null,
+    "action": null,
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0006",
+    "release": "release-abc1234",
+    "replay_run": "r-june-1",
+    "opened_at": "2026-12-29T09:24:00Z",
+    "closes_at": "2027-01-05T09:24:00Z"
+  },
+  "propose": {
+    "id": "C-0db823546b",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Components|United Kingdom",
+    "month": "2013-07",
+    "status": "propose",
+    "closed_as": null,
+    "title": "Components in the United Kingdom sold 73% under forecast in July 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 147.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 39.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 73.47,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Components in the United Kingdom: units sold fell from 54 in June 2013 to 39 in July 2013 (-15, -27.8%).",
+        "By channel: Reseller -15 (100.0% of the fall).",
+        "Forecast check: the actual 39 units in July 2013 was outside the 80% band the forecast expected (middle 147)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 54,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -15,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -27.8,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 19.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 6.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -13.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "product subcategory",
+        "part": "Mountain Frames",
+        "share_pct": 86.7
+      },
+      "region": "United Kingdom"
+    },
+    "review": {
+      "review_id": "review-0db823546b",
+      "verdict": "watch",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ]
+    },
+    "action": null,
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0120",
+    "release": "release-abc1234",
+    "replay_run": "r-july-1",
+    "opened_at": "2026-12-29T07:30:00Z",
+    "closes_at": "2027-01-05T07:30:00Z"
+  },
+  "rules": {
+    "id": "C-2b6cbb927b",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Accessories|Canada",
+    "month": "2013-06",
+    "status": "rules",
+    "closed_as": null,
+    "title": "Accessories in Canada sold 25% under forecast in June 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 725.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 541.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 25.38,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Accessories in Canada: units sold fell from 811 in May 2013 to 541 in June 2013 (-270, -33.3%).",
+        "By channel: Reseller -259 (95.9% of the fall); Internet -11 (4.1% of the fall).",
+        "Forecast check: the actual 541 units in June 2013 was outside the 80% band the forecast expected (middle 725)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 811,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -270,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -33.3,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 331.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 72.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -259.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 95.9
+      },
+      "region": "Canada"
+    },
+    "review": {
+      "review_id": "review-2b6cbb927b",
+      "verdict": "re_evaluate",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ]
+    },
+    "action": {
+      "kind": "model_review",
+      "owner": "demand-planning",
+      "title": "Accessories in Canada sold 25% under forecast in June 2013",
+      "body": "Accessories in Canada sold 25% under forecast in June 2013. Reseller holds 96% of the change. Please raise this series at the next model review.",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 725.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 541.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 25.38,
+          "unit": "percent"
+        },
+        {
+          "name": "month_before_units",
+          "value": 811,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -270,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -33.3,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 331.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 72.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -259.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_share_pct",
+          "value": 95.9,
+          "unit": "percent"
+        },
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "14069429150a",
+      "draft_refused": ""
+    },
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0006",
+    "release": "release-abc1234",
+    "replay_run": "r-june-1",
+    "opened_at": "2026-12-29T09:24:00Z",
+    "closes_at": "2027-01-05T09:24:00Z"
+  },
+  "wait_for_person": {
+    "id": "C-d9fb0fc2d7",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "total",
+    "month": "2013-06",
+    "status": "wait_for_person",
+    "closed_as": null,
+    "title": "All products sold 16% under forecast in June 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 11505.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 9662.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 16.02,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
+        "By channel: Reseller -5,937 (more than the whole fall); Internet +626 (moved the other way).",
+        "Forecast check: the actual 9,662 units in June 2013 was outside the 80% band the forecast expected (middle 11,505)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 14973,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -5311,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -35.5,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 10574.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 4637.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -5937.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 111.8
+      },
+      "region": ""
+    },
+    "review": {
+      "review_id": "review-d9fb0fc2d7",
+      "verdict": "watch",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ]
+    },
+    "action": {
+      "kind": "sales_change",
+      "owner": "sales-manager/all-regions",
+      "title": "All products sold 16% under forecast in June 2013",
+      "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 11505.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 9662.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 16.02,
+          "unit": "percent"
+        },
+        {
+          "name": "month_before_units",
+          "value": 14973,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -5311,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -35.5,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 10574.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 4637.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -5937.0,
+          "unit": "units"
+        },
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "14069429150a",
+      "draft_refused": ""
+    },
+    "rules": [
+      {
+        "rule": "allowed_kind",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "allowed_owner",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "one_ticket_per_case",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "daily_cap",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "no_personal_data",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "safe_text",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0006",
+    "release": "release-abc1234",
+    "replay_run": "r-june-1",
+    "opened_at": "2026-12-29T09:24:00Z",
+    "closes_at": "2027-01-05T09:24:00Z"
+  },
+  "act": {
+    "id": "C-3da047192d",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Clothing|United Kingdom",
+    "month": "2013-07",
+    "status": "act",
+    "closed_as": null,
+    "title": "Clothing in the United Kingdom sold 43% under forecast in July 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 300.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 170.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 43.33,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Clothing in the United Kingdom: units sold fell from 260 in June 2013 to 170 in July 2013 (-90, -34.6%).",
+        "By channel: Reseller -86 (95.6% of the fall); Internet -4 (4.4% of the fall).",
+        "Forecast check: the actual 170 units in July 2013 was outside the 80% band the forecast expected (middle 300)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 260,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -90,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -34.6,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 163.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 77.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -86.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 95.6
+      },
+      "region": "United Kingdom"
+    },
+    "review": {
+      "review_id": "review-3da047192d",
+      "verdict": "watch",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ]
+    },
+    "action": {
+      "kind": "sales_change",
+      "owner": "sales-manager/united-kingdom",
+      "title": "Clothing in the United Kingdom sold 43% under forecast in July 2013",
+      "body": "Clothing in the United Kingdom sold 43% under forecast in July 2013. Reseller holds 96% of the change. Please check what changed there.",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 300.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 170.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 43.33,
+          "unit": "percent"
+        },
+        {
+          "name": "month_before_units",
+          "value": 260,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -90,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -34.6,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 163.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 77.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -86.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_share_pct",
+          "value": 95.6,
+          "unit": "percent"
+        },
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "14069429150a",
+      "draft_refused": ""
+    },
+    "rules": [
+      {
+        "rule": "allowed_kind",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "allowed_owner",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "one_ticket_per_case",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "daily_cap",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "no_personal_data",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "safe_text",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "decision": {
+      "decision": "approve",
+      "reason": null,
+      "by": "u:asha",
+      "at": "2026-12-29T07:34:00Z",
+      "edited_title": null,
+      "edited_body": null
+    },
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0120",
+    "release": "release-abc1234",
+    "replay_run": "r-july-1",
+    "opened_at": "2026-12-29T07:30:00Z",
+    "closes_at": "2027-01-05T07:30:00Z"
+  },
+  "close": {
+    "id": "C-40b33b93b2",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Bikes|United Kingdom",
+    "month": "2013-09",
+    "status": "close",
+    "closed_as": "ticket_opened",
+    "title": "Bikes in the United Kingdom sold 41% under forecast in September 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 345.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 204.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 40.87,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Bikes in the United Kingdom: units sold fell from 449 in August 2013 to 204 in September 2013 (-245, -54.6%).",
+        "By channel: Reseller -229 (93.5% of the fall); Internet -16 (6.5% of the fall).",
+        "Forecast check: the actual 204 units in September 2013 was outside the 80% band the forecast expected (middle 345)."
+      ],
+      "facts": [
+        {
+          "name": "month_before_units",
+          "value": 449,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -245,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -54.6,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 326.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 97.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -229.0,
+          "unit": "units"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 93.5
+      },
+      "region": "United Kingdom"
+    },
+    "review": {
+      "review_id": "review-40b33b93b2",
+      "verdict": "keep",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ]
+    },
+    "action": {
+      "kind": "sales_change",
+      "owner": "sales-manager/united-kingdom",
+      "title": "Bikes in the United Kingdom sold 41% under forecast in September 2013",
+      "body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. Reseller holds 94% of the change. Please check what changed there.",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 345.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 204.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 40.87,
+          "unit": "percent"
+        },
+        {
+          "name": "month_before_units",
+          "value": 449,
+          "unit": "units"
+        },
+        {
+          "name": "change_units",
+          "value": -245,
+          "unit": "units"
+        },
+        {
+          "name": "change_pct",
+          "value": -54.6,
+          "unit": "percent"
+        },
+        {
+          "name": "clear_part_month_before_units",
+          "value": 326.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_units",
+          "value": 97.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_change_units",
+          "value": -229.0,
+          "unit": "units"
+        },
+        {
+          "name": "clear_part_share_pct",
+          "value": 93.5,
+          "unit": "percent"
+        },
+        {
+          "name": "forecast_model",
+          "value": "auto_arima",
+          "unit": "text"
+        }
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "14069429150a",
+      "draft_refused": ""
+    },
+    "rules": [
+      {
+        "rule": "allowed_kind",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "allowed_owner",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "one_ticket_per_case",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "daily_cap",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "no_personal_data",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "safe_text",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "decision": {
+      "decision": "approve",
+      "reason": null,
+      "by": "u:asha",
+      "at": "2026-12-29T04:34:00Z",
+      "edited_title": null,
+      "edited_body": null
+    },
+    "ticket": {
+      "id": "T-12",
+      "backend": "builtin",
+      "url": "/cases/C-40b33b93b2",
+      "status": "open",
+      "note": ""
+    },
+    "outcome": "cause_confirmed",
+    "trace_id": "trace-0300",
+    "release": "release-abc1234",
+    "replay_run": "r-september-1",
+    "opened_at": "2026-12-29T04:30:00Z",
+    "closes_at": "2027-01-05T04:30:00Z"
+  }
+}

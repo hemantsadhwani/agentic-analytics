@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.providers.testing import FakeProvider
+from agentic_reporting.core.providers.testing import FakeProvider
 
 ROOT = Path(__file__).resolve().parent.parent
 AW = ROOT / "samples" / "adventureworks.sqlite"
@@ -85,10 +85,10 @@ def rag(*ids: str, text: str = "These were recorded.") -> str:
 def documents(provider: Any = None, indexed: bool = False) -> Any:
     """The documents route over AdventureWorks: every chunk, the given provider; and with
     ``indexed`` a fake-embedder index in memory (so ``DocIndex.retrieve`` runs)."""
-    from agentic_reporting.chat import Documents, documents_for
+    from agentic_reporting.agents.sales_chat.chat import Documents, documents_for
     if indexed:
         return documents_for(AW, "retrieve", provider, "fake")
-    from agentic_reporting.documents import load_chunks
+    from agentic_reporting.data.documents import load_chunks
     chunks, _ = load_chunks(AW)
     return Documents(chunks, provider)
 
@@ -96,32 +96,32 @@ def documents(provider: Any = None, indexed: bool = False) -> Any:
 def investigator(planner: Any, **kw: Any) -> Any:
     """In mode ``always`` unless a test says otherwise: most tests script the planner's own path
     (the product's mode, ``when_needed``, is in test_investigate_code_first.py)."""
-    from agentic_reporting.investigate.investigator import Investigator
+    from agentic_reporting.agents.investigation.investigator import Investigator
     kw.setdefault("planner_mode", "always")
     return Investigator(AW, planner, **kw)
 
 
 def ask(question: str, inv: Any = None, **kw: Any) -> Any:
-    from agentic_reporting import chat
+    from agentic_reporting.agents.sales_chat import chat
     sql_p, ans_p = chat.get_providers("fake", AW)
     return chat.ask(question, AW, sql_p, ans_p, options=chat.AskOptions(investigator=inv, **kw))
 
 
 def gate_for(question: str, metric: str | None = None) -> Any:
-    from agentic_reporting.chat import _time_words, _without_spans, knowledge
-    from agentic_reporting.investigate.gate import Reading, decide
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.investigation.gate import Reading, decide
+    from agentic_reporting.agents.sales_chat.chat import knowledge, time_words, without_spans
+    from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(AW)
     m = idx.match(question)
-    rest = _without_spans(question, [(x.start, x.end) for x in m])
+    rest = without_spans(question, [(x.start, x.end) for x in m])
     lr = link(question, g, metric=metric, filter_columns=[x.column for x in m],
-              explained_words=idx.explained(m) | _time_words(rest))
+              explained_words=idx.explained(m) | time_words(rest))
     return decide(question, AW, Reading(g, idx, lr), metric=metric)
 
 
 def make_run(question: str, planner: Any, **kw: Any) -> Any:
     """A prepared run (scope, totals, gaps, meter, board), as the investigator builds it."""
-    from agentic_reporting.investigate.investigator import prepare
+    from agentic_reporting.agents.investigation.investigator import prepare
     run, _, why = prepare(investigator(planner, **kw), gate_for(question), question)
     assert run is not None, why
     return run

@@ -41,7 +41,7 @@ class StandardOnly:
 
 
 def investigator_for(env: Any, arm: str) -> Any:
-    from agentic_reporting.investigate.investigator import Investigator
+    from agentic_reporting.agents.investigation.investigator import Investigator
     from eval.investigate_single_agent import SingleAgent
     if arm == "A":
         return None

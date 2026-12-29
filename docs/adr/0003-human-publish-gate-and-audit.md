@@ -38,8 +38,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite
-python -m agentic_reporting.run --resume --thread <t> --decision approve --role approver
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite
+python -m agentic_reporting.agents.report.run --resume --thread <t> --decision approve --role approver
 ```
 
 ## In short
@@ -96,8 +96,8 @@ That is a human decision, and in a regulated or board-facing setting it must be 
   approve; in Kubernetes the effective control is who holds `pods/exec`.
 * One report per spec per day: a second approved run on the same day overwrites the file
   (the audit keeps both rows, with different threads).
-* Tests: `tests/test_graph.py` (pause, approve → file + one row, reject → no file + one
-  row, idempotent insert), `tests/test_cli.py` (crash → `--resume` completes without
+* Tests: `tests/agents/report/test_graph.py` (pause, approve → file + one row, reject → no file + one
+  row, idempotent insert), `tests/agents/report/test_cli.py` (crash → `--resume` completes without
   re-drafting finished sections).
 
 </details>

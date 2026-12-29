@@ -93,7 +93,7 @@ Options considered:
   stays open.
 
 ### Decision
-**Langfuse, behind one module (`agentic_reporting/tracing.py`), off unless configured.**
+**Langfuse, behind one module (`agentic_reporting/core/tracing.py`), off unless configured.**
 
 * **One choke point.** `providers.get_provider()` wraps the provider, so every model call in
   every path (report, chat, eval) is a Langfuse *generation*: model, input/output tokens,
@@ -123,7 +123,7 @@ Options considered:
   the host. Its stack is heavier than the app: web, worker, Postgres, ClickHouse, Redis and
   S3-compatible storage. On AWS it would run beside the agents on EKS (ADR-0008). Until then,
   it runs locally with Docker.
-* Tested offline against the real SDK: `tests/test_tracing.py` builds a real `Langfuse`
+* Tested offline against the real SDK: `tests/core/test_tracing.py` builds a real `Langfuse`
   client whose spans go to an in-memory OpenTelemetry exporter. CI installs `[observe]` for
   that. **Not yet run against a live Langfuse server**; say so until it has been.
 * Next: link the audit row to its trace id; push golden-eval results as Langfuse scores or

@@ -12,12 +12,6 @@ reports/
 samples/*.sqlite
 samples/.cache/
 
-# demo infra
-infra/demo/build/
-infra/demo/.terraform/
-infra/demo/*.tfstate*
-infra/demo/.terraform.lock.hcl.bak
-
 # forecasting run outputs (store, MLflow files, model card); rebuilt by the pipeline
 forecasting/out/
 
@@ -25,12 +19,11 @@ forecasting/out/
 eval/results/*.lock
 eval/results/*.once.part
 
-# fine-tuning work files (as-of copies, bronze, data sets, results); docs/runbooks/fine_tuning.md
+# the retired section writer's local work files (ADR-0027)
 .finetune/
 
 # cloud dev stack (infra/modules, infra/envs): build outputs, provider plugins, local state
 infra/**/build/
-infra/**/.build/
 infra/**/*.plan
 infra/**/.terraform/
 infra/**/*.tfstate
@@ -72,7 +65,3 @@ finetuning/models/**/*.safetensors
 
 # the sales pipeline's local folder (python -m sales_pipeline run)
 .sales/
-# the lock of a run of the learning loop's evaluation
-eval/results/*.lock
-# every paid reply of a run, so that it can go on after a stop (eval/learning_tape.py)
-eval/results/*.replies.jsonl

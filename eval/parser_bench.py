@@ -34,7 +34,7 @@ their real outputs, captured once on 16 Dec 2026 (``eval/results/ingest_raw/``),
 the same adapters production uses (``from_blocks`` / ``from_result``). The capture did not record
 how long each job took, so their seconds are null. Cost per page is the parser's own
 ``price_per_page`` default (list price, Mumbai); our own parser costs 0. Every parse then goes
-through the real later layers exactly as ``ingest/steps.py`` chains them: ``describe`` with
+through the real later layers exactly as ``data/ingest/steps.py`` chains them: ``describe`` with
 ``FakeVision`` and a local cache (a born-digital page read by a service is confirmed by the
 PDF's own text layer, which is free and needs no model), ``chunk``, ``check``.
 
@@ -143,9 +143,9 @@ def _raw(service: str, doc: str) -> dict[str, Any]:
 
 
 def make_parser(name: str) -> Any:
-    from agentic_reporting.ingest.parsers import Source, get_parser
+    from agentic_reporting.data.ingest.parsers import Source, get_parser
     if name == "bda":
-        from agentic_reporting.ingest.parsers.bda import BdaProject
+        from agentic_reporting.data.ingest.parsers.bda import BdaProject
         return get_parser("bda", project=BdaProject(BDA_PROJECT, BDA_PROFILE,
                                                     Source("aref-bench-ingest", "bda-out")))
     return get_parser(name)
@@ -171,10 +171,10 @@ def parse_one(name: str, doc: str, pdf: bytes, repeats: int = REPEATS) -> tuple[
 
 
 def pipeline(result: Any, pdf: bytes, doc: str) -> dict[str, Any]:
-    """describe (FakeVision, local cache) -> chunk -> check, as ``ingest/steps.py`` chains them."""
-    from agentic_reporting.blobs import LocalBlobs
-    from agentic_reporting.ingest import checks, chunker, describe
-    from agentic_reporting.ingest.steps import _title
+    """describe (FakeVision, local cache) -> chunk -> check, as ``data/ingest/steps.py`` chains them."""
+    from agentic_reporting.core.blobs import LocalBlobs
+    from agentic_reporting.data.ingest import checks, chunker, describe
+    from agentic_reporting.data.ingest.steps import _title
     with tempfile.TemporaryDirectory() as tmp:
         described = describe.describe(result, pdf, describe.FakeVision(), LocalBlobs(tmp))
     title = _title(type(result)(doc=described.doc), doc)
@@ -233,30 +233,30 @@ def pair_rows(truth_rows: list[list[str]], parsed: list[dict[str, Any]]) -> dict
 
 def _unconfirmed_reason(p: dict[str, Any], pdf: bytes) -> str:
     """Why the describe layer did not confirm a row a service read right (best reading of its rule)."""
-    from agentic_reporting.ingest import describe
-    from agentic_reporting.ingest.pdfpages import page_text
+    from agentic_reporting.data.ingest.describe import TextLayer, has_numbers, row_text
+    from agentic_reporting.data.ingest.pdfpages import page_text
     row = p["raw"]
     filled = sum(1 for c in row if str(c).strip())
-    if 1 < filled < len(row) and describe._has_numbers(" ".join(row)):
+    if 1 < filled < len(row) and has_numbers(" ".join(row)):
         return "empty cell: a number whose column the text layer cannot place"
     e = p["elem"]
     text = page_text(pdf, p["page"])
-    head = [h for h in [e.text, *e.header] if describe._has_numbers(h)]
+    head = [h for h in [e.text, *e.header] if has_numbers(h)]
     if head:
-        if all(describe._Layer(text).take(h) is not None for h in head):
+        if all(TextLayer(text).take(h) is not None for h in head):
             return ("the table's title repeats text the layer holds once and another part "
                     "(the heading above) already used, so the title and every row with a number fail")
         return "the table's title or header holds a number not found in the text layer"
-    if describe._Layer(text).take(describe._row_text(row)) is not None:
+    if TextLayer(text).take(row_text(row)) is not None:
         return "found in the text layer, but not after the rows above it (table order)"
-    layer = describe._Layer(text)
+    layer = TextLayer(text)
     if all(layer.take(c) is not None for c in row if str(c).strip()):
         return "every cell is in the text layer, but not as one unbroken run (text-layer order)"
     return "not found in the text layer"
 
 
 def _cell_numbers(row: list[str]) -> list[Counter[str]]:
-    from agentic_reporting.ingest.checks import number_tokens
+    from agentic_reporting.data.ingest.checks import number_tokens
     return [number_tokens(c) for c in row]
 
 
@@ -284,7 +284,7 @@ def _read_rows(m: dict[str, Any], truth_rows: list[list[str]], confirmed: Any,
 def _indexed_rows(run: dict[str, Any], m: dict[str, Any], truth_rows: list[list[str]],
                   ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
     """G2: follow every parsed row into the kept chunks; wrong numbers, wrong words, exact count."""
-    from agentic_reporting.ingest.chunker import _row_sentence
+    from agentic_reporting.data.ingest.chunker import _row_sentence
     kept_lines = Counter(line for c in run["kept"] if c.meta.get("kind") == "table"
                          for line in c.text.split("\n"))
     truth_of = {j: ti for ti, j in m["pairs"].items()}

@@ -8,8 +8,8 @@
     python -m finetuning.reader.nova_job cleanup           # deployments, models, bucket, role
 
 Nova Micro can be tuned only in us-east-1, so the data, the job and the deployment live there
-(public sample data; ADR-0032 says so). The request body and the file checks are reused from the
-section writer (``finetuning.section_writer.train_job``). Every step writes what it did to
+(public sample data; ADR-0032 says so). The request body and the file checks are in
+``finetuning.train_job``. Every step writes what it did to
 ``eval/results/nova_reader_state.json`` so a later step (or a later session) resumes from it.
 """
 
@@ -26,8 +26,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from finetuning import train_job
 from finetuning.reader import config
-from finetuning.section_writer import train_job
 
 REGION = "us-east-1"
 ACCOUNT = "224348101366"
@@ -74,7 +74,7 @@ def write_subset(tag: str) -> tuple[Path, str, int]:
         raise RuntimeError(f"examples.jsonl train rows {len(rows)} != nova/train.jsonl lines {len(lines)}")
     keep = stratified_indices(rows, PILOT_SIZE) if tag == "pilot" else list(range(len(lines)))
     if tag == "rw":     # full set: reworded questions (reword.py) + the names prompt (READER_PROMPT)
-        from agentic_reporting.read_request import READER_PROMPT
+        from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
         rw = [json.loads(x) for x in (config.DATA_DIR / "reworded.jsonl").read_text(encoding="utf-8")
               .splitlines() if x.strip()]
         if [r["id"] for r in rw] != [r["id"] for r in rows]:

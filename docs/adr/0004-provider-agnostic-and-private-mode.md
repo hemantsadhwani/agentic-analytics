@@ -1,5 +1,8 @@
 # 4. How do we switch AI models, or run with no internet?
 
+> The two Claude providers below (`anthropic` and `bedrock`) were never used on AWS. The code was removed on 29 Dec 2026; the last
+> commit that held it is fbe6688. The one door stays: `fake`, `bedrock-converse` and `ollama`.
+
 **In one line:** Every model call goes through one door, so changing the model is one setting.
 
 ## The problem
@@ -39,7 +42,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_private_mode.py
+pytest -q tests/agents/report/test_private_mode.py
 make demo-private
 ```
 
@@ -76,7 +79,7 @@ nowhere outside the building. The pipeline should not change shape across those 
 and the "nowhere" option has to be demonstrable, not asserted.
 
 ### Decision
-Every model call goes through one `Provider` protocol (`agentic_reporting/providers/`):
+Every model call goes through one `Provider` protocol (`agentic_reporting/core/providers/`):
 `complete(system, messages, max_tokens, schema) -> LLMResponse`, with structured output
 validated against a Pydantic schema and one repair round-trip. Implementations:
 
@@ -87,7 +90,7 @@ validated against a Pydantic schema and one repair round-trip. Implementations:
 | `bedrock` | Claude on AWS Bedrock, standard AWS credential chain | list-price estimate |
 | `ollama` | A local model via Ollama's HTTP API, stdlib `urllib` only | $0 |
 
-**Private mode** is `LLM_PROVIDER=ollama`. `tests/test_private_mode.py` patches
+**Private mode** is `LLM_PROVIDER=ollama`. `tests/agents/report/test_private_mode.py` patches
 `socket.socket.connect`, `connect_ex` and `socket.create_connection` to raise and record,
 stubs only the Ollama HTTP call at the provider boundary, runs a report through pause and
 approve, and asserts zero connection attempts. `docker-compose.yml` runs the reporter next

@@ -16,6 +16,8 @@ name: Promote to prod
 #                    (the commit), and since ADR-0031 web.zip, the page dev served, with its
 #                    sha256 (release.json's web_sha256). The zips must match their sha256, and the
 #                    image digest must match release.json, or nothing is applied.
+#   the release gate the agents that changed since prod's release answer their questions on the real
+#                    models (ADR-0057, eval/release_gate.py). Below a pass mark nothing is applied.
 # The prod config (Terraform) is taken from the release's own commit, so prod gets what dev
 # tested, even when main has moved on; the page is the release's web.zip, uploaded as dev's was,
 # never rebuilt. A release made before ADR-0031 has no web.zip: its Terraform still writes the
@@ -86,6 +88,7 @@ jobs:
       contents: read
     env:
       RELEASE: ${{ inputs.release }}
+      TF_VAR_release: ${{ inputs.release }} # on every model call's span (ADR-0057); an older release ignores it
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
     steps:
@@ -151,6 +154,27 @@ jobs:
           fi
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
+
+      # ADR-0057, before anything in AWS changes. Only the agents that differ from the release prod runs now
+      # (AR_RELEASE on its chat function: the last apply set it) answer their questions, on the real models. A
+      # reply that was paid once is read back. A release made before the gate has no such file: it passes, so
+      # going back always works.
+      - name: "Release gate: test the changed agents, refuse when one is below its pass mark"
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          if [ ! -f eval/release_gate.py ]; then
+            echo "This release was made before the release gate."; exit 0
+          fi
+          pip install --quiet -e ".[forecast,mcp,api,a2a]" # the demand agent and the forecast questions
+          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          LAST=$(aws lambda get-function-configuration --function-name aref-prod-chat \
+            --query Environment.Variables.AR_RELEASE --output text || true)
+          [ "$LAST" != "None" ] || LAST="" # prod runs a release from before AR_RELEASE: measure every agent
+          export REPLY_STORE="s3://aref-dev-artifacts-$ACCOUNT/recorded-replies"
+          python -m eval.release_gate --release "$RELEASE" --last "$LAST" --max-usd 0.10 \
+            --store "s3://aref-dev-artifacts-$ACCOUNT" --publish "s3://aref-prod-artifacts-$ACCOUNT" | tee gate.txt
+          grep -v '^{' gate.txt >> "$GITHUB_STEP_SUMMARY"
 
       # ADR-0030. A release made before the graph route has no infra/neptune_graph.py: then prod
       # gets no graph (TF_VAR_ for a variable the release does not declare is ignored).
@@ -298,7 +322,7 @@ jobs:
         if: env.NEPTUNE_GRAPH_ID != ''
         run: |
           unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
-          python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
+          python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite
 
       - name: Smoke test prod
         env:

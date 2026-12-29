@@ -8,13 +8,13 @@ The question "would one agent with tools not do the same?" needs a single agent 
 every fair advantage, so it gets exactly what the product's specialists get, minus the planner,
 the parallel fan-out, the checker's repair and the code-written lines:
 
-* **The same gate and scope** (``investigate.gate.decide`` and ``investigator.prepare``): the
+* **The same gate and scope** (``investigation.gate.decide`` and ``investigator.prepare``): the
   metric, filters and periods resolved by code, the totals, the data gaps and like-for-like
   total computed before any model call, the same clarify / refuse answers. The tools are bound
   to that scope: the model never writes a metric, a filter or a date (as in the product).
 * **The same model** (``PLANNER_MODEL``, default DeepSeek V3.2, temperature 0) through Bedrock
   Converse's native tool use (``toolChoice: any``; one tool call or several per turn).
-* **Four tools** over the product's own machinery: ``run_cut`` (``investigate.cuts.run_cut``:
+* **Four tools** over the product's own machinery: ``run_cut`` (``investigation.cuts.run_cut``:
   SQL compiled by code, sum-checked, so its SQL is as safe as the product's), ``forecast_check``
   (``forecast_evidence.expected``), ``search_documents`` (the documents specialist:
   code-eligible promotions and data notes, ``DocIndex.retrieve``, cited by the documents model),
@@ -27,7 +27,7 @@ the parallel fan-out, the checker's repair and the code-written lines:
   documents model's, $0.02, 60 s to start writing, 75 s hard stop). Before a call that could
   pass a cap (calls, 75% of the dollars, the writer's start time) the agent is made to answer.
 * **Its final text is NOT repaired**: no code-written lead, no number check with a retry. The
-  product's checker (``investigate.checker.check_text``: numbers against the tool results'
+  product's checker (``investigation.checker.check_text``: numbers against the tool results'
   facts, the cause words) is run on it and its verdict recorded, nothing more.
 
 Offline (``ScriptedClient``) a fixed policy stands in for the model: two cuts, the forecast,
@@ -48,7 +48,6 @@ MAX_TOOLS = 12
 ANSWER_SENTENCES = 5           # the product: up to 2 code-written lead lines + a 3-sentence summary
 STEP_TOKENS = 1200
 COST_SHARE = 0.75              # answer now once 75% of the dollar cap is spent
-TOOL_NAMES = ("run_cut", "forecast_check", "search_documents", "ask_graph")
 
 
 # --- the model client ------------------------------------------------------------------------------
@@ -71,7 +70,7 @@ class ConverseClient:
 
     def step(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
              force: str | None = None) -> Step:
-        from agentic_reporting.providers import pricing
+        from agentic_reporting.core.providers import pricing
         pricing.require_price(self.model)
         choice = {"tool": {"name": force}} if force else {"any": {}}
         t0 = time.perf_counter()
@@ -186,7 +185,7 @@ class SingleAgent:
 
     def __call__(self, question: str, g: Any, idx: Any, lr: Any, *,
                  metric: str | None = None) -> Any:
-        from agentic_reporting.investigate.gate import Reading, decide
+        from agentic_reporting.agents.investigation.gate import Reading, decide
         gate = decide(question, self.db, Reading(g, idx, lr), metric=metric)
         if gate.kind == "no":
             return None
@@ -196,8 +195,8 @@ class SingleAgent:
 
     # -- the loop ---------------------------------------------------------------------------------
     def investigate(self, gate: Any, question: str) -> Any:
-        from agentic_reporting.chat import ChatAnswer
-        from agentic_reporting.investigate.investigator import Investigator, prepare
+        from agentic_reporting.agents.investigation.investigator import Investigator, prepare
+        from agentic_reporting.agents.sales_chat.chat import ChatAnswer
         inv = Investigator(Path(self.db), self.planner, docs=self.docs, forecasts=self.forecasts,
                            graph=self.graph, playbook_path=self.playbook_path)
         run, base, why = prepare(inv, gate, question)
@@ -214,7 +213,7 @@ class SingleAgent:
     def take_turn(self, run: Any, client: Any, conv: Conversation) -> bool:
         """One model turn and the tools it called; False once the run has ended (answered,
         a cap reached or the model call failed)."""
-        from agentic_reporting.investigate.limits import CallUsage, CapReached
+        from agentic_reporting.agents.investigation.limits import CallUsage, CapReached
         meter = run.meter
         why_force = answer_now_reason(conv.n_tools, self.max_tools, meter, run.caps)
         force = "final_answer" if why_force else None
@@ -256,7 +255,7 @@ class SingleAgent:
                base: dict[str, Any]) -> Any:
         """The chat answer: the agent's own text as it wrote it (checked, never repaired), or a
         refusal when it wrote none."""
-        from agentic_reporting.chat import ChatAnswer
+        from agentic_reporting.agents.sales_chat.chat import ChatAnswer
         text = " ".join((conv.text or "").split())
         m = run.meter.to_dict()
         self.last = {"trace": conv.trace, "stop": conv.stop, "tool_calls": conv.n_tools,
@@ -319,9 +318,9 @@ def cut_parts(c: Any, run: Any, within: Any) -> list[dict[str, Any]]:
 def drill_offers(c: Any, cut: str, run: Any) -> list[dict[str, Any]]:
     """What the product's analyst is offered for a drill-down: the top two parts that moved
     with the total, and the cuts allowed inside each."""
-    from agentic_reporting.investigate import cuts as cutmod
-    from agentic_reporting.investigate.dims import allowed
-    from agentic_reporting.investigate.plan import Within
+    from agentic_reporting.agents.investigation import cuts as cutmod
+    from agentic_reporting.agents.investigation.dims import allowed
+    from agentic_reporting.agents.investigation.plan import Within
     inside = []
     for m in sorted((m for m in c.members if (m.share or 0) > 0
                      and m.label != cutmod.NO_LABEL), key=lambda m: -(m.share or 0))[:2]:
@@ -339,8 +338,8 @@ def drill_offers(c: Any, cut: str, run: Any) -> list[dict[str, Any]]:
 
 def cut_finding(cut: str, within: Any, run: Any, parts: list[dict[str, Any]]) -> dict[str, Any]:
     """A cut's result as a sales finding, in the product's table shape."""
-    from agentic_reporting.investigate.dims import by_name
-    from agentic_reporting.investigate.lines import nice
+    from agentic_reporting.agents.investigation.dims import by_name
+    from agentic_reporting.agents.investigation.lines import nice
     return {"cut": cut, "inside": within.model_dump() if within else None,
             "agent": "sales", "title": f"by {by_name(cut).label}"
             + (f", inside {within.member}" if within else ""),
@@ -354,9 +353,9 @@ def cut_finding(cut: str, within: Any, run: Any, parts: list[dict[str, Any]]) ->
 
 
 def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]]) -> dict[str, Any]:
-    from agentic_reporting.investigate import cuts as cutmod
-    from agentic_reporting.investigate.dims import allowed, by_name
-    from agentic_reporting.investigate.plan import Within
+    from agentic_reporting.agents.investigation import cuts as cutmod
+    from agentic_reporting.agents.investigation.dims import allowed, by_name
+    from agentic_reporting.agents.investigation.plan import Within
     cut = str(args.get("cut", ""))
     within = None
     if args.get("inside_cut") or args.get("inside_part"):
@@ -386,8 +385,8 @@ def tool_run_cut(run: Any, args: dict[str, Any], findings: list[dict[str, Any]])
 
 
 def tool_forecast(run: Any, findings: list[dict[str, Any]]) -> dict[str, Any]:
-    from agentic_reporting.investigate.forecast_evidence import EvidenceOptions, expected
-    from agentic_reporting.investigate.planner import availability
+    from agentic_reporting.agents.investigation.forecast_evidence import EvidenceOptions, expected
+    from agentic_reporting.agents.investigation.planner import availability
     av = availability(run, 1)["forecast"]
     if av != "available":
         return {"tool": "forecast_check", "status": "not available", "why": av}
@@ -406,8 +405,8 @@ def tool_forecast(run: Any, findings: list[dict[str, Any]]) -> dict[str, Any]:
 
 def tool_documents(run: Any, args: dict[str, Any], n: int,
                    findings: list[dict[str, Any]]) -> dict[str, Any]:
-    from agentic_reporting.investigate.agents import documents
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation.agents import documents
+    from agentic_reporting.agents.investigation.tasks import Task
     if run.docs is None:
         return {"tool": "search_documents", "status": "not available",
                 "why": "no documents are set up here"}
@@ -427,8 +426,8 @@ def tool_documents(run: Any, args: dict[str, Any], n: int,
 
 def tool_graph(run: Any, args: dict[str, Any], n: int,
                findings: list[dict[str, Any]]) -> dict[str, Any]:
-    from agentic_reporting.investigate.agents import relationships
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation.agents import relationships
+    from agentic_reporting.agents.investigation.tasks import Task
     if run.graph is None:
         return {"tool": "ask_graph", "status": "not available",
                 "why": "no knowledge graph is set up here"}
@@ -445,8 +444,8 @@ def tool_graph(run: Any, args: dict[str, Any], n: int,
 
 def tool_specs(run: Any) -> list[dict[str, Any]]:
     """The tools as Converse ``toolSpec``s; descriptions from the playbook's catalogue."""
-    from agentic_reporting.investigate.dims import allowed, by_name, catalogue
-    from agentic_reporting.investigate.planner import RELATIONS, availability
+    from agentic_reporting.agents.investigation.dims import allowed, by_name, catalogue
+    from agentic_reporting.agents.investigation.planner import RELATIONS, availability
     av = availability(run, 1)
     about = {a.name: (f"{a.label}: finds {a.finds.strip()} Use when: {a.use_when.strip()} "
                       f"Not when: {a.not_when.strip()}") for a in run.pb.agents.agents}
@@ -500,7 +499,7 @@ def _rules(text: str, start: str) -> str:
 
 def system_prompt(run: Any, max_tools: int = MAX_TOOLS) -> str:
     """What the single agent is told: the scope and data notes code resolved, the playbook."""
-    from agentic_reporting.investigate.planner import availability, scope_lines
+    from agentic_reporting.agents.investigation.planner import availability, scope_lines
     pb, caps = run.pb, run.caps
     av = availability(run, 1)
     notes = list(run.completeness.notes)
@@ -548,7 +547,7 @@ def system_prompt(run: Any, max_tools: int = MAX_TOOLS) -> str:
 def checker_verdict(run: Any, text: str, findings: list[dict[str, Any]]) -> dict[str, Any]:
     """The product's final-text check (``checker.check_text``): every number against the facts
     of the agent's own tool results, and the cause words."""
-    from agentic_reporting.investigate.checker import KnownFacts, check_text, summary_of
+    from agentic_reporting.agents.investigation.checker import KnownFacts, check_text, summary_of
     facts, names = facts_of(findings, run)
     years = sorted({int(y) for y in re.findall(r"\b(20\d\d)\b", text)}
                    | {int(d[:4]) for d in (run.periods.a.start, run.periods.b.end)})

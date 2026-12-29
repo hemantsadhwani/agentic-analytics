@@ -1,5 +1,5 @@
-/* GENERATED from blocks.schema.json (python -m agentic_reporting.blocks --schema) by
- * scripts/gen-blocks.mjs. Do not edit: change agentic_reporting/blocks.py, then `npm run gen`. */
+/* GENERATED from blocks.schema.json (python -m agentic_reporting.agents.sales_chat.blocks --schema) by
+ * scripts/gen-blocks.mjs. Do not edit: change agentic_reporting/agents/sales_chat/blocks.py, then `npm run gen`. */
 
 export type Checked = boolean | null;
 export type ModelTextRejected = boolean;

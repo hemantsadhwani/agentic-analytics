@@ -154,26 +154,44 @@ variable "secrets_manager_enabled" {
   default     = false
 }
 
+variable "control_tower_enabled" {
+  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md."
+  type        = bool
+  default     = false
+}
+
 variable "long_investigations_enabled" {
   description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md."
   type        = bool
   default     = false
 }
 
-variable "learning_enabled" {
-  description = "The learning loop (ADR-0046): learn new names for known things, once a month. false: nothing in learning.tf exists and the app behaves as before."
+variable "improvement_enabled" {
+  description = "The improvement team's weekly run (ADR-0058) in this environment. false: nothing of it exists. Off in prod: it works on what dev recorded."
   type        = bool
   default     = false
 }
 
-variable "learning_paused" {
-  description = "Stop the learning loop without deleting anything (the deploy refuses a plan that deletes)."
-  type        = bool
-  default     = false
-}
-
-variable "learning_schedule" {
-  description = "When the learning job runs (UTC)."
+variable "improvement_github_subject" {
+  description = "The github_subject of infra/bootstrap: who may read the diagnoses from GitHub Actions. Empty: no such role, so improve.yml cannot run."
   type        = string
-  default     = "cron(0 3 1 * ? *)"
+  default     = ""
+}
+
+variable "release" {
+  description = "The release this environment runs, release-<sha7> (promote.yml sets TF_VAR_release); on every model call's span (ADR-0057)."
+  type        = string
+  default     = ""
+}
+
+variable "tickets_enabled" {
+  description = "The tickets function (ADR-0055) in this environment. false: nothing in tickets.tf exists. Runbook: docs/runbooks/tickets_and_jira.md."
+  type        = bool
+  default     = false
+}
+
+variable "jira_secret_name" {
+  description = "Name of the Secrets Manager secret with the Jira account. Empty: Jira is off."
+  type        = string
+  default     = ""
 }

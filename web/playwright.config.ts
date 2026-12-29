@@ -25,6 +25,12 @@ export default defineConfig({
       testIgnore: /real\//,
       use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4173" },
     },
+    {
+      // the same tests with wide letters, as on Linux (tests/e2e/wide_font.ts)
+      name: "wide-font",
+      testIgnore: /real\//,
+      use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4173" },
+    },
     ...(real
       ? [{ name: "real", testMatch: /real\/.*\.spec\.ts/, use: { ...devices["Desktop Chrome"], baseURL: real } }]
       : []),

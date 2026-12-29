@@ -1,6 +1,6 @@
 # The four specialist agents, as the planner sees them (label, finds, use_when, not_when go
 # into the planner and follow-up prompts), and the plans code falls back to. Read and
-# validated by agentic_reporting/investigate/playbook.py; a malformed file fails at start-up.
+# validated by agentic_reporting/agents/investigation/playbook.py; a malformed file fails at start-up.
 agents:
   - name: sales
     label: Sales analyst

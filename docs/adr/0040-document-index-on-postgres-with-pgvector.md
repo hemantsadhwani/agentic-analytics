@@ -63,7 +63,7 @@ flowchart LR
 docker run -d --name pgvector-doc-test -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=local-test-only \
   -e POSTGRES_DB=state_test -p 127.0.0.1:55432:5432 pgvector/pgvector:pg17
 export TEST_POSTGRES_URL=postgresql://ci:local-test-only@127.0.0.1:55432/state_test
-pytest -q -rs tests/test_doc_index_contract.py tests/test_doc_index_pg.py
+pytest -q -rs tests/data/test_doc_index_contract.py tests/data/test_doc_index_pg.py
 python -m eval.rag_eval --fake --index-url $TEST_POSTGRES_URL
 python -m eval.doc_index_bench --index-url $TEST_POSTGRES_URL
 ```
@@ -88,8 +88,8 @@ python -m eval.doc_index_bench --index-url $TEST_POSTGRES_URL
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 ### Code
-`agentic_reporting/doc_search.py` (shared), `doc_index.py` (SQLite, `open_index`), `doc_index_pg.py` (Postgres).
-Tests: `tests/test_doc_index_contract.py` (both stores), `tests/test_doc_index_pg.py`. CI: job `stores`.
+`agentic_reporting/data/doc_search.py` (shared), `doc_index.py` (SQLite, `open_index`), `doc_index_pg.py` (Postgres).
+Tests: `tests/data/test_doc_index_contract.py` (both stores), `tests/data/test_doc_index_pg.py`. CI: job `stores`.
 
 ### The table
 - `docs_<index name>_<model>_<hash of model and vector size>`. The index name must match `[a-z][a-z0-9_]{0,23}`; it goes into

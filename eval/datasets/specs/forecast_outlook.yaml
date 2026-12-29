@@ -1,6 +1,6 @@
 # Golden-eval spec (eval/datasets/golden/forecast_outlook.json): one SQL section over the
 # SYNTHETIC sales sample and one forecast section over the fixture forecast store
-# (forecasting/fixture_store.py: literal numbers, built in a temp folder by the eval).
+# (eval/fixture_store.py: literal numbers, built in a temp folder by the eval).
 # It proves forecast numbers reach a report through the same checker as SQL numbers, and
 # that a made-up forecast number is caught.
 title: Forecast outlook (golden eval)

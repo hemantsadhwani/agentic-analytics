@@ -30,7 +30,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_router.py tests/test_private_mode.py tests/test_converse_provider.py
+pytest -q tests/core/test_router.py tests/agents/report/test_private_mode.py tests/core/test_converse_provider.py
 ```
 
 ## Common mistakes
@@ -66,14 +66,13 @@ pytest -q tests/test_router.py tests/test_private_mode.py tests/test_converse_pr
 model, or legal says data may not leave the country. Every call site must be rewritten.
 
 **What we do.** Every model call goes through one small interface, the **provider**
-(`agentic_reporting/providers/`). The rest of the code calls `provider.complete(...)` and gets
+(`agentic_reporting/core/providers/`). The rest of the code calls `provider.complete(...)` and gets
 back text, the parsed JSON, token counts and cost. Providers today:
 
 | Provider | What it talks to | Used for |
 |---|---|---|
 | `fake` | nothing; writes from the facts | tests and CI, $0, no network |
 | `bedrock-converse` | any model on Amazon Bedrock, via the Converse API | **the default** |
-| `bedrock` / `anthropic` | Claude, on Bedrock or Anthropic's API | optional tier, not used today |
 | `ollama` | a model on your own machine | private mode, no network |
 
 Switching model is a setting (`LLM_MODEL=...`), not a code change.
@@ -132,9 +131,8 @@ list does not.
 ### Why Claude is not used, and what "the Anthropic form" was
 
 Claude models on Bedrock need a one-time use-case form per AWS account before the first call.
-We did not submit it, because the cheaper in-region models passed every benchmark. Claude stays
-supported in code as a third tier, to be used only if a benchmark shows both Gemma and DeepSeek
-failing. This is the general rule: **escalate by evidence**, not by habit.
+We did not submit it, because the cheaper in-region models passed every benchmark. The
+code that called Claude was never used, so it was removed on 29 Dec 2026. This is the general rule: **escalate by evidence**, not by habit.
 
 ### Decision: structured output that is guaranteed, not hoped for
 
@@ -151,7 +149,7 @@ The model must return JSON in a fixed shape (chapter 4). The Converse provider u
 **What goes wrong otherwise.** A new model with no price row is costed at $0. A spending cap of
 $1 can then never trigger.
 
-**What we do.** Prices live in `providers/pricing.py`, taken from the AWS Price List API for
+**What we do.** Prices live in `core/providers/pricing.py`, taken from the AWS Price List API for
 Mumbai. A model without a price row is refused **before** any call. Costs are list-price
 estimates from the token counts the provider returns.
 
@@ -168,7 +166,9 @@ An AI feature has more moving parts than code: the model ID, the prompts, the sp
 metric definitions, the data, the eval results. In an enterprise a **release manifest** records
 all of them together (image digest, model ID, prompt hash, spec hash, eval scores), so a past
 answer can be reproduced and a bad release rolled back. Here, the spec hash and model are in
-every audit row and report footer; a full manifest is **designed, not built**.
+every audit row and report footer. A full **release record** holds the images, and for each agent its models and the hashes of its
+prompts, skills and specs. A gate adds the scores ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)). Both are **built,
+not deployed yet**.
 
 </details>
 

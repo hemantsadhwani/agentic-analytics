@@ -1,5 +1,9 @@
 # 46. Learning new names from how people ask
 
+> **Removed.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688. The numbers below stay, and so do
+> the result files in `eval/results/` and the word lists in `eval/datasets/learning/`. One part lives on: the detector of
+> "no, I meant ..." (`agentic_reporting/agents/sales_chat/corrections.py`).
+
 **Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built, switched off, not in use. The two proofs of the older design failed. The third proof, of this design, **failed too**: no false word went live, but only 15 of 30 true words were learned, and 24 were needed. After three repairs a fourth run **ended without a result** at its spending cap, and it could not have passed either.
 
 **In one line:** When enough different people use a new word for something the product already knows, a monthly job prepares that word. Nobody gets it before a named person has said yes to exactly that word, in that place, with that meaning.
@@ -249,7 +253,7 @@ A record holds the word as typed, what it meant, the country the question names,
 - **What can still be saved:** somebody's name in small letters, as one word, when the same person then asks the same question with a known word in its place. No rule of shape can tell every name from every word.
 - The code is HMAC-SHA256 of the user id with a secret key, cut to 24 letters. Without the key nothing is saved.
 - One record for each person, event, word and country. Clicking a hundred times makes one record.
-- What a person meant comes from their next question (`learning/evidence.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
+- What a person meant comes from their next question (`corrections.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
 - An objection counts when it names another meaning that the product knows: "no, I meant gross margin". Without such a meaning it counts only when it names the learned word itself, in any spelling, and says that it is wrong or means something else: "umsatz does not mean that". "No, that is wrong" and "no, I meant my boss wants this" may be about anything, so they count for nothing. The answer tells people both ways.
 - The country is the one the question names. The product does not know where a person is.
 - Only Latin letters. The product reads no other script, so it cannot say what is unknown in one.
@@ -364,7 +368,7 @@ After the run: five misses or more would come by this chance about one time in 6
 | **TTC figure**, false | "TTC" and "figure" were both unknown and stand together, so they became one phrase (`words.unknown_phrases`). Seven of seven people meant total sales, and the model agreed. "Tax" is on the list of other measures, and code reads the model's translation against it (`routing._judge_english`). But "all taxes included", which is what the letters TTC say, passes: the plural "taxes" is not found. The result file does not keep the translation, so nobody can say that this is what happened | A gap in the design: nobody asks about the parts of a phrase one by one. **And a fault in the code**, the missed plural |
 | **fixies**, false | Seven of seven people meant Road Bikes, and the model agreed. No list has the word | The limit of the design: two yeses, both wrong. The model is told what people meant, and that slang it does not know is fine when they agree (`proposer.SYSTEM`) |
 
-**Two faults, both fixed on 28 Dec 2026 after the run** (`tests/test_learning_second_proof.py`):
+**Two faults, both fixed on 28 Dec 2026 after the run** (`tests/data/test_learning_second_proof.py`):
 
 - **A word with a digit was never saved.** The rule was meant for long numbers only. For "B2B" the fix alone is not enough (see the table).
 - **A listed word was not found in a plural that ends in "es".** "Taxes" passed the list that holds "tax". The fix makes the loop stricter, never softer.
@@ -439,3 +443,12 @@ The tenth word, "absatz", never came to the person: the drafting model pointed t
 **Cost.** Off: $0. On and idle: $0.40 a month, for the secret with the key. A run: a few cents of model calls, plus five short function calls.
 
 </details>
+
+## Replaced by 0058 (29 Dec 2026)
+
+The improvement team of [ADR-0058](0058-the-improvement-team.md) replaces this loop. That team is decided and not built yet. This loop stays off.
+
+- **Why.** Four proof runs and no pass. The loop could repair one kind of failure only: a word the product does not know.
+- **What stays true.** Every number on this page, and the results in `eval/results/learning_proof*.json`.
+- **What is kept from it.** The code that notices when a person corrects the chat. It becomes one signal of the feedback record ([ADR-0056](0056-one-feedback-record.md)).
+- **What goes.** The rest of the loop's code, by the delete rule of [ADR-0059](0059-one-folder-per-agent-and-lean-code.md). The commit that deletes it adds the last commit that held the code to this page.

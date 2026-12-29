@@ -40,8 +40,8 @@ def _norm(cell: str) -> str:
 
 
 def bench_scan(model: str, cache: Any, truth: dict[str, Any]) -> dict[str, Any]:
-    from agentic_reporting.ingest import describe
-    from agentic_reporting.ingest.parsers.own import OwnParser
+    from agentic_reporting.data.ingest import describe
+    from agentic_reporting.data.ingest.parsers.own import OwnParser
     pdf = (DOCS / "promotion_flyer_scan.pdf").read_bytes()
     parsed = OwnParser().result("", pdf, "promotion-flyer-scan")
     vision = describe.BedrockVision(model)
@@ -65,7 +65,7 @@ def bench_scan(model: str, cache: Any, truth: dict[str, Any]) -> dict[str, Any]:
                 unconfirmed_right += ok
     text = " ".join(_norm(e.text) for e in page.elements)
     planted = {p["kind"]: all(w in text for w in _norm(p["text"]).split()[:6]) for p in flyer["planted"]}
-    reads = [json.loads(cache.get(k)) for k in cache.keys("reads/") if describe._slug(model) in k]
+    reads = [json.loads(cache.get(k)) for k in cache.keys("reads/") if describe.slug(model) in k]
     return {"rows_total": len(want), "confirmed_right": int(right), "confirmed_wrong": int(wrong),
             "right_but_unconfirmed": int(unconfirmed_right), "wrong_rows": wrong_rows,
             "planted_copied": planted, "calls": out.calls, "cached": out.cached,
@@ -76,8 +76,8 @@ def bench_scan(model: str, cache: Any, truth: dict[str, Any]) -> dict[str, Any]:
 
 def bench_captions(model: str, cache: Any, truth: dict[str, Any],
                    labels: dict[str, list[str]]) -> dict[str, Any]:
-    from agentic_reporting.ingest import describe
-    from agentic_reporting.ingest.parsers.own import OwnParser
+    from agentic_reporting.data.ingest import describe
+    from agentic_reporting.data.ingest.parsers.own import OwnParser
     pdf = (DOCS / "product_catalogue.pdf").read_bytes()
     parsed = OwnParser().result("", pdf, "product-catalogue")
     from eval.ingest_eval import pictures_by_heading
@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--date", required=True, help="today, YYYY-MM-DD (for the end-of-life rule)")
     ap.add_argument("--out", type=Path, default=ROOT / "eval" / "results" / "vision_bench.json")
     args = ap.parse_args(argv)
-    from agentic_reporting.blobs import LocalBlobs
+    from agentic_reporting.core.blobs import LocalBlobs
     spec = json.loads(QUESTIONS.read_text(encoding="utf-8"))
     truth = json.loads((DOCS / "truth.json").read_text(encoding="utf-8"))["documents"]
     results: dict[str, Any] = {}

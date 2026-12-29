@@ -1,4 +1,4 @@
-// Friendly names for the GENERATED block types (types.ts, from agentic_reporting/blocks.py).
+// Friendly names for the GENERATED block types (types.ts, from agentic_reporting/agents/sales_chat/blocks.py).
 // Nothing here declares a field: change blocks.py and run `npm run gen`.
 import type { AnswerState as GenAnswerState, Series1 } from "./types";
 
@@ -32,9 +32,7 @@ export type {
 
 export type AnswerState = GenAnswerState;
 export type Block = GenAnswerState["blocks"][number];
-export type BlockType = Block["type"];
 export type Series = Series1;
-export type ChartBlock = Extract<Block, { type: "bars" | "line" | "band" | "tile" | "share" }>;
 
 export const BLOCKS_VERSION = 1;
 

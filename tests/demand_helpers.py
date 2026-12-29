@@ -22,7 +22,7 @@ pytest.importorskip("jwt")
 
 import httpx  # noqa: E402
 
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 from demand_agent.app import Deps, build_app  # noqa: E402
 from demand_agent.contracts import (  # noqa: E402
     Basis,

@@ -1,0 +1,33 @@
+"""The one call this product makes to Step Functions: start an execution of one state machine.
+
+It can be repeated. An execution's name is the id of its work, so a second start of the same work starts
+nothing (Standard workflows, StartExecution).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+
+class StepFunctions:
+    """One state machine, by its ARN."""
+
+    def __init__(self, arn: str, client: Any = None) -> None:
+        self.arn, self._client = arn, client
+
+    @property
+    def client(self) -> Any:
+        """The AWS client, made when it is first needed."""
+        if self._client is None:
+            import boto3
+            self._client = boto3.client("stepfunctions")
+        return self._client
+
+    def start(self, name: str, data: dict[str, Any]) -> None:
+        """Start the execution ``name`` with ``data``, or nothing when there was one of that name."""
+        try:
+            self.client.start_execution(stateMachineArn=self.arn, name=name,
+                                        input=json.dumps(data, sort_keys=True))
+        except self.client.exceptions.ExecutionAlreadyExists:
+            return

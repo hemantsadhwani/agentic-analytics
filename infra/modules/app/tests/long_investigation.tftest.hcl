@@ -59,7 +59,7 @@ mock_provider "aws" {
 mock_provider "random" {}
 
 variables {
-  chat_lambda_zip = "../../site/index.html" # any file: the module only hashes it
+  chat_lambda_zip = "versions.tf" # any file: the module only hashes it
   name            = "aref-dev"
 }
 
@@ -75,7 +75,7 @@ run "off_by_default_creates_nothing" {
     error_message = "switched off (the default), long_investigation.tf creates nothing"
   }
   assert {
-    condition = (length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 2
+    condition = (length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 4
       && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
     && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].expiration[0].days == 90)
     error_message = "off too, files from when it was on are deleted after 90 days"
@@ -132,7 +132,7 @@ run "on" {
   }
   assert {
     condition = (aws_lambda_function.long[0].function_name == "aref-dev-long" && aws_sfn_state_machine.long[0].name == "aref-dev-long"
-      && aws_lambda_function.long[0].handler == "agentic_reporting.long_investigation.handler.handler"
+      && aws_lambda_function.long[0].handler == "agentic_reporting.agents.investigation.long.handler.handler"
       && aws_lambda_function.long[0].filename == aws_lambda_function.chat.filename
       && aws_lambda_function.long[0].timeout == 300
     && aws_sfn_state_machine.long[0].type == "STANDARD")
@@ -167,8 +167,8 @@ run "on" {
     error_message = "on, the page is told"
   }
   assert {
-    condition     = length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 2 && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
-    error_message = "large results go after 90 days, and only they"
+    condition     = length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 4 && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
+    error_message = "large results go after 90 days"
   }
 }
 

@@ -40,7 +40,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite --provider fake "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite --provider fake "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
 python -m eval.chat_eval --fake
 ```
 
@@ -91,7 +91,7 @@ fails in five quiet ways, and none of them is a syntax error:
 
 ### Decision
 **Everything that can be decided in code is decided in code, before the model is called.**
-`agentic_reporting/chat.py` runs, in order:
+`agentic_reporting/agents/sales_chat/chat/` runs, in order:
 
 * **Value index** (`values.py`): distinct values of the columns listed in
   `specs/entities.yaml` only. Longest match wins, so "Mountain-200 Black, 38" is one product,
@@ -101,7 +101,7 @@ fails in five quiet ways, and none of them is a syntax error:
 * **Time anchor** (`timeframe.py`): time words become exact dates counted back from the
   latest date in the metric's data (`data_as_of`), by documented, tested rules. A partial
   latest month is stated in the answer.
-* **Linking** (`schema_graph.py`): CamelCase names, `*Key` columns joined only through
+* **Linking** (`schema_graph/`): CamelCase names, `*Key` columns joined only through
   foreign keys, and **joins only from the many side to the one side**. A table reachable
   only the other way is refused as a fan trap.
 * **Ask back, never guess.** A word listed under `ambiguous:` in `specs/metrics.yaml` returns
@@ -142,7 +142,7 @@ hash-chained audit log (`.agentic_reporting/chat_audit.jsonl`).
   accuracy at about a sixth of the cost, because the repair turn is deterministic and cheap.
 * A prompt variant (the metric as a ready "select" item) was measured and lost (at least 10
   of 48 wrong, against none); it was reverted. Prompt wording is changed only when the benchmark says so.
-* Unit tests on a tiny AdventureWorks-shaped database: `tests/test_chat.py`.
+* Unit tests on a tiny AdventureWorks-shaped database: `tests/agents/sales_chat/test_chat.py`.
 
 ### Consequences
 * The linker is lexical. It understands the words of the warehouse (table, column, metric

@@ -64,14 +64,14 @@ flowchart LR
 
 ## What it cannot do yet
 - The chat does not use the LLM reranker yet. The reranker is measured in `eval/ingest_eval.py`
-  (`agentic_reporting/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
+  (`eval/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
 - Measured on three generated sample files (20 pages), not on a large or messy corpus.
 - The graph links (chunk to product) are written per document, but nothing loads them into the
   knowledge graph yet. When it does, a restricted document's title must stay out of the open graph.
 
 ## Try it
 ```
-python -m agentic_reporting.ingest samples/documents/*.pdf --vision fake      # $0, offline
+python -m agentic_reporting.data.ingest samples/documents/*.pdf --vision fake      # $0, offline
 python -m eval.ingest_eval --fake                                             # the harness, $0
 python -m eval.parser_bench                                                   # the parser choice, $0
 ```
@@ -93,10 +93,10 @@ python -m eval.parser_bench                                                   # 
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 ### Files
-`agentic_reporting/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
-`bda.py`, one `ParseResult` shape), `describe.py` (captions, scan reads, the confirm rule),
+`agentic_reporting/data/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
+`bda.py`, one `ParseResult` shape), `describe/` (captions, scan reads, the confirm rule),
 `chunker.py`, `checks.py`, `indexer.py`, `workspace.py` (the store and its keys), `steps.py`,
-`handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/doc_index.py`.
+`handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/data/doc_index.py`.
 Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
 `eval/vision_bench.py`, `eval/ingest_eval.py`; the sealed questions:
 `eval/datasets/golden/ingest_questions_adventureworks.json`.
@@ -119,7 +119,7 @@ Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
 - A table read from pixels is confirmed row by row: a row that fails starts its own chunk, so one
   wrong digit quarantines its rows, not the whole table.
 - Two adversarial test rounds (16 Dec 2026) found 15 wrong confirmations in earlier versions;
-  all are now ordinary tests in `tests/test_ingest_describe.py`.
+  all are now ordinary tests in `tests/data/test_ingest_describe.py`.
 
 ### What a failure leaves behind
 - `check` writes its result into the version's work folder. Only `index` publishes it to

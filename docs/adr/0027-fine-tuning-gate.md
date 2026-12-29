@@ -41,10 +41,9 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_finetune_capture.py tests/test_finetuning.py     # offline, fakes only
-python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
+pytest -q tests/agents/report/test_finetune_capture.py tests/finetuning/test_train_job.py     # offline, fakes only
 ```
-The real steps, with costs, are in `docs/runbooks/fine_tuning.md`.
+What was measured is in [the evidence page](../evidence/fine_tuning_section_writer.md).
 
 ## In short
 > The use case is a section writer trained on what our reviewers approved at the publish gate. Every target is re-checked by the number checker, so it is code-verified as well as human-approved. I split by month, because a random split leaks. I compare the tuned model with a prompt ladder: the plain prompt, written style rules, and three approved examples. It ships only if it beats the best prompt by 20% on edit distance and keeps every guardrail. Cost was never the reason: a report costs under a cent.
@@ -64,7 +63,9 @@ The real steps, with costs, are in `docs/runbooks/fine_tuning.md`.
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Status:** accepted · 2026-12-05. Built and tested offline.
+**Status:** accepted · 2026-12-05. Built and tested offline. Retired on 9 Dec 2026.
+The section writer (`finetuning/section_writer/`): The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+What stays: the capture at the gate (`agentic_reporting/agents/report/reviews.py`) and the training request (`finetuning/train_job.py`).
 **2026-12-06, proof run on bronze (no person reviewed yet, so G1 fails and this is not the real result):**
 Nova Micro tuned on 96 bronze sections in us-east-1 (48 min, loss 0.183 to 0.125, about $0.18).
 On the 51 test sections, tuned vs untuned Nova Micro: first-pass 82% vs 49%, unverified numbers
@@ -72,10 +73,9 @@ On the 51 test sections, tuned vs untuned Nova Micro: first-pass 82% vs 49%, unv
 82% vs B0's 35% (PASS), golden 2 unverified (FAIL), $0.00008 vs B3's $0.0015 per passing
 section (PASS). **Decision: ship B2.** Model, deployment, bucket and role deleted the same day.
 The real run follows the review replay.
-The result, either way, goes in the Evidence table of `docs/runbooks/fine_tuning.md` and in a
-line here.
+The numbers are in [the evidence page](../evidence/fine_tuning_section_writer.md).
 
-### What the gate records (`agentic_reporting/reviews.py`)
+### What the gate records (`agentic_reporting/agents/report/reviews.py`)
 One `gate_review` item per decided report (owner `org`, key = thread, written once like the
 audit row). Per section: skill and version, section id, heading, instruction, word limit, the
 facts table (columns, rows, facts, dates), forecast provenance, the draft (after the one
@@ -139,7 +139,7 @@ Promote only if G1 and all four G3 rules pass. G2 is advice, not a block.
 ### Where section D and the code differ
 - D3 says 8 sections per monthly report; the monthly skill has 7 (the quarterly has 5).
   The replay is 23 monthly and 7 quarterly reports: at most 196 sections, 166 without forecast sections.
-- D3 says "a JSONL export to S3"; the export writes a local file (`agentic_reporting.reviews export`), copied to S3 by hand.
+- D3 says "a JSONL export to S3"; the export writes a local file (`agentic_reporting.agents.report.reviews export`), copied to S3 by hand.
 - Left out: the online check after promotion, the QLoRA arm, rules written by a model, serving FT inside the product.
 
 </details>

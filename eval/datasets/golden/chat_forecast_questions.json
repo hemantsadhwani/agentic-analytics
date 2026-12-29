@@ -1,5 +1,5 @@
 {
-  "about": "Forecast questions in the chatbot (ADR-0018). Names resolve against samples/adventureworks.sqlite; every number comes from the fixture forecast store (forecasting/fixture_store.py), typed in by hand below, so the eval is hermetic. Run: python -m eval.forecast_chat_eval",
+  "about": "Forecast questions in the chatbot (ADR-0018). Names resolve against samples/adventureworks.sqlite; every number comes from the fixture forecast store (eval/fixture_store.py), typed in by hand below, so the eval is hermetic. Run: python -m eval.forecast_chat_eval",
   "questions": [
     {
       "question": "What demand do we expect next quarter?",

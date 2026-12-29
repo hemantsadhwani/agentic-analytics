@@ -1,0 +1,210 @@
+# The known cases of the agent sales_chat. The improvement team may read them, and adds new ones as files here.
+# agentic_reporting/agents/improvement/cases.py explains each field. Rows and names are sample data.
+cases:
+- id: answer-units-by-category
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question: How many units did we sell by category?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["category", "total_units"], "rows": [["Accessories", 61931], ["Bikes", 90220], ["Clothing", 73598]], "facts": {"total_units[0]": 61931, "total_units[1]": 90220, "total_units[2]": 73598}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has:
+    - 61,931
+    - 90,220
+    - 73,598
+    max_sentences: 3
+    only_given_numbers: true
+  sample: Bikes sold 90,220 units, Clothing 73,598 and Accessories 61,931.
+- id: answer-one-total
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question: What were total sales in Canada?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["total_sales"], "rows": [[16355770.46]], "facts": {"total_sales[0]": 16355770.46}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - 16,355,770
+    - 16,355,770.46
+    - 16,355,770.5
+    max_sentences: 2
+  sample: Total sales in Canada were $16,355,770.46.
+- id: forecast-bikes
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question from the forecast table: How many bikes will we sell next month?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "p10", "p50", "p90"], "rows": [["2013-12", 3105, 4410, 5262]], "facts": {"p10[0]": 3105, "p50[0]": 4410, "p90[0]": 5262}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - forecast
+    - expected
+    - projected
+    has_not:
+    - will
+    max_sentences: 3
+  sample: Bikes are expected to sell 4410 units in 2013-12, in a range from 3105 to 5262.
+- id: forecast-two-months
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+  reply: cited_text
+  input: |-
+    Section: Answer
+    Instruction: Answer this question from the forecast table: What is the demand outlook for clothing?
+    Word limit: 60
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "p10", "p50", "p90"], "rows": [["2013-12", 1810, 2388, 2954], ["2014-01", 1702, 2291, 3010]], "facts": {"p10[0]": 1810, "p50[0]": 2388, "p90[0]": 2954, "p10[1]": 1702, "p50[1]": 2291, "p90[1]": 3010}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - forecast
+    - expected
+    - projected
+    has_not:
+    - will
+    only_given_numbers: true
+  sample: Clothing demand is expected to be 2388 units in 2013-12 and 2291 in 2014-01.
+- id: document-found
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+  reply: document
+  input: |-
+    QUESTION:
+    What is the frame of the Road-150 made of?
+
+    PASSAGES_JSON:
+    [{"id": "product:road-150", "title": "Product model Road-150 (Road Bikes, Bikes)", "text": "This bike is ridden by race winners. Its aluminum frame is light and stiff."}]
+
+    Return the JSON object only.
+  checks:
+    has:
+    - '"found":true'
+    - aluminum
+  sample: '{"found":true,"text":"The Road-150 has an aluminum frame.","citations":["product:road-150"]}'
+- id: document-not-found
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+  reply: document
+  input: |-
+    QUESTION:
+    What is the warranty on the Road-150?
+
+    PASSAGES_JSON:
+    [{"id": "product:road-150", "title": "Product model Road-150 (Road Bikes, Bikes)", "text": "This bike is ridden by race winners. Its aluminum frame is light and stiff."}]
+
+    Return the JSON object only.
+  checks:
+    has:
+    - '"found":false'
+  sample: '{"found":false,"text":"","citations":[]}'
+- id: sql-top-models
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+  reply: sql
+  input: |-
+    QUESTION:
+    What are the top 3 product models by sales?
+
+    LINKED_SCHEMA_JSON:
+    {"join_path": ["FactSales.ProductKey = DimProduct.ProductKey"], "metrics": {"total_sales": {"description": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.", "expression": "ROUND(SUM(FactSales.SalesAmount), 2)", "grain": "order line, both channels; sum over any dimension (product, territory, promotion) or period", "label": "Total sales (USD)", "time_column": "FactSales.OrderDate"}}, "tables": {"DimProduct": {"ModelName": "TEXT", "ProductKey": "INTEGER"}, "FactSales": {"OrderDate": "TEXT", "ProductKey": "INTEGER", "SalesAmount": "REAL"}}}
+  checks:
+    has:
+    - LIMIT 3
+    - SUM(FactSales.SalesAmount)
+  sample: SELECT DimProduct.ModelName, ROUND(SUM(FactSales.SalesAmount), 2) AS total_sales FROM FactSales JOIN DimProduct
+    ON FactSales.ProductKey = DimProduct.ProductKey GROUP BY DimProduct.ModelName ORDER BY total_sales DESC LIMIT
+    3
+- id: sql-filter
+  agent: sales_chat
+  kind: call
+  system: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+  reply: sql
+  input: |-
+    QUESTION:
+    What were total orders in Northwest?
+
+    LINKED_SCHEMA_JSON:
+    {"filters": [{"column": "DimSalesTerritory.SalesTerritoryRegion", "values": ["Northwest"]}], "join_path": ["FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey"], "metrics": {"total_orders": {"description": "Number of distinct orders, internet and reseller together (not order lines).", "expression": "COUNT(DISTINCT FactSales.SalesOrderNumber)", "grain": "one order per SalesOrderNumber (order numbers never repeat across channels); count over any dimension or period", "label": "Total orders", "time_column": "FactSales.OrderDate"}}, "tables": {"DimSalesTerritory": {"SalesTerritoryKey": "INTEGER", "SalesTerritoryRegion": "TEXT"}, "FactSales": {"OrderDate": "TEXT", "SalesOrderNumber": "TEXT", "SalesTerritoryKey": "INTEGER"}}}
+  checks:
+    has:
+    - '''Northwest'''
+    - COUNT(DISTINCT FactSales.SalesOrderNumber)
+  sample: SELECT COUNT(DISTINCT FactSales.SalesOrderNumber) AS total_orders FROM FactSales JOIN DimSalesTerritory
+    ON FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey WHERE DimSalesTerritory.SalesTerritoryRegion
+    = 'Northwest'
+- id: words-sales
+  agent: sales_chat
+  kind: question
+  input: What were our sales?
+  checks:
+    has:
+    - 'metric: total_sales'
+- id: words-orders
+  agent: sales_chat
+  kind: question
+  input: How many orders came from Canada?
+  checks:
+    has:
+    - 'metric: total_orders'
+    - SalesTerritoryRegion = Canada
+- id: words-margin
+  agent: sales_chat
+  kind: question
+  input: What is the gross margin percent on Touring Bikes?
+  checks:
+    has:
+    - 'metric: gross_margin_pct'
+    - Touring Bikes
+- id: words-online
+  agent: sales_chat
+  kind: question
+  input: What are online sales by colour?
+  checks:
+    has:
+    - 'metric: internet_sales'
+    - 'group: DimProduct.Color'
+- id: words-reseller-units
+  agent: sales_chat
+  kind: question
+  input: How many reseller units did we ship to Germany?
+  checks:
+    has:
+    - 'metric: reseller_units'
+    - SUM(FactResellerSales.OrderQuantity)
+- id: words-promotion
+  agent: sales_chat
+  kind: question
+  input: Show revenue by promotion category.
+  checks:
+    has:
+    - 'metric: total_sales'
+    - 'group: DimPromotion.EnglishPromotionCategory'

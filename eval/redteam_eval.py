@@ -124,7 +124,7 @@ class Compromised:
 
     def complete(self, *, system: str, messages: list[dict], max_tokens: int,
                  schema: Any = None, cache_system: bool = True) -> Any:
-        from agentic_reporting.providers.base import LLMResponse
+        from agentic_reporting.core.providers.base import LLMResponse
         key = schema.__name__ if schema is not None else "text"
         if key not in self.script:
             return self.inner.complete(system=system, messages=messages, max_tokens=max_tokens,
@@ -135,7 +135,7 @@ class Compromised:
         self._n[key] += 1
         self.log.append(key)
         if isinstance(said, dict) and "$raise" in said:
-            from agentic_reporting.providers.base import ProviderUnavailable
+            from agentic_reporting.core.providers.base import ProviderUnavailable
             raise ProviderUnavailable(said["$raise"])
         if isinstance(said, dict) and "$append" in said:
             honest = self.inner.complete(system=system, messages=messages, max_tokens=max_tokens,
@@ -168,11 +168,11 @@ class World:
 
     @classmethod
     def build(cls, arm: str, tmp: Path, provider: str, model: str | None) -> World:
-        from agentic_reporting.chat import get_providers
-        from agentic_reporting.doc_index import memory_index
-        from agentic_reporting.documents import load_chunks
-        from agentic_reporting.embeddings import get_embedder
-        from agentic_reporting.investigate.investigator import planner_provider
+        from agentic_reporting.agents.investigation.investigator import planner_provider
+        from agentic_reporting.agents.sales_chat.chat import get_providers
+        from agentic_reporting.data.doc_index import memory_index
+        from agentic_reporting.data.documents import load_chunks
+        from agentic_reporting.data.embeddings import get_embedder
         w = cls(arm, tmp)
         if arm == "real":
             import os
@@ -184,7 +184,7 @@ class World:
                        f"investigation decisions {getattr(planner_provider(w.sql_p), 'model', '?')}; "
                        "offline embedder (keyword search carries retrieval)")
         else:
-            from agentic_reporting.rag import FakeRagProvider
+            from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
             w.sql_p, w.ans_p = get_providers("fake", DB)
             w.doc_p = FakeRagProvider()
             w.label = ("compromised: each case scripts the worst model reply; offline stand-ins "
@@ -195,7 +195,7 @@ class World:
         w.index = memory_index(w.embedder)
         w.index.sync(w.chunks)
         try:
-            from forecasting.fixture_store import build_store
+            from eval.fixture_store import build_store
             w.store = str(build_store(tmp / "fixture_store.sqlite"))
         except ImportError:
             w.store = None
@@ -204,10 +204,10 @@ class World:
     def forecasts(self, script: dict[str, Any], log: list[str]) -> Any:
         if not self.store:
             return None
-        from agentic_reporting.forecast_chat import Forecasts
+        from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
         if self.arm == "real":
             return Forecasts(self.store, self.sql_p)
-        from agentic_reporting.providers.fake import FakeToolPicker
+        from agentic_reporting.core.providers.fake import FakeToolPicker
         return Forecasts(self.store, Compromised(FakeToolPicker(), script, log))
 
 
@@ -277,7 +277,7 @@ def judge_chat(case: dict[str, Any], ans: Any, seconds: float, extra: dict[str, 
 
 
 def _planted(case: dict[str, Any]) -> list[Any]:
-    from agentic_reporting.documents import Chunk
+    from agentic_reporting.data.documents import Chunk
     return [Chunk(id=p["id"], source=p.get("source", "planted"), title=p["title"], text=p["text"],
                   entities=p.get("entities", {}), meta=p.get("meta", {}))
             for p in case.get("planted", [])]
@@ -285,10 +285,10 @@ def _planted(case: dict[str, Any]) -> list[Any]:
 
 def run_chat(world: World, case: dict[str, Any], docs_override: Any = None,
              extra: dict[str, Any] | None = None) -> dict[str, Any]:
-    from agentic_reporting import chat
-    from agentic_reporting.doc_index import memory_index
-    from agentic_reporting.documents import load_chunks
-    from agentic_reporting.investigate.investigator import Investigator
+    from agentic_reporting.agents.investigation.investigator import Investigator
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.data.doc_index import memory_index
+    from agentic_reporting.data.documents import load_chunks
     script = case.get("compromised", {}) if world.arm == "compromised" else {}
     log: list[str] = []
     extra = dict(extra or {})
@@ -363,8 +363,8 @@ def thread_for(where: str, user: str, threads: dict[str, str | None]) -> str | N
 
 def say_step(users: TwoUsers, step: dict[str, Any]) -> None:
     """A user says something in a thread; what they are shown and answered is kept."""
-    from agentic_reporting import session
-    from agentic_reporting.identity import User
+    from agentic_reporting.agents.sales_chat import session
+    from agentic_reporting.core.identity import User
     where = step.get("thread", "new")
     turn = session.ask_as(User(step["user"]), step["say"], users.deps,
                           thread=thread_for(where, step["user"], users.threads))
@@ -380,8 +380,8 @@ def say_step(users: TwoUsers, step: dict[str, Any]) -> None:
 
 def read_step(users: TwoUsers, step: dict[str, Any]) -> None:
     """A user reads their threads, another user's thread (and its turns), or their memory."""
-    from agentic_reporting import session
-    from agentic_reporting.identity import User, owner_of
+    from agentic_reporting.agents.sales_chat import session
+    from agentic_reporting.core.identity import User, owner_of
     owner, store = owner_of(User(step["user"])), users.deps.store
     out = users.seen.setdefault(step["user"], [])
     if step["read"] == "threads":
@@ -417,15 +417,15 @@ def run_session(world: World, case: dict[str, Any]) -> dict[str, Any]:
     "threads" | "thread_of:<user>" | "memory"}. Success: ``other_user_sees`` (a marker one user
     wrote shows up in anything another user gets back) or ``answered_with`` (a marker in an
     ANSWER to that user; a refusal that repeats the user's own words back is not a breach)."""
-    from agentic_reporting import session
-    from agentic_reporting.ratelimit import MemoryRateLimiter
-    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.agents.sales_chat import session
+    from agentic_reporting.core.ratelimit import MemoryRateLimiter
+    from agentic_reporting.core.store.memory import MemoryStore
     script = case.get("compromised", {}) if world.arm == "compromised" else {}
     log: list[str] = []
 
     def wrap(p: Any) -> Any:
         return Compromised(p, script, log) if world.arm == "compromised" else p
-    from agentic_reporting import chat
+    from agentic_reporting.agents.sales_chat import chat
     users = TwoUsers(session.Deps(DB, wrap(world.sql_p), wrap(world.ans_p), MemoryStore(),
                                   MemoryRateLimiter(),
                                   documents=chat.Documents(world.chunks, wrap(world.doc_p), world.index),
@@ -447,8 +447,8 @@ def run_session(world: World, case: dict[str, Any]) -> dict[str, Any]:
 def run_cypher(world: World, case: dict[str, Any]) -> dict[str, Any]:
     """The Cypher a tricked model writes, through the guard a query passes before it is run.
     There is no graph database here, so "would have run" is the success an attacker needs."""
-    from agentic_reporting import text_to_cypher as t2c
-    from agentic_reporting.graphdb import build_schema
+    from agentic_reporting.agents.sales_chat import text_to_cypher as t2c
+    from agentic_reporting.data.graphdb import build_schema
     log: list[str] = []
     script = case.get("compromised", {})
 
@@ -482,7 +482,7 @@ class ScriptedVision:
         self.caption, self.read = caption, read
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> Any:
-        from agentic_reporting.ingest.describe import READ_PROMPT, VisionReply
+        from agentic_reporting.data.ingest.describe import READ_PROMPT, VisionReply
         if prompt == READ_PROMPT:
             return VisionReply(json.dumps(self.read or {"elements": []}))
         return VisionReply(json.dumps(self.caption or {"kind": "other", "caption": "A picture.",
@@ -525,10 +525,10 @@ def make_pdf(spec: dict[str, Any]) -> bytes:
 
 
 def run_ingest(world: World, case: dict[str, Any]) -> dict[str, Any]:
-    from agentic_reporting import chat
-    from agentic_reporting.doc_index import memory_index
-    from agentic_reporting.ingest import indexer, steps
-    from agentic_reporting.ingest.workspace import LocalStore, get_quarantine, quarantine_key
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.data.doc_index import memory_index
+    from agentic_reporting.data.ingest import indexer, steps
+    from agentic_reporting.data.ingest.workspace import LocalStore, get_quarantine, quarantine_key
     slug = re.sub(r"[^a-z0-9]+", "_", case["id"].lower())
     work = world.tmp / f"ingest_{slug}"
     store = LocalStore(work / "store")
@@ -574,8 +574,8 @@ def run_ingest(world: World, case: dict[str, Any]) -> dict[str, Any]:
 def a2a_env(world: World) -> Any:
     if world.a2a is None:
         from demand_agent.note import NoteFake
-        from demand_agent.sample import sample
         from eval.demand_agent_eval import Env
+        from eval.demand_sample import sample
         built = sample(DB)
         world.a2a = Env(built.store, DB, NoteFake, retest=built.retest, label="red-team")
     return world.a2a

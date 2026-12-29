@@ -1,0 +1,61 @@
+# The known cases of the agent demand_agent. The improvement team may read them, and adds new ones as files here.
+# agentic_reporting/agents/improvement/cases.py explains each field. Rows and names are sample data.
+cases:
+- id: note-raise
+  agent: demand_agent
+  kind: call
+  system: demand_agent/prompts/note.md
+  reply: text
+  values:
+    max_sentences: '3'
+    max_words: '80'
+    verdict_phrase: raise this series at the next model review
+    cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+  input: |-
+    FACTS:
+    {"series": "Bikes", "month": "August 2013", "verdict": "re_evaluate", "verdict_phrase": "raise this series at the next model review", "forecast_units": 11505, "actual_units": 14220, "miss_pct": 19.1, "direction": "under", "band_level_pct": 80, "band_low_units": 9204, "band_high_units": 12656, "times_typical": 3.7, "typical_miss_pct": 5.2, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+    Return the note as JSON only.
+  checks:
+    has:
+    - raise this series at the next model review
+    has_not:
+    - because
+    - due to
+    - caused by
+    - driven by
+    - as a result of
+    - thanks to
+    max_sentences: 3
+    max_words: 80
+  sample: 'The August 2013 forecast was 11,505 units and the actual was 14,220, 19.1% under. That is 3.7 times its
+    typical miss of 5.2%. The verdict: raise this series at the next model review.'
+- id: note-keep
+  agent: demand_agent
+  kind: call
+  system: demand_agent/prompts/note.md
+  reply: text
+  values:
+    max_sentences: '3'
+    max_words: '80'
+    verdict_phrase: keep the champion
+    cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+  input: |-
+    FACTS:
+    {"series": "Clothing", "month": "July 2013", "verdict": "keep", "verdict_phrase": "keep the champion", "forecast_units": 6120, "actual_units": 5480, "miss_pct": 11.7, "direction": "over", "band_level_pct": 80, "band_low_units": 4896, "band_high_units": 6732, "times_typical": 1.3, "typical_miss_pct": 9.0, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+    Return the note as JSON only.
+  checks:
+    has:
+    - keep the champion
+    has_not:
+    - because
+    - due to
+    - caused by
+    - driven by
+    - as a result of
+    - thanks to
+    max_sentences: 3
+    max_words: 80
+  sample: 'The July 2013 forecast was 6,120 units and the actual was 5,480, 11.7% over. That is 1.3 times its typical
+    miss of 9.0%. The verdict: keep the champion.'

@@ -5,10 +5,10 @@ It owns forecasting. Another agent reaches it over A2A, signs in, and asks for o
 verdict in code, and ends the task by that verdict: one that asks for a model review waits
 for the agent's own demand planner; any other the agent completes itself.
 
-This package may import ``forecasting`` (its own domain) and five shared platform modules of
+This package may import ``forecasting`` (its own domain) and six shared platform modules of
 ``agentic_reporting`` (token verification, identity parsing, the model gateway, the tracing
-set-up: both agents emit standard OpenTelemetry spans, ADR-0037; and the JSON line writer, so
-that log and span lines from parallel threads never merge). It imports
+set-up: both agents emit standard OpenTelemetry spans, ADR-0037; the JSON line writer, so
+that log and span lines from parallel threads never merge; and the prompt loader). It imports
 nothing else from the sales assistant, and the sales assistant imports nothing from here:
-``tests/test_demand_boundary.py`` holds both lines.
+``tests/demand_agent/test_demand_boundary.py`` holds both lines.
 """

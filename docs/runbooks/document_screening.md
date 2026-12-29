@@ -80,7 +80,7 @@ Stop if it shows anything else.
 The command only calls the ingestion function. You need the right to invoke `aref-<env>-ingest`, nothing else.
 
 ```bash
-D="python -m agentic_reporting.ingest.decisions --function aref-<env>-ingest"
+D="python -m agentic_reporting.data.ingest.decisions --function aref-<env>-ingest"
 $D held price-list            # or price_list.pdf: what waits, every reason, and the refused uploads
 T=doc:price-list:p1:t6@<sha256>                      # copy it from the answer of held
 $D release price-list --text $T --by "Your name" --why "An example in a manual"

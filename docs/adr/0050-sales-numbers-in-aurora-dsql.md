@@ -113,7 +113,7 @@ the cluster can still be read. Before `off`, run the forecast pipeline once in `
 **Forecasts** go the same way. The pipeline writes a run into its own schema. The store file in S3 keeps its place and its
 tables, but no rows, and says which schema holds the run. The five forecast tools are unchanged; their tests run on both.
 
-**What the translation adds to `sqlglot`** (`agentic_reporting/postgres_sql.py`)
+**What the translation adds to `sqlglot`** (`agentic_reporting/data/postgres_sql.py`)
 
 | SQLite | Postgres |
 |---|---|
@@ -132,7 +132,7 @@ tables, but no rows, and says which schema holds the run. The five forecast tool
 lives 60 minutes; ours are closed after 50. The first statement after a table change can fail with error 40001; it is
 tried again, four times in all.
 
-**Files.** Reading: `agentic_reporting/warehouse.py`. Writing: `agentic_reporting/warehouse_write.py`,
+**Files.** Reading: `agentic_reporting/data/warehouse.py`. Writing: `agentic_reporting/data/warehouse_write.py`,
 `sales_pipeline/warehouse_load.py`, `sales_pipeline/names_file.py`, `forecasting/warehouse_store.py`.
 
 </details>

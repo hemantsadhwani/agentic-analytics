@@ -1,4 +1,4 @@
-// blocks.schema.json (from agentic_reporting/blocks.py) -> src/blocks/types.ts. Never edit the output.
+// blocks.schema.json (from agentic_reporting/agents/sales_chat/blocks/) -> src/blocks/types.ts. Never edit the output.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,8 +31,8 @@ export async function genBlocks(schemaPath = path.join(web, "blocks.schema.json"
   const schema = requireDiscriminators(JSON.parse(readFileSync(schemaPath, "utf-8")));
   const ts = await compile(schema, "AnswerState", {
     bannerComment:
-      "/* GENERATED from blocks.schema.json (python -m agentic_reporting.blocks --schema) by\n" +
-      " * scripts/gen-blocks.mjs. Do not edit: change agentic_reporting/blocks.py, then `npm run gen`. */",
+      "/* GENERATED from blocks.schema.json (python -m agentic_reporting.agents.sales_chat.blocks --schema) by\n" +
+      " * scripts/gen-blocks.mjs. Do not edit: change agentic_reporting/agents/sales_chat/blocks.py, then `npm run gen`. */",
     additionalProperties: false,
     unreachableDefinitions: true,
     strictIndexSignatures: true,

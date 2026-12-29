@@ -42,8 +42,8 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_doc_index_contract.py                          # the stand-in in memory
-TEST_VECTOR_BUCKET=<a test bucket> pytest -q tests/test_doc_index_contract.py     # the real service too
+pytest -q tests/data/test_doc_index_contract.py                          # the stand-in in memory
+TEST_VECTOR_BUCKET=<a test bucket> pytest -q tests/data/test_doc_index_contract.py     # the real service too
 python infra/document_index.py show --env dev                       # what each part holds
 ```
 
@@ -80,9 +80,9 @@ network is the difference. A document answer takes about 700 ms, most of it the 
 $0.0027 per 1,000 queries, $0.066 per GB a month stored, $0.219 per GB written. A question makes two queries.
 
 ### Code
-`agentic_reporting/doc_index.py` (the index), `doc_search.py` (steps, fusion, access rules), `vectors_memory.py`
+`agentic_reporting/data/doc_index.py` (the index), `doc_search.py` (steps, fusion, access rules), `vectors_memory.py`
 (the stand-in for tests, the offline evals and the fake provider; never used with a real embedder),
-`ingest/indexer.py` (an upload's part), `infra/document_index.py` (makes and fills the index).
+`data/ingest/indexer.py` (an upload's part), `infra/document_index.py` (makes and fills the index).
 Terraform `infra/modules/app/doc_index.tf`: names and rights.
 
 ### Rules

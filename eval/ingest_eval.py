@@ -24,7 +24,7 @@ promotion and data-note chunks from the warehouse) beside the uploaded files' ch
 chat's index does. A look-alike row elsewhere can win a place.
 
 **Arms.** ``baseline`` = keyword + vectors, rank fusion. ``rewrite``, ``rerank`` and ``both``
-add the optional steps of ``agentic_reporting.retrieval``; ``tokyo`` reranks with the managed
+add the optional steps of ``eval.retrieval``; ``tokyo`` reranks with the managed
 Bedrock Rerank API in Tokyo (a reference only: the passages leave Mumbai). The keep rule is in
 the question file.
 
@@ -46,6 +46,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "eval" / "datasets" / "golden" / "ingest_questions_adventureworks.json"
 DOCS = ROOT / "samples" / "documents"
@@ -65,9 +67,9 @@ class ReplayParser:
     the adapter runs for real, the service is not called again."""
 
     def __init__(self, service: str) -> None:
-        from agentic_reporting.ingest.parsers import Source
-        from agentic_reporting.ingest.parsers.bda import BdaParser, BdaProject
-        from agentic_reporting.ingest.parsers.textract import TextractParser
+        from agentic_reporting.data.ingest.parsers import Source
+        from agentic_reporting.data.ingest.parsers.bda import BdaParser, BdaProject
+        from agentic_reporting.data.ingest.parsers.textract import TextractParser
         self.service = service
         self.inner: Any = (TextractParser() if service == "textract" else BdaParser(BdaProject(
             "arn:aws:bedrock:ap-south-1:000000000000:data-automation-project/replay",
@@ -102,9 +104,9 @@ def pictures_by_heading(parsed: Any) -> dict[str, str]:
 
 def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     """Canned replies written from the truth file. It proves the plumbing; it sees nothing."""
-    from agentic_reporting.ingest.describe import SECOND_READ_SCALE, FakeVision
-    from agentic_reporting.ingest.model import sha256
-    from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, enlarge, render_page
+    from agentic_reporting.data.ingest.describe import SECOND_READ_SCALE, FakeVision
+    from agentic_reporting.data.ingest.model import sha256
+    from agentic_reporting.data.ingest.pdfpages import PAGE_RENDER_SCALE, enlarge, render_page
     flyer = truth["promotion-flyer-scan"]
     read = json.dumps({"elements": [
         {"kind": "heading", "level": 1, "text": "Adventure Works promotions"},
@@ -116,7 +118,7 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     pdf = (DOCS / FILES["promotion-flyer-scan"]).read_bytes()
     reads = {sha256(render_page(pdf, 1)): read,
              sha256(render_page(pdf, 1, PAGE_RENDER_SCALE * SECOND_READ_SCALE)): read}
-    from agentic_reporting.ingest.parsers.own import OwnParser
+    from agentic_reporting.data.ingest.parsers.own import OwnParser
     cat = truth["product-catalogue"]
     parsed = OwnParser().result("", (DOCS / FILES["product-catalogue"]).read_bytes(), "product-catalogue")
     captions: dict[str, str] = {}
@@ -138,13 +140,13 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
 def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
                  labels: dict[str, list[str]]) -> dict[str, Any]:
     """Run the three files through the pipeline, then build ONE index: own sources + uploads."""
-    from agentic_reporting.doc_index import memory_index
-    from agentic_reporting.documents import load_chunks
-    from agentic_reporting.embeddings import get_embedder
-    from agentic_reporting.ingest import indexer, steps
-    from agentic_reporting.ingest.describe import BedrockVision
-    from agentic_reporting.ingest.model import sha256
-    from agentic_reporting.ingest.workspace import (
+    from agentic_reporting.data.doc_index import memory_index
+    from agentic_reporting.data.documents import load_chunks
+    from agentic_reporting.data.embeddings import get_embedder
+    from agentic_reporting.data.ingest import indexer, steps
+    from agentic_reporting.data.ingest.describe import BedrockVision
+    from agentic_reporting.data.ingest.model import sha256
+    from agentic_reporting.data.ingest.workspace import (
         LocalStore,
         chunks_key,
         get_chunks,
@@ -240,34 +242,29 @@ def judge(q: dict[str, Any], found: bool, text: str) -> str:
 
 def providers(args: argparse.Namespace) -> Any:
     if args.fake:
-        from agentic_reporting.rag import FakeRagProvider
+        from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
         return FakeRagProvider()
-    from agentic_reporting.providers.router import get_provider
-    return get_provider(args.provider, args.model)
+    from agentic_reporting.core.providers.router import get_provider
+    return recorded.wrap(get_provider(args.provider, args.model))
 
 
 def retriever_for(arm: str, index: Any, args: argparse.Namespace, llm: Any) -> Any:
-    from agentic_reporting.retrieval import (
-        BedrockReranker,
-        FakeReranker,
-        FakeRewriter,
-        LLMReranker,
-        LLMRewriter,
-        Retriever,
-    )
+    from eval import retrieval
     if arm == "baseline":
-        return Retriever(index)
-    rewriter = (FakeRewriter() if args.fake else LLMRewriter(llm)) if arm in ("rewrite", "both") else None
+        return retrieval.Retriever(index)
+    rewriter: Any = None
+    if arm in ("rewrite", "both"):
+        rewriter = retrieval.FakeRewriter() if args.fake else retrieval.LLMRewriter(llm)
     reranker: Any = None
     if arm in ("rerank", "both"):
-        reranker = FakeReranker() if args.fake else LLMReranker(llm)
+        reranker = retrieval.FakeReranker() if args.fake else retrieval.LLMReranker(llm)
     if arm == "tokyo":
-        reranker = BedrockReranker(TOKYO_RERANK, "ap-northeast-1", price_per_query=TOKYO_PRICE)
-    return Retriever(index, rewriter=rewriter, reranker=reranker)
+        reranker = retrieval.BedrockReranker(TOKYO_RERANK, "ap-northeast-1", price_per_query=TOKYO_PRICE)
+    return retrieval.Retriever(index, rewriter=rewriter, reranker=reranker)
 
 
 def ndcg5(ranked: list[str], gains: dict[str, float]) -> float:
-    from agentic_reporting.retrieval_metrics import ndcg_at_k
+    from eval.retrieval_metrics import ndcg_at_k
     return ndcg_at_k(ranked, gains, 5)
 
 
@@ -285,8 +282,8 @@ class Bench:
 
 def run_arm(arm: str, bench: Bench, answer: bool) -> dict[str, Any]:
     """One arm over every question: its ranking (and answers), scored per split."""
-    from agentic_reporting.rag import answer_from_documents
-    from agentic_reporting.retrieval_metrics import summarise
+    from agentic_reporting.agents.sales_chat.rag import answer_from_documents
+    from eval.retrieval_metrics import summarise
     questions, corpus, args, llm, spend = (bench.questions, bench.corpus, bench.args, bench.llm,
                                            bench.spend)
     r = retriever_for(arm, corpus["index"], args, llm)
@@ -522,4 +519,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

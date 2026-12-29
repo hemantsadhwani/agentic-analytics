@@ -39,7 +39,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_identity.py tests/test_store_contract.py -k "isolated or org or bad_names"
+pytest -q tests/core/test_identity.py tests/core/test_store_contract.py -k "isolated or org or bad_names"
 ```
 
 ## In short
@@ -85,7 +85,7 @@ one user reads another's rows. We want a design where that mistake is hard to wr
 the owner first. No method reads across owners.**
 
 #### Who a user is
-`agentic_reporting/identity.py`:
+`agentic_reporting/core/identity.py`:
 
 * `User(user_id, roles, name)`, frozen. `user_id` is a stable id: in the cloud it will be the
   sign-in service's subject id. It is 1 to 128 characters from `A-Z a-z 0-9 . _ @ + -`,
@@ -136,13 +136,13 @@ them, with the role checks.
   from its subject id and groups. Code below that point did not change.
 
 ### Tested
-* `tests/test_store_contract.py::test_owners_are_isolated`: two owners write the same kind
+* `tests/core/test_store_contract.py::test_owners_are_isolated`: two owners write the same kind
   and key. Each reads only their own through `get`, `query`, `nearest` and `add`. Deleting as
   B leaves A's item. It runs against memory, SQLite, DynamoDB (moto) and Postgres (when a
   server is given; see ADR-0020 for which ran where).
 * `test_org_is_its_own_owner`, `test_bad_names_refused` (bad owners, kinds and keys, every
   method family).
-* `tests/test_identity.py`: good and bad ids, roles, `owner_of` cannot give `org`, the order
+* `tests/core/test_identity.py`: good and bad ids, roles, `owner_of` cannot give `org`, the order
   of `local_user`, login-name cleaning.
 
 ### Rejected
@@ -168,9 +168,9 @@ them, with the role checks.
 
 ### How to run it
 ```
-pytest -q tests/test_identity.py tests/test_store_contract.py -k "isolated or org or bad_names"
-python -c "from agentic_reporting.identity import local_user, owner_of; u = local_user(); print(u, owner_of(u))"
-REPORT_USER=asha REPORT_ROLES=approver python -c "from agentic_reporting.identity import local_user; print(local_user())"
+pytest -q tests/core/test_identity.py tests/core/test_store_contract.py -k "isolated or org or bad_names"
+python -c "from agentic_reporting.core.identity import local_user, owner_of; u = local_user(); print(u, owner_of(u))"
+REPORT_USER=asha REPORT_ROLES=approver python -c "from agentic_reporting.core.identity import local_user; print(local_user())"
 ```
 
 </details>

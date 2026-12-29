@@ -33,5 +33,5 @@ USER 10001
 ENV REPORT_CHECKPOINT_DB=/app/.agentic_reporting/checkpoints.sqlite \
     REPORT_USER=container-user
 
-ENTRYPOINT ["python", "-m", "agentic_reporting.run"]
+ENTRYPOINT ["python", "-m", "agentic_reporting.agents.report.run"]
 CMD ["--help"]

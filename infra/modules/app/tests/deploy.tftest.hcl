@@ -56,7 +56,7 @@ mock_provider "aws" {
 mock_provider "random" {}
 
 variables {
-  chat_lambda_zip    = "../../site/index.html" # any file: the module only hashes it
+  chat_lambda_zip    = "versions.tf" # any file: the module only hashes it
   pipeline_image_tag = "abc1234-0123456789"
 }
 
@@ -644,7 +644,7 @@ run "investigate_kill_switch" {
 }
 
 # ADR-0036: the demand-planning agent. Two functions from the PIPELINE image (each overrides the
-# command), a task table, a resource server with three scopes, the sales assistant's machine
+# command), a task table, a resource server with four scopes, the sales assistant's machine
 # client and the demand-planner group, on the existing pool. Only with the pipeline image and
 # sign-in. The kill switch is an environment change only: every resource stays.
 run "demand_agent_on_dev" {
@@ -737,19 +737,19 @@ run "demand_agent_on_dev" {
   }
   assert {
     condition = (aws_cognito_resource_server.demand[0].identifier == "aref-dev-demand"
-      && toset([for s in aws_cognito_resource_server.demand[0].scope : s.scope_name]) == toset(["review.request", "review.read", "review.sign"])
+      && toset([for s in aws_cognito_resource_server.demand[0].scope : s.scope_name]) == toset(["review.request", "review.request.tower", "review.read", "review.sign"])
     && aws_cognito_user_pool.users[0].user_pool_tier == "LITE")
-    error_message = "one resource server, three scopes, and the pool stays on LITE"
+    error_message = "one resource server, four scopes, and the pool stays on LITE"
   }
   assert {
     condition = (aws_cognito_user_pool_client.sales_assistant[0].name == "aref-dev-sales-assistant"
       && aws_cognito_user_pool_client.sales_assistant[0].generate_secret
       && tolist(aws_cognito_user_pool_client.sales_assistant[0].allowed_oauth_flows) == tolist(["client_credentials"])
-      && toset(aws_cognito_user_pool_client.sales_assistant[0].allowed_oauth_scopes) == toset(["aref-dev-demand/review.request", "aref-dev-demand/review.read", "aref-dev-demand/review.sign"])
+      && toset(aws_cognito_user_pool_client.sales_assistant[0].allowed_oauth_scopes) == toset(["aref-dev-demand/review.request", "aref-dev-demand/review.request.tower", "aref-dev-demand/review.read", "aref-dev-demand/review.sign"])
       && tolist(aws_cognito_user_pool_client.sales_assistant[0].explicit_auth_flows) == tolist(["ALLOW_REFRESH_TOKEN_AUTH"])
       && aws_cognito_user_pool_client.sales_assistant[0].access_token_validity == 60
     && aws_cognito_user_pool_client.sales_assistant[0].enable_token_revocation)
-    error_message = "the machine client: a secret, client_credentials only, the three scopes, no user sign-in, 60-minute tokens"
+    error_message = "the machine client: a secret, client_credentials only, the four scopes, no user sign-in, 60-minute tokens"
   }
   assert {
     condition     = aws_cognito_user_group.demand_planner[0].name == "demand-planner" && output.demand_planner_group == "demand-planner"
@@ -881,6 +881,7 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
   command = apply
   variables {
     name               = "aref-dev"
+    release            = "release-abc1234"
     service_image_tag  = "abc1234-feedbeef00"
     mcp_lambda_enabled = true
   }
@@ -888,6 +889,7 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
     condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0],
       aws_lambda_function.report[0], aws_lambda_function.demand[0], aws_lambda_function.demand_worker[0]] :
       f.environment[0].variables["AR_TRACE_EXPORT"] == "log" && f.environment[0].variables["AR_ENV"] == "aref-dev"
+      && f.environment[0].variables["AR_RELEASE"] == "release-abc1234"
     && f.environment[0].variables["AR_METRICS_NAMESPACE"] == "Aref"])
     error_message = "the chat, service, AG-UI, report, demand and demand-worker functions trace to their log and name their environment"
   }

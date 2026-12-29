@@ -7,7 +7,7 @@
                                                  # prose; misses are measurements, exit 0
 
 Names resolve against ``samples/adventureworks.sqlite``; the numbers come from the fixture
-forecast store (``forecasting/fixture_store.build_store``), written to a temporary folder,
+forecast store (``eval/fixture_store.build_store``), written to a temporary folder,
 so the eval is hermetic. Golden file: ``eval/datasets/golden/chat_forecast_questions.json``.
 
 Per question it scores:
@@ -43,6 +43,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -52,9 +54,9 @@ DB = ROOT / "samples" / "adventureworks.sqlite"
 
 
 def run_one(q: dict[str, Any], store: str, picker: Any = None, writer: Any = None) -> Any:
-    from agentic_reporting.chat import AskOptions, ask
-    from agentic_reporting.forecast_chat import Forecasts
-    from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask
+    from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
+    from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeToolPicker
     fc = None if "store" in q and q["store"] is None else Forecasts(store, picker or FakeToolPicker())
     return ask(q["question"], DB, None, writer or FactsFakeProvider(), options=AskOptions(forecasts=fc))
 
@@ -72,8 +74,8 @@ def record(q: dict[str, Any], a: Any, why: list[str]) -> dict[str, Any]:
 
 
 def real_provider(name: str, model: str | None) -> Any:
-    from agentic_reporting.providers.router import get_provider
-    return get_provider(name, model)
+    from agentic_reporting.core.providers.router import get_provider
+    return recorded.wrap(get_provider(name, model))
 
 
 def numbers_ok(text: str, tool: str, rows: list[list[Any]],
@@ -81,8 +83,8 @@ def numbers_ok(text: str, tool: str, rows: list[list[Any]],
     """Numbers in ``text`` that are not a cell of ``rows``. Dates, text cells, the tool's
     column names (``coverage_80_pct``) and the text values of the arguments sent (code's
     resolved values, e.g. the month ``2013-12`` explained) are names, not claims."""
-    from agentic_reporting.check import scan
-    from agentic_reporting.data import table_result
+    from agentic_reporting.core.check import scan
+    from agentic_reporting.data.query import table_result
     from forecasting.contracts import COLUMNS
     t = table_result(COLUMNS[tool], rows)
     names = [v for r in rows for v in r if isinstance(v, str)]
@@ -115,7 +117,7 @@ def score(q: dict[str, Any], a: Any) -> list[str]:
 
 
 def controls(golden: list[dict[str, Any]], store: str) -> tuple[list[str], list[str]]:
-    from agentic_reporting.providers import fake
+    from agentic_reporting.core.providers import fake
     fails, lines = [], []
     answered = [q for q in golden if q["expected_status"] == "answered"]
     for picker in (fake.DropsValuePicker(), fake.InventsValuePicker(), fake.UnknownToolPicker(),
@@ -136,7 +138,7 @@ def controls(golden: list[dict[str, Any]], store: str) -> tuple[list[str], list[
             fails.append(f"control/{picker.model}: a faulty pick was called")
     # Since 8 Dec 2026 code writes the sentence for every known tool's table, so the writer
     # must not even be asked; the model-writer path (a tool the chat has not seen) and its
-    # checker are proven in tests/test_forecast_chat.py with the same fabricating writer.
+    # checker are proven in tests/agents/sales_chat/test_forecast_chat.py with the same fabricating writer.
     writers = [fake.FabricatingProvider() for _ in answered]
     runs = [run_one(q, store, writer=w) for q, w in zip(answered, writers, strict=True)]
     leaked = [a.question for a in runs if fake.FABRICATED in a.text]
@@ -155,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", help="the provider's model, e.g. google.gemma-3-12b-it")
     ap.add_argument("--out", help="write every question's result as JSON (eval/results/)")
     args = ap.parse_args(argv)
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     real = real_provider(args.provider, args.model) if args.provider != "fake" else None
     label = f"{args.provider}/{real.model}" if real else "fake/tool-picker-fake-1"
     if not DB.is_file():
@@ -192,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         out = {"provider": args.provider, "model": real.model if real else label.split("/")[1],
                "date": date.today().isoformat(), "golden": GOLDEN.relative_to(ROOT).as_posix(),
-               "store": "forecasting/fixture_store.py (hermetic fixture)", "passed": passed,
+               "store": "eval/fixture_store.py (hermetic fixture)", "passed": passed,
                "total": len(golden), "cost_usd": round(cost, 6), "questions": records,
                "controls": {"ok": not cfails, "lines": clines}}
         Path(args.out).write_text(json.dumps(out, indent=1, default=str) + "\n", encoding="utf-8")
@@ -208,4 +210,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

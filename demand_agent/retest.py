@@ -14,7 +14,7 @@ series' forecast depends on its own history and on nothing else. So the series c
 into groups, each group forecast in its own process at every backtest origin, and the rows put
 back together. The origins come from the WHOLE panel (a group that starts late would otherwise
 get later origins), the actuals are joined from the whole panel, and the rows are sorted as
-``run_backtest`` sorts them. ``tests/test_demand_retest.py`` proves the frame equals
+``run_backtest`` sorts them. ``tests/demand_agent/test_demand_retest.py`` proves the frame equals
 ``run_backtest``'s, value for value, with the real models. ``lgbm_global`` is one model for all
 series and is never split; the baselines and ``theta`` are too quick to be worth a process.
 

@@ -19,7 +19,7 @@ Golden file: ``eval/datasets/golden/chat_questions_adventureworks.json`` (regene
 
 **Two-period questions** (ADR-0015) carry ``reference_sql_earlier`` too: hand-written SQL for
 the second period. The expected table is built HERE from the two hand-written results (label,
-value, earlier value, change), not by ``agentic_reporting.compare``; understanding also
+value, earlier value, change), not by ``agentic_reporting.agents.sales_chat.compare``; understanding also
 checks the comparison rule and the second range. A clarify option may be a rephrased
 question instead of a metric; every such rephrasing must itself be an answered golden
 question, so the ask-back round trip is scored end to end.
@@ -68,6 +68,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -103,7 +105,7 @@ def rows_match(actual: list[list[Any]], expected: list[list[Any]]) -> bool:
 
 
 def _units() -> dict[str, str | None]:
-    from agentic_reporting.schema_graph import load_metrics
+    from agentic_reporting.data.schema_graph import load_metrics
     return {m.name: m.unit for m in load_metrics()}
 
 
@@ -207,7 +209,7 @@ def ask_url(url: str, q: dict[str, Any]) -> Any:
 def _norm_request(r: dict[str, Any] | None) -> str | None:
     if not r:
         return None
-    from agentic_reporting.read_request import ReadRequest
+    from agentic_reporting.agents.sales_chat.read_request import ReadRequest
     try:
         return ReadRequest.model_validate(r).to_json()
     except ValueError:
@@ -219,7 +221,7 @@ def run_one(q: dict[str, Any], sql_p: Any, ans_p: Any, reader: Any = None,
     if url:
         a = ask_url(url, q)
     else:
-        from agentic_reporting.chat import AskOptions, ask
+        from agentic_reporting.agents.sales_chat.chat import AskOptions, ask
         a = ask(q["question"], DB, sql_p, ans_p, options=AskOptions(metric=q.get("metric"), reader=reader))
     r: dict[str, Any] = {"question": q["question"], "metric_choice": q.get("metric"),
                          "status": a.status, "expected_status": q["expected_status"],
@@ -297,21 +299,21 @@ def make_reader(spec: str, url: str | None, golden: list[dict[str, Any]]) -> Any
     """The reader for ``--reader``: None (off), the file's own requests (fake), or a model."""
     if spec in ("", "off"):
         return None
-    from agentic_reporting.providers.fallback import FallbackReader
-    from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+    from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider, PlainJSONReader
     if spec == "fake":
-        from agentic_reporting.read_request import ReadRequest
+        from agentic_reporting.agents.sales_chat.read_request import ReadRequest
         known = {q["question"]: ReadRequest.model_validate(q["request"])
                  for q in golden if q.get("request")}
         return FallbackReader(PlainJSONReader(FakeReaderProvider(known)), 30.0)
-    from agentic_reporting.reader import reader_from_env
+    from agentic_reporting.agents.sales_chat.reader import reader_from_env
     env = {"READER_MODEL_ID": spec, "READER_TIMEOUT_S": "30", **({"READER_URL": url} if url else {})}
     return reader_from_env(env)
 
 
 def controls(golden: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
-    from agentic_reporting.chat import golden_sql
-    from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
+    from agentic_reporting.agents.sales_chat.chat import golden_sql
+    from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider
     fails, lines = [], []
     ans = [q for q in golden if q["expected_status"] == "answered"]
     fake = FakeSQLProvider(extra=golden_sql(DB))
@@ -339,7 +341,7 @@ def controls(golden: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
 
 def reference_failures(golden: list[dict[str, Any]]) -> list[str]:
     """The golden file's own problems: a reference SQL that drifted, a rephrasing not in the set."""
-    from agentic_reporting.data import run_query
+    from agentic_reporting.data.query import run_query
     failures: list[str] = []
     answered = {q["question"] for q in golden if q["expected_status"] == "answered"}
     for q in golden:
@@ -362,8 +364,8 @@ def make_providers(args: argparse.Namespace, golden: list[dict[str, Any]]) -> tu
     if args.url:
         return None, None, f"url/{args.url}"
     if args.fake:
-        from agentic_reporting.chat import golden_sql
-        from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+        from agentic_reporting.agents.sales_chat.chat import golden_sql
+        from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
         extra = golden_sql(DB) | {question_key(q["question"]): (q["reference_sql"],
                                                                  [q["expected_metric"]])
                                   for q in golden if q.get("reference_sql")}
@@ -371,8 +373,8 @@ def make_providers(args: argparse.Namespace, golden: list[dict[str, Any]]) -> tu
     import os
     if args.model:
         os.environ["LLM_MODEL"] = args.model
-    from agentic_reporting.providers.router import get_provider
-    provider = get_provider(args.provider)
+    from agentic_reporting.core.providers.router import get_provider
+    provider = recorded.wrap(get_provider(args.provider))
     return provider, provider, f"{args.provider}/{getattr(provider, 'model', '?')}"
 
 
@@ -492,9 +494,8 @@ def main(argv: list[str] | None = None) -> int:
     runs = []
     t0 = time.time()
     for rep in range(args.repeats):
-        results = [run_one(q, sql_p, ans_p, reader, args.url) for q in golden]
-        runs.append(results)
-        for r in results:
+        runs.append([run_one(q, sql_p, ans_p, reader, args.url) for q in golden])
+        for r in runs[-1]:
             print_result(r, rep)
     total = combined_summary(runs)
     print_summary(label, args.repeats, total, time.time() - t0)
@@ -505,12 +506,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.fake and gate:
         failures += gate_failures(total)
     if args.out:
-        Path(args.out).write_text(json.dumps({"provider": label, "repeats": args.repeats,
-                                              "summary": total, "runs": runs}, indent=1,
-                                             default=str) + "\n", encoding="utf-8")
+        body = {"provider": label, "repeats": args.repeats, "summary": total, "runs": runs}
+        Path(args.out).write_text(json.dumps(body, indent=1, default=str) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
     return verdict(failures, strict=args.fake and gate)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

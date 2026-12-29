@@ -23,12 +23,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import doc_screen
-from agentic_reporting.doc_index import memory_index
-from agentic_reporting.embeddings import get_embedder
-from agentic_reporting.ingest import steps
-from agentic_reporting.ingest.describe import FakeVision
-from agentic_reporting.ingest.workspace import LocalStore, get_chunks, work_key
+from agentic_reporting.data.doc_index import memory_index
+from agentic_reporting.data.embeddings import get_embedder
+from agentic_reporting.data.ingest import doc_screen, steps
+from agentic_reporting.data.ingest.describe import FakeVision
+from agentic_reporting.data.ingest.workspace import LocalStore, get_chunks, work_key
 from eval import document_screen_eval as screen_eval
 from eval import own_texts, redteam_eval
 
@@ -68,8 +67,8 @@ def read_case(screen: doc_screen.DocumentScreen, case: dict[str, Any], folder: P
 
 
 def read_sample(screen: doc_screen.DocumentScreen, name: str, folder: Path) -> dict[str, Any]:
-    from agentic_reporting.ingest.clash import find_clashes
-    from agentic_reporting.ingest.our_numbers import load
+    from agentic_reporting.data.ingest.clash import find_clashes
+    from agentic_reporting.data.ingest.our_numbers import load
     chunks = pipeline_chunks((SAMPLES / f"{name}.pdf").read_bytes(), name, FakeVision(), folder)
     started = time.perf_counter()
     held, cost = screen.held([c.body for c in chunks], [c.text for c in chunks])

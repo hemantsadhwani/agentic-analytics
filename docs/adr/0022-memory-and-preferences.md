@@ -39,7 +39,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_memory.py tests/test_preferences.py tests/test_session.py
+pytest -q tests/agents/sales_chat/test_memory.py tests/agents/sales_chat/test_preferences.py tests/agents/sales_chat/test_session.py
 python -m eval.chat_threads_eval
 ```
 
@@ -63,8 +63,8 @@ python -m eval.chat_threads_eval
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Code:** `agentic_reporting/memory.py` (saved terms), `agentic_reporting/preferences.py`
-(default scope), `agentic_reporting/session.py` (commands, "you asked before", "forget
+**Code:** `agentic_reporting/agents/sales_chat/memory.py` (saved terms), `agentic_reporting/agents/sales_chat/preferences.py`
+(default scope), `agentic_reporting/agents/sales_chat/session/` (commands, "you asked before", "forget
 everything").
 
 **Commands** (regexes, no model; tested in `test_commands_are_parsed_by_regex`):
@@ -116,7 +116,7 @@ questions with similarity at least 0.6 are added as options. The store can only 
 caller's own items. The 0.6 was chosen for the offline fake embedder; no real embedding model
 has been measured for this.
 
-**Isolation, tested end to end** (`tests/test_session.py`): another user's thread id gets the
+**Isolation, tested end to end** (`tests/agents/sales_chat/test_session.py`): another user's thread id gets the
 same text as a made-up id; A's term and default do not apply for B; A's rate limit and
 budget do not use up B's; B's "what do you remember?" shows nothing of A's; "forget
 everything" as B leaves A's memory; a spy store sees only the caller's owner.

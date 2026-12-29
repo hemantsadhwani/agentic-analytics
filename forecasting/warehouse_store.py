@@ -13,8 +13,8 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import warehouse
-from agentic_reporting.warehouse_write import Readers, copy_rows, drop_old, let_read
+from agentic_reporting.data import warehouse
+from agentic_reporting.data.warehouse_write import Readers, copy_rows, drop_old, let_read
 
 PREFIX = "forecast_"
 KEEP_RUNS = 3

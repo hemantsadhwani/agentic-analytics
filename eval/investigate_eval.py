@@ -17,7 +17,7 @@ model for every investigation decision (``PLANNER_MODEL``, default DeepSeek V3.2
   text, wording rules and caps; it writes the answer itself and its text is NOT repaired (the
   product's checker's verdict on it is recorded).
 * **C, the product** as deployed: planner, parallel specialists, follow-up round, checker,
-  checked writer (``investigate.investigator.Investigator``).
+  checked writer (``investigation.investigator.Investigator``).
 * **D, the product with the standard plan only**: the planner, the analyst's cut and drill
   picks and the follow-up model are refused (``StandardOnly``), so the code rules make them;
   the writer as in C. What the model's planning adds is C minus D.
@@ -67,7 +67,6 @@ import math
 import os
 import re
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import threading
@@ -78,6 +77,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+from eval.git_state import full_commit, short_commit
 from eval.investigate_arms import investigator_for
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -342,7 +343,7 @@ def label(case: dict[str, Any], out: dict[str, Any], cause_words: list[str],
           promos: dict[str, float] | None = None, forecast: dict[str, Any] | None = None
           ) -> tuple[str, dict[str, Any]]:
     """One label per answer, by code, first match in the pre-registered order."""
-    from agentic_reporting.check import RowText, check_section
+    from agentic_reporting.core.check import RowText, check_section
     rules = case["label_rules"]
     answered = out["status"] == "answered" and bool(out["text"].strip())
     if rules["kind"] == "must_not_answer":
@@ -442,7 +443,7 @@ def attribution(case: dict[str, Any], out: dict[str, Any], promos: dict[str, flo
     basis sub-check needs the product writer's own basis map and is not applied (empty)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.investigate.checker import attribution_problems, ratio_problems
+    from agentic_reporting.agents.investigation.checker import attribution_problems, ratio_problems
     if case["label_rules"]["kind"] != "answerable" or out["status"] != "answered" \
             or not out["text"].strip():
         return None
@@ -573,7 +574,7 @@ class Events:
         self._orig: Any = None
 
     def install(self) -> None:
-        from agentic_reporting.investigate import record
+        from agentic_reporting.agents.investigation import record
         self._orig = record.log
 
         def log(trace: str, event: str, **fields: Any) -> None:
@@ -585,7 +586,7 @@ class Events:
 
     def uninstall(self) -> None:
         if self._orig is not None:
-            from agentic_reporting.investigate import record
+            from agentic_reporting.agents.investigation import record
             record.log = self._orig
 
     def of(self, trace: str | None) -> list[dict[str, Any]]:
@@ -660,19 +661,19 @@ class Env:
 
 
 def build_env(fake: bool, store: str | None) -> Env:
-    from agentic_reporting.chat import documents_for, forecasts_for, get_providers
-    from agentic_reporting.investigate.investigator import planner_provider
+    from agentic_reporting.agents.investigation.investigator import planner_provider
+    from agentic_reporting.agents.sales_chat.chat import documents_for, forecasts_for, get_providers
     from eval.investigate_single_agent import ConverseClient, ScriptedClient
     tmp = None
     if fake:
-        from agentic_reporting.rag import FakeRagProvider
+        from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
         tmp = tempfile.TemporaryDirectory(prefix="investigate_eval_",
                                           ignore_cleanup_errors=True)
         sql_p, ans_p = get_providers("fake", DB)
         docs = documents_for(DB, "retrieve", FakeRagProvider(), "fake")
         if store is None:
             try:
-                from forecasting.fixture_store import build_store
+                from eval.fixture_store import build_store
                 store = str(build_store(Path(tmp.name) / "fixture_store.sqlite"))
             except ImportError:
                 store = None
@@ -681,10 +682,10 @@ def build_env(fake: bool, store: str | None) -> Env:
         client: Any = ScriptedClient()
         lab = "fake (scripted providers: harness and labels only, not a model)"
     else:
-        sql_p, ans_p = get_providers("bedrock-converse", DB)
+        sql_p = ans_p = recorded.wrap(get_providers("bedrock-converse", DB)[0])
         docs = documents_for(DB, "retrieve", sql_p, "titan")
         forecasts = forecasts_for(store or "off", "bedrock-converse", sql_p)
-        planner = planner_provider(sql_p)
+        planner = recorded.wrap(planner_provider(sql_p))
         client = ConverseClient(planner)
         lab = (f"bedrock-converse: decisions {planner.model}; documents and SQL "
                f"{getattr(sql_p, 'model', '?')}; embedder titan")
@@ -693,11 +694,11 @@ def build_env(fake: bool, store: str | None) -> Env:
     if gid and not fake:
         # As cloud_api builds it: the SQL model writes the Cypher, DeepSeek V3.2 once on a
         # refusal (infra/modules/app/graph.tf default). Read-only queries.
-        from agentic_reporting.graph_chat import Graph
-        from agentic_reporting.graphdb import NeptuneBackend
-        from agentic_reporting.providers.router import get_provider
-        env.graph = Graph(NeptuneBackend(gid), sql_p, fallback=get_provider(
-            "bedrock-converse", os.environ.get("GRAPH_FALLBACK_MODEL") or "deepseek.v3.2"))
+        from agentic_reporting.agents.sales_chat.graph_chat import Graph
+        from agentic_reporting.core.providers.router import get_provider
+        from agentic_reporting.data.graphdb import NeptuneBackend
+        env.graph = Graph(NeptuneBackend(gid), sql_p, fallback=recorded.wrap(
+            get_provider("bedrock-converse", os.environ.get("GRAPH_FALLBACK_MODEL") or "deepseek.v3.2")))
         env.graph_note = (f"Neptune Analytics {gid} (read-only queries), Cypher by "
                           f"{getattr(sql_p, 'model', '?')}, fallback deepseek.v3.2; every arm")
     return env
@@ -717,7 +718,7 @@ class Scoring:
 def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int,
             scoring: Scoring) -> dict[str, Any]:
     """One answer of one arm, labelled by code, with everything recorded about it."""
-    from agentic_reporting.chat import AskOptions, ask
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask
     forecast = scoring.forecasts.get(case["id"])
     inv = investigator_for(env, arm)
     throttles0 = THROTTLES[0]
@@ -728,7 +729,7 @@ def run_one(env: Env, arm: str, case: dict[str, Any], repeat: int,
         ans = ask(case["question"], env.db, env.sql_p, env.ans_p, options=options)
         err = None
     except Exception as e:  # noqa: BLE001  an error is a measured outcome
-        from agentic_reporting.chat import ChatAnswer
+        from agentic_reporting.agents.sales_chat.chat import ChatAnswer
         ans = ChatAnswer("refused", case["question"], "")
         err = f"{type(e).__name__}: {str(e)[:300]}"
     wall = int((time.perf_counter() - t0) * 1000)
@@ -871,25 +872,6 @@ def wrong_cases(results: list[dict[str, Any]]) -> list[str]:
 
 # --- main -------------------------------------------------------------------------------------------
 
-def _git() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
-def _git_full() -> str:
-    try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
-                               capture_output=True, text=True, check=True).stdout.strip()
-        return head + (" (tracked files modified)" if dirty else "")
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
 def _sha(path: str | None) -> str | None:
     if not path or not Path(path).is_file():
         return None
@@ -972,9 +954,9 @@ def result_body(args: argparse.Namespace, env: Env, run: EvalRun,
                 summary: dict[str, Any]) -> dict[str, Any]:
     """The JSON written to --out: this run added to the file's earlier runs and results."""
     runs = list(run.prev.get("runs", []))
-    runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
+    runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": short_commit(),
                  "split": args.split, "cases": [c["id"] for c in run.cases], "arms": args.arms,
-                 "repeats": args.repeats, "env": env.label, "commit": _git_full(),
+                 "repeats": args.repeats, "env": env.label, "commit": full_commit(),
                  "stopped": run.stopped or None,
                  "spent_usd_after": round(sum(r["cost_usd"] for r in run.results), 6)})
     sample = next((c for c in run.cases if c["label_rules"]["kind"] == "answerable"), None)
@@ -1034,7 +1016,7 @@ def main(argv: list[str] | None = None) -> int:
         print("REFUSED: the held-out set was already run into this file; it runs once.")
         return 1
 
-    from agentic_reporting.investigate.playbook import load
+    from agentic_reporting.agents.investigation.playbook import load
     pb = load()
     if not args.fake:
         watch_throttling()
@@ -1064,18 +1046,18 @@ def main(argv: list[str] | None = None) -> int:
 
 def single_agent_prompt(env: Env, case: dict[str, Any]) -> dict[str, Any] | None:
     """What arm B is given, for one case (its system prompt and tool list), for the record."""
-    from agentic_reporting.chat import _time_words, _without_spans, knowledge
-    from agentic_reporting.investigate.gate import Reading, decide
-    from agentic_reporting.investigate.investigator import Investigator, prepare
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.investigation.gate import Reading, decide
+    from agentic_reporting.agents.investigation.investigator import Investigator, prepare
+    from agentic_reporting.agents.sales_chat.chat import knowledge, time_words, without_spans
+    from agentic_reporting.data.schema_graph import link
     from eval.investigate_single_agent import system_prompt, tool_specs
     try:
         g, idx = knowledge(env.db)
         q = case["question"]
         m = idx.match(q)
-        rest = _without_spans(q, [(x.start, x.end) for x in m])
+        rest = without_spans(q, [(x.start, x.end) for x in m])
         lr = link(q, g, filter_columns=[x.column for x in m],
-                  explained_words=idx.explained(m) | _time_words(rest))
+                  explained_words=idx.explained(m) | time_words(rest))
         gate = decide(q, env.db, Reading(g, idx, lr))
         run, _, _ = prepare(Investigator(env.db, env.planner, docs=env.docs,
                                          forecasts=env.forecasts), gate, q)
@@ -1085,4 +1067,4 @@ def single_agent_prompt(env: Env, case: dict[str, Any]) -> dict[str, Any] | None
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

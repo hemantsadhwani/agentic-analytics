@@ -38,7 +38,7 @@ This works inside a user's thread, and the answer shows how it was read.
 ## Try it
 
 ```
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
 python -m eval.chat_eval --fake
 ```
 
@@ -162,7 +162,7 @@ wrong quarter. Rules in code are tested once and right forever.
 
 ### Step 3. The linker: which metric, which tables, which joins
 
-`schema_graph.py` matches the question's words to the governed metrics (chapter 3), tables and
+`schema_graph/` matches the question's words to the governed metrics (chapter 3), tables and
 columns, then finds how to join the tables.
 
 **Decision: joins go one way only.** A sale points to one product, one territory (many-to-one).
@@ -242,8 +242,8 @@ the fingerprint of the line before it (a **hash chain**), so editing history is 
 metric file is the company's semantic layer; row-level security limits each user to their
 region; the golden set grows from real questions users ask.
 
-**Where.** `agentic_reporting/chat.py`, `values.py`, `timeframe.py`, `schema_graph.py`,
-`sql_writer.py`; ADR-0006. **Proof.** `tests/test_chat.py`, `eval/chat_eval.py`,
+**Where.** `agentic_reporting/agents/sales_chat/chat/`, `values.py`, `timeframe.py`, `schema_graph/`,
+`sql_writer.py`; ADR-0006. **Proof.** `tests/agents/sales_chat/test_chat.py`, `eval/chat_eval.py`,
 `eval/results/chat_bench_*.json`.
 
 </details>

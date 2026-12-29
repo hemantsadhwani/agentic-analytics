@@ -31,9 +31,9 @@ Both pods: non-root (uid 10001), read-only root filesystem, all capabilities dro
 ```
 kubectl -n agentic-reporting logs job/<job-name>              # shows PAUSED thread=... and the preview
 kubectl -n agentic-reporting exec deploy/agentic-reporting-approver -- \
-  python -m agentic_reporting.run --list                      # audit rows + open threads
+  python -m agentic_reporting.agents.report.run --list                      # audit rows + open threads
 kubectl -n agentic-reporting exec deploy/agentic-reporting-approver -- \
-  python -m agentic_reporting.run --resume --thread <t> --decision approve --user alice --role approver
+  python -m agentic_reporting.agents.report.run --resume --thread <t> --decision approve --user alice --role approver
 ```
 
 The approve step renders and writes `/data/reports/reports/sales_mbr/<thread>.md` and one audit

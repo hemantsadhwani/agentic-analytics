@@ -1,9 +1,11 @@
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Suspense, useLayoutEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router";
 import { useConfig } from "@/config";
 import { useAuth } from "@/auth/AuthProvider";
+import { Loading } from "@/components/Loading";
 import { Button } from "@agentic/console-kit/button";
 import { Avatar, GoogleG } from "@agentic/console-kit/brand";
-import { AppShell, Brand, BRAND_LINK, navCls } from "@agentic/console-kit/shell";
+import { AppShell, Brand, BRAND_LINK, HeaderName, navCls } from "@agentic/console-kit/shell";
 
 function SignInButtons({ hero }: { hero?: boolean }) {
   const a = useAuth();
@@ -28,48 +30,61 @@ function SignInButtons({ hero }: { hero?: boolean }) {
 }
 export { SignInButtons };
 
-export function Layout() {
-  const a = useAuth();
+/** The menu, in the order of the work: what happens, what waits, who does it, how well, and the question box. */
+const MENU = [
+  ["/", "Control room"],
+  ["/cases", "Cases"],
+  ["/approvals", "Approvals"],
+  ["/agents", "Agents"],
+  ["/ops", "Operations"],
+  ["/quality", "Quality"],
+  ["/ask", "Ask"],
+] as const;
+
+/** The screens that are not in the menu, linked at the foot of every page. */
+function MoreScreens() {
+  const signInExists = useAuth().status !== "off";
   const long = useConfig().data?.longInvestigations === true;
-  const nav = (
+  const screens: [string, string][] = [["/investigate", "Investigate"]];
+  if (signInExists) screens.push(["/chat", "My chat"], ["/reports", "Reports"]);
+  if (signInExists && long) screens.push(["/long", "Long investigations"]);
+  return (
+    <nav aria-label="More" className="mb-3 flex flex-wrap gap-4">
+      {screens.map(([to, name]) => (
+        <Link key={to} to={to} className="text-primary underline">
+          {name}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** A new screen starts at its top. Going back keeps the browser's own place. */
+function useStartAtTop() {
+  const { pathname } = useLocation();
+  const way = useNavigationType();
+  useLayoutEffect(() => {
+    if (way !== "POP") window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname, way]);
+}
+
+export function Layout() {
+  useStartAtTop();
+  const a = useAuth();
+  const menu = MENU.map(([to, name]) => (
+    <NavLink key={to} to={to} end={to === "/"} className={navCls}>
+      {name}
+    </NavLink>
+  ));
+  const account = (
     <>
-      <span className="hidden items-center gap-4 pr-2 text-sm lg:flex">
-        <a href="/#how" className="text-ink2 hover:text-foreground">How it works</a>
-        <a href="/#features" className="text-ink2 hover:text-foreground">Features</a>
-        <a href="/#stack" className="text-ink2 hover:text-foreground">Built with</a>
-      </span>
-      <NavLink to="/" end className={navCls}>
-        Ask
-      </NavLink>
-      <NavLink to="/investigate" className={navCls}>
-        Investigate
-      </NavLink>
-      <NavLink to="/ops" className={navCls}>
-        Operations
-      </NavLink>
-      {a.status !== "off" ? (
-        <>
-          <NavLink to="/chat" className={navCls}>
-            My chat
-          </NavLink>
-          <NavLink to="/reports" className={navCls}>
-            Reports
-          </NavLink>
-          {long ? (
-            <NavLink to="/long" className={navCls}>
-              Long investigations
-            </NavLink>
-          ) : null}
-        </>
-      ) : null}
       {a.status === "in" ? (
-        <span className="flex items-center gap-2 text-sm text-ink2" title={`Signed in as ${a.name}${a.approver ? " (approver)" : ""}`}>
+        <span className="contents text-sm text-ink2" title={`Signed in as ${a.name}${a.approver ? " (approver)" : ""}`}>
           <Avatar name={a.name} />
-          <span>{a.name}</span>
-          {a.approver ? <span className="rounded-full bg-wash-good px-2 text-xs font-semibold text-good">Approver</span> : null}
+          <HeaderName name={a.name} />
+          {a.approver ? <span className="shrink-0 rounded-full bg-wash-good px-2 text-xs font-semibold text-good">Approver</span> : null}
         </span>
       ) : null}
-      {a.note ? <span className="text-sm text-ink2" role="status">{a.note}</span> : null}
       <SignInButtons />
       {a.status === "in" ? (
         <Button type="button" variant="outline" size="sm" onClick={a.signOut}>
@@ -79,23 +94,29 @@ export function Layout() {
     </>
   );
   const footer = (
-    <p>
-      {a.env === "prod" ? "Production" : "Development"} environment on AWS (Mumbai), with public sample data: Microsoft AdventureWorks DW (MIT licence).
-      Models on Amazon Bedrock: Gemma 3 12B, DeepSeek V3.2 and Titan Text Embeddings V2 (Mumbai), Nova Lite (Asia Pacific), and our
-      fine-tuned Nova Micro (United States, us-east-1).{" "}
-      <a href="/privacy.html" className="text-primary underline">
-        Privacy
-      </a>
-    </p>
+    <>
+      <MoreScreens />
+      <p>
+        {a.env === "prod" ? "Production" : "Development"} environment on AWS (Mumbai), with public sample data: Microsoft AdventureWorks DW (MIT licence).
+        Models on Amazon Bedrock: Gemma 3 12B, DeepSeek V3.2 and Titan Text Embeddings V2 (Mumbai), Nova Lite (Asia Pacific), and our
+        fine-tuned Nova Micro (United States, us-east-1).{" "}
+        <a href="/privacy.html" className="text-primary underline">
+          Privacy
+        </a>
+      </p>
+    </>
   );
   const brand = (
     <NavLink to="/" className={BRAND_LINK}>
-      <Brand name="Agentic Analytics" env={a.env ?? "dev"} />
+      <Brand name="Sales Control Tower" env={a.env ?? "dev"} />
     </NavLink>
   );
   return (
-    <AppShell brand={brand} nav={nav} footer={footer}>
-      <Outlet />
+    <AppShell brand={brand} menu={menu} account={account} footer={footer}>
+      {a.note ? <p role="status" className="mx-auto max-w-6xl px-6 pt-3 text-ink2">{a.note}</p> : null}
+      <Suspense fallback={<Loading />}>
+        <Outlet />
+      </Suspense>
     </AppShell>
   );
 }

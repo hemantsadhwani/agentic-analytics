@@ -48,7 +48,7 @@ from typing import Any
 import pandas as pd
 from a2a.types import Task, TaskState, TaskStatus
 
-import agentic_reporting.tracing as tracing
+import agentic_reporting.core.tracing as tracing
 from demand_agent import rules
 from demand_agent import verdict as v
 from demand_agent.contracts import Basis, Refusal, ReviewVerdict
@@ -321,7 +321,7 @@ def cloud_deps() -> WorkerDeps:
                                check_seconds=0)
 
         def provider() -> Any:
-            from agentic_reporting.providers import get_provider
+            from agentic_reporting.core.providers import get_provider
             return get_provider("bedrock-converse", os.environ.get("DEMAND_MODEL") or DEFAULT_MODEL)
 
         _DEPS = WorkerDeps(store=ReviewStore(DynamoTable(os.environ["DEMAND_TABLE"])),

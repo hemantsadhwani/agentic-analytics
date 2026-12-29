@@ -53,6 +53,7 @@ module "app" {
   google_client_id     = var.google_client_id # "Continue with Google" (ADR-0028)
   google_client_secret = var.google_client_secret
 
+  release                   = var.release # on every model call's span (ADR-0057)
   pipeline_build_enabled    = false
   pipeline_image_uri        = var.pipeline_image_uri
   service_image_uri         = var.service_image_uri # the agent service image dev ran (ADR-0029)
@@ -76,18 +77,22 @@ module "app" {
   sales_warehouse = var.sales_warehouse
   # ADR-0049: long investigations (Step Functions) and past cases; false = nothing of long_investigation.tf exists
   long_investigations_enabled = var.long_investigations_enabled
+  # ADR-0058: the improvement team's weekly run, and the role its GitHub workflow takes; false = nothing of improvement.tf exists
+  improvement_enabled        = var.improvement_enabled
+  improvement_github_subject = var.improvement_github_subject
+  # ADR-0055: the tickets function; jira_secret_name "" = every ticket goes to the built-in store
+  tickets_enabled  = var.tickets_enabled
+  jira_secret_name = var.jira_secret_name
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
+  # ADR-0053: the Sales Control Tower; false = only its routes exist, and they say that it is switched off
+  control_tower_enabled = var.control_tower_enabled
   # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists
   document_screening_enabled = var.document_screening_enabled
   ingest_approved_senders    = var.ingest_approved_senders
   # ADR-0044: prod spends at most $0.30 a day on models, dev $0.20, so $0.50 together
   daily_usd_cap           = 0.3
   secrets_manager_enabled = var.secrets_manager_enabled
-  # ADR-0046: the learning loop; false = nothing in learning.tf exists
-  learning_enabled  = var.learning_enabled
-  learning_paused   = var.learning_paused
-  learning_schedule = var.learning_schedule
 
   permissions_boundary = "aref-workload-boundary"
   log_retention_days   = 30

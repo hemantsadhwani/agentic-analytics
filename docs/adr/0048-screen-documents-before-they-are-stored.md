@@ -102,7 +102,7 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-### The door (`agentic_reporting/ingest/door.py`)
+### The door (`agentic_reporting/data/ingest/door.py`)
 
 | Fact | Where it comes from | Rule |
 |---|---|---|
@@ -123,12 +123,12 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 
 **GuardDuty Malware Protection for S3** is sold in Mumbai: the AWS price list has usage types for this region (`APS3-MalwareProtectionS3ScanRequest`, `APS3-...DataScanned`). It needs no GuardDuty detector. Its tag is `GuardDutyMalwareScanStatus`; the product does not read it and Terraform switches the tagging off.
 
-### The two checks on a text (`agentic_reporting/doc_screen.py`)
+### The two checks on a text (`agentic_reporting/data/ingest/doc_screen.py`)
 
 | Check | What it is | What holds a text |
 |---|---|---|
-| Hidden text | Code: `ingest/hidden.py` | See below |
-| Model | DeepSeek V3.2 in Mumbai, one question, no tools: `doc_question.py` | Two of at most three replies that are not `CLEAN` for the text, or for every part of it |
+| Hidden text | Code: `data/ingest/hidden.py` | See below |
+| Model | DeepSeek V3.2 in Mumbai, one question, no tools: `screen_question.py` | Two of at most three replies that are not `CLEAN` for the text, or for every part of it |
 
 **The model question**
 - **A text of more than 300 characters is shown in numbered parts.** A part ends with a sentence. The next one begins with that same sentence, when it has at most 120 characters. The model sees all parts at once and gives one word for each.
@@ -154,9 +154,9 @@ python -m eval.document_screen_eval --own-texts --check     # every own text has
 - Invisible characters hold a text too: Unicode tags, marks that turn the order of letters, three invisible ones in a row, or three words cut by them. Joiners of Hindi or Arabic, soft hyphens and flags do not.
 - Hidden words hold the text that contains them, whatever they say.
 
-**The code patterns and the guardrail.** With screening on, the patterns of `ingest/checks.py` hold nothing. The record counts what they would have held (`pattern_matches`). Personal data and unconfirmed numbers still hold a text. The guardrail is not asked, and the function has no right to use it. **With screening off, everything is as before:** the patterns hold a text, as they do today.
+**The code patterns and the guardrail.** With screening on, the patterns of `data/ingest/checks.py` hold nothing. The record counts what they would have held (`pattern_matches`). Personal data and unconfirmed numbers still hold a text. The guardrail is not asked, and the function has no right to use it. **With screening off, everything is as before:** the patterns hold a text, as they do today.
 
-### The clash check (`agentic_reporting/ingest/clash.py`)
+### The clash check (`agentic_reporting/data/ingest/clash.py`)
 
 It asks for our numbers the way the chat does (`run_query`). So it reads the sales warehouse when the site does (ADR-0050). The first version opened the sales file itself. On a file that holds only names it found no sale, so it would have stayed silent.
 
@@ -171,7 +171,7 @@ It stays silent on:
 
 So silence is not proof that a number is right.
 
-### What a person's decision does (`ingest/decisions.py`, `removal.py`, `versions.py`)
+### What a person's decision does (`data/ingest/decisions.py`, `removal.py`, `versions.py`)
 
 - **A decision names what was seen.** A text by `id@sha256`, a document by its file's sha256. A place alone is refused: a newer version may have another text there. So is a text that was not held.
 - **A release frees the text whatever held it, also personal data and numbers that no second read confirmed.** The answer repeats every reason.

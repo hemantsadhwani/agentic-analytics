@@ -12,7 +12,7 @@ Neither side puts the other's text into a model prompt, and neither trusts the o
 Everything here is plain Pydantic, with ``extra="forbid"``: an unknown field is an error, not a
 surprise. On the wire the keys are camelCase (``to_wire`` / ``from_wire`` at the end of this
 file); the models keep Python's names. ``agentic_reporting`` does not import this package
-(``tests/test_demand_boundary.py``);
+(``tests/demand_agent/test_demand_boundary.py``);
 it keeps its own copy of these shapes and a contract test proves the two agree.
 
 **The task, state by state** (A2A names; the spec's ``TASK_STATE_`` prefix is left out here):
@@ -40,7 +40,9 @@ PLANNER_GROUP = "demand-planner"          # the Cognito group whose members may 
 SCOPE_REQUEST = "review.request"          # open a review
 SCOPE_READ = "review.read"                # read a review's state and verdict
 SCOPE_SIGN = "review.sign"                # deliver a planner's decision
-SCOPES: tuple[str, ...] = (SCOPE_REQUEST, SCOPE_READ, SCOPE_SIGN)
+SCOPE_TOWER = "review.request.tower"      # open a review that the control tower asks for: no person
+SCOPES: tuple[str, ...] = (SCOPE_REQUEST, SCOPE_READ, SCOPE_SIGN, SCOPE_TOWER)
+TOWER = "system:tower"                    # who asked then. No user id holds a colon, so no person has it
 
 # The second credential: the signed-in person's own access token, in this request header.
 # The agent verifies it against the identity provider's keys; it is never stored or logged.
@@ -146,7 +148,7 @@ class ReviewVerdict(_Part):
     model_calls: int = 0
     cost_usd: float = 0.0
     seconds: float = 0.0
-    requested_by: str                  # the requester's user id (the token's sub)
+    requested_by: str                  # the requester's user id (the token's sub), or TOWER
     sign_off: SignOff | None = None
 
 

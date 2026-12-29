@@ -6,7 +6,7 @@ exception's text. So the rules live here, in an ASGI middleware in front of the 
 and a refusal is real HTTP:
 
 * ``401`` (with ``WWW-Authenticate: Bearer``): no agent token, or one that is not valid
-  (signature, issuer, expiry, ``token_use``, ``client_id``: ``agentic_reporting.tokens``);
+  (signature, issuer, expiry, ``token_use``, ``client_id``: ``agentic_reporting.core.tokens``);
 * ``403 {"error": ..., "message": ...}``: ``missing_scope``, ``no_user`` (the person's token is
   missing or not valid), ``not_a_planner``, ``four_eyes`` (the signer asked for the review);
 * ``404``: a path this agent does not serve; ``400``: a body it cannot read or an operation it
@@ -18,10 +18,16 @@ Operation and requirement (both bindings: JSON-RPC's ``method``, HTTP+JSON's pat
 operation                             agent scope       person's token
 ====================================  ================  ==============================
 SendMessage, no task id (open)        review.request    any signed-in person
+SendMessage, no task id (tower)       review.request.   must be absent
+                                      tower
 SendMessage on a task (sign)          review.sign       a demand planner, not the requester
 GetTask, ListTasks (read)             review.read       not needed
 CancelTask (cancel)                   review.request    not needed
 ====================================  ================  ==============================
+
+**The tower's own way in** (ADR-0036, amended 29 Dec 2026). The control tower asks for a review when no
+person is signed in. It sends a token with ``review.request.tower`` and no person's token; the asker is
+then ``system:tower``. That scope opens a review and does nothing else.
 
 The four-eyes check needs the task: the door reads it once (one consistent read) before the
 SDK runs. A refused call never reaches the SDK, so it changes nothing in the store.
@@ -39,15 +45,17 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-import agentic_reporting.tracing as tracing
-from agentic_reporting.identity import NotSignedIn, groups_from_claim
-from agentic_reporting.tokens import TokenVerifier, bearer
+import agentic_reporting.core.tracing as tracing
+from agentic_reporting.core.identity import NotSignedIn, groups_from_claim
+from agentic_reporting.core.tokens import TokenVerifier, bearer
 from demand_agent.card import BASE_URL
 from demand_agent.contracts import (
     PLANNER_GROUP,
     SCOPE_READ,
     SCOPE_REQUEST,
     SCOPE_SIGN,
+    SCOPE_TOWER,
+    TOWER,
     USER_TOKEN_HEADER,
 )
 from demand_agent.events import log
@@ -56,11 +64,11 @@ CARD_PATH = "/.well-known/agent-card.json"
 RPC_PATH = "/"
 MAX_BODY = 64 * 1024              # a request is one small JSON part; anything larger is refused
 SCOPE_KEY = "demand_caller"       # where the door leaves the Caller in the ASGI scope
-ADDRESS_KEY = "demand_address"    # a host in front of us may leave the agent's public address here
 REALM = 'Bearer realm="demand-agent"'
 
 # operation -> (agent scope, needs the person's token)
 NEEDS: dict[str, tuple[str, bool]] = {"open": (SCOPE_REQUEST, True), "sign": (SCOPE_SIGN, True),
+                                      "open_as_tower": (SCOPE_TOWER, False),
                                       "read": (SCOPE_READ, False), "cancel": (SCOPE_REQUEST, False)}
 RPC_METHODS = {"GetTask": "read", "ListTasks": "read", "CancelTask": "cancel"}
 _TASK = re.compile(r"^/tasks/([^/:]+)$")
@@ -77,7 +85,7 @@ class Caller:
     """Who is calling, from verified tokens only."""
     agent: str                          # the agent token's client id
     scopes: frozenset[str]              # short names held: review.request, review.read, ...
-    user: str | None = None             # the person's ``sub``, when the operation acts for one
+    user: str | None = None             # who asks: the person's ``sub``, or TOWER; None for a read
     groups: frozenset[str] = frozenset()
 
     @property
@@ -110,8 +118,6 @@ class Refused(Exception):
 
 
 def base_url(scope: Scope) -> str:
-    if given := scope.get(ADDRESS_KEY):
-        return str(given)
     host = dict(scope.get("headers") or []).get(b"host", b"").decode("latin-1")
     if not host and scope.get("server"):
         name, port = scope["server"]
@@ -275,22 +281,29 @@ class Door:
                                                "Bearer <token>.", challenge) from None
         body = await read_body(receive, self.max_body)
         op, task_id = operation(found[0], found[1], body)
+        user_token = headers.get(USER_TOKEN_HEADER.lower())
+        if op == "open" and user_token is None and SCOPE_TOWER in scopes:
+            op = "open_as_tower"
         need, person = NEEDS[op]
         if need not in scopes:
             raise Refused(403, "missing_scope", f"The agent token lacks the scope "
                                                 f"{self.signin.resource}/{need}.")
-        caller = Caller(agent=agent, scopes=scopes)
-        if person:
-            try:
-                sub, groups = self.signin.person(bearer(headers.get(USER_TOKEN_HEADER.lower())))
-            except NotSignedIn:
-                raise Refused(403, "no_user", f"This call acts for a person: send their access "
-                                              f"token in {USER_TOKEN_HEADER}.") from None
-            caller = Caller(agent=agent, scopes=scopes, user=sub, groups=groups)
-            if op == "sign":
-                if not caller.planner:
-                    raise Refused(403, "not_a_planner", "Only a demand planner may sign a review.")
-                if task_id is not None and self.requested_by(task_id) == sub:
-                    raise Refused(403, "four_eyes", "The person who asked for a review may not "
-                                                    "sign it.")
+        if not person:
+            asker = TOWER if op == "open_as_tower" else None
+            return Caller(agent=agent, scopes=scopes, user=asker), body
+        try:
+            sub, groups = self.signin.person(bearer(user_token))
+        except NotSignedIn:
+            raise Refused(403, "no_user", f"This call acts for a person: send their access "
+                                          f"token in {USER_TOKEN_HEADER}.") from None
+        caller = Caller(agent=agent, scopes=scopes, user=sub, groups=groups)
+        if op == "sign":
+            self._may_sign(caller, task_id)
         return caller, body
+
+    def _may_sign(self, caller: Caller, task_id: str | None) -> None:
+        """Refuse a signer who is no demand planner, or who asked for the review."""
+        if not caller.planner:
+            raise Refused(403, "not_a_planner", "Only a demand planner may sign a review.")
+        if task_id is not None and self.requested_by(task_id) == caller.user:
+            raise Refused(403, "four_eyes", "The person who asked for a review may not sign it.")

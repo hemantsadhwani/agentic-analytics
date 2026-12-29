@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from agentic_reporting.timeframe import resolve, resolve_two, time_grain
+from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two, time_grain
 from finetuning.reader import config
 from finetuning.reader.families import RANK_WORDS
 from finetuning.reader.schema import ReadRequest

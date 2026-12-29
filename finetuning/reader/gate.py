@@ -134,8 +134,8 @@ def g3_arm(results: dict[str, Any], arm: str, golden_ok: bool | None) -> list[Ru
 def after_checks(results: dict[str, Any], arm: str) -> dict[str, float]:
     """Wrong and refusal-leak rates once the product's own checks (reader.check_request) run: a
     reading that fails a check falls back to today's answer, so it is not wrong."""
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.reader import check_request
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.agents.sales_chat.reader import check_request
     from finetuning.reader import arms as arms_mod
     g, idx = knowledge(config.WAREHOUSE)
     rows = results["arms"][arm]["rows"]

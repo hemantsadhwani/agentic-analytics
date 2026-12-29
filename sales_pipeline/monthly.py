@@ -11,7 +11,7 @@ import sqlite3
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from agentic_reporting.schema_graph import Metric, load_metrics
+from agentic_reporting.data.schema_graph import Metric, load_metrics
 from sales_pipeline.clean import Row
 from sales_pipeline.contract import FACT, Column, Contract
 from samples.load_adventureworks import SALES_VIEW

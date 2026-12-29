@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from agentic_reporting.doc_screen import CHECKS
+from agentic_reporting.data.ingest.doc_screen import CHECKS
 from eval.own_texts import OwnTexts
 from eval.sealed_run import GOES
 

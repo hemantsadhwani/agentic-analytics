@@ -15,7 +15,8 @@ const served = (uri, qs) => handler(viewerRequest(uri, qs)).uri;
 
 test("app screens (no file extension) are served index.html", () => {
   for (const uri of ["/chat", "/reports", "/reports/", "/reports/monthly-business-review-20261208T101500Z-a1b2c3",
-                     "/forecasts", "/ops", "/chat/", "/a/b/c"]) {
+                     "/forecasts", "/ops", "/chat/", "/a/b/c", "/cases", "/cases/C-0123456789", "/approvals",
+                     "/agents", "/quality", "/ask"]) {
     assert.equal(served(uri), "/index.html", uri);
   }
 });

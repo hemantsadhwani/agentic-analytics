@@ -33,7 +33,7 @@ RESOURCE = "local-demand"
 def thread_dispatch(review: Any, deps: Any) -> Any:
     """Start the worker on a thread. As in the cloud, the worker gets the door's span as its
     parent (``lambda_front.worker_event`` there), so a local review is one trace too."""
-    import agentic_reporting.tracing as tracing
+    import agentic_reporting.core.tracing as tracing
 
     def dispatch(task_id: str, trace_id: str) -> None:
         parent = tracing.traceparent()
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from agentic_reporting.tokens import TokenVerifier
+    from agentic_reporting.core.tokens import TokenVerifier
     from demand_agent.app import Deps, build_app
     from demand_agent.devkeys import DevKeys
     from demand_agent.door import Signin
@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         provider: Any = NoteFake
     else:
         def provider() -> Any:
-            from agentic_reporting.providers import get_provider
+            from agentic_reporting.core.providers import get_provider
             return get_provider("bedrock-converse", args.model or DEFAULT_MODEL)
     worker = WorkerDeps(store=store, forecast_store=lambda: args.store, warehouse=lambda: args.db,
                         provider=provider)

@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 python -m forecasting.pipeline --db samples/adventureworks.sqlite --out forecasting/out
-pytest -q tests/test_forecasting_panel.py
+pytest -q tests/forecasting/test_forecasting_panel.py
 ```
 
 ## In short

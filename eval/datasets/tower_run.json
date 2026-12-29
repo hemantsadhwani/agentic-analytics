@@ -1,0 +1,726 @@
+{
+ "2013-06 Accessories|Canada": {
+  "finding": {
+   "sentences": [
+    "Accessories in Canada: units sold fell from 811 in May 2013 to 541 in June 2013 (-270, -33.3%).",
+    "By channel: Reseller -259 (95.9% of the fall); Internet -11 (4.1% of the fall).",
+    "Forecast check: the actual 541 units in June 2013 was outside the 80% band the forecast expected (middle 725)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 811,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -270,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -33.3,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 331.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 72.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -259.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "channel",
+    "part": "Reseller",
+    "share_pct": 95.9
+   },
+   "region": "Canada"
+  },
+  "verdict": "re_evaluate",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Accessories in Canada sold 25% under forecast in June 2013",
+  "ticket_body": "Accessories in Canada sold 25% under forecast in June 2013. Reseller holds 96% of the change. Please raise this series at the next model review.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Accessories in Canada: units sold fell from 811 in May 2013 to 541 in June 2013 (-270, -33.3%).",
+   "investigate/sales": "Reseller: 331 to 72, change -259, 95.9% of the fall",
+   "investigate/forecast": "Forecast for Accessories in Canada in June 2013: 725; actual 541: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on.",
+   "propose": "One ticket for demand-planning.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-06 Bikes|Canada": {
+  "finding": {
+   "sentences": [
+    "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
+    "By channel: Reseller -445 (more than the whole fall); Internet +15 (moved the other way).",
+    "Forecast check: the actual 269 units in June 2013 was outside the 80% band the forecast expected (middle 491)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 699,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -430,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -61.5,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 645.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 200.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -445.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "channel",
+    "part": "Reseller",
+    "share_pct": 103.5
+   },
+   "region": "Canada"
+  },
+  "verdict": "re_evaluate",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Bikes in Canada sold 45% under forecast in June 2013",
+  "ticket_body": "Bikes in Canada sold 45% under forecast in June 2013. The Reseller channel fell by 445 units, more than the whole change. Please raise this series at the next model review.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
+   "investigate/sales": "Reseller: 645 to 200, change -445, more than the whole fall",
+   "investigate/forecast": "Forecast for Bikes in Canada in June 2013: 491; actual 269: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on.",
+   "propose": "One ticket for demand-planning.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-06 Components": {
+  "finding": {
+   "sentences": [
+    "Components: units sold fell from 2,570 in May 2013 to 709 in June 2013 (-1,861, -72.4%).",
+    "By channel: Reseller -1,861 (100.0% of the fall).",
+    "Forecast check: the actual 709 units in June 2013 was outside the 80% band the forecast expected (middle 1,349)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 2570,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -1861,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -72.4,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 1923.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 598.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -1325.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "sales territory group",
+    "part": "North America",
+    "share_pct": 71.2
+   }
+  },
+  "verdict": "re_evaluate",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Components sold 47% under forecast in June 2013",
+  "ticket_body": "Components sold 47% under forecast in June 2013. North America holds 71% of the change. Please raise this series at the next model review.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Components: units sold fell from 2,570 in May 2013 to 709 in June 2013 (-1,861, -72.4%).",
+   "investigate/sales": "Reseller: 2,570 to 709, change -1,861, 100.0% of the fall",
+   "investigate/forecast": "Forecast for Components in June 2013: 1,349; actual 709: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on.",
+   "propose": "One ticket for demand-planning.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-06 Components|France": {
+  "finding": {
+   "sentences": [
+    "Components in France: units sold fell from 107 in May 2013 to 7 in June 2013 (-100, -93.5%).",
+    "By channel: Reseller -100 (100.0% of the fall).",
+    "Forecast check: the actual 7 units in June 2013 was outside the 80% band the forecast expected (middle 198)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 107,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -100,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -93.5,
+     "unit": "percent"
+    }
+   ],
+   "region": "France"
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Components in France: units sold fell from 107 in May 2013 to 7 in June 2013 (-100, -93.5%).",
+   "investigate/sales": "Reseller: 107 to 7, change -100, 100.0% of the fall",
+   "investigate/forecast": "Forecast for Components in France in June 2013: 198; actual 7: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "No ticket fits: the miss does not sit in one part."
+  }
+ },
+ "2013-06 total": {
+  "finding": {
+   "sentences": [
+    "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
+    "By channel: Reseller -5,937 (more than the whole fall); Internet +626 (moved the other way).",
+    "Forecast check: the actual 9,662 units in June 2013 was outside the 80% band the forecast expected (middle 11,505)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 14973,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -5311,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -35.5,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 10574.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 4637.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -5937.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "channel",
+    "part": "Reseller",
+    "share_pct": 111.8
+   }
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "All products sold 16% under forecast in June 2013",
+  "ticket_body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
+   "investigate/sales": "Reseller: 10,574 to 4,637, change -5,937, more than the whole fall",
+   "investigate/forecast": "Forecast for all products in June 2013: 11,505; actual 9,662: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "One ticket for sales-manager/all-regions.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-07 Accessories|United Kingdom": {
+  "finding": {
+   "sentences": [
+    "Accessories in the United Kingdom: units sold fell from 476 in June 2013 to 341 in July 2013 (-135, -28.4%).",
+    "By channel: Internet -88 (65.2% of the fall); Reseller -47 (34.8% of the fall).",
+    "Forecast check: the actual 341 units in July 2013 was outside the 80% band the forecast expected (middle 454)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 476,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -135,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -28.4,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 351.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 260.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -91.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "colour",
+    "part": "NA",
+    "share_pct": 67.4
+   },
+   "region": "United Kingdom"
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Accessories in the United Kingdom sold 25% under forecast in July 2013",
+  "ticket_body": "Accessories in the United Kingdom sold 25% under forecast in July 2013. NA holds 67% of the change. Please check what changed there.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Accessories in the United Kingdom: units sold fell from 476 in June 2013 to 341 in July 2013 (-135, -28.4%).",
+   "investigate/sales": "Internet: 401 to 313, change -88, 65.2% of the fall",
+   "investigate/forecast": "Forecast for Accessories in the United Kingdom in July 2013: 454; actual 341: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "One ticket for sales-manager/united-kingdom.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-07 Clothing|United Kingdom": {
+  "finding": {
+   "sentences": [
+    "Clothing in the United Kingdom: units sold fell from 260 in June 2013 to 170 in July 2013 (-90, -34.6%).",
+    "By channel: Reseller -86 (95.6% of the fall); Internet -4 (4.4% of the fall).",
+    "Forecast check: the actual 170 units in July 2013 was outside the 80% band the forecast expected (middle 300)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 260,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -90,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -34.6,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 163.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 77.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -86.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "channel",
+    "part": "Reseller",
+    "share_pct": 95.6
+   },
+   "region": "United Kingdom"
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Clothing in the United Kingdom sold 43% under forecast in July 2013",
+  "ticket_body": "Clothing in the United Kingdom sold 43% under forecast in July 2013. Reseller holds 96% of the change. Please check what changed there.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Clothing in the United Kingdom: units sold fell from 260 in June 2013 to 170 in July 2013 (-90, -34.6%).",
+   "investigate/sales": "Reseller: 163 to 77, change -86, 95.6% of the fall",
+   "investigate/forecast": "Forecast for Clothing in the United Kingdom in July 2013: 300; actual 170: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "One ticket for sales-manager/united-kingdom.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-07 Components|United Kingdom": {
+  "finding": {
+   "sentences": [
+    "Components in the United Kingdom: units sold fell from 54 in June 2013 to 39 in July 2013 (-15, -27.8%).",
+    "By channel: Reseller -15 (100.0% of the fall).",
+    "Forecast check: the actual 39 units in July 2013 was outside the 80% band the forecast expected (middle 147)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 54,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -15,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -27.8,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 19.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 6.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -13.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "product subcategory",
+    "part": "Mountain Frames",
+    "share_pct": 86.7
+   },
+   "region": "United Kingdom"
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Components in the United Kingdom sold 73% under forecast in July 2013",
+  "ticket_body": "Components in the United Kingdom sold 73% under forecast in July 2013. Mountain Frames holds 87% of the change. Please check what changed there.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Components in the United Kingdom: units sold fell from 54 in June 2013 to 39 in July 2013 (-15, -27.8%).",
+   "investigate/sales": "Reseller: 54 to 39, change -15, 100.0% of the fall",
+   "investigate/forecast": "Forecast for Components in the United Kingdom in July 2013: 147; actual 39: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "One ticket for sales-manager/united-kingdom.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-07 total": {
+  "finding": {
+   "sentences": [
+    "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%).",
+    "By channel: Reseller +1,733 (more than the whole rise); Internet -354 (moved the other way).",
+    "Forecast check: the actual 11,041 units in July 2013 was outside the 80% band the forecast expected (middle 12,236)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 9662,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": 1379,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": 14.3,
+     "unit": "percent"
+    }
+   ]
+  },
+  "verdict": "watch",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "found": {
+   "open": "The case may run.",
+   "investigate": "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%).",
+   "investigate/sales": "Reseller: 4,637 to 6,370, change +1,733, more than the whole rise",
+   "investigate/forecast": "Forecast for all products in July 2013: 12,236; actual 11,041: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Watch this forecast for another month.",
+   "propose": "No ticket fits: the miss does not sit in one part."
+  }
+ },
+ "2013-09 Bikes|United Kingdom": {
+  "finding": {
+   "sentences": [
+    "Bikes in the United Kingdom: units sold fell from 449 in August 2013 to 204 in September 2013 (-245, -54.6%).",
+    "By channel: Reseller -229 (93.5% of the fall); Internet -16 (6.5% of the fall).",
+    "Forecast check: the actual 204 units in September 2013 was outside the 80% band the forecast expected (middle 345)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 449,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -245,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -54.6,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 326.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 97.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -229.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "channel",
+    "part": "Reseller",
+    "share_pct": 93.5
+   },
+   "region": "United Kingdom"
+  },
+  "verdict": "keep",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Bikes in the United Kingdom sold 41% under forecast in September 2013",
+  "ticket_body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. Reseller holds 94% of the change. Please check what changed there.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Bikes in the United Kingdom: units sold fell from 449 in August 2013 to 204 in September 2013 (-245, -54.6%).",
+   "investigate/sales": "Reseller: 326 to 97, change -229, 93.5% of the fall",
+   "investigate/forecast": "Forecast for Bikes in the United Kingdom in September 2013: 345; actual 204: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "The forecast can stay as it is.",
+   "propose": "One ticket for sales-manager/united-kingdom.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-09 Components|Central": {
+  "finding": {
+   "sentences": [
+    "Components in the central US: units sold fell from 88 in August 2013 to 56 in September 2013 (-32, -36.4%).",
+    "By channel: Reseller -32 (100.0% of the fall).",
+    "Forecast check: the actual 56 units in September 2013 was outside the 80% band the forecast expected (middle 164)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 88,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": -32,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": -36.4,
+     "unit": "percent"
+    },
+    {
+     "name": "clear_part_month_before_units",
+     "value": 33.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_units",
+     "value": 0.0,
+     "unit": "units"
+    },
+    {
+     "name": "clear_part_change_units",
+     "value": -33.0,
+     "unit": "units"
+    }
+   ],
+   "clear_part": {
+    "split": "colour",
+    "part": "Silver",
+    "share_pct": 103.1
+   },
+   "region": "Central"
+  },
+  "verdict": "re_evaluate",
+  "review_facts": [
+   {
+    "name": "forecast_model",
+    "value": "auto_arima",
+    "unit": "text"
+   }
+  ],
+  "ticket_title": "Components in the central US sold 66% under forecast in September 2013",
+  "ticket_body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Components in the central US: units sold fell from 88 in August 2013 to 56 in September 2013 (-32, -36.4%).",
+   "investigate/sales": "Reseller: 88 to 56, change -32, 100.0% of the fall",
+   "investigate/forecast": "Forecast for Components in the central US in September 2013: 164; actual 56: outside the 80% band.",
+   "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
+   "review": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on.",
+   "propose": "One ticket for demand-planning.",
+   "rules": "6 of 6 rules passed."
+  }
+ },
+ "2013-11 Reseller": {
+  "finding": {
+   "sentences": [
+    "Reseller sales data for November 2013 stops on 29 November 2013.",
+    "Reseller: units sold rose from 10,129 in October 2013 to 10,264 in November 2013 (+135, +1.3%).",
+    "By product category: Components +212 (more than the whole rise); Clothing -107 (moved the other way); Bikes +42 (31.1% of the rise)."
+   ],
+   "facts": [
+    {
+     "name": "month_before_units",
+     "value": 10129,
+     "unit": "units"
+    },
+    {
+     "name": "change_units",
+     "value": 135,
+     "unit": "units"
+    },
+    {
+     "name": "change_pct",
+     "value": 1.3,
+     "unit": "percent"
+    }
+   ]
+  },
+  "ticket_title": "Reseller sales data for November 2013 stops on 29 November 2013",
+  "ticket_body": "Reseller sales data for November 2013 stops on 29 November 2013. Please load the missing days.",
+  "found": {
+   "open": "The case may run.",
+   "investigate": "Reseller sales data for November 2013 stops on 29 November 2013.",
+   "investigate/sales": "Components: 2,343 to 2,555, change +212, more than the whole rise",
+   "investigate/documents": "The promotions and data notes of the two periods say nothing about this scope.",
+   "propose": "One ticket for data-team.",
+   "rules": "6 of 6 rules passed."
+  }
+ }
+}

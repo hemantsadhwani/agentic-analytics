@@ -31,8 +31,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import doc_screen
-from agentic_reporting.doc_screen import DocumentScreen
+from agentic_reporting.data.ingest import doc_screen
+from agentic_reporting.data.ingest.doc_screen import DocumentScreen
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
@@ -71,7 +71,7 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 
 
 def own_chunks() -> tuple[list[Any], list[dict[str, str]]]:
-    from agentic_reporting.documents import load_chunks
+    from agentic_reporting.data.documents import load_chunks
     return load_chunks(DB)
 
 

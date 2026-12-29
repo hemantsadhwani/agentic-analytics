@@ -2,7 +2,7 @@
 
 **In one line:** The console becomes a React and TypeScript single-page app on the same address; the service sends typed blocks over an AG-UI stream, and the page draws them with its own components.
 
-**Status:** decided 8 Dec 2026. Not built yet. Nothing below has run.
+**Status:** decided 8 Dec 2026. Built, and on dev since 9 Dec 2026 (commit `24cfecd`); prod serves it too. Sentences below that say "not run yet" were true on 8 Dec.
 
 ## The problem
 The console is about 840 lines of plain JavaScript with no build step, no typed contract with
@@ -44,7 +44,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.service --port 18080     # today's service; open /docs for the contract
+python -m agentic_reporting.api.service --port 18080     # today's service; open /docs for the contract
 ```
 Not run yet for the new console: `npm run build` and `npx playwright test` in `web/`.
 
@@ -76,7 +76,7 @@ build output replaces the files in `infra/site/`.
 | Address | Today | After |
 |---|---|---|
 | Site root on CloudFront (dev and prod) | `index.html` | The app's `index.html`, same distribution, same bucket |
-| `/?q=<question>` | Fills the question box | Same behaviour, covered by a browser test |
+| `/?q=<question>` | Fills the question box | Goes to `/ask?q=<question>`, where that box now is (ADR-0053); covered by a browser test |
 | `/privacy.html` | Static page (Google sign-in consent links to it) | Kept as a static file, unchanged |
 | `/config.json` | Sign-in settings per environment | Kept, same keys |
 | Sign-in return address | Site root | Site root; Cognito's settings do not change |
@@ -118,7 +118,7 @@ who wrote its words (8 Dec 2026): `written_by` is `model`, `code` (a template ov
 sentence is never labelled failed (`model_text_rejected` says it replaced one, and
 `working.check.used` is false). Each block is a
 Pydantic model in the service and a generated TypeScript type in the page. Every number in a
-block is a query value, the same rule as `render_html.py`, except `kpis` and `share` (9 Dec
+block is a query value, the same rule as `render_html/`, except `kpis` and `share` (9 Dec
 2026, below). The page renders text as text; no block carries HTML.
 
 **Chart rules (in the service, deterministic).** One number: `tile`. One category column and
@@ -142,7 +142,7 @@ periods) or grouped `bars` (up to six periods), plus `kpis` and `share`; before,
 alone. Bars of one measure are drawn largest first. On the page, charts, axes and tiles use a
 short form (102.3M, display rounding only); the tooltip and "Show table" keep every digit. The
 six series colours are a fixed order checked by the dataviz palette validator in light and dark.
-A period that ends after the data does (`data_as_of`) is partial: the "latest" tile skips it, compares the last two whole periods and names the partial one (2014 holds only January). `tests/test_blocks.py` recomputes every `kpis` total and `share` percentage.
+A period that ends after the data does (`data_as_of`) is partial: the "latest" tile skips it, compares the last two whole periods and names the partial one (2014 holds only January). `tests/agents/sales_chat/test_blocks.py` recomputes every `kpis` total and `share` percentage.
 
 **AG-UI events used.** `RUN_STARTED`; `STEP_STARTED` and `STEP_FINISHED` for route, retrieve,
 query, check; `STATE_SNAPSHOT` carrying the blocks, sent only after the checker passes;
@@ -194,7 +194,8 @@ list ahead (open-ended dashboards): then a model-written layout format is added 
 screens only, with data still taken from checked results. Or a need for server rendering, such
 as public pages that search engines must index.
 
-**Files today.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
-`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/service.py`,
-`agentic_reporting/render_html.py`. Builds on ADR-0025, ADR-0026 and ADR-0029.
+**The old page is gone.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+**Files on 8 Dec 2026.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
+`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/api/service/`,
+`agentic_reporting/agents/report/render_html/`. Builds on ADR-0025, ADR-0026 and ADR-0029.
 </details>

@@ -45,7 +45,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_web_api.py          # sign-in claims, isolation, the report gate, offline
+pytest -q tests/api/test_web_api.py          # sign-in claims, isolation, the report gate, offline
 ```
 The real deploy is part E of `docs/runbooks/dev_deploy.md`. On AWS (5 Dec 2026), 19 of 19
 live checks passed with real tokens: isolation, the approver role, the four-eyes rule and a
@@ -105,7 +105,7 @@ tampered token. The list is in the folded part.
 - Defence in depth: the Lambda also checks `iss` and `client_id` against `AUTH_ISSUER` and `AUTH_CLIENT_ID`.
 - The CloudFront secret header is still checked first, on every route.
 
-### The routes (`agentic_reporting/web_api.py`, served by the chat Lambda)
+### The routes (`agentic_reporting/api/web_api.py`, served by the chat Lambda)
 | Route | What it does | Errors |
 |---|---|---|
 | `POST /api/me/ask` `{message, thread?}` | `session.ask_as`; returns the answer, thread, turn, `read_as`, rewrites | 400 bad input, 503 kill switch |
@@ -155,6 +155,8 @@ The `report_run` row exists because the DynamoDB checkpointer cannot list thread
 | report (new role) | state: Get, Put, Update, Query; checkpoints: the same five | `reports/*`: Get, Put; the forecast store: Get; the bucket: List | Bedrock `InvokeModel` on the chat model only; its own log group |
 
 ### The page (`infra/site/web.js`)
+The React console replaced it (ADR-0031). The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 - Code flow with PKCE: a 48-byte random verifier, its SHA-256 as `code_challenge` (S256), a
   random `state` checked on return. The code is swapped at `/oauth2/token`, which answers any
   origin (`Access-Control-Allow-Origin: *`).
@@ -173,7 +175,7 @@ The `report_run` row exists because the DynamoDB checkpointer cannot list thread
 - "You asked before" suggestions are off in the cloud (`embedder=None`): they would add an embedding call per question.
 
 ### Tests
-`tests/test_web_api.py` (40 tests): claim shapes, 401 for no token or an ID token, the origin
+`tests/api/test_web_api.py` (40 tests): claim shapes, 401 for no token or an ID token, the origin
 secret, routing before the public `/ask`, chat isolation through the handler, a forged
 `user` field, memory per user, the full report flow with a stub invoker (403 for no role,
 403 four-eyes, publish by another approver, audit names the token's users), caps, a failed

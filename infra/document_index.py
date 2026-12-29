@@ -47,7 +47,7 @@ def ensure(client: Any, bucket: str, index: Any, tags: dict[str, str],
            settings: dict[str, Any] | None = None) -> list[str]:
     """Creates the bucket and the index where they are missing. Returns what it made. ``settings``:
     the index's own; None: the documents'."""
-    from agentic_reporting.doc_index import SETTINGS
+    from agentic_reporting.data.doc_index import SETTINGS
     made = []
     try:
         client.get_vector_bucket(vectorBucketName=bucket)
@@ -65,15 +65,15 @@ def ensure(client: Any, bucket: str, index: Any, tags: dict[str, str],
 
 def missing_uploads(store: Any, held: dict[str, int]) -> list[str]:
     """Documents with a chunk file and no part in the index."""
-    from agentic_reporting.ingest.indexer import part_of
+    from agentic_reporting.data.ingest.indexer import part_of
     doc_ids = [key[len("chunks/"):-len(".jsonl")] for key in store.keys("chunks/")]
     return [doc_id for doc_id in doc_ids if part_of(doc_id) not in held]
 
 
 def fill(index: Any, store: Any) -> dict[str, Any]:
     """The product's own chunks, then the uploads the index does not know yet."""
-    from agentic_reporting.documents import load_chunks
-    from agentic_reporting.ingest.indexer import publish
+    from agentic_reporting.data.documents import load_chunks
+    from agentic_reporting.data.ingest.indexer import publish
     chunks, _ = load_chunks(DB)
     stats = index.sync(chunks)
     moved = missing_uploads(store, index.parts())
@@ -94,15 +94,15 @@ def not_found(index: Any) -> list[str]:
 
 
 def _open(env: str) -> tuple[Any, str]:
-    from agentic_reporting.aws_clients import s3_vectors
-    from agentic_reporting.doc_index import DocIndex, index_name
-    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.core.aws_clients import s3_vectors
+    from agentic_reporting.data.doc_index import DocIndex, index_name
+    from agentic_reporting.data.embeddings import get_embedder
     bucket, embedder = bucket_name(env), get_embedder("titan")
     return DocIndex(s3_vectors(), bucket, index_name(DB.stem, embedder), embedder), bucket
 
 
 def run_fill(env: str) -> int:
-    from agentic_reporting.ingest.workspace import open_store
+    from agentic_reporting.data.ingest.workspace import open_store
     index, bucket = _open(env)
     for made in ensure(index.client, bucket, index, {**TAGS, "env": env}):
         print(f"created {made}")
@@ -116,9 +116,9 @@ def run_fill(env: str) -> int:
 
 
 def _open_cases(env: str) -> tuple[Any, str]:
-    from agentic_reporting.aws_clients import s3_vectors
-    from agentic_reporting.embeddings import get_embedder
-    from agentic_reporting.long_investigation.cases import CaseIndex, index_name
+    from agentic_reporting.agents.investigation.long.cases import CaseIndex, index_name
+    from agentic_reporting.core.aws_clients import s3_vectors
+    from agentic_reporting.data.embeddings import get_embedder
     bucket, embedder = bucket_name(env), get_embedder("titan")
     return CaseIndex(s3_vectors(), bucket, index_name(DB.stem, embedder), embedder), bucket
 
@@ -126,7 +126,7 @@ def _open_cases(env: str) -> tuple[Any, str]:
 def run_cases(env: str) -> int:
     """The empty index of the past cases, made once before long investigations are switched on. The
     product fills it; deleting a case empties it. Nothing is embedded here."""
-    from agentic_reporting.long_investigation.cases import INDEX_SETTINGS
+    from agentic_reporting.agents.investigation.long.cases import INDEX_SETTINGS
     index, bucket = _open_cases(env)
     made = ensure(index.client, bucket, index, {**TAGS, "env": env}, INDEX_SETTINGS)
     print(f"created {', '.join(made)}" if made else f"index {index.name} is there")
@@ -136,9 +136,9 @@ def run_cases(env: str) -> int:
 def run_forget_case(env: str, case_id: str) -> int:
     """Deletes one past case by its id: the row, its owner's pointer and its vector. For an operator
     who must take a case away that is not theirs. The id is on the page: ``/long``, or a case's link."""
-    from agentic_reporting.long_investigation import forget
-    from agentic_reporting.store.base import ORG
-    from agentic_reporting.store.dynamodb import DynamoStore
+    from agentic_reporting.agents.investigation.long import forget
+    from agentic_reporting.core.store.base import ORG
+    from agentic_reporting.core.store.dynamodb import DynamoStore
     store = DynamoStore(f"aref-{env}-state")
     row = store.get(ORG, forget.KIND, case_id)
     _open_cases(env)[0].delete([case_id])                # also a vector whose row is gone already
@@ -152,7 +152,7 @@ def run_forget_case(env: str, case_id: str) -> int:
 
 def delete(bucket: str) -> None:
     """Deletes every index of a bucket, then the bucket."""
-    from agentic_reporting.aws_clients import s3_vectors
+    from agentic_reporting.core.aws_clients import s3_vectors
     client = s3_vectors()
     for index in client.list_indexes(vectorBucketName=bucket)["indexes"]:
         client.delete_index(vectorBucketName=bucket, indexName=index["indexName"])

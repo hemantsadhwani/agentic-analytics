@@ -579,7 +579,7 @@ way: `docs/adr/0028-continue-with-google.md`. One Google client serves dev and p
     `deploy.yml` and `promote.yml` stop before the plan with `Missing GitHub secret(s):
     GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET`. Cost: $0.
 
-45. **Plan and apply dev.** The chat code changed (`agentic_reporting/names.py`), so build the
+45. **Plan and apply dev.** The chat code changed (`agentic_reporting/core/names.py`), so build the
     zip first, as in step 31.
     ```bash
     $PY infra/build_chat_lambda.py

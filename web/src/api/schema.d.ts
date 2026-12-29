@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One card per agent: its job, models, prompts, limits, and its last 24 hours. */
+        get: operations["agents_api_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agui": {
         parameters: {
             query?: never;
@@ -49,6 +66,23 @@ export interface paths {
         put?: never;
         /** The same question as Server-Sent Events: accepted, keep-alives, the answer. */
         post: operations["ask_stream_api_ask_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A thumb up or down on one answer or case. No free text. */
+        post: operations["give_feedback_api_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -330,6 +364,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scores per release, feedback by week, and the improvement team's results. */
+        get: operations["quality_page_api_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -432,6 +483,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tower/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The proposed tickets that wait for a person. */
+        get: operations["approvals_api_tower_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every decision: who, when, what and why. */
+        get: operations["audit_api_tower_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live cases and your own replay cases, newest first. */
+        get: operations["cases_api_tower_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/cases/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One whole case. */
+        get: operations["case_api_tower_cases__case__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/cases/{case}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live board: every step and specialist, and what each one found. */
+        get: operations["board_api_tower_cases__case__board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/cases/{case}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject or edit the proposed ticket. Approvers only; a replay case only by the approver who started it. */
+        post: operations["decide_api_tower_cases__case__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/cases/{case}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a case that is no real change. Approvers only. */
+        post: operations["dismiss_api_tower_cases__case__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay one past month of the sample data. The run is yours: nobody else sees it. */
+        post: operations["start_replay_api_tower_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The control room's tiles. */
+        get: operations["summary_api_tower_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/tickets/{ticket}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a ticket of the built-in store with its outcome. Approvers only. */
+        post: operations["close_ticket_api_tower_tickets__ticket__outcome_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tower/warmup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Before a demo: wake everything and start one replay run. Approvers only. */
+        post: operations["warm_up_api_tower_warmup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -484,6 +722,35 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * AgentCard
+         * @description One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today.
+         */
+        AgentCard: {
+            manifest: components["schemas"]["AgentManifest"];
+            numbers: components["schemas"]["AgentNumbers"] | null;
+            /** Prompt Hashes */
+            prompt_hashes: {
+                [key: string]: string;
+            };
+            /** Skill Hashes */
+            skill_hashes: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * AgentCards
+         * @description Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls
+         *     whose trace does not say which agent, prompt and release made them.
+         */
+        AgentCards: {
+            /** Agents */
+            agents: components["schemas"]["AgentCard"][];
+            /** Calls Without Stamp */
+            calls_without_stamp: string[];
+            /** Release */
+            release: string;
+        };
+        /**
          * AgentInfo
          * @description Which agent, where its card is, how it was reached.
          */
@@ -506,6 +773,68 @@ export interface components {
             protocol: "A2A 1.0";
             /** Task Id */
             task_id: string;
+        };
+        /**
+         * AgentManifest
+         * @description Everything one ``agent.yaml`` says.
+         */
+        AgentManifest: {
+            eval: components["schemas"]["EvalGoal"];
+            /** Job */
+            job: string;
+            limits: components["schemas"]["Limits"];
+            /** Models */
+            models: components["schemas"]["ModelUse"][];
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            /** Pattern */
+            pattern: ("code or a template" | "routing" | "prompt chain" | "parallel workflow" | "evaluator and repair" | "plan-and-execute" | "ReAct")[];
+            /** Prompts */
+            prompts: string[];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /** Talks To */
+            talks_to: components["schemas"]["Contact"][];
+            /** Tools */
+            tools: components["schemas"]["Tool-Output"][];
+        };
+        /**
+         * AgentNumbers
+         * @description One agent's part of the Operations page: its last 24 hours.
+         */
+        AgentNumbers: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Errors */
+            errors: number;
+            /** P50 Seconds */
+            p50_seconds: number | null;
+            /** Runs */
+            runs: number;
+        };
+        /**
+         * AgentScore
+         * @description What the release gate measured for one agent in one release.
+         */
+        AgentScore: {
+            /** Agent */
+            agent: string;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /** Pass Mark */
+            pass_mark: number;
+            /** Release */
+            release: string;
+            /** Score */
+            score: number;
         };
         /**
          * Answer
@@ -562,6 +891,14 @@ export interface components {
             text: string;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Approvals
+         * @description Every proposed ticket the caller may see that waits, the oldest first.
+         */
+        Approvals: {
+            /** Actions */
+            actions: components["schemas"]["WaitingAction"][];
         };
         /**
          * AskRequest
@@ -630,6 +967,47 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * Audit
+         * @description Every decision the caller may see, newest first.
+         */
+        Audit: {
+            /** Rows */
+            rows: components["schemas"]["AuditRow"][];
+        };
+        /**
+         * AuditRow
+         * @description One decision: when, who, what about, and why. ``who`` is a first name, never an id.
+         */
+        AuditRow: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "case" | "report";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject" | "edit" | "dismiss" | "outcome";
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @description The reason code, or the outcome of a ticket.
+             * @default
+             */
+            reason: string;
+            /** Title */
+            title: string;
+            /** Who */
+            who: string;
+        };
+        /**
          * Basis
          * @description Which data and code the verdict stands on.
          */
@@ -646,6 +1024,212 @@ export interface components {
             store_run_id: string;
             /** Trained Through */
             trained_through: string;
+        };
+        /**
+         * Board
+         * @description The live board of one case, in the order the work is done. A step the case skips has no row.
+         */
+        Board: {
+            /** Case Id */
+            case_id: string;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Rows */
+            rows: components["schemas"]["BoardRow"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
+        };
+        /**
+         * BoardRow
+         * @description One step of a case, or one specialist inside a step, as it is now.
+         */
+        BoardRow: {
+            /**
+             * Found
+             * @description One plain line, once it is done or failed.
+             * @default
+             */
+            found: string;
+            /** Label */
+            label: string;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Specialist
+             * @description Empty for the step itself.
+             * @default
+             */
+            specialist: string;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "done" | "failed";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
+        };
+        /**
+         * Case
+         * @description One series (or sales source) and one month that needs a look, from the watcher to the outcome.
+         */
+        Case: {
+            action?: components["schemas"]["ProposedAction"] | null;
+            /** Closed As */
+            closed_as?: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            decision?: components["schemas"]["Decision"] | null;
+            /** Facts */
+            facts?: components["schemas"]["Fact"][];
+            finding?: components["schemas"]["Finding"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "outside_range" | "data_gap";
+            /** Month */
+            month: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Outcome */
+            outcome?: ("cause_confirmed" | "not_the_cause" | "no_action_needed") | null;
+            /**
+             * Owner
+             * @default org
+             */
+            owner: "org" | string;
+            /** Release */
+            release: string;
+            /**
+             * Replay Run
+             * @default
+             */
+            replay_run: string | "";
+            review?: components["schemas"]["Review"] | null;
+            /** Rules */
+            rules?: components["schemas"]["RuleResult"][];
+            /** Series */
+            series: string;
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
+            ticket?: components["schemas"]["Ticket"] | null;
+            /** Title */
+            title: string;
+            /** Trace Id */
+            trace_id: string;
+        };
+        /**
+         * CaseDecisionRequest
+         * @description An approver's decision about the proposed ticket. An edit brings the new words and a reason.
+         */
+        CaseDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject" | "edit";
+            /** Edited Body */
+            edited_body?: string | null;
+            /** Edited Title */
+            edited_title?: string | null;
+            /** Reason */
+            reason?: ("wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
+        };
+        /**
+         * CaseList
+         * @description The cases the caller may see, newest first.
+         */
+        CaseList: {
+            /** Cases */
+            cases: components["schemas"]["CaseSummary"][];
+        };
+        /**
+         * CaseSummary
+         * @description One line in a list of cases.
+         */
+        CaseSummary: {
+            /** Closed As */
+            closed_as: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "outside_range" | "data_gap";
+            /** Month */
+            month: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Replay Run */
+            replay_run: string | "";
+            /** Series */
+            series: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
+            /** Title */
+            title: string;
+            /**
+             * Yes Kept
+             * @description A person said yes, and no ticket is open yet.
+             */
+            yes_kept: boolean;
+        };
+        /**
+         * ClearPart
+         * @description The one part that holds most of the change: "Reseller", of the split "channel".
+         */
+        ClearPart: {
+            /** Part */
+            part: string;
+            /** Share Pct */
+            share_pct: number;
+            /** Split */
+            split: string;
+        };
+        /**
+         * Contact
+         * @description Somebody the agent talks to: over shared state, MCP, A2A or files.
+         */
+        Contact: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "state" | "mcp" | "a2a" | "files";
+            /** Who */
+            who: string;
         };
         /**
          * Context
@@ -676,6 +1260,30 @@ export interface components {
             value: string;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Decision
+         * @description What an approver decided about the proposed ticket. An edit is a yes with other words.
+         */
+        Decision: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject" | "edit";
+            /** Edited Body */
+            edited_body?: string | null;
+            /** Edited Title */
+            edited_title?: string | null;
+            /** Reason */
+            reason?: ("wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -741,6 +1349,39 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * EvalGoal
+         * @description The questions that test the agent, and the share it must get right (0.9 is 90%).
+         */
+        EvalGoal: {
+            /** Pass Mark */
+            pass_mark: number;
+            /** Set */
+            set: string;
+        };
+        /**
+         * Fact
+         * @description One figure or name that code worked out, for a title, a ticket or a check to use.
+         */
+        Fact: {
+            /** Name */
+            name: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "units" | "usd" | "percent" | "text";
+            /** Value */
+            value: number | string;
+        };
+        /**
+         * FeedbackKept
+         * @description The id of the feedback record that was written.
+         */
+        FeedbackKept: {
+            /** Id */
+            id: string;
+        };
+        /**
          * FileSource
          * @description Bytes already at the provider, named by a handle the provider issued: an
          *     OpenAI or Anthropic file id, a Gemini file URI, a storage URL only that
@@ -762,6 +1403,23 @@ export interface components {
             value: string;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Finding
+         * @description What the investigation found: its checked sentences, and the facts a ticket may quote.
+         *     ``region`` is the sales region the change is about, or empty for more than one.
+         */
+        Finding: {
+            clear_part?: components["schemas"]["ClearPart"] | null;
+            /** Facts */
+            facts?: components["schemas"]["Fact"][];
+            /**
+             * Region
+             * @default
+             */
+            region: string;
+            /** Sentences */
+            sentences: string[];
         };
         /**
          * FunctionCall
@@ -798,6 +1456,45 @@ export interface components {
             type: "image";
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * ImprovementNote
+         * @description One change that the improvement team proposed: what was wrong, the test that failed because of it,
+         *     and the fix. ``pull_request`` is a search that finds its pull request, or None.
+         */
+        ImprovementNote: {
+            /** Agent */
+            agent: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Failing Test */
+            failing_test: string | null;
+            /** File */
+            file: string | null;
+            /** Fix */
+            fix: string | null;
+            /** Found */
+            found: string;
+            /** Id */
+            id: string;
+            /** Pull Request */
+            pull_request: string | null;
+        };
+        /**
+         * Limits
+         * @description The most that one run may take. ``cost_usd`` is "none" when no code stops a run at a number of
+         *     dollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies.
+         */
+        Limits: {
+            /** Cost Usd */
+            cost_usd: number | "none";
+            /** Seconds */
+            seconds: number;
+            /** Steps */
+            steps: number;
         };
         /** LongAnswer */
         LongAnswer: {
@@ -966,6 +1663,27 @@ export interface components {
             wape_pct: number;
         };
         /**
+         * ModelUse
+         * @description One model the agent calls, and the work it does there.
+         */
+        ModelUse: {
+            /** Id */
+            id: string;
+            /** Used For */
+            used_for: string;
+        };
+        /**
+         * OutcomeRequest
+         * @description How the ticket ended.
+         */
+        OutcomeRequest: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "cause_confirmed" | "not_the_cause" | "no_action_needed";
+        };
+        /**
          * PastCase
          * @description A past case: where a change sat, never a figure. ``mine``: you may delete it.
          */
@@ -997,6 +1715,25 @@ export interface components {
             cases?: components["schemas"]["PastCase"][];
         };
         /**
+         * PlantedFaults
+         * @description The proof of the improvement team: faults put in on purpose, and what became of them.
+         */
+        PlantedFaults: {
+            /** Bad Fixes Let Through */
+            bad_fixes_let_through: number;
+            /** Fixed */
+            fixed: number;
+            /** Found */
+            found: number;
+            /** Planted */
+            planted: number;
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+        };
+        /**
          * Problem
          * @description Every error has this shape.
          */
@@ -1005,6 +1742,62 @@ export interface components {
             error: string;
             /** Message */
             message?: string | null;
+        };
+        /**
+         * ProposedAction
+         * @description The ticket as drafted. Every number in the title and the body must be one of ``facts``.
+         *
+         *     ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words
+         *     that say why the model's draft was not used and that code wrote the text. Empty: it was used.
+         */
+        ProposedAction: {
+            /**
+             * Body
+             * @description At most three sentences.
+             */
+            body: string;
+            /**
+             * Draft Refused
+             * @default
+             */
+            draft_refused: string;
+            /** Facts */
+            facts?: components["schemas"]["Fact"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "data_gap" | "model_review" | "sales_change";
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Prompt Hash
+             * @default
+             */
+            prompt_hash: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * Quality
+         * @description The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the
+         *     agents of ``without_planted_fault``, so the proof says nothing about them.
+         */
+        Quality: {
+            /** Feedback */
+            feedback: components["schemas"]["WeekCount"][];
+            /** Notes */
+            notes: components["schemas"]["ImprovementNote"][];
+            planted_faults: components["schemas"]["PlantedFaults"] | null;
+            /** Scores */
+            scores: components["schemas"]["AgentScore"][];
+            /** Without Planted Fault */
+            without_planted_fault: string[];
         };
         /**
          * ReasoningMessage
@@ -1060,6 +1853,24 @@ export interface components {
             message: string;
         };
         /**
+         * ReplayRequest
+         * @description Replay one past month of the sample data. No month: the first one you did not use today.
+         */
+        ReplayRequest: {
+            /** Month */
+            month?: ("2013-06" | "2013-07" | "2013-08" | "2013-09") | null;
+        };
+        /**
+         * ReplayStarted
+         * @description The replay run that began, and the past month it replays.
+         */
+        ReplayStarted: {
+            /** Month */
+            month: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
          * ResumeEntry
          * @description An answer to one interrupt, sent on the run that continues from it.
          */
@@ -1079,6 +1890,27 @@ export interface components {
             status: "resolved" | "cancelled";
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Review
+         * @description The demand agent's answer about the forecast (ADR-0036), asked for by the tower.
+         */
+        Review: {
+            /**
+             * Asked By
+             * @default system:tower
+             * @constant
+             */
+            asked_by: "system:tower";
+            /** Facts */
+            facts?: components["schemas"]["Fact"][];
+            /** Review Id */
+            review_id: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "keep" | "watch" | "re_evaluate";
         };
         /**
          * ReviewDecisionRequest
@@ -1213,6 +2045,24 @@ export interface components {
             verdict?: components["schemas"]["VerdictView"] | null;
         };
         /**
+         * RuleResult
+         * @description One rule that code checked before a person is asked: passed, or the reason it was not.
+         */
+        RuleResult: {
+            /** Passed */
+            passed: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "allowed_kind" | "allowed_owner" | "one_ticket_per_case" | "daily_cap" | "no_personal_data" | "safe_text";
+        };
+        /**
          * RunAgentInput
          * @description A request to run an agent. Also echoed back as RUN_STARTED.input. Only
          *     threadId, runId and messages are required: those are the three the SDKs
@@ -1240,7 +2090,7 @@ export interface components {
             /** Threadid */
             threadId: string;
             /** Tools */
-            tools?: components["schemas"]["Tool"][] | null;
+            tools?: components["schemas"]["Tool-Input"][] | null;
         } & {
             [key: string]: unknown;
         };
@@ -1301,6 +2151,23 @@ export interface components {
             id: string;
         };
         /**
+         * Summary
+         * @description The tiles of the control room, counted over the cases the caller may see.
+         */
+        Summary: {
+            /** Agents At Work */
+            agents_at_work: number;
+            /**
+             * Approvals Waiting
+             * @description Cases that wait for a decision. A kept yes is not one.
+             */
+            approvals_waiting: number;
+            /** Cost Today Usd */
+            cost_today_usd: number;
+            /** Open Cases */
+            open_cases: number;
+        };
+        /**
          * SystemMessage
          * @description Instructions from the system.
          */
@@ -1347,10 +2214,62 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * ThumbRequest
+         * @description A thumb up or down on one answer or case. No free text.
+         */
+        ThumbRequest: {
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "thumb_up" | "thumb_down";
+            subject: components["schemas"]["ThumbSubject"];
+        };
+        /**
+         * ThumbSubject
+         * @description The answer or the case a thumb is about.
+         */
+        ThumbSubject: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "case" | "answer";
+        };
+        /**
+         * Ticket
+         * @description The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when
+         *     the ticket is not where a person would look for it: Jira's daily limit was reached.
+         */
+        Ticket: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "builtin" | "jira";
+            /** Id */
+            id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Url */
+            url: string;
+        };
+        /**
          * Tool
          * @description A tool the agent may call.
          */
-        Tool: {
+        "Tool-Input": {
             /** Description */
             description: string;
             /** Metadata */
@@ -1363,6 +2282,19 @@ export interface components {
             parameters?: unknown | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * Tool
+         * @description One tool the agent may call; ``write`` means that it changes something.
+         */
+        "Tool-Output": {
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "read" | "write";
+            /** Name */
+            name: string;
         };
         /**
          * ToolCall
@@ -1572,6 +2504,54 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * WaitingAction
+         * @description One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not
+         *     be opened, so the same yes must be sent once more.
+         */
+        WaitingAction: {
+            action: components["schemas"]["ProposedAction"];
+            /** Case Id */
+            case_id: string;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Replay */
+            replay: boolean;
+            /** Rules */
+            rules: components["schemas"]["RuleResult"][];
+            /** Title */
+            title: string;
+            /** Yes Kept */
+            yes_kept: boolean;
+            /** You May Decide */
+            you_may_decide: boolean;
+        };
+        /**
+         * WeekCount
+         * @description How often one signal was given in one week.
+         */
+        WeekCount: {
+            /** Count */
+            count: number;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "approve" | "reject" | "edit" | "dismiss" | "thumb_up" | "thumb_down" | "correction" | "check_failed" | "repair_used" | "refused" | "limit_hit" | "outcome";
+            /**
+             * Week
+             * @description The Monday the week starts on.
+             */
+            week: string;
+        };
+        /**
          * WireFinding
          * @description What one task found. ``lines`` are written by code from the rows. ``checked``: the code
          *     checker's verdict on this finding against its own rows (None: nothing to check).
@@ -1730,6 +2710,80 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agents_api_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentCards"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     agui_api_agui_post: {
         parameters: {
             query?: never;
@@ -1942,6 +2996,102 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    give_feedback_api_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThumbRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackKept"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3682,6 +4832,80 @@ export interface operations {
             };
         };
     };
+    quality_page_api_quality_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quality"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     reports_api_reports_get: {
         parameters: {
             query?: never;
@@ -4175,6 +5399,979 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approvals_api_tower_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approvals"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    audit_api_tower_audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Audit"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cases_api_tower_cases_get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_api_tower_cases__case__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    board_api_tower_cases__case__board_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Board"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_api_tower_cases__case__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dismiss_api_tower_cases__case__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_replay_api_tower_replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplayRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayStarted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    summary_api_tower_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_ticket_api_tower_tickets__ticket__outcome_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    warm_up_api_tower_warmup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayStarted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Too Many Requests */

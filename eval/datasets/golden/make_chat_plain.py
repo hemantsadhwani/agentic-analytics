@@ -32,8 +32,8 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
-from agentic_reporting.data import run_query
-from agentic_reporting.timeframe import resolve, resolve_two
+from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two
+from agentic_reporting.data.query import run_query
 from finetuning.reader import config, vocab
 from finetuning.reader.schema import ReadRequest
 from finetuning.reader.verify import check

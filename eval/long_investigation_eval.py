@@ -95,7 +95,7 @@ class Meter:
 
 
 class Files(dict[str, bytes]):
-    """The large results, with the calls of ``agentic_reporting.blobs``."""
+    """The large results, with the calls of ``agentic_reporting.core.blobs``."""
 
     def put(self, key: str, data: bytes, content_type: str) -> str:
         self[key] = data
@@ -121,17 +121,17 @@ class Site:
 
 def models(fake: bool) -> tuple[Any, Any, Any]:
     """``(the chat's model, the planner and writer, the embedder)``."""
-    from agentic_reporting.chat import get_providers
-    from agentic_reporting.embeddings import get_embedder
-    from agentic_reporting.investigate.investigator import planner_provider
+    from agentic_reporting.agents.investigation.investigator import planner_provider
+    from agentic_reporting.agents.sales_chat.chat import get_providers
+    from agentic_reporting.data.embeddings import get_embedder
     chat_model, _ = get_providers("fake" if fake else "bedrock-converse", DB)
     return chat_model, planner_provider(chat_model), get_embedder("fake" if fake else "titan")
 
 
 def documents(model: Any, embedder: Any) -> Any:
-    from agentic_reporting.chat import Documents
-    from agentic_reporting.doc_index import memory_index
-    from agentic_reporting.documents import load_chunks
+    from agentic_reporting.agents.sales_chat.chat import Documents
+    from agentic_reporting.data.doc_index import memory_index
+    from agentic_reporting.data.documents import load_chunks
     chunks, _ = load_chunks(DB)
     index = memory_index(embedder)
     index.sync(chunks)
@@ -139,20 +139,20 @@ def documents(model: Any, embedder: Any) -> Any:
 
 
 def build(fake: bool, chat: Any = None, planner: Any = None, embedder: Any = None) -> Site:
-    from agentic_reporting.chat_limits import Limits
-    from agentic_reporting.day_budget import MemoryBudget
-    from agentic_reporting.investigate.investigator import Investigator
-    from agentic_reporting.long_investigation import rules, steps
-    from agentic_reporting.long_investigation.access import StaticDirectory
-    from agentic_reporting.long_investigation.bench import Bench
-    from agentic_reporting.long_investigation.cases import CaseIndex, Cases
-    from agentic_reporting.long_investigation.desk import Desk
-    from agentic_reporting.long_investigation.ledger import Ledger
-    from agentic_reporting.long_investigation.question import Reader
-    from agentic_reporting.long_investigation.records import Records
-    from agentic_reporting.long_investigation.states import StepFunctions
-    from agentic_reporting.store.memory import MemoryStore
-    from agentic_reporting.vectors_memory import MemoryVectors
+    from agentic_reporting.agents.investigation.investigator import Investigator
+    from agentic_reporting.agents.investigation.long import rules, steps
+    from agentic_reporting.agents.investigation.long.access import StaticDirectory
+    from agentic_reporting.agents.investigation.long.bench import Bench
+    from agentic_reporting.agents.investigation.long.cases import CaseIndex, Cases
+    from agentic_reporting.agents.investigation.long.desk import Desk
+    from agentic_reporting.agents.investigation.long.ledger import Ledger
+    from agentic_reporting.agents.investigation.long.question import Reader
+    from agentic_reporting.agents.investigation.long.records import Records
+    from agentic_reporting.core.chat_limits import Limits
+    from agentic_reporting.core.day_budget import MemoryBudget
+    from agentic_reporting.core.step_functions import StepFunctions
+    from agentic_reporting.core.store.memory import MemoryStore
+    from agentic_reporting.data.vectors_memory import MemoryVectors
     if chat is None:
         chat, planner, embedder = models(fake)
     spent: list[float] = []
@@ -188,13 +188,13 @@ def build(fake: bool, chat: Any = None, planner: Any = None, embedder: Any = Non
 # --- one question ------------------------------------------------------------------------------------
 
 def caller(name: str) -> Any:
-    from agentic_reporting.identity import User
-    from agentic_reporting.long_investigation.desk import Caller
+    from agentic_reporting.agents.investigation.long.desk import Caller
+    from agentic_reporting.core.identity import User
     return Caller(User(name, name=name), name)
 
 
 def cause_words() -> list[str]:
-    from agentic_reporting.investigate.playbook import load
+    from agentic_reporting.agents.investigation.playbook import load
     return list(load().rules.cause_words)
 
 
@@ -231,8 +231,8 @@ def answered(view: Any, case: dict[str, Any], judged: bool) -> dict[str, Any]:
 
 def similarity(embedder: Any) -> dict[str, Any]:
     """The cosine of each pair above, as the case index measures it."""
-    from agentic_reporting.embeddings import cosine
-    from agentic_reporting.long_investigation.rules import load
+    from agentic_reporting.agents.investigation.long.rules import load
+    from agentic_reporting.data.embeddings import cosine
 
     def of(pairs: list[tuple[str, str]]) -> list[float]:
         return sorted(round(cosine(*embedder.embed([one, other], kind="query")), 3) for one, other in pairs)

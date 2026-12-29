@@ -48,13 +48,13 @@ By requirement level (the kit's own report):
 
 ## 2. A client we did not write
 
-`tests/test_demand_sdk_client.py`. The SDK's `ClientFactory` reads the public card, picks a
+`tests/demand_agent/test_demand_sdk_client.py`. The SDK's `ClientFactory` reads the public card, picks a
 binding from it, and opens, reads and signs one review. It gets nothing from us but the two
 tokens and the typed parts. It passes in both bindings the card offers: JSON-RPC and HTTP+JSON.
 
 ## 3. The two sides joined
 
-`tests/test_demand_interop.py`. One process, nothing faked between the agents:
+`tests/demand_agent/test_demand_interop.py`. One process, nothing faked between the agents:
 
 ```
 the sales assistant's FastAPI routes → its plain-HTTP client → the agent's Lambda entry
@@ -142,14 +142,14 @@ two sides, found these. Each has a test.
 
 | Hole | Fix | Test |
 |---|---|---|
-| A sign-off was two writes; a function frozen between them left a review signed but not finished | One conditional write in the request handler; the executor never runs for a sign-off | `tests/test_demand_executor.py`, `tests/test_demand_store.py` (the refused second write on both tables; eight signers at once, one winner, on SQLite and on a real DynamoDB table) |
-| A worker stopped by its time limit left the review "working" and blocked the month | A review with no write for 15 minutes fails on the next read | `tests/test_demand_store.py`, `tests/test_demand_interop.py` |
-| A daily cap of 0 let one review in on DynamoDB | Refused before the write | `tests/test_demand_store.py` |
-| Two reviews opened in the same instant could collide on the day counter | A transaction conflict is tried again | `tests/test_demand_store.py` |
-| The two sides named the trace id differently in their logs | Both write `trace_id` and `task_id` | `tests/test_demand_interop.py` |
-| Typed parts had snake_case keys | camelCase on the wire | `tests/test_demand_review_contract.py`, conformance run B |
-| A percent-encoded path was not decoded in the Lambda entry | Decoded as a web server does; an encoded slash matches no route | `tests/test_demand_lambda.py` |
-| A non-text task id or method made the door fail with a 500 | A plain 400 | `tests/test_demand_door.py` |
+| A sign-off was two writes; a function frozen between them left a review signed but not finished | One conditional write in the request handler; the executor never runs for a sign-off | `tests/demand_agent/test_demand_executor.py`, `tests/demand_agent/test_demand_store.py` (the refused second write on both tables; eight signers at once, one winner, on SQLite and on a real DynamoDB table) |
+| A worker stopped by its time limit left the review "working" and blocked the month | A review with no write for 15 minutes fails on the next read | `tests/demand_agent/test_demand_store.py`, `tests/demand_agent/test_demand_interop.py` |
+| A daily cap of 0 let one review in on DynamoDB | Refused before the write | `tests/demand_agent/test_demand_store.py` |
+| Two reviews opened in the same instant could collide on the day counter | A transaction conflict is tried again | `tests/demand_agent/test_demand_store.py` |
+| The two sides named the trace id differently in their logs | Both write `trace_id` and `task_id` | `tests/demand_agent/test_demand_interop.py` |
+| Typed parts had snake_case keys | camelCase on the wire | `tests/demand_agent/test_demand_review_contract.py`, conformance run B |
+| A percent-encoded path was not decoded in the Lambda entry | Decoded as a web server does; an encoded slash matches no route | `tests/demand_agent/test_demand_lambda.py` |
+| A non-text task id or method made the door fail with a 500 | A plain 400 | `tests/demand_agent/test_demand_door.py` |
 
 ## 8. On dev (16 Dec 2026, `release-d2aaa1c`)
 
@@ -205,7 +205,7 @@ DynamoDB, real Bedrock.
 
 ### Eight signers on the real table
 
-`DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/test_demand_store.py -k eight_signers`:
+`DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/demand_agent/test_demand_store.py -k eight_signers`:
 eight threads sign one review at the same instant on the real DynamoDB table. One winner, in
 four runs of four. The test deletes its rows.
 
@@ -300,7 +300,7 @@ makes it faster and changes nothing the agent claims.
 
 | Where | What ran | Result |
 |---|---|---|
-| Tests (`tests/test_demand_retest.py`) | The split frame against `run_backtest`'s, real models: `auto_ets` in 2 and 6 groups, `auto_arima` in 2, and one series per group | Equal, value for value |
+| Tests (`tests/demand_agent/test_demand_retest.py`) | The split frame against `run_backtest`'s, real models: `auto_ets` in 2 and 6 groups, `auto_arima` in 2, and one series per group | Equal, value for value |
 | CI on Linux, Python 3.12 and 3.13 | The same with real processes (3 workers), a failing child and a hanging child | Equal; the fallback ran; no child left |
 | The dev worker itself | `{"check": "retest", "compare": true}`, five calls: both families split and in one process | Equal every time, 8,640 rows, data hash matches |
 
@@ -346,9 +346,9 @@ What changed is in ADR-0036, section "What changed on 17 Dec 2026". This section
 - **The endings.** Of the 14 accepted reviews, 6 waited for a planner (all "raise at the next model review") and 8 were completed by the agent (7 watch, 1 keep). The verdicts are the same 14 as on 16 Dec.
 - **Run again.** After a completed review a new one opened; over a waiting review the new one replaced it in one write and the old one ended `CANCELED`; on a full day nothing was written and the waiting review stayed as it was. The two new reviews' notes cost $0.0002.
 - **Speed and cost.** Median 24.6 s per accepted review on a laptop (95th percentile 26.2 s), 14 model calls, $0.0014 in all.
-- **Race on the real table.** Two takeovers of one waiting review at the same instant, on `aref-dev-demand-tasks`: exactly one winner (`tests/test_demand_store.py`, `DEMAND_TEST_TABLE`). The test's items were deleted.
+- **Race on the real table.** Two takeovers of one waiting review at the same instant, on `aref-dev-demand-tasks`: exactly one winner (`tests/demand_agent/test_demand_store.py`, `DEMAND_TEST_TABLE`). The test's items were deleted.
 - **Both agents locally, the real page, the real note model.** June 2013 total: watch, completed by the agent in 38 s; "Run again" opened a new one (32 s) and the old one stayed completed. Components, June 2013: raise at the next model review, waiting in 34 s; "Run again" replaced it (27 s), the old one ended canceled with the replacement text. The asker saw "Only a demand planner can sign this review"; the planner saw Approve and Decline, signed, and the page showed the signature. No console error, no error line in either agent's log. The eight standing guardrail probes gave the answers they must.
-- **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `demand_review/links.py` (`keep_pointer`) before the push; `tests/test_demand_review_routes.py` keeps it fixed.
+- **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `core/demand_review/links.py` (`keep_pointer`) before the push; `tests/demand_agent/test_demand_review_routes.py` keeps it fixed.
 
 ## 12. Two endings on dev and prod (17 Dec 2026)
 
@@ -370,7 +370,7 @@ What changed is in ADR-0036, section "What changed on 17 Dec 2026". This section
 
 ```bash
 pip install -e ".[dev,forecast,mcp,api,a2a]" && python samples/load_adventureworks.py
-pytest -q tests/test_demand_*.py                      # every demand test, offline
+pytest -q tests/demand_agent/test_demand_*.py                      # every demand test, offline
 python -m eval.demand_agent_eval --fake                # the contract set, offline, $0
 python -m demand_agent.conformance --port 8765         # then the kit: pytest tests/compatibility/ --sut-host=http://127.0.0.1:8765
 python -m demand_agent --db samples/adventureworks.sqlite --store forecasting/out/forecast_store.sqlite --dev-key-out key.json

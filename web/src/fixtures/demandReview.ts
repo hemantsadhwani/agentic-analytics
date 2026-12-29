@@ -1,7 +1,7 @@
 // Forecast reviews by the demand-planning agent (ADR-0036), as the service sends them
-// (agentic_reporting/demand_review/views.py ReviewView), written by hand for the page's tests.
+// (agentic_reporting/core/demand_review/views.py ReviewView), written by hand for the page's tests.
 // The June 2013 case: total units, forecast (p50) 11,505 against an actual of 9,662, outside
-// the 80% band. The model rows are FIXTURE numbers (tests/test_demand_review_fake.py has the
+// the 80% band. The model rows are FIXTURE numbers (tests/demand_agent/test_demand_review_fake.py has the
 // same ones); the real agent computes its own. `juneAnswer` is the investigation's answer for
 // "Why did total units fall in June 2013?" with the Forecast check offering that month for review.
 // No relative-path aliases: Playwright imports this.

@@ -1,9 +1,12 @@
 // The two bodies the Operations page reads: GET /api/ops and GET /api/ops/trace/{key}
-// (agentic_reporting/ops.py). openapi.json declares the routes but not these 200 bodies, so
+// (agentic_reporting/core/ops.py). openapi.json declares the routes but not these 200 bodies, so
 // they are typed here by hand; when the service declares response models, `npm run gen` types
 // them and these can go. Read field by field (as src/api/views.ts does), never cast: a body
 // without the right shape is an error.
 import type { Trace, TraceSpan } from "@/blocks/model";
+
+/** The model calls that one agent made with one prompt, in one answer. */
+export type PromptCalls = { agent: string; prompt: string; hash: string };
 
 export type OpsRow = {
   key: string;
@@ -15,6 +18,7 @@ export type OpsRow = {
   error: boolean;
   spans: number;
   model_calls: number;
+  calls_by_prompt: PromptCalls[];
 };
 
 export type OpsTotals = {
@@ -48,6 +52,9 @@ const s = (v: unknown): string => (typeof v === "string" ? v : "");
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const n0 = (v: unknown): number => n(v) ?? 0;
 
+const readCalls = (v: unknown): PromptCalls[] =>
+  list(v).map((c) => ({ agent: s(c.agent), prompt: s(c.prompt), hash: s(c.hash) })).filter((c) => c.agent);
+
 function readRow(r: O): OpsRow {
   return {
     key: s(r.key),
@@ -59,6 +66,7 @@ function readRow(r: O): OpsRow {
     error: r.error === true,
     spans: n0(r.spans),
     model_calls: n0(r.model_calls),
+    calls_by_prompt: readCalls(r.calls_by_prompt),
   };
 }
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-import agentic_reporting.jsonlines as jsonlines
+import agentic_reporting.core.jsonlines as jsonlines
 
 
 def log(event: str, trace_id: str | None, task_id: str | None, **fields: Any) -> None:

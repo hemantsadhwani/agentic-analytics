@@ -1,9 +1,9 @@
-# Read by code only (agentic_reporting/investigate/playbook.py); nothing here reaches a model,
+# Read by code only (agentic_reporting/agents/investigation/playbook.py); nothing here reaches a model,
 # except that the writer prompt is told which words are forbidden (filled in from cause_words).
 #
 # Caps: the starting values set by the R1.0 spike (15 Dec 2026: one investigation about
 # 10 to 15 s and $0.005). Each one can be overridden by an environment variable
-# (agentic_reporting/investigate/limits.py names them).
+# (agentic_reporting/agents/investigation/limits.py names them).
 caps:
   tasks_per_round: 6
   rounds: 2
@@ -18,7 +18,7 @@ caps:
   drills_per_task: 2
   summary_sentences: 3
 
-# When the planner model is asked (agentic_reporting/investigate/code_first.py):
+# When the planner model is asked (agentic_reporting/agents/investigation/code_first.py):
 #   when_needed  code measures every split first; the planner plans round 2 only when no part of
 #                any split stands out
 #   always       the planner plans both rounds, as before 27 Dec 2026 (the way back)
