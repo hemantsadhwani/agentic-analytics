@@ -82,7 +82,7 @@ def propose_step(bench: Bench, case: Case, log: Worklog) -> Did:
     done = bench.ledger.once(case, "propose", lambda: _draft(bench, case))
     if done.out["action"] is None:
         return Did(case.changed(status="close", closed_as="no_action"),
-                   Result("No ticket fits: no part holds most of the change."))
+                   Result("No ticket fits: the miss does not sit in one part."))
     action = ProposedAction.model_validate(done.out["action"])
     return Did(case.changed(action=action), Result(f"One ticket for {action.owner}.", cost_usd=done.usd))
 

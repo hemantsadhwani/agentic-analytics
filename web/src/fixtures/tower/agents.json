@@ -16,9 +16,7 @@
             "used_for": "the words"
           }
         ],
-        "prompts": [
-          "writer"
-        ],
+        "prompts": [],
         "tools": [
           {
             "name": "forecast_vs_actual",
@@ -44,12 +42,14 @@
             "how": "a2a"
           }
         ],
-        "skills": []
+        "skills": [
+          "investigate-a-change"
+        ]
       },
-      "prompt_hashes": {
-        "writer": "9f2c41d07a3b"
+      "prompt_hashes": {},
+      "skill_hashes": {
+        "investigate-a-change": "71df984613ec"
       },
-      "skill_hashes": {},
       "numbers": {
         "runs": 12,
         "errors": 0,
@@ -72,7 +72,7 @@
           }
         ],
         "prompts": [
-          "writer"
+          "note"
         ],
         "tools": [],
         "limits": {
@@ -88,7 +88,7 @@
         "skills": []
       },
       "prompt_hashes": {
-        "writer": "51be0c77d2e9"
+        "note": "edb465624291"
       },
       "skill_hashes": {},
       "numbers": {
@@ -114,7 +114,7 @@
           }
         ],
         "prompts": [
-          "writer"
+          "ticket"
         ],
         "tools": [
           {
@@ -140,7 +140,7 @@
         "skills": []
       },
       "prompt_hashes": {
-        "writer": "c08d6a1f4e52"
+        "ticket": "14069429150a"
       },
       "skill_hashes": {},
       "numbers": null

@@ -1,0 +1,647 @@
+{
+  "no_action": {
+    "case_id": "C-1d8bfc97a0",
+    "status": "close",
+    "cost_usd": 0.0062,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%)."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Reseller: 4,637 to 6,370, change +1,733, 125.7% of the rise"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 3.1,
+        "found": "Forecast for all products in July 2013: 12,236; actual 11,041: outside the 80% band."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "No promotion or data note was recorded for this scope in the two periods."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "review",
+        "specialist": "",
+        "label": "Ask the demand agent",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:24.400000Z",
+        "seconds": 25.1,
+        "found": "Watch this forecast for another month."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:49.500000Z",
+        "seconds": 2.2,
+        "found": "No ticket fits: the miss does not sit in one part."
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "No ticket was needed."
+      }
+    ]
+  },
+  "rejected": {
+    "case_id": "C-c863c454a9",
+    "status": "close",
+    "cost_usd": 0.0062,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "Components in the central US: units sold fell from 88 in August 2013 to 56 in September 2013 (-32, -36.4%)."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Reseller: 88 to 56, change -32, 100.0% of the fall"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:00.400000Z",
+        "seconds": 3.1,
+        "found": "Forecast for Components in the central US in September 2013: 164; actual 56: outside the 80% band."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "No promotion or data note was recorded for this scope in the two periods."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "review",
+        "specialist": "",
+        "label": "Ask the demand agent",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:24.400000Z",
+        "seconds": 25.1,
+        "found": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:49.500000Z",
+        "seconds": 2.2,
+        "found": "One ticket for demand-planning."
+      },
+      {
+        "step": "rules",
+        "specialist": "",
+        "label": "Check the rules",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:51.700000Z",
+        "seconds": 0.1,
+        "found": "6 of 6 rules passed."
+      },
+      {
+        "step": "wait_for_person",
+        "specialist": "",
+        "label": "Wait for a person",
+        "state": "done",
+        "started_at": "2026-12-29T04:30:51.800000Z",
+        "seconds": 248.2,
+        "found": "An approver said no."
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "An approver said no."
+      }
+    ]
+  },
+  "live_data_gap": {
+    "case_id": "C-ee2879e040",
+    "status": "wait_for_person",
+    "cost_usd": 0.0058,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "Reseller sales data for November 2013 stops on 29 November 2013."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Components: 2,343 to 2,555, change +212, 157.0% of the rise"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "The promotions and data notes of the two periods say nothing about this scope."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:24.400000Z",
+        "seconds": 2.2,
+        "found": "One ticket for data-team."
+      },
+      {
+        "step": "rules",
+        "specialist": "",
+        "label": "Check the rules",
+        "state": "done",
+        "started_at": "2026-12-28T23:30:26.600000Z",
+        "seconds": 0.1,
+        "found": "6 of 6 rules passed."
+      },
+      {
+        "step": "wait_for_person",
+        "specialist": "",
+        "label": "Wait for a person",
+        "state": "running",
+        "started_at": "2026-12-28T23:30:26.700000Z",
+        "seconds": null,
+        "found": ""
+      },
+      {
+        "step": "act",
+        "specialist": "",
+        "label": "Open the ticket",
+        "state": "waiting",
+        "started_at": null,
+        "seconds": null,
+        "found": ""
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "waiting",
+        "started_at": null,
+        "seconds": null,
+        "found": ""
+      }
+    ]
+  },
+  "draft_refused": {
+    "case_id": "C-0606e0022d",
+    "status": "wait_for_person",
+    "cost_usd": 0.0062,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "Accessories in the United Kingdom: units sold fell from 476 in June 2013 to 341 in July 2013 (-135, -28.4%)."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Internet: 401 to 313, change -88, 65.2% of the fall"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 3.1,
+        "found": "Forecast for Accessories in the United Kingdom in July 2013: 454; actual 341: outside the 80% band."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "No promotion or data note was recorded for this scope in the two periods."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "review",
+        "specialist": "",
+        "label": "Ask the demand agent",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:24.400000Z",
+        "seconds": 25.1,
+        "found": "Watch this forecast for another month."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:49.500000Z",
+        "seconds": 2.2,
+        "found": "One ticket for sales-manager/united-kingdom."
+      },
+      {
+        "step": "rules",
+        "specialist": "",
+        "label": "Check the rules",
+        "state": "done",
+        "started_at": "2026-12-29T07:30:51.700000Z",
+        "seconds": 0.1,
+        "found": "6 of 6 rules passed."
+      },
+      {
+        "step": "wait_for_person",
+        "specialist": "",
+        "label": "Wait for a person",
+        "state": "running",
+        "started_at": "2026-12-29T07:30:51.800000Z",
+        "seconds": null,
+        "found": ""
+      },
+      {
+        "step": "act",
+        "specialist": "",
+        "label": "Open the ticket",
+        "state": "waiting",
+        "started_at": null,
+        "seconds": null,
+        "found": ""
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "waiting",
+        "started_at": null,
+        "seconds": null,
+        "found": ""
+      }
+    ]
+  },
+  "yes_kept": {
+    "case_id": "C-892835a4c5",
+    "status": "act",
+    "cost_usd": 0.0062,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "Components in the central US: units sold fell from 88 in August 2013 to 56 in September 2013 (-32, -36.4%)."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Reseller: 88 to 56, change -32, 100.0% of the fall"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 3.1,
+        "found": "Forecast for Components in the central US in September 2013: 164; actual 56: outside the 80% band."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "No promotion or data note was recorded for this scope in the two periods."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "review",
+        "specialist": "",
+        "label": "Ask the demand agent",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:24.400000Z",
+        "seconds": 25.1,
+        "found": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:49.500000Z",
+        "seconds": 2.2,
+        "found": "One ticket for demand-planning."
+      },
+      {
+        "step": "rules",
+        "specialist": "",
+        "label": "Check the rules",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:51.700000Z",
+        "seconds": 0.1,
+        "found": "6 of 6 rules passed."
+      },
+      {
+        "step": "wait_for_person",
+        "specialist": "",
+        "label": "Wait for a person",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:51.800000Z",
+        "seconds": 188.2,
+        "found": "An approver said yes."
+      },
+      {
+        "step": "act",
+        "specialist": "",
+        "label": "Open the ticket",
+        "state": "failed",
+        "started_at": "2026-12-28T08:30:51.800000Z",
+        "seconds": 0.9,
+        "found": "The ticket could not be opened yet. The yes is kept: send it again in two minutes."
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "waiting",
+        "started_at": null,
+        "seconds": null,
+        "found": ""
+      }
+    ]
+  },
+  "ticket_note": {
+    "case_id": "C-bb1d92a176",
+    "status": "close",
+    "cost_usd": 0.0062,
+    "rows": [
+      {
+        "step": "open",
+        "specialist": "",
+        "label": "Open the case",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00Z",
+        "seconds": 0.4,
+        "found": "The case may run."
+      },
+      {
+        "step": "investigate",
+        "specialist": "",
+        "label": "Investigate the change",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 24.0,
+        "found": "Bikes in the United Kingdom: units sold fell from 449 in August 2013 to 204 in September 2013 (-245, -54.6%)."
+      },
+      {
+        "step": "investigate",
+        "specialist": "sales",
+        "label": "Sales analyst",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 9.8,
+        "found": "Reseller: 326 to 97, change -229, 93.5% of the fall"
+      },
+      {
+        "step": "investigate",
+        "specialist": "forecast",
+        "label": "Forecast analyst",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 3.1,
+        "found": "Forecast for Bikes in the United Kingdom in September 2013: 345; actual 204: outside the 80% band."
+      },
+      {
+        "step": "investigate",
+        "specialist": "documents",
+        "label": "Document researcher",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:00.400000Z",
+        "seconds": 6.4,
+        "found": "No promotion or data note was recorded for this scope in the two periods."
+      },
+      {
+        "step": "investigate",
+        "specialist": "relationships",
+        "label": "Relationship analyst",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "Was not asked this time."
+      },
+      {
+        "step": "review",
+        "specialist": "",
+        "label": "Ask the demand agent",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:24.400000Z",
+        "seconds": 25.1,
+        "found": "The forecast can stay as it is."
+      },
+      {
+        "step": "propose",
+        "specialist": "",
+        "label": "Draft the ticket",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:49.500000Z",
+        "seconds": 2.2,
+        "found": "One ticket for sales-manager/united-kingdom."
+      },
+      {
+        "step": "rules",
+        "specialist": "",
+        "label": "Check the rules",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:51.700000Z",
+        "seconds": 0.1,
+        "found": "6 of 6 rules passed."
+      },
+      {
+        "step": "wait_for_person",
+        "specialist": "",
+        "label": "Wait for a person",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:51.800000Z",
+        "seconds": 188.2,
+        "found": "An approver said yes."
+      },
+      {
+        "step": "act",
+        "specialist": "",
+        "label": "Open the ticket",
+        "state": "done",
+        "started_at": "2026-12-28T08:30:51.800000Z",
+        "seconds": 0.9,
+        "found": "Ticket T-12 is open."
+      },
+      {
+        "step": "close",
+        "specialist": "",
+        "label": "Close the case",
+        "state": "done",
+        "started_at": null,
+        "seconds": null,
+        "found": "The ticket is open."
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("a2a")
 pytest.importorskip("jwt")
 
-from eval import tower_eval  # noqa: E402
+from eval import tower_eval, tower_run_record  # noqa: E402
 from eval.demand_sample import sample  # noqa: E402
 from eval.tower_world import TowerWorld  # noqa: E402
 
@@ -26,6 +26,11 @@ def check(sales: Path, month: str, golden: dict[str, Any]) -> list[str]:
 @pytest.mark.parametrize("month", ["2013-08", "2013-09", "2013-11"])
 def test_a_month_ends_as_the_golden_file_says(sales: Path, month: str) -> None:
     assert check(sales, month, GOLDEN[month]) == []
+
+
+def test_the_words_of_the_pages_examples_are_what_a_run_says_today(sales: Path) -> None:
+    said = tower_run_record.run(TowerWorld(sample(sales), sales))
+    assert said == tower_run_record.kept(), "run: python -m eval.tower_run_record, then eval.tower_fixtures"
 
 
 def test_another_end_is_reported(sales: Path) -> None:
