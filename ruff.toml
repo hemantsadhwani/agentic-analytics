@@ -38,7 +38,7 @@ max-statements = 50
 "**/__main__.py" = ["T20"]
 "**/cli.py" = ["T20"]
 # This repo: the HTML renderer holds its CSS, page template and SVG markup as long strings.
-"agentic_reporting/agents/report/render_html.py" = ["E501"]
+"agentic_reporting/agents/report/render_html/**" = ["E501"]
 # This repo: command-line scripts, which the house rule allows to print.
 "eval/**" = ["T20"]
 "infra/**" = ["T20"]
