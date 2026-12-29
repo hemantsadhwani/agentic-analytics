@@ -1,6 +1,6 @@
 # 55. What may the agents do outside the product?
 
-**Status:** Decided 29 Dec 2026, not built yet. Only the shape of the two tools exists (`agentic_reporting/agents/action/tickets_contract.py`).
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). Not deployed yet. Tested against a small Jira of our own, not yet against the real one.
 
 **In one line:** One thing: open a ticket, through one tool, after rules in code and an approver's yes.
 
@@ -24,7 +24,7 @@ flowchart LR
 - **Code picks the ticket; a model only writes the words.** The model holds no tool.
 - **Rules come before the person.** So an approver never sees a ticket that is not allowed.
 - **An approver says yes, no, or yes with an edit** and a reason code. Each writes one audit row.
-- **One MCP tool writes, and only the act step may call it.** The case id is its key, so a repeat opens no second ticket.
+- **One MCP tool writes, and only the act step calls it.** The case id is its key, so a repeat opens no second ticket.
 - **Two stores, one interface:** a built-in one, and Jira, a common ticket system. Jira stays off until its secret exists.
 
 ## Why not another way
@@ -36,15 +36,18 @@ flowchart LR
 | Only Jira | The product would not run without an outside account |
 
 ## What it cannot do yet
-- **It is not built, and no ticket has been opened.**
+- **No ticket has been opened in the real Jira yet.** How often a real model's draft passes the check is not measured.
+- AWS lets two roles call the tickets function: the tower's step role and the chat service, which reads the status. AWS cannot tell the two tools apart. Our own code calls `open_ticket` from the act step only.
+- The rules find a person's name only after a title or a greeting ("Dr. Miller", "Dear Jane"). Code cannot tell a bare name from a product.
 - Jira's status is polled. Jira does not call us when a ticket is closed.
 - The rules cannot tell whether a true ticket is worth somebody's time. The approver can.
 
 ## Try it
 ```
-python -m pytest tests/agents/action/test_tickets_contract.py
+python -m pytest tests/agents/action
+python -m eval.action_eval --fake
 ```
-The shapes of the two tools, and how a replay's ticket is marked.
+The first runs a case to a ticket in a small Jira on your computer. The second drafts 16 tickets with scripted writers.
 
 ## In short
 > The agents may do one thing outside the product: open a ticket. Code decides which ticket and for whom. A model writes three sentences, and code checks them. Rules run first, then an approver decides, and one tool opens it once. The model never holds the tool, so nothing it reads can make it act.
@@ -70,7 +73,13 @@ The shapes of the two tools, and how a replay's ticket is marked.
 
 **The tools.** `open_ticket(case_id, kind, owner, title, body, idempotency_key)` gives `ticket_id, url, backend`. `ticket_status(ticket_id)` gives `status, outcome`.
 
-**The rules:** allowed kind, allowed owner, one ticket for each case, a daily cap, no personal data, safe text (`prompt_guard`).
+**The rules:** allowed kind, allowed owner, one ticket for each case, a daily cap, no personal data, safe text (`prompt_guard`). The owners and the caps are in `specs/tickets.yaml`: 20 tickets a day, 5 of them in Jira. When Jira's five are used up, a new case is refused by the rules. A case approved before that still gets its ticket, in the built-in store.
+
+**The model's draft.** Code also checks the dates and the side: "over" is refused when sales were under. A draft that fails twice is not used. Code then writes the ticket, and the case keeps the reason (`draft_refused`).
+
+**One ticket, also after a crash.** The key is written before Jira is called and holds for 90 seconds. After that, the next call looks in Jira for the label `case-<case id>`. It opens an issue only when there is none.
+
+**When Jira is down** the case keeps its yes and has no ticket. After two minutes it is on the Approvals page again, and the same yes tries again.
 
 **A replay and Jira.** A replay case may reach Jira, but only after an approver's decision, and at most 5 tickets a day. Its title starts with "[Replay]" and it carries the label `replay`. A visitor may press the replay button. A visitor never decides, so a visitor never causes a ticket.
 
