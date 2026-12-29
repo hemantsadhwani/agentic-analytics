@@ -86,9 +86,10 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
             "finetuning", "finetuning.reader", "demand_agent", "sales_pipeline"]
 
 [tool.setuptools.package-data]
-# Each agent's prompts are read from the package when it starts (agentic_reporting/core/prompts.py).
-agentic_reporting = ["agents/*/prompts/*.md"]
-demand_agent = ["prompts/*.md"]
+# Each agent's prompts are read from the package when it starts (agentic_reporting/core/prompts.py), and
+# its agent.yaml when somebody asks what it is (core/agent_manifest.py).
+agentic_reporting = ["agents/*/agent.yaml", "agents/*/prompts/*.md"]
+demand_agent = ["agent.yaml", "prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

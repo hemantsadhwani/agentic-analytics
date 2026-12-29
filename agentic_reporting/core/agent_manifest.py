@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agentic_reporting.core import prompts
 
@@ -102,12 +102,19 @@ class AgentManifest(_Strict):
     owner: Words
     pattern: list[Pattern] = Field(min_length=1)
     models: list[ModelUse] = Field(min_length=1)
-    prompts: Annotated[list[Words], Field(min_length=1), AfterValidator(_no_repeats)]
+    prompts: Annotated[list[Words], AfterValidator(_no_repeats)]
     tools: list[Tool]
     limits: Limits
     eval: EvalGoal
     talks_to: list[Contact]
     skills: Annotated[list[SkillFolder], AfterValidator(_no_repeats)] = []
+
+    @model_validator(mode="after")
+    def _has_words(self) -> AgentManifest:
+        """Every agent gives a model some words: in its own prompt files, or in a skill it runs."""
+        if not self.prompts and not self.skills:
+            raise ValueError("prompts: name a prompt file, or a skill that holds the prompts")
+        return self
 
 
 def _in_words(error: ValidationError) -> str:
@@ -132,10 +139,15 @@ def load_manifest(folder: Path) -> AgentManifest:
     return manifest
 
 
+def _is_agent(folder: Path) -> bool:
+    """A folder is an agent once it has a manifest or prompts; before that it holds only code."""
+    return (folder / MANIFEST).is_file() or (folder / "prompts").is_dir()
+
+
 def agent_folders(root: Path = prompts.ROOT) -> list[Path]:
     """The folder of every agent in the repo at ``root``, in the order of their names."""
     inside = prompts.agent_folder("any", root).parent
-    folders = [folder for folder in inside.glob("[a-z]*") if folder.is_dir()]
+    folders = [folder for folder in inside.glob("[a-z]*") if _is_agent(folder)]
     apart = [root / name for name in prompts.SEPARATE_AGENTS if (root / name).is_dir()]
     return sorted(folders + apart, key=lambda folder: folder.name)
 
