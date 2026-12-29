@@ -21,10 +21,11 @@ from agentic_reporting.agents.improvement.cases import KNOWN
 from agentic_reporting.agents.improvement.files import is_allowed
 from agentic_reporting.agents.improvement.records import Diagnosis
 from agentic_reporting.agents.improvement.repair import Workshop, repair
-from agentic_reporting.core import prompts
+from agentic_reporting.core import prompts, release_record
 
 NEW_TEST = re.compile(rf"{KNOWN}/[a-z][a-z0-9_]*/found-d-[0-9a-f]{{12}}\.yaml")
 MOST_REPAIRS = 5
+MADE_BY_CODE = (note.RESULTS, release_record.RECORD.as_posix())      # not by a model
 DB = prompts.ROOT / "samples" / "adventureworks.sqlite"
 
 
@@ -37,7 +38,7 @@ def read_diagnoses(folder: Path) -> list[Diagnosis]:
 
 def refused_files(paths: list[str]) -> list[str]:
     """The changed files that a pull request of this team may not hold."""
-    return [path for path in paths if path != note.RESULTS and not NEW_TEST.fullmatch(path)
+    return [path for path in paths if path not in MADE_BY_CODE and not NEW_TEST.fullmatch(path)
             and not is_allowed(path)]
 
 

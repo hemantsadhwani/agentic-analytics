@@ -109,7 +109,7 @@ def test_a_spec_stays_yaml_with_the_same_parts() -> None:
 
 def test_a_pull_request_with_any_other_file_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
     good = [WRITER, "eval/datasets/improvement/known/report/found-d-0123456789ab.yaml",
-            "agentic_reporting/agents/improvement/results.json"]
+            "agentic_reporting/agents/improvement/results.json", "agentic_reporting/release_record.json"]
     assert refused_files(good) == []
     bad = ["eval/datasets/improvement/known/report/cases.yaml",
            "eval/datasets/improvement/hidden/report/cases.yaml",

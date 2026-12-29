@@ -159,11 +159,12 @@ def test_the_two_steps_leave_typed_diagnoses_and_nothing_else(tmp_path: Any) -> 
     blobs = LocalBlobs(tmp_path)
     write_day(blobs, "2026-12-29", a_failure().to_json_line())
     assert handler.collect_step("run-1", blobs, TODAY)["go"] == "diagnose"
-    model = says(GroupTitle(name="summary states a cause"), CHOICE, FOUND)
-    assert handler.diagnose_step("run-1", blobs, store_with_trace(), model) == {"diagnoses": 1}
+    for _ in range(2):              # a second try of the step writes over the first
+        model = says(GroupTitle(name="summary states a cause"), CHOICE, FOUND)
+        assert handler.diagnose_step("run-1", blobs, store_with_trace(), model) == {"diagnoses": 1}
     [key] = blobs.keys("improvement/diagnoses/")
     found = Diagnosis.model_validate_json(blobs.get(key))
-    assert key == f"improvement/diagnoses/run-1/{found.id}.json"
+    assert key == f"improvement/diagnoses/run-1/{found.group.id}.json"
     assert found.group.name == "summary states a cause"
 
 

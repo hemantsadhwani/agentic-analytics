@@ -4,14 +4,15 @@
     {"step": "diagnose", "run": "<id>"}   one agent for each group; write one file for each diagnosis
 
 It reads the feedback files and the Operations records. It writes only below ``improvement/`` in S3 and
-has no way to reach the repository. What the other side reads is ``improvement/diagnoses/<run>/<id>.json``.
-A step that runs twice writes the same files again.
+has no way to reach the repository. What the other side reads is ``improvement/diagnoses/<run>/<group>.json``.
+A step that runs twice writes over its own files, so no group is counted twice.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -29,11 +30,14 @@ from agentic_reporting.core.release_record import current_release
 GROUPS = "improvement/groups"
 DIAGNOSES = "improvement/diagnoses"
 JSON = "application/json"
+RUN = re.compile(r"[A-Za-z0-9-]{1,64}")      # a run id becomes part of a file name
 
 
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """One step of one run. An error is raised again: Step Functions tries the step once more."""
     step, run = event["step"], event["run"]
+    if not RUN.fullmatch(run):
+        raise ValueError("a run id holds letters, digits and hyphens only, at most 64")
     blobs = open_blobs(os.environ["IMPROVEMENT_STORE"])
     try:
         with tracing.trace("improvement", tags=["improvement", step], metadata={"run": run}):
@@ -65,7 +69,7 @@ def diagnose_step(run: str, blobs: BlobStore, store: Any = None, model: Any = No
     stamp = Stamp(datetime.now(UTC), current_release())
     diagnoses = diagnose(groups, Evidence(Desk(), store or _state_table()), model, stamp)
     for found in diagnoses:
-        blobs.put(f"{DIAGNOSES}/{run}/{found.id}.json", found.model_dump_json().encode("utf-8"), JSON)
+        blobs.put(f"{DIAGNOSES}/{run}/{found.group.id}.json", found.model_dump_json().encode("utf-8"), JSON)
     return {"diagnoses": len(diagnoses)}
 
 

@@ -1,0 +1,127 @@
+name: improve
+
+# The improvement team's side in GitHub (ADR-0058): from typed diagnoses to one pull request.
+# Started by hand, with the id of a finished run of the state machine aref-dev-improve.
+#
+#   repair        ── reads the diagnoses of that run, writes a failing test and a fix for each, and lets
+#                    the gate decide. May read the repository and the diagnoses, and call two models.
+#                    It cannot write to the repository.
+#   pull-request  ── takes the change as a patch, checks again that only allowed files changed, and opens
+#                    a pull request. It has no AWS login and calls no model.
+#
+# Nothing is merged here: a person reads the pull request. A pull request that a workflow opens does not
+# start CI by itself: close it and open it again, then the checks run.
+#
+# Set once, in Settings -> Secrets and variables -> Actions -> Variables:
+#   AWS_IMPROVE_ROLE_ARN   terraform -chdir=infra/envs/dev output -raw improvement_repair_role_arn
+# and in Settings -> Actions -> General: allow GitHub Actions to create pull requests.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The run id of the state machine, for example weekly-d32c5kddcf5bb8c3
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: improve
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  PYTHONUTF8: '1'
+  ANTHROPIC_API_KEY: ''
+  RUN: ${{ inputs.run }} # reaches the scripts as a variable, never as part of their text
+
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50 # the AWS login lasts one hour
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check the run id
+        run: |
+          [[ "$RUN" =~ ^[A-Za-z0-9-]{1,64}$ ]] || { echo "not a run id"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -e ".[llm]"
+      - run: python samples/load_adventureworks.py
+      - name: Log in to AWS with OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_IMPROVE_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: improve-${{ github.run_id }}
+      - name: Read the diagnoses of the run
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          aws s3 cp --recursive --only-show-errors \
+            "s3://aref-dev-artifacts-$account/improvement/diagnoses/$RUN/" "$RUNNER_TEMP/diagnoses/"
+          ls "$RUNNER_TEMP"/diagnoses/*.json || { echo "this run left no diagnosis"; exit 1; }
+      - name: Write tests and fixes, and let the gate decide
+        run: |
+          mkdir "$RUNNER_TEMP/change"
+          python -m agentic_reporting.agents.improvement repair \
+            --diagnoses "$RUNNER_TEMP/diagnoses" --text "$RUNNER_TEMP/change/pull_request.md"
+          python -m agentic_reporting.core.release_record
+      - name: Keep the change as a patch
+        run: |
+          git add --all -- agentic_reporting demand_agent skills specs eval/datasets/improvement
+          git diff --cached --no-renames > "$RUNNER_TEMP/change/change.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+          retention-days: 7
+
+  pull-request:
+    needs: repair
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - name: Check again that only allowed files changed
+        # The patch goes into git's index only, so the check below is still the code of main.
+        run: |
+          git apply --cached "$RUNNER_TEMP/change/change.patch"
+          git diff --cached --no-renames --name-only > "$RUNNER_TEMP/files.txt"
+          python -m agentic_reporting.agents.improvement check-files < "$RUNNER_TEMP/files.txt"
+          if git diff --cached --no-renames --raw | awk '$2 != "100644"' | grep .; then
+            echo "a file was deleted, or is not a plain file"; exit 1
+          fi
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "improvement-team"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="improve/$RUN-$GITHUB_RUN_ID"
+          git switch --create "$branch"
+          git commit --quiet --message "Tests and fixes proposed by the improvement team, run $RUN"
+          gh auth setup-git
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Improvement team: run $RUN" --body-file "$RUNNER_TEMP/change/pull_request.md"

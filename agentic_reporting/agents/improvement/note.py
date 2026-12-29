@@ -77,7 +77,8 @@ def add_notes(notes: list[Note], root: Path = prompts.ROOT) -> None:
 def pull_request_text(notes: list[Note]) -> str:
     """What the person who approves reads first."""
     parts = ["The improvement team proposes these changes. It turned recorded failures into tests and fixes.",
-             "Nothing here is merged by itself: read each change, then approve or close.", ""]
+             "Nothing here is merged by itself: read each change, then approve or close.",
+             "To start the checks, close this pull request and open it again.", ""]
     return "\n".join([*parts, *[_section(note) for note in notes]])
 
 
