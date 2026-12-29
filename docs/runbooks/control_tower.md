@@ -43,7 +43,8 @@ person". `<case id>-act-<number>` opens the ticket after a yes.
 2. Wait until a case says "Wait for a person". How long that takes is not measured yet.
 3. Press the replay button when you show it. Your prepared case stays usable until a case of the new run waits.
 
-Each press takes the next month in turn: June, July, September 2013. June opens five cases.
+Each press takes the next month in turn: June, July, September 2013. June opens five cases. The turn is remembered for
+one hour, so a new sitting starts with June. The warm-up uses up no turn: your first press replays the month it prepared.
 
 **Caps.** $0.20 a day for all visitors together, $0.20 a day for each signed-in person, three presses in a minute, and the
 product's own daily budget above them. On dev that budget is also $0.20 for everybody together.
@@ -64,10 +65,10 @@ Each step writes one log line, `tower_step`: the case, the step, the time, and t
 
 | What you see | What it means | What to do |
 |---|---|---|
-| Closed as `failed`, first row "used up" | The day's cap was reached before the case began. | Wait until 00:00 UTC. The alarm does not ring. |
-| Closed as `failed`, a later row failed | A step failed three times. The alarm rings. | Read the log line. Press replay for a new case. |
+| Closed as `stopped_by_limit` | A day's cap or the kill switch stopped it before the agents started. The first row says which. | For a cap, wait until 00:00 UTC. Nothing is broken, and the alarm does not ring. |
+| Closed as `failed` | A step failed three times. The alarm rings. | Read the log line. Press replay for a new case. |
 | "The demand agent did not answer" | The review took over three minutes, or that agent is down. The case went on without it. | [Its runbook](demand_agent.md). |
-| "The ticket could not be opened yet" | The yes is kept. | Send the yes again after two minutes. |
+| "The ticket could not be opened yet" | The yes is kept: the case shows it (`yes_kept`). | After two minutes any approver sends the same decision again (for a replay case, its owner). No second ticket, no second audit row. |
 | No live case after a sales run | The newest month had nothing new to say, or its case is open already. | Nothing. One series and month gives one live case. |
 
 ## 5. Switch it off
@@ -88,3 +89,22 @@ The chat, the reports and the investigations do not depend on any of this.
 - **Idle: about $0.30 a month**, for the one alarm: it reads three metrics, $0.10 each.
 - **One case:** not measured on real models. Step Functions makes about 14 state changes for a first run, $0.0004
   at $0.000025 each.
+
+## 7. Run it on your own computer
+
+From the replay button to the ticket, with scripted models: no AWS, no paid model, no cost. It needs the Python packages
+and the sample data ([how to get them](../../README.md#try-it)), and Node 22 or later for the page.
+
+```bash
+cd web && npm ci && npm run build && cd ..
+python -m eval.tower_local          # another port: --port 8090
+```
+
+1. The start takes about 30 seconds: it makes a small forecast store first.
+2. Open http://127.0.0.1:8080 and press **Test account**. No password is asked. You are the approver "local-approver".
+3. Press the replay button, wait for a case, and approve its ticket. It goes to the built-in store, never to Jira.
+
+- The service, its routes and the function behind each step are the real ones. The state machine is walked from the same file that AWS runs.
+- Only the control tower is set up here. The chats and reports of a signed-in person are not.
+- Everything is in memory. It is gone when you stop the program.
+- The program also prints an approver's token, for `curl`. It holds for one hour.

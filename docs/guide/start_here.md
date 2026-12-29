@@ -43,17 +43,21 @@ Paths are inside `agentic_reporting/`, unless they start with another folder of 
 Both start the state machine `infra/modules/app/tower.asl.json.tftpl`. For the button, `workflows/tower/runs.py`
 does it, after `workflows/tower/caps.py` has checked what replays may cost today.
 
+Each press takes the next month in turn. The turn is remembered for one hour, so a new sitting starts with
+June 2013. The warm-up link before a demo starts a replay too, and uses up no turn.
+
 Every step is one call of one Lambda function: `workflows/tower/handler.py`.
 
 ### 2. Watch: code, no model
 - `workflows/tower/watch.py` compares each forecast with the sales. June 2013 is outside its 80% range.
-- `workflows/tower/sighting.py` writes the title: "All products together sold 16% under forecast in June 2013".
+- `workflows/tower/sighting.py` writes the title: "All products sold 16% under forecast in June 2013".
 
 ### 3. Open: the case is a record
 - `workflows/tower/records.py` says what a **case** is, and which moves it may make.
 - `workflows/tower/opening.py` makes it, with a trace id and the **release** that opened it.
 - `workflows/tower/store.py` keeps it in the state table. A case only goes forward.
 - `workflows/tower/steps.py` holds one function for each step from here on.
+- Its first one checks the day's caps. A case that a limit stops closes as `stopped_by_limit`, not as `failed`.
 
 ### 4. Investigate: a team in one process
 - `workflows/tower/investigate.py` asks the team through its typed way in, `agents/investigation/change.py`.
@@ -91,6 +95,8 @@ MCP is the open protocol for calling a tool.
 - `agents/action/tickets_lambda.py` is the other side. It lets one role write: the tower's step function.
 - `agents/action/ticket_opening.py` makes sure that one case gets one ticket, also after a crash.
 - The ticket goes to the built-in store, or to Jira (`agents/action/tickets_jira.py`). The case closes as `ticket_opened`.
+- Does the ticket system fail? The yes is kept, and the case shows it (`yes_kept`). After two minutes any approver may send
+  the same decision again (for a replay case, its owner). There is no second ticket and no second audit row.
 
 ### 10. Feedback: what the improvement team reads
 - `agents/action/signals.py` records the yes, no or edit, and later the outcome of the ticket.

@@ -65,7 +65,7 @@ One case followed file by file: [start here](../guide/start_here.md).
 
 **Two kinds of case.** `outside_range`: the month's sales are outside the forecast range. `data_gap`: a source's data stops before the month ends.
 
-**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. The second run is `act` alone: a person's yes starts it, and opening the ticket closes the case. **Nothing waits inside AWS** between the two runs: the case waits in the state table. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided` or `failed`. Only a yes leads to `act`.
+**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. The second run is `act` alone: a person's yes starts it, and opening the ticket closes the case. **Nothing waits inside AWS** between the two runs: the case waits in the state table. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided`, `stopped_by_limit` or `failed`. Only a yes leads to `act`.
 
 **One case, once.** A live case is unique by series and month. A replay case is unique by run, series and month, so the button works every time.
 
@@ -77,9 +77,15 @@ One case followed file by file: [start here](../guide/start_here.md).
 
 **Before a demo.** A "warm up" link wakes the functions and the graph database and starts one replay run, so a case is waiting. Nothing runs at night for the demo.
 
-**What a replay finds** in the sample data ([golden file](../../eval/datasets/golden/tower_cases.json)): five cases in June 2013, four in July, two in September. August has none, so it is never replayed. A press takes the next month in turn. A live look finds one data gap: Reseller sales of November 2013 stop on the 29th.
+**What a replay finds** in the sample data ([golden file](../../eval/datasets/golden/tower_cases.json)): five cases in June 2013, four in July, two in September. August has none, so it is never replayed. A live look finds one data gap: Reseller sales of November 2013 stop on the 29th.
 
-**A failed step.** AWS tries a step three times. Then the case closes as `failed`, and an alarm rings. A case with a person's yes stays open, so the yes can be sent again.
+**Whose turn is it?** A press takes the next month in turn, for each owner. The turn is remembered for one hour after the last press, so a new sitting starts with the first month, June 2013. The warm-up uses up no turn: the next press replays the same month.
+
+**A limit is not a failure.** Before the agents start, code checks the day's caps and the kill switch. A case that one of them stops closes as `stopped_by_limit`, and its first row says which one. No alarm rings.
+
+**A failed step.** AWS tries a step three times. Then the case closes as `failed`, and an alarm rings.
+
+**A kept yes.** When the ticket system fails after a person's yes, the case stays open and keeps the yes. The page shows it (`yes_kept`). After two minutes the case is on the Approvals page again, and any approver may send the same decision again; for a replay case, only its owner. That writes no second audit row and opens no second ticket.
 
 **Model calls.** With scripted models the investigation of a case makes one to three calls. The ticket's draft adds one or two.
 
