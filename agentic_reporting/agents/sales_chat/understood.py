@@ -20,7 +20,7 @@ group, each naming where the meaning came from:
 * **ontology**: the name is a value of an entity column (``specs/entities.yaml``). The
   line says what kind of thing it is, what it rolls up to and how many things roll up to it.
   The roll-ups are the ``broader`` links of the entities file, the same links the ontology
-  writes as ``skos:broader`` (``ontology.py``). A parent is shown only when the value has
+  writes as ``skos:broader`` (``data/ontology/``). A parent is shown only when the value has
   exactly one. (Until 10 Dec 2026 this source was labelled "knowledge graph"; the lines are
   computed from the entities file over the warehouse, never read from Neptune, so the label
   now names where the meaning comes from.)
@@ -49,6 +49,7 @@ from typing import Any
 import yaml
 
 from agentic_reporting.core.providers.model_names import shown_name
+from agentic_reporting.core.text import quote_identifier
 from agentic_reporting.data.query import connect_ro
 from agentic_reporting.data.schema_graph import tokens
 from agentic_reporting.data.values import DEFAULT_ENTITIES, MAX_PAIRS, ValueIndex
@@ -86,10 +87,6 @@ class Hierarchy:
         for child_col, names in self.parts.get((column, value), {}).items():
             return len(names), self.labels[child_col]
         return None
-
-
-def _q(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
 
 
 _CACHE: dict[tuple[str, float, str], Hierarchy] = {}
@@ -148,9 +145,10 @@ def _pairs(conn: Any, idx: ValueIndex, child: str, parent: str) -> list[tuple[st
     (ct, cc), (pt, pc) = child.split(".", 1), parent.split(".", 1)
     if ct != pt:
         return idx.pairs.get((child, parent), [])
+    child_name, parent_name = quote_identifier(cc), quote_identifier(pc)
     rows = conn.execute(
-        f"SELECT DISTINCT {_q(cc)}, {_q(pc)} FROM {_q(ct)} WHERE {_q(cc)} IS NOT NULL "
-        f"AND {_q(pc)} IS NOT NULL LIMIT {MAX_PAIRS}").fetchall()
+        f"SELECT DISTINCT {child_name}, {parent_name} FROM {quote_identifier(ct)} "
+        f"WHERE {child_name} IS NOT NULL AND {parent_name} IS NOT NULL LIMIT {MAX_PAIRS}").fetchall()
     return [(str(x), str(y)) for x, y in rows]
 
 

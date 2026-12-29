@@ -2,7 +2,7 @@
 
 A React 19 + TypeScript single-page app, built with Vite into static files for the site's S3
 bucket and CloudFront address. The service builds each answer as **typed blocks**
-(`agentic_reporting/agents/sales_chat/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
+(`agentic_reporting/agents/sales_chat/blocks/`) and streams its steps over **AG-UI**. The page draws the blocks
 with its own components. It never computes a number and never renders HTML from the service.
 
 Live on dev since 9 Dec 2026 (commit `24cfecd`). `deploy.yml` builds it once into `web.zip`,
@@ -61,6 +61,7 @@ src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table
 src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
                  queries.ts (TanStack Query), views.ts (readers for undeclared responses),
                  tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
+src/words.ts     the plain words for every code the service sends about cases, tickets, decisions and agents
 src/oversight/   the parts of Approvals, Agents and Quality, and the thumbs (its README lists them)
 src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
 src/tower/       the case on screen: the one drawing, the live board, the approval (its README says where to start)
@@ -70,7 +71,8 @@ src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event 
                  GENERATED from the Python records (python -m eval.tower_fixtures); towerPath.ts cuts
                  one case back to any earlier step
 tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/;
-                 tower_path (the demo path) and tower_screenshots (every state, into screenshots/tower/)
+                 tower_path (the demo path) and tower_screenshots (the path into screenshots/final/, every
+                 other state into screenshots/tower/)
 public/          privacy.html + its style.css, report-frame.html (the report viewer), favicon.svg
 ```
 
@@ -103,7 +105,7 @@ public/          privacy.html + its style.css, report-frame.html (the report vie
   enforced, the app itself logs no violation across every chart form, the chat and reports.
   React, Recharts and Radix set styles through the CSSOM (`element.style`), which CSP allows.
   The shadcn chart component was changed so it no longer injects a `<style>` element.
-- **The report frame.** A report is a `render_html.py` page: one document with an inline
+- **The report frame.** A report is a page made by `agentic_reporting/agents/report/render_html/`: one document with an inline
   `<style>` and one inline `<script>` (tooltips). It has no `style=""` attributes, images,
   fonts or links.
   - The console frames `public/report-frame.html` by URL with `sandbox="allow-scripts"`, an opaque

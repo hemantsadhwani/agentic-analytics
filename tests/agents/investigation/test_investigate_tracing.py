@@ -32,7 +32,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 )
 from opentelemetry.trace import StatusCode  # noqa: E402
 
-from agentic_reporting.agents.investigation import agents  # noqa: E402
+from agentic_reporting.agents.investigation.agents import run_task  # noqa: E402
 from agentic_reporting.agents.investigation.tasks import Result  # noqa: E402
 from agentic_reporting.agents.investigation.wire import WireInvestigation  # noqa: E402
 from agentic_reporting.core import tracing  # noqa: E402
@@ -128,7 +128,7 @@ def test_one_investigation_is_one_trace_that_agrees_with_the_run_record(spans, c
 def test_a_failed_agent_is_an_error_span_and_the_others_finish(spans, monkeypatch) -> None:
     def broken(run: Any, task: Any) -> Result:
         raise RuntimeError("the store is gone")
-    monkeypatch.setattr(agents, "forecast", broken)
+    monkeypatch.setattr(run_task, "forecast", broken)
     docs_p = tracing.wrap(RoleFake(RagAnswer=[rag(), rag()]))
     a = ask(JUNE, investigator(planner(), docs=documents(docs_p), forecasts="store.sqlite"))
     assert a.status == "answered"

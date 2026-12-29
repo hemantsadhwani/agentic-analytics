@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.agents.sales_chat.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
+from agentic_reporting.agents.sales_chat.chat import knowledge
+from agentic_reporting.agents.sales_chat.chat.words import TOP_N_RE, _time_words, _without_spans
 from agentic_reporting.data.schema_graph import link
 
 DB = Path(__file__).resolve().parents[3] / "samples" / "adventureworks.sqlite"
@@ -27,7 +28,7 @@ def read(question: str):
     matches = idx.match(question)
     rest = _without_spans(question, [(m.start, m.end) for m in matches])
     explained = (idx.explained(matches) | _time_words(rest)
-                 | {m.group(1) for m in _TOP_N_RE.finditer(question)})
+                 | {m.group(1) for m in TOP_N_RE.finditer(question)})
     return link(question, g, filter_columns=[m.column for m in matches],
                 explained_words=explained)
 

@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { json } from "@/agui/mock";
 import type { Case } from "@/api/tower";
 import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
-import { boardAt } from "@/fixtures/towerPath";
-import { APPROVER, VISITOR, serve, visit } from "./testkit";
+import { boardAfterYes, boardAt, boardWithFailed } from "@/fixtures/towerPath";
+import { VISITOR, visit } from "@/test/app";
+import { serve } from "./testkit";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,8 +18,10 @@ const DECIDE = `POST /api/tower/cases/${waiting.id}/decision`;
 const approved: Case = {
   ...waiting, status: "close", closed_as: "ticket_opened",
   decision: { decision: "approve", reason: null, by: "u:asha", at: "2026-12-29T09:30:00Z", edited_title: null, edited_body: null },
-  ticket: { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open" },
+  ticket: { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open", note: "" },
 };
+/** What the service answers to a yes: the case still stands at the wait, and the second run starts. */
+const decided: Case = { ...waiting, decision: approved.decision };
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
 /** The service with the waiting case, which answers a decision with `after`. */
@@ -32,7 +35,7 @@ const sentTo = (service: ReturnType<typeof serve>, call: string) => service.sent
 describe("who may decide", () => {
   it.each([
     ["a visitor", VISITOR, /You started this replay as a visitor/],
-    ["a person who is no approver", { ...APPROVER, approver: false }, /Your account is not an approver/],
+    ["a person who is no approver", { approver: false }, /Your account is not an approver/],
   ])("%s sees the three choices, switched off, and why", async (_who, auth, why) => {
     serve(waiting, board);
     visit(address, auth);
@@ -61,6 +64,34 @@ describe("the decision", () => {
     expect(link).toHaveAttribute("href", "https://example.atlassian.net/browse/SCT-12");
     expect(link).toHaveAttribute("target", "_blank");
     expect(sentTo(service, DECIDE)).toEqual([{ decision: "approve" }]);
+  });
+
+  it("keeps looking after the yes, through the second run, until the ticket is open", async () => {
+    const service = deciding(decided);
+    visit(address);
+    await screen.findByRole("button", { name: "Approve" });
+    const become = (one: Case, shown: typeof board) => {
+      service.answers[`GET /api/tower/cases/${waiting.id}`] = one;
+      service.answers[`GET /api/tower/cases/${waiting.id}/board`] = shown;
+    };
+    become(decided, boardAfterYes(board));
+    await press("Approve");
+    expect(await screen.findByText("The person said yes. The ticket tool is opening the ticket.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    become(approved, boardAt(board, "close"));
+    expect(await screen.findByRole("link", { name: /Open SCT-12 in Jira/ }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("stops an edit with more than three sentences before it is sent", async () => {
+    const service = deciding();
+    visit(address);
+    await press("Edit");
+    const text = screen.getByRole("textbox", { name: /^Text/ });
+    await userEvent.clear(text);
+    await userEvent.type(text, "One. Two. Three. Four.");
+    await press("Approve with these changes");
+    expect(screen.getByRole("alert")).toHaveTextContent("The text has 4 sentences. At most three are allowed.");
+    expect(sentTo(service, DECIDE)).toEqual([]);
   });
 
   it("asks for a change and a reason before it sends an edit, then sends only what changed", async () => {
@@ -112,8 +143,51 @@ describe("the decision", () => {
   });
 });
 
+describe("a yes whose ticket could not be opened", () => {
+  const why = "The ticket could not be opened yet. The yes is kept: send it again in two minutes.";
+  const edit = { decision: "edit", reason: "wording", edited_title: "Reseller sales fell", edited_body: null } as const;
+  const stuck = (minutesAgo: number): Case => ({ ...waiting, status: "act", decision: { ...edit, by: "u:asha", at: new Date(Date.now() - minutesAgo * 60_000).toISOString() } });
+  const broken = boardWithFailed(boardAt(board, "act"), "act", why);
+
+  it("says so, and an approver sends the same yes again after two minutes", async () => {
+    const service = serve(stuck(3), broken, { [DECIDE]: stuck(3) });
+    visit(address);
+    expect(await screen.findByText(why)).toBeInTheDocument();
+    await press("Send the yes again");
+    expect(sentTo(service, DECIDE)).toEqual([edit]);
+    expect(await screen.findByText("Sent again. The ticket tool tries once more.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Send the yes again in \d+ s$/ })).toBeDisabled();
+  });
+
+  it("counts down before that", async () => {
+    serve(stuck(1), broken);
+    visit(address);
+    expect(await screen.findByRole("button", { name: /^Send the yes again in (59|60) s$/ })).toBeDisabled();
+  });
+
+  it("can also be sent again when the second run never began", async () => {
+    serve({ ...stuck(3), status: "wait_for_person" }, boardAfterYes(board));
+    visit(address);
+    expect(await screen.findByRole("button", { name: "Send the yes again" })).toBeEnabled();
+  });
+
+  it("gives nobody else a button", async () => {
+    serve(stuck(3), broken);
+    visit(address, { approver: false });
+    expect(await screen.findByText("An approver can send the yes again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Send the yes again/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("a ticket of the built-in list", () => {
   const one: Case = { ...casesByStep.close, outcome: null };
+
+  it("says why it is not in Jira when Jira's daily limit was reached", async () => {
+    const note = "Jira's limit of 5 tickets a day was reached, so the built-in store was used.";
+    serve({ ...one, ticket: { ...one.ticket!, note } }, boardsByStep.close);
+    visit(`/cases/${one.id}`);
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
 
   it("has no link to the page it is on, and an approver says how it ended", async () => {
     const outcome = "POST /api/tower/tickets/T-12/outcome";

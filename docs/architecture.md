@@ -1,13 +1,16 @@
 # Architecture: how do the parts fit together?
 
-**In one line:** Reports and the chatbot share one database; code checks the model on both.
+**In one line:** The control tower, the reports and the chatbot share one database, and code checks the model on all three.
 
 ## The idea
-There are two paths over one read-only database.
+There are three paths over one read-only database.
+The control tower starts by itself: a month outside its forecast opens a case, and a person decides what happens.
 A report runs fixed steps and pauses for an approver.
-The chatbot links a question to tables and metrics in code.
-Then a model writes one query, and code guards it.
+The chatbot links a question to tables and metrics in code. Then a model writes one query, and code guards it.
 The tables in "More detail" show where each rule is enforced.
+
+**State on 29 Dec 2026:** reports, chat, investigations and the demand agent are live. The control tower, the action
+agent and the improvement team are built, not deployed yet.
 
 ## Picture
 
@@ -20,16 +23,37 @@ flowchart LR
     F[Question] --> G["Linker (no model)"]
     G --> H[Model writes SQL]
     H --> B
+    N[New sales data] --> W["Watcher (no model)"]
+    W --> I[Case: investigate, review, one drafted ticket]
+    I --> B
+    I --> D
+    I --> E2[Approver decides] --> T[Ticket]
 ```
 
+## The folders
+
+| Folder | What is in it |
+|---|---|
+| `agentic_reporting/agents/` | One folder for each agent: its `agent.yaml`, prompts, tests and code |
+| `agentic_reporting/workflows/tower/` | The control tower: the watcher, the case and its steps |
+| `agentic_reporting/core/` | What the agents share: models, checker, guards, tracing, state, sign-in, budgets, feedback, versions |
+| `agentic_reporting/data/` | Reading the data: queries, the schema graph, the ontology, documents |
+| `agentic_reporting/api/` | The web edge |
+| `demand_agent/`, `forecasting/`, `sales_pipeline/` | The second agent; the forecast job; the sales pipeline |
+
+Each has a README that says where to start. One case through all of them: [start here](guide/start_here.md).
+
 ## How it works here
-- `spec.py` and `skills.py` load a report; only one read-only SELECT per section.
+Paths are inside `agentic_reporting/`, but for `demand_agent/`.
+- `workflows/tower/watch.py` finds the misses, and `steps.py` beside it carries a case. A person's yes starts a second, short run.
+- `agents/action/` drafts one ticket and opens it over MCP, after the yes.
+- `data/spec.py` and `agents/report/skills.py` load a report; only one read-only SELECT per section.
 - `data/query.py` runs SQL read-only and caps results at 200 rows.
-- `graph.py` wires the steps: queries, forecast fetch, drafts, checks, the approver's pause.
-- `check.py` checks every number, with no model.
-- `providers/` holds the model choices: fake, bedrock-converse, ollama.
-- `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
-- `investigate/` answers "why did it change?" with code first, four agents, and a planner when no part stands out (see "More detail").
+- `agents/report/graph/` wires the steps: queries, forecast fetch, drafts, checks, the approver's pause.
+- `core/check.py` checks every number, with no model.
+- `core/providers/` holds the model choices: fake, bedrock-converse, ollama.
+- `data/schema_graph/` and `agents/sales_chat/sql_writer.py` turn a question into guarded SQL.
+- `agents/investigation/` answers "why did it change?" with code first, four agents, and a planner when no part stands out (see "More detail").
 - `demand_agent/` is a second agent, deployed on its own. The sales assistant asks it for a forecast review over A2A (see "More detail").
 
 ## Try it
@@ -56,7 +80,7 @@ pytest -q tests/agents/report/test_spec.py tests/agents/report/test_graph.py tes
 <details>
 <summary>More detail (open when you need it)</summary>
 
-> Updated 5 Dec 2026: the summary above reflects the current code; the text below is the original record.
+> The drawing just below is the first one, of the reports. The later parts have a section each.
 
 ```
  specs/sales_mbr.yaml ──► load ──► query_all ──► draft ⟲ ──► check ──┬──► repair ──► check
@@ -81,7 +105,7 @@ pytest -q tests/agents/report/test_spec.py tests/agents/report/test_graph.py tes
                                          ├─ state.sqlite: audit, one row per decision
                                          └─ blobs/: reports/ and previews/  (ADR-0024)
 
- Provider (providers/): fake | bedrock-converse | ollama        Budget: --max-usd, --max-llm-calls
+ Provider (core/providers/): fake | bedrock-converse | ollama        Budget: --max-usd, --max-llm-calls
 ```
 
 ### Question to SQL: the schema graph (ADR-0005)
@@ -244,8 +268,38 @@ sales assistant. The protocol is the contract: `core/demand_review/contract.py` 
 copy of the typed parts, and a test proves it equals the agent's.
 
 **The boundary in code.** Nothing under `agentic_reporting/` imports `demand_agent`, and
-`demand_agent` imports only `tokens`, `identity` and `providers` from it
+`demand_agent` imports from its `core/` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` and `prompts`
 (`tests/demand_agent/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
+
+### The Sales Control Tower (ADR-0053, built, not deployed yet)
+
+One case is two short runs of one AWS Step Functions state machine. Nothing waits inside AWS between them.
+
+```
+sales pipeline succeeded, or the replay button
+        |
+        v
+first run    watch > open > investigate > review > propose > rules > wait for a person      then it ends
+                              |            |          |
+                              |            |          +-- agents/action: a model writes, code checks
+                              |            +------------- the demand agent, over A2A
+                              +-------------------------- agents/investigation, typed state in one process
+        a person's yes (agents/action/desk.py: audit row, case, feedback)
+        |
+        v
+second run   act ── MCP, signed with the step's own role ──► aref-<env>-tickets ──► built-in store or Jira
+```
+
+| Part | What it does | Model |
+|---|---|---|
+| Watcher (`workflows/tower/watch.py`) | Compares a closed month with its forecast; finds a source that stops early | none |
+| Case (`records.py`, `store.py`) | One record that only goes forward; which ticket fits is code | none |
+| Investigation (`agents/investigation/change.py`) | The team above, asked about a series and a month directly | as above |
+| Draft (`agents/action/propose.py`) | A title and at most three sentences, one repair, else code's own words | the chat model |
+| Rules (`agents/action/rules.py`) | Six rules, before a person is asked | none |
+| Tickets server (`agents/action/tickets_lambda.py`) | Two tools; only the tower's step role may write | none |
+| Feedback (`core/feedback.py`) | Every signal in one shape, no free text; one file a night | none |
+| Improvement team (`agents/improvement/`) | Reads the files, writes a failing test and a fix, opens a pull request | Gemma 3 12B, DeepSeek V3.2 |
 
 ### Screening a document before it is stored (ADR-0048)
 
@@ -271,24 +325,24 @@ flowchart LR
 | `data/ingest/removal.py`, `blocked.py` | Take a file out by its hash, block the texts a person names, unblock one | none, but the version that comes back is screened again |
 | `data/ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |
 
-### Modules
+### Modules of the reports and of question to SQL
 
 | Module | Role |
 |---|---|
-| `spec.py` | YAML spec → Pydantic model; refuses anything but one read-only SELECT; `spec_version` = sha256 of the file bytes. |
+| `data/spec.py` | YAML spec → Pydantic model; refuses anything but one read-only SELECT; `spec_version` = sha256 of the file bytes. |
 | `data/query.py` | Runs a section's SQL read-only, caps rows at 200, flattens numeric cells into facts, collects years from date cells; optional table allow-list (SQLite authorizer). |
-| `draft.py` | One structured provider call per section; the prompt carries only that section's rows and facts. |
-| `check.py` | Deterministic number checker and `redact`. |
-| `graph.py` | The LangGraph `StateGraph`: nodes, routing, `interrupt()` gate, publish, audit writes. |
-| `render.py` | Markdown report: sections, `[unverified]` marks, Sources table, provenance footer. |
-| `audit.py` | The audit log on the state store (owner `org`, kind `audit`, key = thread; ADR-0024). |
-| `approval.py` | `decide()`: the one door to the gate; approver role and the four-eyes rule. |
-| `run.py` | CLI: run, pause, resume, continue after a crash, list. |
-| `providers/` | `Provider` protocol, Bedrock (Converse API), Ollama, `FactsFakeProvider`, `FabricatingProvider`, scripted `FakeProvider`. |
-| `budget.py` / `checkpoint.py` | Spend ceiling over the JSON state; the checkpointer (SQLite, or DynamoDB via `langgraph-checkpoint-aws`). |
-| `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
-| `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
-| `ask.py` | CLI: question → linked subset → SQL → rows. |
+| `agents/report/draft.py` | One structured provider call per section; the prompt carries only that section's rows and facts. |
+| `core/check.py` | Deterministic number checker and `redact`. |
+| `agents/report/graph/` | The LangGraph `StateGraph`: nodes, routing, `interrupt()` gate, publish, audit writes. |
+| `agents/report/render.py` | Markdown report: sections, `[unverified]` marks, Sources table, provenance footer. |
+| `core/audit.py` | The audit log on the state store (owner `org`, kind `audit`, key = thread; ADR-0024), and one row for each decision about a case (ADR-0055). |
+| `agents/report/approval.py` | `decide()`: the one door to the gate; approver role and the four-eyes rule. |
+| `agents/report/run.py` | CLI: run, pause, resume, continue after a crash, list. |
+| `core/providers/` | `Provider` protocol, Bedrock (Converse API), Ollama, `FactsFakeProvider`, `FabricatingProvider`, scripted `FakeProvider`. |
+| `core/budget.py`, `agents/report/checkpoint.py` | Spend ceiling over the JSON state; the checkpointer (SQLite, or DynamoDB via `langgraph-checkpoint-aws`). |
+| `data/schema_graph/` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
+| `agents/sales_chat/sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
+| `agents/sales_chat/ask.py` | CLI: question → linked subset → SQL → rows. |
 | `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). On dev since 28 Dec 2026, off on prod. With the warehouse on (ADR-0050) the site reads its published version from Aurora DSQL. |
 
 ### Properties and where each one is enforced

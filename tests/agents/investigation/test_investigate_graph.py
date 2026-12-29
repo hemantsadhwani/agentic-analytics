@@ -29,6 +29,7 @@ from investigate_helpers import (
 )
 
 from agentic_reporting.agents.investigation import agents, checker, graph, writer
+from agentic_reporting.agents.investigation.agents import run_task
 from agentic_reporting.agents.investigation.tasks import Result
 from agentic_reporting.agents.investigation.wire import WireInvestigation
 from agentic_reporting.core import progress
@@ -125,7 +126,7 @@ def test_the_fan_out_runs_tasks_at_the_same_time(monkeypatch) -> None:
         seen[task.id] = threading.current_thread().name
         return Result(task.id, "done")
     for name in ("sales", "forecast", "documents"):
-        monkeypatch.setattr(agents, name, meet)
+        monkeypatch.setattr(run_task, name, meet)
     p = dec_planner(Summary=[summary(GOOD_DEC)])
     a = ask(JUNE, investigator(p, docs=documents(None), forecasts="store.sqlite"))
     w = WireInvestigation.model_validate(a.investigation)
@@ -136,7 +137,7 @@ def test_the_fan_out_runs_tasks_at_the_same_time(monkeypatch) -> None:
 def test_one_failed_task_never_blocks_the_others(monkeypatch) -> None:
     def broken(run: Any, task: Any) -> Result:
         raise RuntimeError("the store is gone")
-    monkeypatch.setattr(agents, "forecast", broken)
+    monkeypatch.setattr(run_task, "forecast", broken)
     docs_p = RoleFake(RagAnswer=[rag(), rag()])
     a = ask(JUNE, investigator(dec_planner(), docs=documents(docs_p),
                                forecasts="store.sqlite"))
@@ -158,7 +159,7 @@ def test_a_slow_task_is_cut_off_and_the_answer_is_partial(monkeypatch) -> None:
         release.wait(5)
         run.board.step(task, "a late step")
         return Result(task.id, "done")
-    monkeypatch.setattr(agents, "documents", slow)
+    monkeypatch.setattr(run_task, "documents", slow)
     t0 = time.perf_counter()
     a = ask(JUNE, investigator(dec_planner(), docs=documents(None)))
     assert time.perf_counter() - t0 < 4
@@ -495,13 +496,15 @@ def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp
 def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monkeypatch,
                                                                           tmp_path) -> None:
     from agentic_reporting.agents.investigation import planner
+    from agentic_reporting.agents.investigation.planner import round_two_tasks
     from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
-    monkeypatch.setattr(planner, "promotions_eligible", lambda run: False)
+    monkeypatch.setattr(round_two_tasks, "promotions_eligible", lambda run: False)
     a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
     monkeypatch.undo()
-    monkeypatch.setattr(planner, "_drill_cuts", lambda run, cut, member: ["product_model"])
+    for module in (planner, round_two_tasks):        # each looks the cuts up under its own name
+        monkeypatch.setattr(module, "_drill_cuts", lambda run, cut, member: ["product_model"])
     a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)

@@ -100,7 +100,7 @@ Results are capped at 200 rows; a truncated result is flagged to the model.
 * Computation lives in SQL, where it is reproducible and reviewable. "Month-on-month
   change" is a `LAG()` in the spec, not arithmetic in a prompt.
 * Section-by-section drafting makes each call small and each failure local, and lets the
-  graph checkpoint after every section (`graph.py`).
+  graph checkpoint after every section (`agents/report/graph/`).
 * A cross-section narrative ("revenue fell because the West region shrank") can only use
   numbers its own query returns. Sections cannot depend on each other yet.
 * Tests: `tests/agents/report/test_spec.py`, `tests/data/test_data.py`.

@@ -1,4 +1,4 @@
-"""The four specialists (agents/investigation/agents.py), one at a time, offline."""
+"""The four specialists (agents/investigation/agents/), one at a time, offline."""
 
 from __future__ import annotations
 

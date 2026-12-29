@@ -8,6 +8,8 @@ const CHOICES = [
   { signal: "thumb_down", name: "Not helpful", said: "Thank you. You said: not helpful.", Icon: ThumbsDown },
 ] as const;
 
+const SUBJECT = { case: "finding", answer: "answer" } as const;
+
 /** A thumb up or down on one answer or case: one press, and a second press on the other one changes it.
  *  `subject.id` is the id the service gave. Give the component that id as its `key` too. */
 export function Thumbs({ subject }: { subject: Thumb["subject"] }) {
@@ -26,8 +28,8 @@ export function Thumbs({ subject }: { subject: Thumb["subject"] }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <div role="group" aria-label={`Was this ${subject.kind} helpful?`} className="flex items-center gap-2">
-        <span aria-hidden className="text-muted-foreground">Was this helpful?</span>
+      <div role="group" aria-label={`Was this ${SUBJECT[subject.kind]} helpful?`} className="flex items-center gap-2">
+        <span aria-hidden className="text-muted-foreground">Was this {SUBJECT[subject.kind]} helpful?</span>
         {CHOICES.map(({ signal, name, said, Icon }) => (
           <Button
             key={signal}

@@ -24,7 +24,7 @@ flowchart LR
 ```
 
 ## How it works here
-- The steps are a LangGraph graph in `agentic_reporting/agents/report/graph.py`.
+- The steps are a LangGraph graph in `agentic_reporting/agents/report/graph/`.
 - The model replies in a fixed JSON shape, naming the source of each number.
 - The run saves its state after every step, so a crash can resume.
 - Only a user with the `approver` role may approve or reject.
@@ -83,7 +83,7 @@ flowchart LR
     G -->|reject| X[audit row only]
 ```
 
-The steps are wired as a **LangGraph** graph (`agentic_reporting/agents/report/graph.py`). LangGraph is a
+The steps are wired as a **LangGraph** graph (`agentic_reporting/agents/report/graph/`). LangGraph is a
 library for workflows that call models. Each box is a **node**; the arrows are **edges**.
 
 ### Step by step

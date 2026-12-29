@@ -101,7 +101,7 @@ fails in five quiet ways, and none of them is a syntax error:
 * **Time anchor** (`timeframe.py`): time words become exact dates counted back from the
   latest date in the metric's data (`data_as_of`), by documented, tested rules. A partial
   latest month is stated in the answer.
-* **Linking** (`schema_graph.py`): CamelCase names, `*Key` columns joined only through
+* **Linking** (`schema_graph/`): CamelCase names, `*Key` columns joined only through
   foreign keys, and **joins only from the many side to the one side**. A table reachable
   only the other way is refused as a fan trap.
 * **Ask back, never guess.** A word listed under `ambiguous:` in `specs/metrics.yaml` returns

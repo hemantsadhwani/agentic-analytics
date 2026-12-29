@@ -2,6 +2,7 @@
 
 Code watches sales against the forecast range. Each real change opens a **case**. Agents explain it,
 propose one ticket, and a person decides ([ADR-0053](../../../docs/adr/0053-sales-control-tower.md)).
+One case followed through all the files: [start here](../../../docs/guide/start_here.md).
 
 **State on 29 Dec 2026:** built and tested offline, not deployed yet. No case has run on a real model, so the
 seconds and the dollars of a case are not measured.
@@ -63,20 +64,7 @@ How to run it on AWS: [the runbook](../../../docs/runbooks/control_tower.md).
 - **Each owner has a turn.** The next press replays the next month. The turn is remembered for one hour, so a
   new sitting starts with June. The warm-up uses up no turn: the press after it replays the same month.
 
-## Who owns what
-Five streams build on this frame at the same time. Each edits only its own files, and new files beside them.
-
-| Stream | Owns |
-|---|---|
-| BE1 | `workflows/tower/` (watch, steps, store, desk, a handler), the state machine and trigger Terraform, the work behind the replay, warm-up, summary, cases and board routes, the demand agent's second scope |
-| BE2 | `agents/action/` (propose, rules, act, desk, the tickets MCP server, the built-in and Jira stores), the tickets Terraform, the work behind the decision, dismiss, approvals, audit and outcome routes |
-| BE3 | `core/feedback.py` and the feedback export, `core/agent_cards.py`, `core/quality.py`, the release gate, CI |
-| FE1 | `ControlRoom.tsx`, `Cases.tsx`, `CasePage.tsx` and their components (the live board, the action panel) |
-| FE2 | `Approvals.tsx`, `Agents.tsx`, `Quality.tsx`, the thumbs on answers, the agent filter on Operations |
-
-**Finished, so nobody edits them without asking:** `api/routes/tower.py`, `api/routes/tower_models.py`,
-`caller.py`, `views.py`, `core/quality_views.py`, `core/refusals.py`, `web/src/api/tower.ts`.
-
+## When you change something
 **A change to a view** needs two commands, or CI fails: `python -m eval.tower_fixtures` and, in `web/`,
 `npm run gen`.
 

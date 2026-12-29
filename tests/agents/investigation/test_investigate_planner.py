@@ -1,4 +1,4 @@
-"""The planner (agents/investigation/planner.py): a valid plan, a repaired plan, the standard plan when
+"""The planner (agents/investigation/planner/): a valid plan, a repaired plan, the standard plan when
 the model fails twice, the code's fixes (round 1's minimum first in every plan: the standard
 splits in a sales task of code's own; a model sales task always; forecast and relationships
 only when they can run; per-agent limits), and round 2 (model, code rule, the document search

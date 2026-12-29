@@ -58,7 +58,7 @@
       },
       "AgentCard": {
         "additionalProperties": false,
-        "description": "One agent: its ``agent.yaml``, the prompts of this release, and how it does today.",
+        "description": "One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today.",
         "properties": {
           "manifest": {
             "$ref": "#/components/schemas/AgentManifest"
@@ -79,11 +79,19 @@
             },
             "title": "Prompt Hashes",
             "type": "object"
+          },
+          "skill_hashes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skill Hashes",
+            "type": "object"
           }
         },
         "required": [
           "manifest",
           "prompt_hashes",
+          "skill_hashes",
           "numbers"
         ],
         "title": "AgentCard",
@@ -906,6 +914,7 @@
                   "rejected",
                   "dismissed",
                   "not_decided",
+                  "stopped_by_limit",
                   "failed"
                 ],
                 "type": "string"
@@ -1188,6 +1197,7 @@
                   "rejected",
                   "dismissed",
                   "not_decided",
+                  "stopped_by_limit",
                   "failed"
                 ],
                 "type": "string"
@@ -1260,6 +1270,11 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "yes_kept": {
+            "description": "A person said yes, and no ticket is open yet.",
+            "title": "Yes Kept",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1270,6 +1285,7 @@
           "month",
           "status",
           "closed_as",
+          "yes_kept",
           "replay_run",
           "opened_at",
           "closes_at"
@@ -3445,6 +3461,7 @@
             "type": "integer"
           },
           "approvals_waiting": {
+            "description": "Cases that wait for a decision. A kept yes is not one.",
             "title": "Approvals Waiting",
             "type": "integer"
           },
@@ -4297,7 +4314,7 @@
       },
       "WaitingAction": {
         "additionalProperties": false,
-        "description": "One proposed ticket that waits for a person.",
+        "description": "One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not\nbe opened, so the same yes must be sent once more.",
         "properties": {
           "action": {
             "$ref": "#/components/schemas/ProposedAction"
@@ -4332,6 +4349,10 @@
             "title": "Title",
             "type": "string"
           },
+          "yes_kept": {
+            "title": "Yes Kept",
+            "type": "boolean"
+          },
           "you_may_decide": {
             "title": "You May Decide",
             "type": "boolean"
@@ -4343,6 +4364,7 @@
           "action",
           "rules",
           "replay",
+          "yes_kept",
           "opened_at",
           "closes_at",
           "you_may_decide"

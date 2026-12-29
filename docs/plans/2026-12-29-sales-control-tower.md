@@ -2,7 +2,7 @@
 
 **Size:** risky (a new workflow, a first action outside the product, a new right between two agents, every file path)
 **Date:** 2026-12-29
-**Status:** approved by the owner on 29 Dec 2026. The records exist (`agentic_reporting/workflows/tower/records.py` and two more). **Nothing else is built yet, and nothing is deployed.**
+**Status:** approved by the owner on 29 Dec 2026. **Built the same day. Not deployed yet, and not run on real models.** The [record](#record) at the end says what was proven, and what was not.
 
 ## Goal
 The product watches sales by itself, explains each miss, proposes one next step and waits for a person. Every decision becomes feedback, and failures become tests and fixes.
@@ -28,7 +28,7 @@ new data ─> WATCH (code) ─> CASE ──────────────�
       IMPROVE  collect ─> group ─> diagnose ─> failing test ─> fix ─> gate ─> pull request
 ```
 
-One case is one run of AWS Step Functions, the service that runs steps in order and starts a failed one again. LangGraph, a library for agent workflows, runs inside the steps that think.
+One case is **two short runs** of AWS Step Functions, the service that runs steps in order and starts a failed one again. The first ends at "wait for a person". The person's yes starts the second. LangGraph, a library for agent workflows, runs inside the steps that think.
 
 ## How the agents talk
 
@@ -43,11 +43,11 @@ So there is one A2A link, on purpose ([ADR-0054](../adr/0054-how-the-agents-talk
 
 ## Tech stack
 
-| Layer | Technology | State |
+| Layer | Technology | Before this plan |
 |---|---|---|
 | Screen | React 19, Vite, TypeScript, Tailwind, the AG-UI live stream | have; new screens |
 | Front door | CloudFront, API Gateway, FastAPI on Lambda, Cognito with Google sign-in, roles | have |
-| Case workflow | AWS Step Functions (standard), one Lambda call for each step, wait for a person by task token | new; same pattern as [long investigations](../adr/0049-long-investigations-and-past-cases.md) |
+| Case workflow | AWS Step Functions (standard), one Lambda call for each step, two runs for each case | new; same pattern as [long investigations](../adr/0049-long-investigations-and-past-cases.md) |
 | Agent workflows | LangGraph: reports, investigations, and a new one for the action | have + one new |
 | Agent to agent | A2A 1.0: `a2a-sdk` on the agent's side, plain HTTP on the caller's | have |
 | Tools | MCP: the forecast server (5 read tools), a new tickets server (2 tools) | have + one new |
@@ -66,14 +66,14 @@ So there is one A2A link, on purpose ([ADR-0054](../adr/0054-how-the-agents-talk
 - At most 5 cases a run, the biggest miss first. One live case for each series and month.
 - **The replay button** runs one past month of the sample data again, because that data ends in November 2013. The screen says "replay".
 - A replay belongs to who pressed the button: a signed-in person, or one visitor's session. Nobody else sees it.
-- Its cost has a cap: $0.20 a day for all visitors together, and $0.20 a day for each signed-in approver.
+- Its cost has a cap: $0.20 a day for all visitors together, and $0.20 a day for each signed-in person.
 - Decision: [ADR-0053](../adr/0053-sales-control-tower.md).
 
 ### 2. Case: one record, one workflow
 - Steps: open → investigate → review → propose → rules → wait for a person → act → close. The review happens only when sales were outside the range.
 - A case can close early at every step, and it says how it closed.
 - A live case that nobody decides in 30 days closes as "not decided". Silence is never a yes. A replay case closes, and is deleted, after 7 days.
-- Waiting for a person needs one more AWS right, `states:SendTaskSuccess`. AWS can only grant it for all state machines, so the owner must accept it first ([why](2026-12-28-long-investigations.md)).
+- **Nothing waits inside AWS.** The first run ends when the case waits for a person, and the case stays in the state table. A yes starts the second run, which opens the ticket. The other way, a run that waits for a token, needs the right `states:SendTaskSuccess`. AWS can only grant that for all state machines ([why](2026-12-28-long-investigations.md)).
 - When a new replay case waits for a person, the same owner's older undecided replay cases close, not before.
 
 ### 3. One action behind an approval
@@ -89,10 +89,10 @@ So there is one A2A link, on purpose ([ADR-0054](../adr/0054-how-the-agents-talk
 Twelve signals share one shape: yes, no, edit, dismiss, two thumbs, a correction, four signals from code, and the outcome. It holds codes and ids, never typed text. A file with one JSON record on each line goes to S3 every night. Decision: [ADR-0056](../adr/0056-one-feedback-record.md).
 
 ### 5. Versions
-- Prompts are files, and every model call's trace names the agent, the prompt's hash and the release. A hash is a short fingerprint of a text: another text, another hash.
+- Prompts are files, and the trace of a text model call names the agent, the prompt's hash and the release. A hash is a short fingerprint of a text: another text, another hash.
 - Each agent has an `agent.yaml`: its job, owner, pattern, models, prompts, tools, limits and tests.
 - The release record keeps, for each agent, its prompts, models and scores.
-- A release gate asks about 30 fixed questions of the real models before prod. Below the pass marks, there is no promote.
+- A release gate asks 34 fixed questions of the real models before prod. Below the pass marks, there is no promote.
 - Decision: [ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md).
 
 ### 6. The improvement team
@@ -102,7 +102,7 @@ Twelve signals share one shape: yes, no, edit, dismiss, two thumbs, a correction
 | Group them by agent, signal, reason and prompt; name each group | code, then Gemma 3 12B | the same |
 | Diagnose, one agent for each group, at most 5 at once | Gemma 3 12B | read only: traces, that agent's prompt and spec |
 | Write a test that fails today | DeepSeek V3.2; code proves that it fails | the repo, tests only |
-| Fix a prompt file or a spec file | DeepSeek V3.2 | only `agents/*/prompts/*.md` and `specs/*.yaml`, by a path rule in code |
+| Fix a prompt file or a spec file | DeepSeek V3.2 | only prompt files and `specs/*.yaml`, by a path rule in code; some are locked |
 | Gate: new tests pass, the known and the hidden set do not drop, cost and time within 10% | code | the fixer never sees the hidden set |
 | A note and a pull request | code | a person approves; nothing merges by itself |
 
@@ -141,8 +141,8 @@ Decision: [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md).
 A new engineer must be able to open a folder and follow it. The order is delete, then move, then tidy.
 
 - **A file is deleted only when three things hold.** No live path imports it. No CI job, workflow, Terraform file or runbook names it. Its proof stays: the decision page keeps the numbers and names the last commit that held the code.
-- **One home for each helper.** Today small helpers such as `_iso` and `_now` exist in four files each.
-- **No product file over 600 lines.** Thirteen are today. Each is split by job, not by size.
+- **One home for each helper.** Before, small helpers such as `_iso` and `_now` existed in four files each.
+- **No product file over 600 lines.** Thirteen were on 28 Dec, and five on 29 Dec, by name in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md). Each is split by job, not by size.
 - **Three kinds of commit, never mixed:** delete, move, change.
 - **Behaviour is locked.** Before and after each step all tests pass and every offline eval prints the same numbers.
 - **A README in every folder,** and one page that follows a case from the watcher to the ticket, file by file.
@@ -158,16 +158,17 @@ A cheaper model is the wrong saving for a pass mark. A test on Gemma 3 4B says n
 | Wiring checks: does the stream arrive, is the trace stamped | Gemma 3 4B | about half of today (an estimate) |
 | The improvement team | Gemma 3 12B; DeepSeek V3.2 for the test and the fix | measured in its proof, not promised |
 
-Prices for a million tokens, in and out, in Mumbai (`agentic_reporting/providers/pricing.py`): Gemma 3 12B $0.11 and $0.34, Gemma 3 4B $0.05 and $0.09, DeepSeek V3.2 $0.74 and $2.22.
+Prices for a million tokens, in and out, in Mumbai (`agentic_reporting/core/providers/pricing.py`): Gemma 3 12B $0.11 and $0.34, Gemma 3 4B $0.05 and $0.09, DeepSeek V3.2 $0.74 and $2.22.
 
 ## Reuse
-- `long_investigation/`: the step, the ledger that keeps a result once, and the checks each step asks first.
-- `investigate/`: the whole team, through a new typed entry. No question text is written and read again.
-- `demand_review/client.py`: the A2A calls. `forecasting/tools.py`: `forecast_vs_actual`.
-- `approval.py`, `audit.py`, `reviews.py`, `ops.py`, `prompt_guard.py`, `check.py`.
+Paths are inside `agentic_reporting/`, but for `forecasting/`.
+- `agents/investigation/long/`: the ledger that keeps a result once, and the start of a state machine's run.
+- `agents/investigation/`: the whole team, through a new typed entry. No question text is written and read again.
+- `core/demand_review/client.py`: the A2A calls. `forecasting/tools.py`: `forecast_vs_actual`.
+- `agents/report/approval.py` and `reviews.py`; `core/audit.py`, `ops.py`, `prompt_guard.py` and `check.py`.
 
 ## How to check it
-None of these has run yet, except the tests of the records in point 1.
+**Only point 1 has run. Points 2 to 6 need dev, and point 7 is in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md).**
 
 1. Offline: `pytest -q`, every `python -m eval.<name> --fake`, the code map and release record checks, `terraform plan`.
 2. On dev, in a browser: press the replay button on `/` and watch a case reach "waiting for a person".
@@ -193,6 +194,21 @@ Switch the trigger rule and the replay button off, and no case is opened. The ch
 
 ---
 
-## Record (filled in at the end)
-- **What changed:** so far only the records and their tests.
-- **Proof:** `pytest tests/test_tower_records.py tests/test_feedback_record.py tests/test_tickets_contract.py`.
+## Record
+As of 29 Dec 2026.
+
+| Part | State | Decision page |
+|---|---|---|
+| Watch, case, two runs, live board, replay button | built, tested offline | [0053](../adr/0053-sales-control-tower.md) |
+| The tower asks the demand agent over A2A | built, tested offline | [0054](../adr/0054-how-the-agents-talk.md) |
+| Action agent, rules, approvals, tickets server, Jira | built, tested offline against a small Jira of our own; not against the real one | [0055](../adr/0055-one-action-behind-an-approval.md) |
+| Feedback record and nightly file | built, tested offline | [0056](../adr/0056-one-feedback-record.md) |
+| Prompt files, `agent.yaml`, release record, release gate | built; the gate has not asked the real models yet | [0057](../adr/0057-prompts-agents-and-releases-have-versions.md) |
+| Improvement team | built; its proof on real models has not run | [0058](../adr/0058-the-improvement-team.md) |
+| Screens | built; browser tests run on prepared page data, not on a deployed site | - |
+| Folders and lean code | done; five files are still over 600 lines | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
+
+- **Nothing is deployed.** The owner's steps for dev: [the first deploy](../runbooks/first_deploy_of_the_tower.md).
+- **Not measured:** the seconds and the dollars of a case, and how often a real model's ticket text passes its check.
+- **One thing changed while building:** the plan had one run that waits for a person. It became two short runs, and the reason is in part 2.
+- **Proof, offline and free:** `python -m eval.tower_eval --fake`, `python -m eval.action_eval --fake`, `python -m eval.release_gate --fake`, `python -m eval.improvement_proof --fake` and `pytest -q`.

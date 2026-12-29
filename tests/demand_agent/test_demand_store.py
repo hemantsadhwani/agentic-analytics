@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import uuid
 from typing import Any
 
@@ -46,6 +47,7 @@ from demand_agent.taskstore import (  # noqa: E402
     SqliteTable,
     message_key,
 )
+from demand_agent.taskstore.dynamo import CONFLICT_TRIES  # noqa: E402
 
 S = TaskState
 TABLE = "aref-test-demand-tasks"
@@ -78,7 +80,7 @@ def dynamo():
 def store(request, monkeypatch) -> ReviewStore:
     clock = Clock()
     # The tables check ``ttl`` against the wall clock; pin it to the test's clock.
-    monkeypatch.setattr(ts.time, "time", clock)
+    monkeypatch.setattr(time, "time", clock)
     if request.param == "sqlite":
         return ReviewStore(SqliteTable(":memory:"), clock=clock)
     return ReviewStore(DynamoTable(TABLE, request.getfixturevalue("dynamo")), clock=clock)
@@ -631,7 +633,7 @@ class Recording:
 
 
 def test_a_clash_with_another_transaction_is_tried_again_not_reported(dynamo, monkeypatch) -> None:
-    monkeypatch.setattr(ts.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     client = Recording(dynamo, cancel_with=[["None", "None", "TransactionConflict", "None", "None"]] * 2)
     store = ReviewStore(DynamoTable(TABLE, client))
     store.create(task("t1"), claims())                           # two clashes, then it lands
@@ -640,12 +642,12 @@ def test_a_clash_with_another_transaction_is_tried_again_not_reported(dynamo, mo
 
 
 def test_a_clash_that_never_clears_surfaces_as_an_error_not_as_a_refusal(dynamo, monkeypatch) -> None:
-    monkeypatch.setattr(ts.time, "sleep", lambda s: None)
-    client = Recording(dynamo, cancel_with=[["TransactionConflict"] * 5] * ts.CONFLICT_TRIES)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    client = Recording(dynamo, cancel_with=[["TransactionConflict"] * 5] * CONFLICT_TRIES)
     store = ReviewStore(DynamoTable(TABLE, client))
     with pytest.raises(dynamo.exceptions.TransactionCanceledException):
         store.create(task("t1"), claims())
-    assert client.calls.count("transact_write_items") == ts.CONFLICT_TRIES
+    assert client.calls.count("transact_write_items") == CONFLICT_TRIES
 
 
 def test_a_failed_condition_is_never_retried(dynamo) -> None:

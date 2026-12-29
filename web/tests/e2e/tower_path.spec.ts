@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { cspViolations, installMocks } from "./mock";
-import { JIRA, TowerCase, whole } from "./tower_case";
+import { JIRA, NOT_OPENED, TowerCase, whole } from "./tower_case";
 
 async function noSeriousProblem(page: Page) {
   const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -26,12 +26,12 @@ test("press the button, follow the board, approve with an edit, see the ticket",
   tower.appeared = 5;
   await expect(cards).toHaveCount(5);
 
-  tower.at("investigate", {}, ["sales", "forecast", "documents", "relationships"]);
-  await expect(openCase.getByText(/^4 agents are working at the same time/)).toBeVisible();
+  tower.at("investigate", {}, ["sales", "forecast", "documents"]);
+  await expect(openCase.getByText(/^3 agents are working at the same time/)).toBeVisible();
   tower.at("investigate");
   await expect(page.getByTestId("code-check")).toHaveAttribute("data-state", "active");
   tower.at("review");
-  await expect(openCase.getByRole("region", { name: "Agents investigate" })).toContainText("The Reseller channel fell by 5,937 units");
+  await expect(openCase.getByRole("region", { name: "Agents investigate" })).toContainText("By channel: Reseller -5,937");
   await expect(openCase.getByText("The forecast team's agent is checking its forecast.")).toBeVisible();
   tower.at("wait_for_person");
   await expect(openCase.getByRole("region", { name: "Forecast team's agent" })).toContainText("Watch this series");
@@ -44,12 +44,14 @@ test("press the button, follow the board, approve with an edit, see the ticket",
   await noSeriousProblem(page);
   await page.getByRole("button", { name: "Approve with these changes" }).click();
   await expect(openCase.getByText("The person said yes. The ticket tool is opening the ticket.")).toBeVisible();
+  await expect(cards.first()).toContainText("Opening ticket");
   expect(tower.decisions).toEqual([{ decision: "edit", reason: "wrong_emphasis", edited_title: "Reseller sales fell in June 2013", edited_body: null }]);
 
   tower.at("close", { closed_as: "ticket_opened", decision: tower.one.decision, ticket: JIRA });
   await expect(page.getByRole("link", { name: /Open SCT-12 in Jira/ })).toHaveAttribute("href", JIRA.url);
   await expect(openCase.getByRole("region", { name: "Propose one ticket" }).getByText("Approved with changes")).toBeVisible();
   await expect(openCase.getByRole("region", { name: "How this case ran" })).toContainText("release-abc1234");
+  await expect(cards.first()).toContainText("Ticket opened");
   await expect(page.getByRole("link", { name: /Quality$/ }).last()).toHaveAttribute("href", "/quality");
   await noSeriousProblem(page);
   expect(await cspViolations(page)).toEqual([]);
@@ -74,6 +76,7 @@ const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 test("the view follows the work, and keeps still after a person has scrolled", async ({ page }) => {
   const tower = await startOnASmallScreen(page);
   tower.at("wait_for_person");
+  await expect(page.getByRole("button", { name: "Approve" })).toBeInViewport({ ratio: 1 }); // the folded step is in view before
   await expect(page.getByRole("region", { name: "Propose one ticket" })).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(1000);
   await page.mouse.move(600, 400);
@@ -106,6 +109,21 @@ test("with reduced motion the page jumps once, when the case opens, and never ag
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(1);
   await page.waitForTimeout(1000);
   expect(await scrolled(page)).toBe(before);
+});
+
+test("a ticket that could not be opened keeps the yes, and the approver sends it again", async ({ page }) => {
+  await installMocks(page, { signedIn: { approver: true } });
+  const tower = new TowerCase();
+  tower.ticketFailed(3);
+  await tower.install(page);
+  await page.goto(`/cases/${whole.id}`);
+  await expect(page.getByText(NOT_OPENED)).toBeVisible();
+  await noSeriousProblem(page);
+  await page.getByRole("button", { name: "Send the yes again" }).click();
+  await expect(page.getByText("The person said yes. The ticket tool is opening the ticket.")).toBeVisible();
+  expect(tower.decisions).toEqual([{ decision: "approve", reason: null, edited_title: null, edited_body: null }]);
+  tower.at("close", { closed_as: "ticket_opened", decision: tower.one.decision, ticket: JIRA });
+  await expect(page.getByRole("link", { name: /Open SCT-12 in Jira/ })).toBeVisible();
 });
 
 test("a visitor can follow a case and cannot decide it", async ({ page }) => {

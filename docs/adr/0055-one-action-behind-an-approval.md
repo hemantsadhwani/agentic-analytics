@@ -1,6 +1,6 @@
 # 55. What may the agents do outside the product?
 
-**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). Not deployed yet. Tested against a small Jira of our own, not yet against the real one.
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). Not deployed yet, and not run on real models. Tested against a small Jira of our own, not yet against the real one.
 
 **In one line:** One thing: open a ticket, through one tool, after rules in code and an approver's yes.
 

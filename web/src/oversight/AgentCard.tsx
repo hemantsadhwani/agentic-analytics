@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Eye, PencilLine } from "lucide-react";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import type { AgentCard as Card } from "@/api/tower";
-import { agentName, percent, TALKS, WHY_PATTERN } from "./words";
+import { agentName, percent, TALKS, WHY_PATTERN } from "@/words";
 
 type Manifest = Card["manifest"];
 const NONE = <span className="text-muted-foreground">None</span>;
@@ -54,7 +54,7 @@ function Prompts({ card: { manifest, prompt_hashes } }: { card: Card }) {
 }
 
 function LastDay({ card: { manifest, numbers } }: { card: Card }) {
-  if (!numbers) return <span className="text-muted-foreground">Not measured yet</span>;
+  if (!numbers) return <span className="text-muted-foreground">No numbers yet</span>;
   const parts = [
     ["Runs", formatNumber(numbers.runs)],
     ["Errors", formatNumber(numbers.errors)],
@@ -71,6 +71,11 @@ function LastDay({ card: { manifest, numbers } }: { card: Card }) {
       </Link>
     </>
   );
+}
+
+/** A file path that breaks after a slash, never inside a name. */
+function FilePath({ path }: { path: string }) {
+  return <code>{path.split("/").map((name, at) => <Fragment key={at}>{at ? <>/<wbr /></> : null}{name}</Fragment>)}</code>;
 }
 
 /** One agent: its job, how it works and why so, what it may use, how it is tested, and its last day.
@@ -99,7 +104,7 @@ export function AgentCard({ card, lastScore }: { card: Card; lastScore: string }
           </Fact>
           <Fact name="Test">
             <p>Last score: <b>{lastScore}</b> · pass mark {percent(manifest.eval.pass_mark)}</p>
-            <p className="text-xs break-all text-muted-foreground"><code>{manifest.eval.set}</code></p>
+            <p className="text-xs text-muted-foreground"><FilePath path={manifest.eval.set} /></p>
           </Fact>
           <Fact name="Last 24 hours"><LastDay card={card} /></Fact>
           <Fact name="Limits of a run">

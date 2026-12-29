@@ -26,7 +26,7 @@ the other is kept as an alternative, shown to the user as an assumption.
 column (``value_of``), and, where one entity table points to another by a foreign key, the
 value hierarchy (``belongs_to``): product → subcategory → category, state → territory region.
 These are in-process networkx nodes. The deployed knowledge graph is the Neptune graph session
-(ADR-0030), loaded from the ontology by ``graphdb.py``.
+(ADR-0030), loaded from the ontology by ``graphdb/``.
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ from typing import Any
 import networkx as nx
 import yaml
 
+from agentic_reporting.core.text import quote_identifier
 from agentic_reporting.data.query import connect_ro
 from agentic_reporting.data.schema_graph import ROOT, STOP, TIME_WORDS, stem, tokens
 
@@ -56,10 +57,6 @@ _WORD_RE = re.compile(r"[a-z0-9]+")
 def norm(text: str) -> tuple[str, ...]:
     """Lower-case word stems, stop words KEPT (values are matched as contiguous phrases)."""
     return tuple(stem(w) for w in _WORD_RE.findall(str(text).lower()))
-
-
-def _q(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
 
 
 def _matchable(key: tuple[str, ...]) -> bool:
@@ -172,8 +169,9 @@ def build_value_index(db_path: str | Path, g: nx.DiGraph,
     conn = connect_ro(db_path)
     try:
         for order, e in enumerate(ents):
+            column = quote_identifier(e.name)
             rows = conn.execute(
-                f"SELECT DISTINCT {_q(e.name)} FROM {_q(e.table)} WHERE {_q(e.name)} IS NOT NULL "
+                f"SELECT DISTINCT {column} FROM {quote_identifier(e.table)} WHERE {column} IS NOT NULL "
                 f"ORDER BY 1 LIMIT {MAX_VALUES + 1}").fetchall()
             vals = [str(r[0]) for r in rows[:MAX_VALUES]]
             values[e.column] = vals
@@ -191,11 +189,12 @@ def build_value_index(db_path: str | Path, g: nx.DiGraph,
                           and d["right_table"] == b.table), None)
                 if not j:
                     continue
+                a_name, b_name = quote_identifier(a.name), quote_identifier(b.name)
+                a_key, b_key = quote_identifier(j["left_column"]), quote_identifier(j["right_column"])
                 rows = conn.execute(
-                    f"SELECT DISTINCT a.{_q(a.name)}, b.{_q(b.name)} FROM {_q(a.table)} AS a "
-                    f"JOIN {_q(b.table)} AS b ON a.{_q(j['left_column'])} = "
-                    f"b.{_q(j['right_column'])} WHERE a.{_q(a.name)} IS NOT NULL "
-                    f"AND b.{_q(b.name)} IS NOT NULL LIMIT {MAX_PAIRS}").fetchall()
+                    f"SELECT DISTINCT a.{a_name}, b.{b_name} FROM {quote_identifier(a.table)} AS a "
+                    f"JOIN {quote_identifier(b.table)} AS b ON a.{a_key} = b.{b_key} "
+                    f"WHERE a.{a_name} IS NOT NULL AND b.{b_name} IS NOT NULL LIMIT {MAX_PAIRS}").fetchall()
                 pairs[(a.column, b.column)] = [(str(x), str(y)) for x, y in rows]
     finally:
         conn.close()

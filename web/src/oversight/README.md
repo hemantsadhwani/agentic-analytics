@@ -4,7 +4,7 @@ The parts of three screens (Approvals, Agents, Quality), and the thumbs under an
 
 ## Start reading here
 1. `../screens/Approvals.tsx`: what waits for a person, and the audit trail.
-2. `words.ts`: the plain words for every code the service sends.
+2. `../words.ts`: the plain words for every code the service sends.
 
 ## The flow
 1. A screen in `../screens/` asks the service through `../api/tower.ts`.
@@ -16,8 +16,7 @@ The parts of three screens (Approvals, Agents, Quality), and the thumbs under an
 ## The files
 | File | What it is |
 |---|---|
-| `words.ts` | Plain words for ticket kinds, rules, decisions, reasons, signals, patterns and ways to talk |
-| `WaitingTicket.tsx` | One proposed ticket that waits for a person |
+| `WaitingTicket.tsx` | One proposed ticket that waits for a person, or a yes that opened no ticket yet |
 | `AuditTable.tsx` | Every decision: when, who, what and why |
 | `AgentCard.tsx` | One agent: its job, pattern, tools, test, last 24 hours, limits, models and prompts |
 | `ScoreTable.tsx` | Each agent's score in each release, against its pass mark |

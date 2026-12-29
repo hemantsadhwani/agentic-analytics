@@ -723,13 +723,17 @@ export interface components {
         };
         /**
          * AgentCard
-         * @description One agent: its ``agent.yaml``, the prompts of this release, and how it does today.
+         * @description One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today.
          */
         AgentCard: {
             manifest: components["schemas"]["AgentManifest"];
             numbers: components["schemas"]["AgentNumbers"] | null;
             /** Prompt Hashes */
             prompt_hashes: {
+                [key: string]: string;
+            };
+            /** Skill Hashes */
+            skill_hashes: {
                 [key: string]: string;
             };
         };
@@ -1079,7 +1083,7 @@ export interface components {
         Case: {
             action?: components["schemas"]["ProposedAction"] | null;
             /** Closed As */
-            closed_as?: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "failed") | null;
+            closed_as?: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
             /**
              * Closes At
              * Format: date-time
@@ -1165,7 +1169,7 @@ export interface components {
          */
         CaseSummary: {
             /** Closed As */
-            closed_as: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "failed") | null;
+            closed_as: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
             /**
              * Closes At
              * Format: date-time
@@ -1196,6 +1200,11 @@ export interface components {
             status: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
             /** Title */
             title: string;
+            /**
+             * Yes Kept
+             * @description A person said yes, and no ticket is open yet.
+             */
+            yes_kept: boolean;
         };
         /**
          * ClearPart
@@ -2148,7 +2157,10 @@ export interface components {
         Summary: {
             /** Agents At Work */
             agents_at_work: number;
-            /** Approvals Waiting */
+            /**
+             * Approvals Waiting
+             * @description Cases that wait for a decision. A kept yes is not one.
+             */
             approvals_waiting: number;
             /** Cost Today Usd */
             cost_today_usd: number;
@@ -2493,7 +2505,8 @@ export interface components {
         };
         /**
          * WaitingAction
-         * @description One proposed ticket that waits for a person.
+         * @description One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not
+         *     be opened, so the same yes must be sent once more.
          */
         WaitingAction: {
             action: components["schemas"]["ProposedAction"];
@@ -2515,6 +2528,8 @@ export interface components {
             rules: components["schemas"]["RuleResult"][];
             /** Title */
             title: string;
+            /** Yes Kept */
+            yes_kept: boolean;
             /** You May Decide */
             you_may_decide: boolean;
         };

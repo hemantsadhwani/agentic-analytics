@@ -33,6 +33,7 @@ from typing import Any
 
 import yaml
 
+from agentic_reporting.core.clock import iso_now_z
 from agentic_reporting.data.ingest import chunker, describe, door, indexer, publishing, screening
 from agentic_reporting.data.ingest.blocked import is_blocked
 from agentic_reporting.data.ingest.model import EVERYONE, SOURCE, ParseResult, Rejected, doc_id_of, sha256
@@ -134,11 +135,7 @@ def _record(s: Settings, state: dict[str, Any], **update: Any) -> None:
     record = get_json(s.store, key) or {}
     if record.get("sha") != state["sha"]:
         return              # a newer upload owns the record now (or it was removed)
-    put_json(s.store, key, {**record, **update, "updated_at": _now()})
-
-
-def _now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    put_json(s.store, key, {**record, **update, "updated_at": iso_now_z()})
 
 
 def _parsed(s: Settings, state: dict[str, Any]) -> ParseResult:
@@ -218,7 +215,7 @@ def land(s: Settings, event: dict[str, Any], data: bytes | None = None) -> dict[
     put_json(s.store, record_key(doc_id), {
         "doc_id": doc_id, "sha": sha, "key": key, "folder": folder, "readers": state["readers"],
         "pages": pages, "bytes": len(data), "parser": parser, "pipeline": s.pipeline, **entry.facts(),
-        "status": "running", "landed_at": _now(), "updated_at": _now(),
+        "status": "running", "landed_at": iso_now_z(), "updated_at": iso_now_z(),
         "previous": {k: record[k] for k in ("sha", "status", "chunks") if k in record} or None})
     return {**state, "status": "new"}
 
@@ -395,8 +392,8 @@ def index(s: Settings, state: dict[str, Any]) -> dict[str, Any]:
     if s.screen is not None:               # what "the last good version" means later (decisions.py)
         put_json(s.store, work_key(doc_id, sha, "published.json"), {
             "sha": sha, "key": state.get("key"), "readers": state.get("readers"),
-            "version": state.get("version"), "at": _now()})
-    _record(s, state, status="indexed", indexed_at=_now(), **_done(state),
+            "version": state.get("version"), "at": iso_now_z()})
+    _record(s, state, status="indexed", indexed_at=iso_now_z(), **_done(state),
             index={k: stats[k] for k in ("added", "updated", "deleted", "restamped", "unchanged",
                                          "embed_tokens", "embed_cost_usd", "embed_model",
                                          "chunks", "attempt")},
@@ -417,7 +414,7 @@ def remove(s: Settings, event: dict[str, Any]) -> dict[str, Any]:
         s.store.delete(key)
     stats = indexer.publish(s.store, s.index, doc_id)
     put_json(s.store, record_key(doc_id), {"doc_id": doc_id, "key": event["key"],
-                                           "status": "removed", "updated_at": _now()})
+                                           "status": "removed", "updated_at": iso_now_z()})
     return {"doc_id": doc_id, "status": "removed", "index": stats}
 
 

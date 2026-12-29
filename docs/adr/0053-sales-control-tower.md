@@ -1,6 +1,6 @@
 # 53. Who starts the work: a question, or the data?
 
-**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/workflows/tower/`). Not deployed yet.
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/workflows/tower/`). Not deployed yet, and not run on real models.
 
 **In one line:** Code watches the sales, opens a case when a month misses its forecast, the agents work on it, and a person supervises: the Sales Control Tower.
 
@@ -45,6 +45,7 @@ flowchart LR
 python -m eval.tower_eval --fake
 ```
 Every replay month, from the watcher to "waiting for a person", offline. Then once more, with every worker killed once.
+One case followed file by file: [start here](../guide/start_here.md).
 
 ## In short
 > The product used to wait for a question. Now the data starts the work. Code compares each closed month with its forecast. A miss becomes a case, agents explain it, and a person decides what happens. The watcher is code on purpose: a comparison needs no model.
@@ -64,7 +65,7 @@ Every replay month, from the watcher to "waiting for a person", offline. Then on
 
 **Two kinds of case.** `outside_range`: the month's sales are outside the forecast range. `data_gap`: a source's data stops before the month ends.
 
-**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. The second run is `act` alone: opening the ticket closes the case. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided` or `failed`. Only a yes leads to `act`.
+**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. The second run is `act` alone: a person's yes starts it, and opening the ticket closes the case. **Nothing waits inside AWS** between the two runs: the case waits in the state table. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided` or `failed`. Only a yes leads to `act`.
 
 **One case, once.** A live case is unique by series and month. A replay case is unique by run, series and month, so the button works every time.
 
@@ -72,7 +73,7 @@ Every replay month, from the watcher to "waiting for a person", offline. Then on
 - Only that owner sees, decides or replaces it. A visitor can start a replay and can never cause a ticket.
 - The owner's older undecided replay cases close as `not_decided` when a case of the new run reaches `wait_for_person`, not before. So a prepared case stays usable while a new run still works.
 - A replay case closes and is deleted after 7 days.
-- Cost caps: $0.20 a day shared by all visitors, and a separate $0.20 a day for each signed-in approver. The product's daily budget holds as well. On dev it is $0.20 too, so there everybody together is the real limit.
+- Cost caps: $0.20 a day shared by all visitors, and a separate $0.20 a day for each signed-in person. The product's daily budget holds as well. On dev it is $0.20 too, so there everybody together is the real limit.
 
 **Before a demo.** A "warm up" link wakes the functions and the graph database and starts one replay run, so a case is waiting. Nothing runs at night for the demo.
 

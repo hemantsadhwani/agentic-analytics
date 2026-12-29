@@ -35,7 +35,8 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting.agents.investigation import agents, planner, playbook
+from agentic_reporting.agents.investigation import planner, playbook
+from agentic_reporting.agents.investigation.agents import sales_analyst
 from agentic_reporting.agents.investigation.wire import WireInvestigation
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
@@ -122,12 +123,12 @@ def test_a_slow_analyst_model_leaves_the_standard_splits(monkeypatch) -> None:
     isolated, keeps every standard split, in the findings and in the answer."""
     monkeypatch.setenv("INVESTIGATE_TASK_SECONDS", "1")
     release = threading.Event()
-    real = agents.pick_cuts
+    real = sales_analyst.pick_cuts
 
     def slow(run: Any, task: Any, options: list[str]) -> Any:
         release.wait(5)
         return real(run, task, options)
-    monkeypatch.setattr(agents, "pick_cuts", slow)
+    monkeypatch.setattr(sales_analyst, "pick_cuts", slow)
     kept = "Reseller accounts for 102.8% of the fall, while Internet moved the other way."
     p = narrow(kept)
     a = ask(DEC, investigator(p, docs=documents(RoleFake(RagAnswer=[rag(RESELLER_NOTE)] * 4))))

@@ -38,6 +38,7 @@ from test_web_api import ISSUER, aws, chat_app  # noqa: E402,F401
 
 from agentic_reporting.agents.sales_chat.blocks import AnswerState  # noqa: E402
 from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.api.service import agui_run, create  # noqa: E402
 from agentic_reporting.core import progress  # noqa: E402
 
 STEP_EVENTS = {"STEP_STARTED", "STEP_FINISHED"}
@@ -125,7 +126,7 @@ def test_a_clarifying_reply_goes_through_forwarded_props(client):  # noqa: F811
 
 
 def test_keep_alive_lines_while_the_core_works(client, chat_app, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(service, "KEEPALIVE_S", 0.02)
+    monkeypatch.setattr(agui_run, "KEEPALIVE_S", 0.02)
     real = chat_app.ask
 
     def slow(body: dict[str, Any]) -> Any:
@@ -172,6 +173,7 @@ def test_stages_wrap_the_calls_they_name():
     run_sql; the checker reads the words inside check. A golden question on AdventureWorks whose
     answer the model writes (several rows), so every stage of the SQL route runs."""
     from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.agents.sales_chat.chat import model_sentence
     aw = Path(__file__).resolve().parents[2] / "samples" / "adventureworks.sqlite"
     if not aw.is_file():
         pytest.skip("samples/adventureworks.sqlite not built (python samples/load_adventureworks.py)")
@@ -187,19 +189,19 @@ def test_stages_wrap_the_calls_they_name():
             log.append(f"model:{self.tag}")
             return self.inner.complete(**kw)
 
-    real_check = chat.check_section
+    real_check = model_sentence.check_section
 
     def check_spy(*a: Any, **k: Any) -> Any:
         log.append("checker")
         return real_check(*a, **k)
 
-    chat.check_section, saved = check_spy, chat.check_section
+    model_sentence.check_section, saved = check_spy, model_sentence.check_section
     try:
         with progress.reporting(lambda e, n: log.append(f"{e}:{n}")):
             a = chat.ask("Internet sales by sales territory group in Q3 2013", aw,
                          Spy(sql_p, "sql"), Spy(ans_p, "answer"))
     finally:
-        chat.check_section = saved
+        model_sentence.check_section = saved
     assert a.status == "answered" and a.answer_mode == "model"
     i = log.index("started:write_sql")
     assert log[i:i + 3] == ["started:write_sql", "model:sql", "finished:write_sql"]
@@ -292,7 +294,7 @@ def test_old_routes_and_the_contract_are_unchanged(client):  # noqa: F811
 
 
 def test_without_the_package_the_routes_answer_503(chat_app, web, verifier, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(service, "RunAgentInput", None)
+    monkeypatch.setattr(create, "RunAgentInput", None)
     with TestClient(service.create_app(lambda: chat_app, lambda: web, verifier=verifier)) as c:
         r = c.post("/api/agui", json=run_input())
         assert r.status_code == 503 and r.json()["error"] == "not_set_up"

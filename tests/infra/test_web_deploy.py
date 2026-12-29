@@ -346,6 +346,7 @@ def test_read_agui_sees_steps_arrive_before_the_end_over_real_http(monkeypatch: 
     uvicorn = pytest.importorskip("uvicorn")
     pytest.importorskip("ag_ui")
     from agentic_reporting.api import service
+    from agentic_reporting.api.service import agui_run
     from agentic_reporting.core import progress
 
     class SlowCore:
@@ -356,7 +357,7 @@ def test_read_agui_sees_steps_arrive_before_the_end_over_real_http(monkeypatch: 
             return 200, {"status": "refused", "text": "Not in the data."}
 
     monkeypatch.delenv("ORIGIN_SECRET", raising=False)
-    monkeypatch.setattr(service, "KEEPALIVE_S", 0.1)
+    monkeypatch.setattr(agui_run, "KEEPALIVE_S", 0.1)
     app = service.create_app(get_app=lambda: SlowCore(), get_web=lambda: None, verifier=None)
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))

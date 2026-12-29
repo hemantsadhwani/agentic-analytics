@@ -1,12 +1,14 @@
 # The guide: how this system is built, and why
 
-**In one line:** Thirteen short pages that explain every design choice, in plain English.
+**In one line:** Thirteen short pages that explain every design choice, in plain English, and one that follows a case through the code.
+
+**New to the code?** [Start here](start_here.md): one case, from the watcher to the ticket, file by file.
 
 ## The one rule
 
 > **No number reaches a person unless code has traced it to the data.**
 
-The system writes monthly sales reports and answers sales questions.
+The system watches sales, writes monthly sales reports and answers sales questions.
 A model writes the words. Plain code makes sure every number came from the data.
 
 ## Reading order
@@ -25,6 +27,7 @@ Open "More detail" at the bottom only when you need it.
 
 | Page | What you learn | Minutes |
 |---|---|---|
+| [Start here](start_here.md) | How one case runs, and which file does what | 5 to 10 |
 | [1. The problem](01-the-problem.md) | Why not just ask a chatbot for the report | 5 to 10 |
 | [2. The data](02-data.md) | What a warehouse is, and how to load sample data safely | 5 to 10 |
 | [3. Metrics and specs](03-metrics-and-specs.md) | Who decides what "revenue" means | 5 to 10 |

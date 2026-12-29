@@ -84,7 +84,7 @@ must be something an auditor can re-run and get the same answer.
 * The model's own `numbers_used` citations are verified separately and reported as
   `bad_citations`; they never make a number supported.
 
-The graph (`graph.py`) runs the check after drafting. Failing sections get **one** repair
+The graph (`agents/report/graph/`) runs the check after drafting. Failing sections get **one** repair
 call that quotes the unsupported numbers back. Whatever is still unsupported after that is
 shown at the human gate and, if approved, is replaced by `[unverified]` in the published
 report (`render.py`). The unverified values themselves are not printed on the page.

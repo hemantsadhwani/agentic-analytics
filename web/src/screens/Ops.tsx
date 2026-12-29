@@ -12,7 +12,7 @@ import { Tile } from "@agentic/console-kit/tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@agentic/console-kit/table";
 import { cn } from "@agentic/console-kit/cn";
 import { utcTime } from "@/components/time";
-import { agentName } from "@/oversight/words";
+import { agentName } from "@/words";
 import { AgentFilter, PromptsUsed } from "./ops/AgentFilter";
 import type { OpsRow, OpsView } from "./ops/types";
 import { useOps, useOpsTrace } from "./ops/useOps";

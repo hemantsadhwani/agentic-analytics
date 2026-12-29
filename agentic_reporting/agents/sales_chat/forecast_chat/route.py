@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.chat import ChatAnswer, Warehouse, _time_words
+from agentic_reporting.agents.sales_chat.chat import ChatAnswer, Warehouse
+from agentic_reporting.agents.sales_chat.chat.words import _time_words
 from agentic_reporting.agents.sales_chat.forecast_chat.model_sentence import write_answer
 from agentic_reporting.agents.sales_chat.forecast_chat.names import UNIT_METRIC, Understood, understand
 from agentic_reporting.agents.sales_chat.forecast_chat.sentences import row_sentence, tool_sentence
