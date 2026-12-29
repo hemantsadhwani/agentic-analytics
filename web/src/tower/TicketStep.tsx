@@ -5,9 +5,10 @@ import { Link, useLocation } from "react-router";
 import { Button } from "@agentic/console-kit/button";
 import { closeTicket, towerKeys, type Board, type Case, type Outcome, type Ticket } from "@/api/tower";
 import { useAuth } from "@/auth/AuthProvider";
+import { OUTCOMES, ownerName } from "@/words";
 import { Section } from "./Section";
-import { currentStep, stageOf } from "./stages";
-import { OUTCOMES, ownerName } from "./words";
+import { SendAgain } from "./SendAgain";
+import { currentStep, saidYes, ticketStage } from "./stages";
 
 const SYSTEM: Record<Ticket["backend"], string> = { builtin: "the built-in ticket list", jira: "Jira" };
 
@@ -65,19 +66,21 @@ function Opened({ one, ticket }: { one: Case; ticket: Ticket }) {
           {one.action ? <>, for <strong>{ownerName(one.action.owner)}</strong></> : null}.
         </p>
         <TicketLink ticket={ticket} />
+        {ticket.note ? <p className="basis-full text-ink2">{ticket.note}</p> : null}
       </div>
       <Ending one={one} ticket={ticket} />
     </>
   );
 }
 
-/** The ticket step. Hidden when the case ended without one. */
+/** The ticket step. Hidden when the case ended without one. After a yes that opened no ticket: send it again. */
 export function TicketStep({ one, board }: { one: Case; board: Board | null }) {
-  const stage = stageOf(one, board, "act");
+  const stage = ticketStage(one, board);
   if (one.closed_as && !one.ticket) return null;
   return (
-    <Section title="Open the ticket" who={["tool"]} {...stage} current={currentStep(one) === "ticket"}>
+    <Section title="Open the ticket" who={["tool"]} {...stage} current={currentStep(one, board) === "ticket"}>
       {one.ticket ? <Opened one={one} ticket={one.ticket} /> : null}
+      {!one.ticket && one.decision && saidYes(one) ? <SendAgain one={one} decision={one.decision} failed={stage.state === "failed"} /> : null}
     </Section>
   );
 }

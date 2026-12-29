@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { opsWithAgents } from "@/fixtures/opsAgents";
 import { opsBody } from "@/fixtures/trace";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const recent = async () => within(await screen.findByRole("table", { name: "Recent answers" })).getAllByRole("row").slice(1);
 afterEach(() => vi.unstubAllGlobals());

@@ -3,11 +3,15 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Button } from "@agentic/console-kit/button";
 import { Input } from "@agentic/console-kit/input";
 import type { CaseDecision, ProposedAction } from "@/api/tower";
-import { REASONS, type Reason } from "./words";
+import { REASONS, type Reason } from "@/words";
 
-// The limits of the Python record: DRAFT_TITLE_CHARS and TicketBody in workflows/tower/records.py.
+// The limits of the Python record: DRAFT_TITLE_CHARS, MAX_SENTENCES and TicketBody in workflows/tower/records.py.
 const TITLE_CHARS = 110;
 const BODY_CHARS = 600;
+const MOST_SENTENCES = 3;
+
+/** How many sentences a text has, counted as the record counts them. */
+const sentences = (text: string) => (text.match(/[.!?](?=\s|$)/g)?.length ?? 0) + (/[.!?]$/.test(text) ? 0 : 1);
 
 type Shared = { busy: boolean; onSend: (decision: CaseDecision) => void; onBack: () => void };
 
@@ -55,6 +59,7 @@ function Form({ label, send, blocked, busy, onBack, onSubmit, children }: { labe
 /** What stops an edit from being sent, or null when it can go. */
 function editProblem(changed: boolean, title: string, body: string, reason: Reason | null): string | null {
   if (!title || !body) return "The title and the text cannot be empty.";
+  if (sentences(body) > MOST_SENTENCES) return `The text has ${sentences(body)} sentences. At most three are allowed.`;
   if (!changed) return "Change the title or the text first, or go back and approve it as it is.";
   if (!reason) return "Pick the reason for your change.";
   return null;

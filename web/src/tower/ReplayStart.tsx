@@ -22,7 +22,7 @@ export function ReplayStart({ onStarted }: { onStarted: (run: ReplayStarted) => 
   return (
     <section aria-label="Start a run" className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Button type="button" className="h-12 px-6 text-lg" disabled={isPending} onClick={() => mutate(() => startReplay())}>
+        <Button type="button" className="h-12 px-6 text-lg" disabled={isPending} onClick={() => mutate(startReplay)}>
           <Play aria-hidden /> Run tonight's close
         </Button>
         <ReplayMark />

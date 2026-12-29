@@ -2,7 +2,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { cases, otherCases } from "@/fixtures/tower";
-import { serve, visit } from "@/tower/testkit";
+import { visit } from "@/test/app";
+import { serve } from "@/tower/testkit";
 
 afterEach(() => vi.unstubAllGlobals());
 

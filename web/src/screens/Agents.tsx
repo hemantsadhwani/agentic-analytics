@@ -5,7 +5,7 @@ import type { Said } from "@/api/long";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
 import { AgentCard } from "@/oversight/AgentCard";
-import { percent, TALKS } from "@/oversight/words";
+import { percent, TALKS } from "@/words";
 
 /** One card per agent, after the one part of the team that is no agent. */
 export function Agents() {

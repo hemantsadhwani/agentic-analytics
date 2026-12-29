@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Quality } from "@/api/tower";
 import { quality } from "@/fixtures/tower";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const open = (changes: Partial<Quality> = {}) => openScreen("/quality", { "/api/quality": { ...quality, ...changes } });
 afterEach(() => vi.unstubAllGlobals());
@@ -19,7 +19,7 @@ describe("Quality", () => {
   it("counts feedback by week, in the words of the signals", async () => {
     open();
     const feedback = await screen.findByRole("region", { name: "Feedback by week" });
-    expect(feedback).toHaveTextContent("Week of 28 Dec 2026Approved: 3Edited: 1Thumb down: 2Week of 21 Dec 2026Thumb up: 6");
+    expect(feedback).toHaveTextContent("Week of 28 Dec 2026Approved: 3Approved with changes: 1Thumb down: 2Week of 21 Dec 2026Thumb up: 6");
   });
 
   it("links each improvement note to its pull request", async () => {
@@ -46,7 +46,7 @@ describe("Quality", () => {
 
   it("says in each part when there is nothing yet", async () => {
     open({ scores: [], feedback: [], notes: [] });
-    for (const words of ["Nothing is measured yet.", "Nobody has given feedback yet.", "No change is proposed yet."]) {
+    for (const words of ["Not run yet: no release has gone through these tests.", "Nobody has given feedback yet.", "No change is proposed yet."]) {
       expect(await screen.findByText(words)).toBeInTheDocument();
     }
   });

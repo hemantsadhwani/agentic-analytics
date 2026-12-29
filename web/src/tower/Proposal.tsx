@@ -1,18 +1,20 @@
 // The proposed ticket: an agent drafts it, code checks the rules, a person decides.
 import { useState, type ReactNode } from "react";
-import { Check, CircleX } from "lucide-react";
+import { Check, CircleX, Info } from "lucide-react";
 import type { NodeState } from "@agentic/console-kit/run-node";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import { cn } from "@agentic/console-kit/cn";
+import { utcTime } from "@/components/time";
 import type { Board, Case, Decision, ProposedAction, RuleResult } from "@/api/tower";
+import { DECISIONS, REASONS, RULES, ownerName, statusOf } from "@/words";
 import { Decide, type OpenForm } from "./Decide";
+import { nowSentence } from "./now";
 import { Section } from "./Section";
 import { currentStep, stageOf } from "./stages";
 import { Who, type Doer } from "./Who";
-import { REASONS, ownerName, ruleName, statusOf, timeOf, whyClosed } from "./words";
 
 /** The ticket's words: the draft, or what the approver made of it. */
-export const finalWords = (action: ProposedAction, decision: Case["decision"]) => ({
+const finalWords = (action: ProposedAction, decision: Case["decision"]) => ({
   title: decision?.edited_title ?? action.title,
   body: decision?.edited_body ?? action.body,
 });
@@ -30,6 +32,14 @@ function Draft({ action, decision }: { action: ProposedAction; decision: Case["d
   );
 }
 
+/** Said when code wrote the ticket's text, because the model's draft did not pass its check. */
+const DraftNote = ({ why }: { why: string }) => (
+  <p className="flex items-start gap-2 text-sm text-ink2">
+    <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+    {why}
+  </p>
+);
+
 function Rule({ rule }: { rule: RuleResult }) {
   const Icon = rule.passed ? Check : CircleX;
   return (
@@ -37,7 +47,7 @@ function Rule({ rule }: { rule: RuleResult }) {
       <Icon aria-hidden className={cn("mt-0.5 size-5 shrink-0", rule.passed ? "text-good" : "text-bad")} />
       <span>
         <span className="sr-only">{rule.passed ? "Passed: " : "Not passed: "}</span>
-        {ruleName(rule.rule)}
+        {RULES[rule.rule]}
         {rule.reason ? <span className="block text-bad">{rule.reason}</span> : null}
       </span>
     </li>
@@ -57,16 +67,10 @@ function Part({ title, who, children }: { title: string; who: Doer; children: Re
   );
 }
 
-const DECIDED: Record<Decision["decision"], string> = {
-  approve: "Approved as written",
-  edit: "Approved with changes",
-  reject: "Rejected",
-};
-
 function Decided({ decision }: { decision: Decision }) {
   return (
     <p>
-      <strong>{DECIDED[decision.decision]}</strong>, {timeOf(decision.at)}.{decision.reason ? ` Reason: ${REASONS[decision.reason].toLowerCase()}.` : ""}
+      <strong>{DECISIONS[decision.decision].text}</strong>, {utcTime(decision.at)}.{decision.reason ? ` Reason: ${REASONS[decision.reason].toLowerCase()}.` : ""}
     </p>
   );
 }
@@ -78,8 +82,9 @@ function Parts({ one, action }: { one: Case; action: ProposedAction }) {
     <>
       {form === "edit" ? null : (
         <div className="grid gap-x-6 gap-y-2.5 lg:grid-cols-[1.7fr_1fr]">
-          <Part title="1. The draft" who="agent">
+          <Part title="1. The draft" who={action.draft_refused ? "code" : "agent"}>
             <Draft action={action} decision={one.decision ?? null} />
+            {action.draft_refused ? <DraftNote why={action.draft_refused} /> : null}
           </Part>
           {one.rules?.length ? (
             <Part title="2. The rules" who="code">
@@ -101,28 +106,24 @@ function Parts({ one, action }: { one: Case; action: ProposedAction }) {
 
 /** How far the three parts are, taken together. */
 function wholeState(one: Case, board: Board | null): NodeState {
-  if (one.closed_as === "refused_by_rules") return "stopped";
   const states = (["propose", "rules", "wait_for_person"] as const).map((step) => stageOf(one, board, step).state);
   return states.find((state) => state === "active" || state === "failed") ?? (states.includes("done") ? "done" : "idle");
 }
 
-/** Two states that "working" and "stopped" would not say well. */
+/** The case's own status, where "working" and "done" would not say it well: it waits, or it ended without a ticket. */
 function pillOf(one: Case): ReactNode {
-  if (one.status === "wait_for_person") return <StatusPill tone="warn" className="text-[13px]">Waits for a person</StatusPill>;
-  if (one.closed_as === "refused_by_rules") return <StatusPill tone="bad" className="text-[13px]">Refused by the rules</StatusPill>;
-  return undefined;
-}
-
-function NoTicket({ one, why }: { one: Case; why: string }) {
+  const waits = one.status === "wait_for_person" && !one.decision;
+  if (!waits && (!one.closed_as || one.ticket)) return undefined;
   const { text, tone } = statusOf(one);
-  return <Section title="No ticket" who={[]} state="unused" current={currentStep(one) === "decide"} result={why} pill={<StatusPill tone={tone} className="text-[13px]">{text}</StatusPill>} />;
+  return <StatusPill tone={tone} className="text-[13px]">{text}</StatusPill>;
 }
 
 /** The proposed ticket and what may happen to it. A case that closed without a draft says why. */
 export function Proposal({ one, board }: { one: Case; board: Board | null }) {
-  if (one.closed_as && !one.action) return <NoTicket one={one} why={whyClosed(one.closed_as)} />;
+  const current = currentStep(one, board) === "decide";
+  if (one.closed_as && !one.action) return <Section title="No ticket" who={[]} state="unused" current={current} result={nowSentence(one, board)} pill={pillOf(one)} />;
   return (
-    <Section id="decision" title="Propose one ticket" who={["agent", "code", "person"]} state={wholeState(one, board)} pill={pillOf(one)} current={currentStep(one) === "decide"} result={one.decision ? DECIDED[one.decision.decision] : ""}>
+    <Section id="decision" title="Propose one ticket" who={["agent", "code", "person"]} state={wholeState(one, board)} pill={pillOf(one)} current={current} result={one.decision ? DECISIONS[one.decision.decision].text : ""}>
       {one.action ? <Parts one={one} action={one.action} /> : null}
     </Section>
   );

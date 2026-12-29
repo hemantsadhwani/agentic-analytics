@@ -20,7 +20,7 @@ const noteScrollbar = (event: MouseEvent) => {
   if (event.target === document.documentElement) noteHand();
 };
 
-export type Places = { stops: number[]; top: number; bottom: number; /** the bottom of what should be seen too, if it fits */ alsoBottom: number };
+type Places = { stops: number[]; top: number; bottom: number; /** the bottom of what should be seen too, if it fits */ alsoBottom: number };
 
 /** Where the page should scroll to. All places are measured from the top of the page.
  *  `stops` are the places where the view may begin, from the top down; the last one is the case's heading.
@@ -30,16 +30,18 @@ export function targetOf({ stops, top, bottom, alsoBottom }: Places, screenHeigh
   return showing(alsoBottom) ?? showing(bottom) ?? Math.min(bottom - screenHeight, top);
 }
 
-/** Scrolls to the step at work inside `root`, unless it and the heading are on screen already. */
+/** Scrolls to the step at work inside `root`, unless it and the heading are on screen already and nothing above
+ *  them is cut in half. */
 function bringIntoView(root: HTMLElement, behavior: ScrollBehavior) {
   const step = root.querySelector("[data-current=true]")?.getBoundingClientRect();
   if (!step) return;
   const end = root.querySelector("[data-also=true]")?.getBoundingClientRect().bottom ?? step.bottom;
   const underHeader = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  const seen = root.getBoundingClientRect().top >= underHeader && end <= window.innerHeight;
-  if (seen) return;
   const place = (top: number) => top + window.scrollY - underHeader;
   const stops = [...document.querySelectorAll("[data-stop]")].map((stop) => place(stop.getBoundingClientRect().top));
+  const seen = root.getBoundingClientRect().top >= underHeader && end <= window.innerHeight;
+  const atStop = window.scrollY === 0 || stops.some((stop) => Math.abs(stop - window.scrollY) < 2);
+  if (seen && atStop) return;
   const below = (bottom: number) => bottom + window.scrollY + MARGIN;
   const target = targetOf({ stops, top: place(step.top), bottom: below(step.bottom), alsoBottom: below(end) }, window.innerHeight);
   window.scrollTo({ top: Math.max(0, target), behavior });
@@ -77,4 +79,5 @@ export function useFollow(root: RefObject<HTMLElement | null>, fromOpening: bool
     const watcher = new ResizeObserver(follow);
     watcher.observe(element);
     return () => watcher.disconnect();
-  }, [root, fromOpening]);}
+  }, [root, fromOpening]);
+}

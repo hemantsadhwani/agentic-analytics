@@ -1,7 +1,7 @@
 import { formatNumber } from "@agentic/console-kit/format";
 import type { Quality } from "@/api/tower";
 import { utcDate } from "@/components/time";
-import { SIGNAL } from "./words";
+import { SIGNALS } from "@/words";
 
 /** How often each signal was given, week by week, in the order the service sends them. */
 export function FeedbackWeeks({ counts }: { counts: Quality["feedback"] }) {
@@ -13,7 +13,7 @@ export function FeedbackWeeks({ counts }: { counts: Quality["feedback"] }) {
           <dt className="text-muted-foreground">Week of {utcDate(week)}</dt>
           <dd className="flex flex-wrap gap-x-5 gap-y-1">
             {counts.filter((one) => one.week === week).map((one) => (
-              <span key={one.signal}>{SIGNAL[one.signal]}: <b className="tabular-nums">{formatNumber(one.count)}</b></span>
+              <span key={one.signal}>{SIGNALS[one.signal]}: <b className="tabular-nums">{formatNumber(one.count)}</b></span>
             ))}
           </dd>
         </div>

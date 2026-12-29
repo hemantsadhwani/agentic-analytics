@@ -3,20 +3,20 @@ import { StatusPill } from "@agentic/console-kit/status-pill";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@agentic/console-kit/table";
 import type { AuditRow } from "@/api/tower";
 import { utcDateTime } from "@/components/time";
-import { DECISION, reasonFor } from "./words";
+import { DECISIONS, reasonFor } from "@/words";
 
 const COLUMNS = ["When", "Who", "Decision", "About", "Why"];
 const address = (row: AuditRow) => `/${row.about === "case" ? "cases" : "reports"}/${encodeURIComponent(row.id)}`;
 
 function Row({ row }: { row: AuditRow }) {
-  const { words, tone } = DECISION[row.decision];
+  const { text, tone } = DECISIONS[row.decision];
   return (
     <TableRow>
       <TableCell className="text-muted-foreground tabular-nums">
         <time dateTime={row.at}>{utcDateTime(row.at)}</time>
       </TableCell>
       <TableCell className="font-semibold">{row.who}</TableCell>
-      <TableCell><StatusPill tone={tone}>{words}</StatusPill></TableCell>
+      <TableCell><StatusPill tone={tone}>{text}</StatusPill></TableCell>
       <TableCell className="min-w-64 whitespace-normal">
         <Link to={address(row)} className="text-primary underline underline-offset-2">{row.title}</Link>
         <span className="text-muted-foreground"> ({row.about})</span>

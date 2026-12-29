@@ -2,7 +2,7 @@ import { CircleCheck, CircleX } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@agentic/console-kit/table";
 import type { Quality } from "@/api/tower";
 import { utcDate } from "@/components/time";
-import { agentName, percent } from "./words";
+import { agentName, percent } from "@/words";
 
 const COLUMNS = ["Agent", "Release", "Score", "Pass mark", "Result", "Measured"];
 

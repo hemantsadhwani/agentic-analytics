@@ -1,6 +1,6 @@
 import type { Quality } from "@/api/tower";
 import { utcDate } from "@/components/time";
-import { agentName } from "./words";
+import { agentName } from "@/words";
 
 /** What the improvement team proposed: one note per change, each with its pull request. */
 export function ImprovementNotes({ notes }: { notes: Quality["notes"] }) {

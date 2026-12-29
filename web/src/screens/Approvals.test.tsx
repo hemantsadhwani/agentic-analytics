@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Approvals } from "@/api/tower";
 import { approvals, audit } from "@/fixtures/tower";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const open = (waiting: Approvals = approvals) => openScreen("/approvals", { "/api/tower/approvals": waiting, "/api/tower/audit": audit });
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +29,15 @@ describe("Approvals", () => {
     expect(screen.queryByText("Decide on this case")).not.toBeInTheDocument();
   });
 
+  it("shows a yes that opened no ticket as what it is: approved, to be sent again", async () => {
+    const kept = approvals.actions[1]!;
+    const yes = { at: "2026-12-29T09:20:00Z", who: "Asha", decision: "edit", reason: "wording", about: "case", id: kept.case_id, title: kept.title };
+    openScreen("/approvals", { "/api/tower/approvals": { actions: [kept] }, "/api/tower/audit": { rows: [yes] } });
+    expect(await screen.findByText("Approved, but no ticket yet")).toBeInTheDocument();
+    expect(screen.getByText(/The ticket system did not answer\. The yes is kept\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Send the yes again/ })).toHaveAttribute("href", `/cases/${kept.case_id}`);
+  });
+
   it("lists every decision: when, who, what, about what, and why in plain words", async () => {
     open();
     const table = await screen.findByRole("table", { name: "Audit trail: every decision" });
@@ -36,7 +45,7 @@ describe("Approvals", () => {
     expect(lines).toHaveLength(audit.rows.length);
     expect(lines[0]).toHaveTextContent(/29 Dec 2026, 09:00 UTC.*Asha.*Ticket closed.*The cause was confirmed/);
     expect(lines[1]).toHaveTextContent(/Approved.*No reason needed/);
-    expect(lines[3]).toHaveTextContent(/Rejected.*The wrong point stood out/);
+    expect(lines[3]).toHaveTextContent(/Rejected.*Wrong emphasis/);
     expect(within(lines[3]!).getByRole("link")).toHaveAttribute("href", "/cases/C-c863c454a9");
     expect(lines[4]).toHaveTextContent(/Ravi.*Monthly business review \(report\)/);
     expect(within(lines[4]!).getByRole("link")).toHaveAttribute("href", "/reports/rep-1");

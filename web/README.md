@@ -61,6 +61,7 @@ src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table
 src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
                  queries.ts (TanStack Query), views.ts (readers for undeclared responses),
                  tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
+src/words.ts     the plain words for every code the service sends about cases, tickets, decisions and agents
 src/oversight/   the parts of Approvals, Agents and Quality, and the thumbs (its README lists them)
 src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
 src/tower/       the case on screen: the one drawing, the live board, the approval (its README says where to start)
@@ -70,7 +71,8 @@ src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event 
                  GENERATED from the Python records (python -m eval.tower_fixtures); towerPath.ts cuts
                  one case back to any earlier step
 tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/;
-                 tower_path (the demo path) and tower_screenshots (every state, into screenshots/tower/)
+                 tower_path (the demo path) and tower_screenshots (the path into screenshots/final/, every
+                 other state into screenshots/tower/)
 public/          privacy.html + its style.css, report-frame.html (the report viewer), favicon.svg
 ```
 
