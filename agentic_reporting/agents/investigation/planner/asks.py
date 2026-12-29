@@ -13,6 +13,7 @@ REWORDED = "ask reworded by the playbook rule"
 
 
 def scope_lines(run: Run) -> list[str]:
+    """The metric, the filters and the two periods as lines a model reads."""
     s, pp = run.scope, run.periods
     out = [f"metric: {s.metric_label}"]
     out += [f"filter: {f.label} = {', '.join(f.values)}" for f in s.filters]

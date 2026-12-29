@@ -82,6 +82,7 @@ def _inside_options(run: Run, found: list[Found]) -> dict[str, tuple[str, str, l
 
 
 def pick_drills(run: Run, task: Task, found: list[Found]) -> tuple[list[tuple[Within, str]], str]:
+    """The model picks parts to look inside, and how to split each; checked, one repair, else none."""
     opts = _inside_options(run, found)
     most = run.caps.drills_per_task
     if not opts or most == 0:

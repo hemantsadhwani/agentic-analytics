@@ -9,6 +9,7 @@ from agentic_reporting.agents.investigation.wire import WireFinding, WireTable
 
 
 def relationships(run: Run, task: Task) -> Result:
+    """The names that belong to the part that moved, from the knowledge graph."""
     from agentic_reporting.agents.sales_chat.chat import knowledge
     from agentic_reporting.agents.sales_chat.graph_chat import graph_answer
     if run.graph is None:

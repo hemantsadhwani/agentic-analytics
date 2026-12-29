@@ -24,6 +24,7 @@ def cut_key(name: str, within: Within | None) -> tuple[str, str, str | None, str
 
 
 def sales(run: Run, task: Task) -> Result:
+    """Split the change into parts, and look inside the parts that stand out."""
     if task.id != run.minimum_task:
         return _sales(run, task)
     try:                                       # round 1's minimum: its findings, then the event

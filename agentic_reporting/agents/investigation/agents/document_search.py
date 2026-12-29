@@ -16,6 +16,7 @@ DOC_K = 6
 
 
 def doc_question(run: Run, task: Task) -> str:
+    """The question put to the documents, written by code from the scope and the periods."""
     what = plain_label(run.scope.metric_label).lower()
     flt = "; ".join(f"{f.label} {', '.join(f.values)}" for f in run.scope.filters)
     about = f"{what}{' (' + flt + ')' if flt else ''}"
@@ -26,6 +27,7 @@ def doc_question(run: Run, task: Task) -> str:
 
 
 def doc_line(c: Any, promos: dict[str, dict[str, Any]], ln: Lines) -> str:
+    """One document as a line of the finding, its facts from the warehouse row."""
     if c.source == "promotion":
         r = promos[c.entities["DimPromotion.EnglishPromotionName"]]
         ln.name(r["name"])
@@ -36,66 +38,88 @@ def doc_line(c: Any, promos: dict[str, dict[str, Any]], ln: Lines) -> str:
 
 
 def documents(run: Run, task: Task) -> Result:
-    from agentic_reporting.agents.sales_chat.rag import answer_from_documents
-    cands, promos = eligible(run, task)
-    run.board.step(task, f"{len(cands)} promotions or data notes in the two periods"
-                   + (f", naming {', '.join(task.terms)}" if task.terms else ""))
-    title = "Promotions and data notes" + (f" for {', '.join(task.terms)}" if task.terms else "")
-    rec: dict[str, Any] = {"eligible": [c.id for c in cands]}
-    if not cands:
-        w = WireFinding(task_id=task.id, agent="documents", title=title, status="nothing",
-                        lines=["No promotion or data note was recorded for this scope in the "
-                               "two periods."])
-        return Result(task.id, "done", found=[Found(wire=w)], record=rec)
-    q = doc_question(run, task)
-    passages = cands
-    if run.docs.index is not None:
-        with progress.stage("retrieve"):
-            r = run.docs.index.retrieve(q, k=DOC_K, scope=SearchScope(only={c.id for c in cands}))
-        run.meter.add_cost(task.id, r.embed_cost_usd)
-        passages = [h.chunk for h in r.hits] or cands[:DOC_K]
-    else:
-        passages = cands[:DOC_K]
-    note = ""
-    try:
-        # only the citations are kept: the lines below are written by code (ADR-0035)
-        res = answer_from_documents(q, passages, run.docs.provider, citations_only=True)
-        cited = [c["id"] for c in res.citations] if res.found else []
-        rec.update(answer_mode=res.answer_mode, model=res.model, problems=res.problems,
-                   cited=cited)
-        if not res.found and res.problems:          # the model failed, not "nothing found"
-            raise RuntimeError("; ".join(res.problems)[:200])
-    except Exception as e:  # noqa: BLE001  the documents are listed by code instead
-        cited = [c.id for c in passages]
-        note = (f"listed by code: the documents model did not answer "
-                f"({type(e).__name__}: {str(e)[:120]})")
-        rec["error"] = note
-    by_id = {c.id: c for c in passages}
-    keep = [by_id[i] for i in cited if i in by_id]
-    if task.terms:      # a search on the movers' names: a promotion that names one is kept
-        have = {c.id for c in keep}
-        named = [c for c in cands if c.source == "promotion" and c.id not in have]
-        if named:
-            keep += named
-            rec["named_by_code"] = [c.id for c in named]
+    """The promotions and data notes that may explain the change, each with its source."""
+    candidates, promos = eligible(run, task)
+    naming = ", ".join(task.terms)
+    run.board.step(task, f"{len(candidates)} promotions or data notes in the two periods"
+                   + (f", naming {naming}" if task.terms else ""))
+    finding = WireFinding(task_id=task.id, agent="documents", status="nothing",
+                          title="Promotions and data notes" + (f" for {naming}" if task.terms else ""))
+    record: dict[str, Any] = {"eligible": [c.id for c in candidates]}
+    if not candidates:
+        finding.lines = ["No promotion or data note was recorded for this scope in the two periods."]
+        return Result(task.id, "done", found=[Found(wire=finding)], record=record)
+    question = doc_question(run, task)
+    finding.queries = [question]
+    passages = _passages(run, task, question, candidates)
+    cited, finding.note = _cited(run, question, passages, record)
+    keep = _kept(task, candidates, _in_order(passages, cited), record)
     if not keep:
-        w = WireFinding(task_id=task.id, agent="documents", title=title, status="nothing",
-                        lines=["The promotions and data notes of the two periods say nothing "
-                               "about this scope."],
-                        queries=[q], note=note)
-        return Result(task.id, "done", found=[Found(wire=w)], record=rec)
-    ln = Lines(run.scope)
-    lines = [doc_line(c, promos, ln) for c in keep]
-    rest = len({c.id for c in cands} - {c.id for c in keep})     # eligible, not cited: by code
-    if rest:            # in the note, not a line: a line holds only numbers the rows support
-        note = (f"{note} {rest} more promotion{'s' if rest != 1 else ''} or data "
-                f"note{'s' if rest != 1 else ''} in these periods "
-                f"{'was' if rest == 1 else 'were'} not cited.").strip()
-    rec["not_cited"] = rest
-    w = WireFinding(task_id=task.id, agent="documents", title=title, status="ok",
-                    lines=lines,
-                    sources=[WireSource(id=c.id, title=c.title) for c in keep],
-                    queries=[q], note=note)
+        finding.lines = ["The promotions and data notes of the two periods say nothing about this scope."]
+        return Result(task.id, "done", found=[Found(wire=finding)], record=record)
+    numbers = Lines(run.scope)
+    finding.status = "ok"
+    finding.lines = [doc_line(c, promos, numbers) for c in keep]
+    finding.sources = [WireSource(id=c.id, title=c.title) for c in keep]
+    record["not_cited"] = len({c.id for c in candidates} - {c.id for c in keep})
+    finding.note = _with_not_cited(finding.note, record["not_cited"])
     rows = [promos[c.entities["DimPromotion.EnglishPromotionName"]] for c in keep
             if c.source == "promotion"]
-    return Result(task.id, "done", found=[Found(wire=w, rows=rows)], record=rec)
+    return Result(task.id, "done", found=[Found(wire=finding, rows=rows)], record=record)
+
+
+def _passages(run: Run, task: Task, question: str, candidates: list[Any]) -> list[Any]:
+    """The candidates the model reads: the closest to the question, else the first ``DOC_K``."""
+    if run.docs.index is None:
+        return candidates[:DOC_K]
+    with progress.stage("retrieve"):
+        search = SearchScope(only={c.id for c in candidates})
+        found = run.docs.index.retrieve(question, k=DOC_K, scope=search)
+    run.meter.add_cost(task.id, found.embed_cost_usd)
+    return [hit.chunk for hit in found.hits] or candidates[:DOC_K]
+
+
+def _cited(run: Run, question: str, passages: list[Any], record: dict[str, Any]) -> tuple[list[str], str]:
+    """The ids the model cites, and a note. When the model fails, code lists every passage instead
+    and the note says so."""
+    from agentic_reporting.agents.sales_chat.rag import answer_from_documents
+    try:
+        # only the citations are kept: the lines are written by code (ADR-0035)
+        answer = answer_from_documents(question, passages, run.docs.provider, citations_only=True)
+        cited = [c["id"] for c in answer.citations] if answer.found else []
+        record.update(answer_mode=answer.answer_mode, model=answer.model, problems=answer.problems,
+                      cited=cited)
+        if not answer.found and answer.problems:          # the model failed, not "nothing found"
+            raise RuntimeError("; ".join(answer.problems)[:200])
+    except Exception as e:  # noqa: BLE001  the documents are listed by code instead
+        record["error"] = (f"listed by code: the documents model did not answer "
+                           f"({type(e).__name__}: {str(e)[:120]})")
+        return [c.id for c in passages], record["error"]
+    return cited, ""
+
+
+def _in_order(passages: list[Any], cited: list[str]) -> list[Any]:
+    """The cited passages, in the order they were cited."""
+    by_id = {c.id: c for c in passages}
+    return [by_id[i] for i in cited if i in by_id]
+
+
+def _kept(task: Task, candidates: list[Any], keep: list[Any], record: dict[str, Any]) -> list[Any]:
+    """The cited passages. A search on the movers' names also keeps a promotion that names one."""
+    if not task.terms:
+        return keep
+    have = {c.id for c in keep}
+    named = [c for c in candidates if c.source == "promotion" and c.id not in have]
+    if named:
+        record["named_by_code"] = [c.id for c in named]
+    return keep + named
+
+
+def _with_not_cited(note: str, rest: int) -> str:
+    """The note, with how many eligible documents were not cited. It is in the note, not in a line:
+    a line holds only numbers the rows support."""
+    if not rest:
+        return note
+    many = "s" if rest != 1 else ""
+    return (f"{note} {rest} more promotion{many} or data note{many} in these periods "
+            f"{'was' if rest == 1 else 'were'} not cited.").strip()

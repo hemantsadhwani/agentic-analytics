@@ -13,6 +13,7 @@ from agentic_reporting.agents.investigation.tasks import Result, Task
 
 
 def execute(run: Run, task: Task) -> Result:
+    """Run one task with its specialist and note how long it took."""
     t0 = time.perf_counter()
     fn = {"sales": sales, "forecast": forecast, "documents": documents,
           "relationships": relationships}[task.agent]

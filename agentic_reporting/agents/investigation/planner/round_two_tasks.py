@@ -113,6 +113,7 @@ def _promotion_split(run: Run, mover: Mover, tasks: list[Task], ask: str) -> Tas
 
 
 def standard_follow_up(run: Run, top: list[Mover], avail: dict[str, str]) -> list[Task]:
+    """The playbook's own follow-up, used when the model gives none."""
     out = []
     first = next((m for m in top if not m.nested), top[0])
     for s in run.pb.agents.standard_follow_up:

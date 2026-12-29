@@ -52,6 +52,7 @@ def promotion_rows(db: Any, names: list[str]) -> dict[str, dict[str, Any]]:
 
 
 def run_path(db: Any) -> str:
+    """The database file as SQLite's address wants it: absolute, with forward slashes."""
     from pathlib import Path
     return Path(db).resolve().as_posix()
 
@@ -85,6 +86,7 @@ def note_months(text: str) -> set[str]:
 
 
 def note_counts(chunk: Any, run: Run, channel: str | None) -> bool:
+    """A data note counts when it names a month of the two periods, and no other channel."""
     lo, hi = run.periods.a.start[:7], run.periods.b.end[:7]
     if not any(lo <= ym <= hi for ym in note_months(chunk.text + " " + chunk.title)):
         return False

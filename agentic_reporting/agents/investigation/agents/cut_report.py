@@ -12,6 +12,7 @@ SHOWN = 5                    # members written as lines per cut (the table shows
 
 
 def cut_title(run: Run, cut: Cut) -> str:
+    """"Total sales by country, inside Bikes"."""
     t = plain_label(run.scope.metric_label)
     t += f" by {cut.dimension_label or cut.dimension}" if cut.dimension else ""
     if cut.within is not None:
