@@ -19,7 +19,8 @@ def view(state: str = "working", verdict: Any = None, refusal: Any = None, sign_
     return SimpleNamespace(id="t-1", state=state, verdict=verdict, refusal=refusal, sign_off=sign_off)
 
 
-def answer(monkeypatch: pytest.MonkeyPatch, first: Any, later: Any = None) -> tuple[review.Answer, list[float]]:
+def answer(monkeypatch: pytest.MonkeyPatch, first: Any,
+           later: Any = None) -> tuple[review.Answer, list[float]]:
     """The step's answer when the agent says ``first`` at once and ``later`` each time after."""
     slept: list[float] = []
     monkeypatch.setattr(review, "ask_for_tower", lambda reviews, wanted: first)

@@ -83,6 +83,8 @@ module "app" {
   sales_warehouse = var.sales_warehouse
   # ADR-0049: long investigations (Step Functions) and past cases; false = nothing of long_investigation.tf exists
   long_investigations_enabled = var.long_investigations_enabled
+  # ADR-0053: the Sales Control Tower; false = only its routes exist, and they say that it is switched off
+  control_tower_enabled = var.control_tower_enabled
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
   # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists

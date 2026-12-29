@@ -99,3 +99,9 @@ variable "long_investigations_enabled" {
   type        = bool
   default     = true
 }
+
+variable "control_tower_enabled" {
+  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md."
+  type        = bool
+  default     = true
+}

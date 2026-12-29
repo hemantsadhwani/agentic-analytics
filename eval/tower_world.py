@@ -65,7 +65,7 @@ AGENT_CLIENT, WEB_CLIENT, RESOURCE = "sales-assistant", "web", "tower-eval-deman
 
 def machine_definition() -> dict[str, Any]:
     """The state machine as Terraform would deploy it."""
-    return definition(DEFINITION, function_arn="tower", step_seconds=330, run_seconds=3600,
+    return definition(DEFINITION, function_arn="tower", step_seconds=330, run_seconds=7200,
                       retry=RETRY.read_text(encoding="utf-8"))
 
 
