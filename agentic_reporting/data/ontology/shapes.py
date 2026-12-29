@@ -8,7 +8,7 @@ from pathlib import Path
 from rdflib import RDF, RDFS, SH, SKOS, XSD, Graph, Literal, URIRef
 
 from agentic_reporting.data.ontology.entity_spec import ROOT_CLASS, OntologySpec, Relation, load_spec
-from agentic_reporting.data.ontology.terms import AR, ARS, _en, _graph
+from agentic_reporting.data.ontology.terms import AR, ARS, english, new_graph
 from agentic_reporting.data.values import DEFAULT_ENTITIES
 
 HASH_PATTERN = "^[0-9a-f]{64}$"
@@ -33,7 +33,7 @@ def _add_node_shape(g: Graph, name: str, target: URIRef, message: str) -> URIRef
     shape = ARS[name]
     g.add((shape, RDF.type, SH.NodeShape))
     g.add((shape, SH.targetClass, target))
-    g.add((shape, RDFS.comment, _en(message)))
+    g.add((shape, RDFS.comment, english(message)))
     return shape
 
 
@@ -43,7 +43,7 @@ def _add_property_shape(g: Graph, owner: URIRef, rule: PropertyRule) -> None:
     g.add((owner, SH.property, shape))
     g.add((shape, RDF.type, SH.PropertyShape))
     g.add((shape, SH.path, rule.path))
-    g.add((shape, SH.message, _en(rule.message)))
+    g.add((shape, SH.message, english(rule.message)))
     for predicate, count in ((SH.minCount, rule.min_count), (SH.maxCount, rule.max_count)):
         if count is not None:
             g.add((shape, predicate, Literal(count)))
@@ -59,7 +59,7 @@ def _add_sparql_constraint(g: Graph, owner: URIRef, name: str, message: str, sel
     constraint = ARS[name]
     g.add((owner, SH.sparql, constraint))
     g.add((constraint, RDF.type, SH.SPARQLConstraint))
-    g.add((constraint, SH.message, _en(message)))
+    g.add((constraint, SH.message, english(message)))
     g.add((constraint, SH.select, Literal(select)))
 
 
@@ -157,7 +157,7 @@ def _add_group_and_chunk_shapes(g: Graph) -> None:
 def build_shapes(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
     """The SHACL shapes: what a valid graph looks like, from the entity spec plus fixed rules."""
     spec = load_spec(entities_path)
-    g = _graph()
+    g = new_graph()
     _add_entity_shape(g)
     _add_relation_shapes(g, spec)
     _add_metric_shape(g)

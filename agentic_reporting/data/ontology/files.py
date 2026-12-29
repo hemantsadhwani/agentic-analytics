@@ -20,12 +20,14 @@ FILES = {"tbox": "agentic-analytics.ttl", "vocabulary": "vocabulary.ttl", "shape
 
 def generated(entities_path: str | Path = DEFAULT_ENTITIES,
               metrics_path: str | Path = DEFAULT_METRICS) -> dict[str, Graph]:
+    """The three committed graphs, built now from the specs."""
     return {"tbox": build_tbox(entities_path),
             "vocabulary": build_vocabulary(entities_path, metrics_path),
             "shapes": build_shapes(entities_path)}
 
 
 def write_ttl(g: Graph, path: str | Path) -> Path:
+    """Write a graph as Turtle; return where it went."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="\n") as f:
@@ -34,6 +36,7 @@ def write_ttl(g: Graph, path: str | Path) -> Path:
 
 
 def read_ttl(path: str | Path) -> Graph:
+    """Read a Turtle file back as a graph."""
     return Graph().parse(Path(path), format="turtle")
 
 
@@ -48,6 +51,7 @@ def stale(out: str | Path = DEFAULT_OUT, **paths: Any) -> list[str]:
 
 
 def stats(g: Graph) -> dict[str, int]:
+    """What is in a graph, counted by kind."""
     def n(q: str) -> int:
         return int(next(iter(g.query(q)))[0])
 

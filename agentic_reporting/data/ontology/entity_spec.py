@@ -16,6 +16,7 @@ ROOT_CLASS = "BusinessEntity"
 
 @dataclass(frozen=True)
 class Relation:
+    """A declared link from one entity column to another."""
     prop: str                # local name: inProductSubcategory, hasColour
     child: str               # entity column
     to: str                  # entity column
@@ -26,21 +27,25 @@ class Relation:
 
 @dataclass
 class OntologySpec:
+    """The entity spec, read: its classes, which column holds which class, and the relations."""
     classes: dict[str, dict[str, Any]]           # name → label, comment, subclass_of, scheme, columns
     column_class: dict[str, str]                 # entity column → class
     relations: list[Relation] = field(default_factory=list)
     digest: str = ""
 
     def ancestors(self, cls: str) -> list[str]:
+        """The class, then its parents up to the root."""
         out = [cls]
         while (parent := self.classes[out[-1]]["subclass_of"]) is not None:
             out.append(parent)
         return out
 
     def scheme_of(self, cls: str) -> str:
+        """The nearest class, going up, that has a concept scheme (a named list of values)."""
         return next(c for c in self.ancestors(cls) if self.classes[c]["scheme"])
 
     def common_ancestor(self, classes: set[str]) -> str:
+        """The nearest class above all of these."""
         chains = [self.ancestors(c) for c in sorted(classes)]
         return next(c for c in chains[0] if all(c in ch for ch in chains[1:]))
 

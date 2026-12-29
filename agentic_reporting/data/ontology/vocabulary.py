@@ -12,10 +12,10 @@ from agentic_reporting.data.ontology.entity_spec import load_spec
 from agentic_reporting.data.ontology.terms import (
     AR,
     METRIC_FIELDS,
-    _en,
-    _graph,
+    english,
     group_iri,
     metric_iri,
+    new_graph,
     scheme_iri,
 )
 from agentic_reporting.data.schema_graph import DEFAULT_METRICS, Metric, load_ambiguous, load_metrics
@@ -27,14 +27,14 @@ def build_vocabulary(entities_path: str | Path = DEFAULT_ENTITIES,
                      metrics_path: str | Path = DEFAULT_METRICS) -> Graph:
     """The SKOS vocabulary: concept schemes, governed metrics and the ambiguous metric words."""
     spec = load_spec(entities_path)
-    g = _graph()
+    g = new_graph()
     for name, declared in spec.classes.items():
         if declared["scheme"]:
             g.add((scheme_iri(name), RDF.type, SKOS.ConceptScheme))
-            g.add((scheme_iri(name), SKOS.prefLabel, _en(declared["scheme"])))
+            g.add((scheme_iri(name), SKOS.prefLabel, english(declared["scheme"])))
     metric_scheme = scheme_iri("Metric")
     g.add((metric_scheme, RDF.type, SKOS.ConceptScheme))
-    g.add((metric_scheme, SKOS.prefLabel, _en("Governed metrics")))
+    g.add((metric_scheme, SKOS.prefLabel, english("Governed metrics")))
     metrics_data = yaml.safe_load(Path(metrics_path).read_text(encoding="utf-8")) or {}
     g.add((metric_scheme, OWL.versionInfo, Literal(f"metrics spec {digest(metrics_data)}")))
     grouped = _add_metric_groups(g, metrics_path, metric_scheme)
@@ -54,9 +54,9 @@ def _add_metric_groups(g: Graph, metrics_path: str | Path, metric_scheme: URIRef
     for ambiguous in load_ambiguous(metrics_path):
         group = group_iri(ambiguous.phrases[0])
         g.add((group, RDF.type, AR.MetricGroup))
-        g.add((group, SKOS.prefLabel, _en(ambiguous.phrases[0])))
+        g.add((group, SKOS.prefLabel, english(ambiguous.phrases[0])))
         for phrase in ambiguous.phrases[1:]:
-            g.add((group, SKOS.altLabel, _en(phrase)))
+            g.add((group, SKOS.altLabel, english(phrase)))
         g.add((group, AR.clarifyingQuestion, Literal(ambiguous.ask)))
         g.add((group, SKOS.inScheme, metric_scheme))
         g.add((group, SKOS.topConceptOf, metric_scheme))
@@ -77,7 +77,7 @@ def _add_metric_fields(g: Graph, node: URIRef, metric: Metric) -> None:
             if kind == "derives":
                 g.add(_derives_triple(node, value))
             elif kind == "lang":
-                g.add((node, predicate, _en(value)))
+                g.add((node, predicate, english(value)))
             else:
                 g.add((node, predicate, Literal(value)))
 

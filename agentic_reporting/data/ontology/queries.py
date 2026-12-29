@@ -6,11 +6,12 @@ from typing import Any
 
 from rdflib import SKOS, Graph, Literal
 
-from agentic_reporting.data.ontology.terms import AR, _en, entity_iri
+from agentic_reporting.data.ontology.terms import AR, english, entity_iri
 from agentic_reporting.data.values import norm
 
 
 def _rows(g: Graph, query: str, **bind: Any) -> list[tuple[Any, ...]]:
+    """The query's rows; ``bind`` fills its variables."""
     return [tuple(row) for row in g.query(query, initBindings=bind)]
 
 
@@ -24,7 +25,7 @@ SELECT DISTINCT ?label WHERE {{
 def members(g: Graph, cls: str, ancestor_cls: str, ancestor: str) -> set[str]:
     """Values of ``cls`` that roll up (``skos:broader``, any depth) to ``ancestor``."""
     return {str(r[0]) for r in _rows(g, ROLLUP, cls=AR[cls], ancCls=AR[ancestor_cls],
-                                     ancLabel=_en(ancestor))}
+                                     ancLabel=english(ancestor))}
 
 
 COUNT_BY_PARENT = f"""
@@ -34,6 +35,7 @@ SELECT ?parentLabel (COUNT(DISTINCT ?x) AS ?n) WHERE {{
 
 
 def count_by_parent(g: Graph, cls: str, prop: str) -> dict[str, int]:
+    """How many values of ``cls`` each parent has, over the property ``prop``."""
     return {str(p): int(n) for p, n in _rows(g, COUNT_BY_PARENT, cls=AR[cls], prop=AR[prop])}
 
 
@@ -47,7 +49,7 @@ SELECT DISTINCT ?label WHERE {{
 def related_under(g: Graph, cls: str, prop: str, ancestor_cls: str, ancestor: str) -> set[str]:
     """Values of ``cls`` whose ``prop`` target is ``ancestor`` or rolls up to it."""
     return {str(r[0]) for r in _rows(g, RELATED, cls=AR[cls], prop=AR[prop], ancCls=AR[ancestor_cls],
-                                     ancLabel=_en(ancestor))}
+                                     ancLabel=english(ancestor))}
 
 
 RESOLVE = f"""
@@ -57,7 +59,7 @@ SELECT ?column ?value WHERE {{ ?x <{SKOS.hiddenLabel}> ?key ; <{AR.column}> ?col
 
 def resolve_name(g: Graph, phrase: str) -> set[tuple[str, str]]:
     """(column, exact value) for every value whose match key equals the phrase's."""
-    return {(str(c), str(v)) for c, v in _rows(g, RESOLVE, key=_en(" ".join(norm(phrase))))}
+    return {(str(c), str(v)) for c, v in _rows(g, RESOLVE, key=english(" ".join(norm(phrase))))}
 
 
 AMBIGUOUS = f"""

@@ -8,7 +8,7 @@ from pathlib import Path
 from rdflib import OWL, RDF, RDFS, SKOS, XSD, Graph, Literal, URIRef
 
 from agentic_reporting.data.ontology.entity_spec import ROOT_CLASS, OntologySpec, load_spec
-from agentic_reporting.data.ontology.terms import AR, BASE, METRIC_FIELDS, _en, _graph, scheme_iri
+from agentic_reporting.data.ontology.terms import AR, BASE, METRIC_FIELDS, english, new_graph, scheme_iri
 from agentic_reporting.data.schema_graph import split_camel
 from agentic_reporting.data.values import DEFAULT_ENTITIES
 
@@ -29,9 +29,9 @@ class PropertyDeclaration:
 def _add_class(g: Graph, name: str, label: str, comment: str, parent: URIRef) -> None:
     """Declare one OWL class with its label, optional comment and parent class."""
     g.add((AR[name], RDF.type, OWL.Class))
-    g.add((AR[name], RDFS.label, _en(label)))
+    g.add((AR[name], RDFS.label, english(label)))
     if comment:
-        g.add((AR[name], RDFS.comment, _en(comment)))
+        g.add((AR[name], RDFS.comment, english(comment)))
     g.add((AR[name], RDFS.subClassOf, parent))
 
 
@@ -39,7 +39,7 @@ def _add_property(g: Graph, declaration: PropertyDeclaration) -> None:
     """Declare one OWL property with its label and, when given, its domain and range."""
     node = AR[declaration.name]
     g.add((node, RDF.type, declaration.kind))
-    g.add((node, RDFS.label, _en(declaration.label)))
+    g.add((node, RDFS.label, english(declaration.label)))
     if declaration.domain is not None:
         g.add((node, RDFS.domain, declaration.domain))
     if declaration.range is not None:
@@ -49,8 +49,8 @@ def _add_property(g: Graph, declaration: PropertyDeclaration) -> None:
 def _add_ontology_header(g: Graph, digest: str) -> None:
     """The ontology node: label, comment and the entity spec's digest as its version."""
     g.add((ONTOLOGY_IRI, RDF.type, OWL.Ontology))
-    g.add((ONTOLOGY_IRI, RDFS.label, _en("Agentic analytics ontology")))
-    g.add((ONTOLOGY_IRI, RDFS.comment, _en(
+    g.add((ONTOLOGY_IRI, RDFS.label, english("Agentic analytics ontology")))
+    g.add((ONTOLOGY_IRI, RDFS.comment, english(
         "Generated from specs/entities.yaml by agentic_reporting.data.ontology. Do not edit by hand.")))
     g.add((ONTOLOGY_IRI, OWL.versionInfo, Literal(f"entities spec {digest}")))
 
@@ -75,8 +75,8 @@ def _add_fixed_classes(g: Graph) -> None:
                "A word that names several governed metrics; the assistant asks which one is meant.",
                SKOS.Concept)
     g.add((AR.Chunk, RDF.type, OWL.Class))
-    g.add((AR.Chunk, RDFS.label, _en("document chunk")))
-    g.add((AR.Chunk, RDFS.comment, _en("A retrievable passage (specs/documents.yaml).")))
+    g.add((AR.Chunk, RDFS.label, english("document chunk")))
+    g.add((AR.Chunk, RDFS.comment, english("A retrievable passage (specs/documents.yaml).")))
 
 
 def _add_relation_properties(g: Graph, spec: OntologySpec) -> None:
@@ -123,7 +123,7 @@ def _fixed_properties() -> list[PropertyDeclaration]:
 def build_tbox(entities_path: str | Path = DEFAULT_ENTITIES) -> Graph:
     """The OWL TBox: classes, their subclass tree and every object and datatype property."""
     spec = load_spec(entities_path)
-    g = _graph()
+    g = new_graph()
     _add_ontology_header(g, spec.digest)
     _add_spec_classes(g, spec)
     _add_fixed_classes(g)

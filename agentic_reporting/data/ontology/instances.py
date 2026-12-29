@@ -12,7 +12,15 @@ from agentic_reporting.core.text import quote_identifier
 from agentic_reporting.data.documents import DEFAULT_DOCUMENTS, load_chunks
 from agentic_reporting.data.ontology.entity_spec import OntologySpec, load_spec
 from agentic_reporting.data.ontology.tbox import build_tbox
-from agentic_reporting.data.ontology.terms import AR, ID, _en, _graph, chunk_iri, entity_iri, scheme_iri
+from agentic_reporting.data.ontology.terms import (
+    AR,
+    ID,
+    chunk_iri,
+    english,
+    entity_iri,
+    new_graph,
+    scheme_iri,
+)
 from agentic_reporting.data.ontology.vocabulary import build_vocabulary
 from agentic_reporting.data.query import connect_ro
 from agentic_reporting.data.schema_graph import DEFAULT_METRICS, build_schema_graph
@@ -52,14 +60,14 @@ def _add_values(g: Graph, spec: OntologySpec, index: ValueIndex) -> None:
         for value in values:
             node = entity_iri(class_name, value)
             g.add((node, RDF.type, AR[class_name]))
-            g.add((node, SKOS.prefLabel, _en(value)))
+            g.add((node, SKOS.prefLabel, english(value)))
             g.add((node, AR.column, Literal(column)))
             g.add((node, SKOS.inScheme, scheme))
             if class_name in no_parent:
                 g.add((node, SKOS.topConceptOf, scheme))
             key = norm(value)
             if _matchable(key):
-                g.add((node, SKOS.hiddenLabel, _en(" ".join(key))))
+                g.add((node, SKOS.hiddenLabel, english(" ".join(key))))
 
 
 def _add_links(g: Graph, spec: OntologySpec, index: ValueIndex, db: str | Path) -> None:
@@ -110,7 +118,7 @@ def build_instances(db: str | Path, entities_path: str | Path = DEFAULT_ENTITIES
     spec = load_spec(entities_path)
     schema = build_schema_graph(db, metrics_path)
     index = build_value_index(db, schema, entities_path)
-    g = _graph()
+    g = new_graph()
     _add_values(g, spec, index)
     _add_links(g, spec, index, db)
     _add_chunks(g, spec, db, documents_path)
@@ -121,7 +129,7 @@ def full_graph(db: str | Path | None = None, entities_path: str | Path = DEFAULT
                metrics_path: str | Path = DEFAULT_METRICS,
                documents_path: str | Path = DEFAULT_DOCUMENTS) -> Graph:
     """TBox + vocabulary (+ the instances of ``db``): the graph SHACL validates and SPARQL reads."""
-    g = _graph()
+    g = new_graph()
     for part in (build_tbox(entities_path), build_vocabulary(entities_path, metrics_path)):
         g += part
     if db is not None:

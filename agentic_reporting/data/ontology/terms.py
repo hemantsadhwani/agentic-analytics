@@ -37,22 +37,27 @@ def entity_iri(cls: str, value: str) -> URIRef:
 
 
 def scheme_iri(name: str) -> URIRef:
+    """The address of a class's concept scheme."""
     return URIRef(f"{ID}scheme/{name}")
 
 
 def metric_iri(name: str) -> URIRef:
+    """The address of a governed metric."""
     return URIRef(f"{ID}metric/{name}")
 
 
 def group_iri(phrase: str) -> URIRef:
+    """The address of an ambiguous metric word."""
     return URIRef(f"{ID}metric-group/{quote(phrase.replace(' ', '-'), safe='')}")
 
 
 def chunk_iri(chunk_id: str) -> URIRef:
+    """The address of a document chunk."""
     return URIRef(f"{ID}chunk/{quote(chunk_id, safe='')}")
 
 
-def _graph() -> Graph:
+def new_graph() -> Graph:
+    """An empty graph that knows the short names (``ar:``, ``skos:`` ...) of the namespaces."""
     g = Graph()
     for prefix, ns in (("ar", AR), ("ars", ARS), ("skos", SKOS), ("owl", OWL), ("sh", SH),
                        ("xsd", XSD), ("rdfs", RDFS)):
@@ -60,5 +65,6 @@ def _graph() -> Graph:
     return g
 
 
-def _en(text: str) -> Literal:
+def english(text: str) -> Literal:
+    """Text marked as English, as SKOS labels are."""
     return Literal(text, lang=LANG)

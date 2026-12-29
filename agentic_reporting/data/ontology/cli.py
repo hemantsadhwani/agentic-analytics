@@ -17,6 +17,7 @@ def _fmt(s: dict[str, int]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command; 1 when a file is stale or a graph breaks a rule."""
     ap = argparse.ArgumentParser(description="Generate the ontology (OWL, SKOS, SHACL) from the specs; "
                                              "optionally build and validate one database's instances.")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="folder of the committed .ttl files")
