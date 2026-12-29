@@ -20,9 +20,9 @@ function ReasonPicker({ legend, reason, onPick }: { legend: string; reason: Reas
   return (
     <fieldset>
       <legend className="text-sm font-medium">{legend}</legend>
-      <div className="mt-1 flex flex-wrap gap-2">
+      <div className="mt-1 flex flex-wrap gap-1.5">
         {(Object.entries(REASONS) as [Reason, string][]).map(([code, words]) => (
-          <label key={code} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 has-checked:border-primary has-checked:bg-wash-info">
+          <label key={code} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-3 has-checked:border-primary has-checked:bg-wash-info">
             <input type="radio" name={name} value={code} checked={reason === code} onChange={() => onPick(code)} className="accent-primary" />
             {words}
           </label>
