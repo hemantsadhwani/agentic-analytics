@@ -20,7 +20,7 @@ tools:
   - {name: graph_query, access: read}
 limits:
   steps: 16         # model calls (rules.yaml); tool calls have no cap of their own, the 6 tasks a round bound them
-  cost_usd: 0.02
+  cost_usd: 0.02    # caps.usd in the skill's rules.yaml; Meter.check stops the run (limits.py)
   seconds: 75
 eval:
   set: eval/datasets/golden/investigate_questions_adventureworks.json   # run by eval/investigate_eval.py

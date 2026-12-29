@@ -1,4 +1,4 @@
-"""Which agent, which prompt and which release: what every model call's span says about itself.
+"""Which agent, which prompt and which release: what a model call's span says about itself.
 
     with tracing.using(WRITER):                      # around one model call
         provider.complete(system=WRITER.text, ...)
@@ -8,6 +8,8 @@
 The prompt names its owner, so the agent is given only when another agent runs that prompt: the
 investigation's documents specialist uses the sales chat's prompt. A named agent then holds for
 every call inside. The span gets the prompt's name and hash, never its words (ADR-0057).
+
+A call without a span has no stamp either: ``agent_cards.CALLS_WITHOUT_STAMP`` lists them for the page.
 """
 
 from __future__ import annotations

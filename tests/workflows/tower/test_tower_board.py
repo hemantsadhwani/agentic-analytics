@@ -108,6 +108,15 @@ def test_a_persons_yes_ends_the_wait(log: Worklog, case: Case) -> None:
     assert (row.state, row.seconds, row.found) == ("done", 240.0, "An approver said yes.")
 
 
+def test_a_dismissal_and_a_silence_end_the_wait_in_their_own_words(log: Worklog, case: Case) -> None:
+    log.begin("wait_for_person")
+    waiting = Case.model_validate({**case.model_dump(), "status": "wait_for_person"})
+    ends = {ending: shown(log, waiting.changed(status="close", closed_as=ending))["wait_for_person"]
+            for ending in ("dismissed", "not_decided")}
+    assert ends == {"dismissed": ("done", "An approver said it is no real change."),
+                    "not_decided": ("done", "Nobody decided on the ticket.")}
+
+
 def test_what_still_ran_when_the_step_failed_is_marked(log: Worklog, case: Case) -> None:
     log.begin("investigate")
     log.begin("investigate", "sales")

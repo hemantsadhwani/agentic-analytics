@@ -39,7 +39,7 @@ from agentic_reporting.workflows.tower.sighting import (
 
 Step = Literal["open", "investigate", "review", "propose", "rules", "wait_for_person", "act", "close"]
 ClosedAs = Literal["ticket_opened", "no_action", "refused_by_rules", "rejected", "dismissed",
-                   "not_decided", "failed"]
+                   "not_decided", "stopped_by_limit", "failed"]
 Verdict = Literal["keep", "watch", "re_evaluate"]                   # the demand agent's (its contract)
 EditReason = Literal["wrong_emphasis", "wording", "hedging", "too_long", "missing_point"]
 TicketKind = Literal["data_gap", "model_review", "sales_change"]
@@ -233,6 +233,11 @@ class Case(Record):
     def said_yes(self) -> bool:
         """True when an approver said yes to the ticket, as drafted or with an edit."""
         return self.decision is not None and self.decision.decision != "reject"
+
+    @property
+    def yes_kept(self) -> bool:
+        """True after a person's yes while no ticket is open yet: opening the ticket closes the case."""
+        return self.said_yes and self.status != "close"
 
     @model_validator(mode="after")
     def _agrees_with_itself(self) -> Case:

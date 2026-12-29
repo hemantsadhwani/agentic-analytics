@@ -94,7 +94,7 @@ def test_a_case_can_gain_a_finding_without_moving() -> None:
     ("Bikes|United Kingdom", 100, 130, "Bikes in the United Kingdom sold 30% over forecast in June 2013"),
     ("Components|Northwest", 445, 82, "Components in the US Northwest sold 82% under forecast in June 2013"),
     ("Clothing", 3856, 2370, "Clothing sold 39% under forecast in June 2013"),
-    ("total", 11505, 9662, "All products together sold 16% under forecast in June 2013"),
+    ("total", 11505, 9662, "All products sold 16% under forecast in June 2013"),
     ("Bikes", 1000, 999, "Bikes sold less than 1% under forecast in June 2013"),
     ("Bikes", 0, 12, "Bikes sold 12 units in June 2013, and the forecast was none"),
 ])

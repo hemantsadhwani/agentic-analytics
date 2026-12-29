@@ -1,88 +1,72 @@
 {
   "actions": [
     {
-      "case_id": "C-ee2879e040",
-      "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+      "case_id": "C-892835a4c5",
+      "title": "Components in the central US sold 66% under forecast in September 2013",
       "action": {
-        "kind": "data_gap",
-        "owner": "data-team",
-        "title": "Reseller sales data for November 2013 stops on 29 November 2013",
-        "body": "The other source, Internet, runs to the end of the month. Please load the missing days.",
-        "facts": [
-          {
-            "name": "last_day",
-            "value": "2013-11-29",
-            "unit": "text"
-          }
-        ],
-        "model": "google.gemma-3-12b-it",
-        "prompt_hash": "c08d6a1f4e52",
-        "draft_refused": ""
-      },
-      "rules": [
-        {
-          "rule": "allowed_kind",
-          "passed": true,
-          "reason": ""
-        },
-        {
-          "rule": "allowed_owner",
-          "passed": true,
-          "reason": ""
-        },
-        {
-          "rule": "one_ticket_per_case",
-          "passed": true,
-          "reason": ""
-        },
-        {
-          "rule": "daily_cap",
-          "passed": true,
-          "reason": ""
-        },
-        {
-          "rule": "no_personal_data",
-          "passed": true,
-          "reason": ""
-        },
-        {
-          "rule": "safe_text",
-          "passed": true,
-          "reason": ""
-        }
-      ],
-      "replay": false,
-      "opened_at": "2026-12-28T23:30:00Z",
-      "closes_at": "2027-01-27T23:30:00Z",
-      "you_may_decide": true
-    },
-    {
-      "case_id": "C-d9fb0fc2d7",
-      "title": "All products together sold 16% under forecast in June 2013",
-      "action": {
-        "kind": "sales_change",
-        "owner": "sales-manager/all-regions",
-        "title": "All products together sold 16% under forecast in June 2013",
-        "body": "The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed with these customers.",
+        "kind": "model_review",
+        "owner": "demand-planning",
+        "title": "Components in the central US sold 66% under forecast in September 2013",
+        "body": "Components in the central US sold 66% under forecast in September 2013. Silver holds 103% of the change. Please raise this series at the next model review.",
         "facts": [
           {
             "name": "forecast_units",
-            "value": 11505.0,
+            "value": 164.0,
             "unit": "units"
           },
           {
             "name": "actual_units",
-            "value": 9662.0,
+            "value": 56.0,
             "unit": "units"
           },
           {
             "name": "under_forecast_pct",
-            "value": 16.02,
+            "value": 65.85,
             "unit": "percent"
+          },
+          {
+            "name": "month_before_units",
+            "value": 88,
+            "unit": "units"
+          },
+          {
+            "name": "change_units",
+            "value": -32,
+            "unit": "units"
+          },
+          {
+            "name": "change_pct",
+            "value": -36.4,
+            "unit": "percent"
+          },
+          {
+            "name": "clear_part_month_before_units",
+            "value": 33.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_units",
+            "value": 0.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_change_units",
+            "value": -33.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_share_pct",
+            "value": 103.1,
+            "unit": "percent"
+          },
+          {
+            "name": "forecast_model",
+            "value": "auto_arima",
+            "unit": "text"
           }
         ],
         "model": "google.gemma-3-12b-it",
-        "prompt_hash": "c08d6a1f4e52",
+        "prompt_hash": "14069429150a",
         "draft_refused": ""
       },
       "rules": [
@@ -118,6 +102,293 @@
         }
       ],
       "replay": true,
+      "yes_kept": true,
+      "opened_at": "2026-12-28T08:30:00Z",
+      "closes_at": "2027-01-04T08:30:00Z",
+      "you_may_decide": true
+    },
+    {
+      "case_id": "C-ee2879e040",
+      "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+      "action": {
+        "kind": "data_gap",
+        "owner": "data-team",
+        "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+        "body": "Reseller sales data for November 2013 stops on 29 November 2013. Please load the missing days.",
+        "facts": [
+          {
+            "name": "last_day",
+            "value": "2013-11-29",
+            "unit": "text"
+          },
+          {
+            "name": "month_before_units",
+            "value": 10129,
+            "unit": "units"
+          },
+          {
+            "name": "change_units",
+            "value": 135,
+            "unit": "units"
+          },
+          {
+            "name": "change_pct",
+            "value": 1.3,
+            "unit": "percent"
+          }
+        ],
+        "model": "google.gemma-3-12b-it",
+        "prompt_hash": "14069429150a",
+        "draft_refused": ""
+      },
+      "rules": [
+        {
+          "rule": "allowed_kind",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "allowed_owner",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "one_ticket_per_case",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "daily_cap",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "no_personal_data",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "safe_text",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "replay": false,
+      "yes_kept": false,
+      "opened_at": "2026-12-28T23:30:00Z",
+      "closes_at": "2027-01-27T23:30:00Z",
+      "you_may_decide": true
+    },
+    {
+      "case_id": "C-0606e0022d",
+      "title": "Accessories in the United Kingdom sold 25% under forecast in July 2013",
+      "action": {
+        "kind": "sales_change",
+        "owner": "sales-manager/united-kingdom",
+        "title": "Accessories in the United Kingdom sold 25% under forecast in July 2013",
+        "body": "The forecast for July 2013 was 454 units, and 341 were sold. Please check what changed there.",
+        "facts": [
+          {
+            "name": "forecast_units",
+            "value": 454.0,
+            "unit": "units"
+          },
+          {
+            "name": "actual_units",
+            "value": 341.0,
+            "unit": "units"
+          },
+          {
+            "name": "under_forecast_pct",
+            "value": 24.89,
+            "unit": "percent"
+          },
+          {
+            "name": "month_before_units",
+            "value": 476,
+            "unit": "units"
+          },
+          {
+            "name": "change_units",
+            "value": -135,
+            "unit": "units"
+          },
+          {
+            "name": "change_pct",
+            "value": -28.4,
+            "unit": "percent"
+          },
+          {
+            "name": "clear_part_month_before_units",
+            "value": 351.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_units",
+            "value": 260.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_change_units",
+            "value": -91.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_share_pct",
+            "value": 67.4,
+            "unit": "percent"
+          },
+          {
+            "name": "forecast_model",
+            "value": "auto_arima",
+            "unit": "text"
+          }
+        ],
+        "model": "google.gemma-3-12b-it",
+        "prompt_hash": "14069429150a",
+        "draft_refused": "The model's draft was not used: it gave no usable reply. Code wrote this text from the facts."
+      },
+      "rules": [
+        {
+          "rule": "allowed_kind",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "allowed_owner",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "one_ticket_per_case",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "daily_cap",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "no_personal_data",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "safe_text",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "replay": true,
+      "yes_kept": false,
+      "opened_at": "2026-12-29T07:30:00Z",
+      "closes_at": "2027-01-05T07:30:00Z",
+      "you_may_decide": true
+    },
+    {
+      "case_id": "C-d9fb0fc2d7",
+      "title": "All products sold 16% under forecast in June 2013",
+      "action": {
+        "kind": "sales_change",
+        "owner": "sales-manager/all-regions",
+        "title": "All products sold 16% under forecast in June 2013",
+        "body": "All products sold 16% under forecast in June 2013. Reseller holds 112% of the change. Please check what changed there.",
+        "facts": [
+          {
+            "name": "forecast_units",
+            "value": 11505.0,
+            "unit": "units"
+          },
+          {
+            "name": "actual_units",
+            "value": 9662.0,
+            "unit": "units"
+          },
+          {
+            "name": "under_forecast_pct",
+            "value": 16.02,
+            "unit": "percent"
+          },
+          {
+            "name": "month_before_units",
+            "value": 14973,
+            "unit": "units"
+          },
+          {
+            "name": "change_units",
+            "value": -5311,
+            "unit": "units"
+          },
+          {
+            "name": "change_pct",
+            "value": -35.5,
+            "unit": "percent"
+          },
+          {
+            "name": "clear_part_month_before_units",
+            "value": 10574.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_units",
+            "value": 4637.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_change_units",
+            "value": -5937.0,
+            "unit": "units"
+          },
+          {
+            "name": "clear_part_share_pct",
+            "value": 111.8,
+            "unit": "percent"
+          },
+          {
+            "name": "forecast_model",
+            "value": "auto_arima",
+            "unit": "text"
+          }
+        ],
+        "model": "google.gemma-3-12b-it",
+        "prompt_hash": "14069429150a",
+        "draft_refused": ""
+      },
+      "rules": [
+        {
+          "rule": "allowed_kind",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "allowed_owner",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "one_ticket_per_case",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "daily_cap",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "no_personal_data",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "safe_text",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "replay": true,
+      "yes_kept": false,
       "opened_at": "2026-12-29T09:24:00Z",
       "closes_at": "2027-01-05T09:24:00Z",
       "you_may_decide": true

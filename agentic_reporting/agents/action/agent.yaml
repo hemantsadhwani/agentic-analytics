@@ -14,7 +14,8 @@ tools:
   - {name: ticket_status, access: read}
 limits:
   steps: 3          # at most two drafts, and one call that opens the ticket
-  cost_usd: 0.001   # the code has no dollar cap; two calls of at most 400 tokens cost less than this
+  cost_usd: none    # what applies: $0.20 of replays a day for one person, and for all visitors together
+                    # (workflows/tower/caps.py), and the whole system's daily budget (core/day_budget.py)
   seconds: 60       # the tickets function's timeout (infra/modules/app/tickets.tf)
 eval:
   set: agentic_reporting/agents/action/evals/cases.json     # run by eval/action_eval.py

@@ -13,7 +13,7 @@ from agentic_reporting.core.store.memory import MemoryStore
 from agentic_reporting.workflows.tower import desk, store
 from agentic_reporting.workflows.tower.board import Result, Worklog
 from agentic_reporting.workflows.tower.caller import Caller
-from agentic_reporting.workflows.tower.records import ORG, Case, Replay, open_case
+from agentic_reporting.workflows.tower.records import ORG, Case, Decision, Replay, open_case
 from agentic_reporting.workflows.tower.sighting import RangeMiss
 from agentic_reporting.workflows.tower.views import ReplayStarted
 
@@ -67,6 +67,17 @@ def test_the_tiles_count_what_the_caller_may_see(state: MemoryStore) -> None:
     assert tiles.cost_today_usd == 0.01
 
 
+def test_a_kept_yes_no_longer_waits_for_a_person(state: MemoryStore) -> None:
+    waiting = put(state, "u:asha", "wait_for_person")
+    yes = Decision(decision="approve", by="u:asha", at=NOW)
+    (before,) = desk.list_cases(ASHA, None).cases
+    store.save(state, waiting.changed(decision=yes))
+    (after,) = desk.list_cases(ASHA, None).cases
+    assert (before.yes_kept, after.yes_kept) == (False, True)
+    tiles = desk.summary(ASHA)
+    assert (tiles.open_cases, tiles.approvals_waiting) == (1, 0)
+
+
 def test_the_page_of_a_case_asks_the_action_desk_how_the_ticket_is(state: MemoryStore,
                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
     case = put(state, ORG)
@@ -80,10 +91,12 @@ def test_the_warm_up_wakes_both_and_starts_one_replay(monkeypatch: pytest.Monkey
     woken: list[str] = []
     started = ReplayStarted(run_id="r-1", month="2013-06")
 
-    def start(caller: Caller, month: Any) -> ReplayStarted:
-        woken.append("replay")
-        return started
-    monkeypatch.setattr(desk, "start_replay", start)
+    class Button:
+        def start(self, owner: str, month: Any, *, keeps_turn: bool) -> ReplayStarted:
+            woken.append("replay")
+            assert (owner, month, keeps_turn) == ("u:asha", None, True)
+            return started
+    monkeypatch.setattr(desk, "replays_from_env", Button)
     monkeypatch.setattr(desk, "_wake_graph", lambda: woken.append("graph"))
     monkeypatch.setattr(desk, "_wake_demand_agent", lambda: woken.append("demand agent"))
     assert desk.warm_up(ASHA) == started

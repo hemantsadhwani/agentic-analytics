@@ -723,7 +723,7 @@ export interface components {
         };
         /**
          * AgentCard
-         * @description One agent: its ``agent.yaml``, the prompts of this release, and how it does today.
+         * @description One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today.
          */
         AgentCard: {
             manifest: components["schemas"]["AgentManifest"];
@@ -732,14 +732,21 @@ export interface components {
             prompt_hashes: {
                 [key: string]: string;
             };
+            /** Skill Hashes */
+            skill_hashes: {
+                [key: string]: string;
+            };
         };
         /**
          * AgentCards
-         * @description Every agent of the release that is running.
+         * @description Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls
+         *     whose trace does not say which agent, prompt and release made them.
          */
         AgentCards: {
             /** Agents */
             agents: components["schemas"]["AgentCard"][];
+            /** Calls Without Stamp */
+            calls_without_stamp: string[];
             /** Release */
             release: string;
         };
@@ -1076,7 +1083,7 @@ export interface components {
         Case: {
             action?: components["schemas"]["ProposedAction"] | null;
             /** Closed As */
-            closed_as?: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "failed") | null;
+            closed_as?: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
             /**
              * Closes At
              * Format: date-time
@@ -1162,7 +1169,7 @@ export interface components {
          */
         CaseSummary: {
             /** Closed As */
-            closed_as: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "failed") | null;
+            closed_as: ("ticket_opened" | "no_action" | "refused_by_rules" | "rejected" | "dismissed" | "not_decided" | "stopped_by_limit" | "failed") | null;
             /**
              * Closes At
              * Format: date-time
@@ -1193,6 +1200,11 @@ export interface components {
             status: "open" | "investigate" | "review" | "propose" | "rules" | "wait_for_person" | "act" | "close";
             /** Title */
             title: string;
+            /**
+             * Yes Kept
+             * @description A person said yes, and no ticket is open yet.
+             */
+            yes_kept: boolean;
         };
         /**
          * ClearPart
@@ -1447,7 +1459,8 @@ export interface components {
         };
         /**
          * ImprovementNote
-         * @description One change that the improvement team proposed, and the pull request that holds it.
+         * @description One change that the improvement team proposed: what was wrong, the test that failed because of it,
+         *     and the fix. ``pull_request`` is a search that finds its pull request, or None.
          */
         ImprovementNote: {
             /** Agent */
@@ -1457,20 +1470,27 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Failing Test */
+            failing_test: string | null;
+            /** File */
+            file: string | null;
+            /** Fix */
+            fix: string | null;
+            /** Found */
+            found: string;
             /** Id */
             id: string;
             /** Pull Request */
-            pull_request: string;
-            /** Summary */
-            summary: string;
+            pull_request: string | null;
         };
         /**
          * Limits
-         * @description The most that one run may take.
+         * @description The most that one run may take. ``cost_usd`` is "none" when no code stops a run at a number of
+         *     dollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies.
          */
         Limits: {
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | "none";
             /** Seconds */
             seconds: number;
             /** Steps */
@@ -1765,7 +1785,8 @@ export interface components {
         };
         /**
          * Quality
-         * @description The Quality page. ``planted_faults`` is None while the proof has not run.
+         * @description The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the
+         *     agents of ``without_planted_fault``, so the proof says nothing about them.
          */
         Quality: {
             /** Feedback */
@@ -1775,6 +1796,8 @@ export interface components {
             planted_faults: components["schemas"]["PlantedFaults"] | null;
             /** Scores */
             scores: components["schemas"]["AgentScore"][];
+            /** Without Planted Fault */
+            without_planted_fault: string[];
         };
         /**
          * ReasoningMessage
@@ -2134,7 +2157,10 @@ export interface components {
         Summary: {
             /** Agents At Work */
             agents_at_work: number;
-            /** Approvals Waiting */
+            /**
+             * Approvals Waiting
+             * @description Cases that wait for a decision. A kept yes is not one.
+             */
             approvals_waiting: number;
             /** Cost Today Usd */
             cost_today_usd: number;
@@ -2479,7 +2505,8 @@ export interface components {
         };
         /**
          * WaitingAction
-         * @description One proposed ticket that waits for a person.
+         * @description One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not
+         *     be opened, so the same yes must be sent once more.
          */
         WaitingAction: {
             action: components["schemas"]["ProposedAction"];
@@ -2501,6 +2528,8 @@ export interface components {
             rules: components["schemas"]["RuleResult"][];
             /** Title */
             title: string;
+            /** Yes Kept */
+            yes_kept: boolean;
             /** You May Decide */
             you_may_decide: boolean;
         };

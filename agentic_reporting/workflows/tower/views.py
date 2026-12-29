@@ -39,7 +39,7 @@ class ReplayStarted(_View):
 class Summary(_View):
     """The tiles of the control room, counted over the cases the caller may see."""
     open_cases: int
-    approvals_waiting: int
+    approvals_waiting: int = Field(description="Cases that wait for a decision. A kept yes is not one.")
     agents_at_work: int
     cost_today_usd: float
 
@@ -53,6 +53,7 @@ class CaseSummary(_View):
     month: Month
     status: Step
     closed_as: ClosedAs | None
+    yes_kept: bool = Field(description="A person said yes, and no ticket is open yet.")
     replay_run: ReplayRun | Literal[""]
     opened_at: AwareDatetime
     closes_at: AwareDatetime
@@ -85,12 +86,14 @@ class Board(_View):
 # --- filled by the action desk ----------------------------------------------------------------------
 
 class WaitingAction(_View):
-    """One proposed ticket that waits for a person."""
+    """One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not
+    be opened, so the same yes must be sent once more."""
     case_id: CaseId
     title: str
     action: ProposedAction
     rules: list[RuleResult]
     replay: bool
+    yes_kept: bool
     opened_at: AwareDatetime
     closes_at: AwareDatetime
     you_may_decide: bool
@@ -119,4 +122,11 @@ class Audit(_View):
 
 def summary_of(case: Case) -> CaseSummary:
     """The line of ``case`` in a list."""
-    return CaseSummary.model_validate(case.model_dump(include=set(CaseSummary.model_fields)))
+    return CaseSummary(yes_kept=case.yes_kept, **case.model_dump(include=set(CaseSummary.model_fields)))
+
+
+def waiting_action(case: Case, you_may_decide: bool) -> WaitingAction:
+    """``case``, which has a proposed ticket, as the Approvals page lists it."""
+    return WaitingAction(case_id=case.id, title=case.title, action=case.action, rules=case.rules,
+                         replay=case.replay, yes_kept=case.yes_kept, opened_at=case.opened_at,
+                         closes_at=case.closes_at, you_may_decide=you_may_decide)

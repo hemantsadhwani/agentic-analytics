@@ -16,9 +16,7 @@
             "used_for": "the words"
           }
         ],
-        "prompts": [
-          "writer"
-        ],
+        "prompts": [],
         "tools": [
           {
             "name": "forecast_vs_actual",
@@ -44,10 +42,13 @@
             "how": "a2a"
           }
         ],
-        "skills": []
+        "skills": [
+          "investigate-a-change"
+        ]
       },
-      "prompt_hashes": {
-        "writer": "9f2c41d07a3b"
+      "prompt_hashes": {},
+      "skill_hashes": {
+        "investigate-a-change": "71df984613ec"
       },
       "numbers": {
         "runs": 12,
@@ -71,12 +72,12 @@
           }
         ],
         "prompts": [
-          "writer"
+          "note"
         ],
         "tools": [],
         "limits": {
           "steps": 14,
-          "cost_usd": 0.02,
+          "cost_usd": "none",
           "seconds": 75.0
         },
         "eval": {
@@ -87,8 +88,9 @@
         "skills": []
       },
       "prompt_hashes": {
-        "writer": "51be0c77d2e9"
+        "note": "edb465624291"
       },
+      "skill_hashes": {},
       "numbers": {
         "runs": 5,
         "errors": 1,
@@ -112,7 +114,7 @@
           }
         ],
         "prompts": [
-          "writer"
+          "ticket"
         ],
         "tools": [
           {
@@ -122,7 +124,7 @@
         ],
         "limits": {
           "steps": 14,
-          "cost_usd": 0.02,
+          "cost_usd": "none",
           "seconds": 75.0
         },
         "eval": {
@@ -138,9 +140,15 @@
         "skills": []
       },
       "prompt_hashes": {
-        "writer": "c08d6a1f4e52"
+        "ticket": "14069429150a"
       },
+      "skill_hashes": {},
       "numbers": null
     }
+  ],
+  "calls_without_stamp": [
+    "Reading pictures and scanned pages when a document comes in.",
+    "Screening a new document for orders to a model.",
+    "Turning text into numbers for the search by meaning."
   ]
 }

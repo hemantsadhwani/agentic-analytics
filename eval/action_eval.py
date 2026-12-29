@@ -26,7 +26,6 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
-from agentic_reporting.agents.action.facts import month_words
 from agentic_reporting.agents.action.propose import FACTS_MARKER, REPAIR_MARKER, TicketDraft, propose
 from agentic_reporting.agents.action.rules import Today, check_rules
 from agentic_reporting.core.agent_manifest import load_manifest
@@ -34,7 +33,7 @@ from agentic_reporting.core.prompts import agent_folder
 from agentic_reporting.core.providers import LLMResponse, get_provider
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.workflows.tower.records import PATHS, Case, ClearPart, Finding, Review, open_case
-from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss
+from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss, month_words
 
 FOLDER = agent_folder("action")
 CASES = FOLDER / "evals" / "cases.json"

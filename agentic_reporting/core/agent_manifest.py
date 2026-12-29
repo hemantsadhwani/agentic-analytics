@@ -73,10 +73,11 @@ class Tool(_Strict):
 
 
 class Limits(_Strict):
-    """The most that one run may take."""
+    """The most that one run may take. ``cost_usd`` is "none" when no code stops a run at a number of
+    dollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies."""
 
     steps: int = Field(gt=0)
-    cost_usd: float = Field(gt=0)
+    cost_usd: Annotated[float, Field(gt=0)] | Literal["none"]
     seconds: float = Field(gt=0)
 
 

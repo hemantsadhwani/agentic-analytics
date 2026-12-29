@@ -9,10 +9,12 @@ from typing import get_args
 import pytest
 import yaml
 
+from agentic_reporting.agents.investigation import limits
 from agentic_reporting.core import agent_manifest, prompts
 from agentic_reporting.core.agent_manifest import ManifestError
 
 TEMPLATE = prompts.ROOT / "docs" / "guide" / "agent_yaml_template.yaml"
+WEB_TF = prompts.ROOT / "infra" / "modules" / "app" / "web.tf"
 ADR = next((prompts.ROOT / "docs" / "adr").glob("0045-*.md"))
 
 
@@ -50,6 +52,13 @@ def test_a_correct_manifest_loads(tmp_path):
     assert manifest.talks_to[0].how == "mcp"
 
 
+def test_a_manifest_shows_a_dollar_limit_only_where_code_keeps_one():
+    shown = {card.name: card.limits.cost_usd for card in agent_manifest.all_manifests()}
+    report = re.search(r'REPORT_MAX_USD\s+= "([\d.]+)"', WEB_TF.read_text(encoding="utf-8")).group(1)
+    kept = {"investigation": limits.caps().usd, "report": float(report)}
+    assert shown == {**dict.fromkeys(shown, "none"), **kept}
+
+
 BAD_FIELDS = [
     ("name", "ticket_writer"),                                   # not the folder's name
     ("job", ""),
@@ -64,6 +73,7 @@ BAD_FIELDS = [
     ("tools", [{"name": "open_ticket", "access": "admin"}]),
     ("limits", {"steps": 0, "cost_usd": 0.01, "seconds": 30}),
     ("limits", {"steps": 6, "cost_usd": -1, "seconds": 30}),
+    ("limits", {"steps": 6, "cost_usd": "about a cent", "seconds": 30}),
     ("limits", {"steps": 6, "cost_usd": 0.01}),
     ("limits", {"steps": "6", "cost_usd": 0.01, "seconds": 30}),
     ("eval", {"set": "cases.json", "pass_mark": 90}),

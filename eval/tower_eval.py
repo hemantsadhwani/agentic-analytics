@@ -3,8 +3,8 @@
     python -m eval.tower_eval --fake            # offline, $0
 
 It presses the replay button for every month of ``datasets/golden/tower_cases.json`` in ``TowerWorld``: the
-watcher, the store, the state machine's own definition, the investigation's code and the demand agent are
-real; the models are scripted and the action agent is a stand-in. So it proves the workflow, not a model.
+watcher, the store, the state machine's own definition, the investigation's code, the demand agent and the
+action agent are real; the models are scripted. So it proves the workflow, not a model.
 A real run needs a deployed tower, and has not been made: real seconds are not measured.
 
 Every month runs twice. The second time each step's worker is killed once after its work was done and
@@ -116,7 +116,6 @@ def main(argv: list[str] | None = None) -> int:
     wrong = [line for month, golden in months.items()
              for line in check_month(month, golden, lambda: TowerWorld(made, DB))]
     print("real seconds and real dollars a case: not measured (the models here are scripted)")
-    print("the ticket's draft is not in the counts: one more call for each case that waits, at most two")
     print("\n".join(["TOWER EVAL FAIL", *wrong]) if wrong else "TOWER EVAL PASS")
     return 1 if wrong else 0
 

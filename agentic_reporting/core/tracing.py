@@ -3,7 +3,7 @@
 What one trace shows when tracing is on:
 
 * **A question.** One root span for the sales assistant. Under it: each agent of an
-  investigation, each tool, each check, and every model call with its model, tokens and cost.
+  investigation, each tool, each check, and each chat model's call with its model, tokens and cost.
 * **A demand review.** One trace across three functions: the sales assistant's call, the
   demand agent's front door, and its worker. The caller sends the standard ``traceparent``
   header; the front door hands it to the worker.

@@ -58,7 +58,7 @@
       },
       "AgentCard": {
         "additionalProperties": false,
-        "description": "One agent: its ``agent.yaml``, the prompts of this release, and how it does today.",
+        "description": "One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today.",
         "properties": {
           "manifest": {
             "$ref": "#/components/schemas/AgentManifest"
@@ -79,11 +79,19 @@
             },
             "title": "Prompt Hashes",
             "type": "object"
+          },
+          "skill_hashes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skill Hashes",
+            "type": "object"
           }
         },
         "required": [
           "manifest",
           "prompt_hashes",
+          "skill_hashes",
           "numbers"
         ],
         "title": "AgentCard",
@@ -91,13 +99,20 @@
       },
       "AgentCards": {
         "additionalProperties": false,
-        "description": "Every agent of the release that is running.",
+        "description": "Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls\nwhose trace does not say which agent, prompt and release made them.",
         "properties": {
           "agents": {
             "items": {
               "$ref": "#/components/schemas/AgentCard"
             },
             "title": "Agents",
+            "type": "array"
+          },
+          "calls_without_stamp": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Calls Without Stamp",
             "type": "array"
           },
           "release": {
@@ -107,7 +122,8 @@
         },
         "required": [
           "release",
-          "agents"
+          "agents",
+          "calls_without_stamp"
         ],
         "title": "AgentCards",
         "type": "object"
@@ -898,6 +914,7 @@
                   "rejected",
                   "dismissed",
                   "not_decided",
+                  "stopped_by_limit",
                   "failed"
                 ],
                 "type": "string"
@@ -1180,6 +1197,7 @@
                   "rejected",
                   "dismissed",
                   "not_decided",
+                  "stopped_by_limit",
                   "failed"
                 ],
                 "type": "string"
@@ -1252,6 +1270,11 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "yes_kept": {
+            "description": "A person said yes, and no ticket is open yet.",
+            "title": "Yes Kept",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1262,6 +1285,7 @@
           "month",
           "status",
           "closed_as",
+          "yes_kept",
           "replay_run",
           "opened_at",
           "closes_at"
@@ -1867,7 +1891,7 @@
       },
       "ImprovementNote": {
         "additionalProperties": false,
-        "description": "One change that the improvement team proposed, and the pull request that holds it.",
+        "description": "One change that the improvement team proposed: what was wrong, the test that failed because of it,\nand the fix. ``pull_request`` is a search that finds its pull request, or None.",
         "properties": {
           "agent": {
             "title": "Agent",
@@ -1878,24 +1902,67 @@
             "title": "At",
             "type": "string"
           },
+          "failing_test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Test"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "found": {
+            "title": "Found",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
           },
           "pull_request": {
-            "title": "Pull Request",
-            "type": "string"
-          },
-          "summary": {
-            "title": "Summary",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Request"
           }
         },
         "required": [
           "id",
           "at",
           "agent",
-          "summary",
+          "found",
+          "file",
+          "failing_test",
+          "fix",
           "pull_request"
         ],
         "title": "ImprovementNote",
@@ -1903,12 +1970,20 @@
       },
       "Limits": {
         "additionalProperties": false,
-        "description": "The most that one run may take.",
+        "description": "The most that one run may take. ``cost_usd`` is \"none\" when no code stops a run at a number of\ndollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies.",
         "properties": {
           "cost_usd": {
-            "exclusiveMinimum": 0,
-            "title": "Cost Usd",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "const": "none",
+                "type": "string"
+              }
+            ],
+            "title": "Cost Usd"
           },
           "seconds": {
             "exclusiveMinimum": 0,
@@ -2537,7 +2612,7 @@
       },
       "Quality": {
         "additionalProperties": false,
-        "description": "The Quality page. ``planted_faults`` is None while the proof has not run.",
+        "description": "The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the\nagents of ``without_planted_fault``, so the proof says nothing about them.",
         "properties": {
           "feedback": {
             "items": {
@@ -2569,13 +2644,21 @@
             },
             "title": "Scores",
             "type": "array"
+          },
+          "without_planted_fault": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Planted Fault",
+            "type": "array"
           }
         },
         "required": [
           "scores",
           "feedback",
           "notes",
-          "planted_faults"
+          "planted_faults",
+          "without_planted_fault"
         ],
         "title": "Quality",
         "type": "object"
@@ -3378,6 +3461,7 @@
             "type": "integer"
           },
           "approvals_waiting": {
+            "description": "Cases that wait for a decision. A kept yes is not one.",
             "title": "Approvals Waiting",
             "type": "integer"
           },
@@ -4230,7 +4314,7 @@
       },
       "WaitingAction": {
         "additionalProperties": false,
-        "description": "One proposed ticket that waits for a person.",
+        "description": "One proposed ticket that waits for a person. ``yes_kept``: it was approved, but its ticket could not\nbe opened, so the same yes must be sent once more.",
         "properties": {
           "action": {
             "$ref": "#/components/schemas/ProposedAction"
@@ -4265,6 +4349,10 @@
             "title": "Title",
             "type": "string"
           },
+          "yes_kept": {
+            "title": "Yes Kept",
+            "type": "boolean"
+          },
           "you_may_decide": {
             "title": "You May Decide",
             "type": "boolean"
@@ -4276,6 +4364,7 @@
           "action",
           "rules",
           "replay",
+          "yes_kept",
           "opened_at",
           "closes_at",
           "you_may_decide"

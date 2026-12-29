@@ -20,7 +20,7 @@ from agentic_reporting.agents.investigation.investigator import Investigator
 from agentic_reporting.agents.investigation.long.ledger import Done
 from agentic_reporting.core import progress
 from agentic_reporting.workflows.tower.records import Case, ClearPart, Finding
-from agentic_reporting.workflows.tower.sighting import SEP, Fact
+from agentic_reporting.workflows.tower.sighting import SEP, Fact, plain_line
 
 REGION_SPLIT = "sales_territory_region"
 
@@ -67,8 +67,9 @@ def finding_of(case: Case, told: Explained) -> Finding:
 
 
 def _sentences(case: Case, told: Explained) -> list[str]:
-    """The team's sentences. A gap comes first in its own case: the team only mentions it."""
-    return [f"{case.title}.", *told.sentences] if case.kind == "data_gap" else told.sentences
+    """The team's sentences in plain words. A gap comes first in its own case: the team only mentions it."""
+    said = [plain_line(case.series, case.month, sentence) for sentence in told.sentences]
+    return [f"{case.title}.", *said] if case.kind == "data_gap" else said
 
 
 def _series_region(case: Case) -> str:

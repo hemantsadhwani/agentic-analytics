@@ -63,6 +63,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     filter { prefix = "${local.feedback_prefix}/" }
     expiration { days = 90 }
   }
+  # The improvement team's groups and diagnoses are made from those files, so they go as late. Always here,
+  # also while the team is off.
+  rule {
+    id     = "expire-improvement"
+    status = "Enabled"
+    filter { prefix = "improvement/" }
+    expiration { days = 90 }
+  }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }
 

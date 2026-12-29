@@ -552,7 +552,7 @@ def _route_post(web: Web, call: WebCall, get_app: Callable[[], Any]) -> tuple[in
 
 def report_worker(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """Handler of the report Lambda (``aref-dev-report``), invoked asynchronously."""
-    from agentic_reporting.api.cloud_api import store_from_env
+    from agentic_reporting.api.cloud_api import forecast_store_from_env
     from agentic_reporting.api.demo_api import lambda_setup
     from agentic_reporting.core import tracing
     thread = event.get("thread") if isinstance(event, dict) else None
@@ -561,7 +561,7 @@ def report_worker(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
         log({"event": "report_run", "status": "bad_event"})
         return {"ok": False}
     db = lambda_setup().db                 # the warehouse, copied to /tmp
-    cache = store_from_env()               # the forecast store from S3, for forecast sections
+    cache = forecast_store_from_env()      # the forecast store from S3, for forecast sections
     path = cache.current() if cache is not None else None
     row = run_report(thread, web, db=db, forecast_store=str(path) if path else None)
     tracing.flush()

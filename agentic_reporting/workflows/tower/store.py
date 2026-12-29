@@ -51,7 +51,7 @@ def cases_of(state: StateStore, owner: str) -> list[Case]:
     while page := state.query(owner, KIND, limit=MAX_LIMIT, newest_first=False, after=after):
         items += [_case(body) for _, body in page]
         after = page[-1][0]
-    return sorted(items, key=lambda case: (case.opened_at, _size(case)), reverse=True)
+    return sorted(items, key=newest_and_biggest, reverse=True)
 
 
 def owner_of(state: StateStore, case_id: str) -> str | None:
@@ -83,6 +83,11 @@ def _case(item: dict[str, object]) -> Case:
     if undecided and datetime.now(UTC) >= case.closes_at:
         return case.changed(status="close", closed_as="not_decided")
     return case
+
+
+def newest_and_biggest(case: Case) -> tuple[datetime, float]:
+    """What a list of cases is sorted by, in reverse: when a case opened, then how big its miss was."""
+    return case.opened_at, _size(case)
 
 
 def _size(case: Case) -> float:

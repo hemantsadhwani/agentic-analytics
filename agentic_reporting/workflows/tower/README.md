@@ -33,6 +33,7 @@ What starts a look: a good run of the sales pipeline, or the replay button (`rep
 | `review.py` | Asks the demand agent over A2A, as `system:tower`, and waits up to three minutes |
 | `store.py` | Cases in the state table; a case only goes forward |
 | `board.py` | The live board: one row for each step and each specialist, written as the work happens |
+| `numbers.py` | One Operations row for each step in which an agent worked |
 | `caps.py` | What the replays may cost, and the plain sentence when a cap is reached |
 | `replays.py` | One press of the replay button: the next month in turn that has something to find |
 | `runs.py` | Starts the runs of the state machine; `start_act_run(case_id)` is the one after a yes |
@@ -55,10 +56,13 @@ How to run it on AWS: [the runbook](../../../docs/runbooks/control_tower.md).
 ## Rules worth knowing
 - **A step may run twice.** Its result and its dollars are kept once, in the ledger of the long investigations.
 - **Nothing waits inside AWS.** A case waits in the state table, so a lost run loses no decision.
+- **A limit is not a failure.** A case that a day's cap or the kill switch stops closes as `stopped_by_limit`.
 - **A step that fails after its retries closes the case as `failed`.** One exception: a case with a person's
   yes stays open, and the yes can be sent again after two minutes.
 - **An open review does not hold the case.** When a demand planner must still sign, the case says so and goes on.
 - **A replay never hard-codes a month.** The months come from the forecast store: June, July and September 2013.
+- **Each owner has a turn.** The next press replays the next month. The turn is remembered for one hour, so a
+  new sitting starts with June. The warm-up uses up no turn: the press after it replays the same month.
 
 ## When you change something
 **A change to a view** needs two commands, or CI fails: `python -m eval.tower_fixtures` and, in `web/`,

@@ -11,7 +11,8 @@ tools:
   - {name: backtest, access: read}
 limits:
   steps: 10         # 8 models tested again, and at most 2 model calls for the note
-  cost_usd: 0.001   # the code has no dollar cap; two calls of at most 300 tokens cost less than this
+  cost_usd: none    # what applies: a number of reviews a day (DEMAND_DAILY_CAP, 40); its dollars are not
+                    # counted in the sales system's daily budget
   seconds: 600      # the worker function's timeout (infra/modules/app/demand.tf)
 eval:
   set: eval/datasets/golden/demand_review_cases.json     # run by eval/demand_agent_eval.py

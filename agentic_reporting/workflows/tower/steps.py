@@ -52,12 +52,13 @@ class Did:
 
 
 def open_step(bench: Bench, case: Case, log: Worklog) -> Did:
-    """Check that the case may run: the product is on, and the day's caps are not used up."""
+    """Check that the case may run: the product is on, and the day's caps are not used up. A case that may
+    not closes as ``stopped_by_limit``, and the row says which limit it was."""
     try:
         caps.check_on(bench.paused)
         caps.check_day(bench.state, case.owner, bench.ledger.budget)
     except LimitReached as reached:
-        return Did(case.changed(status="close", closed_as="failed"), Result(str(reached), state="failed"))
+        return Did(case.changed(status="close", closed_as="stopped_by_limit"), Result(str(reached)))
     return Did(case, Result("The case may run."))
 
 
@@ -72,7 +73,8 @@ def review_step(bench: Bench, case: Case, log: Worklog) -> Did:
     """Ask the demand agent over A2A to review the forecast; keeps ``review``. Without an answer the case
     goes on without one, and the row says so."""
     answer = ask(bench.reviews, case, bench.sleep)
-    return Did(case.changed(review=answer.review) if answer.review else case, Result(answer.said))
+    return Did(case.changed(review=answer.review) if answer.review else case,
+               Result(answer.said, cost_usd=answer.cost_usd))
 
 
 def propose_step(bench: Bench, case: Case, log: Worklog) -> Did:
@@ -80,7 +82,7 @@ def propose_step(bench: Bench, case: Case, log: Worklog) -> Did:
     done = bench.ledger.once(case, "propose", lambda: _draft(bench, case))
     if done.out["action"] is None:
         return Did(case.changed(status="close", closed_as="no_action"),
-                   Result("No ticket fits: no part holds most of the change."))
+                   Result("No ticket fits: the miss does not sit in one part."))
     action = ProposedAction.model_validate(done.out["action"])
     return Did(case.changed(action=action), Result(f"One ticket for {action.owner}.", cost_usd=done.usd))
 
@@ -119,10 +121,11 @@ STEPS: dict[Step, Callable[[Bench, Case, Worklog], Did]] = {
 
 def run_step(bench: Bench, event: dict[str, Any]) -> dict[str, Any]:
     """Do one step: read the case, call its function in ``STEPS``, save the case. ``event`` holds the step,
-    the case id and the owner; the reply holds the ids and the word the state machine chooses by."""
+    the case id and the owner; the reply holds the ids and the word the state machine chooses by. A run of
+    ``act`` without a person's yes ends at once, and the case goes on waiting."""
     step = event["step"]
     case = store.read(bench.state, event["owner"], event["case"])
-    if case is None or case.status == "close":
+    if case is None or case.status == "close" or (step == "act" and not case.said_yes):
         return _reply(event, END)
     path = PATHS[case.kind]
     if path.index(case.status) <= path.index(step):
