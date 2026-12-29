@@ -13,7 +13,7 @@ export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 |---|---|---|
 | Spans | One JSON line per span (`"event": "span"`) in the log group of the function that made it | nothing |
 | Metrics | One line per answer (`"event": "answer_metrics"`), which CloudWatch turns into four metrics in the namespace `Aref` | nothing without traffic |
-| Alarms | Nine per environment, all to the SNS topic `aref-<env>-alarms` | about $0.10 a month per metric an alarm reads |
+| Alarms | One for each part that can fail (section 6), all to the SNS topic `aref-<env>-alarms` | about $0.10 a month per metric an alarm reads |
 | Table recovery | Point-in-time recovery on the four DynamoDB tables | billed by table size: cents |
 | Dependency scan | `.github/workflows/scan.yml` | nothing |
 | Trace under each answer | The answer's last block (`trace`), built from the request's own spans (`trace_view.py`) | nothing |
@@ -128,8 +128,14 @@ that topic; prod mails the address in the repository variable `PROD_ALARM_EMAIL`
 | `aref-<env>-pipeline-errors` | The forecast pipeline function failed |
 | `aref-<env>-budget-near-cap` | Answers in the last 24 hours reached 80% of the daily question cap |
 | `aref-<env>-model-backups` | The chat model could not answer and the backup model did. Look for `model_backup` lines: `error` says why |
-| `aref-<env>-tower-failed` | A run of the control tower failed after its retries ([runbook](control_tower.md)) |
+| `aref-<env>-ingest-failed` | A run of the document pipeline failed ([runbook](ingestion.md)) |
+| `aref-<env>-sales-failed`, `aref-<env>-sales-timed-out` | A run of the sales pipeline needs a person ([runbook](sales_pipeline.md)) |
+| `aref-<env>-long-failed` | A long investigation failed ([runbook](long_investigations.md)) |
+| `aref-<env>-tower-failed` | A run of the control tower failed after its retries ([runbook](control_tower.md)); not deployed yet |
+| `aref-<env>-improve-failed`, `aref-<env>-improve-timed-out` | A run of the improvement team did not end ([runbook](improvement_team.md)); not deployed yet |
 | `aref-<env>-guardrail-skipped` | A Bedrock guardrail check failed and the answer went on without it. Look for `guardrail_skipped` lines |
+
+An alarm exists only where its part is switched on.
 
 ```bash
 aws cloudwatch describe-alarms --alarm-name-prefix aref-<env>- \

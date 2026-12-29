@@ -3,7 +3,7 @@
 How to turn Jira on and off, change its token, act when Jira is down, and find a ticket from a case and
 back. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today (29 Dec 2026):** built, not deployed. The next deploy switches it on in dev, with Jira. It is
+**State today (29 Dec 2026):** built, not deployed. The [first deploy](first_deploy_of_the_tower.md) switches it on in dev, with Jira. It is
 off on prod. It was tested against a small Jira of our own; section 2 is the first test on the real one.
 
 ```bash
@@ -50,8 +50,9 @@ Set `jira_secret_name` to `""` in `infra/envs/<env>/variables.tf` and release. N
 built-in store. The function loses its right to read the secret, and nothing is deleted.
 
 - An open Jira ticket stays in Jira. The case page no longer sees how it ends.
-- A ticket that was begun in Jira and not finished does not move to the built-in store. Turn Jira on again,
-  or let the case close by itself.
+- A ticket that was begun in Jira and not finished does not move to the built-in store. Turn Jira on again and
+  send the yes once more. Until then a live case stays on the Approvals page with its yes. A replay case is
+  deleted after 7 days.
 
 `tickets_enabled = false` removes the whole function. That deletes resources, so the plan guard stops the
 deploy: read the plan and apply it by hand (`prod_and_deploys.md`).

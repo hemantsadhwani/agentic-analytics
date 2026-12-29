@@ -4,7 +4,8 @@ How to switch the tower on, prepare a demo, look at a case that failed, and swit
 ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
 **State today (29 Dec 2026):** the switch is on for dev and off for prod. It is not deployed yet, so no command on this
-page has been run.
+page has been run. The owner's steps for the first deploy: [first_deploy_of_the_tower.md](first_deploy_of_the_tower.md).
+How a case moves through the code: [start here](../guide/start_here.md).
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
@@ -29,6 +30,7 @@ Off, the 14 routes still exist. The replay button then answers "The control towe
 | EventBridge rule | `aref-<env>-tower-new-sales` | A good run of the sales pipeline starts one look at the newest closed month. |
 | State table | kinds `tower_case`, `tower_case_owner`, the board's rows and the ledger's steps | Replay cases end after 7 days. Live cases stay. |
 | S3 prefix | `reports/long/C-*` in the artifacts bucket | A step's result above 200 KB. Deleted after 90 days. |
+| Routes | 14, each named in `tower.tf` | The page's reads and decisions. They exist also while the tower is off. |
 | Alarm | `aref-<env>-tower-failed` | A run failed, ran out of time, or was aborted. |
 
 Names of the runs: `r-...` is a replay's look at a month. `<case id>-first` carries a case to "waiting for a
@@ -36,8 +38,8 @@ person". `<case id>-act-<number>` opens the ticket after a yes.
 
 ## 3. Before a demo
 
-1. Sign in as an approver and send `POST /api/tower/warmup`. It wakes the graph database and
-   the demand agent, and starts one replay.
+1. Sign in as an approver, open the control room (`/`) and press **Warm up before a demo**. It sends
+   `POST /api/tower/warmup`, which wakes the graph database and the demand agent, and starts one replay.
 2. Wait until a case says "Wait for a person". How long that takes is not measured yet.
 3. Press the replay button when you show it. Your prepared case stays usable until a case of the new run waits.
 
