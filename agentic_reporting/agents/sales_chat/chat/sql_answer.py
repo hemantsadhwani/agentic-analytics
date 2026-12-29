@@ -12,10 +12,10 @@ from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
 from agentic_reporting.agents.sales_chat.chat.code_sentences import template_answer
-from agentic_reporting.agents.sales_chat.chat.database import _anchor, completeness_notes
-from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, _model_answer
+from agentic_reporting.agents.sales_chat.chat.database import complete_through, completeness_notes
+from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, answer_from_rows
 from agentic_reporting.agents.sales_chat.chat.request import Asked, Warehouse
-from agentic_reporting.agents.sales_chat.chat.two_periods import _compare, _SqlRun
+from agentic_reporting.agents.sales_chat.chat.two_periods import SqlRun, compare_periods
 from agentic_reporting.agents.sales_chat.sql_writer import SQLRefused, WrittenSQL, write_and_execute
 from agentic_reporting.agents.sales_chat.timeframe import (
     AND_LAST_YEAR_RE,
@@ -30,9 +30,7 @@ from agentic_reporting.core import progress
 from agentic_reporting.core.prompt_guard import safe_error
 from agentic_reporting.core.providers.base import ProviderUnavailable
 from agentic_reporting.data.query import QueryResult
-from agentic_reporting.data.schema_graph import (
-    LinkResult,
-)
+from agentic_reporting.data.schema_graph import LinkResult
 from agentic_reporting.data.values import filters_from
 
 
@@ -50,7 +48,7 @@ def _resolve_dates(warehouse: Warehouse, time_column: str | None, rest: str) -> 
     """Time words to exact dates, anchored on the metric's data; nothing without a time column."""
     if not time_column:
         return _Dates(None, {}, None, None)
-    anchor, last = _anchor(warehouse.db, time_column, warehouse.schema)
+    anchor, last = complete_through(warehouse.db, time_column, warehouse.schema)
     if anchor is None:
         return _Dates(None, last, None, None)
     two = resolve_two(rest, anchor)
@@ -145,8 +143,8 @@ def _empty(result: QueryResult) -> bool:
     return not result.rows or all(all(v is None for v in r) for r in result.rows)
 
 
-def _answer_sql(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provider: Any,
-                compiled: bool = False) -> ChatAnswer:
+def answer_from_sql(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provider: Any,
+                    compiled: bool = False) -> ChatAnswer:
     """``compiled``: the link is a checked model reading; code writes the SQL
     (``sql_compile``), no model does."""
     question, lr = asked.question, asked.link
@@ -180,14 +178,14 @@ def _answer_sql(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_pr
             ans.answer_mode = "template"
         return ans
     if dates.two:
-        return _compare(ans, asked, dates.two, _SqlRun(warehouse.db, written, result),
-                        answer_provider)
+        return compare_periods(ans, asked, dates.two, SqlRun(warehouse.db, written, result),
+                               answer_provider)
     if len(result.rows) == 1:
         with progress.stage("write_answer"):
             ans.text = template_answer(mdef["label"], result.columns, result.rows[0])
             ans.answer_mode = "template"
         return ans
-    _model_answer(ans, asked, result, answer_provider, Periods(tr))
+    answer_from_rows(ans, asked, result, answer_provider, Periods(tr))
     return ans
 
 

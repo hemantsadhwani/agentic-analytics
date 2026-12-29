@@ -7,10 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting.data.documents import Documents
-from agentic_reporting.data.schema_graph import (
-    DEFAULT_METRICS,
-    LinkResult,
-)
+from agentic_reporting.data.schema_graph import DEFAULT_METRICS, LinkResult
 from agentic_reporting.data.values import ValueIndex
 
 

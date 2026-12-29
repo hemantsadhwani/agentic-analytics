@@ -10,6 +10,7 @@ from agentic_reporting.data.documents import Documents
 
 
 def get_providers(name: str, db: str | Path) -> tuple[Any, Any]:
+    """The model that writes SQL and the one that writes the answer: the same one, or two offline fakes."""
     if name == "fake":
         from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider
         return FakeSQLProvider(extra=golden_sql(db)), FactsFakeProvider()
@@ -50,6 +51,7 @@ def documents_for(db: str | Path, mode: str, provider: Any, embedder_name: str =
 
 
 def default_forecast_store() -> str:
+    """``$FORECAST_STORE``, else the store this repo's own pipeline wrote, else "off"."""
     import os
     if os.environ.get("FORECAST_STORE"):
         return os.environ["FORECAST_STORE"]

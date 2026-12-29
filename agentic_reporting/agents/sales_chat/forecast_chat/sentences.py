@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.chat.code_sentences import _fmt
+from agentic_reporting.agents.sales_chat.chat.code_sentences import format_value
 from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.query import is_number
 
@@ -13,7 +13,7 @@ from agentic_reporting.data.query import is_number
 def row_sentence(columns: list[str], row: list[Any]) -> str:
     """One row, no model: "Forecast for Bikes, 2013-12: p10 490, p50 570, p90 655, ..."."""
     names = list(dict.fromkeys(str(v) for v in row if isinstance(v, str)))
-    nums = [f"{c.replace('_', ' ')} {_fmt(v)}" for c, v in zip(columns, row, strict=True)
+    nums = [f"{c.replace('_', ' ')} {format_value(v)}" for c, v in zip(columns, row, strict=True)
             if is_number(v)]
     lead = "Forecast for " if "p50" in columns else ""
     return f"{lead}{', '.join(names)}: {', '.join(nums)}."
@@ -68,7 +68,7 @@ def drivers_sentence(columns: list[str], rows: list[list[Any]], resolved: dict[s
     tool's order (it lists the largest first)."""
     at = {c: i for i, c in enumerate(columns)}
     month = f" for {resolved['period']}" if resolved.get("period") else ""
-    items = [f"{str(r[at['driver']]).replace('_', ' ')} {_fmt(r[at['contribution_units']])}"
+    items = [f"{str(r[at['driver']]).replace('_', ' ')} {format_value(r[at['contribution_units']])}"
              f" ({r[at['direction']]})" for r in rows]
     return (f"Drivers of the {_series_label(resolved.get('series_id'))} forecast{month}, in "
             f"units: {_limited(items)}. Together they make up the middle "
@@ -81,8 +81,8 @@ def versus_sentence(columns: list[str], rows: list[list[Any]]) -> str:
     at = {c: i for i, c in enumerate(columns)}
     series = list(dict.fromkeys(str(r[at["series_id"]]) for r in rows))
     items = [(f"{_series_label(str(r[at['series_id']]))} " if len(series) > 1 else "")
-             + f"{r[at['period']]} forecast {_fmt(r[at['forecast_p50']])}, actual "
-             f"{_fmt(r[at['actual']])}" for r in rows]
+             + f"{r[at['period']]} forecast {format_value(r[at['forecast_p50']])}, actual "
+             f"{format_value(r[at['actual']])}" for r in rows]
     who = f", {_series_label(series[0])}" if len(series) == 1 else ""
     return (f"Forecast made one month ahead (p50) against actual units sold{who}: "
             f"{_limited(items, '; ')}. These are backtest forecasts.")
@@ -99,7 +99,7 @@ def accuracy_sentence(columns: list[str], rows: list[list[Any]]) -> str:
     who = (f"the champion model, {models[0]}" if len(models) == 1
            else "each level's champion model")
     items = [(f"{r[at['model_name']]} " if len(models) > 1 else "")
-             + f"{_fmt(r[at['wape_pct']])}% at {str(r[at['level']]).replace('_', ' ')} level"
+             + f"{format_value(r[at['wape_pct']])}% at {str(r[at['level']]).replace('_', ' ')} level"
              for r in best]
     return (f"Backtest accuracy (WAPE, lower is better) of {who}: {_limited(items)}. The table "
             "has every model and measure.")
@@ -158,7 +158,7 @@ class _MonthPoint:
     @property
     def value(self) -> str:
         """The middle value as written in the sentence."""
-        return _fmt(self.p50) if is_number(self.p50) else "no forecast"
+        return format_value(self.p50) if is_number(self.p50) else "no forecast"
 
 
 def _by_month(points: list[_MonthPoint]) -> str:

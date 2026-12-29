@@ -10,6 +10,7 @@ Status = Literal["answered", "clarify", "not_understood", "refused", "unavailabl
 
 @dataclass
 class ChatAnswer:
+    """One answer, whichever route gave it: the text, the rows behind it, and how it was made."""
     status: Status
     question: str
     text: str
@@ -49,6 +50,7 @@ class ChatAnswer:
     investigation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """The answer as plain data, for JSON and the page."""
         d = asdict(self)
         if d["investigation"] is None:
             d.pop("investigation")

@@ -16,7 +16,7 @@ import pytest
 
 from agentic_reporting.agents.sales_chat import chat
 from agentic_reporting.agents.sales_chat.chat import database
-from agentic_reporting.agents.sales_chat.chat.documents import _documents_answer
+from agentic_reporting.agents.sales_chat.chat.documents import documents_answer
 from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
 from agentic_reporting.core.providers import pricing
 from agentic_reporting.data.doc_index import memory_index
@@ -85,7 +85,7 @@ def test_overlapping_document_calls_each_get_their_own_embedding_cost() -> None:
     total0 = emb.cost_usd
     with ThreadPoolExecutor(max_workers=len(qs)) as pool:
         retr = list(pool.map(lambda q: index.retrieve(q, k=3), qs))
-        answers = list(pool.map(lambda q: _documents_answer(q, [], docs), qs))
+        answers = list(pool.map(lambda q: documents_answer(q, [], docs), qs))
     for q, r, a in zip(qs, retr, answers, strict=True):
         assert r.embed_cost_usd == pytest.approx(cost_of(q))
         assert a.cost_usd == pytest.approx(cost_of(q))     # the fake RAG model costs $0

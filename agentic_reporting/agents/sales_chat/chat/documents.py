@@ -24,8 +24,9 @@ def entity_terms(matches: list[Any], chunks: list[Any]) -> dict[str, list[str]]:
     return filters
 
 
-def _documents_answer(question: str, matches: list[Any], docs: Documents,
+def documents_answer(question: str, matches: list[Any], docs: Documents,
                       readers: frozenset[str] | None = None) -> ChatAnswer:
+    """A question answered from the documents its reader may see, with citations."""
     from agentic_reporting.agents.sales_chat.rag import answer_from_documents
     from agentic_reporting.data.doc_index import SearchScope
     entities = entity_terms(matches, docs.chunks)

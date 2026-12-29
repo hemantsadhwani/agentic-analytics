@@ -28,6 +28,7 @@ EXIT = {"answered": 0, "clarify": 2, "not_understood": 2, "refused": 3, "unavail
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Ask one question, print the answer, and return its exit code (``EXIT``)."""
     ap = argparse.ArgumentParser(description="Ask the analytics chatbot one question.")
     ap.add_argument("question")
     ap.add_argument("--db", required=True)

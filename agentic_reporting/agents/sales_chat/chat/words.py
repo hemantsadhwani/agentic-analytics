@@ -6,18 +6,11 @@ import re
 from datetime import date
 
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
-from agentic_reporting.agents.sales_chat.timeframe import (
-    resolve,
-    resolve_two,
-    time_grain,
-)
-from agentic_reporting.data.schema_graph import (
-    LinkResult,
-    tokens,
-)
+from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two, time_grain
+from agentic_reporting.data.schema_graph import LinkResult, tokens
 from agentic_reporting.data.values import ValueIndex
 
-_TOP_N_RE = re.compile(r"\b(?:top|bottom|first|best|worst|largest|smallest)\s+(\d{1,3})\b", re.I)
+TOP_N_RE = re.compile(r"\b(?:top|bottom|first|best|worst|largest|smallest)\s+(\d{1,3})\b", re.I)
 _WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
 
 

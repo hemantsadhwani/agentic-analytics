@@ -334,7 +334,7 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     from types import SimpleNamespace
 
     from agentic_reporting.agents.sales_chat.chat import Asked, ChatAnswer
-    from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, _model_answer
+    from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, answer_from_rows
 
     class NoCall:
         def complete(self, **kw: Any) -> LLMResponse:
@@ -346,7 +346,7 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     res = SimpleNamespace(columns=["month", "total_sales"],
                           rows=[["2013-09", 100.0], ["2013-10", 150.0]])
     ans = ChatAnswer("answered", "Sales by month, 2013", "")
-    _model_answer(ans, Asked("Sales by month, 2013", lr, [], ""), res, NoCall(), Periods())
+    answer_from_rows(ans, Asked("Sales by month, 2013", lr, [], ""), res, NoCall(), Periods())
     assert ans.answer_mode == "template" and ans.text.startswith("Total sales (USD) by month")
 
 

@@ -153,7 +153,7 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
     from agentic_reporting.core.providers.fake import FakeSQLProvider
 
     seen: list[str] = []
-    monkeypatch.setattr(routing, "_documents_answer",
+    monkeypatch.setattr(routing, "documents_answer",
                         lambda question, *rest: seen.append(question) or chat.ChatAnswer(
                             "answered", question, "doc", route="documents"))
     docs = chat.Documents(chunks=[], provider=None)

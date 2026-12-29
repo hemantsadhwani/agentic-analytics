@@ -9,8 +9,8 @@ from agentic_reporting.agents.report.draft import SectionDraft
 from agentic_reporting.agents.report.draft import user_message as draft_message
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
 from agentic_reporting.agents.sales_chat.chat.code_sentences import (
-    _filter_values,
     compare_line,
+    filter_values,
     group_answer,
     series_answer,
     template_answer,
@@ -18,17 +18,13 @@ from agentic_reporting.agents.sales_chat.chat.code_sentences import (
 )
 from agentic_reporting.agents.sales_chat.chat.request import Asked
 from agentic_reporting.agents.sales_chat.period_check import PeriodComparison, period_problems
-from agentic_reporting.agents.sales_chat.timeframe import (
-    TimeRange,
-)
+from agentic_reporting.agents.sales_chat.timeframe import TimeRange
 from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.check import RowText, check_section, row_labels
 from agentic_reporting.core.prompt_guard import drop_sentences, unanchored
 from agentic_reporting.core.providers.base import ProviderUnavailable
 from agentic_reporting.data.query import QueryResult
-from agentic_reporting.data.schema_graph import (
-    LinkResult,
-)
+from agentic_reporting.data.schema_graph import LinkResult
 
 ANSWER_MAX_TOKENS = 400
 ANSWER_MAX_WORDS = 60
@@ -91,7 +87,7 @@ def _prose_inputs(question: str, lr: LinkResult, result: QueryResult, periods: P
                "prompt": _model_prompt(question, lr, periods)}
     query = {"columns": result.columns, "rows": result.rows, "facts": result.facts,
              "truncated": result.truncated}
-    names = _text_cells(result.rows) + _filter_values(lr.filters)
+    names = _text_cells(result.rows) + filter_values(lr.filters)
     spans = [r for r in (periods.asked, periods.earlier) if r]
     years = sorted(set(result.dates_ok) | _range_years(spans))
     return _Prose(section, query, result.facts, RowText(row_labels(result.columns, result.rows), names),
@@ -172,7 +168,7 @@ def _template_rows(ans: ChatAnswer, lr: LinkResult, result: QueryResult, earlier
         ans.answer_mode = "template"
 
 
-def _model_answer(ans: ChatAnswer, asked: Asked, result: QueryResult, provider: Any,
+def answer_from_rows(ans: ChatAnswer, asked: Asked, result: QueryResult, provider: Any,
                   periods: Periods) -> None:
     """Prose over a multi-row result, checked; one repair; else the template per row.
     One metric over time is written by code at once (series_answer): the model's sentence for a

@@ -9,7 +9,7 @@ from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
 from agentic_reporting.agents.sales_chat.chat.code_sentences import compare_sentence
-from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, _model_answer
+from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, answer_from_rows
 from agentic_reporting.agents.sales_chat.chat.request import Asked
 from agentic_reporting.agents.sales_chat.compare import (
     LIMIT_RE,
@@ -21,23 +21,21 @@ from agentic_reporting.agents.sales_chat.compare import (
     swap_dates,
 )
 from agentic_reporting.agents.sales_chat.sql_writer import SQLRefused, WrittenSQL, execute
-from agentic_reporting.agents.sales_chat.timeframe import (
-    TwoRanges,
-)
+from agentic_reporting.agents.sales_chat.timeframe import TwoRanges
 from agentic_reporting.core import progress
 from agentic_reporting.data.query import QueryResult, table_result
 
 
 @dataclass(frozen=True)
-class _SqlRun:
+class SqlRun:
     """One run of the first period's SQL: the database, the SQL as written, and its result."""
     db: str | Path
     written: WrittenSQL
     result: QueryResult
 
 
-def _compare(ans: ChatAnswer, asked: Asked, two: TwoRanges, run: _SqlRun,
-             provider: Any) -> ChatAnswer:
+def compare_periods(ans: ChatAnswer, asked: Asked, two: TwoRanges, run: SqlRun,
+                    provider: Any) -> ChatAnswer:
     """The second period: same SQL, dates swapped in code, same guarded execution; then align
     by label and subtract in Python. Refuses rather than show a misleading table."""
     lr, written, result = asked.link, run.written, run.result
@@ -72,5 +70,5 @@ def _compare(ans: ChatAnswer, asked: Asked, two: TwoRanges, run: _SqlRun,
             ans.text = compare_sentence(lr, cols, rows[0], (p, s))
             ans.answer_mode = "template"
         return ans
-    _model_answer(ans, asked, combined, provider, Periods(p, s))
+    answer_from_rows(ans, asked, combined, provider, Periods(p, s))
     return ans

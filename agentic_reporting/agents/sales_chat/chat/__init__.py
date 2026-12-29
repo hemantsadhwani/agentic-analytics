@@ -60,11 +60,7 @@ from agentic_reporting.agents.sales_chat.chat.code_sentences import (
     template_answer,
     with_separators,
 )
-from agentic_reporting.agents.sales_chat.chat.database import (
-    completeness_notes,
-    knowledge,
-    last_dates,
-)
+from agentic_reporting.agents.sales_chat.chat.database import completeness_notes, knowledge, last_dates
 from agentic_reporting.agents.sales_chat.chat.documents import entity_terms
 from agentic_reporting.agents.sales_chat.chat.pipeline import ask
 from agentic_reporting.agents.sales_chat.chat.printing import render

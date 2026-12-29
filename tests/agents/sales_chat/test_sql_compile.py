@@ -40,13 +40,13 @@ def _readings() -> list[dict]:
 
 def _matcher_link(question: str, metric: str | None):
     from agentic_reporting.agents.sales_chat.chat import knowledge
-    from agentic_reporting.agents.sales_chat.chat.words import _TOP_N_RE, _time_words, _without_spans
+    from agentic_reporting.agents.sales_chat.chat.words import TOP_N_RE, _time_words, _without_spans
     from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(DB)
     matches = idx.match(question)
     rest = _without_spans(question, [(m.start, m.end) for m in matches])
     explained = idx.explained(matches) | _time_words(rest)
-    explained |= {m.group(1) for m in _TOP_N_RE.finditer(question)}
+    explained |= {m.group(1) for m in TOP_N_RE.finditer(question)}
     lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
               explained_words=explained)
     return g, idx, lr, matches, rest
@@ -60,7 +60,7 @@ def test_fixture_covers_every_answered_golden_question() -> None:
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_compiler_matches_golden_rows(reading: dict) -> None:
     from agentic_reporting.agents.sales_chat.chat import Asked, Warehouse
-    from agentic_reporting.agents.sales_chat.chat.sql_answer import _answer_sql
+    from agentic_reporting.agents.sales_chat.chat.sql_answer import answer_from_sql
     from agentic_reporting.core.providers.fake import FactsFakeProvider
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
@@ -68,8 +68,8 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
     req = reading["request"]
     lr.dimensions = [{"phrase": c, "column": c, "label": c} for c in req["group_by"]]
     lr.rank = req["rank"]
-    a = _answer_sql(Warehouse(DB, g, idx), Asked(q["question"], lr, matches, rest), None,
-                    FactsFakeProvider(), compiled=True)
+    a = answer_from_sql(Warehouse(DB, g, idx), Asked(q["question"], lr, matches, rest), None,
+                        FactsFakeProvider(), compiled=True)
     assert a.status == "answered", a.text
     assert a.model == "code/sql_compile"
     assert rows_match(a.rows, expected_rows(q)), (a.sql, a.rows, expected_rows(q))

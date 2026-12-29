@@ -6,20 +6,16 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.timeframe import (
-    TimeRange,
-)
+from agentic_reporting.agents.sales_chat.timeframe import TimeRange
 from agentic_reporting.data.query import run_query
-from agentic_reporting.data.schema_graph import (
-    DEFAULT_METRICS,
-    build_schema_graph,
-)
+from agentic_reporting.data.schema_graph import DEFAULT_METRICS, build_schema_graph
 from agentic_reporting.data.values import ValueIndex, build_value_index
 
 _CACHE: dict[tuple[str, float, str], tuple[Any, ValueIndex]] = {}
 
 
 def knowledge(db: str | Path, metrics: str | Path = DEFAULT_METRICS) -> tuple[Any, ValueIndex]:
+    """The schema graph and the value index of ``db``, built once for each version of the file."""
     p = Path(db).resolve()
     key = (str(p), p.stat().st_mtime, str(metrics))
     if key not in _CACHE:
@@ -28,7 +24,8 @@ def knowledge(db: str | Path, metrics: str | Path = DEFAULT_METRICS) -> tuple[An
     return _CACHE[key]
 
 
-def _iso(v: Any) -> date | None:
+def _day_of(v: Any) -> date | None:
+    """The day a stored date or time falls on; None when there is none."""
     try:
         return date.fromisoformat(str(v)[:10]) if v else None
     except ValueError:
@@ -43,10 +40,10 @@ def last_dates(db: str | Path, column: str, g: Any) -> dict[str, date]:
               None)
     by = f'"{ds["complete_by"]}"' if ds else "''"
     rows = run_query(db, f'SELECT {by}, MAX("{c}") FROM "{t}" GROUP BY 1').rows
-    return {str(k): d for k, v in rows if (d := _iso(v))}
+    return {str(k): d for k, v in rows if (d := _day_of(v))}
 
 
-def _anchor(db: str | Path, column: str, g: Any) -> tuple[date | None, dict[str, date]]:
+def complete_through(db: str | Path, column: str, g: Any) -> tuple[date | None, dict[str, date]]:
     """Complete through: the EARLIEST of the per-source last dates (ADR-0014)."""
     last = last_dates(db, column, g)
     return (min(last.values()) if last else None), last

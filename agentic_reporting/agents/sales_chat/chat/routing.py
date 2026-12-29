@@ -7,25 +7,22 @@ from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
 from agentic_reporting.agents.sales_chat.chat.database import knowledge
-from agentic_reporting.agents.sales_chat.chat.documents import _documents_answer
+from agentic_reporting.agents.sales_chat.chat.documents import documents_answer
 from agentic_reporting.agents.sales_chat.chat.request import Asked, AskOptions, Warehouse
-from agentic_reporting.agents.sales_chat.chat.sql_answer import _answer_sql
+from agentic_reporting.agents.sales_chat.chat.sql_answer import answer_from_sql
 from agentic_reporting.agents.sales_chat.chat.words import (
-    _TOP_N_RE,
+    TOP_N_RE,
     _time_words,
     _without_spans,
     not_understood,
 )
 from agentic_reporting.agents.sales_chat.understood import reader_line
 from agentic_reporting.core import progress
-from agentic_reporting.data.schema_graph import (
-    LinkResult,
-    link,
-)
+from agentic_reporting.data.schema_graph import LinkResult, link
 
 
-def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
-         options: AskOptions) -> ChatAnswer:
+def answer_by_route(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
+                    options: AskOptions) -> ChatAnswer:
     """The routes after the guards: forecast, understand, ask back, investigate, read, route."""
     g, idx = knowledge(db, options.metrics_path)
     warehouse = Warehouse(db, g, idx)
@@ -37,7 +34,7 @@ def _ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any,
         matches = idx.match(question)
         rest = _without_spans(question, [(m.start, m.end) for m in matches])
         explained = idx.explained(matches) | _time_words(rest)
-        explained |= {m.group(1) for m in _TOP_N_RE.finditer(question)}
+        explained |= {m.group(1) for m in TOP_N_RE.finditer(question)}
         try:
             lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
                       explained_words=explained)
@@ -106,8 +103,8 @@ def _reader_answer(question: str, warehouse: Warehouse, reader: Any,
             f"no join path to {', '.join(lr.unreachable) or 'any table'}"]
         return None, reading
     rest = _without_spans(question, [(m.start, m.end) for m in idx.match(question)])
-    ans = _answer_sql(warehouse, Asked(question, lr, matches, rest), None, answer_provider,
-                      compiled=True)
+    ans = answer_from_sql(warehouse, Asked(question, lr, matches, rest), None, answer_provider,
+                          compiled=True)
     if ans.status not in ("answered", "clarify"):
         reading.outcome, reading.problems = "refused_sql", [ans.text[:200]]
         return None, reading
@@ -135,7 +132,7 @@ def _route(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provide
             if ans.status == "answered" or documents is None:
                 return ans
     if not lr.metrics and documents is not None:
-        return _documents_answer(question, asked.matches, documents, options.readers)
+        return documents_answer(question, asked.matches, documents, options.readers)
 
     if lr.unexplained:
         return not_understood(question, lr, warehouse.index)
@@ -154,4 +151,4 @@ def _route(warehouse: Warehouse, asked: Asked, sql_provider: Any, answer_provide
                           "rows and inflates the total. Ask it a different way, or ask the data "
                           "owner for a governed metric that does this.",
                           tables=lr.tables)
-    return _answer_sql(warehouse, asked, sql_provider, answer_provider)
+    return answer_from_sql(warehouse, asked, sql_provider, answer_provider)
