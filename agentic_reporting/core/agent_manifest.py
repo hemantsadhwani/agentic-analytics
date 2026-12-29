@@ -1,0 +1,163 @@
+"""``agent.yaml``: one page per agent that says what it is for, what it may use and how it is tested.
+
+    card = load_manifest(prompts.agent_folder("sales_chat"))
+    card.limits.cost_usd, card.tools[0].access
+
+    for card in all_manifests(): ...       # the Agents screen, the release record
+    prompt_problems()                      # [] when prompts and manifests name each other
+
+The file only describes: no code reads its limits to stop a run. Every field must be there, and a
+field nobody defined is refused, so a spelling mistake is found at once.
+``docs/guide/agent_yaml_template.yaml`` is the file to copy for a new agent.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+
+from agentic_reporting.core import prompts
+
+MANIFEST = "agent.yaml"
+_SECOND_SENTENCE = re.compile(r"[.!?]\s+\S")
+
+# The words of ADR-0045, cheapest first. Its last step, an agent that runs until its own stop rule,
+# is not here: nothing like it is built.
+Pattern = Literal["code or a template", "routing", "prompt chain", "parallel workflow",
+                  "evaluator and repair", "plan-and-execute", "ReAct"]
+
+
+class ManifestError(ValueError):
+    """An ``agent.yaml`` is missing, cannot be read, or has a wrong field."""
+
+
+def _one_sentence(text: str) -> str:
+    if _SECOND_SENTENCE.search(text):
+        raise ValueError("must be one sentence")
+    return text
+
+
+def _no_repeats(names: list[str]) -> list[str]:
+    if len(names) != len(set(names)):
+        raise ValueError("the same name stands here twice")
+    return names
+
+
+Words = Annotated[str, Field(min_length=1)]
+Sentence = Annotated[Words, AfterValidator(_one_sentence)]
+
+
+class _Strict(BaseModel):
+    """No unknown field, and no quiet change of type: "6" is not 6."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, str_strip_whitespace=True)
+
+
+class ModelUse(_Strict):
+    """One model the agent calls, and the work it does there."""
+
+    id: Words
+    used_for: Words
+
+
+class Tool(_Strict):
+    """One tool the agent may call; ``write`` means that it changes something."""
+
+    name: Words
+    access: Literal["read", "write"]
+
+
+class Limits(_Strict):
+    """The most that one run may take."""
+
+    steps: int = Field(gt=0)
+    cost_usd: float = Field(gt=0)
+    seconds: float = Field(gt=0)
+
+
+class EvalGoal(_Strict):
+    """The questions that test the agent, and the share it must get right (0.9 is 90%)."""
+
+    set: Words
+    pass_mark: float = Field(gt=0, le=1)
+
+
+class Contact(_Strict):
+    """Somebody the agent talks to: over shared state, MCP, A2A or files."""
+
+    who: Words
+    how: Literal["state", "mcp", "a2a", "files"]
+
+
+class AgentManifest(_Strict):
+    """Everything one ``agent.yaml`` says."""
+
+    name: Words
+    job: Sentence
+    owner: Words
+    pattern: list[Pattern] = Field(min_length=1)
+    models: list[ModelUse] = Field(min_length=1)
+    prompts: Annotated[list[Words], Field(min_length=1), AfterValidator(_no_repeats)]
+    tools: list[Tool]
+    limits: Limits
+    eval: EvalGoal
+    talks_to: list[Contact]
+
+
+def _in_words(error: ValidationError) -> str:
+    """Every wrong field with its reason, on one line."""
+    return "; ".join(f"{'.'.join(str(step) for step in found['loc'])}: {found['msg']}"
+                     for found in error.errors())
+
+
+def load_manifest(folder: Path) -> AgentManifest:
+    """Read and check the ``agent.yaml`` of the agent in ``folder``."""
+    path = folder / MANIFEST
+    if not path.is_file():
+        raise ManifestError(f"{path} is missing")
+    try:
+        manifest = AgentManifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    except yaml.YAMLError as error:
+        raise ManifestError(f"{path} is not correct YAML: {error}") from error
+    except ValidationError as error:
+        raise ManifestError(f"{path}: {_in_words(error)}") from error
+    if manifest.name != folder.name:
+        raise ManifestError(f"{path}: name: says {manifest.name!r}, but the folder is {folder.name!r}")
+    return manifest
+
+
+def agent_folders(root: Path = prompts.ROOT) -> list[Path]:
+    """The folder of every agent in the repo at ``root``, in the order of their names."""
+    inside = prompts.agent_folder("any", root).parent
+    folders = [folder for folder in inside.glob("[a-z]*") if folder.is_dir()]
+    apart = [root / name for name in prompts.SEPARATE_AGENTS if (root / name).is_dir()]
+    return sorted(folders + apart, key=lambda folder: folder.name)
+
+
+def all_manifests(root: Path = prompts.ROOT) -> list[AgentManifest]:
+    """The checked manifest of every agent that has one."""
+    return [load_manifest(folder) for folder in agent_folders(root) if (folder / MANIFEST).is_file()]
+
+
+def prompt_problems(root: Path = prompts.ROOT) -> list[str]:
+    """Where prompts and manifests do not match, in words; an empty list when all is well."""
+    problems: list[str] = []
+    for folder in agent_folders(root):
+        problems += _problems_in(folder)
+    return problems
+
+
+def _problems_in(folder: Path) -> list[str]:
+    if not (folder / MANIFEST).is_file():
+        return [f"{folder.name}: {MANIFEST} is missing"]
+    named = set(load_manifest(folder).prompts)
+    written = {path.stem for path in (folder / "prompts").glob("*.md")}
+    missing = [f"{folder.name}: {MANIFEST} names the prompt {name}, but prompts/{name}.md is missing"
+               for name in sorted(named - written)]
+    unnamed = [f"{folder.name}: prompts/{name}.md is not named in {MANIFEST}"
+               for name in sorted(written - named)]
+    return missing + unnamed
