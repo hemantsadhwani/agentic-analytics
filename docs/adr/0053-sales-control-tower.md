@@ -1,6 +1,6 @@
 # 53. Who starts the work: a question, or the data?
 
-**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/workflows/tower/`). Not deployed yet, and not run on real models.
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/workflows/tower/`). On dev since 29 Dec 2026, not on prod. Replays ran there on real models, from the watcher to a ticket ([what was seen](../runbooks/first_deploy_of_the_tower.md#record)).
 
 **In one line:** Code watches the sales, opens a case when a month misses its forecast, the agents work on it, and a person supervises: the Sales Control Tower.
 
@@ -36,7 +36,7 @@ flowchart LR
 | Prepare a demo case every night | It pays for work nobody looks at. A link does it when it is needed |
 
 ## What it cannot do yet
-- **It has run only offline, with scripted models.** So the seconds and the dollars of a case are not measured.
+- **It has run on dev only.** The seconds and the dollars of a case there are in [the record](../runbooks/first_deploy_of_the_tower.md#record). Nothing is measured on prod.
 - It sees only months that have a one-month-ahead forecast on record. Today's store has four, June to September 2013.
 - The sales pipeline that starts it is on in dev and off on prod.
 

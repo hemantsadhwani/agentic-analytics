@@ -1,6 +1,6 @@
 # 59. Where does the code of one agent live?
 
-**Status:** Decided and done 29 Dec 2026, on the branch of the [control tower](../plans/2026-12-29-sales-control-tower.md). Not deployed yet. No product file is over 600 lines any more. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
+**Status:** Decided and done 29 Dec 2026, with the [control tower](../plans/2026-12-29-sales-control-tower.md). On dev since 29 Dec 2026, not on prod. No product file is over 600 lines any more. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
 
 **In one line:** One folder for each agent, with its facts, prompts and tests beside its code; dead code goes, and the ceiling for a product file is 600 lines.
 

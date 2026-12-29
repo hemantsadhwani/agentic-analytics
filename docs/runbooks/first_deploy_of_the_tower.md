@@ -3,10 +3,10 @@
 The owner's steps, in order: first dev, then the improvement team's GitHub half, then the right that a promote to
 prod needs. Each step has its command and what to expect.
 
-**State today (29 Dec 2026):** the tower is on dev, as release-2b7adfa, and cases have run there on real models. What was seen
-is in the [record](#record) at the end. Nothing of it is on prod. Not run yet: the release gate on real models, the
-improvement team's planted-fault proof, and June 2013 on dev. The counts below come from Terraform plans on a computer,
-against a stand-in for AWS.
+**State today (29 Dec 2026):** the tower is on dev, first as release-2b7adfa and since the evening as release-ce5c13a, and
+cases have run there on real models. What was seen is in the [record](#record) at the end. Nothing of it is on prod. Not run
+yet: the improvement team and its planted-fault proof. The counts below come from Terraform plans on a computer, against a
+stand-in for AWS.
 
 ```mermaid
 flowchart LR
@@ -119,8 +119,13 @@ product's daily budget, $0.20 for everybody together.
 | 2. Jira check | | |
 | 4. Dev deploy: plan line, release | 29 Dec 2026 | release-2b7adfa. The apply succeeded and the smoke test passed. |
 | 5. First press of the replay button (June 2013) | 29 Dec 2026 | Failed: `WarehouseUnavailable ... access denied`. The warehouse keeps its own list of readers. The deploy added the tower's role to the setting, but only the nightly sales run writes that list. Mended by hand with the sales function's `load` step, which answered `{"status": "loaded"}`; the next run worked. Since then the deploy itself lets new readers in ([what to do](control_tower.md#4-look-at-one-case)). |
-| 5. First cases: seconds, dollars, ticket | 29 Dec 2026 | Three replays, of July and September 2013. A replay of July opened 4 cases within 15 seconds. An investigation took 5 to 9 seconds with all four specialists. The forecast team's agent answered over A2A in 40 to 77 seconds. One ticket was approved with an edit and opened in Jira in 7 seconds. Closed in Jira with the label `cause-confirmed`, the case showed "The cause was confirmed". The models cost about $0.0016 for one case. |
-| 5. The words of the tickets | 29 Dec 2026 | Five were read, and four said something untrue about a part of the change. Code writes that sentence now ([ADR-0055](../adr/0055-one-action-behind-an-approval.md)). The new words have not run on dev yet. |
-| Not run yet | | The release gate on real models, the improvement team's planted-fault proof, June 2013 on dev. |
+| 5. First cases: seconds, dollars, ticket | 29 Dec 2026 | Three replays, of July and September 2013. A replay of July opened 4 cases within 15 seconds. An investigation took 5 to 9 seconds with all four specialists. The forecast team's agent answered over A2A in 40 to 77 seconds. One ticket was approved with an edit and opened in Jira in 7 seconds. Closed in Jira with the label `cause-confirmed`, the case showed "The cause was confirmed". The models cost about $0.0016 for one case. A second ticket was approved as it was, and one proposed ticket was rejected: nothing was sent. |
+| 5. The words of the tickets | 29 Dec 2026 | Five were read, and four said something untrue about a part of the change. Code writes that sentence now ([ADR-0055](../adr/0055-one-action-behind-an-approval.md)). |
+| 5. What the page did | 29 Dec 2026 | Three faults. After a reload, a signed-in person saw a visitor's answers. The page asked about four times a second, the front door takes two, so healthy runs showed "The connection dropped". A finished case said "prompt version not shown". All three are mended in the next release. |
+| 4. Second dev deploy | 29 Dec 2026 | release-ce5c13a. `Plan: 0 to add, 16 to change, 0 to destroy.` The new step answered `{"status": "granted"}`. The first try of the job stopped later, at the load of the knowledge graph (`502: Bad Gateway` from the graph database); the same job passed when it was run again. |
+| 5. June 2013 on dev, with the new words | 29 Dec 2026 | One replay opened 5 cases within 10 seconds. The biggest: all products, forecast 11,505 units, sold 9,662, 16.02% under. It waited for a person 57 seconds after the press: investigation 7 seconds, the forecast team's agent about 30. Four tickets were drafted and each sentence about a part was checked against its case: all true. One case closed with no ticket, because nothing stood out. The page sent 68 requests in 87 seconds and none was refused. An approval with an edit opened its ticket in Jira in 5 seconds. A rejection with the new reason "A fact is wrong" was kept. A reload and a ticket's link both showed the signed-in person's cases. The models cost $0.0017 to $0.0042 for one case, about $0.013 for the run. |
+| The release gate, by hand, against dev's release | 29 Dec 2026 | release-ce5c13a on the real models, for $0.012. Sales chat 12 of 12, investigation 7 of 7, demand agent 6 of 6, report 4 of 4. Action 6 of 7, under its pass mark of 0.90, so the gate **refused** the release. In that case the model wrote two opening sentences where one was allowed, twice; code's own text was used, and the ticket was right. On all 21 action cases the model passed 17. The prompt said "at most 1"; it now says "exactly one short sentence", and the model passed 21 of 21, in two runs. |
+| What the gate still needs before a promote | 29 Dec 2026 | The first try stopped before any model call: `DOC_INDEX_BUCKET is not set`. The gate's document questions read the document index, and the promote workflow does not name it. The deploy role also has no right to read that index or to embed a question: the policy of step 7 allows the two text models only. Open, and to be settled before the first promote. |
+| Not run yet | | The improvement team and its planted-fault proof. The nightly feedback file has not been seen to run. |
 | 7. Bootstrap plan line | | |
 | 8. Gate scores and cost | | |

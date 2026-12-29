@@ -13,7 +13,7 @@ import pytest
 from action_helpers import TITLE, case_at
 
 from agentic_reporting.agents.action.draft_check import problems
-from agentic_reporting.agents.action.facts import part_sentence
+from agentic_reporting.agents.action.facts import opening_length, part_sentence
 from agentic_reporting.agents.action.propose import TicketDraft, propose
 from agentic_reporting.core.providers.testing import FakeProvider
 from agentic_reporting.workflows.tower.records import Case, ClearPart, Finding, TicketChoice
@@ -125,3 +125,11 @@ def test_the_model_is_not_told_about_the_part() -> None:
     (call,) = writer.calls
     told = call["system"] + call["messages"][0]["content"]
     assert "Reseller" not in told and "5937" not in told and "clear_part" not in told
+
+
+# --- how long the opening may be, as the prompt says it --------------------------------------------------
+
+def test_the_prompt_asks_for_exactly_one_sentence_when_code_adds_two() -> None:
+    """On the real model "at most 1" got two sentences in 4 of 21 cases (the release gate, 29 Dec 2026)."""
+    assert opening_length(case_with(), CHOICE) == "exactly one short sentence"
+    assert opening_length(case_with("NA"), CHOICE) == "at most 2 short sentences"

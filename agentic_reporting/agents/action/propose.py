@@ -28,7 +28,7 @@ from agentic_reporting.agents.action.facts import (
     body_of,
     brief,
     facts_of_case,
-    most_opening_sentences,
+    opening_length,
     template,
 )
 from agentic_reporting.agents.investigation import playbook
@@ -103,7 +103,7 @@ def _draft(state: State, config: RunnableConfig) -> State:
     job, made = config["configurable"]["job"], state["drafts"] + 1
     system = prompts.fill(TICKET_PROMPT, cause_words=", ".join(playbook.load().rules.cause_words),
                           title_chars=DRAFT_TITLE_CHARS,
-                          max_sentences=most_opening_sentences(job.case, job.choice))
+                          opening_length=opening_length(job.case, job.choice))
     try:
         with progress.stage("draft_ticket"), tracing.using(TICKET_PROMPT):
             reply = job.writer.complete(system=system, max_tokens=MAX_TOKENS, schema=TicketDraft,

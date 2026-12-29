@@ -1,6 +1,6 @@
 # 58. How does a mistake become an improvement?
 
-**Status:** Built 29 Dec 2026. Not deployed yet, and not run on real models. It replaces the learning loop of [ADR-0046](0046-learning-new-names.md). The proof below was written before anything was built; **it has not run**.
+**Status:** Built 29 Dec 2026. Its AWS half is on dev since 29 Dec 2026, not on prod, and has never run. Its GitHub half still needs [the owner's steps](../runbooks/improvement_team.md). It replaces the learning loop of [ADR-0046](0046-learning-new-names.md). The proof below was written before anything was built; **it has not run**.
 
 **In one line:** A second team of agents reads the failures, writes a test that fails, changes a prompt or a spec, and opens a pull request that a person approves.
 

@@ -5,7 +5,7 @@
 The forecasts and the sales are the sample data's (``eval/datasets/golden/demand_review_cases.json`` holds the
 same rows). The findings, the verdicts, the tickets and the lines on the boards come from an offline run with
 scripted models (``eval/tower_run_record.py``). The decisions, the times, the costs, the hashes and the
-scores are examples. No case has run on a real model yet.
+scores are examples. Nothing here comes from a run on real models.
 """
 
 from __future__ import annotations

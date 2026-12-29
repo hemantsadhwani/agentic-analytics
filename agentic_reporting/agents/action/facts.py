@@ -78,6 +78,12 @@ def most_opening_sentences(case: Case, choice: TicketChoice) -> int:
     return MAX_SENTENCES - len(code_sentences(case, choice))
 
 
+def opening_length(case: Case, choice: TicketChoice) -> str:
+    """How long the opening may be, as the prompt says it. "At most 1" got two sentences from the model."""
+    most = most_opening_sentences(case, choice)
+    return "exactly one short sentence" if most == 1 else f"at most {most} short sentences"
+
+
 def body_of(case: Case, choice: TicketChoice, opening: str) -> str:
     """The whole text of the ticket."""
     opening = opening.strip()
