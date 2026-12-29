@@ -61,7 +61,8 @@ def latest(results: list[Result]) -> dict[str, Result]:
     return out
 
 
-def _found(run: Run, results: list[Result]) -> list[Found]:
+def found_in(run: Run, results: list[Result]) -> list[Found]:
+    """What the tasks found, in the order of the plan; for a task that ran twice, its last result."""
     by = latest(results)
     return [f for tid in run.board.tasks if tid in by for f in by[tid].found]
 
@@ -172,7 +173,7 @@ def follow_up_node(state: State, config: RunnableConfig) -> dict[str, Any]:
         run.board.unfinished_add("round 2 (the writer starts by "
                                  f"{run.caps.writer_start_seconds:.0f} s)")
         return {"round": 2, "tasks": []}
-    found = _found(run, state.get("results", []))
+    found = found_in(run, state.get("results", []))
     with tracing.observation("planner", as_type="agent", metadata={"round": 2}):
         tasks, source, notes = code_first.follow_up(run, found)
         tracing.annotate(plan_source=source, tasks=len(tasks))
@@ -190,7 +191,7 @@ def write_node(state: State, config: RunnableConfig) -> dict[str, Any]:
     run = _run(config)
     run.board.status = "writing"
     run.board.publish(run.meter)
-    found = _found(run, state.get("results", []))
+    found = found_in(run, state.get("results", []))
     with tracing.observation("writer", as_type="agent"):
         w = writer.write(run, found)
         tracing.annotate(answer_mode=w.answer_mode, check_ok=w.check.get("ok"))

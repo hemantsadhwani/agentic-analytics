@@ -40,7 +40,9 @@ PLANNER_GROUP = "demand-planner"          # the Cognito group whose members may 
 SCOPE_REQUEST = "review.request"          # open a review
 SCOPE_READ = "review.read"                # read a review's state and verdict
 SCOPE_SIGN = "review.sign"                # deliver a planner's decision
-SCOPES: tuple[str, ...] = (SCOPE_REQUEST, SCOPE_READ, SCOPE_SIGN)
+SCOPE_TOWER = "review.request.tower"      # open a review that the control tower asks for: no person
+SCOPES: tuple[str, ...] = (SCOPE_REQUEST, SCOPE_READ, SCOPE_SIGN, SCOPE_TOWER)
+TOWER = "system:tower"                    # who asked then. No user id holds a colon, so no person has it
 
 # The second credential: the signed-in person's own access token, in this request header.
 # The agent verifies it against the identity provider's keys; it is never stored or logged.
@@ -146,7 +148,7 @@ class ReviewVerdict(_Part):
     model_calls: int = 0
     cost_usd: float = 0.0
     seconds: float = 0.0
-    requested_by: str                  # the requester's user id (the token's sub)
+    requested_by: str                  # the requester's user id (the token's sub), or TOWER
     sign_off: SignOff | None = None
 
 

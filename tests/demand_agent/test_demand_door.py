@@ -213,6 +213,44 @@ def test_reading_and_canceling_need_no_person(kit, stub, owners, op, binding) ->
     assert stub.calls[0][0].user is None
 
 
+# --- a review the control tower asks for ----------------------------------------------------------
+
+TOWER_SCOPE = "review.request.tower"
+
+
+@pytest.mark.parametrize("binding", BINDINGS)
+def test_the_tower_opens_a_review_without_a_person(kit, stub, owners, binding) -> None:
+    r = hit(door(kit, stub, owners), "open", binding,
+            kit.headers(agent=kit.agent([TOWER_SCOPE]), user=None))
+    assert r.status_code == 200, r.text
+    caller, _ = stub.calls[0]
+    assert caller.user == "system:tower" and not caller.planner
+
+
+@pytest.mark.parametrize("binding", BINDINGS)
+@pytest.mark.parametrize("op", ["sign", "get", "list", "cancel"])
+def test_the_towers_scope_does_nothing_else(kit, stub, owners, op, binding) -> None:
+    r = hit(door(kit, stub, owners), op, binding,
+            kit.headers(agent=kit.agent([TOWER_SCOPE]), user=good_user(kit, op)))
+    refused(r, 403, "missing_scope")
+    assert stub.calls == []
+
+
+@pytest.mark.parametrize("binding", BINDINGS)
+def test_a_person_is_never_opened_for_with_the_towers_scope(kit, stub, owners, binding) -> None:
+    r = hit(door(kit, stub, owners), "open", binding, kit.headers(agent=kit.agent([TOWER_SCOPE])))
+    refused(r, 403, "missing_scope")
+    assert stub.calls == []
+
+
+@pytest.mark.parametrize("bad", [name for name in BAD_USER if name != "no token"])
+def test_a_bad_person_token_never_falls_back_to_the_tower(kit, stub, owners, bad) -> None:
+    r = hit(door(kit, stub, owners), "open", "rest",
+            kit.headers(agent=kit.agent([*ALL, TOWER_SCOPE]), user=BAD_USER[bad](kit)))
+    refused(r, 403, "no_user")
+    assert stub.calls == []
+
+
 # --- 403 not_a_planner and four_eyes ---------------------------------------------------------
 
 @pytest.mark.parametrize("binding", BINDINGS)

@@ -40,8 +40,10 @@ def test_a_visitor_is_not_signed_in() -> None:
     assert [Caller(owner).signed_in for owner in ("", VISITOR, "u:asha")] == [False, False, True]
 
 
-def test_the_two_runs_are_the_path_of_a_case_and_every_step_has_a_function() -> None:
-    assert steps.FIRST_RUN + steps.SECOND_RUN == PATHS["outside_range"] == tuple(steps.STEPS)
+def test_the_two_runs_are_the_path_of_a_case_and_opening_the_ticket_closes_it() -> None:
+    assert (*steps.FIRST_RUN, *steps.SECOND_RUN, "close") == PATHS["outside_range"]
+    assert (*steps.STEPS,) == tuple(step for step in PATHS["outside_range"]
+                                    if step not in ("wait_for_person", "close"))
 
 
 def test_the_line_in_a_list_is_the_case_without_its_parts() -> None:

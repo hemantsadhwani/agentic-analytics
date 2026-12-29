@@ -212,6 +212,14 @@ def investigate(inv: Investigator, gate: Gate, question: str) -> Any:
                       cost_usd=m["cost_usd"], **base)
 
 
+def readable_by(investigator: Investigator, groups: frozenset[str]) -> Investigator:
+    """The investigator with only the documents these groups may read."""
+    docs = investigator.docs
+    if docs is None:
+        return investigator
+    return replace(investigator, docs=replace(docs, chunks=docs.readable(groups)))
+
+
 def investigator_for(app: Any, *, owner: str = "org", store: Any = None,
                      admit: Callable[[], str | None] | None = None,
                      charge_calls: Callable[[int], None] | None = None) -> Investigator:

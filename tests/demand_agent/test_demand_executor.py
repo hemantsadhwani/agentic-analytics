@@ -30,7 +30,6 @@ pytest.importorskip("jwt")
 httpx = pytest.importorskip("httpx")
 
 from a2a.types import TaskState, TaskStatus  # noqa: E402
-from demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from test_demand_review_fake import VERDICT  # noqa: E402
 
 from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
@@ -42,6 +41,7 @@ from demand_agent.executor import HANDOFF_FAILED  # noqa: E402
 from demand_agent.parts import agent_message, verdict_artifact  # noqa: E402
 from demand_agent.taskstore import REPLACED, STALE_SECONDS, ReviewStore, SqliteTable  # noqa: E402
 from demand_agent.worker import DONE, READY  # noqa: E402
+from eval.demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 
 S = TaskState
 AGENT_CLIENT, WEB_CLIENT, RESOURCE = "sales-assistant", "web", "aref-test-demand"

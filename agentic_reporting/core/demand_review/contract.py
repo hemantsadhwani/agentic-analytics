@@ -27,6 +27,7 @@ PLANNER_GROUP = "demand-planner"          # the Cognito group whose members may 
 SCOPE_REQUEST = "review.request"          # open a review
 SCOPE_READ = "review.read"                # read a review's state and verdict
 SCOPE_SIGN = "review.sign"                # deliver a planner's decision
+SCOPE_TOWER = "review.request.tower"      # open a review that the control tower asks for: no person
 
 # The second credential: the signed-in person's own access token, in this request header.
 USER_TOKEN_HEADER = "X-User-Authorization"

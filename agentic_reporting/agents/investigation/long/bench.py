@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from agentic_reporting.agents.investigation.agents import cut_key
-from agentic_reporting.agents.investigation.investigator import Investigator, prepare
+from agentic_reporting.agents.investigation.investigator import Investigator, prepare, readable_by
 from agentic_reporting.agents.investigation.limits import caps
 from agentic_reporting.agents.investigation.long import codec
 from agentic_reporting.agents.investigation.long.access import Directory
@@ -97,20 +97,12 @@ class Allowance:
     calls: int
 
 
-def _for_groups(investigator: Investigator, groups: frozenset[str]) -> Investigator:
-    """The investigator with only the documents these groups may read."""
-    docs = investigator.docs
-    if docs is None:
-        return investigator
-    return replace(investigator, docs=replace(docs, chunks=docs.readable(groups)))
-
-
 def restore(bench: Bench, job: Job, groups: frozenset[str], rounds: list[Round],
             allowance: Allowance) -> Run:
     """The investigation as it stood after ``rounds``, ready for the next step. ``groups``: the
     person's groups as asked a moment ago."""
     allowed = allowance if bench.day_is_open() else Allowance(0.0, 0)
-    base = _for_groups(bench.investigator, groups)
+    base = readable_by(bench.investigator, groups)
     step_caps = bench.rules.caps(caps(load_playbook(base.playbook_path)), allowed.usd, allowed.calls)
     run, _, why = prepare(replace(base, owner=job.owner, run_caps=step_caps, planner_mode="when_needed"),
                           job.gate, job.question)

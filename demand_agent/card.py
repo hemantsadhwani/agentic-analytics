@@ -36,6 +36,7 @@ from demand_agent.contracts import (
     SCOPE_READ,
     SCOPE_REQUEST,
     SCOPE_SIGN,
+    SCOPE_TOWER,
     SKILL_ID,
     USER_TOKEN_HEADER,
 )
@@ -46,16 +47,22 @@ REPO = "https://github.com/hemantsadhwani/agentic-analytics"
 JSON = "application/json"
 AGENT_SCHEME = "agentToken"
 USER_SCHEME = "userToken"
-SCOPE_WORDS = {SCOPE_REQUEST: "Open a forecast review, or cancel one",
-               SCOPE_READ: "Read a review's state and verdict",
-               SCOPE_SIGN: "Deliver a demand planner's decision"}
+PERSON_SCOPE_WORDS = {SCOPE_REQUEST: "Open a forecast review, or cancel one",
+                      SCOPE_READ: "Read a review's state and verdict",
+                      SCOPE_SIGN: "Deliver a demand planner's decision"}
+TOWER_SCOPE_WORDS = {SCOPE_TOWER: "Open a review that the control tower asks for, with no person"}
 EXAMPLE = json.dumps({"kind": "forecast_review_request", "version": CONTRACT_VERSION,
                       "series_id": "total", "period": "2013-06", "trace_id": "inv-example-0001"})
 
 
+def _named(resource: str, words: dict[str, str]) -> dict[str, str]:
+    """The scopes as a token carries them, "<resource>/<scope>", each with its words."""
+    return {f"{resource}/{scope}": meaning for scope, meaning in words.items()}
+
+
 def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
     base = base_url.rstrip("/")
-    scopes = {f"{resource}/{s}": words for s, words in SCOPE_WORDS.items()}
+    person_scopes, tower_scopes = _named(resource, PERSON_SCOPE_WORDS), _named(resource, TOWER_SCOPE_WORDS)
     card = AgentCard(
         name="Demand planning agent",
         description=("Reviews the demand forecast of one series for one month. It reads its "
@@ -92,16 +99,22 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
             description=("The calling agent's access token (OAuth2 client credentials), sent as "
                          "Authorization: Bearer. Every call except this card needs it."),
             flows=OAuthFlows(client_credentials=ClientCredentialsOAuthFlow(
-                token_url=token_url, scopes=scopes)))))
+                token_url=token_url, scopes=person_scopes | tower_scopes)))))
     card.security_schemes[USER_SCHEME].CopyFrom(SecurityScheme(
         api_key_security_scheme=APIKeySecurityScheme(
             location="header", name=USER_TOKEN_HEADER,
             description=("The signed-in person's access token, as a Bearer value. Needed to open "
-                         "a review and to sign one; a signer must be a demand planner and not the "
-                         "person who asked."))))
-    card.security_requirements.append(SecurityRequirement(schemes={
-        AGENT_SCHEME: StringList(list=list(scopes)), USER_SCHEME: StringList()}))
+                         "a review for a person and to sign one; a signer must be a demand planner "
+                         "and not the person who asked."))))
+    card.security_requirements.extend(_ways_in(person_scopes, tower_scopes))
     return card
+
+
+def _ways_in(person_scopes: dict[str, str], tower_scopes: dict[str, str]) -> list[SecurityRequirement]:
+    """What a call must carry: both tokens for a person, or the agent's alone when the tower asks."""
+    for_a_person = {AGENT_SCHEME: StringList(list=list(person_scopes)), USER_SCHEME: StringList()}
+    for_the_tower = {AGENT_SCHEME: StringList(list=list(tower_scopes))}
+    return [SecurityRequirement(schemes=for_a_person), SecurityRequirement(schemes=for_the_tower)]
 
 
 def card_modifier(token_url: str, resource: str) -> Callable[[AgentCard], Awaitable[AgentCard]]:

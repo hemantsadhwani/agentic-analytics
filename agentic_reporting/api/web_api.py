@@ -54,6 +54,7 @@ from typing import Any
 from agentic_reporting.agents.report import report_rows
 from agentic_reporting.agents.report.report_run import run_report
 from agentic_reporting.api.demo_api import MAX_QUESTION, log, origin_refused, public
+from agentic_reporting.core import switches
 from agentic_reporting.core.day_budget import budget_from_env
 from agentic_reporting.core.identity import ORG, NotSignedIn, User, is_google, owner_of, user_from_claims
 from agentic_reporting.core.names import bearer_token, userinfo_from_env, with_first_name
@@ -181,7 +182,6 @@ class Web:
 
     def desk(self) -> Any:
         """The desk of the long investigations (ADR-0049), or None while they are off."""
-        from agentic_reporting.core import switches
         if self._desk is None and switches.long_investigations():
             from agentic_reporting.agents.investigation.long.wiring import desk_from_web
             self._desk = desk_from_web(self)
@@ -441,7 +441,7 @@ def web_from_env() -> Web | None:
                        budget=budget_from_env() if e.get("BUDGET_TABLE") else None)
     settings = WebSettings(runs_per_user=int(e.get("REPORT_RUNS_PER_USER", "3")),
                            runs_per_day=int(e.get("REPORT_RUNS_PER_DAY", "20")),
-                           enabled=e.get("DEMO_ENABLED", "false").lower() == "true")
+                           enabled=switches.product_is_on())
     return Web(stores, lambda_invoker(function) if function else _no_worker, settings,
                userinfo=userinfo_from_env())   # None unless Google sign-in is on
 

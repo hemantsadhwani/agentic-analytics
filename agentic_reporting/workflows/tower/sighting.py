@@ -82,7 +82,8 @@ class DataGap(Record):
 Sighting = RangeMiss | DataGap
 
 
-def _month_words(month: str) -> str:
+def month_words(month: str) -> str:
+    """``2013-06`` as a person writes it: "June 2013"."""
     return f"{calendar.month_name[int(month[5:])]} {month[:4]}"
 
 
@@ -95,9 +96,9 @@ def _who_sold(series: str) -> str:
 
 def title_of(sighting: Sighting) -> str:
     """The case in one plain sentence, made by code: "Bikes in Germany sold 18% under forecast ..."."""
-    month = _month_words(sighting.month)
+    month = month_words(sighting.month)
     if isinstance(sighting, DataGap):
-        last_day = f"{sighting.last_day.day} {_month_words(sighting.last_day.isoformat()[:7])}"
+        last_day = f"{sighting.last_day.day} {month_words(sighting.last_day.isoformat()[:7])}"
         return f"{sighting.source} sales data for {month} stops on {last_day}"
     who, gap = _who_sold(sighting.series), sighting.against_forecast_pct
     if gap is None:

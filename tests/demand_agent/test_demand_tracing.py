@@ -21,7 +21,6 @@ pytest.importorskip("pandas")
 pytest.importorskip("opentelemetry.sdk")
 
 import httpx  # noqa: E402
-from demand_wire import AGENT_URL, FunctionUrl  # noqa: E402
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E402
     InMemorySpanExporter,
 )
@@ -31,6 +30,7 @@ from test_demand_interop import ASHA, DB, RAVI, SIGNED, World, ask, decide, read
 from agentic_reporting.core import tracing  # noqa: E402
 from demand_agent import lambda_front, worker  # noqa: E402
 from demand_agent.app import Deps  # noqa: E402
+from eval.demand_wire import AGENT_URL, FunctionUrl  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
 

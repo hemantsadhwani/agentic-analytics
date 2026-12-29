@@ -4,6 +4,8 @@
 
 **Amended 17 Dec 2026** (section "What changed on 17 Dec 2026"): the agent completes a review itself when its verdict asks for nothing, a planner signs only a verdict that asks for a model review, and a month can be reviewed again.
 
+**Amended 29 Dec 2026** (last section): the control tower may ask for a review without a person. Built, not deployed yet.
+
 **In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs a result that asks people to act.
 
 ## The problem
@@ -207,18 +209,20 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 
 </details>
 
-## Amended 29 Dec 2026, not built yet: a review asked by the tower
+## Amended 29 Dec 2026: a review asked by the tower
 
-**The problem.** The Sales Control Tower ([ADR-0053](0053-sales-control-tower.md)) opens a case by itself and wants a review of the forecast. No person is signed in at that moment. Today every request for a review must carry a person's own token, so the door refuses it (`no_user`).
+**The problem.** The Sales Control Tower ([ADR-0053](0053-sales-control-tower.md)) opens a case by itself and wants a review of the forecast. No person is signed in at that moment. Until now every request for a review had to carry a person's own token, so the door refused it (`no_user`).
 
-**What we chose.** A second narrow scope, only for a review that the tower asks for. A scope is one named right inside a token.
+**What we chose.** A second narrow scope, `review.request.tower`, only for a review that the tower asks for. A scope is one named right inside a token.
 
-- The tower sends its own agent token with that scope, and no person's token.
+- The tower sends its own agent token with that scope, and no person's token. The door refuses the scope when a person's token comes with it.
 - The review records the asker as `system:tower`. No user id may contain a colon, so nobody can sign in under that name.
 - The scope opens a review and does nothing else. It cannot read, cancel or sign one.
 - Every request that a person starts keeps both tokens, as today. The scope `review.request` alone still opens nothing.
 - The endings do not change. "Raise this series at the next model review" still waits for a demand planner. The tower can never sign.
 - The daily cap, the refusals and the rule "one running review for each series and month" hold for the tower too.
+- The tower never replaces a review that waits for a planner. It reads that one.
+- It also reads a review of the same series and month that was completed the same day. So replays of one month do not use up the 40 reviews a day.
 
 **Why not another way.**
 
@@ -229,4 +233,6 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 | A user account for the tower | It is a password to keep, for something that is not a person |
 | Wait until a person opens the case | The review takes half a minute. It should be there when the person looks |
 
-**Not built yet.** The scope does not exist, and the door still refuses a request without a person.
+**What it cannot do.** The tower uses the sales assistant's own client, because the door trusts one client id. So the scope says which kind of request it is. It does not prove which of our functions sent it.
+
+**Where it is.** The door: `demand_agent/door.py`. The caller: `agentic_reporting/core/demand_review/tower.py`. The agent card lists the scope as a second way to sign in for the review skill. The scope is in `infra/modules/app/demand.tf`. Tested offline over the real A2A messages (`tests/demand_agent/test_demand_tower.py`); no real token with this scope has been made yet.

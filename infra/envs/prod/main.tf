@@ -85,6 +85,8 @@ module "app" {
   jira_secret_name = var.jira_secret_name
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
+  # ADR-0053: the Sales Control Tower; false = only its routes exist, and they say that it is switched off
+  control_tower_enabled = var.control_tower_enabled
   # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists
   document_screening_enabled = var.document_screening_enabled
   ingest_approved_senders    = var.ingest_approved_senders
