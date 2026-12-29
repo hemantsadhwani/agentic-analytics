@@ -12,6 +12,7 @@
 // or SUBAGENT_ERROR); the steps inside a task carry its `subagentRunId`. Snapshots with status
 // "working" (the plan and the findings so far) replace each other; only RUN_FINISHED ends the run.
 import { EventType } from "@ag-ui/core";
+import { inPlainWords } from "@/api/client";
 import type { components } from "@/api/schema";
 import { isAnswerState, type AnswerState } from "@/blocks/model";
 import { readSse } from "@agentic/console-kit/sse";
@@ -111,7 +112,7 @@ export function makeRunInput(text: string, forwarded: Record<string, string> = {
 
 async function problem(res: Response): Promise<{ message: string; error?: string }> {
   try {
-    const j = (await res.json()) as { message?: unknown; error?: unknown };
+    const j = (await (await inPlainWords(res)).json()) as { message?: unknown; error?: unknown };
     return {
       message: typeof j.message === "string" && j.message ? j.message : MESSAGES.generic,
       error: typeof j.error === "string" ? j.error : undefined,

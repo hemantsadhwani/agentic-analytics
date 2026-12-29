@@ -41,7 +41,7 @@ function mount(run: RunSnapshot, { on = true, who = {}, reply = () => json({ id:
   );
 }
 
-beforeEach(() => setSession({ token: () => "t", onExpired: () => {} }));
+beforeEach(() => setSession({ token: () => "t", expired: () => false, onExpired: () => {} }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Continue as a long investigation", () => {

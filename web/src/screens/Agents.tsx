@@ -1,5 +1,6 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { StatusPill } from "@agentic/console-kit/status-pill";
+import { useAnswer } from "@/api/answer";
 import { getAgents, getQuality, towerKeys, type Quality } from "@/api/tower";
 import type { Said } from "@/api/long";
 import { Loaded } from "@/components/Loaded";
@@ -9,8 +10,8 @@ import { percent, TALKS } from "@/words";
 
 /** One card per agent, after the one part of the team that is no agent. */
 export function Agents() {
-  const agents = useQuery({ queryKey: towerKeys.agents, queryFn: getAgents });
-  const quality = useQuery({ queryKey: towerKeys.quality, queryFn: getQuality });
+  const agents = useAnswer(towerKeys.agents, getAgents);
+  const quality = useAnswer(towerKeys.quality, getQuality);
   return (
     <Page title="Agents" intro="The work is divided on purpose. Each agent has one job, its own tools and limits, and its own test.">
       <Watcher />
