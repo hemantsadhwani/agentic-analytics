@@ -83,6 +83,7 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
             "agentic_reporting.core.demand_review", "agentic_reporting.core.providers",
             "agentic_reporting.core.store", "agentic_reporting.data",
             "agentic_reporting.data.ingest", "agentic_reporting.data.ingest.parsers",
+            "agentic_reporting.data.schema_graph",
             "agentic_reporting.workflows", "agentic_reporting.workflows.tower", "forecasting",
             "finetuning", "finetuning.reader", "demand_agent", "sales_pipeline"]
 
