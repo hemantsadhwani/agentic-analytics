@@ -1,0 +1,4 @@
+{
+ "about": "The improvement team answers no user and ships nothing by itself, so the release gate asks it nothing. Planted faults measure it.",
+ "measured_by": "eval/improvement_proof.py"
+}

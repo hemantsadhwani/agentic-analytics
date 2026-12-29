@@ -1,0 +1,10 @@
+{
+ "about": "What the release gate asks the action agent: a ticket for the planners, one for a sales manager, one for the total, one for a data gap, and a case where no ticket fits.",
+ "questions": [
+  {"eval": "action_eval", "case": "Accessories|Canada:2013-06"},
+  {"eval": "action_eval", "case": "Bikes|Canada:2013-06"},
+  {"eval": "action_eval", "case": "Components|France:2013-06"},
+  {"eval": "action_eval", "case": "total:2013-07"},
+  {"eval": "action_eval", "case": "gap:Reseller:2013-11"}
+ ]
+}

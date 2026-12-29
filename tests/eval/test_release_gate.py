@@ -234,7 +234,7 @@ def test_every_agent_has_gate_questions_and_there_are_about_thirty() -> None:
     assert {question.eval for asked in questions.values() for question in asked} <= set(gate_questions.ASKERS)
 
 
-@pytest.mark.parametrize("agent", ["sales_chat", "investigation", "report"])
+@pytest.mark.parametrize("agent", ["sales_chat", "investigation", "report", "action"])
 def test_the_offline_models_answer_every_gate_question(agent: str) -> None:
     """The demand agent's questions need a pipeline run (50 s): CI asks them with --fake."""
     if not (prompts.ROOT / "samples" / "adventureworks.sqlite").is_file():

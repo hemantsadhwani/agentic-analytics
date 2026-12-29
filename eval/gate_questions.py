@@ -25,7 +25,15 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from agentic_reporting.core import prompts
-from eval import chat_eval, demand_agent_eval, forecast_chat_eval, investigate_eval, rag_eval, report_eval
+from eval import (
+    action_eval,
+    chat_eval,
+    demand_agent_eval,
+    forecast_chat_eval,
+    investigate_eval,
+    rag_eval,
+    report_eval,
+)
 
 GATE_FILE = Path("evals") / "gate.json"
 PROVIDER = "bedrock-converse"
@@ -232,9 +240,20 @@ def _review_problems(result: dict[str, Any]) -> list[str]:
     return []
 
 
+def _ask_action(cases: list[str], bench: Bench) -> Problems:
+    golden = _golden(action_eval.CASES, "cases", "id")
+    writer = action_eval.GoodWriter() if bench.fake else bench.product.sql_p
+    found: Problems = {}
+    for case in cases:
+        row = _pick(golden, case)
+        found[case] = action_eval.problems_of(row, action_eval.propose(action_eval.case_of(row), writer))
+    return found
+
+
 ASKERS: dict[str, Callable[[list[str], Bench], Problems]] = {
     "chat_eval": _ask_sql, "forecast_chat_eval": _ask_forecast, "rag_eval": _ask_documents,
-    "investigate_eval": _ask_investigation, "report_eval": _ask_report, "demand_agent_eval": _ask_demand}
+    "investigate_eval": _ask_investigation, "report_eval": _ask_report, "demand_agent_eval": _ask_demand,
+    "action_eval": _ask_action}
 
 
 def _golden(path: Path, items: str, key: str) -> dict[str, dict[str, Any]]:
