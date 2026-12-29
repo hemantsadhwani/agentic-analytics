@@ -58,6 +58,8 @@ How to run it on AWS: [the runbook](../../../docs/runbooks/control_tower.md).
   yes stays open, and the yes can be sent again after two minutes.
 - **An open review does not hold the case.** When a demand planner must still sign, the case says so and goes on.
 - **A replay never hard-codes a month.** The months come from the forecast store: June, July and September 2013.
+- **Each owner has a turn.** The next press replays the next month. The turn is remembered for one hour, so a
+  new sitting starts with June. The warm-up uses up no turn: the press after it replays the same month.
 
 ## Who owns what
 Five streams build on this frame at the same time. Each edits only its own files, and new files beside them.

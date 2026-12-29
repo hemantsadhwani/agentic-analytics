@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -41,9 +42,24 @@ def machine() -> Machine:
     return Machine()
 
 
+class Clock:
+    """A clock that a test moves by hand."""
+
+    def __init__(self) -> None:
+        self.now = time.time()
+
+    def __call__(self) -> float:
+        return self.now
+
+
 @pytest.fixture
-def button(machine: Machine) -> Replays:
-    state = MemoryStore()
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def button(machine: Machine, clock: Clock) -> Replays:
+    state = MemoryStore(clock)
     return Replays(state, Runs(state, machine), lambda: MONTHS, NoRate(), MemoryBudget(10, 5.0))
 
 
@@ -66,6 +82,21 @@ def test_without_a_month_the_next_one_in_turn_is_replayed(button: Replays) -> No
 def test_the_turn_goes_on_after_a_month_that_was_asked_for(button: Replays) -> None:
     button.start(ASHA, "2013-07")
     assert button.start(ASHA, None).month == "2013-09"
+
+
+def test_the_warm_up_does_not_use_up_a_turn(button: Replays) -> None:
+    assert button.start(ASHA, None, keeps_turn=True).month == "2013-06"
+    assert button.start(ASHA, None).month == "2013-06"                   # the first press of the demo
+    assert button.start(ASHA, None, keeps_turn=True).month == "2013-07"
+    assert button.start(ASHA, None).month == "2013-07"
+
+
+def test_a_new_sitting_starts_with_the_first_month(button: Replays, clock: Clock) -> None:
+    button.start(ASHA, None)
+    clock.now += 50 * 60
+    assert button.start(ASHA, None).month == "2013-07"                   # the same sitting
+    clock.now += 61 * 60
+    assert button.start(ASHA, None).month == "2013-06"
 
 
 def test_a_month_without_a_change_is_refused_and_starts_nothing(button: Replays, machine: Machine) -> None:

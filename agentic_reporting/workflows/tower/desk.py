@@ -44,10 +44,10 @@ def start_replay(caller: Caller, month: str | None) -> ReplayStarted:
 
 def warm_up(caller: Caller) -> ReplayStarted:
     """Wake the graph database and the demand agent, and start one replay run for this approver. The run
-    itself wakes the tower's own function."""
+    itself wakes the tower's own function. It uses up no turn: the next press replays the same month."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         waking = [pool.submit(_wake_graph), pool.submit(_wake_demand_agent)]
-        started = start_replay(caller, None)
+        started = replays_from_env().start(caller.owner, None, keeps_turn=True)
         for call in waking:
             call.result()
     return started

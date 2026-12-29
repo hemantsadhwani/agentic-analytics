@@ -4,6 +4,10 @@
 
 ``months`` are the months in which something was outside its forecast range. They are read from the forecast
 store, so a press never starts a run that has nothing to open.
+
+**The turn.** Each owner's next month is remembered for one hour after their last press, so a new sitting
+starts with the first month again (June 2013). The warm-up before a demo uses up no turn: the next press
+replays the month that the warm-up replayed.
 """
 
 from __future__ import annotations
@@ -22,12 +26,12 @@ from agentic_reporting.core.ratelimit import RateLimiter, open_limiter
 from agentic_reporting.core.refusals import NotNow
 from agentic_reporting.core.store.base import PutOptions, StateStore
 from agentic_reporting.workflows.tower import caps
-from agentic_reporting.workflows.tower.records import REPLAY_DAYS
 from agentic_reporting.workflows.tower.runs import Runs, Watch, runs_from_env
 from agentic_reporting.workflows.tower.sighting import month_words
 from agentic_reporting.workflows.tower.views import ReplayStarted
 
 TURN_KIND, TURN_KEY = "tower_replay", "last"        # the month this owner replayed last
+TURN_SECONDS = 3600                                 # then a new sitting begins, with the first month
 _DOWNLOAD = threading.Lock()                        # two presses at once must not write the copy together
 
 
@@ -41,17 +45,18 @@ class Replays:
     budget: Any
     paused: bool = False
 
-    def start(self, owner: str, month: str | None) -> ReplayStarted:
+    def start(self, owner: str, month: str | None, *, keeps_turn: bool = False) -> ReplayStarted:
         """Start one replay that belongs to ``owner``. No month: the one after their last.
-        ``NotNow`` when there is nothing to open, ``LimitReached`` when a cap is used up."""
+        ``keeps_turn``: the next press gets the same month again (the warm-up). ``NotNow`` when there is nothing to open, ``LimitReached`` when a cap is used up."""
         chosen = self._chosen(owner, month)
         caps.check_on(self.paused)
         caps.check_rate(self.limiter, owner)
         caps.check_day(self.state, owner, self.budget)
         run = f"r-{uuid.uuid4().hex[:16]}"
         self.runs.watch(Watch(month=chosen, run=run, owner=owner))
-        self.state.put(owner, TURN_KIND, TURN_KEY, {"month": chosen},
-                       PutOptions(expires_at=int(time.time()) + REPLAY_DAYS * 86400))
+        if not keeps_turn:
+            self.state.put(owner, TURN_KIND, TURN_KEY, {"month": chosen},
+                           PutOptions(expires_at=int(time.time()) + TURN_SECONDS))
         return ReplayStarted(run_id=run, month=chosen)
 
     def _chosen(self, owner: str, month: str | None) -> str:

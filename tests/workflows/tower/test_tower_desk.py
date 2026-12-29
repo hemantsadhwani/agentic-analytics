@@ -80,10 +80,12 @@ def test_the_warm_up_wakes_both_and_starts_one_replay(monkeypatch: pytest.Monkey
     woken: list[str] = []
     started = ReplayStarted(run_id="r-1", month="2013-06")
 
-    def start(caller: Caller, month: Any) -> ReplayStarted:
-        woken.append("replay")
-        return started
-    monkeypatch.setattr(desk, "start_replay", start)
+    class Button:
+        def start(self, owner: str, month: Any, *, keeps_turn: bool) -> ReplayStarted:
+            woken.append("replay")
+            assert (owner, month, keeps_turn) == ("u:asha", None, True)
+            return started
+    monkeypatch.setattr(desk, "replays_from_env", Button)
     monkeypatch.setattr(desk, "_wake_graph", lambda: woken.append("graph"))
     monkeypatch.setattr(desk, "_wake_demand_agent", lambda: woken.append("demand agent"))
     assert desk.warm_up(ASHA) == started
