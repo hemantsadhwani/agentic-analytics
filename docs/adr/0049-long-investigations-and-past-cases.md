@@ -54,7 +54,6 @@ flowchart LR
 - **More rounds are not proven to find more.** Eleven of the thirteen measured questions ended after two rounds, one after one and one after six. No question set needs many.
 - **It cannot explain a percentage.** It shows how each part's own percentage moved, and says that no part explains the change.
 - **The knowledge graph has no version.** What it said is kept with the job, but nobody can see whether the graph changed in between. An answer that used it says so.
-- **It does not read learned words.** A word the product learned from its users ([ADR-0046](0046-learning-new-names.md)) works in the chat. In a long investigation it is an unknown word, and the question is refused.
 
 ## Settled with the owner, 28 Dec 2026
 1. **No approval.** This also ended the question who may read an answer before it is approved.

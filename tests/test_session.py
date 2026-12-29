@@ -146,10 +146,10 @@ def test_forget_everything_asks_then_deletes(db: Path) -> None:
     assert deps.store.get("u:asha", "thread", t.thread) is not None
 
 
-@pytest.mark.parametrize("kept", [(), ("learner",), ("cases",), ("learner", "cases")])
+@pytest.mark.parametrize("kept", [(), ("cases",)])
 def test_forget_everything_names_only_what_this_deployment_keeps(db: Path, kept: tuple[str, ...]) -> None:
-    asked = memory.forget_all_ask(words="learner" in kept, cases="cases" in kept)
-    assert ("words you explained" in asked, "past cases" in asked) == ("learner" in kept, "cases" in kept)
+    asked = memory.forget_all_ask(cases="cases" in kept)
+    assert ("past cases" in asked) == ("cases" in kept)
     assert asked.endswith("Reply 'yes' to confirm.")
     if not kept:
         assert ask_as(ASHA, "forget everything", make_deps(db)).answer.text == asked == (

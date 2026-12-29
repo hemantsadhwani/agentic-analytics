@@ -10,7 +10,7 @@ A key is a relative path with forward slashes, made of ``[A-Za-z0-9._-]`` segmen
 ``.``, a leading slash, a backslash and a drive letter are all refused, so a key can never
 point outside the folder or the prefix.
 
-Two writes are safe when somebody else writes at the same moment (the learned names, ADR-0046):
+Two writes are safe when somebody else writes at the same moment:
 ``put_new`` never replaces a file, and ``replace`` writes only over the content the caller read.
 In S3 both are one conditional write.
 """

@@ -210,30 +210,9 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
                        agentcore.py = the same agent as one web server, for AgentCore Runtime. TRIAL ONLY (ADR-0051, 28 Dec
                        2026: stays on Lambda); infra/agentcore_trial/ = its own root (provider 6, local state), eval/agentcore_trial.py
-agentic_reporting/learning/   the learning loop (ADR-0046): new names for known things, prepared monthly; a named
-                       PERSON SAYS YES TO EVERY WORD before anybody gets it (way A, the owner's choice, 28 Dec 2026). OFF
-                       (LEARNING_ENABLED unset; Terraform learning_enabled = false), NOT deployed. learner.py = the
-                       app's side; steps.py = group, propose, route, test, release (each writes one file once);
-                       routing.py = code decides, never the model; library.py = versions + pointer, and the GATE:
-                       `_move` is the only function that moves the pointer, and it refuses a version with a name that no
-                       yes covers (approvals.py). asking.py = the paper the person reads. Never add a second way to write
-                       live.json, and never let the job say yes (no code path; Terraform denies it learning/yeses.json).
-                       Lists and limits in specs/learning.yaml. `python -m agentic_reporting.learning
-                       show|waiting|yes|no|rollback|take-back|refuse|allow`.
-                       Saved: only the ONE unknown word a signed-in person then explained; nothing of visitors.
-                       eval/learning_eval.py = INVENTED crowds. BOTH proofs on real models FAILED: 27 Dec 2026, 0 of
-                       10 true words, nothing released; 28 Dec 2026, 5 of 10 true words and 2 false words live
-                       (both without a person in the loop)
-                       ("fixies", "TTC figure"; the committed eval/results/learning_proof2.json counts 1). Both lists
-                       are spent. Never say that it learns safely, that it passed, or that it learned from real users.
-                       Leave it off: the THIRD proof (28 Dec 2026, with an approver) FAILED too: 15 of 30 true words, 24
-                       needed; 0 false words live. The approver was an AI (docs/evidence/learning_proof3_approver.md),
-                       so never say that a person was tested. After three repairs the FOURTH run hit its $0.30 cap: NO
-                       RESULT, and it could not have passed (16 true words reached the approver). Never say that the
-                       repairs were proven. Both lists are spent as well: do not tune a rule or a list to
-                       the spent words. A new proof needs a new sealed list. The approver's page is
-                       eval/learning_owner.py; a run that stopped only goes on (--continue), never starts again.
-                       chat_audit.py = the chat's hash-chained log. Runbook docs/runbooks/learning.md
+agentic_reporting/corrections.py   finds "no, I meant ..." and what it names; all that is left of the learning loop
+                       (ADR-0046, removed 29 Dec 2026: its proofs failed). No caller yet. Never say that the product learns
+                       from its users. chat_audit.py = the chat's hash-chained log
 agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
                        specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN

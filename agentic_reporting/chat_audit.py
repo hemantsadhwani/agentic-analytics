@@ -50,10 +50,6 @@ class _Audit:
                "compare": _audit_compare(answer.compare)}
         if answer.cypher:
             rec["cypher"] = answer.cypher
-        if answer.versions:                     # which ontology, which learned names (ADR-0046)
-            rec["versions"] = answer.versions
-        if answer.learned:
-            rec["learned"] = {used["typed"]: used["target"] for used in answer.learned}
         if answer.reader:                       # the model's reading, kept with the answer
             rec["reader"] = {k: answer.reader.get(k) for k in (
                 "model", "outcome", "request", "problems", "error", "latency_ms")}

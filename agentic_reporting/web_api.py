@@ -200,7 +200,6 @@ class Web:
         self._deps.graph = getattr(app, "knowledge_graph", lambda: None)()
         self._deps.reader = getattr(app, "reader", None)
         self._deps.cases = self._past_cases()             # for "forget everything"
-        self._deps.learner = getattr(app, "learner", None)
         return self._deps
 
     def _past_cases(self) -> Any:
@@ -237,8 +236,7 @@ class Web:
             m.update(route=t.answer.route, status=t.status, cost_usd=t.answer.cost_usd)
         log({"event": "me_ask", "user": user.user_id, "thread": t.thread, "turn": t.turn,
              "status": t.status, "route": t.answer.route, "cost_usd": round(t.answer.cost_usd, 7),
-             "latency_ms": int((time.perf_counter() - t0) * 1000),
-             **({"versions": t.answer.versions} if t.answer.versions else {})})
+             "latency_ms": int((time.perf_counter() - t0) * 1000)})
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
