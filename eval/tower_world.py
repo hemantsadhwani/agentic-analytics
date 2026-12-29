@@ -5,23 +5,23 @@
     world.cases("u:asha")                        # every case, where it stopped
 
 Real here: the watcher, the store, the steps, the state machine's own definition (the file Terraform
-deploys, run by ``eval/state_machine.py``), the investigation team's code, the A2A call, and the demand agent
-with its worker and its rules on the sample store. Stand-ins: the models (``Scripted``), the clock's waits,
-the tokens' signing key, and the action agent (``action_stand_ins``), which another part of the build brings.
+deploys, run by ``eval/state_machine.py``), the investigation team's code, the A2A call, the demand agent
+with its worker and its rules on the sample store, the action agent, its rules and the tickets MCP server
+with the built-in store. Stand-ins: the models (``Scripted``), the clock's waits and the tokens' signing key.
 """
 
 from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 import httpx
 
+from agentic_reporting.agents.action.ticket_items import TicketItems
+from agentic_reporting.agents.action.tickets_client import tickets_from_env
 from agentic_reporting.agents.investigation.investigator import Investigator
 from agentic_reporting.agents.investigation.long.ledger import Ledger
 from agentic_reporting.agents.investigation.long.states import StepFunctions
@@ -31,19 +31,14 @@ from agentic_reporting.core.demand_review.client import DemandAgent
 from agentic_reporting.core.providers.base import ProviderUnavailable
 from agentic_reporting.core.providers.testing import FakeProvider
 from agentic_reporting.core.ratelimit import MemoryRateLimiter
+from agentic_reporting.core.store import StateStore
 from agentic_reporting.core.store.memory import MemoryStore
 from agentic_reporting.core.tokens import TokenVerifier
 from agentic_reporting.data.documents import Documents, load_chunks
-from agentic_reporting.workflows.tower import handler, steps, store
+from agentic_reporting.workflows.tower import handler, store
 from agentic_reporting.workflows.tower.bench import Bench
 from agentic_reporting.workflows.tower.caps import book_of
-from agentic_reporting.workflows.tower.records import (
-    Case,
-    ProposedAction,
-    RuleResult,
-    Ticket,
-    choose_ticket,
-)
+from agentic_reporting.workflows.tower.records import Case
 from agentic_reporting.workflows.tower.replays import Replays
 from agentic_reporting.workflows.tower.runs import Runs
 from agentic_reporting.workflows.tower.views import ReplayStarted
@@ -54,6 +49,7 @@ from demand_agent.door import Signin
 from demand_agent.note import NoteFake
 from demand_agent.taskstore import ReviewStore, SqliteTable
 from demand_agent.worker import WorkerDeps, review
+from eval.action_eval import GoodWriter
 from eval.demand_sample import Sample
 from eval.demand_wire import AGENT_URL, FunctionUrl
 from eval.state_machine import StateMachine, definition
@@ -71,8 +67,8 @@ def machine_definition() -> dict[str, Any]:
 
 
 class Scripted:
-    """The investigation's model, offline: a valid summary, no document cited. Any other ask fails, and the
-    team then does what it does when a model is down. Each reply costs ``cost`` dollars."""
+    """The models, offline: a valid summary, no document cited, and a correct draft of a ticket. Any other ask
+    fails, and the team then does what it does when a model is down. Each reply costs ``cost`` dollars."""
 
     name, model = "fake", "fake-investigator"
 
@@ -84,6 +80,8 @@ class Scripted:
         role = call["schema"].__name__ if call.get("schema") else "text"
         with self._lock:
             self.asked.append(role)
+        if role == "TicketDraft":
+            return GoodWriter().complete(**call).model_copy(update={"cost_usd": self.cost})
         replies = {"Summary": {"text": "The change is concentrated in one place."},
                    "RagAnswer": {"found": False, "text": "", "citations": []}}
         if role not in replies:
@@ -106,46 +104,46 @@ class Tokens:
         """Nothing is kept."""
 
 
+def demand_agent_here(made: Sample, db: Path, tokens: Tokens, state: StateStore) -> Reviews:
+    """The caller's side of the demand agent, over the agent's own front door and worker."""
+    keys, tasks = tokens.keys, ReviewStore(SqliteTable(":memory:"))
+    worker = WorkerDeps(store=tasks, forecast_store=lambda: made.store, warehouse=lambda: db,
+                        provider=NoteFake, retest=made.retest)
+    signin = Signin(TokenVerifier(keys.issuer, AGENT_CLIENT, key_for=keys.key_for),
+                    TokenVerifier(keys.issuer, WEB_CLIENT, key_for=keys.key_for), RESOURCE)
+    network = FunctionUrl(Deps(store=tasks, dispatch=lambda task, trace: review(task, trace, worker),
+                               signin=signin, token_url=f"{AGENT_URL}/token", resource=RESOURCE))
+    http = httpx.Client(transport=network, base_url=AGENT_URL)
+    return Reviews(DemandAgent(AGENT_URL, tokens, http), state)
+
+
 class TowerWorld:
     """The tower and the demand agent, joined by their own wire format."""
 
     def __init__(self, made: Sample, db: Path) -> None:
         self.state, self.budget = MemoryStore(), MemoryBudget(1000, 5.0)
         self.model, self.tokens = Scripted(), Tokens(DevKeys())
-        self.tickets_opened: list[str] = []
         self.machine = StateMachine(machine_definition(), invoke=self._invoke)
         self.runs = Runs(self.state, StepFunctions("arn:tower", self.machine))
         self.before_step: Callable[[dict[str, Any]], None] = lambda payload: None
         self.after_step: Callable[[dict[str, Any]], None] = lambda payload: None
         chunks, _ = load_chunks(db)
         self.bench = Bench(
-            state=self.state, runs=self.runs, forecasts=made.store, writer=self.model, tickets=self,
+            state=self.state, runs=self.runs, forecasts=made.store, writer=self.model,
+            tickets=tickets_from_env(self.state), tickets_today=TicketItems(self.state).today,
             ledger=Ledger(self.state, None, self.budget, book_of=lambda case: book_of(case.owner)),
             investigator=Investigator(db, self.model, docs=Documents(chunks, self.model),
                                       forecasts=str(made.store)),
-            tickets_today=lambda: None, reviews=self._reviews(made, db), sleep=lambda seconds: None)
+            reviews=demand_agent_here(made, db, self.tokens, self.state), sleep=lambda seconds: None)
         self.replays = Replays(self.state, self.runs, lambda: _months(made.store), MemoryRateLimiter(),
                                self.budget)
-
-    def _reviews(self, made: Sample, db: Path) -> Reviews:
-        """The caller's side of the demand agent, over the agent's own front door and worker."""
-        keys, tasks = self.tokens.keys, ReviewStore(SqliteTable(":memory:"))
-        worker = WorkerDeps(store=tasks, forecast_store=lambda: made.store, warehouse=lambda: db,
-                            provider=NoteFake, retest=made.retest)
-        signin = Signin(TokenVerifier(keys.issuer, AGENT_CLIENT, key_for=keys.key_for),
-                        TokenVerifier(keys.issuer, WEB_CLIENT, key_for=keys.key_for), RESOURCE)
-        network = FunctionUrl(Deps(store=tasks, dispatch=lambda task, trace: review(task, trace, worker),
-                                   signin=signin, token_url=f"{AGENT_URL}/token", resource=RESOURCE))
-        http = httpx.Client(transport=network, base_url=AGENT_URL)
-        return Reviews(DemandAgent(AGENT_URL, self.tokens, http), self.state)
 
     # --- running it ---------------------------------------------------------------------------------
 
     def _invoke(self, payload: dict[str, Any]) -> dict[str, Any]:
         """The function behind every step. The two hooks let a test stop a worker before or after it."""
         self.before_step(payload)
-        with action_stand_ins(self.tickets_opened):
-            reply = handler.work(self.bench, payload)
+        reply = handler.work(self.bench, payload)
         self.after_step(payload)
         return reply
 
@@ -172,32 +170,3 @@ def _months(path: Path) -> list[str]:
         return changed_months(forecasts)
     finally:
         forecasts.close()
-
-
-# --- the action agent's stand-ins -------------------------------------------------------------------------
-
-@contextmanager
-def action_stand_ins(opened: list[str]) -> Iterator[None]:
-    """``propose``, ``check_rules`` and ``act`` as code alone, by the same choice of ticket. ``opened``
-    collects the case ids of the tickets that were opened."""
-    def act(case: Case, tickets: Any) -> Case:
-        if case.id not in opened:
-            opened.append(case.id)
-        ticket = Ticket(id=f"T-{case.id[2:]}", backend="builtin", url=f"/cases/{case.id}")
-        return case.changed(status="close", closed_as="ticket_opened", ticket=ticket)
-
-    with (mock.patch.object(steps, "propose", _propose), mock.patch.object(steps, "check_rules", _rules),
-          mock.patch.object(steps, "act", act)):
-        yield
-
-
-def _propose(case: Case, writer: Any) -> Case:
-    choice = choose_ticket(case.kind, case.finding, case.review.verdict if case.review else None)
-    if choice is None:
-        return case.changed(status="close", closed_as="no_action")
-    return case.changed(action=ProposedAction(kind=choice.kind, owner=choice.owner, title=case.title,
-                                              body="Please look at this.", facts=case.facts))
-
-
-def _rules(case: Case, today: Any) -> list[RuleResult]:
-    return [RuleResult(rule="safe_text", passed=True)]

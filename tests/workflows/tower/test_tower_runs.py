@@ -11,6 +11,11 @@ import pytest
 pytest.importorskip("a2a")
 pytest.importorskip("jwt")
 
+from agentic_reporting.agents.action.tickets_contract import (  # noqa: E402
+    OpenedTicket,
+    OpenTicketIn,
+    TicketsUnavailable,
+)
 from agentic_reporting.core.day_budget import MemoryBudget  # noqa: E402
 from agentic_reporting.workflows.tower import store  # noqa: E402
 from agentic_reporting.workflows.tower.board import board_of, rows_of  # noqa: E402
@@ -36,6 +41,13 @@ def yes(world: TowerWorld, case: Case) -> None:
 
 def waiting(world: TowerWorld, owner: str = ASHA) -> list[Case]:
     return [case for case in world.cases(owner) if case.status == "wait_for_person"]
+
+
+class NoTickets:
+    """A ticket system that does not answer."""
+
+    def open(self, request: OpenTicketIn) -> OpenedTicket:
+        raise TicketsUnavailable("The ticket system does not answer.")
 
 
 def test_one_press_carries_each_case_to_a_person_or_to_its_end(world: TowerWorld) -> None:
@@ -65,7 +77,8 @@ def test_a_yes_opens_one_ticket_and_closes_the_case(world: TowerWorld) -> None:
     world.finish()
     done = store.read(world.state, ASHA, case.id)
     assert (done.status, done.closed_as) == ("close", "ticket_opened")
-    assert world.tickets_opened == [case.id]
+    assert done.ticket.id == f"T-{case.id[2:]}"
+    assert world.bench.tickets_today().tickets == 1
 
 
 def test_a_case_that_was_dismissed_meanwhile_stops_at_the_next_step(world: TowerWorld) -> None:
@@ -91,7 +104,7 @@ def test_a_worker_that_dies_at_every_step_loses_nothing_and_pays_once(world: Tow
     setattr(world, when, die_once)
     world.press(ASHA, "2013-09")
     assert len(waiting(world)) == len(world.cases(ASHA)) == 2
-    assert world.budget.status()["spent_usd"] == pytest.approx(0.002)        # two cases, one reply each
+    assert world.budget.status()["spent_usd"] == pytest.approx(0.004)        # two cases, two replies each
     assert len(killed) == 1 + 2 * 6                                          # the look, and six steps a case
 
 
@@ -108,21 +121,16 @@ def test_a_step_that_keeps_failing_closes_the_case_and_says_where(world: TowerWo
 
 def test_a_yes_is_kept_when_the_ticket_cannot_be_opened(world: TowerWorld,
                                                          monkeypatch: pytest.MonkeyPatch) -> None:
-    from eval import tower_world
     world.press(ASHA, "2013-09")
-    case = waiting(world)[0]
-
-    def down(case: Case, tickets: Any) -> Case:
-        raise RuntimeError("the ticket system does not answer")
-    real = tower_world.action_stand_ins
-    monkeypatch.setattr("eval.tower_world.action_stand_ins", lambda opened: _acting(down))
+    case, tickets = waiting(world)[0], world.bench.tickets
+    world.bench.tickets = NoTickets()
     yes(world, case)
     world.finish()
     kept = store.read(world.state, ASHA, case.id)
     row = next(row for row in board_of(kept, rows_of(world.state, kept)).rows if row.step == "act")
     assert (kept.status, kept.said_yes, row.state) == ("act", True, "failed")
     assert "send it again" in row.found
-    monkeypatch.setattr("eval.tower_world.action_stand_ins", real)
+    world.bench.tickets = tickets
     monkeypatch.setattr("agentic_reporting.workflows.tower.runs.AGAIN_SECONDS", 1)      # two minutes later
     world.runs.act(case.id)
     world.finish()
@@ -149,13 +157,6 @@ def test_a_mistake_in_our_own_code_is_not_tried_again(world: TowerWorld) -> None
     world.before_step = refuse
     world.press(ASHA, "2013-09")
     assert len(asked) == len(set(asked)) == 2
-
-
-def _acting(act: Any) -> Any:
-    from unittest import mock
-
-    from agentic_reporting.workflows.tower import steps
-    return mock.patch.object(steps, "act", act)
 
 
 def test_a_newer_replay_replaces_the_older_ones_of_the_same_owner_only(world: TowerWorld) -> None:
@@ -199,4 +200,4 @@ def test_the_dollars_of_visitors_go_into_one_book(world: TowerWorld) -> None:
     world.press(ASHA, "2013-09")
     books = {owner: sum(item["usd"] for _, item in world.state.query(owner, "tower_replays"))
              for owner in ("org", ASHA, VISITOR)}
-    assert books == {"org": pytest.approx(0.002), ASHA: pytest.approx(0.002), VISITOR: 0}
+    assert books == {"org": pytest.approx(0.004), ASHA: pytest.approx(0.004), VISITOR: 0}
