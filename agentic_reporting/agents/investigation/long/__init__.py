@@ -18,7 +18,6 @@ package runs the same agents, checker and writer as a job that survives a crash:
 * ``steps``     what every step asks first, and which one runs; ``step``: one step at work;
 * ``rounds``    start, choose, test, check, save; ``answer``: write, keep, fail;
 * ``handler``   the Lambda; ``wiring``: the parts put together from the environment;
-* ``states``    the one call to Step Functions;
 * ``cases``     past cases: saved, found by meaning, readable only by who may read their data;
 * ``question``  reads a "why" question by code, as the chat does;
 * ``desk``      start, read, stop: what the API calls; ``views``: what the page gets.

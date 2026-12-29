@@ -9,8 +9,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from agentic_reporting.agents.investigation.long.records import Job
-
 
 class StepFunctions:
     """One state machine, by its ARN."""
@@ -25,10 +23,6 @@ class StepFunctions:
             import boto3
             self._client = boto3.client("stepfunctions")
         return self._client
-
-    def launch(self, job: Job) -> None:
-        """Start a long investigation. Its input holds ids only: the rest is read from the store."""
-        self.start(job.id, {"job": job.id, "owner": job.owner})
 
     def start(self, name: str, data: dict[str, Any]) -> None:
         """Start the execution ``name`` with ``data``, or nothing when there was one of that name."""

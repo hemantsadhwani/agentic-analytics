@@ -22,11 +22,11 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Protocol
 
 from agentic_reporting.agents.investigation.long.records import iso, seconds_of
 from agentic_reporting.core.chat_limits import KIND as DAY_KIND
-from agentic_reporting.core.day_budget import step_mark
+from agentic_reporting.core.day_budget import DayBook, step_mark
 from agentic_reporting.core.store.base import AddOptions, PutOptions, StateStore
 
 LOG = logging.getLogger(__name__)
@@ -42,12 +42,6 @@ class Job(Protocol):
 
     @property
     def owner(self) -> str: ...
-
-
-class DayBook(NamedTuple):
-    """Where the dollars of a day are counted: an owner's counter of one kind."""
-    owner: str
-    kind: str
 
 
 def own_day(job: Job) -> DayBook:
