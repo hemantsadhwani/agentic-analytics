@@ -30,8 +30,16 @@ from agentic_reporting.core.store.base import (
 
 DEFAULT_URL = "sqlite:///.agentic_reporting/state.sqlite"
 
-__all__ = ["DEFAULT_URL", "ORG", "AddOptions", "PutOptions", "StateStore", "check_names", "open_store",
-           "valid_owner"]
+__all__ = ["DEFAULT_URL", "ORG", "AddOptions", "PutOptions", "StateStore", "check_names", "open_from_env",
+           "open_store", "valid_owner"]
+
+
+def open_from_env() -> StateStore:
+    """The product's state: the table ``$STATE_TABLE`` in the cloud, else ``$STATE_STORE``, else memory
+    (a local run: what is kept lasts as long as the process)."""
+    if table := os.environ.get("STATE_TABLE"):
+        return open_store(f"dynamodb://{table}")
+    return open_store(os.environ.get("STATE_STORE") or "memory://")
 
 
 def open_store(url: str | None = None) -> StateStore:

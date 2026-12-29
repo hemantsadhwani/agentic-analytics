@@ -61,13 +61,18 @@ def bearer_token(event: dict[str, Any]) -> str | None:
     return token[7:].strip() if token[:7].lower() == "bearer " else token
 
 
+def known_first_name(owner: str, store: Any) -> str | None:
+    """The first name kept for ``owner``, or None. It asks nobody: for a name shown to other people."""
+    cached = store.get(owner, KIND, KEY)
+    return cached["name"] if cached and isinstance(cached.get("name"), str) else None
+
+
 def with_first_name(user: User, store: Any, token: str | None, userinfo: UserInfo | None,
                     *, now: float) -> User:
     """``user`` with ``name`` = their cached or fetched first name, else "Google user"."""
     owner = owner_of(user)
-    cached = store.get(owner, KIND, KEY)
-    if cached and isinstance(cached.get("name"), str):
-        return replace(user, name=cached["name"])
+    if known := known_first_name(owner, store):
+        return replace(user, name=known)
     if userinfo is None or not token:
         return replace(user, name=GOOGLE_NAME)
     try:
