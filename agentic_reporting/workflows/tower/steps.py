@@ -52,12 +52,13 @@ class Did:
 
 
 def open_step(bench: Bench, case: Case, log: Worklog) -> Did:
-    """Check that the case may run: the product is on, and the day's caps are not used up."""
+    """Check that the case may run: the product is on, and the day's caps are not used up. A case that may
+    not closes as ``stopped_by_limit``, and the row says which limit it was."""
     try:
         caps.check_on(bench.paused)
         caps.check_day(bench.state, case.owner, bench.ledger.budget)
     except LimitReached as reached:
-        return Did(case.changed(status="close", closed_as="failed"), Result(str(reached), state="failed"))
+        return Did(case.changed(status="close", closed_as="stopped_by_limit"), Result(str(reached)))
     return Did(case, Result("The case may run."))
 
 

@@ -239,9 +239,9 @@ def agent_cards() -> quality.AgentCards:
     ran = quality.AgentNumbers(runs=12, errors=0, p50_seconds=24.0, cost_usd=0.0412)
     reviewed = quality.AgentNumbers(runs=5, errors=1, p50_seconds=25.1, cost_usd=0.0005)
     return quality.AgentCards(release=RELEASE, agents=[
-        quality.AgentCard(manifest=investigation, prompt_hashes={"writer": "9f2c41d07a3b"}, numbers=ran),
-        quality.AgentCard(manifest=demand, prompt_hashes={"writer": "51be0c77d2e9"}, numbers=reviewed),
-        quality.AgentCard(manifest=action, prompt_hashes={"writer": "c08d6a1f4e52"}, numbers=None)],
+        quality.AgentCard(manifest=investigation, prompt_hashes={"writer": "9f2c41d07a3b"}, skill_hashes={}, numbers=ran),
+        quality.AgentCard(manifest=demand, prompt_hashes={"writer": "51be0c77d2e9"}, skill_hashes={}, numbers=reviewed),
+        quality.AgentCard(manifest=action, prompt_hashes={"writer": "c08d6a1f4e52"}, skill_hashes={}, numbers=None)],
         calls_without_stamp=CALLS_WITHOUT_STAMP)
 
 

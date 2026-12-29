@@ -23,6 +23,8 @@ def test_every_agent_has_a_card_with_the_prompts_of_the_release() -> None:
     assert page.release == "release-abc1234"
     assert [card.manifest for card in page.agents] == all_manifests()
     assert all(set(card.prompt_hashes) == set(card.manifest.prompts) for card in page.agents)
+    assert all(set(card.skill_hashes) == set(card.manifest.skills) for card in page.agents)
+    assert any(card.skill_hashes for card in page.agents)
 
 
 def test_numbers_are_the_agents_own_rows_and_an_unmeasured_agent_has_none() -> None:

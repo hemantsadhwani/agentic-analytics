@@ -35,6 +35,7 @@ def _build() -> AgentCards:
     numbers = {agent: AgentNumbers.model_validate(row) for agent, row in found.items()}
     return AgentCards(release=current_release(), agents=[
         AgentCard(manifest=manifest, prompt_hashes=record[manifest.name]["prompts"],
+                  skill_hashes=record[manifest.name]["skills"],
                   numbers=numbers.get(manifest.name)) for manifest in all_manifests()],
         calls_without_stamp=CALLS_WITHOUT_STAMP)
 

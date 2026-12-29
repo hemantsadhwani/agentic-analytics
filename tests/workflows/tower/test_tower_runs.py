@@ -108,6 +108,21 @@ def test_a_worker_that_dies_at_every_step_loses_nothing_and_pays_once(world: Tow
     assert len(killed) == 1 + 2 * 6                                          # the look, and six steps a case
 
 
+def test_a_viewer_reads_names_and_months_never_our_codes(world: TowerWorld) -> None:
+    world.press(ASHA, "2013-06")
+    codes, said = ("|", "p50", "2013-06", "Total units"), {}
+    for case in world.cases(ASHA):
+        rows = [row.found for row in board_of(case, rows_of(world.state, case)).rows]
+        lines = said[case.series] = [*case.finding.sentences, *rows]
+        assert not [line for line in lines if any(code in line for code in codes)]
+    canada, everything = said["Bikes|Canada"], said["total"]
+    assert canada[0].startswith("Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013")
+    assert "Forecast for Bikes in Canada in June 2013: 491; actual 269: outside the 80% band." in canada
+    assert everything[0].startswith("All products: units sold fell from 14,973")
+    assert everything[2] == ("Forecast check: the actual 9,662 units in June 2013 was outside the 80% band "
+                             "the forecast expected (middle 11,505).")
+
+
 def test_a_step_that_keeps_failing_closes_the_case_and_says_where(world: TowerWorld) -> None:
     def break_rules(payload: dict[str, Any]) -> None:
         if payload["step"] == "rules":
@@ -177,6 +192,7 @@ def test_the_live_watcher_opens_the_data_gap_once(world: TowerWorld) -> None:
     assert (gap.kind, gap.series, gap.month, gap.status) == ("data_gap", "Reseller", "2013-11",
                                                              "wait_for_person")
     assert (gap.action.owner, gap.review) == ("data-team", None)
+    assert gap.finding.sentences[1].startswith("Reseller: units sold rose from")
     assert "Review" not in world.machine.executions[f"{gap.id}-first"].path
 
 
@@ -184,8 +200,10 @@ def test_a_case_does_not_run_when_the_days_budget_is_used_up(world: TowerWorld) 
     world.bench.ledger.budget = MemoryBudget(10, 0.0)
     world.press(ASHA, "2013-09")
     case = world.cases(ASHA)[0]
-    assert case.closed_as == "failed"
-    assert "budget" in board_of(case, rows_of(world.state, case)).rows[0].found
+    assert case.closed_as == "stopped_by_limit"
+    first, *_, last = board_of(case, rows_of(world.state, case)).rows
+    assert (first.step, first.state) == ("open", "done") and "budget" in first.found
+    assert "limit" in last.found and "failed" not in last.found
     assert world.model.asked == []
 
 

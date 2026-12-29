@@ -32,9 +32,10 @@ class AgentNumbers(_View):
 
 
 class AgentCard(_View):
-    """One agent: its ``agent.yaml``, the prompts of this release, and how it does today."""
+    """One agent: its ``agent.yaml``, the prompts and skills of this release, and how it does today."""
     manifest: AgentManifest
     prompt_hashes: dict[str, str]
+    skill_hashes: dict[str, str]
     numbers: AgentNumbers | None
 
 

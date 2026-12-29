@@ -55,6 +55,7 @@ How to run it on AWS: [the runbook](../../../docs/runbooks/control_tower.md).
 ## Rules worth knowing
 - **A step may run twice.** Its result and its dollars are kept once, in the ledger of the long investigations.
 - **Nothing waits inside AWS.** A case waits in the state table, so a lost run loses no decision.
+- **A limit is not a failure.** A case that a day's cap or the kill switch stops closes as `stopped_by_limit`.
 - **A step that fails after its retries closes the case as `failed`.** One exception: a case with a person's
   yes stays open, and the yes can be sent again after two minutes.
 - **An open review does not hold the case.** When a demand planner must still sign, the case says so and goes on.

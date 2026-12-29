@@ -39,7 +39,7 @@ from agentic_reporting.workflows.tower.sighting import (
 
 Step = Literal["open", "investigate", "review", "propose", "rules", "wait_for_person", "act", "close"]
 ClosedAs = Literal["ticket_opened", "no_action", "refused_by_rules", "rejected", "dismissed",
-                   "not_decided", "failed"]
+                   "not_decided", "stopped_by_limit", "failed"]
 Verdict = Literal["keep", "watch", "re_evaluate"]                   # the demand agent's (its contract)
 EditReason = Literal["wrong_emphasis", "wording", "hedging", "too_long", "missing_point"]
 TicketKind = Literal["data_gap", "model_review", "sales_change"]

@@ -21,6 +21,7 @@ from pydantic import AwareDatetime, BaseModel
 
 from agentic_reporting.core.store.base import MAX_LIMIT, PutOptions, StateStore
 from agentic_reporting.workflows.tower.records import PATHS, Case, ClosedAs, Step
+from agentic_reporting.workflows.tower.sighting import plain_line
 from agentic_reporting.workflows.tower.store import expires_at
 from agentic_reporting.workflows.tower.views import Board, BoardRow, RowState
 
@@ -37,6 +38,7 @@ ENDINGS: dict[ClosedAs, str] = {
     "refused_by_rules": "A rule refused the ticket.", "rejected": "An approver said no.",
     "dismissed": "An approver said it is no real change.",
     "not_decided": "Nobody decided in time, or a newer replay took its place.",
+    "stopped_by_limit": "A limit was reached before the agents started. Nothing is broken.",
     "failed": "A step failed, so the case stopped."}
 
 
@@ -116,8 +118,8 @@ def _follow(log: Worklog, specialist: str, wire: dict[str, Any]) -> None:
     if "running" in states:
         log.begin("investigate", specialist)
     elif row is not None and row.state == "running" and states:
-        found = [line for finding in wire["findings"] if finding["agent"] == specialist
-                 for line in finding["lines"][:1]]
+        found = [plain_line(log.case.series, log.case.month, line) for finding in wire["findings"]
+                 if finding["agent"] == specialist for line in finding["lines"][:1]]
         result = Result(found[0]) if "done" in states else Result("Found nothing: it could not finish.",
                                                                   state="failed")
         log.end("investigate", result, specialist)
@@ -190,7 +192,7 @@ def _waited(case: Case, row: Row) -> Row:
     seconds = round((decided.at - row.started_at).total_seconds(), 1) if decided else None
     found = "An approver said yes." if case.said_yes else "An approver said no."
     if decided is None:
-        found = "Nobody decided on the ticket."
+        found = ENDINGS["dismissed"] if case.closed_as == "dismissed" else "Nobody decided on the ticket."
     return row.model_copy(update={"state": "done", "seconds": seconds, "found": found})
 
 

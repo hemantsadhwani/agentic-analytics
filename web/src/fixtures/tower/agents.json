@@ -49,6 +49,7 @@
       "prompt_hashes": {
         "writer": "9f2c41d07a3b"
       },
+      "skill_hashes": {},
       "numbers": {
         "runs": 12,
         "errors": 0,
@@ -89,6 +90,7 @@
       "prompt_hashes": {
         "writer": "51be0c77d2e9"
       },
+      "skill_hashes": {},
       "numbers": {
         "runs": 5,
         "errors": 1,
@@ -140,6 +142,7 @@
       "prompt_hashes": {
         "writer": "c08d6a1f4e52"
       },
+      "skill_hashes": {},
       "numbers": null
     }
   ],

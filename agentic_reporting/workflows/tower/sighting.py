@@ -94,6 +94,19 @@ def _who_sold(series: str) -> str:
     return f"{category} in {PLACES.get(region, region)}" if region else category
 
 
+def plain_line(series: str, month: str, line: str) -> str:
+    """A line of the investigation team as a viewer of the case reads it: the series by its name, the month in
+    words. The team writes its codes, "Forecast for Bikes|Canada units in 2013-06 (p50)"."""
+    who = _who_sold(series)
+    named = who.replace("All", "all") if series == "total" else who
+    for code, words in (("Total units sold", f"{who}: units sold"),
+                        (f"for {series} units in {month} (p50)", f"for {named} in {month_words(month)}"),
+                        (f" {series} units in ", " units in "),
+                        ("p50 ", "middle ")):
+        line = line.replace(code, words)
+    return line
+
+
 def title_of(sighting: Sighting) -> str:
     """The case in one plain sentence, made by code: "Bikes in Germany sold 18% under forecast ..."."""
     month = month_words(sighting.month)
