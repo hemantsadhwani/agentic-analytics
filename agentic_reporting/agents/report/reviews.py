@@ -32,12 +32,18 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from agentic_reporting.core import feedback, prompts, tracing
+from agentic_reporting.core.feedback_record import Signal, Subject, as_name
+from agentic_reporting.core.identity import valid_user_id
+from agentic_reporting.core.release_record import current_release
 from agentic_reporting.core.store.base import MAX_LIMIT, ORG, PutOptions, StateStore
 
 KIND = "gate_review"
+AGENT = "report"
 SCHEMA = 1
 QUERY_KEYS = ("columns", "rows", "facts", "dates_ok", "truncated")
 _MONTH = re.compile(r"^(\d{4})-(\d{2})(?:-\d{2})?$")
@@ -105,8 +111,29 @@ def review_record(state: dict[str, Any], published: str | None) -> dict[str, Any
 
 
 def record(store: StateStore, rec: dict[str, Any]) -> bool:
-    """Write one report's review. False if this thread already has one (a replay)."""
-    return store.put(ORG, KIND, rec["thread"], rec, PutOptions(create_only=True))
+    """Write one report's review, and tell it as feedback. False if this thread already has one (a replay)."""
+    first = store.put(ORG, KIND, rec["thread"], rec, PutOptions(create_only=True))
+    if first:
+        _give_feedback(rec)
+    return first
+
+
+def _give_feedback(rec: dict[str, Any]) -> None:
+    """The reviewer's yes or no, and the reason of each edit, once per reason (ADR-0056). The texts stay in
+    the review. The release is the one that runs now: a report is decided days after it was drafted."""
+    decision: Signal = "approve" if rec["decision"] == "approved" else "reject"
+    told: list[tuple[Signal, str | None]] = [(decision, None)]
+    told += [("edit", reason) for reason in sorted({s["reason"] for s in rec["sections"] if s["edited"]})]
+    origin = {"agent": AGENT, "release": current_release(), "trace_id": tracing.trace_id(),
+              "prompt": asdict(prompts.load(AGENT, "draft").ref),
+              "model": as_name(rec["model"].rpartition("/")[2])}
+    for signal, reason in told:
+        feedback.note(signal, reason, Subject(kind="report", id=rec["thread"]), _giver(rec), origin)
+
+
+def _giver(rec: dict[str, Any]) -> str:
+    """The reviewer as feedback names them: a signed-in person by their id, a local name as the desk."""
+    return f"u:{rec['reviewer']}" if valid_user_id(rec["reviewer"]) else "system:report"
 
 
 def all_reviews(store: StateStore, limit: int = MAX_LIMIT) -> list[dict[str, Any]]:

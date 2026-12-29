@@ -50,8 +50,8 @@ from typing import Any
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from agentic_reporting.agents.sales_chat import answer_cache, chat, followup, memory, preferences
-from agentic_reporting.core import progress
+from agentic_reporting.agents.sales_chat import answer_cache, chat, followup, memory, preferences, signals
+from agentic_reporting.core import progress, tracing
 from agentic_reporting.core.chat_limits import Limits, charge, check_limits
 from agentic_reporting.core.identity import User, local_user, owner_of
 from agentic_reporting.core.ratelimit import RateLimiter, open_limiter
@@ -295,6 +295,7 @@ def _turn_body(t: Turn, message: str, at: str, extra: dict[str, Any]) -> dict[st
             "metric": (a.metric or {}).get("name"), "metric_choice": t.metric_choice,
             "filters": a.filters, "time_range": a.time_range, "options": a.options,
             "rewrites": t.rewrites, "memory_used": t.memory_used,
+            "trace_id": tracing.last_trace_id(),
             "sql_sha256": hashlib.sha256(a.sql.encode("utf-8")).hexdigest() if a.sql else None,
             **extra}
 
@@ -361,6 +362,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         t = Turn(ans, thread, n, message)
         audit.write(ans, _audit_extra(user, thread, n, message))
     else:
+        signals.keep_correction(message, last, owner)
         t = _ask_turn(user, message, deps, TurnContext(thread, last, at), n)     # 4. rewrite, 5. ask
     charge(owner, deps, now, t.answer.cost_usd)
     # 6. save the turn and the thread

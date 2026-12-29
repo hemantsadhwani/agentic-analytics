@@ -135,12 +135,9 @@ class Demo:
         """Where run records go: the state table in the cloud (``STATE_TABLE``), else
         ``STATE_STORE`` if set, else nowhere (the record is logged only)."""
         if getattr(self, "_inv_store", None) is None:
-            from agentic_reporting.core.store import open_store
-            if os.environ.get("STATE_TABLE"):
-                self._inv_store = open_store(f"dynamodb://{os.environ['STATE_TABLE']}")
-            elif os.environ.get("STATE_STORE"):
-                self._inv_store = open_store()
-        return getattr(self, "_inv_store", None)
+            from agentic_reporting.core.store import store_from_env
+            self._inv_store = store_from_env()
+        return self._inv_store
 
     def ops(self) -> tuple[int, dict[str, Any]]:
         """The public Operations view: the last 24 hours of answers (ops.py)."""
@@ -187,7 +184,7 @@ class Demo:
         if not self.budget.admit():
             return 429, {"error": "budget", "message": "Today's demo budget is used up. "
                          "It resets at midnight UTC.", "today": self.budget.status()}
-        from agentic_reporting.agents.sales_chat import answer_cache, reader
+        from agentic_reporting.agents.sales_chat import answer_cache, reader, signals
         from agentic_reporting.agents.sales_chat.chat import AskOptions
         from agentic_reporting.core import metrics, ops
         t0 = time.perf_counter()
@@ -204,7 +201,7 @@ class Demo:
         out = public(a)
         if m.get("trace"):
             out["trace"] = m["trace"]           # the answer's own trace, drawn under it
-        ops.record(self.investigation_store(), m, seconds=m["seconds"])
+        signals.keep(a, m, ops.record(self.investigation_store(), m, seconds=m["seconds"]))
         log({"event": "ask", "status": a.status, "route": a.route, "chars": len(q),
              "question": q[:MAX_QUESTION], "cost_usd": round(a.cost_usd, 7),
              "latency_ms": int((time.perf_counter() - t0) * 1000), "model": a.model,

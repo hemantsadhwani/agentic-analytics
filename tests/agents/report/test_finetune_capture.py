@@ -4,6 +4,7 @@ text, the edit and its reason. Offline: the fake provider and an in-memory store
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 from langgraph.types import Command
@@ -12,11 +13,11 @@ from agentic_reporting.agents.report import reviews
 from agentic_reporting.agents.report.approval import REASON_CODES, GateAnswer, check_edits, decide, is_paused
 from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
 from agentic_reporting.agents.report.run import main as cli
-from agentic_reporting.core import audit
+from agentic_reporting.core import audit, feedback
 from agentic_reporting.core.blobs import LocalBlobs
 from agentic_reporting.core.identity import User
 from agentic_reporting.core.providers.fake import FactsFakeProvider
-from agentic_reporting.core.store import open_store
+from agentic_reporting.core.store import open_store, store_from_env
 from agentic_reporting.core.store.memory import MemoryStore
 from conftest import SALES_SPEC
 
@@ -162,3 +163,15 @@ def test_the_cli_writes_drafts_and_approves_with_an_edit(tmp_path, sales_db, cap
 
 def test_reason_codes_are_the_five_of_the_design():
     assert REASON_CODES == ("wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
+
+
+def test_a_review_is_told_as_feedback_without_its_texts(tmp_path, sales_db, monkeypatch):
+    monkeypatch.setenv("STATE_STORE", f"sqlite:///{(tmp_path / 'feedback.sqlite').as_posix()}")
+    graph, store, _ = paused(tmp_path, sales_db)
+    decide(graph, "t", ASHA, GateAnswer("approve", edits={"summary": {"text": SHORT, "reason": "too_long"}}))
+    kept = feedback.of_day(store_from_env(), datetime.now(UTC).date())
+    assert sorted((r.signal, r.reason) for r in kept) == [("approve", None), ("edit", "too_long")]
+    assert {(r.agent, r.by, r.subject.id, r.prompt.name, r.model) for r in kept} == {
+        ("report", "u:asha", "t", "draft", "facts-fake-1")}
+    assert reviews.record(store, reviews.all_reviews(store)[0]) is False       # a replay tells nothing new
+    assert sum(row.count for row in feedback.week_counts()) == 2

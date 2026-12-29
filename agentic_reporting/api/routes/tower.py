@@ -203,5 +203,4 @@ def quality_page() -> Response:
 @router.post("/api/feedback", tags=["quality"], status_code=201, responses=gives(FeedbackKept, 201, 404),
              summary="A thumb up or down on one answer or case. No free text.")
 def give_feedback(req: ThumbRequest, caller: Anyone) -> Response:
-    giver = caller.owner if caller.signed_in else "visitor"
-    return answered(lambda: feedback.thumb(req.signal, req.subject, giver), 201)
+    return answered(lambda: feedback.thumb(req.signal, req.subject, caller.owner), 201)
