@@ -96,10 +96,10 @@ def test_time_words_that_cannot_be_found_exactly_are_not_guessed(kb: Any) -> Non
 
 def test_the_recheck_drops_a_wrong_rewrite(kb: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     # Break the text edit on purpose: the re-check must catch it and the bot must ask.
-    monkeypatch.setattr(followup, "change_slots", lambda prev, ps, m, ms: prev)
+    monkeypatch.setattr(followup.carry_over, "change_slots", lambda prev, ps, m, ms: prev)
     f = rw(kb, last("What were internet sales in Canada in 2013?"), "and France?")
     assert f.rule == "cannot"
-    monkeypatch.setattr(followup, "change_slots",
+    monkeypatch.setattr(followup.carry_over, "change_slots",
                         lambda prev, ps, m, ms: prev.replace("Canada", "France, Northwest"))
     assert rw(kb, last("What were internet sales in Canada in 2013?"), "and France?").rule == \
         "cannot"
