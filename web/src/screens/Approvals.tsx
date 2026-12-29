@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useAnswer } from "@/api/answer";
 import { getApprovals, getAudit, towerKeys } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
@@ -22,7 +22,7 @@ export function Approvals() {
 }
 
 function Waiting() {
-  const waiting = useQuery({ queryKey: towerKeys.approvals, queryFn: getApprovals });
+  const waiting = useAnswer(towerKeys.approvals, getApprovals);
   return (
     <section aria-labelledby="waiting-h" className="space-y-3">
       <h2 id="waiting-h" className="text-lg font-semibold">Waiting for a person</h2>
@@ -41,7 +41,7 @@ function Waiting() {
 }
 
 function AuditTrail() {
-  const audit = useQuery({ queryKey: towerKeys.audit, queryFn: getAudit });
+  const audit = useAnswer(towerKeys.audit, getAudit);
   return (
     <section aria-labelledby="audit-h" className="space-y-3">
       <h2 id="audit-h" className="text-lg font-semibold">Audit trail: every decision</h2>

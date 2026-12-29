@@ -18,9 +18,10 @@ export function useDecision(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (send: () => Promise<Said<Case>>) => send(),
-    onSuccess: async (answer) => {
+    onSuccess: (answer) => {
       if (answer.ok) client.setQueryData(towerKeys.case(id), answer);
-      await Promise.all([client.invalidateQueries({ queryKey: towerKeys.all }), client.invalidateQueries({ queryKey: towerKeys.quality })]);
+      void client.invalidateQueries({ queryKey: towerKeys.all });
+      void client.invalidateQueries({ queryKey: towerKeys.quality });
     },
   });
 }

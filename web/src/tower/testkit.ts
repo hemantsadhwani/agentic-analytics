@@ -8,6 +8,9 @@ type Answer = Response | unknown;
 /** What the service answers, by "GET /path"; change it during a test. */
 export type Service = { answers: Record<string, Answer>; sent: { call: string; body: unknown }[] };
 
+/** What the front door says when everybody together asks more than it lets through: raw words, and no code. */
+export const tooMany = () => json({ message: "Too Many Requests" }, 429);
+
 /** A service that knows the pages' fixtures and one case with its board. */
 export function serve(one?: Case, board?: Board, more: Record<string, Answer> = {}): Service {
   const service: Service = {

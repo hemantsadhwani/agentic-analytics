@@ -60,7 +60,7 @@ function auth(over: Partial<Auth> = {}): Auth {
 const SIGNED_IN = () => auth({ status: "in", token: "tok-asha", name: "asha" });
 
 function mount(a: Auth | null, period = "2013-06") {
-  setSession({ token: () => a?.token ?? null, onExpired: () => {} });
+  setSession({ token: () => a?.token ?? null, expired: () => false, onExpired: () => {} });
   return render(
     <AuthContext.Provider value={a}>
       <DemandReview seriesId="total" period={period} />

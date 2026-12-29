@@ -15,6 +15,9 @@ export type Signal = Quality["feedback"][number]["signal"];
 const spaced = (code: string) => code.replaceAll(/[-_]/g, " ");
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
+/** For a press that the service had no time for. Looks that the page makes by itself just wait and ask again. */
+export const TOO_MANY = "The service is busy just now. Wait a few seconds, then press again.";
+
 // --- where a case is, and how it ended ------------------------------------------------------------------
 
 const STEPS: Record<Step, Named> = {

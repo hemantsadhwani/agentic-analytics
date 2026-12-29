@@ -2,7 +2,7 @@
 // openapi.json (`npm run gen`); the service builds every field by code
 // (agentic_reporting/agents/investigation/long/views.py).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { api, TOO_MANY_CODE } from "./client";
 import { POLL_MS } from "./queries";
 import type { components } from "./schema";
 
@@ -10,7 +10,9 @@ export type LongJob = components["schemas"]["LongJob"];
 export type LongJobs = components["schemas"]["LongJobs"];
 export type PastCase = components["schemas"]["PastCase"];
 export type Option = { label?: string; metric?: string; rephrase?: string };
-export type Said<T> = { ok: true; body: T } | { ok: false; message: string; options: Option[]; job: string | null };
+/** Why there is no answer: the service said no, it had no time for one more request, or it could not be reached. */
+type Why = "refused" | "too_many" | "unreachable";
+export type Said<T> = { ok: true; body: T } | { ok: false; why: Why; message: string; options: Option[]; job: string | null };
 
 export const longKeys = {
   all: ["me", "long"] as const,
@@ -23,20 +25,28 @@ const UNREACHABLE = "The service could not be reached just now.";
 
 type Reply<T> = { data?: T; error?: unknown; response: Response };
 
+/** Every refusal of the service has a code. An answer without one comes from something in front of it. */
+function whyNot(code: unknown): Why {
+  if (code === TOO_MANY_CODE) return "too_many";
+  return typeof code === "string" ? "refused" : "unreachable";
+}
+
 /** The body, or the service's own words for its refusal. */
 export async function said<T>(call: () => Promise<Reply<T>>): Promise<Said<T>> {
   try {
     const { data, error, response } = await call();
     if (response.ok && data !== undefined) return { ok: true, body: data };
     const e = (typeof error === "object" && error !== null ? error : {}) as Record<string, unknown>;
+    const why = whyNot(e.error);
     return {
       ok: false,
-      message: typeof e.message === "string" && e.message ? e.message : UNREACHABLE,
+      why,
+      message: why !== "unreachable" && typeof e.message === "string" && e.message ? e.message : UNREACHABLE,
       options: Array.isArray(e.options) ? (e.options as Option[]) : [],
       job: typeof e.job === "string" ? e.job : null,
     };
   } catch {
-    return { ok: false, message: UNREACHABLE, options: [], job: null };
+    return { ok: false, why: "unreachable", message: UNREACHABLE, options: [], job: null };
   }
 }
 

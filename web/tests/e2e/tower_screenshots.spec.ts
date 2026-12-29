@@ -97,7 +97,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(at);
       await expect(page.getByText("The forecast team's agent is checking its forecast.")).toBeVisible();
       await page.route("**/api/tower/**", (route) => route.abort());
-      await expect(page.getByText(/^The connection dropped/)).toBeVisible();
+      await expect(page.getByText(/^The connection dropped/)).toBeVisible({ timeout: 10_000 });
       await shoot(page, "20-connection-dropped", colorScheme);
     });
 

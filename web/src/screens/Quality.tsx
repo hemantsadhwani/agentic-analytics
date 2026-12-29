@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useAnswer } from "@/api/answer";
 import { getQuality, towerKeys } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
@@ -10,7 +10,7 @@ import { ScoreTable } from "@/oversight/ScoreTable";
 
 /** How good the agents are, release by release, and what feedback changed. */
 export function Quality() {
-  const quality = useQuery({ queryKey: towerKeys.quality, queryFn: getQuality });
+  const quality = useAnswer(towerKeys.quality, getQuality);
   return (
     <Page title="Quality" intro="A mistake becomes a test, and a release must pass the tests. Below its pass mark, a release does not go to production.">
       <Loaded query={quality} what="the scores">

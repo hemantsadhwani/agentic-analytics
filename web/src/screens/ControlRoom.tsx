@@ -1,12 +1,12 @@
 // The first screen, and the whole demo path: start a run, watch the cases appear, follow one to its ticket.
-import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@agentic/console-kit/button";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { Tile } from "@agentic/console-kit/tile";
-import { getSummary, towerKeys, type Board, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Step, type Summary } from "@/api/tower";
+import { towerKeys, type Board, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Summary } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
 import { CaseCards } from "@/tower/CaseCards";
@@ -16,13 +16,12 @@ import { FeedbackLine } from "@/tower/FeedbackLine";
 import { partStates, watching } from "@/tower/parts";
 import { ReplayStart } from "@/tower/ReplayStart";
 import { brokenRow, saidYes } from "@/tower/stages";
-import { atRest, useBoard, useCase, useCases, useClock } from "@/tower/useTower";
+import { atRest, useCases, useCaseWithBoard, useClock, useSummary } from "@/tower/useTower";
 import { monthName } from "@/words";
 
 export const HEADLINE = "A multi-agent system that watches sales, explains what changed and proposes the next step. A person approves.";
 
 const MOST_CARDS = 5; // as many as one run opens
-const TILES_MS = { busy: 3000, quiet: 30_000 };
 /** New cases may still appear this long after the button was pressed: the first look of a day starts cold. */
 const CASES_APPEAR_MS = 120_000;
 
@@ -42,7 +41,7 @@ function LowTiles({ now }: { now: Summary }) {
 }
 
 function Tiles({ busy, low }: { busy: boolean; low: boolean }) {
-  const summary = useQuery({ queryKey: towerKeys.summary, queryFn: getSummary, refetchInterval: busy ? TILES_MS.busy : TILES_MS.quiet });
+  const summary = useSummary(busy);
   return (
     <Loaded query={summary} what="the numbers of today">
       {(now) => low ? <LowTiles now={now} /> : (
@@ -123,36 +122,39 @@ function NextCase({ open, cases, onOpen }: { open: Case | null; cases: CaseSumma
   );
 }
 
-/** The list and the tiles are read again whenever the open case moves, so no number stays behind it. */
-function useFreshNumbers(status: Step | undefined) {
+/** The tiles are read once more when the open case comes to rest, and when nothing runs any more: after that
+ *  nothing asks for them. */
+function useLastNumbers(busy: boolean, openRuns: boolean) {
   const client = useQueryClient();
+  const before = useRef({ busy, openRuns });
   useEffect(() => {
-    if (!status) return;
-    void client.invalidateQueries({ queryKey: towerKeys.cases });
-    void client.invalidateQueries({ queryKey: towerKeys.summary });
-  }, [client, status]);
+    const ended = (before.current.busy && !busy) || (before.current.openRuns && !openRuns);
+    before.current = { busy, openRuns };
+    if (ended) void client.invalidateQueries({ queryKey: towerKeys.summary });
+  }, [client, busy, openRuns]);
 }
 
 /** The first screen: what the tower is doing now. */
 export function ControlRoom() {
   const { run, started, chosen, start, open } = useRun();
   const inTime = useClock(started !== null) - (started?.at ?? 0) < CASES_APPEAR_MS;
-  const list = useCases(started !== null && inTime);
+  const watcherWorks = started !== null && inTime;
+  const list = useCases((now) => watcherWorks && casesToShow(now, run).length === 0);
   const listed = list.data?.ok ? casesToShow(list.data.body, run) : [];
   const openId = chosen || (run ? (listed[0]?.id ?? "") : "");
-  const caseQuery = useCase(openId);
-  const boardQuery = useBoard(openId);
+  const { caseQuery, boardQuery } = useCaseWithBoard(openId);
   const openCase = caseQuery.data?.ok ? caseQuery.data.body : null;
   const board = boardQuery.data?.ok ? boardQuery.data.body : null;
   const cases = upToDate(listed, openCase, board);
-  useFreshNumbers(openCase?.status);
+  const busy = cases.some((each) => !atRest(each)) || (watcherWorks && cases.length === 0);
+  useLastNumbers(busy, openCase !== null && !atRest(openCase));
   return (
     <Page title="Control room" intro={<span className="block text-balance">{HEADLINE}</span>}>
       <div className="space-y-3">
         <ReplayStart onStarted={start} />
-        <Tiles busy={cases.some((each) => !atRest(each)) || started !== null} low={run !== "" || openId !== ""} />
+        <Tiles busy={busy} low={run !== "" || openId !== ""} />
         <div data-stop>
-          <Drawing states={openCase ? partStates(openCase, board) : watching(started !== null && inTime)} />
+          <Drawing states={openCase ? partStates(openCase, board) : watching(watcherWorks)} />
         </div>
         <section aria-label="The cases" data-stop className="space-y-1.5">
           <Heading run={run} started={started} cases={cases} />
