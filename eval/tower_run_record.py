@@ -67,11 +67,16 @@ def kept() -> dict[str, Said]:
     return SaidByCase.validate_json(RECORD.read_bytes())
 
 
+def as_text(said: dict[str, Said]) -> str:
+    """The record as its file holds it."""
+    cases = SaidByCase.dump_python(said, mode="json", exclude_defaults=True)
+    return json.dumps(dict(sorted(cases.items())), indent=1, ensure_ascii=False) + "\n"
+
+
 def main() -> None:
     """Run the tower once and write the record."""
-    said = SaidByCase.dump_python(run(TowerWorld(sample(DB), DB)), mode="json", exclude_defaults=True)
-    RECORD.write_text(json.dumps(dict(sorted(said.items())), indent=1, ensure_ascii=False) + "\n",
-                      encoding="utf-8", newline="\n")
+    said = run(TowerWorld(sample(DB), DB))
+    RECORD.write_text(as_text(said), encoding="utf-8", newline="\n")
     print(f"wrote {RECORD.name}: {len(said)} cases")
 
 

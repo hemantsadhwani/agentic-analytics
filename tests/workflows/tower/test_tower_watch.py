@@ -8,8 +8,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from forecast_tolerance import near
 
-from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss, title_of
+from agentic_reporting.workflows.tower.sighting import DataGap, title_of
 from agentic_reporting.workflows.tower.watch import MOST_CASES, changed_months, closed_month, sightings
 from forecasting.store import open_ro
 
@@ -29,9 +30,10 @@ def test_a_month_gives_the_golden_cases_and_the_biggest_miss_first(month: str, s
                                                                    sales: Path) -> None:
     golden = GOLDEN[month]
     expected = [DataGap(source=source, month=month, last_day=day) for source, day in golden["gaps"]]
-    expected += [RangeMiss(series=series, month=month, forecast=forecast, actual=actual)
+    expected += [("outside_range", series, month, near(forecast), actual)
                  for series, forecast, _, _, actual in golden["misses"]]
-    seen = sightings(month, store, sales)
+    seen = [one if isinstance(one, DataGap) else (one.kind, one.series, one.month, one.forecast, one.actual)
+            for one in sightings(month, store, sales)]
     assert seen == expected[:MOST_CASES]
     assert len(seen) == golden["opens"]
 
@@ -42,7 +44,9 @@ def test_the_golden_file_holds_every_miss_of_the_store(month: str, store: sqlite
                          "JOIN series USING (series_id) WHERE step = 1 AND period = ? "
                          "AND NOT actual BETWEEN p10 AND p90", (month,)).fetchall()
     golden = GOLDEN[month]
-    assert sorted(list(row[:5]) for row in rows if row[5] == "ok") == sorted(golden["misses"])
+    misses = [(series, near(forecast), near(low), near(high), actual)
+              for series, forecast, low, high, actual in sorted(golden["misses"])]
+    assert sorted(row[:5] for row in rows if row[5] == "ok") == misses
     assert [row[0] for row in rows if row[5] != "ok"] == golden["too_short"]
 
 
@@ -64,6 +68,10 @@ def test_a_live_run_looks_at_the_newest_month_with_sales(store: sqlite3.Connecti
     assert closed_month(store) == "2013-11"
 
 
-def test_the_headline_case_is_sixteen_percent_under_forecast(store: sqlite3.Connection, sales: Path) -> None:
+def test_the_title_of_the_headline_case_has_the_stores_own_percent(store: sqlite3.Connection,
+                                                                   sales: Path) -> None:
+    forecast, actual = store.execute("SELECT p50, actual FROM forecast_history WHERE series_id = 'total' "
+                                     "AND step = 1 AND period = '2013-06'").fetchone()
+    percent = round(100 * (forecast - actual) / forecast)
     assert title_of(sightings("2013-06", store, sales)[0]) == \
-        "All products sold 16% under forecast in June 2013"
+        f"All products sold {percent}% under forecast in June 2013"

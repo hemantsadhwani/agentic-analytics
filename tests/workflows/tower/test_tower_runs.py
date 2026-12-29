@@ -110,17 +110,19 @@ def test_a_worker_that_dies_at_every_step_loses_nothing_and_pays_once(world: Tow
 
 def test_a_viewer_reads_names_and_months_never_our_codes(world: TowerWorld) -> None:
     world.press(ASHA, "2013-06")
-    codes, said = ("|", "p50", "2013-06", "Total units"), {}
+    codes, said, forecast = ("|", "p50", "2013-06", "Total units"), {}, {}
     for case in world.cases(ASHA):
         rows = [row.found for row in board_of(case, rows_of(world.state, case)).rows]
         lines = said[case.series] = [*case.finding.sentences, *rows]
+        forecast[case.series] = next(f.value for f in case.facts if f.name == "forecast_units")
         assert not [line for line in lines if any(code in line for code in codes)]
     canada, everything = said["Bikes|Canada"], said["total"]
     assert canada[0].startswith("Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013")
-    assert "Forecast for Bikes in Canada in June 2013: 491; actual 269: outside the 80% band." in canada
+    assert (f"Forecast for Bikes in Canada in June 2013: {forecast['Bikes|Canada']:,.0f}; actual 269: "
+            "outside the 80% band.") in canada
     assert everything[0].startswith("All products: units sold fell from 14,973")
     assert everything[2] == ("Forecast check: the actual 9,662 units in June 2013 was outside the 80% band "
-                             "the forecast expected (middle 11,505).")
+                             f"the forecast expected (middle {forecast['total']:,.0f}).")
 
 
 def test_a_step_that_keeps_failing_closes_the_case_and_says_where(world: TowerWorld) -> None:

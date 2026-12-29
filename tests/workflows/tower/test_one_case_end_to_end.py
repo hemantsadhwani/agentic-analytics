@@ -43,7 +43,6 @@ from eval.tower_eval import LIVE_LOOK  # noqa: E402
 from eval.tower_local import APPROVER, MachineHere, approver_token, settings, web_service, without_aws  # noqa: E402
 
 SESSION = {"x-visitor-session": "0123456789abcdef"}
-BIGGEST = "All products sold 16% under forecast in June 2013"
 RELEASE = "release-abc1234"
 Headers = dict[str, str]
 
@@ -124,8 +123,11 @@ def edited(case: dict[str, Any]) -> dict[str, Any]:
 
 def test_a_visitors_replay_carries_the_biggest_case_to_a_person(tower: Tower) -> None:
     cases = tower.replay(SESSION)
-    assert [cases[0]["title"], cases[0]["status"], len(cases)] == [BIGGEST, "wait_for_person", 5]
+    assert (cases[0]["series"], cases[0]["status"], len(cases)) == ("total", "wait_for_person", 5)
     case = tower.case(cases[0]["id"], SESSION)
+    units = {fact["name"]: fact["value"] for fact in case["facts"]}
+    percent = round(100 * (1 - units["actual_units"] / units["forecast_units"]))
+    assert case["title"] == f"All products sold {percent}% under forecast in June 2013"
     assert case["owner"] == VISITOR + SESSION["x-visitor-session"]
     assert case["finding"]["clear_part"]["part"] == "Reseller"
     assert (case["review"]["verdict"], case["review"]["asked_by"]) == ("watch", "system:tower")

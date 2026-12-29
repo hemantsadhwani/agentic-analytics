@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from forecast_tolerance import assert_same_words
 
 pytest.importorskip("a2a")
 pytest.importorskip("jwt")
@@ -30,7 +31,17 @@ def test_a_month_ends_as_the_golden_file_says(sales: Path, month: str) -> None:
 
 def test_the_words_of_the_pages_examples_are_what_a_run_says_today(sales: Path) -> None:
     said = tower_run_record.run(TowerWorld(sample(sales), sales))
-    assert said == tower_run_record.kept(), "run: python -m eval.tower_run_record, then eval.tower_fixtures"
+    # They differ? Run: python -m eval.tower_run_record, then python -m eval.tower_fixtures
+    assert_same_words(tower_run_record.as_text(said), tower_run_record.RECORD.read_text(encoding="utf-8"))
+
+
+def test_a_forecast_may_differ_by_platform_and_nothing_else_may() -> None:
+    kept = "Bikes sold 16% under forecast in June 2013. Forecast in June 2013: 11,505; actual 9,662."
+    assert_same_words(kept.replace("11,505", "11,517").replace("16%", "17%"), kept)
+    for wrong in (kept.replace("11,505", "11,705"), kept.replace("16%", "18%"), kept.replace("9,662", "9,663"),
+                  kept.replace("under", "over"), kept.replace("Bikes", "Clothing")):
+        with pytest.raises(AssertionError):
+            assert_same_words(wrong, kept)
 
 
 def test_another_end_is_reported(sales: Path) -> None:
