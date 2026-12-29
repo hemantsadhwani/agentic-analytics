@@ -206,3 +206,27 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 **Spec and SDK versions.** A2A specification 1.0 (1.0.1 patch, 28 May 2026); `a2a-sdk` 1.4.1 (8 Dec 2026). The no-wait option is `configuration.returnImmediately`. Every request carries `A2A-Version: 1.0`.
 
 </details>
+
+## Amended 29 Dec 2026, not built yet: a review asked by the tower
+
+**The problem.** The Sales Control Tower ([ADR-0053](0053-sales-control-tower.md)) opens a case by itself and wants a review of the forecast. No person is signed in at that moment. Today every request for a review must carry a person's own token, so the door refuses it (`no_user`).
+
+**What we chose.** A second narrow scope, only for a review that the tower asks for. A scope is one named right inside a token.
+
+- The tower sends its own agent token with that scope, and no person's token.
+- The review records the asker as `system:tower`. No user id may contain a colon, so nobody can sign in under that name.
+- The scope opens a review and does nothing else. It cannot read, cancel or sign one.
+- Every request that a person starts keeps both tokens, as today. The scope `review.request` alone still opens nothing.
+- The endings do not change. "Raise this series at the next model review" still waits for a demand planner. The tower can never sign.
+- The daily cap, the refusals and the rule "one running review for each series and month" hold for the tower too.
+
+**Why not another way.**
+
+| Other way | Why we did not pick it |
+|---|---|
+| Make the person's token optional on `review.request` | Then the sales assistant could leave the person out of any request, by mistake or on purpose |
+| Keep a person's token for the tower to use | The record would name somebody who asked for nothing, and a stored token can be stolen |
+| A user account for the tower | It is a password to keep, for something that is not a person |
+| Wait until a person opens the case | The review takes half a minute. It should be there when the person looks |
+
+**Not built yet.** The scope does not exist, and the door still refuses a request without a person.
