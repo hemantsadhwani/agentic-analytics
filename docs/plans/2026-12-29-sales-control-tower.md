@@ -142,7 +142,7 @@ A new engineer must be able to open a folder and follow it. The order is delete,
 
 - **A file is deleted only when three things hold.** No live path imports it. No CI job, workflow, Terraform file or runbook names it. Its proof stays: the decision page keeps the numbers and names the last commit that held the code.
 - **One home for each helper.** Before, small helpers such as `_iso` and `_now` existed in four files each.
-- **No product file over 600 lines.** Thirteen were on 28 Dec, and five on 29 Dec, by name in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md). Each is split by job, not by size.
+- **No product file over 600 lines.** Thirteen were on 28 Dec, and none on 29 Dec. The names are in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md). Each is split by job, not by size.
 - **Three kinds of commit, never mixed:** delete, move, change.
 - **Behaviour is locked.** Before and after each step all tests pass and every offline eval prints the same numbers.
 - **A README in every folder,** and one page that follows a case from the watcher to the ticket, file by file.
@@ -206,7 +206,7 @@ As of 29 Dec 2026.
 | Prompt files, `agent.yaml`, release record, release gate | built; the gate has not asked the real models yet | [0057](../adr/0057-prompts-agents-and-releases-have-versions.md) |
 | Improvement team | built; its proof on real models has not run | [0058](../adr/0058-the-improvement-team.md) |
 | Screens | built; browser tests run on prepared page data, not on a deployed site | - |
-| Folders and lean code | done; five files are still over 600 lines | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
+| Folders and lean code | done; no product file is over 600 lines. The product has 59,924 lines of Python, 55,804 before the build | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
 
 - **Nothing is deployed.** The owner's steps for dev: [the first deploy](../runbooks/first_deploy_of_the_tower.md).
 - **Not measured:** the seconds and the dollars of a case, and how often a real model's ticket text passes its check.

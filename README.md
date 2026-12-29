@@ -475,7 +475,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0056 one feedback record (built, not deployed yet)](docs/adr/0056-one-feedback-record.md) ·
 [0057 prompts, agents and releases have versions (built; its gate has not run on real models)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
 [0058 the improvement team (built, not deployed yet; its proof has not run)](docs/adr/0058-the-improvement-team.md) ·
-[0059 one folder for each agent, and lean code (done; five files still too long)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
+[0059 one folder for each agent, and lean code (done; no product file over 600 lines)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

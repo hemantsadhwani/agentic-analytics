@@ -1,6 +1,6 @@
 # 59. Where does the code of one agent live?
 
-**Status:** Decided and done 29 Dec 2026, on the branch of the [control tower](../plans/2026-12-29-sales-control-tower.md). Not deployed yet. Five files are still over 600 lines. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
+**Status:** Decided and done 29 Dec 2026, on the branch of the [control tower](../plans/2026-12-29-sales-control-tower.md). Not deployed yet. No product file is over 600 lines any more. It extends the house standard of [ADR-0039](0039-one-house-standard.md).
 
 **In one line:** One folder for each agent, with its facts, prompts and tests beside its code; dead code goes, and the ceiling for a product file is 600 lines.
 
@@ -35,8 +35,8 @@ flowchart LR
 | Rewrite while moving | A review could not tell a move from a change |
 
 ## What it cannot do yet
-- **The package did not get smaller.** Old code went, and the control tower came in the same days (numbers below).
-- Five product files are still over 600 lines.
+- **The product did not get smaller.** It had 55,804 lines of Python before the build and has 59,924 now. Old code went, and the control tower came in the same days: its three new folders hold 5,098 lines.
+- Thirteen product files are still over 400 lines, the limit for new code. The longest is `api/web_api.py`, with 568.
 - One old function stays: `aref-<env>-chat`. Its removal deletes AWS resources, so a person must run that plan by hand.
 - A folder shows where code is. It does not make a hard function easy.
 
@@ -81,26 +81,26 @@ The size of every module today: [the code map](../CODEMAP.md).
 **Before: counted on `main`, commit `fbe6688`, 28 Dec 2026:**
 - 387 modules, 80,039 lines and 4,612 functions in the whole repo (`docs/CODEMAP.md`).
 - 83 modules directly in `agentic_reporting/`.
-- Product files over 600 lines: `chat.py` 1,350, `blocks.py` 1,075, `schema_graph.py` 999, `data/ingest/describe.py` 987, `ontology.py` 912, `forecast_chat.py` 852, `graphdb.py` 808, `service.py` 718, `render_html.py` 701, `demand_agent/taskstore.py` 678, `agents/investigation/agents.py` 635, `agents/investigation/planner.py` 628, `graph.py` 627.
+- Product files over 600 lines, by their names of that day: `chat.py` 1,350, `blocks.py` 1,075, `schema_graph.py` 999, `ingest/describe.py` 987, `ontology.py` 912, `forecast_chat.py` 852, `graphdb.py` 808, `service.py` 718, `render_html.py` 701, `demand_agent/taskstore.py` 678, `investigate/agents.py` 635, `investigate/planner.py` 628, `graph.py` 627.
 - The same small helper in several files: `_words`, `_iso` and `_now` in 4 each; `new_id`, `_pct`, `_round` and `_month` in 3 each.
 
 **What was done, in this order:**
 1. **Delete:** eight commits took out 101 files, 75 of them Python, and 16,785 lines (JSON files are not in the lines). Gone: the learning loop, the section writer, the AgentCore and AWS Context trials, two model providers nothing used, the old page and the first demo's Terraform.
-2. **Move:** twelve commits only move. One sorts the package into folders, and one does the same for the tests. Ten split a big file into a package of small modules.
+2. **Move:** eighteen commits only move. One sorts the package into folders, and one does the same for the tests. Fifteen split sixteen big files into packages of small modules. One puts the question reader's model call beside the reader.
 3. **Tidy:** shared helpers have one home, such as `core/text.py`, `core/clock.py` and `core/aws_clients.py`. Every agent has its `agent.yaml` and its prompts as files.
 
-**After: counted at commit `b538d62`, 29 Dec 2026** (Python files and lines):
+**After: counted at commit `1aad188`, 29 Dec 2026** (Python files and lines, every line counted):
 
 | | Before | After |
 |---|---|---|
 | Modules directly in `agentic_reporting/` | 83 | 1 |
-| Product files over 600 lines | 13 | 5 |
-| Product files over 400 lines | 30 | 20 |
-| Product: `agentic_reporting`, `demand_agent`, `forecasting`, `sales_pipeline` | 288 files, 55,804 lines | 414 files, 59,182 lines |
+| Product files over 600 lines | 13 | 0 |
+| Product files over 400 lines | 29 | 13 |
+| Product: `agentic_reporting`, `demand_agent`, `forecasting`, `sales_pipeline` | 288 files, 55,804 lines | 468 files, 59,924 lines |
 | `finetuning/` | 28 files, 4,675 lines | 19 files, 3,355 lines |
-| Tests | 214 files, 45,673 lines | 240 files, 47,178 lines |
+| Tests | 214 files, 45,673 lines | 240 files, 47,208 lines |
 
-The five over 600 lines at that commit: `agents/sales_chat/chat.py` 1,315, `api/service.py` 714, `demand_agent/taskstore.py` 678, `agents/investigation/agents.py` 635 and `agents/investigation/planner.py` 628.
+All thirteen files that were over 600 lines are packages now, each with a README. The three new folders are `workflows/tower/` (1,861 lines), `agents/action/` (1,621) and `agents/improvement/` (1,616).
 
 **What stays from ADR-0039.** Its limits for new code hold: 400 lines for a module, 50 for a function. The 600 is the new ceiling for the old files. The list of exceptions in `ruff.toml` may only get shorter.
 
