@@ -120,6 +120,9 @@ def test_one_investigation_is_one_trace_that_agrees_with_the_run_record(spans, c
                for s in calls)
     assert {s.attributes["aref.schema"] for s in calls} >= {"Plan", "Summary", "RagAnswer"}
     assert not [s for s in got if tracing.INPUT in s.attributes]   # no question or prompt text
+    # each call names its prompt, and the team as its agent, also with the sales chat's prompt
+    assert {s.attributes["gen_ai.agent.name"] for s in calls} == {"investigation"}
+    assert {s.attributes["gen_ai.prompt.name"] for s in calls} >= {"planner", "writer", "document_answer"}
 
 
 def test_a_failed_agent_is_an_error_span_and_the_others_finish(spans, monkeypatch) -> None:

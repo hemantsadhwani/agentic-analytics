@@ -44,7 +44,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.data.graphdb import DEFAULT_NS, GraphError, GraphSchema, as_backend, ident
 
@@ -68,32 +68,10 @@ REL_RE = re.compile(r"\[\s*(?:[A-Za-z_]\w*)?\s*(:[^\]{*]*)?(\*[^\]{]*)?")
 # ((a)-[:R]->(b))+ or ){2,}: a quantified path pattern with no upper bound (not count(x) + 1)
 UNBOUNDED_QPP = re.compile(r"\)\s*\{\s*\d*\s*,\s*\}|\)\)\s*[+*](?=\s*(?:[(<\-,]|$|[A-Za-z]))")
 
-SYSTEM_PROMPT = """You write one read-only openCypher query that answers a question about
-a business knowledge graph. The graph holds names and how they relate; it holds no sales
-numbers.
+CYPHER_PROMPT = prompts.load("sales_chat", "text_to_cypher")
 
-{schema}
-
-Rules, in order of importance:
-1. One read-only query: MATCH ... RETURN. Never CREATE, MERGE, DELETE, SET, REMOVE, CALL,
-   LOAD CSV or FOREACH. No parameters ($), no comments, no semicolon.
-2. Use only the labels and relationship types listed above, exactly in the direction shown.
-   Every relationship joins the two labels shown for it and no others.
-3. Match a named value by its exact name, with the class it was resolved to:
-   (c:ProductCategory {{name: 'Bikes'}}). Use every resolved name, spelled exactly as given.
-4. Hierarchy relationships point from child to parent. To find what lies under a parent, start
-   at the child and walk up: MATCH (x:Child)-[:{hierarchy}*1..{depth}]->(p:Parent {{name: '...'}}).
-   To find a parent, start at the child and walk up the same way.
-5. Return names (x.name), never whole nodes. Use RETURN DISTINCT for a list, and
-   count(DISTINCT x) for "how many". For "which ... most", ORDER BY the count DESC LIMIT 1.
-
-Examples (other questions, same graph):
-{examples}
-
-Respond with ONLY a JSON object: {{"cypher": "<one query>", "rationale": "<one sentence>"}}"""
-
-# Shown to the model. tests/test_text_to_cypher.py runs each one through the guard and the graph database, so
-# an example cannot drift from the schema.
+# Shown to the model. tests/data/test_graphdb.py runs each one through the guard and the graph
+# database, so an example cannot drift from the schema.
 EXAMPLES = [
     ("Which product models are in the Clothing category?",
      "MATCH (m:ProductModel)-[:IN_PRODUCT_SUBCATEGORY|IN_PRODUCT_CATEGORY*1..2]->"
@@ -424,8 +402,8 @@ def resolve(question: str, idx: Any, spec: Any) -> list[dict[str, Any]]:
 
 def system_prompt(schema: GraphSchema) -> str:
     examples = "\n".join(f"  Q: {q}\n  {json.dumps({'cypher': c})}" for q, c in EXAMPLES)
-    return SYSTEM_PROMPT.format(schema=schema.describe(), hierarchy=schema.hierarchy_pattern(),
-                                depth=schema.max_depth, examples=examples)
+    return prompts.fill(CYPHER_PROMPT, schema=schema.describe(), hierarchy=schema.hierarchy_pattern(),
+                        depth=schema.max_depth, examples=examples)
 
 
 def user_message(question: str, names: list[dict[str, Any]]) -> str:
@@ -433,8 +411,9 @@ def user_message(question: str, names: list[dict[str, Any]]) -> str:
 
 
 def _ask(provider: Provider, schema: GraphSchema, messages: list[dict]) -> tuple[CypherAnswer, Any]:
-    resp = provider.complete(system=system_prompt(schema), messages=messages,
-                             max_tokens=CYPHER_MAX_TOKENS, schema=CypherAnswer)
+    with tracing.using(CYPHER_PROMPT):
+        resp = provider.complete(system=system_prompt(schema), messages=messages,
+                                 max_tokens=CYPHER_MAX_TOKENS, schema=CypherAnswer)
     answer = (resp.parsed if isinstance(resp.parsed, CypherAnswer)
               else CypherAnswer.model_validate_json(resp.text))
     return answer, resp

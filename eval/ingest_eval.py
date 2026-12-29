@@ -46,6 +46,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "eval" / "datasets" / "golden" / "ingest_questions_adventureworks.json"
 DOCS = ROOT / "samples" / "documents"
@@ -243,27 +245,22 @@ def providers(args: argparse.Namespace) -> Any:
         from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
         return FakeRagProvider()
     from agentic_reporting.core.providers.router import get_provider
-    return get_provider(args.provider, args.model)
+    return recorded.wrap(get_provider(args.provider, args.model))
 
 
 def retriever_for(arm: str, index: Any, args: argparse.Namespace, llm: Any) -> Any:
-    from eval.retrieval import (
-        BedrockReranker,
-        FakeReranker,
-        FakeRewriter,
-        LLMReranker,
-        LLMRewriter,
-        Retriever,
-    )
+    from eval import retrieval
     if arm == "baseline":
-        return Retriever(index)
-    rewriter = (FakeRewriter() if args.fake else LLMRewriter(llm)) if arm in ("rewrite", "both") else None
+        return retrieval.Retriever(index)
+    rewriter: Any = None
+    if arm in ("rewrite", "both"):
+        rewriter = retrieval.FakeRewriter() if args.fake else retrieval.LLMRewriter(llm)
     reranker: Any = None
     if arm in ("rerank", "both"):
-        reranker = FakeReranker() if args.fake else LLMReranker(llm)
+        reranker = retrieval.FakeReranker() if args.fake else retrieval.LLMReranker(llm)
     if arm == "tokyo":
-        reranker = BedrockReranker(TOKYO_RERANK, "ap-northeast-1", price_per_query=TOKYO_PRICE)
-    return Retriever(index, rewriter=rewriter, reranker=reranker)
+        reranker = retrieval.BedrockReranker(TOKYO_RERANK, "ap-northeast-1", price_per_query=TOKYO_PRICE)
+    return retrieval.Retriever(index, rewriter=rewriter, reranker=reranker)
 
 
 def ndcg5(ranked: list[str], gains: dict[str, float]) -> float:
@@ -522,4 +519,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

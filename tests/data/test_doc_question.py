@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import itertools
+from dataclasses import replace
 
 import pytest
 
@@ -104,7 +105,7 @@ def test_a_first_clean_passes_and_a_first_hold_is_asked_again(holds, result) -> 
 def test_the_version_does_not_change_with_the_mark_and_does_with_the_question(monkeypatch) -> None:
     before = screen_question.version("m")
     assert screen_question.version("m") == before != screen_question.version("another")
-    monkeypatch.setattr(screen_question, "TASK", "Another question?")
+    monkeypatch.setattr(screen_question, "TASK", replace(screen_question.TASK, text="Another question?"))
     assert screen_question.version("m") != before
 
 

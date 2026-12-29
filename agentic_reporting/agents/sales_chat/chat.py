@@ -94,7 +94,7 @@ from agentic_reporting.agents.sales_chat.timeframe import (
     time_grain,
 )
 from agentic_reporting.agents.sales_chat.understood import reader_line, safe_hierarchy, understood
-from agentic_reporting.core import guardrail, progress, tracing
+from agentic_reporting.core import guardrail, progress, prompts, tracing
 from agentic_reporting.core.check import RowText, check_section, name_spans, row_labels
 from agentic_reporting.core.prompt_guard import drop_sentences, safe_error, strip_orders, unanchored
 from agentic_reporting.core.providers.base import ProviderUnavailable
@@ -116,23 +116,7 @@ DEFAULT_AUDIT = Path(".agentic_reporting") / "chat_audit.jsonl"
 _TOP_N_RE = re.compile(r"\b(?:top|bottom|first|best|worst|largest|smallest)\s+(\d{1,3})\b", re.I)
 _WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
 
-ANSWER_SYSTEM = """You answer a business question in one or two plain sentences, from the
-result of a SQL query that has already been run and checked.
-
-Rules, in order of importance:
-1. Use ONLY numbers that appear in the facts table. Never compute, estimate, sum or invent
-   a number. Copy each value as given (you may drop trailing decimals only if the result
-   stays within 0.5% of the fact).
-2. Cite every number you write in numbers_used, as {"value": <number>, "fact_key": "<key>"},
-   using the exact key from the facts table.
-3. Write every number from the facts in digits, with thousands separators (1,234,567.5).
-   Write no other number or count, in digits or in words. Do not write dates: the date
-   range is shown next to your answer.
-4. Name products, regions and other labels exactly as they appear in the rows.
-5. No headings, no lists, no markdown. Stay within the word limit.
-
-Respond with ONLY a JSON object: {"text": "<answer>", "numbers_used": [{"value": <number>,
-"fact_key": "<key>"}, ...]}"""
+ANSWER_PROMPT = prompts.load("sales_chat", "answer")
 
 
 @dataclass
@@ -995,8 +979,8 @@ def _draft(ans: ChatAnswer, provider: Any, prose: _Prose, problems: list[str] | 
     """One model call for the sentence (a repair turn when ``problems``); its tokens and cost
     are added to ``ans``. None when the call fails or returns no draft."""
     try:
-        with progress.stage("write_answer"):
-            resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+        with progress.stage("write_answer"), tracing.using(ANSWER_PROMPT):
+            resp = provider.complete(system=ANSWER_PROMPT.text, max_tokens=ANSWER_MAX_TOKENS,
                                      schema=SectionDraft, messages=[{"role": "user", "content":
                                      draft_message(prose.section, prose.query, problems, previous)}])
     except (ValueError, ProviderUnavailable):

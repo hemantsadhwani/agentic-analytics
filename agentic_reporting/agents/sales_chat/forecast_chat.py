@@ -51,7 +51,7 @@ from agentic_reporting.agents.sales_chat.chat import (
     not_understood,
 )
 from agentic_reporting.agents.sales_chat.timeframe import NUM_WORDS, resolve
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.check import RowText, check_section, row_labels
 from agentic_reporting.core.prompt_guard import safe_error
 from agentic_reporting.core.providers.base import ProviderUnavailable, ToolChoice, pick_tool
@@ -271,20 +271,8 @@ def time_slots(rest: str, anchor: str) -> tuple[dict[str, Any], str | None]:
 QUESTION_MARKER = "QUESTION:"
 RESOLVED_MARKER = "RESOLVED_JSON:"
 PICK_MAX_TOKENS = 300
-PICK_SYSTEM = """You choose one forecast tool to answer a business question, and its arguments.
-
-Rules, in order of importance:
-1. Choose exactly one tool from the tool list. Use its name exactly as listed.
-2. Take every argument value from the RESOLVED block, exactly as written. Never invent,
-   respell or change a value. RESOLVED uses the tools' own argument names.
-3. Pass every RESOLVED value that the chosen tool can take. You may leave one out only if
-   the tool's default is the same value.
-4. Leave out every argument that RESOLVED does not give: the tool's default then applies.
-5. If the question names a place or a period the tool cannot take, choose a tool that can.
-
-In RESOLVED: level, category, territory and series_id name the forecast series;
-horizon_months is how many months ahead; period is one month (YYYY-MM); from_period and
-to_period are a range of past months."""
+PICK_PROMPT = prompts.load("sales_chat", "forecast_pick")
+ANSWER_PROMPT = prompts.load("sales_chat", "forecast_answer")
 
 
 def pick_message(question: str, resolved: dict[str, Any], problems: list[str] | None = None,
@@ -344,7 +332,7 @@ def drop_unasked(tool: str | None, args: dict[str, Any], tools: list[dict[str, A
     # resolved by code or stops the run before the pick (an unknown word is not_understood; a
     # subcategory, country or money word is refused). So an unresolved argument is never the
     # user's; it is the model's guess. Dropping it leaves exactly the call a faithful pick
-    # makes (rule 4 of PICK_SYSTEM: the tool's default applies), which the check already
+    # makes (rule 4 of prompts/forecast_pick.md: the tool's default applies), which the check already
     # accepts. Resolved values are never dropped: a wrong one, or one left out, still goes to
     # repair and then refusal, and so does a required argument code did not resolve. The one
     # gap: time words code understood but did not turn into months ("year over year"). There
@@ -464,8 +452,8 @@ def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, 
     spent: list[int | float] = [0, 0, 0.0]
     for attempt in range(2):
         msg = pick_message(question, resolved, problems or None, previous)
-        with progress.stage("pick_tool"):
-            choice = pick_tool(picker, system=PICK_SYSTEM, max_tokens=PICK_MAX_TOKENS,
+        with progress.stage("pick_tool"), tracing.using(PICK_PROMPT):
+            choice = pick_tool(picker, system=PICK_PROMPT.text, max_tokens=PICK_MAX_TOKENS,
                                messages=[{"role": "user", "content": msg}], tools=tools)
         spent = [spent[0] + choice.input_tokens, spent[1] + choice.output_tokens,
                  spent[2] + choice.cost_usd]
@@ -807,8 +795,8 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
     previous = None
     for _ in range(2):
         try:
-            with progress.stage("write_answer"):
-                resp = provider.complete(system=ANSWER_SYSTEM, max_tokens=ANSWER_MAX_TOKENS,
+            with progress.stage("write_answer"), tracing.using(ANSWER_PROMPT):
+                resp = provider.complete(system=ANSWER_PROMPT.text, max_tokens=ANSWER_MAX_TOKENS,
                                          schema=SectionDraft, messages=[{"role": "user", "content":
                                          draft_message(section, query, problems, previous)}])
         except (ValueError, ProviderUnavailable):
@@ -834,19 +822,3 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
         more = (f" (and {len(result.rows) - 10} more rows in the table)"
                 if len(result.rows) > 10 else "")
         ans.text, ans.answer_mode = " ".join(lines) + more, "template"
-
-
-ANSWER_SYSTEM = """You answer a business question in one or two plain sentences, from a table
-that a forecast tool returned. The table is already checked.
-
-Rules, in order of importance:
-1. Use ONLY numbers that appear in the facts table. Never compute, add up, estimate or invent
-   a number. Copy each value as given.
-2. Cite every number you write in numbers_used, as {"value": <number>, "fact_key": "<key>"},
-   using the exact key from the facts table.
-3. A forecast is not a fact. Say "forecast", "expected" or "projected"; never "will".
-4. Months may be written only as they appear in the rows (YYYY-MM). Write no other number.
-5. No headings, no lists, no markdown. Stay within the word limit.
-
-Respond with ONLY a JSON object: {"text": "<answer>", "numbers_used": [{"value": <number>,
-"fact_key": "<key>"}, ...]}"""

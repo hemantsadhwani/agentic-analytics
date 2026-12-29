@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from agentic_reporting.core.providers.model_names import shown_name
+from agentic_reporting.core.stamps import AGENT_NAME, PROMPT_HASH, PROMPT_NAME
 
 MAX_SPANS = 300
 _TYPE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,60}$")
@@ -86,6 +87,22 @@ def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
     if (detail := _detail(a)) is not None:
         row["detail"] = detail
     return row
+
+
+def calls_by_prompt(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The model calls among ``spans``, counted by the agent and the prompt that made them
+    (``stamps.py``). Kept with the answer's Operations record, so the page can filter by agent."""
+    counted: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for span in spans:
+        attributes = span.get("attributes") or {}
+        if _kind(attributes) != "model":
+            continue
+        stamp = (attributes.get(AGENT_NAME), attributes.get(PROMPT_NAME), attributes.get(PROMPT_HASH))
+        row = counted.setdefault(stamp, {"agent": stamp[0], "prompt": stamp[1], "hash": stamp[2],
+                                         "calls": 0, "cost_usd": 0.0})
+        row["calls"] += 1
+        row["cost_usd"] = round(row["cost_usd"] + float(attributes.get("aref.cost_usd") or 0), 7)
+    return list(counted.values())
 
 
 def view(spans: list[dict[str, Any]]) -> dict[str, Any] | None:

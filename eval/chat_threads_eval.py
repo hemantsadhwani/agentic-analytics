@@ -41,6 +41,7 @@ from unittest import mock
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+from eval import recorded
 from eval.chat_eval import rows_match
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -175,7 +176,7 @@ def real_provider(args: argparse.Namespace) -> Any:
     if args.model:
         os.environ["LLM_MODEL"] = args.model
     from agentic_reporting.core.providers.router import get_provider
-    return get_provider(args.provider)
+    return recorded.wrap(get_provider(args.provider))
 
 
 def score_conversations(convs: list[dict[str, Any]], new_deps: DepsFactory,
@@ -234,4 +235,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

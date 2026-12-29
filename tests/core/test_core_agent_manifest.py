@@ -124,6 +124,24 @@ def test_a_prompt_file_no_manifest_names_is_a_problem(tmp_path):
         "action: prompts/old_ticket.md is not named in agent.yaml"]
 
 
+def test_an_agent_whose_prompts_lie_in_a_skill_names_none_of_its_own(tmp_path):
+    folder = write_agent(tmp_path, {**action_card(), "prompts": [], "skills": ["ticket-writing"]}, ())
+    (tmp_path / "skills" / "ticket-writing").mkdir(parents=True)
+    assert agent_manifest.load_manifest(folder).prompts == []
+    assert agent_manifest.manifest_problems(tmp_path) == []
+
+
+def test_a_folder_with_neither_a_manifest_nor_prompts_is_not_an_agent_yet(tmp_path):
+    (tmp_path / "agentic_reporting" / "agents" / "improvement").mkdir(parents=True)
+    assert agent_manifest.agent_folders(tmp_path) == []
+
+
+def test_every_agent_of_this_repo_matches_its_files():
+    assert agent_manifest.manifest_problems() == []
+    names = {manifest.name for manifest in agent_manifest.all_manifests()}
+    assert {"sales_chat", "report", "investigation", "demand_agent"} <= names
+
+
 def test_an_agent_folder_without_a_manifest_is_a_problem(tmp_path):
     (write_agent(tmp_path, action_card()) / "agent.yaml").unlink()
     assert agent_manifest.manifest_problems(tmp_path) == ["action: agent.yaml is missing"]

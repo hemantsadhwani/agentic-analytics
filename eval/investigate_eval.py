@@ -67,7 +67,6 @@ import math
 import os
 import re
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import threading
@@ -78,6 +77,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+from eval.git_state import full_commit, short_commit
 from eval.investigate_arms import investigator_for
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -681,10 +682,10 @@ def build_env(fake: bool, store: str | None) -> Env:
         client: Any = ScriptedClient()
         lab = "fake (scripted providers: harness and labels only, not a model)"
     else:
-        sql_p, ans_p = get_providers("bedrock-converse", DB)
+        sql_p = ans_p = recorded.wrap(get_providers("bedrock-converse", DB)[0])
         docs = documents_for(DB, "retrieve", sql_p, "titan")
         forecasts = forecasts_for(store or "off", "bedrock-converse", sql_p)
-        planner = planner_provider(sql_p)
+        planner = recorded.wrap(planner_provider(sql_p))
         client = ConverseClient(planner)
         lab = (f"bedrock-converse: decisions {planner.model}; documents and SQL "
                f"{getattr(sql_p, 'model', '?')}; embedder titan")
@@ -696,8 +697,8 @@ def build_env(fake: bool, store: str | None) -> Env:
         from agentic_reporting.agents.sales_chat.graph_chat import Graph
         from agentic_reporting.core.providers.router import get_provider
         from agentic_reporting.data.graphdb import NeptuneBackend
-        env.graph = Graph(NeptuneBackend(gid), sql_p, fallback=get_provider(
-            "bedrock-converse", os.environ.get("GRAPH_FALLBACK_MODEL") or "deepseek.v3.2"))
+        env.graph = Graph(NeptuneBackend(gid), sql_p, fallback=recorded.wrap(
+            get_provider("bedrock-converse", os.environ.get("GRAPH_FALLBACK_MODEL") or "deepseek.v3.2")))
         env.graph_note = (f"Neptune Analytics {gid} (read-only queries), Cypher by "
                           f"{getattr(sql_p, 'model', '?')}, fallback deepseek.v3.2; every arm")
     return env
@@ -871,25 +872,6 @@ def wrong_cases(results: list[dict[str, Any]]) -> list[str]:
 
 # --- main -------------------------------------------------------------------------------------------
 
-def _git() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
-def _git_full() -> str:
-    try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
-                               capture_output=True, text=True, check=True).stdout.strip()
-        return head + (" (tracked files modified)" if dirty else "")
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
 def _sha(path: str | None) -> str | None:
     if not path or not Path(path).is_file():
         return None
@@ -972,9 +954,9 @@ def result_body(args: argparse.Namespace, env: Env, run: EvalRun,
                 summary: dict[str, Any]) -> dict[str, Any]:
     """The JSON written to --out: this run added to the file's earlier runs and results."""
     runs = list(run.prev.get("runs", []))
-    runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
+    runs.append({"at": datetime.now(UTC).isoformat(timespec="seconds"), "git": short_commit(),
                  "split": args.split, "cases": [c["id"] for c in run.cases], "arms": args.arms,
-                 "repeats": args.repeats, "env": env.label, "commit": _git_full(),
+                 "repeats": args.repeats, "env": env.label, "commit": full_commit(),
                  "stopped": run.stopped or None,
                  "spent_usd_after": round(sum(r["cost_usd"] for r in run.results), 6)})
     sample = next((c for c in run.cases if c["label_rules"]["kind"] == "answerable"), None)
@@ -1085,4 +1067,4 @@ def single_agent_prompt(env: Env, case: dict[str, Any]) -> dict[str, Any] | None
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

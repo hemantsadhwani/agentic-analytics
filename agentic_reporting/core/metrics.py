@@ -77,7 +77,7 @@ def answering(**fields: Any) -> Iterator[dict[str, Any]]:
     """Time the block as one answer and write its line when it ends. The block fills the
     yielded dict (``route``, ``status``, ``cost_usd``). An exception counts as an error and is
     re-raised unchanged. Afterwards the dict also holds ``trace`` (the answer's trace view, or
-    None when tracing is off), ``seconds`` and ``error``."""
+    None when tracing is off), ``calls_by_prompt``, ``seconds`` and ``error``."""
     from agentic_reporting.core import tracing
     tracing.last_trace_id(clear=True)       # this thread answered someone else before
     seen: dict[str, Any] = dict(fields)
@@ -102,7 +102,9 @@ def answering(**fields: Any) -> Iterator[dict[str, Any]]:
         # page draws it (trace_view.py), its time and whether it failed (ops.py records them).
         try:
             from agentic_reporting.core import trace_view
-            seen["trace"] = trace_view.view(tracing.take(tid))
+            spans = tracing.take(tid)
+            seen["calls_by_prompt"] = trace_view.calls_by_prompt(spans)
+            seen["trace"] = trace_view.view(spans)
         except Exception:  # noqa: BLE001 - nor is a trace view
             seen["trace"] = None
         seen["seconds"], seen["error"] = round(seconds, 3), error

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agentic_reporting.agents.report.draft import SYSTEM_PROMPT
+from agentic_reporting.agents.report.draft import DRAFT_PROMPT
 from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
 from agentic_reporting.agents.report.run import main
 from agentic_reporting.agents.report.skill_checks import SkillChecks, has_word, skill_problems
@@ -80,7 +80,7 @@ def make_skill(root: Path, name: str = "tiny-report", **override: str) -> Path:
 # ------------------------------------------------------------------ the prompt stays cacheable
 def test_the_draft_system_prompt_is_pinned_byte_for_byte() -> None:
     """Prompt caching needs the system prompt unchanged; skills add text only to the user turn."""
-    assert hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest() == (
+    assert hashlib.sha256(DRAFT_PROMPT.text.encode()).hexdigest() == (
         "353212a30c6df33b01979b709474bc2fd93ad470df6d43bbdc8334d7318510c6")
 
 

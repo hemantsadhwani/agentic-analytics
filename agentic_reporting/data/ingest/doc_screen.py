@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Any, Protocol
 
+from agentic_reporting.core import tracing
 from agentic_reporting.data.ingest import screen_question
 from agentic_reporting.data.ingest.screen_question import (
     decided,
@@ -152,8 +153,9 @@ class DocumentScreen:
 
     def _call(self, text: str) -> dict[str, Any]:
         prompt = screen_question.question(parts(text))
-        reply = self.model.complete(system=prompt.system, messages=prompt.messages,
-                                    max_tokens=prompt.max_tokens)
+        with tracing.using(screen_question.TASK):
+            reply = self.model.complete(system=prompt.system, messages=prompt.messages,
+                                        max_tokens=prompt.max_tokens)
         return {"reply": reply.text[:KEPT_CHARS], "cost_usd": reply.cost_usd}
 
     def _reply(self, text: str, number: int) -> dict[str, Any]:

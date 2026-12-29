@@ -13,7 +13,7 @@ pattern: [prompt chain, evaluator and repair]
 models:
   - id: google.gemma-3-12b-it
     used_for: the words of the ticket
-# Its prompt files: a name here is the file prompts/<name>.md, and every file there must be named here.
+# Its prompt files: a name here is the file prompts/<name>.md, and every file there must be named here. [] only when a skill below holds them.
 prompts: [ticket]
 # The tools it may call; write = the tool changes something, read = it does not. No tools: [].
 tools:

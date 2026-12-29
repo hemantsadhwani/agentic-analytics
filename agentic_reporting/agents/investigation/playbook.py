@@ -32,6 +32,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agentic_reporting.agents.investigation.wire import AGENT_LABEL
+from agentic_reporting.core.prompts import Prompt, short_hash
 from agentic_reporting.data.schema_graph import ROOT
 
 PLAYBOOK = ROOT / "skills" / "investigate-a-change"
@@ -154,13 +155,13 @@ class Rules(_Strict):
 
 
 class Playbook(BaseModel):
-    """The loaded playbook. ``prompts`` are the raw files; ``prompt`` fills their placeholders."""
+    """The loaded playbook. ``prompts`` are the files as they are; ``prompt`` fills their placeholders."""
     model_config = ConfigDict(frozen=True)
 
     path: Path
     agents: Agents
     rules: Rules
-    prompts: dict[str, str]
+    prompts: dict[str, Prompt]
 
     def card(self, name: str) -> AgentCard:
         return next(a for a in self.agents.agents if a.name == name)
@@ -178,7 +179,7 @@ class Playbook(BaseModel):
 
     def prompt(self, name: str, **values: object) -> str:
         """A prompt with its ``{placeholders}`` filled. A missing value is an error."""
-        text = self.prompts[name]
+        text = self.prompts[name].text
         missing = sorted(set(_PLACEHOLDER.findall(text)) - set(values))
         if missing:
             raise PlaybookError(f"prompt {name}: no value for {missing}")
@@ -209,7 +210,8 @@ def load_from(path: str | Path) -> Playbook:
         f = p / "prompts" / f"{name}.md"
         if not f.is_file():
             raise PlaybookError(f"{p.name}: missing prompts/{name}.md")
-        prompts[name] = f.read_text(encoding="utf-8")
+        prompts[name] = Prompt("investigation", name, short_hash(f.read_bytes()),
+                               f.read_text(encoding="utf-8"))
     extra = sorted(f.name for f in (p / "prompts").iterdir() if f.stem not in PROMPTS)
     if extra:
         raise PlaybookError(f"{p.name}: prompts nothing uses: {extra}")

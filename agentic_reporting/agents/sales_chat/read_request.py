@@ -25,6 +25,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from agentic_reporting.core import prompts
+
 Status = Literal["answer", "ask_back", "refuse"]
 Reason = Literal["no_metric", "ambiguous_metric",                 # ask_back
                  "out_of_scope", "unknown_metric", "personal_data", "write_request"]  # refuse
@@ -78,40 +80,13 @@ class ReadRequest(BaseModel):
         return json.dumps(self.model_dump(mode="json"), ensure_ascii=False, separators=(",", ":"))
 
 
-SYSTEM_PROMPT = (
-    "Read the sales question into one JSON request for the AdventureWorks analytics service. "
-    "Use governed metric names and table.column names only. Copy filter and time words from the "
-    "question, in lower case. If no metric is named or it is ambiguous, ask back; if the question is outside "
-    "sales data, asks for personal data or asks to change data, refuse."
-)
-
-# Every governed metric and table.column name, in compact form. The tuned reader (ADR-0032) is
-# trained and served with this text after SYSTEM_PROMPT, so it reads names instead of memorising
-# them. tests/finetuning/test_reader_arms.py fails if it drifts from specs/ (via the bench prompt).
-NAMES_BLOCK = (
-    '\n'
-    '\n'
-    'METRICS: total_sales, total_orders, total_units, total_gross_margin, gross_margin_pct, '
-    'internet_sales, internet_orders, internet_units, internet_gross_margin, '
-    'reseller_sales, reseller_orders, reseller_units, reseller_gross_margin\n'
-    'COLUMNS:\n'
-    '- DimProduct.EnglishProductName: product\n'
-    '- DimProduct.ModelName: product model\n'
-    '- DimProductSubcategory.EnglishProductSubcategoryName: product subcategory\n'
-    '- DimProductCategory.EnglishProductCategoryName: product category\n'
-    '- DimProduct.Color: colour\n'
-    '- DimSalesTerritory.SalesTerritoryRegion: sales territory region\n'
-    '- DimSalesTerritory.SalesTerritoryCountry: sales territory country\n'
-    '- DimSalesTerritory.SalesTerritoryGroup: sales territory group\n'
-    '- DimGeography.StateProvinceName: state or province (of the customer or reseller)\n'
-    '- DimReseller.ResellerName: reseller\n'
-    '- DimReseller.BusinessType: reseller business type\n'
-    '- DimPromotion.EnglishPromotionName: promotion\n'
-    '- orders.region: region\n'
-    '- products.category: product category\n'
-    '- customers.segment: customer segment'
-)
-READER_PROMPT = SYSTEM_PROMPT + NAMES_BLOCK
+# The tuned reader (ADR-0032) was trained on these exact bytes: the instruction, then every governed
+# metric and table.column name, so it reads the names instead of memorising them. Do not edit the file
+# without training again. tests/finetuning/test_reader_arms.py fails if a byte changes, or if the
+# names drift from specs/ (via the bench prompt).
+READER = prompts.load("sales_chat", "read_request")
+READER_PROMPT = READER.text
+SYSTEM_PROMPT = READER_PROMPT.partition("\n\nMETRICS:")[0]     # the instruction alone: finetuning/reader
 
 # The JSON schema for structured output (vLLM guided decoding, Bedrock tool use).
 JSON_SCHEMA: dict[str, Any] = ReadRequest.model_json_schema()

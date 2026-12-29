@@ -25,16 +25,17 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+import agentic_reporting.core.prompts as prompts
+import agentic_reporting.core.tracing as tracing
 from agentic_reporting.core.providers import LLMResponse
 from demand_agent import rules
 from demand_agent.events import short_error
 
-PROMPT = Path(__file__).resolve().parent / "prompts" / "note.md"
+NOTE_PROMPT = prompts.load("demand_agent", "note")
 NOTE_TOKENS = 300
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,]*(?:\.\d+)?")
 _END = re.compile(r"[.!?](?=\s|$)")
@@ -115,10 +116,11 @@ def check_note(text: str, verdict: str, allowed: set[str]) -> list[str]:
 
 
 def system_prompt(verdict: str) -> str:
-    return PROMPT.read_text(encoding="utf-8").format(
-        max_sentences=rules.NOTE_MAX_SENTENCES, max_words=rules.NOTE_MAX_WORDS,
-        verdict_phrase=rules.PHRASES[verdict],
-        cause_words=", ".join(f'"{w}"' for w in rules.CAUSE_WORDS))
+    """The note prompt with this verdict's phrase in it."""
+    filled = prompts.fill(NOTE_PROMPT, max_sentences=rules.NOTE_MAX_SENTENCES,
+                          max_words=rules.NOTE_MAX_WORDS, verdict_phrase=rules.PHRASES[verdict],
+                          cause_words=", ".join(f'"{w}"' for w in rules.CAUSE_WORDS))
+    return filled + "\n"           # the line break the measured prompt ended with; the loader drops it
 
 
 def write_note(provider: Any, facts: dict[str, Any], verdict: str, allowed: set[str],
@@ -134,8 +136,9 @@ def write_note(provider: Any, facts: dict[str, Any], verdict: str, allowed: set[
             user + "\n\nREPAIR: your previous note was rejected: " + json.dumps(problems)
             + f"\nPrevious note: {previous}\nWrite it again, fixing every problem.")
         try:
-            resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
-                                     messages=[{"role": "user", "content": content}])
+            with tracing.using(NOTE_PROMPT):
+                resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
+                                         messages=[{"role": "user", "content": content}])
         except Exception as exc:  # noqa: BLE001  a model failure never fails the review
             out.attempts.append({"error": short_error(exc)})
             break

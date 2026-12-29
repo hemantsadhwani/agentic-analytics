@@ -24,7 +24,7 @@ from typing import Any
 from agentic_reporting.core import agent_manifest, prompts
 
 RECORD = Path("agentic_reporting") / "release_record.json"
-RELEASE_VARIABLE = "AR_RELEASE"          # tracing.py reads the same one
+RELEASE_VARIABLE = "AR_RELEASE"          # set by the deploy (infra/modules/app/observability.tf)
 NO_RELEASE = "local"
 
 

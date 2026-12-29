@@ -27,7 +27,8 @@ samples:
 test: samples
 	$(PY) -m pytest -q
 
-# The house standard (ADR-0039): ruff with ruff.toml, then the code map. CI runs the same two checks.
+# The house standard (ADR-0039): ruff with ruff.toml, then the code map; then the release record
+# (ADR-0057; write it with `python -m agentic_reporting.core.release_record`). CI runs the same three checks.
 # The map script comes from the public golden-rules repo at a pinned commit; CI downloads the same file.
 CODE_MAP_COMMIT ?= 42173186c03f24925b254faded75f51594a1f677
 CODE_MAP ?= .cache/code_map-$(CODE_MAP_COMMIT).py
@@ -39,6 +40,7 @@ $(CODE_MAP):
 lint: $(CODE_MAP)
 	$(PY) -m ruff check .
 	$(PY) $(CODE_MAP) . --check
+	$(PY) -m agentic_reporting.core.release_record --check
 
 # The report goldens include every skills/*/golden.json; the monthly review skill runs on AdventureWorks.
 eval: $(AW)

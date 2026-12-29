@@ -1,0 +1,31 @@
+# What the investigation team is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
+# These are the limits of a quick investigation. A long one has its own: skills/investigate-a-change/long.yaml.
+name: investigation
+job: Say where a change in sales sits, from splits, forecasts, documents and names that code has checked.
+owner: analytics-team
+pattern: [parallel workflow, plan-and-execute, ReAct, evaluator and repair]
+models:
+  - id: deepseek.v3.2
+    used_for: the plan, the choice of splits, the summary, and the graph query when the first model's is refused
+  - id: google.gemma-3-12b-it
+    used_for: which documents to cite, and the first graph query
+  - id: amazon.titan-embed-text-v2:0
+    used_for: search in the documents
+prompts: []         # they are in the skill's own prompts folder
+tools:
+  - {name: governed_sql, access: read}
+  - {name: forecast_vs_actual, access: read}
+  - {name: get_forecast, access: read}
+  - {name: document_search, access: read}
+  - {name: graph_query, access: read}
+limits:
+  steps: 16         # model calls (rules.yaml); tool calls have no cap of their own, the 6 tasks a round bound them
+  cost_usd: 0.02
+  seconds: 75
+eval:
+  set: eval/datasets/golden/investigate_questions_adventureworks.json   # run by eval/investigate_eval.py
+  pass_mark: 1.0    # 48 of 48 on the development questions on 27 Dec 2026; no lower mark is written anywhere
+talks_to:
+  - {who: sales_chat, how: state}
+  - {who: forecast store, how: mcp}
+skills: [investigate-a-change]

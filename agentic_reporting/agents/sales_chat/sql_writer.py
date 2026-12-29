@@ -44,7 +44,7 @@ from agentic_reporting.agents.sales_chat.sql_guard import (
     time_problems,
 )
 from agentic_reporting.agents.sales_chat.timeframe import GRAIN_SQL
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.data.query import QueryResult, run_query
 from agentic_reporting.data.schema_graph import LinkResult
@@ -56,33 +56,7 @@ QUESTION_MARKER = "QUESTION:"
 SUBSET_MARKER = "LINKED_SCHEMA_JSON:"
 REPAIR_MARKER = "REPAIR:"
 
-SYSTEM_PROMPT = """You write one SQLite query that answers a business question.
-
-You see only part of the schema: the tables, columns, join path and governed metrics that
-schema linking selected for this question. Rules, in order of importance:
-1. Use only the listed tables and columns. Join only along the listed join path.
-2. For a governed metric, write its expression in full, exactly as given, then AS and the
-   metric's name: ROUND(SUM(orders.revenue), 2) AS net_revenue. The metric's name is not
-   a column. Never redefine a metric. List every metric you used in uses_metrics by its
-   name only, for example ["net_revenue"].
-3. If time_range is given, filter the metric's time column with exactly
-   <time_column> BETWEEN '<start>' AND '<end>' (dates are 'YYYY-MM-DD' text). Otherwise
-   "last month" or "latest month" means the latest calendar month present in the data:
-   MAX(substr(<time_column>, 1, 7)) over the metric's time column.
-4. If filters are given, apply every one exactly as written: <column> = '<value>', or
-   <column> IN ('<v1>', '<v2>') for several values. Never change the spelling of a value.
-5. One statement: SELECT, or WITH ... SELECT. No semicolons, no comments, no writes.
-6. Return few columns: the dimension the question asks about, then the metric value.
-   If group_by is given, group by each of those columns. If group_by_time is given, copy
-   its "select" text into SELECT and its "group_by" text into GROUP BY, exactly as written.
-   For "which ... most/highest", ORDER BY the metric DESC LIMIT 1; for "top N", LIMIT N.
-7. If compare_periods is true, code runs your query once for each of two periods and
-   compares the results itself. Return totals for the whole time_range. Never put the time
-   column, a month, a quarter or a year in SELECT or GROUP BY. Group only by a product or
-   place the question asks for.
-
-Respond with ONLY a JSON object: {"sql": "<one SELECT>", "uses_metrics": ["<metric>", ...],
-"rationale": "<one sentence>"}"""
+SQL_PROMPT = prompts.load("sales_chat", "sql_writer")
 
 
 class SQLAnswer(BaseModel):
@@ -420,8 +394,9 @@ def user_message(question: str, link_result: LinkResult) -> str:
 
 
 def _ask(provider: Provider, messages: list[dict]) -> tuple[SQLAnswer, Any]:
-    resp = provider.complete(system=SYSTEM_PROMPT, messages=messages,
-                             max_tokens=SQL_MAX_TOKENS, schema=SQLAnswer)
+    with tracing.using(SQL_PROMPT):
+        resp = provider.complete(system=SQL_PROMPT.text, messages=messages,
+                                 max_tokens=SQL_MAX_TOKENS, schema=SQLAnswer)
     answer = (resp.parsed if isinstance(resp.parsed, SQLAnswer)
               else SQLAnswer.model_validate_json(resp.text))
     return answer, resp

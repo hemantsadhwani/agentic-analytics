@@ -184,6 +184,7 @@ def test_report_run_is_one_trace_with_node_spans_and_costed_model_calls(
         assert g.attributes[tracing.OUTPUT_TOKENS] > 0
         assert tracing.COST in g.attributes
         assert g.attributes[tracing.PROVIDER_NAME]
+        assert (g.attributes["gen_ai.agent.name"], g.attributes["gen_ai.prompt.name"]) == ("report", "draft")
         # every model call sits under a draft span, under the root
         draft = next(s for s in spans if s.context.span_id == g.parent.span_id)
         assert draft.name == "draft" and draft.parent.span_id == root.context.span_id
@@ -273,6 +274,8 @@ def test_chat_question_is_one_trace_with_its_sql_call(tmp_path, traces, monkeypa
     assert root.attributes["aref.route"] == "sql"
     calls = traces.model_calls()
     assert calls and all(g.context.trace_id == root.context.trace_id for g in calls)
+    assert {(g.attributes["gen_ai.agent.name"], g.attributes["gen_ai.prompt.name"]) for g in calls} == {
+        ("sales_chat", "sql_writer")}
     assert root.attributes["aref.score.answered"] == 1
 
 

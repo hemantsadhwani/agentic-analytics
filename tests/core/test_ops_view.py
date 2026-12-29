@@ -76,6 +76,37 @@ def test_the_view_never_carries_text_user_ids_or_error_messages():
     assert errors["execute_tool document_search"] == "error"             # not a type: a word
 
 
+def model_span(sid: str, agent: str, prompt: str, cost: float) -> dict:
+    return span(sid, "r", "chat m", 1, 5, **{
+        "gen_ai.operation.name": "chat", "gen_ai.agent.name": agent, "gen_ai.prompt.name": prompt,
+        "aref.prompt_hash": "abc123def456", "aref.cost_usd": cost})
+
+
+def test_model_calls_are_counted_by_agent_and_prompt():
+    spans = [SPANS[0], model_span("1", "sales_chat", "sql_writer", 0.001),
+             model_span("2", "sales_chat", "sql_writer", 0.002),
+             model_span("3", "investigation", "planner", 0.004)]
+    assert trace_view.calls_by_prompt(spans) == [
+        {"agent": "sales_chat", "prompt": "sql_writer", "hash": "abc123def456", "calls": 2,
+         "cost_usd": 0.003},
+        {"agent": "investigation", "prompt": "planner", "hash": "abc123def456", "calls": 1,
+         "cost_usd": 0.004}]
+
+
+def test_a_model_call_without_a_stamp_is_counted_under_no_name():
+    assert trace_view.calls_by_prompt(SPANS) == [
+        {"agent": None, "prompt": None, "hash": None, "calls": 1, "cost_usd": 0.0011}]
+
+
+def test_an_answers_row_names_the_agents_and_prompts_that_made_it():
+    store = open_store("memory://")
+    used = trace_view.calls_by_prompt([SPANS[0], model_span("1", "sales_chat", "answer", 0.001)])
+    key = ops.record(store, {"route": "sql", "status": "answered", "calls_by_prompt": used}, seconds=1.0)
+    assert ops.summary(store, cache=False)["recent"][0]["calls_by_prompt"] == used
+    assert ops.record(store, {"route": "sql"}, seconds=1.0) != key       # a row without a trace still writes
+    assert ops.summary(store, cache=False)["recent"][0]["calls_by_prompt"] == []
+
+
 def test_the_view_is_capped():
     many = [SPANS[0]] + [span(f"s{i}", "r", "write_sql", i, 1) for i in range(trace_view.MAX_SPANS + 5)]
     v = trace_view.view(many)

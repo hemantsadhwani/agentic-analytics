@@ -12,7 +12,8 @@ What one trace shows when tracing is on:
 The span names and attributes follow OpenTelemetry's GenAI conventions (``invoke_agent
 <agent>``, ``execute_tool <tool>``, ``chat <model>``, ``gen_ai.usage.input_tokens`` ...). The
 conventions carry no cost field, so cost is our own attribute, ``aref.cost_usd``: the number
-the provider already computed, the same one the audit row and the run record hold.
+the provider already computed, the same one the audit row and the run record hold. A model
+call's span also names its agent, its prompt and the release (``stamps.py``, ADR-0057).
 
 Rules:
 
@@ -24,8 +25,7 @@ Rules:
 * **No thread, no collector.** Spans are written when they end (``log``) or held and sent by
   ``flush()`` at the end of the request (``otlp``), within a time limit. A frozen or forked
   process therefore leaves nothing half sent.
-* **No text by default.** Prompts, answers and SQL stay out of spans unless
-  ``AR_TRACE_CONTENT=1``. Names, timings, tokens, cost and check results are always there.
+* **No text by default.** Prompts, answers and SQL need ``AR_TRACE_CONTENT=1``; numbers are always there.
 * **Our own provider.** The tracer provider is private to this module and never installed as
   OpenTelemetry's global one, so no library starts emitting spans we did not design.
 * **Not the audit.** The hash-chained audit row stays the record of what was published, and
@@ -44,6 +44,10 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from typing import Any
 
+from agentic_reporting.core.release_record import current_release
+from agentic_reporting.core.stamps import AGENT_NAME, call_stamps
+from agentic_reporting.core.stamps import using as using
+
 log = logging.getLogger(__name__)
 
 _OFF = {"0", "off", "false", "no"}
@@ -55,7 +59,6 @@ FLUSH_SECONDS = 3.0               # how long flush() may hold a request
 # OpenTelemetry GenAI conventions, by their literal names (tests compare them with the installed
 # conventions package, which still calls them "development").
 OPERATION = "gen_ai.operation.name"
-AGENT_NAME = "gen_ai.agent.name"
 TOOL_NAME = "gen_ai.tool.name"
 PROVIDER_NAME = "gen_ai.provider.name"
 REQUEST_MODEL = "gen_ai.request.model"
@@ -134,11 +137,9 @@ def _install(processor: Any) -> None:
     global _provider, _processor, _tracer, _collector
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
-    attrs = {"service.name": service_name()}
+    attrs = {"service.name": service_name(), "service.version": current_release()}
     if env := os.environ.get("AR_ENV"):
         attrs["deployment.environment.name"] = env
-    if release := os.environ.get("AR_RELEASE"):
-        attrs["service.version"] = release
     _provider = TracerProvider(resource=Resource.create(attrs))
     _provider.add_span_processor(processor)
     from agentic_reporting.core.trace_export import Collector
@@ -521,14 +522,17 @@ class TracedProvider:
             return lambda **kw: self._pick_tool(native, **kw)
         return getattr(self.inner, item)
 
+    def _span(self, label: str, kw: dict[str, Any]) -> Any:
+        """The span of one model call, stamped with its agent, prompt and release (``stamps.py``)."""
+        return observation(
+            f"llm.{label}", as_type="generation", model=self.model, provider=self.name,
+            input={"system": kw.get("system"), "messages": kw.get("messages")},
+            model_parameters={"max_tokens": kw.get("max_tokens")},
+            metadata={"schema": label}, attributes=call_stamps())
+
     def _pick_tool(self, native: Any, **kw: Any) -> Any:
-        """The provider's own tool calling (``providers.base.pick_tool``, native path): one
-        model call, so one span with its model, tokens and cost, like ``complete``."""
-        with observation(
-                "llm.ToolPick", as_type="generation", model=self.model, provider=self.name,
-                input={"system": kw.get("system"), "messages": kw.get("messages")},
-                model_parameters={"max_tokens": kw.get("max_tokens")},
-                metadata={"schema": "ToolPick"}) as gen:
+        """The provider's own tool calling (``providers.base.pick_tool``): one call, one span."""
+        with self._span("ToolPick", kw) as gen:
             got = native(**kw)
             if gen is not NULL:
                 gen.update(output={"tool": got.tool, "arguments": got.arguments},
@@ -541,11 +545,7 @@ class TracedProvider:
     def complete(self, **kw: Any) -> Any:
         schema = kw.get("schema")
         label = getattr(schema, "__name__", None) or "text"
-        with observation(
-                f"llm.{label}", as_type="generation", model=self.model, provider=self.name,
-                input={"system": kw.get("system"), "messages": kw.get("messages")},
-                model_parameters={"max_tokens": kw.get("max_tokens")},
-                metadata={"schema": label}) as gen:
+        with self._span(label, kw) as gen:
             resp = self.inner.complete(**kw)
             if gen is not NULL:
                 parsed = getattr(resp, "parsed", None)

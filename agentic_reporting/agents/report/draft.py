@@ -17,30 +17,14 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agentic_reporting.core import prompts, tracing
 from agentic_reporting.core.budget import charge, denied
 
 DRAFT_MAX_TOKENS = 700          # floor; a section citing many numbers gets more (draft_max_tokens)
 FACTS_MARKER = "QUERY_RESULT_JSON:"
 REPAIR_MARKER = "REPAIR:"
 
-SYSTEM_PROMPT = """You write one section of a data report from the result of a SQL query.
-
-Rules, in order of importance:
-1. Use ONLY numbers that appear in the facts table. Never compute, round to a different
-   precision, estimate, sum or invent a number. Copy each value as given (you may drop
-   trailing decimals only if the result stays within 0.5% of the fact). If the instruction
-   asks for amounts in millions or thousands, write the value scaled and rounded to one
-   decimal, for example 5197154.91 as $5.2 million, and cite the exact fact.
-2. Cite every number you write in numbers_used, as {"value": <number>, "fact_key": "<key>"},
-   using the exact key from the facts table (for example "revenue[0]").
-3. Write every number from the facts in digits. Write no other number or count at all,
-   in digits or in words: every number is checked, and a difference you work out yourself
-   is rejected. Do not number your sentences. Do not write fact keys in the text.
-4. Dates and years may be written only as they appear in the rows.
-5. Stay within the word limit. Plain English, no headings, no bullet lists, no markdown tables.
-
-Respond with ONLY a JSON object: {"text": "<prose>", "numbers_used": [{"value": <number>,
-"fact_key": "<key>"}, ...]}"""
+DRAFT_PROMPT = prompts.load("report", "draft")
 
 
 def draft_max_tokens(section: dict[str, Any], query: dict[str, Any]) -> int:
@@ -111,14 +95,15 @@ def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any],
     if why:
         return None, f"budget exhausted ({why})"
     try:
-        resp = provider.complete(
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user",
-                       "content": user_message(section, query, repair.unsupported, repair.previous)}],
-            max_tokens=draft_max_tokens(section, query),
-            schema=SectionDraft,
-            cache_system=True,
-        )
+        with tracing.using(DRAFT_PROMPT):
+            resp = provider.complete(
+                system=DRAFT_PROMPT.text,
+                messages=[{"role": "user",
+                           "content": user_message(section, query, repair.unsupported, repair.previous)}],
+                max_tokens=draft_max_tokens(section, query),
+                schema=SectionDraft,
+                cache_system=True,
+            )
     except (ValueError, ProviderUnavailable) as e:   # ValidationError is a ValueError
         return None, f"{type(e).__name__}: {str(e)[:160]}"
     charge(budget, resp.cost_usd)
