@@ -2470,7 +2470,7 @@
       },
       "ProposedAction": {
         "additionalProperties": false,
-        "description": "The ticket as drafted. Every number in the title and the body must be one of ``facts``.\n\n``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` says why the model's words\nwere not used; then code wrote the title and the body from the facts.",
+        "description": "The ticket as drafted. Every number in the title and the body must be one of ``facts``.\n\n``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words\nthat say why the model's draft was not used and that code wrote the text. Empty: it was used.",
         "properties": {
           "body": {
             "description": "At most three sentences.",
@@ -3562,7 +3562,7 @@
       },
       "Ticket": {
         "additionalProperties": false,
-        "description": "The ticket that was opened, and where to see it.",
+        "description": "The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when\nthe ticket is not where a person would look for it: Jira's daily limit was reached.",
         "properties": {
           "backend": {
             "enum": [
@@ -3575,6 +3575,12 @@
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,64}$",
             "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
             "type": "string"
           },
           "status": {

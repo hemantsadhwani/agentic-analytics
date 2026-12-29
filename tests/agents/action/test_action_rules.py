@@ -10,7 +10,7 @@ from action_helpers import TITLE, case_at
 from agentic_reporting.agents.action.rules import Today, check_rules, spec
 from agentic_reporting.workflows.tower.records import Case, RuleName, sales_manager_of
 
-QUIET_DAY = Today(tickets=0, jira_tickets=0)
+QUIET_DAY = Today(tickets=0)
 REGIONS = ("Northwest", "Northeast", "Central", "Southwest", "Southeast", "Canada", "France", "Germany",
            "Australia", "United Kingdom", "")          # DimSalesTerritory, and "" for more than one
 
@@ -49,14 +49,14 @@ def test_a_case_with_a_ticket_gets_no_second_one() -> None:
     assert "has a ticket already" in broken(done)["one_ticket_per_case"]
 
 
-@pytest.mark.parametrize(("today", "said"), [
-    (Today(tickets=20, jira_tickets=0), "20 tickets"), (Today(tickets=5, jira_tickets=5), "5 Jira tickets")])
-def test_a_used_up_day_is_refused(today: Today, said: str) -> None:
-    assert said in broken(case_at("rules"), today)["daily_cap"]
+@pytest.mark.parametrize("opened", [4, 5, 19])
+def test_the_fifth_the_sixth_and_the_twentieth_ticket_of_a_day_are_allowed(opened: int) -> None:
+    """Jira's five a day choose the store (``ticket_opening.py``); they refuse no case."""
+    assert broken(case_at("rules"), Today(tickets=opened)) == {}
 
 
-def test_the_last_free_place_of_the_day_may_be_used() -> None:
-    assert broken(case_at("rules"), Today(tickets=19, jira_tickets=4)) == {}
+def test_the_twenty_first_ticket_of_a_day_is_refused() -> None:
+    assert "Today's 20 tickets are used up" in broken(case_at("rules"), Today(tickets=20))["daily_cap"]
 
 
 @pytest.mark.parametrize(("body", "kind"), [

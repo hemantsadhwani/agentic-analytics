@@ -8,15 +8,17 @@ A call that dies in between leaves a held key. After ``BUSY_SECONDS`` the next c
 the Jira store looks for the ticket before it opens one.
 
 The store is chosen once per key: Jira when it is on and today's Jira tickets are not used up, else the
-built-in one. Who approved is not checked here: only the act step may call ``open_ticket``, and a visitor
-can approve nothing (``records.Decision``). That holds for a replay as for a live case.
+built-in one. When Jira's daily limit was the reason, the ticket says so (``note``). Who approved is not
+checked here: the server lets only the act step's role open a ticket, and a visitor can approve nothing
+(``records.Decision``). That holds for a replay as for a live case.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from agentic_reporting.agents.action.ticket_items import Claim, TicketItem, TicketItems
+from agentic_reporting.agents.action.rules import spec
+from agentic_reporting.agents.action.ticket_items import Claim, StoreChoice, TicketItem, TicketItems
 from agentic_reporting.agents.action.tickets_contract import (
     NothingOpened,
     OpenedTicket,
@@ -27,6 +29,7 @@ from agentic_reporting.agents.action.tickets_contract import (
 )
 from agentic_reporting.workflows.tower.records import Backend
 
+JIRA_IS_FULL = "Jira's limit of {limit} tickets a day was reached, so the built-in store was used."
 JIRA_IS_OFF = "This ticket belongs in Jira, and Jira is switched off."
 
 
@@ -61,7 +64,7 @@ class TicketOpening:
         claim = self.items.take(key, self._choose)
         if claim.ticket:
             return claim.ticket
-        opened = self._open_held(key, claim, request)
+        opened = self._open_held(key, claim, request).model_copy(update={"note": claim.note})
         now = datetime.fromtimestamp(self.items.clock(), UTC).isoformat(timespec="seconds")
         self.items.finish(key, claim, TicketItem(request=request, ticket=opened, opened_at=now))
         return opened
@@ -80,11 +83,11 @@ class TicketOpening:
             self.items.let_go(key, claim)
             raise
 
-    def _choose(self) -> Backend:
+    def _choose(self) -> StoreChoice:
         if self.jira is not None and self.items.count_jira():
-            return "jira"
+            return StoreChoice("jira")
         self.items.count_builtin()
-        return "builtin"
+        return StoreChoice("builtin", JIRA_IS_FULL.format(limit=spec().a_day.jira) if self.jira else "")
 
     def _store(self, backend: Backend) -> TicketBackend:
         if backend == "builtin":

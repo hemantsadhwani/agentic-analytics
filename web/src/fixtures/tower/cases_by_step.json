@@ -767,7 +767,8 @@
       "id": "T-12",
       "backend": "builtin",
       "url": "/cases/C-40b33b93b2",
-      "status": "open"
+      "status": "open",
+      "note": ""
     },
     "outcome": "cause_confirmed",
     "trace_id": "trace-0300",

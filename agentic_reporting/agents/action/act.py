@@ -15,7 +15,7 @@ def act(case: Case, tickets: TicketBackend) -> Case:
     if not case.said_yes or case.action is None:
         raise ValueError("only a person's yes opens a ticket")
     opened = tickets.open(_request(case))
-    ticket = Ticket(id=opened.ticket_id, backend=opened.backend, url=opened.url)
+    ticket = Ticket(id=opened.ticket_id, backend=opened.backend, url=opened.url, note=opened.note)
     return case.changed(status="close", closed_as="ticket_opened", ticket=ticket)
 
 

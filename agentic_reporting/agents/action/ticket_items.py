@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
@@ -36,13 +37,21 @@ KEEP_COUNT_SECONDS = 3 * 86400
 BUSY = "This ticket is being opened just now. Try again in two minutes."
 
 
+@dataclass(frozen=True)
+class StoreChoice:
+    """The store for a ticket, and one plain sentence when it is not the one a person would expect."""
+    backend: Backend
+    note: str = ""
+
+
 class _Item(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Claim(_Item):
-    """One idempotency key: its store, the attempt that holds it, and the ticket once it is open."""
+    """One idempotency key: its store and why, the attempt that holds it, and the ticket once it is open."""
     backend: Backend
+    note: str = ""
     attempt: int
     busy_until: float
     ticket: OpenedTicket | None = None
@@ -64,7 +73,7 @@ class TicketItems:
 
     # --- opening: one key, one ticket ---
 
-    def take(self, key: str, choose: Callable[[], Backend]) -> Claim:
+    def take(self, key: str, choose: Callable[[], StoreChoice]) -> Claim:
         """Hold ``key`` for this call, or return its claim with the ticket that is open already.
         ``NothingOpened`` while another call holds it. ``choose`` names the store, once per key."""
         held = self.claim_of(key)
@@ -72,7 +81,8 @@ class TicketItems:
             if held.ticket:
                 return held
             raise NothingOpened(BUSY)
-        claim = Claim(backend=held.backend if held else choose(), attempt=held.attempt + 1 if held else 1,
+        store = StoreChoice(held.backend, held.note) if held else choose()
+        claim = Claim(backend=store.backend, note=store.note, attempt=held.attempt + 1 if held else 1,
                       busy_until=self.clock() + BUSY_SECONDS)
         # Two calls may get here together. ``rising`` lets one write of the same attempt through.
         body = claim.model_dump(mode="json")
@@ -116,9 +126,9 @@ class TicketItems:
     # --- counting and polling ---
 
     def today(self) -> Today:
-        """What was opened today; ``rules.check_rules`` counts the daily caps from it."""
+        """What was opened today; ``rules.check_rules`` counts the daily cap from it."""
         counts = self.state.get(ORG, COUNT_KIND, self._day()) or {}
-        return Today(tickets=int(counts.get("tickets", 0)), jira_tickets=int(counts.get("jira", 0)))
+        return Today(tickets=int(counts.get("tickets", 0)))
 
     def count_jira(self) -> bool:
         """Count one Jira ticket; False when today's are used up, and then nothing is counted."""

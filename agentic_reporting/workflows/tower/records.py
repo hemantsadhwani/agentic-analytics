@@ -96,6 +96,7 @@ TicketTitle = Annotated[str, Field(pattern=ONE_LINE, max_length=TITLE_CHARS)]
 TicketBody = Annotated[str, Field(pattern=r"\S", max_length=600, description="At most three sentences."),
                        AfterValidator(_short_enough)]
 TicketId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+TicketNote = Annotated[str, Field(max_length=200)]
 TicketUrl = Annotated[str, Field(pattern=r"^(https://|/)[^\s/]\S*$", max_length=500)]
 
 
@@ -141,8 +142,8 @@ class TicketChoice(Record):
 class ProposedAction(TicketChoice):
     """The ticket as drafted. Every number in the title and the body must be one of ``facts``.
 
-    ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` says why the model's words
-    were not used; then code wrote the title and the body from the facts."""
+    ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words
+    that say why the model's draft was not used and that code wrote the text. Empty: it was used."""
     title: DraftTitle
     body: TicketBody
     facts: list[Fact] = Field(default_factory=list)
@@ -188,11 +189,13 @@ class Decision(Record):
 
 
 class Ticket(Record):
-    """The ticket that was opened, and where to see it."""
+    """The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when
+    the ticket is not where a person would look for it: Jira's daily limit was reached."""
     id: TicketId
     backend: Backend
     url: TicketUrl
     status: TicketStatus = "open"
+    note: TicketNote = ""
 
 
 # --- the case ---------------------------------------------------------------------------------------

@@ -29,7 +29,7 @@ pytest.importorskip("mcp")
 from agentic_reporting.agents.action import jira_check, jira_client, tickets_client, tickets_lambda  # noqa: E402
 from agentic_reporting.agents.action.act import act  # noqa: E402
 from agentic_reporting.agents.action.rules import Today  # noqa: E402
-from agentic_reporting.agents.action.ticket_items import BUSY_SECONDS, TicketItems  # noqa: E402
+from agentic_reporting.agents.action.ticket_items import BUSY_SECONDS, StoreChoice, TicketItems  # noqa: E402
 from agentic_reporting.agents.action.ticket_opening import TicketOpening  # noqa: E402
 from agentic_reporting.agents.action.tickets_client import TicketsOverMcp, tickets_from_env  # noqa: E402
 from agentic_reporting.agents.action.tickets_contract import (  # noqa: E402
@@ -81,7 +81,7 @@ def test_a_yes_opens_the_ticket_and_closes_the_case(items: TicketItems) -> None:
     assert (case.status, case.closed_as) == ("close", "ticket_opened")
     assert (case.ticket.id, case.ticket.backend) == (f"T-{case.id[2:]}", "builtin")
     assert case.ticket.url == f"/cases/{case.id}"
-    assert items.today() == Today(tickets=1, jira_tickets=0)
+    assert items.today() == Today(tickets=1)
 
 
 def test_without_a_yes_nothing_is_opened(items: TicketItems) -> None:
@@ -126,13 +126,42 @@ def test_the_ticket_of_a_replay_is_marked_in_jira(items: TicketItems, jira: Fake
     assert issue["labels"] == [f"case-{case.id}", "replay"]
 
 
-def test_the_sixth_ticket_of_a_day_goes_to_the_built_in_store(items: TicketItems, jira: FakeJira,
-                                                              clock: Clock) -> None:
+def test_from_the_sixth_ticket_of_a_day_on_the_built_in_store_is_used_and_says_why(
+        items: TicketItems, jira: FakeJira, clock: Clock) -> None:
     opening = TicketOpening(items, jira_store(jira))
-    assert [opening.open(request(n)).backend for n in range(6)] == ["jira"] * 5 + ["builtin"]
-    assert items.today() == Today(tickets=6, jira_tickets=5)
+    opened = [opening.open(request(n)) for n in range(21)]
+    assert [ticket.backend for ticket in opened] == ["jira"] * 5 + ["builtin"] * 16
+    said = "Jira's limit of 5 tickets a day was reached, so the built-in store was used."
+    assert [ticket.note for ticket in opened] == [""] * 5 + [said] * 16
+    assert items.today() == Today(tickets=21) and len(jira.issues) == 5
     clock.now += 86400
-    assert opening.open(request(7)).backend == "jira"
+    assert opening.open(request(30)).backend == "jira"
+
+
+def test_the_case_and_the_ticket_say_that_jiras_limit_was_reached(items: TicketItems, jira: FakeJira) -> None:
+    opening = TicketOpening(items, jira_store(jira))
+    for number in range(5):
+        opening.open(request(number))
+    case = act(approved(case_at("wait_for_person")), over_mcp(opening))
+    assert case.ticket.backend == "builtin" and "Jira's limit of 5" in case.ticket.note
+    assert items.ticket(case.ticket.id).ticket.note == case.ticket.note
+
+
+def test_without_jira_the_built_in_store_needs_no_reason(items: TicketItems) -> None:
+    assert TicketOpening(items).open(request()).note == ""
+
+
+def test_the_reason_is_not_lost_when_the_call_died_before_the_ticket_was_kept(
+        items: TicketItems, jira: FakeJira, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    opening = TicketOpening(items, jira_store(jira))
+    for number in range(5):
+        opening.open(request(number))
+    with monkeypatch.context() as patch:
+        patch.setattr(items, "finish", lambda *_: (_ for _ in ()).throw(MemoryError()))
+        with pytest.raises(MemoryError):
+            opening.open(request(6))
+    clock.now += BUSY_SECONDS + 1
+    assert "Jira's limit of 5" in opening.open(request(6)).note
 
 
 def test_a_call_that_died_after_jira_took_the_order_is_finished_later(items: TicketItems, jira: FakeJira,
@@ -161,9 +190,9 @@ def test_a_crash_before_the_ticket_was_kept_is_finished_later(
 
 
 def test_a_key_that_another_call_took_at_the_same_moment_is_refused(items: TicketItems) -> None:
-    def another_call_is_faster() -> str:
-        items.take("C-1", lambda: "builtin")
-        return "jira"
+    def another_call_is_faster() -> StoreChoice:
+        items.take("C-1", lambda: StoreChoice("builtin"))
+        return StoreChoice("jira")
     with pytest.raises(NothingOpened):
         items.take("C-1", another_call_is_faster)
     assert items.claim_of("C-1").backend == "builtin"

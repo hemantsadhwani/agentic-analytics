@@ -129,7 +129,7 @@ def problems_of(row: dict[str, Any], after: Case) -> list[str]:
     text = f"{action.title} {action.body}"
     found += [f"the ticket does not name {words}" for words in _must_name(row)
               if words.lower() not in text.lower()]
-    return found + [result.reason for result in check_rules(after, Today(0, 0)) if not result.passed]
+    return found + [result.reason for result in check_rules(after, Today(tickets=0)) if not result.passed]
 
 
 def _must_name(row: dict[str, Any]) -> list[str]:

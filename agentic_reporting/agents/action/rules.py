@@ -36,10 +36,9 @@ PERSON = re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Dear|Hi|Hello)\b\.?\s+[A-Z][a-
 
 @dataclass(frozen=True)
 class Today:
-    """What was opened today already; the daily caps count from it."""
+    """What was opened today already, in both stores together; the daily cap counts from it."""
 
     tickets: int
-    jira_tickets: int
 
 
 class _Strict(BaseModel):
@@ -47,7 +46,8 @@ class _Strict(BaseModel):
 
 
 class DailyCaps(_Strict):
-    """The most tickets in one day: in both stores together, and in Jira alone."""
+    """The most tickets in one day. Past ``all`` a new case is refused. Past ``jira`` nothing is refused:
+    tickets go to the built-in store (``ticket_opening.py``)."""
     all: int = Field(ge=0)
     jira: int = Field(ge=0)
 
@@ -111,6 +111,4 @@ def _cap_problem(today: Today) -> str:
     caps = spec().a_day
     if today.tickets >= caps.all:
         return f"Today's {caps.all} tickets are used up. They start again at 00:00 UTC."
-    if today.jira_tickets >= caps.jira:
-        return f"Today's {caps.jira} Jira tickets are used up. They start again at 00:00 UTC."
     return ""

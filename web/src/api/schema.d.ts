@@ -1727,8 +1727,8 @@ export interface components {
          * ProposedAction
          * @description The ticket as drafted. Every number in the title and the body must be one of ``facts``.
          *
-         *     ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` says why the model's words
-         *     were not used; then code wrote the title and the body from the facts.
+         *     ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words
+         *     that say why the model's draft was not used and that code wrote the text. Empty: it was used.
          */
         ProposedAction: {
             /**
@@ -2214,7 +2214,8 @@ export interface components {
         };
         /**
          * Ticket
-         * @description The ticket that was opened, and where to see it.
+         * @description The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when
+         *     the ticket is not where a person would look for it: Jira's daily limit was reached.
          */
         Ticket: {
             /**
@@ -2224,6 +2225,11 @@ export interface components {
             backend: "builtin" | "jira";
             /** Id */
             id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
             /**
              * Status
              * @default open
