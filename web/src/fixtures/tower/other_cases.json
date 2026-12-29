@@ -161,7 +161,7 @@
       "kind": "model_review",
       "owner": "demand-planning",
       "title": "Components in the central US sold 66% under forecast in September 2013",
-      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
+      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units from the month before, more than the whole change. Please raise this series at the next model review.",
       "facts": [
         {
           "name": "forecast_units",
@@ -658,7 +658,7 @@
       "kind": "model_review",
       "owner": "demand-planning",
       "title": "Components in the central US sold 66% under forecast in September 2013",
-      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
+      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units from the month before, more than the whole change. Please raise this series at the next model review.",
       "facts": [
         {
           "name": "forecast_units",
@@ -850,7 +850,7 @@
       "kind": "sales_change",
       "owner": "sales-manager/united-kingdom",
       "title": "Bikes in the United Kingdom sold 41% under forecast in September 2013",
-      "body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. Reseller holds 94% of the change. Please check what changed there.",
+      "body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. The Reseller channel fell by 229 units from the month before, 93.5% of the change. Please check what changed there.",
       "facts": [
         {
           "name": "forecast_units",

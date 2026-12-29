@@ -341,7 +341,7 @@
       "kind": "model_review",
       "owner": "demand-planning",
       "title": "Accessories in Canada sold 25% under forecast in June 2013",
-      "body": "Accessories in Canada sold 25% under forecast in June 2013. Reseller holds 96% of the change. Please raise this series at the next model review.",
+      "body": "Accessories in Canada sold 25% under forecast in June 2013. The Reseller channel fell by 259 units from the month before, 95.9% of the change. Please raise this series at the next model review.",
       "facts": [
         {
           "name": "forecast_units",
@@ -500,7 +500,7 @@
       "kind": "sales_change",
       "owner": "sales-manager/all-regions",
       "title": "All products sold 16% under forecast in June 2013",
-      "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
+      "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units from the month before, more than the whole change. Please check what changed there.",
       "facts": [
         {
           "name": "forecast_units",
@@ -685,7 +685,7 @@
       "kind": "sales_change",
       "owner": "sales-manager/united-kingdom",
       "title": "Clothing in the United Kingdom sold 43% under forecast in July 2013",
-      "body": "Clothing in the United Kingdom sold 43% under forecast in July 2013. Reseller holds 96% of the change. Please check what changed there.",
+      "body": "Clothing in the United Kingdom sold 43% under forecast in July 2013. The Reseller channel fell by 86 units from the month before, 95.6% of the change. Please check what changed there.",
       "facts": [
         {
           "name": "forecast_units",
@@ -882,7 +882,7 @@
       "kind": "sales_change",
       "owner": "sales-manager/united-kingdom",
       "title": "Bikes in the United Kingdom sold 41% under forecast in September 2013",
-      "body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. Reseller holds 94% of the change. Please check what changed there.",
+      "body": "Bikes in the United Kingdom sold 41% under forecast in September 2013. The Reseller channel fell by 229 units from the month before, 93.5% of the change. Please check what changed there.",
       "facts": [
         {
           "name": "forecast_units",
