@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from agentic_reporting.core import quality_views as quality
 from agentic_reporting.core.agent_manifest import AgentManifest
 from agentic_reporting.workflows.tower import views
+from agentic_reporting.workflows.tower.board import SPECIALIST_LABELS, STEP_LABELS
 from agentic_reporting.workflows.tower.records import (
     PATHS,
     Case,
@@ -46,16 +47,13 @@ RELEASE = "release-abc1234"
 RULES = ("allowed_kind", "allowed_owner", "one_ticket_per_case", "daily_cap", "no_personal_data",
          "safe_text")
 
-# What the page calls each step, and the seconds it took in the example board.
-STEP_WORDS: dict[Step, tuple[str, float]] = {
-    "open": ("Open the case", 0.4), "investigate": ("Investigate the change", 24.0),
-    "review": ("Ask the demand agent", 25.1), "propose": ("Draft the ticket", 2.2),
-    "rules": ("Check the rules", 0.1), "wait_for_person": ("Wait for a person", 0.0),
-    "act": ("Open the ticket", 0.9), "close": ("Close the case", 0.1)}
-SPECIALISTS = (("sales", "Sales analyst", 9.8, "Reseller units fell by 5,937."),
-               ("forecast", "Forecast analyst", 3.1, "Sales were below the forecast range."),
-               ("documents", "Document researcher", 6.4, "No note about June 2013 was found."),
-               ("relationships", "Relationship analyst", 4.7, "Nothing new was found."))
+# The seconds each step and each specialist took in the example board, and what each specialist found.
+STEP_SECONDS: dict[Step, float] = {"open": 0.4, "investigate": 24.0, "review": 25.1, "propose": 2.2,
+                                   "rules": 0.1, "wait_for_person": 0.0, "act": 0.9, "close": 0.1}
+SPECIALISTS = (("sales", 9.8, "Reseller units fell by 5,937."),
+               ("forecast", 3.1, "Sales were below the forecast range."),
+               ("documents", 6.4, "No note about June 2013 was found."),
+               ("relationships", 4.7, "Nothing new was found."))
 
 
 # --- cases ------------------------------------------------------------------------------------------
@@ -170,11 +168,11 @@ def found_by(case: Case, step: Step) -> str:
 def specialist_rows(state: views.RowState, began: datetime | None) -> list[views.BoardRow]:
     """The four specialists of the investigation. While it runs, two are done and two still work."""
     rows = []
-    for place, (name, label, seconds, found) in enumerate(SPECIALISTS):
+    for place, (name, seconds, found) in enumerate(SPECIALISTS):
         mine = "done" if state == "running" and place in (1, 3) else state
         done = mine == "done"
-        rows.append(views.BoardRow(step="investigate", specialist=name, label=label, state=mine,
-                                   started_at=began, seconds=seconds if done else None,
+        rows.append(views.BoardRow(step="investigate", specialist=name, label=SPECIALIST_LABELS[name],
+                                   state=mine, started_at=began, seconds=seconds if done else None,
                                    found=found if done else ""))
     return rows
 
@@ -184,12 +182,12 @@ def board_of(case: Case) -> views.Board:
     path, rows, began = PATHS[case.kind], [], case.opened_at
     now = path.index(case.status)
     for place, step in enumerate(path):
-        label, seconds = STEP_WORDS[step]
+        seconds = STEP_SECONDS[step]
         state: views.RowState = "waiting" if place > now else "running"
         if place < now or case.status == "close":
             state = "done"
         started = None if state == "waiting" else began
-        rows.append(views.BoardRow(step=step, label=label, state=state, started_at=started,
+        rows.append(views.BoardRow(step=step, label=STEP_LABELS[step], state=state, started_at=started,
                                    seconds=seconds if state == "done" else None,
                                    found=found_by(case, step) if state == "done" else ""))
         if step == "investigate":
