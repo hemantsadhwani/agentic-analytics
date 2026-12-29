@@ -18,6 +18,7 @@ from agentic_reporting.data.schema_graph.metrics_file import DEFAULT_METRICS
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build the graph, write the JSON file and print what is in it."""
     ap = argparse.ArgumentParser(description="Build the schema graph of a SQLite DB and write JSON.")
     ap.add_argument("--db", required=True)
     ap.add_argument("--metrics", default=str(DEFAULT_METRICS))

@@ -37,7 +37,7 @@ METRIC_FIELDS = ("label", "expression", "grain", "time_column", "description", "
 
 
 @dataclass
-class _Linking:
+class Linking:
     """A link being built: the result, the candidate tables and columns in the order they were
     found (no repeats), name-word hits per table, and the question words explained so far."""
     result: LinkResult
@@ -47,18 +47,21 @@ class _Linking:
     hits: dict[str, int] = field(default_factory=dict)
 
     def add_table(self, table: str) -> None:
+        """Add a candidate table once."""
         if table not in self.tables:
             self.tables.append(table)
 
     def add_column(self, column: str) -> None:
+        """Add a candidate column once."""
         if column not in self.columns:
             self.columns.append(column)
 
     def count_hits(self, table: str, words: int) -> None:
+        """Count the question words that named this table or one of its columns."""
         self.hits[table] = self.hits.get(table, 0) + words
 
 
-def _add_filter_columns(state: _Linking, g: nx.DiGraph, filter_columns: list[str]) -> None:
+def add_filter_columns(state: Linking, g: nx.DiGraph, filter_columns: list[str]) -> None:
     """The columns a resolved value sits in, and their tables."""
     for column in filter_columns:
         if f"column:{column}" in g:
@@ -67,7 +70,7 @@ def _add_filter_columns(state: _Linking, g: nx.DiGraph, filter_columns: list[str
             state.result.evidence.setdefault(f"column:{column}", "a value in the question")
 
 
-def _add_metric(state: _Linking, g: nx.DiGraph, reading: MetricReading) -> None:
+def add_metric(state: Linking, g: nx.DiGraph, reading: MetricReading) -> None:
     """The picked metric and every metric it derives from, with their tables and columns."""
     res = state.result
     res.evidence[f"metric:{reading.name}"] = f"matched {reading.phrase!r}"
@@ -97,7 +100,7 @@ def _dimension_phrases(g: nx.DiGraph, q: list[str], metric_words: set[str]) -> l
     return [(phrase, dimension) for _, _, phrase, dimension in ranked]
 
 
-def _add_dimensions(state: _Linking, g: nx.DiGraph, q: list[str], metric_words: set[str]) -> set[str]:
+def add_dimensions(state: Linking, g: nx.DiGraph, q: list[str], metric_words: set[str]) -> set[str]:
     """Governed dimensions the question groups or slices by; returns the words they claimed."""
     res = state.result
     dim_words: set[str] = set()
@@ -117,8 +120,8 @@ def _add_dimensions(state: _Linking, g: nx.DiGraph, q: list[str], metric_words: 
     return dim_words
 
 
-def _add_tables_by_name(state: _Linking, g: nx.DiGraph, qset: set[str], metric_words: set[str],
-                        dim_words: set[str]) -> set[str]:
+def add_tables_by_name(state: Linking, g: nx.DiGraph, qset: set[str], metric_words: set[str],
+                       dim_words: set[str]) -> set[str]:
     """Tables whose name words are all in the question; returns those words."""
     table_words: set[str] = set()
     for node, data in g.nodes(data=True):
@@ -174,8 +177,8 @@ def _column_hits(g: nx.DiGraph, qset: set[str], candidate_tables: list[str], dim
     return hits
 
 
-def _add_columns_by_name(state: _Linking, g: nx.DiGraph, qset: set[str], dim_words: set[str],
-                         table_words: set[str]) -> None:
+def add_columns_by_name(state: Linking, g: nx.DiGraph, qset: set[str], dim_words: set[str],
+                        table_words: set[str]) -> None:
     """Columns by name; a hit whose words are inside another hit's words loses."""
     hits = _column_hits(g, qset, state.tables, dim_words, table_words)
     for hit in hits:

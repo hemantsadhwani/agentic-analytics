@@ -58,6 +58,7 @@ def is_key(column: str) -> bool:
 
 
 def is_label(column: str) -> bool:
+    """A column that holds a name a person reads (``region_name``, ``EnglishProductName``)."""
     return column.endswith("_name") or (column.endswith("Name") and not is_key(column))
 
 

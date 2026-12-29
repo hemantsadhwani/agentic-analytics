@@ -129,7 +129,7 @@ def _clarify(g: nx.DiGraph, question_words: set[str]) -> dict[str, Any] | None:
     return None
 
 
-def _read_metric(q: list[str], g: nx.DiGraph, metric: str | None) -> MetricReading:
+def read_metric(q: list[str], g: nx.DiGraph, metric: str | None) -> MetricReading:
     """The metric the question names (the best match), the user's choice, or a question back."""
     qset = set(q)
     matches = _metric_matches(q, g)

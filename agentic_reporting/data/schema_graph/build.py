@@ -187,6 +187,7 @@ def to_json(g: nx.DiGraph) -> dict[str, Any]:
 
 
 def write_json(g: nx.DiGraph, path: str | Path = DEFAULT_GRAPH_OUT) -> Path:
+    """Write the graph as JSON; return where it went."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(to_json(g), indent=2) + "\n", encoding="utf-8")
@@ -194,6 +195,7 @@ def write_json(g: nx.DiGraph, path: str | Path = DEFAULT_GRAPH_OUT) -> Path:
 
 
 def summary(g: nx.DiGraph) -> str:
+    """How many nodes and edges of each kind, in one line."""
     kinds = [d["kind"] for _, d in g.nodes(data=True)]
     edges = [d["kind"] for _, _, d in g.edges(data=True)]
     n = ", ".join(f"{kinds.count(k)} {k}s" for k in ("table", "column", "join", "metric", "term"))

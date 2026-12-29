@@ -8,6 +8,7 @@ from typing import Any
 
 @dataclass
 class JoinStep:
+    """One join between two tables: the key on the left, the table it points to on the right."""
     left_table: str
     left_column: str
     right_table: str
@@ -21,6 +22,7 @@ class JoinStep:
 
 @dataclass
 class LinkResult:
+    """What the question is about: tables, columns, joins and metrics, and why each was linked."""
     question: str
     tables: list[str] = field(default_factory=list)
     columns: list[str] = field(default_factory=list)          # "table.column"
@@ -48,6 +50,7 @@ class LinkResult:
     metric_ties: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """The whole result as plain data."""
         return asdict(self)
 
     def subset(self) -> dict[str, Any]:
@@ -75,6 +78,7 @@ class LinkResult:
 
 
 def format_link(r: LinkResult) -> str:
+    """The result as a few lines of text, for the command line."""
     lines = [f"linked  confidence {r.confidence:.2f}"
              + (f"  (unexplained words: {', '.join(r.unexplained)})" if r.unexplained else "")]
     lines.append(f"  tables   {', '.join(r.tables) or '-'}")

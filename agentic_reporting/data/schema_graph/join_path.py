@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import networkx as nx
 
-from agentic_reporting.data.schema_graph.candidates import _Linking
+from agentic_reporting.data.schema_graph.candidates import Linking
 from agentic_reporting.data.schema_graph.link_result import JoinStep
 from agentic_reporting.data.schema_graph.words import is_key, is_label
 
@@ -29,7 +29,7 @@ def _table_graph(g: nx.DiGraph, anchor: str, one_way: bool) -> nx.Graph:
     return table_graph if one_way else table_graph.to_undirected()
 
 
-def _follow_path(state: _Linking, g: nx.DiGraph, table_graph: nx.Graph, path: list[str],
+def _follow_path(state: Linking, g: nx.DiGraph, table_graph: nx.Graph, path: list[str],
                  tables: list[str]) -> None:
     """The tables (added to ``tables``) and join steps along one path from the anchor."""
     res = state.result
@@ -47,7 +47,7 @@ def _follow_path(state: _Linking, g: nx.DiGraph, table_graph: nx.Graph, path: li
             state.add_column(f"{step.right_table}.{step.right_column}")
 
 
-def _join_tables(state: _Linking, g: nx.DiGraph, anchor: str) -> list[str]:
+def _join_tables(state: Linking, g: nx.DiGraph, anchor: str) -> list[str]:
     """Each candidate table joined to the anchor by the shortest path; the tables in path order.
     A lookup with no measure cannot fan out a sum, so it may join either way."""
     res = state.result
@@ -81,7 +81,7 @@ def _has_content_column(columns: list[str], table: str) -> bool:
     return False
 
 
-def _link_tables(state: _Linking, g: nx.DiGraph) -> None:
+def link_tables(state: Linking, g: nx.DiGraph) -> None:
     """The join path from the anchor, then the columns the SQL writer may see."""
     res = state.result
     anchor = _pick_anchor_table(res.metrics, state.hits, state.tables, g)

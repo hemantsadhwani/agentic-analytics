@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -19,6 +19,7 @@ _FORBIDDEN_RE = re.compile(r"\b(" + "|".join(FORBIDDEN) + r")\b", re.IGNORECASE)
 
 
 class Metric(BaseModel):
+    """One governed metric: an agreed business number, its formula and its owner."""
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -88,9 +89,15 @@ class Dataset(BaseModel):
         return v
 
 
-def load_datasets(path: str | Path = DEFAULT_METRICS) -> list[Dataset]:
+def _section(path: str | Path, name: str) -> list[dict[str, Any]]:
+    """One list of the metrics file; empty when the file does not have it."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    out = [Dataset.model_validate(d) for d in data.get("datasets", [])]
+    return data.get(name, [])
+
+
+def load_datasets(path: str | Path = DEFAULT_METRICS) -> list[Dataset]:
+    """The declared views; raises when a join does not start from its own view."""
+    out = [Dataset.model_validate(d) for d in _section(path, "datasets")]
     for d in out:
         if bad := [j[0] for j in d.joins if j[0].split(".", 1)[0] != d.name]:
             raise ValueError(f"dataset {d.name}: a join must start from the dataset, not {bad}")
@@ -98,18 +105,18 @@ def load_datasets(path: str | Path = DEFAULT_METRICS) -> list[Dataset]:
 
 
 def load_ambiguous(path: str | Path = DEFAULT_METRICS) -> list[Ambiguous]:
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    return [Ambiguous.model_validate(a) for a in data.get("ambiguous", [])]
+    """The words that name several metrics, each with its question back."""
+    return [Ambiguous.model_validate(a) for a in _section(path, "ambiguous")]
 
 
 def load_dimensions(path: str | Path = DEFAULT_METRICS) -> list[Dimension]:
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    return [Dimension.model_validate(d) for d in data.get("dimensions", [])]
+    """The governed words to group or slice by."""
+    return [Dimension.model_validate(d) for d in _section(path, "dimensions")]
 
 
 def load_metrics(path: str | Path = DEFAULT_METRICS) -> list[Metric]:
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    metrics = [Metric.model_validate(m) for m in data.get("metrics", [])]
+    """The governed metrics; raises on a name used twice."""
+    metrics = [Metric.model_validate(m) for m in _section(path, "metrics")]
     names = [m.name for m in metrics]
     if dupes := sorted({n for n in names if names.count(n) > 1}):
         raise ValueError(f"duplicate metric names: {dupes}")
