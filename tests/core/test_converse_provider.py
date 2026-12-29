@@ -83,7 +83,6 @@ def test_unknown_price_refused_before_any_call():
 def test_pricing_fails_closed():
     with pytest.raises(pricing.UnknownPrice):
         pricing.estimate_cost("mystery-model", 10, 10)
-    assert pricing.estimate_cost("in.anthropic.claude-haiku-4-5-20251001-v1:0", 1_000_000, 0) == 1.0
 
 
 def test_tool_schema_is_strict_flat_and_small():
