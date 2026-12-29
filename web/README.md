@@ -61,6 +61,7 @@ src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table
 src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
                  queries.ts (TanStack Query), views.ts (readers for undeclared responses),
                  tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
+src/oversight/   the parts of Approvals, Agents and Quality, and the thumbs (its README lists them)
 src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
 src/screens/     ControlRoom (/), Cases, CasePage, Approvals, Agents, Ops, Quality, Ask;
                  then Investigate, Chat (+ ChatThread on assistant-ui), Reports, LongInvestigations
