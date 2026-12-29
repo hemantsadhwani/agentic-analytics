@@ -1,0 +1,302 @@
+{
+  "Comment": "The Sales Control Tower (ADR-0053): one look at a month, or one short run of one case.",
+  "StartAt": "Route",
+  "TimeoutSeconds": ${run_seconds},
+  "States": {
+    "Route": {
+      "Type": "Choice",
+      "Comment": "Every step says what comes next, in \"go\".",
+      "Choices": [
+        {
+          "Variable": "$.go",
+          "StringEquals": "watch",
+          "Next": "Watch"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "open",
+          "Next": "Open"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "investigate",
+          "Next": "Investigate"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "review",
+          "Next": "Review"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "propose",
+          "Next": "Propose"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "rules",
+          "Next": "Rules"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "wait_for_person",
+          "Next": "Wait"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "act",
+          "Next": "Act"
+        },
+        {
+          "Variable": "$.go",
+          "StringEquals": "end",
+          "Next": "Done"
+        }
+      ],
+      "Default": "Stopped"
+    },
+    "Watch": {
+      "Type": "Task",
+      "Comment": "Code compares a month with its forecast, opens the cases, and starts each one.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "watch",
+          "month.$": "$.month",
+          "run.$": "$.run",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Stopped"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Open": {
+      "Type": "Task",
+      "Comment": "May the case run? The switch and the day's caps.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "open",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Investigate": {
+      "Type": "Task",
+      "Comment": "The investigation team explains the change.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "investigate",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Review": {
+      "Type": "Task",
+      "Comment": "The demand agent, another team's agent, reviews the forecast over A2A.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "review",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Propose": {
+      "Type": "Task",
+      "Comment": "The action agent drafts one ticket, or none fits.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "propose",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Rules": {
+      "Type": "Task",
+      "Comment": "Code checks the ticket.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "rules",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Wait": {
+      "Type": "Task",
+      "Comment": "Mark the case as waiting for a person. The run ends: nothing waits here.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "wait_for_person",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Act": {
+      "Type": "Task",
+      "Comment": "A person said yes: open the ticket. That closes the case.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "act",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Fail the case"
+        }
+      ],
+      "Next": "Route"
+    },
+    "Fail the case": {
+      "Type": "Task",
+      "Comment": "A step failed after its retries: the case says so.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "failed",
+          "case.$": "$.case",
+          "owner.$": "$.owner"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": ${retry},
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "Stopped"
+        }
+      ],
+      "Next": "Stopped"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "Stopped": {
+      "Type": "Fail",
+      "Error": "TowerRunFailed",
+      "Cause": "A step failed after its retries. The function's log names it."
+    }
+  }
+}
