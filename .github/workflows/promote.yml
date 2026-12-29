@@ -16,6 +16,8 @@ name: Promote to prod
 #                    (the commit), and since ADR-0031 web.zip, the page dev served, with its
 #                    sha256 (release.json's web_sha256). The zips must match their sha256, and the
 #                    image digest must match release.json, or nothing is applied.
+#   the release gate the agents that changed since prod's release answer their questions on the real
+#                    models (ADR-0057, eval/release_gate.py). Below a pass mark nothing is applied.
 # The prod config (Terraform) is taken from the release's own commit, so prod gets what dev
 # tested, even when main has moved on; the page is the release's web.zip, uploaded as dev's was,
 # never rebuilt. A release made before ADR-0031 has no web.zip: its Terraform still writes the
