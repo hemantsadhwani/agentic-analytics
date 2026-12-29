@@ -41,7 +41,7 @@ agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn,
                        the zip functions aref-{dev,prod}-chat are kept.
                        Local runs need a venv with mcp>=2.3: the shared .venv-win pins mcp<2 for yantra, so use
                        ../.venv-ar (made 7 Dec 2026)
-agentic_reporting/providers/   Provider protocol + fake, anthropic, bedrock, ollama
+agentic_reporting/providers/   Provider protocol + fake, bedrock-converse, ollama; openai_compat = the self-hosted reader
 specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.yaml = governed metric definitions
 skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review;
                        investigate-a-change/ = the investigation PLAYBOOK (ADR-0035; no report.yaml): SKILL.md,
@@ -284,9 +284,9 @@ Graph server: `NEPTUNE_GRAPH_ID` (+ AWS creds, e.g. AWS_PROFILE=agentic) = Neptu
 server tests skip. Tests load into `TestKG*` namespaces and drop them; the CLI and the eval use `:AgenticKG`.
 A query on a graph session needs StartGraph too (it wakes the compute). Neptune checks no tags on queries.
 
-Run anything that could reach a model with `ANTHROPIC_API_KEY= LOGFIRE_TOKEN=` prefixed
+Run anything that could reach a model with `LLM_PROVIDER= LOGFIRE_TOKEN=` prefixed
 (and `AR_TRACING=off` if `AR_TRACE_EXPORT` is set in the shell)
-unless a real call is intended. No key set = the offline `fake` provider.
+unless a real call is intended. No `LLM_PROVIDER` = the offline `fake` provider.
 
 ## Rules
 

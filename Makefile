@@ -9,12 +9,12 @@ DATA ?= samples/sales.sqlite
 AW ?= samples/adventureworks.sqlite
 Q ?= Which region had the highest net revenue last month?
 
-.PHONY: help install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume list demo-private demo-bedrock \
+.PHONY: help install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume list demo-private \
         docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher forecast
 
 help:
 	@echo "install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume THREAD=.. DECISION=.. list"
-	@echo "demo-private demo-bedrock docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher"
+	@echo "demo-private docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher"
 	@echo "forecast (writes forecasting/out/forecast_store.sqlite; demo-report then fills its demand outlook section)"
 
 install:
@@ -132,11 +132,6 @@ demo-private: samples
 	fi; \
 	LLM_PROVIDER=ollama OLLAMA_HOST=$(OLLAMA_HOST) OLLAMA_MODEL=$(OLLAMA_MODEL) \
 		$(PY) -m agentic_reporting.run --spec $(SPEC) --db $(DATA) --provider ollama
-
-# Claude on AWS Bedrock: needs AWS credentials in the standard chain. Costs real (small) money.
-demo-bedrock: samples
-	LLM_PROVIDER=bedrock $(PY) -m agentic_reporting.run --spec $(SPEC) --db $(DATA) \
-		--provider bedrock --max-usd 0.05
 
 docker-build:
 	docker build -t $(IMAGE) .

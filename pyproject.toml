@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-llm = ["anthropic[bedrock]>=0.49,<2", "boto3>=1.43.64"]
+llm = ["boto3>=1.43.64"]
 # moto fakes DynamoDB and S3 in-process, fakeredis fakes Redis: the store tests run offline
 # (tests/test_store_contract.py, test_blobs.py, test_ratelimit.py; ADR-0020).
 dev = ["pytest>=8", "ruff>=0.5", "moto[dynamodb,s3]>=5.1,<6", "fakeredis>=2.26,<3",

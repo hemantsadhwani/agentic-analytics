@@ -2,7 +2,7 @@
 
     python -m agentic_reporting.ask --db samples/sales.sqlite \\
         "Which region had the highest net revenue last month?"
-    python -m agentic_reporting.ask --db samples/ops.sqlite --provider anthropic "..."
+    python -m agentic_reporting.ask --db samples/ops.sqlite --provider bedrock-converse "..."
 
 Prints the linked subset (tables, columns, join path, governed metric), the SQL the provider
 wrote from that subset alone, and the result rows from the read-only path. Writes the schema
@@ -10,7 +10,7 @@ graph to ``.agentic_reporting/schema_graph.json`` for inspection.
 
 The default provider is the offline ``FakeSQLProvider``, which knows only the golden
 questions in ``eval/datasets/golden/schema_questions_*.json``. ``--provider
-anthropic|bedrock|ollama`` sends the linked subset (never the rows) to that model.
+bedrock-converse|ollama`` sends the linked subset (never the rows) to that model.
 
 Exit codes: 0 answered · 2 not linked (confidence below the floor; no model call)
 · 3 refused (unsafe SQL, unknown metric, table outside the link) · 4 provider unavailable.
@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Question → schema graph → SQL → rows (read-only).")
     ap.add_argument("question")
     ap.add_argument("--db", required=True, help="SQLite file, opened read-only")
-    ap.add_argument("--provider", default="fake", choices=["fake", "anthropic", "bedrock", "ollama"],
+    ap.add_argument("--provider", default="fake", choices=["fake", "bedrock-converse", "ollama"],
                     help="SQL writer (default: the offline fake, golden questions only)")
     ap.add_argument("--metrics", default=str(DEFAULT_METRICS), help="governed metrics YAML")
     ap.add_argument("--graph-out", default=str(DEFAULT_GRAPH_OUT))

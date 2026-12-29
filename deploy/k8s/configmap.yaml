@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata:
   name: agentic-reporting-config
 data:
-  LLM_PROVIDER: "fake"                 # fake | anthropic | bedrock | ollama
+  LLM_PROVIDER: "fake"                 # fake | bedrock-converse | ollama
   OLLAMA_HOST: "http://ollama:11434"   # only used when LLM_PROVIDER=ollama
   OLLAMA_MODEL: "qwen2.5:7b-instruct"
   AWS_REGION: "us-east-1"              # only used when LLM_PROVIDER=bedrock

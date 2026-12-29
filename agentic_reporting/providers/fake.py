@@ -232,7 +232,7 @@ class FakeSQLProvider:
             raise ProviderUnavailable(
                 "the offline fake SQL writer knows only the golden questions in "
                 "eval/datasets/golden/schema_questions_*.json; for any other question use "
-                "--provider anthropic|bedrock|ollama")
+                "--provider bedrock-converse|ollama")
         sql, metrics = self.known[question_key(question)]
         answer = SQLAnswer(sql=sql, uses_metrics=metrics,
                            rationale="hand-written SQL for a golden question (offline fake)")

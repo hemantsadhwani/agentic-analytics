@@ -172,7 +172,7 @@ More commands:
 python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite \
     [--out FOLDER] [--checkpoint-db .agentic_reporting/checkpoints.sqlite] [--thread T] \
     [--user ID] [--role approver] \
-    [--provider fake|anthropic|bedrock|bedrock-converse|ollama] [--max-usd X] [--max-llm-calls N] [--no-gate] \
+    [--provider fake|bedrock-converse|ollama] [--max-usd X] [--max-llm-calls N] [--no-gate] \
     [--forecast-store forecasting/out/forecast_store.sqlite]
 python -m agentic_reporting.run --skill monthly-business-review [same options as --spec]
 python -m agentic_reporting.run --resume --thread T --decision approve|reject --role approver [--user ID] [--note "..."]

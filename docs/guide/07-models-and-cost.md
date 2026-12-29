@@ -73,7 +73,6 @@ back text, the parsed JSON, token counts and cost. Providers today:
 |---|---|---|
 | `fake` | nothing; writes from the facts | tests and CI, $0, no network |
 | `bedrock-converse` | any model on Amazon Bedrock, via the Converse API | **the default** |
-| `bedrock` / `anthropic` | Claude, on Bedrock or Anthropic's API | optional tier, not used today |
 | `ollama` | a model on your own machine | private mode, no network |
 
 Switching model is a setting (`LLM_MODEL=...`), not a code change.
@@ -132,9 +131,8 @@ list does not.
 ### Why Claude is not used, and what "the Anthropic form" was
 
 Claude models on Bedrock need a one-time use-case form per AWS account before the first call.
-We did not submit it, because the cheaper in-region models passed every benchmark. Claude stays
-supported in code as a third tier, to be used only if a benchmark shows both Gemma and DeepSeek
-failing. This is the general rule: **escalate by evidence**, not by habit.
+We did not submit it, because the cheaper in-region models passed every benchmark. The
+code that called Claude was never used, so it was removed on 29 Dec 2026. This is the general rule: **escalate by evidence**, not by habit.
 
 ### Decision: structured output that is guaranteed, not hoped for
 

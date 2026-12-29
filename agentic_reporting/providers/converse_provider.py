@@ -1,8 +1,8 @@
 """Any Bedrock model through the Converse API. Default: Gemma 3 12B, in-region in Mumbai.
 
-Why this provider exists: the Anthropic-SDK Bedrock provider speaks only Claude. The
-Converse API is model-agnostic, so the cheapest model that passes the checker can be the
-default and a stronger model becomes an escalation tier (``LLM_MODEL``), with no code change.
+Why this provider exists: the Converse API is model-agnostic, so the cheapest model that passes
+the checker can be the default and a stronger model becomes an escalation tier (``LLM_MODEL``),
+with no code change.
 
 Defaults (2026-11-15, chosen by ``eval/model_bench.py``; result in
 ``eval/results/model_bench_2026-11-15.json``):

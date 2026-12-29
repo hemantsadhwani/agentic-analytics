@@ -1,12 +1,12 @@
 """One provider interface for every model call in agentic-reporting.
 
     from agentic_reporting.providers import get_provider
-    provider = get_provider()                       # LLM_PROVIDER=fake|anthropic|bedrock|ollama
+    provider = get_provider()                       # LLM_PROVIDER=fake|bedrock-converse|ollama
     resp = provider.complete(system=..., messages=[...], max_tokens=512, schema=MyModel)
     resp.parsed      # a validated MyModel instance, or the call raised
 
 One gateway, several providers (ADR-0004):
-Anthropic direct, Claude on AWS Bedrock, or a local Ollama model, chosen by one env var.
+any model on Amazon Bedrock, or a local Ollama model, chosen by one env var.
 Every structured reply is validated against a Pydantic schema before a caller sees it.
 SDKs are imported lazily inside the provider that needs them.
 """

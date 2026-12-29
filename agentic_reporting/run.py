@@ -362,8 +362,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "trace to a query are replaced with [unverified]. For CI and evals; "
                          "the audit row says decision='auto (--no-gate)'")
     ap.add_argument("--provider", choices=list(PROVIDERS),
-                    help="LLM provider (default: $LLM_PROVIDER, else anthropic if "
-                         "ANTHROPIC_API_KEY is set, else the offline fake)")
+                    help="LLM provider (default: $LLM_PROVIDER, else the offline fake)")
     ap.add_argument("--max-usd", type=float, default=None,
                     help="stop drafting once estimated spend reaches this (default: unbounded)")
     ap.add_argument("--max-llm-calls", type=int, default=None,

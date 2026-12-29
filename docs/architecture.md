@@ -27,7 +27,7 @@ flowchart LR
 - `data.py` runs SQL read-only and caps results at 200 rows.
 - `graph.py` wires the steps: queries, forecast fetch, drafts, checks, the approver's pause.
 - `check.py` checks every number, with no model.
-- `providers/` holds the model choices: fake, anthropic, bedrock, bedrock-converse, ollama.
+- `providers/` holds the model choices: fake, bedrock-converse, ollama.
 - `schema_graph.py` and `sql_writer.py` turn a question into guarded SQL.
 - `investigate/` answers "why did it change?" with code first, four agents, and a planner when no part stands out (see "More detail").
 - `demand_agent/` is a second agent, deployed on its own. The sales assistant asks it for a forecast review over A2A (see "More detail").
@@ -81,7 +81,7 @@ pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
                                          ├─ state.sqlite: audit, one row per decision
                                          └─ blobs/: reports/ and previews/  (ADR-0024)
 
- Provider (providers/): fake | anthropic | bedrock | ollama     Budget: --max-usd, --max-llm-calls
+ Provider (providers/): fake | bedrock-converse | ollama        Budget: --max-usd, --max-llm-calls
 ```
 
 ### Question to SQL: the schema graph (ADR-0005)
@@ -284,7 +284,7 @@ flowchart LR
 | `audit.py` | The audit log on the state store (owner `org`, kind `audit`, key = thread; ADR-0024). |
 | `approval.py` | `decide()`: the one door to the gate; approver role and the four-eyes rule. |
 | `run.py` | CLI: run, pause, resume, continue after a crash, list. |
-| `providers/` | `Provider` protocol, Anthropic, Bedrock, Ollama, `FactsFakeProvider`, `FabricatingProvider`, scripted `FakeProvider`. |
+| `providers/` | `Provider` protocol, Bedrock (Converse API), Ollama, `FactsFakeProvider`, `FabricatingProvider`, scripted `FakeProvider`. |
 | `budget.py` / `checkpoint.py` | Spend ceiling over the JSON state; the checkpointer (SQLite, or DynamoDB via `langgraph-checkpoint-aws`). |
 | `schema_graph.py` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |

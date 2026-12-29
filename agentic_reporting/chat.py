@@ -1277,7 +1277,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("question")
     ap.add_argument("--db", required=True)
     ap.add_argument("--provider", default="fake",
-                    help="fake (golden questions only) | bedrock-converse | bedrock | anthropic | ollama")
+                    help="fake (golden questions only) | bedrock-converse | ollama")
     ap.add_argument("--metric", help="answer a clarifying question: the governed metric to use")
     ap.add_argument("--json", action="store_true", help="print the answer as JSON")
     ap.add_argument("--audit", default=str(DEFAULT_AUDIT), help="audit log ('' to disable)")
