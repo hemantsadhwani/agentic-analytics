@@ -1,6 +1,6 @@
 # 53. Who starts the work: a question, or the data?
 
-**Status:** Decided 29 Dec 2026, not built yet. Only the records exist (`agentic_reporting/workflows/tower/`).
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/workflows/tower/`). Not deployed yet.
 
 **In one line:** Code watches the sales, opens a case when a month misses its forecast, the agents work on it, and a person supervises: the Sales Control Tower.
 
@@ -36,15 +36,15 @@ flowchart LR
 | Prepare a demo case every night | It pays for work nobody looks at. A link does it when it is needed |
 
 ## What it cannot do yet
-- **It is not built.** No case has run, so there is no time and no cost for one.
+- **It has run only offline, with scripted models.** So the seconds and the dollars of a case are not measured.
 - It sees only months that have a one-month-ahead forecast on record. Today's store has four, June to September 2013.
 - The sales pipeline that starts it is on in dev and off on prod.
 
 ## Try it
 ```
-python -m pytest tests/workflows/tower/test_tower_records.py
+python -m eval.tower_eval --fake
 ```
-These are the records alone: the legal moves, the titles, who owns a replay.
+Every replay month, from the watcher to "waiting for a person", offline. Then once more, with every worker killed once.
 
 ## In short
 > The product used to wait for a question. Now the data starts the work. Code compares each closed month with its forecast. A miss becomes a case, agents explain it, and a person decides what happens. The watcher is code on purpose: a comparison needs no model.
@@ -64,7 +64,7 @@ These are the records alone: the legal moves, the titles, who owns a replay.
 
 **Two kinds of case.** `outside_range`: the month's sales are outside the forecast range. `data_gap`: a source's data stops before the month ends.
 
-**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided` or `failed`. Only a yes leads to `act`.
+**The moves.** `open → investigate → review → propose → rules → wait_for_person → act → close`. A data gap has no `review`. The second run is `act` alone: opening the ticket closes the case. From every step a case may close early. `closed_as` says how it ended: `ticket_opened`, `no_action`, `refused_by_rules`, `rejected`, `dismissed`, `not_decided` or `failed`. Only a yes leads to `act`.
 
 **One case, once.** A live case is unique by series and month. A replay case is unique by run, series and month, so the button works every time.
 
@@ -72,9 +72,15 @@ These are the records alone: the legal moves, the titles, who owns a replay.
 - Only that owner sees, decides or replaces it. A visitor can start a replay and can never cause a ticket.
 - The owner's older undecided replay cases close as `not_decided` when a case of the new run reaches `wait_for_person`, not before. So a prepared case stays usable while a new run still works.
 - A replay case closes and is deleted after 7 days.
-- Cost caps: $0.20 a day shared by all visitors, and a separate $0.20 a day for each signed-in approver. The product's daily budget stays above both.
+- Cost caps: $0.20 a day shared by all visitors, and a separate $0.20 a day for each signed-in approver. The product's daily budget holds as well. On dev it is $0.20 too, so there everybody together is the real limit.
 
 **Before a demo.** A "warm up" link wakes the functions and the graph database and starts one replay run, so a case is waiting. Nothing runs at night for the demo.
+
+**What a replay finds** in the sample data ([golden file](../../eval/datasets/golden/tower_cases.json)): five cases in June 2013, four in July, two in September. August has none, so it is never replayed. A press takes the next month in turn. A live look finds one data gap: Reseller sales of November 2013 stop on the 29th.
+
+**A failed step.** AWS tries a step three times. Then the case closes as `failed`, and an alarm rings. A case with a person's yes stays open, so the yes can be sent again.
+
+**Model calls.** With scripted models the investigation of a case makes one to three calls. The ticket's draft adds one or two.
 
 **The title** is written by code: "Bikes in Germany sold 18% under forecast in June 2013". The percent is of the forecast. The forecast tool's own percent is of the actual, so it is not used here.
 

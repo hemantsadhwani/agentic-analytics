@@ -1,6 +1,6 @@
 # 54. How do the agents talk to each other?
 
-**Status:** Decided 29 Dec 2026, not built yet. The first three ways run in the product today; the tower's use of them, the tickets server and the improvement team do not exist yet.
+**Status:** Decided 29 Dec 2026. The first three ways run in the product today. The tower's use of the first and the third is built, not deployed yet. This page does not say how far the tickets server and the improvement team are: see their own pages.
 
 **In one line:** Typed state inside a team, MCP to a tool, A2A only to another team's agent, and files for the improvement team.
 
@@ -38,7 +38,7 @@ flowchart LR
 | A live connection to the improvement team | What reads users' traces must not be able to call the product |
 
 ## What it cannot do yet
-- **The tower cannot ask for a review yet.** The demand agent wants a signed-in person on that call, and a case has none ([ADR-0036](0036-demand-planning-agent-over-a2a.md), amended).
+- **The tower asks as itself.** No person is signed in when a case opens, so its request carries a scope of its own ([ADR-0036](0036-demand-planning-agent-over-a2a.md), amended). Tested offline, not deployed yet.
 - Both teams run in one AWS account. The border between them is sign-in, not the account.
 
 ## Try it

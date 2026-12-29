@@ -128,6 +128,7 @@ that topic; prod mails the address in the repository variable `PROD_ALARM_EMAIL`
 | `aref-<env>-pipeline-errors` | The forecast pipeline function failed |
 | `aref-<env>-budget-near-cap` | Answers in the last 24 hours reached 80% of the daily question cap |
 | `aref-<env>-model-backups` | The chat model could not answer and the backup model did. Look for `model_backup` lines: `error` says why |
+| `aref-<env>-tower-failed` | A run of the control tower failed after its retries ([runbook](control_tower.md)) |
 | `aref-<env>-guardrail-skipped` | A Bedrock guardrail check failed and the answer went on without it. Look for `guardrail_skipped` lines |
 
 ```bash

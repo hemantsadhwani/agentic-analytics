@@ -24,7 +24,7 @@ none of it is created, and the sales assistant gets `DEMAND_ENABLED=0` only.
 | Lambda (image) | `aref-<env>-demand` | The front door. A function URL with auth `NONE`: the agent card at `/.well-known/agent-card.json` is public; every task call must carry a bearer token, which the code checks. 1024 MB, 30 s. |
 | Lambda (image) | `aref-<env>-demand-worker` | Does one review: reads the warehouse and the forecast store from S3, calls one model, writes the result. 3,008 MB (two CPUs; Terraform var `demand_worker_memory_mb`), 600 s, 1 GB of `/tmp`. AWS retries it 0 times; the code retries once itself. |
 | DynamoDB table | `aref-<env>-demand-tasks` | The agent's tasks and its daily counter. `pk`/`sk`, items expire by the `ttl` attribute. On demand. |
-| Cognito resource server | `aref-<env>-demand` | Three scopes: `review.request`, `review.read`, `review.sign`. |
+| Cognito resource server | `aref-<env>-demand` | Four scopes: `review.request`, `review.request.tower` (the control tower asks, with no person), `review.read`, `review.sign`. |
 | Cognito app client | `aref-<env>-sales-assistant` | The sales assistant's own identity. `client_credentials` only, with a secret; no person signs in through it. Access tokens last 60 minutes. |
 | Cognito group | `demand-planner` | Members may sign off a review, never one they asked for themselves. |
 | IAM roles | `aref-<env>-demand`, `aref-<env>-demand-worker` | Both wear the workload boundary. Front door: items on the task table, invoke the worker, its logs. Worker: read the warehouse and the forecast store, items on the task table, one Bedrock model, its logs. In prod both may also pull dev's pipeline image. |
@@ -211,7 +211,7 @@ The limits that follow:
   by an admin, followed by a normal deploy so the functions get it. Not verified here: whether
   Cognito's own secret-rotation API (a second secret on the same client) suits this, and whether
   the pinned provider (5.100.0) can manage it.
-- The secret only gets tokens with the three review scopes for this one resource server. It cannot
+- The secret only gets tokens with the four review scopes for this one resource server. It cannot
   sign a person in, and it gives no AWS rights.
 
 ## 8. The smoke test
