@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 from test_chat import SCHEMA
 
-from agentic_reporting import demo_api
-from agentic_reporting.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget
+from agentic_reporting.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget, route
 from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
 
 
@@ -114,17 +113,19 @@ def event(method: str, path: str, body: dict | None = None, secret: str | None =
             "body": json.dumps(body) if body is not None else None}
 
 
-def test_lambda_requires_the_cloudfront_header(db: Path, tmp_path: Path,
-                                               monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_api_requires_the_cloudfront_header(db: Path, tmp_path: Path,
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ORIGIN_SECRET", "s3cret")
-    monkeypatch.setattr(demo_api, "_DEMO", make(db, tmp_path))
-    assert demo_api.lambda_handler(event("GET", "/api/health"))["statusCode"] == 403
-    assert demo_api.lambda_handler(event("GET", "/api/health", secret="wrong"))["statusCode"] == 403
-    ok = demo_api.lambda_handler(event("GET", "/api/health", secret="s3cret"))
+    demo = make(db, tmp_path)
+
+    def call(request: dict) -> dict:
+        return route(request, lambda: demo)
+    assert call(event("GET", "/api/health"))["statusCode"] == 403
+    assert call(event("GET", "/api/health", secret="wrong"))["statusCode"] == 403
+    ok = call(event("GET", "/api/health", secret="s3cret"))
     assert ok["statusCode"] == 200 and json.loads(ok["body"])["ok"]
-    r = demo_api.lambda_handler(event("POST", "/api/ask", {"question": "Internet sales in 2013"},
-                                      secret="s3cret"))
+    r = call(event("POST", "/api/ask", {"question": "Internet sales in 2013"}, secret="s3cret"))
     assert r["statusCode"] == 200 and r["headers"]["cache-control"] == "no-store"
-    assert demo_api.lambda_handler(event("POST", "/api/nope", {}, secret="s3cret"))["statusCode"] == 404
+    assert call(event("POST", "/api/nope", {}, secret="s3cret"))["statusCode"] == 404
     bad = {**event("POST", "/api/ask", None, secret="s3cret"), "body": "{not json"}
-    assert demo_api.lambda_handler(bad)["statusCode"] == 400
+    assert call(bad)["statusCode"] == 400

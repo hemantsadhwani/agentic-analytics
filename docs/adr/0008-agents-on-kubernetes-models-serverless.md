@@ -6,6 +6,8 @@
 > nothing when idle (ADR-0029). The Kubernetes files exist for a laptop cluster; no EKS cluster is running.
 > Checkpoints on AWS are in DynamoDB, not Postgres (ADR-0024).
 
+> `infra/demo/`, named below, was the first demo stack. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 ## The problem
 We have two kinds of agent work: weekly reports and a live chatbot.
 Today the chatbot is one cloud function with a 29-second limit.

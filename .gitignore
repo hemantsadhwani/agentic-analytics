@@ -12,12 +12,6 @@ reports/
 samples/*.sqlite
 samples/.cache/
 
-# demo infra
-infra/demo/build/
-infra/demo/.terraform/
-infra/demo/*.tfstate*
-infra/demo/.terraform.lock.hcl.bak
-
 # forecasting run outputs (store, MLflow files, model card); rebuilt by the pipeline
 forecasting/out/
 

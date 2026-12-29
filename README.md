@@ -392,7 +392,6 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `infra/` | Terraform for AWS, the web page, the zip and image builders, the smoke test |
 | `docs/` | The guide, the decision pages, the runbook, diagrams (draw.io) |
 | `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
-| `infra/demo/` | An earlier one-page demo stack (checked live on 16 Nov 2026, destroyed on 6 Dec 2026); kept as history, not the dev stack |
 
 Other built parts that are not on the main path: Neo4j as the free test engine
 for the graph in CI (the same Cypher runs on Neptune and on Neo4j;

@@ -1,4 +1,4 @@
-"""The public demo's API: one question in, one checked answer out. Lambda or local.
+"""The public demo's API: one question in, one checked answer out.
 
     POST /api/ask      {"question": "...", "metric": "<name>"?}  ->  the answer as JSON
     GET  /api/health   ->  {"ok", "enabled", "today": {"calls", "spent_usd", ...}}
@@ -6,8 +6,8 @@
     python -m agentic_reporting.demo_api --serve                 # http://127.0.0.1:8080, fake model
     python -m agentic_reporting.demo_api --serve --provider bedrock-converse   # real Bedrock
 
-The same ``handle`` runs behind API Gateway (``lambda_handler``) and in the local server, so
-what is tested locally is what is deployed.
+``cloud_api.CloudApp`` and the agent service (``service.py``) build on ``Demo``; the local server
+uses it as it is.
 
 **Guards, in the order a request meets them** (API Gateway throttling comes first, outside):
 
@@ -236,13 +236,6 @@ def log(rec: dict[str, Any]) -> None:
 
 # --- Lambda -------------------------------------------------------------------------------
 
-_DEMO: Demo | None = None
-
-
-def _cold_start() -> Demo:
-    return Demo(lambda_setup())
-
-
 def lambda_setup() -> DemoSetup:
     """Copy the read-only package files to /tmp (SQLite and the index write small files).
     Returns what ``Demo`` is built from, from the environment."""
@@ -269,18 +262,6 @@ def _fetch_names(key: str, path: Path) -> None:
     cache = StoreCache(S3Object(os.environ["ARTIFACTS_BUCKET"], key), path)
     if cache.current() is None:
         raise RuntimeError(f"the names file could not be read: {cache.last_error or key + ' does not exist'}")
-
-
-def _app() -> Demo:
-    global _DEMO
-    if _DEMO is None:
-        _DEMO = _cold_start()
-    return _DEMO
-
-
-def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
-    """API Gateway HTTP API (payload 2.0)."""
-    return route(event, _app)
 
 
 def origin_refused(event: dict[str, Any]) -> dict[str, Any] | None:
