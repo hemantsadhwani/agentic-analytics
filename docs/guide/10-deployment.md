@@ -7,7 +7,7 @@ The product runs on AWS, in Mumbai, with no servers to manage.
 Each part runs only when someone asks, so idle cost is close to zero.
 Terraform builds it all from code, in `infra/modules/app` and `infra/envs/dev`.
 It went live in Mumbai on 5 Dec 2026.
-The Kubernetes files in `deploy/k8s` are an older option, not the main path.
+The first version had files for Kubernetes. They were removed on 29 Dec 2026; the last commit that held them is d6859a0.
 
 ## Picture
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ```
 pytest -q tests/infra/test_cloud_dev.py
-python -m agentic_reporting.api.demo_api --serve
+python -m agentic_reporting.api.service --port 8080
 ```
 
 The second command runs the same API on your machine, with a fake model.
@@ -77,7 +77,7 @@ Deploy steps are in [the dev deploy runbook](../runbooks/dev_deploy.md).
 | Shape | static web page + small serverless API | private network, containers, managed database |
 | Running time | always on | deployed, evidenced, torn down (for this build) |
 | Cost when idle | close to zero | a real daily cost |
-| Status | **designed, next** | **designed**; Kubernetes manifests and Docker image built |
+| Status | **designed, next** | **designed** |
 
 Why two: a private, login-protected system cannot be opened by someone you send a link to.
 And keeping the full private stack running all month costs money for no one.
@@ -86,10 +86,8 @@ And keeping the full private stack running all month costs money for no one.
 
 * **On a laptop**: `make demo` (a report, pauses at the gate), `make demo-chat Q="..."` (a
   question). All offline with the fake model, or on Bedrock with `--provider bedrock-converse`.
-* **Docker**: CI builds the image and runs a full report in it with the fake model.
-* **Kubernetes**: manifests for a scheduled report (a **CronJob** that runs to the human gate),
-  an approver pod, and storage for checkpoints. They render in CI and were verified on a local
-  kind cluster. A CronJob is Kubernetes' timetable: "run this container at 6am on the 1st".
+* **On AWS**: the web page's API is one Docker image on Lambda, the same image on dev and on prod
+  ([ADR-0029](../adr/0029-agent-service-fastapi-one-image-two-runtimes.md)).
 
 ### The public demo (designed)
 

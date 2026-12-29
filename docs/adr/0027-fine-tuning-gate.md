@@ -66,6 +66,7 @@ What was measured is in [the evidence page](../evidence/fine_tuning_section_writ
 **Status:** accepted · 2026-12-05. Built and tested offline. Retired on 9 Dec 2026.
 The section writer (`finetuning/section_writer/`): The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
 What stays: the capture at the gate (`agentic_reporting/agents/report/reviews.py`) and the training request (`finetuning/train_job.py`).
+The commands that listed and exported those reviews were removed on 29 Dec 2026; the last commit that held them is d6859a0.
 **2026-12-06, proof run on bronze (no person reviewed yet, so G1 fails and this is not the real result):**
 Nova Micro tuned on 96 bronze sections in us-east-1 (48 min, loss 0.183 to 0.125, about $0.18).
 On the 51 test sections, tuned vs untuned Nova Micro: first-pass 82% vs 49%, unverified numbers

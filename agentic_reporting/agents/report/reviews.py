@@ -17,30 +17,19 @@ Where it lives: owner ``org``, kind ``gate_review``, key = the thread id, ONE it
 with a ``sections`` list. Written with ``PutOptions(create_only=True)``, so a replay after a crash writes
 no second record (the same rule as the audit row). Only decisions a person made are kept; a
 ``--no-gate`` run had no reviewer.
-
-A store query returns at most 200 items, so ``all_reviews`` reads at most 200 reports. The
-replay is about 30 (23 monthly, 7 quarterly). For more, export to JSONL as you go.
-
-    python -m agentic_reporting.agents.report.reviews list   --store sqlite:///.agentic_reporting/state.sqlite
-    python -m agentic_reporting.agents.report.reviews export --store dynamodb://aref-dev-state
-        --out reviews.jsonl
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import re
-import sys
 from dataclasses import asdict
-from pathlib import Path
 from typing import Any
 
 from agentic_reporting.core import feedback, prompts, tracing
 from agentic_reporting.core.feedback_record import Signal, Subject, as_name
 from agentic_reporting.core.identity import valid_user_id
 from agentic_reporting.core.release_record import current_release
-from agentic_reporting.core.store.base import MAX_LIMIT, ORG, PutOptions, StateStore
+from agentic_reporting.core.store.base import ORG, PutOptions, StateStore
 
 KIND = "gate_review"
 AGENT = "report"
@@ -134,58 +123,3 @@ def _give_feedback(rec: dict[str, Any]) -> None:
 def _giver(rec: dict[str, Any]) -> str:
     """The reviewer as feedback names them: a signed-in person by their id, a local name as the desk."""
     return f"u:{rec['reviewer']}" if valid_user_id(rec["reviewer"]) else "system:report"
-
-
-def all_reviews(store: StateStore, limit: int = MAX_LIMIT) -> list[dict[str, Any]]:
-    """Every stored review, at most ``limit`` (and at most 200) reports."""
-    return [body for _, body in store.query(ORG, KIND, newest_first=False, limit=limit)]
-
-
-def flatten(rec: dict[str, Any]) -> list[dict[str, Any]]:
-    """One row per section: the report's fields with the section's fields."""
-    top = {k: v for k, v in rec.items() if k != "sections"}
-    return [{**top, **sec} for sec in rec.get("sections") or []]
-
-
-def write_jsonl(rows: list[dict[str, Any]], path: str | Path) -> int:
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
-    return len(rows)
-
-
-def export(store: StateStore, path: str | Path) -> int:
-    """Write every stored review to ``path`` as JSONL, one section per line."""
-    return write_jsonl([row for rec in all_reviews(store) for row in flatten(rec)], path)
-
-
-def main(argv: list[str] | None = None) -> int:
-    from agentic_reporting.core.store import open_store
-    ap = argparse.ArgumentParser(prog="python -m agentic_reporting.agents.report.reviews",
-                                 description="List or export what reviewers did at the gate.")
-    ap.add_argument("cmd", choices=["list", "export"])
-    ap.add_argument("--store", help="state store URL (default: $STATE_STORE, else local SQLite)")
-    ap.add_argument("--out", help="with export: the JSONL file to write")
-    args = ap.parse_args(argv)
-    store = open_store(args.store)
-    if args.cmd == "export":
-        if not args.out:
-            ap.error("export needs --out <file.jsonl>")
-        print(f"wrote {export(store, args.out)} section rows to {args.out}")
-        return 0
-    recs = all_reviews(store)
-    for r in recs:
-        secs = r.get("sections") or []
-        print(f"{r.get('report_month') or '?':<8} {r['skill']:<28} {r['decision']:<9} "
-              f"by {r['reviewer']:<12} {sum(s['edited'] for s in secs)} of {len(secs)} edited  "
-              f"{r['thread']}")
-    print(f"{len(recs)} reviewed reports")
-    return 0
-
-
-if __name__ == "__main__":
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.exit(main())

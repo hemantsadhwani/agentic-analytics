@@ -1,5 +1,8 @@
 # 3. Who says yes before a report goes out?
 
+> The Kubernetes files named at the end of this page (`deploy/k8s`) were removed on 29 Dec 2026; the last commit that held them is
+> d6859a0. The pause, the approver role and the audit row are the same.
+
 **In one line:** A person approves every report, and every decision is written down once.
 
 ## The problem

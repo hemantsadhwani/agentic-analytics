@@ -3,6 +3,9 @@
 > The two Claude providers below (`anthropic` and `bedrock`) were never used on AWS. The code was removed on 29 Dec 2026; the last
 > commit that held it is fbe6688. The one door stays: `fake`, `bedrock-converse` and `ollama`.
 
+> `docker-compose.yml`, named near the end of this page, was removed on 29 Dec 2026; the last commit that held it is d6859a0.
+> Private mode stays: `make demo-private` with Ollama on your own machine.
+
 **In one line:** Every model call goes through one door, so changing the model is one setting.
 
 ## The problem

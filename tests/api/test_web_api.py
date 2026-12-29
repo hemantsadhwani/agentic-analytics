@@ -460,7 +460,8 @@ def test_a_decision_may_carry_an_edit_and_it_is_recorded(web, chat_app, sales_db
     code, row = call(web, chat_app, "POST", f"/api/reports/{t}/decision",
                      {"decision": "approve", "edits": edit})
     assert code == 200 and row["status"] == "approved"
-    [section] = reviews.all_reviews(web.store)[0]["sections"]
+    [(_, review)] = web.store.query("org", reviews.KIND)
+    [section] = review["sections"]
     assert section["edited"] and section["reason"] == "too_long"
     assert section["published_text"] == edit["by_region"]["text"]
 

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from agentic_reporting.data.spec import FORBIDDEN
 
 ROOT = Path(__file__).resolve().parents[3]
-# The repo's specs/ in a checkout or editable install; ./specs/ when installed elsewhere (Docker).
+# The repo's specs/ in a checkout or editable install; ./specs/ when the package is installed elsewhere.
 DEFAULT_METRICS = next((p for p in (ROOT / "specs" / "metrics.yaml", Path("specs") / "metrics.yaml")
                         if p.is_file()), ROOT / "specs" / "metrics.yaml")
 _FORBIDDEN_RE = re.compile(r"\b(" + "|".join(FORBIDDEN) + r")\b", re.IGNORECASE)

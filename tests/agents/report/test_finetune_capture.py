@@ -3,7 +3,6 @@ text, the edit and its reason. Offline: the fake provider and an in-memory store
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -15,7 +14,7 @@ from agentic_reporting.agents.report.graph import ReportRequest, build_graph, co
 from agentic_reporting.agents.report.run import main as cli
 from agentic_reporting.core import audit, feedback
 from agentic_reporting.core.blobs import LocalBlobs
-from agentic_reporting.core.identity import User
+from agentic_reporting.core.identity import ORG, User
 from agentic_reporting.core.providers.fake import FactsFakeProvider
 from agentic_reporting.core.store import open_store, store_from_env
 from agentic_reporting.core.store.memory import MemoryStore
@@ -37,11 +36,16 @@ def paused(tmp_path, db, **kw):
     return graph, store, blobs
 
 
+def stored_reviews(store):
+    """What the gate wrote: one record per decided report."""
+    return [record for _, record in store.query(ORG, reviews.KIND)]
+
+
 def test_an_unchanged_approval_records_every_section(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
     state = decide(graph, "t", ASHA, GateAnswer("approve"))
-    [rec] = reviews.all_reviews(store)
-    rows = reviews.flatten(rec)
+    [rec] = stored_reviews(store)
+    rows = [{**rec, **section} for section in rec["sections"]]
     assert [r["section_id"] for r in rows] == [s["id"] for s in state["spec"]["sections"]]
     for r in rows:
         assert all(f in r for f in D3_FIELDS)
@@ -59,7 +63,7 @@ def test_an_edit_is_published_rechecked_and_recorded(tmp_path, sales_db):
     state = decide(graph, "t", ASHA, GateAnswer("approve", edits=edits))
     assert SHORT in blobs.get("reports/sales_mbr/t.md").decode("utf-8")
     assert state["checks"]["summary"]["ok"] and state["unverified"] == []
-    [row] = [r for r in reviews.flatten(reviews.all_reviews(store)[0]) if r["section_id"] == "summary"]
+    [row] = [s for s in stored_reviews(store)[0]["sections"] if s["section_id"] == "summary"]
     assert (row["edited"], row["reason"], row["draft_text"], row["published_text"]) == (
         True, "too_long", draft, SHORT)
     assert len(audit.recent(store)) == 1                       # still one audit row
@@ -77,7 +81,7 @@ def test_a_bad_edit_is_refused_and_the_run_stays_paused(tmp_path, sales_db, edit
     with pytest.raises(ValueError, match=match):
         decide(graph, "t", ASHA, GateAnswer(decision, edits=edits))
     assert is_paused(graph.get_state(config("t")))
-    assert reviews.all_reviews(store) == [] and blobs.keys("reports/") == []
+    assert stored_reviews(store) == [] and blobs.keys("reports/") == []
     assert decide(graph, "t", ASHA, GateAnswer("approve"))["approval"] == "approved"     # still decidable
 
 
@@ -91,21 +95,21 @@ def test_an_edit_equal_to_the_draft_is_an_unchanged_approval(tmp_path, sales_db)
 def test_a_rejection_is_recorded_with_nothing_published(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
     decide(graph, "t", ASHA, GateAnswer("reject", note="wrong month"))
-    [rec] = reviews.all_reviews(store)
+    [rec] = stored_reviews(store)
     assert rec["decision"] == "rejected" and rec["note"] == "wrong month"
     assert all(s["published_text"] is None and not s["edited"] for s in rec["sections"])
 
 
 def test_no_gate_runs_are_not_reviews(tmp_path, sales_db):
     _, store, _ = paused(tmp_path, sales_db, no_gate=True)
-    assert len(audit.recent(store)) == 1 and reviews.all_reviews(store) == []
+    assert len(audit.recent(store)) == 1 and stored_reviews(store) == []
 
 
 def test_a_replay_writes_no_second_review(tmp_path, sales_db):
     graph, store, _ = paused(tmp_path, sales_db)
     state = decide(graph, "t", ASHA, GateAnswer("approve"))
     assert reviews.record(store, reviews.review_record(state, state["published_path"])) is False
-    assert len(reviews.all_reviews(store)) == 1
+    assert len(stored_reviews(store)) == 1
 
 
 def test_the_gate_backstop_drops_malformed_edits(tmp_path, sales_db):
@@ -115,7 +119,7 @@ def test_the_gate_backstop_drops_malformed_edits(tmp_path, sales_db):
               "edits": {"summary": {"text": SHORT, "reason": "because"}}}
     graph.invoke(Command(resume=answer), config("t"))
     assert SHORT not in blobs.get("reports/sales_mbr/t.md").decode("utf-8")
-    assert not any(s["edited"] for s in reviews.all_reviews(store)[0]["sections"])
+    assert not any(s["edited"] for s in stored_reviews(store)[0]["sections"])
 
 
 def test_the_gate_rechecks_an_edit_that_skipped_decide(tmp_path, sales_db):
@@ -125,14 +129,6 @@ def test_the_gate_rechecks_an_edit_that_skipped_decide(tmp_path, sales_db):
     graph.invoke(Command(resume=answer), config("t"))
     md = blobs.get("reports/sales_mbr/t.md").decode("utf-8")
     assert "999,999.9" not in md and "[unverified]" in md
-
-
-def test_export_writes_one_line_per_section(tmp_path, sales_db):
-    graph, store, _ = paused(tmp_path, sales_db)
-    decide(graph, "t", ASHA, GateAnswer("approve"))
-    n = reviews.export(store, tmp_path / "reviews.jsonl")
-    lines = (tmp_path / "reviews.jsonl").read_text(encoding="utf-8").splitlines()
-    assert n == len(lines) == 4 and json.loads(lines[0])["thread"] == "t"
 
 
 def test_report_month_reads_months_and_quarters():
@@ -157,7 +153,7 @@ def test_the_cli_writes_drafts_and_approves_with_an_edit(tmp_path, sales_db, cap
     assert "reason must be one of" in capsys.readouterr().err
     assert cli([*bad, "--edit", "summary", str(tmp_path / "d" / "summary.txt"), "too_long"]) == 0
     store = open_store(f"sqlite:///{(cp.parent / 'state.sqlite').as_posix()}")
-    [row] = [r for r in reviews.flatten(reviews.all_reviews(store)[0]) if r["edited"]]
+    [row] = [s for s in stored_reviews(store)[0]["sections"] if s["edited"]]
     assert (row["section_id"], row["reason"], row["published_text"]) == ("summary", "too_long", SHORT)
 
 
@@ -173,5 +169,5 @@ def test_a_review_is_told_as_feedback_without_its_texts(tmp_path, sales_db, monk
     assert sorted((r.signal, r.reason) for r in kept) == [("approve", None), ("edit", "too_long")]
     assert {(r.agent, r.by, r.subject.id, r.prompt.name, r.model) for r in kept} == {
         ("report", "u:asha", "t", "draft", "facts-fake-1")}
-    assert reviews.record(store, reviews.all_reviews(store)[0]) is False       # a replay tells nothing new
+    assert reviews.record(store, stored_reviews(store)[0]) is False       # a replay tells nothing new
     assert sum(row.count for row in feedback.week_counts()) == 2

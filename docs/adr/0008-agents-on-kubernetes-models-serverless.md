@@ -3,10 +3,13 @@
 **In one line:** Agents run as containers on Kubernetes. Models are a pay-per-call cloud service.
 
 > **What runs today (23 Dec 2026):** dev and prod run the same container images on AWS Lambda, which costs
-> nothing when idle (ADR-0029). The Kubernetes files exist for a laptop cluster; no EKS cluster is running.
+> nothing when idle (ADR-0029). No Kubernetes cluster is running.
 > Checkpoints on AWS are in DynamoDB, not Postgres (ADR-0024).
 
 > `infra/demo/`, named below, was the first demo stack. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
+> The Kubernetes files (`deploy/k8s/`) and the image they used (the root `Dockerfile`) were removed on 29 Dec 2026; the last commit
+> that held them is d6859a0. Where this page says that the files exist or run, read it as the state before that day.
 
 ## The problem
 We have two kinds of agent work: weekly reports and a live chatbot.
@@ -45,9 +48,9 @@ flowchart LR
 
 ## Try it
 ```
-kubectl kustomize deploy/k8s
-kubectl apply -k deploy/k8s
+git show d6859a0:deploy/k8s/README.md
 ```
+The files are in that commit only: what each one ran, and how a paused report was approved.
 
 ## In short
 > "Agents are containers on Kubernetes, so the business logic is not tied to one cloud's

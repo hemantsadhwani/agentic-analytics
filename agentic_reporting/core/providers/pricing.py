@@ -14,8 +14,6 @@ from agentic_reporting.core.providers.base import ProviderUnavailable
 
 # model -> (input, output, cache_read, cache_write) USD per million tokens
 PRICES: dict[str, tuple[float, float, float, float]] = {
-    # Anthropic list price (Anthropic API; Bedrock bills Claude at the same list price).
-    "claude-haiku-4-5": (1.00, 5.00, 0.10, 1.25),
     # AWS Bedrock on-demand, Standard tier, ap-south-1 (Mumbai), in-region. Source: AWS Price
     # List API (pricing:GetProducts, regionCode=ap-south-1), read 2026-11-15; DeepSeek also
     # matches aws.amazon.com/bedrock/pricing. Candidates for eval/model_bench.py.
@@ -65,8 +63,6 @@ class UnknownPrice(ProviderUnavailable):
 def _row(model: str) -> tuple[float, float, float, float] | None:
     if model in PRICES:
         return PRICES[model]
-    if "haiku-4-5" in model:          # e.g. in.anthropic.claude-haiku-4-5-20251001-v1:0
-        return PRICES["claude-haiku-4-5"]
     if model.endswith("deepseek.v3.2"):
         return PRICES["deepseek.v3.2"]
     if model.startswith("arn:aws:bedrock:") and ":custom-model-deployment/" in model:
