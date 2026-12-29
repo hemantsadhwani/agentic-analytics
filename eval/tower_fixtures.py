@@ -98,7 +98,8 @@ def ticket_for(case: Case) -> ProposedAction | None:
            "model_review": "Please raise this series at the next model review.",
            "sales_change": "Please check what changed with these customers."}[choice.kind]
     return ProposedAction(kind=choice.kind, owner=choice.owner, title=case.title,
-                          body=f"{case.finding.sentences[-1]} {ask}", facts=case.facts)
+                          body=f"{case.finding.sentences[-1]} {ask}", facts=case.facts,
+                          model="google.gemma-3-12b-it", prompt_hash="c08d6a1f4e52")
 
 
 def moved(case: Case, to: Step, verdict: Verdict = "re_evaluate") -> Case:

@@ -74,13 +74,14 @@ def is_legal_move(kind: CaseKind, now: Step, then: Step) -> bool:
     return then in ("close", path[path.index(now) + 1])
 
 
-def _count_sentences(text: str) -> int:
+def sentence_count(text: str) -> int:
+    """How many sentences ``text`` has, the last one also without its full stop."""
     ends = len(re.findall(r"[.!?](?=\s|$)", text))
     return ends if text.endswith((".", "!", "?")) else ends + 1
 
 
 def _short_enough(text: str) -> str:
-    if _count_sentences(text.strip()) > MAX_SENTENCES:
+    if sentence_count(text.strip()) > MAX_SENTENCES:
         raise ValueError(f"at most {MAX_SENTENCES} sentences")
     return text
 
@@ -138,10 +139,16 @@ class TicketChoice(Record):
 
 
 class ProposedAction(TicketChoice):
-    """The ticket as drafted. Every number in the title and the body must be one of ``facts``."""
+    """The ticket as drafted. Every number in the title and the body must be one of ``facts``.
+
+    ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` says why the model's words
+    were not used; then code wrote the title and the body from the facts."""
     title: DraftTitle
     body: TicketBody
     facts: list[Fact] = Field(default_factory=list)
+    model: str = Field(default="", max_length=120)
+    prompt_hash: str = Field(default="", pattern=r"^([0-9a-f]{8,64})?$")
+    draft_refused: str = Field(default="", max_length=300)
 
 
 class RuleResult(Record):

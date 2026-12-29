@@ -204,7 +204,6 @@
               "minLength": 1,
               "type": "string"
             },
-            "minItems": 1,
             "title": "Prompts",
             "type": "array"
           },
@@ -2471,13 +2470,19 @@
       },
       "ProposedAction": {
         "additionalProperties": false,
-        "description": "The ticket as drafted. Every number in the title and the body must be one of ``facts``.",
+        "description": "The ticket as drafted. Every number in the title and the body must be one of ``facts``.\n\n``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` says why the model's words\nwere not used; then code wrote the title and the body from the facts.",
         "properties": {
           "body": {
             "description": "At most three sentences.",
             "maxLength": 600,
             "pattern": "\\S",
             "title": "Body",
+            "type": "string"
+          },
+          "draft_refused": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Draft Refused",
             "type": "string"
           },
           "facts": {
@@ -2496,10 +2501,22 @@
             "title": "Kind",
             "type": "string"
           },
+          "model": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Model",
+            "type": "string"
+          },
           "owner": {
             "maxLength": 80,
             "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$",
             "title": "Owner",
+            "type": "string"
+          },
+          "prompt_hash": {
+            "default": "",
+            "pattern": "^([0-9a-f]{8,64})?$",
+            "title": "Prompt Hash",
             "type": "string"
           },
           "title": {
