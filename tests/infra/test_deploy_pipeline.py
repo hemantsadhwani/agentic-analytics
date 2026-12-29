@@ -500,16 +500,47 @@ def test_release_json_holds_the_release_record(tmp_path: Path) -> None:
     assert "sales_chat" in release["agents"] and release["specs"]
 
 
-def test_prod_switches_come_from_github_variables_and_are_off_when_unset() -> None:
-    """A part is switched on by promoting the same release again; each name is one Terraform has."""
+# Terraform's name of a switch, the GitHub variable that sets it on prod, and its value when that is unset.
+PROD_SWITCHES = [("sales_pipeline_enabled", "PROD_SALES_PIPELINE", "false"),
+                 ("sales_warehouse", "PROD_SALES_WAREHOUSE", "off"),
+                 ("long_investigations_enabled", "PROD_LONG_INVESTIGATIONS", "false"),
+                 ("control_tower_enabled", "PROD_CONTROL_TOWER", "false"),
+                 ("tickets_enabled", "PROD_TICKETS", "false"),
+                 ("jira_secret_name", "PROD_JIRA_SECRET_NAME", ""),
+                 ("improvement_enabled", "PROD_IMPROVEMENT", "false")]
+
+
+@pytest.mark.parametrize(("switch", "variable", "off"), PROD_SWITCHES)
+def test_a_prod_switch_comes_from_a_github_variable_and_is_off_when_unset(switch: str, variable: str,
+                                                                          off: str) -> None:
+    """A part is switched on by promoting the same release again. The workflow, Terraform's own default and
+    the runbook's table say the same."""
     env = load("promote.yml")["jobs"]["prod"]["env"]
+    assert env[f"TF_VAR_{switch}"] == f"${{{{ vars.{variable} || '{off}' }}}}"
     declared = (INFRA / "envs" / "prod" / "variables.tf").read_text(encoding="utf-8")
-    switches = [("sales_pipeline_enabled", "PROD_SALES_PIPELINE", "false"),
-                ("sales_warehouse", "PROD_SALES_WAREHOUSE", "off"),
-                ("long_investigations_enabled", "PROD_LONG_INVESTIGATIONS", "false")]
-    for terraform_name, variable, off in switches:
-        assert env[f"TF_VAR_{terraform_name}"] == f"${{{{ vars.{variable} || '{off}' }}}}"
-        assert f'variable "{terraform_name}"' in declared
+    block = declared.split(f'variable "{switch}"')[1].split("\n}")[0]
+    assert re.search(r'default\s+= "?([a-z]*)"?', block).group(1) == off
+    assert f"GitHub variable {variable}." in block
+    runbook = (ROOT / "docs" / "runbooks" / "prod_and_deploys.md").read_text(encoding="utf-8")
+    assert f"| `{variable}` |" in runbook
+
+
+def test_every_variable_for_a_prod_switch_is_in_the_list_above() -> None:
+    env = load("promote.yml")["jobs"]["prod"]["env"]
+    set_by_github = {name for name, value in env.items()
+                     if name.startswith("TF_VAR_") and "vars.PROD_" in value}
+    assert set_by_github == {f"TF_VAR_{switch}" for switch, _, _ in PROD_SWITCHES}
+
+
+def test_a_promote_does_not_read_a_sales_database_that_was_never_filled() -> None:
+    """ADR-0050: the app opens the names file at the start. Without it, "read" would take prod down."""
+    steps = load("promote.yml")["jobs"]["prod"]["steps"]
+    place = next(i for i, step in enumerate(steps) if "sales_names.sqlite" in str(step.get("run", "")))
+    assert steps[place]["if"] == "env.TF_VAR_sales_warehouse == 'read'"
+    assert "aref-prod-artifacts-$ACCOUNT" in steps[place]["run"] and "exit 1" in steps[place]["run"]
+    assert place < next(i for i, step in enumerate(steps) if "eval.release_gate" in str(step.get("run", "")))
+    warehouse = (INFRA / "modules" / "app" / "warehouse.tf").read_text(encoding="utf-8")
+    assert re.search(r'names_key\s+= "data/sales_names.sqlite"', warehouse)
 
 
 def test_document_screening_is_off_in_both_environments() -> None:

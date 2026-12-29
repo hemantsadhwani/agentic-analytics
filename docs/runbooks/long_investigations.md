@@ -25,16 +25,19 @@ feature asks for with the boundary.
 python infra/document_index.py cases --env <env>        # "created index cases-..." or "... is there"
 ```
 
-**2. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
-Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
+**2. Set the switch.** On dev: `long_investigations_enabled` in `infra/envs/dev/variables.tf`, default `true`, then release as
+usual. On prod: the GitHub variable `PROD_LONG_INVESTIGATIONS`, then a promote of the same release
+([the order](prod_and_deploys.md), part H).
+Sign-in and the service image must be on: without either, nothing is created. The plan should add about 18 resources and delete none.
 
-**3. Let the new function read the sales database.** Only when `sales_warehouse` is `load` or `read`. Aurora DSQL
-keeps its own list of the AWS roles that may read, and only a run of the sales pipeline writes it. The nightly run
-does it too; until then every job stands still. So start one run right after the deploy. New data is not needed:
+**3. The new function must be let into the sales database.** Only when `sales_warehouse` is `load` or `read`. Aurora DSQL
+keeps its own list of the AWS roles that may read. Since 29 Dec 2026 each deploy and each promote adds the new ones itself, in
+the step "Let every function that reads the sales warehouse sign in to it". You should see `{"status": "granted"}`. By hand,
+safe to repeat:
 
 ```bash
-aws stepfunctions start-execution --state-machine-arn "$(aws stepfunctions list-state-machines \
-  --query "stateMachines[?name=='aref-<env>-sales'].stateMachineArn" --output text)"
+aws lambda invoke --function-name aref-<env>-sales --cli-binary-format raw-in-base64-out \
+  --payload '{"step":"grant"}' /dev/stdout
 ```
 
 The answer to "what do you remember?" names a person's past cases when there are any.
@@ -118,7 +121,7 @@ next step.
 
 ## 6. Switch it off
 
-Set `long_investigations_enabled = false`. Then the plan wants to delete the resources, and the plan guard
+Set `long_investigations_enabled = false` (on prod: unset `PROD_LONG_INVESTIGATIONS`). Then the plan wants to delete the resources, and the plan guard
 refuses deletes in a deploy. So go in two steps:
 
 1. **At once, no deletes:** `aws lambda put-function-concurrency --function-name aref-<env>-long

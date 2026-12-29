@@ -23,8 +23,9 @@ Secrets Manager console, never in Terraform, a file or a chat:
 The token comes from id.atlassian.com, under Security, API tokens. That account must be allowed to create
 issues in the project. The project must have the issue type `Task`.
 
-**2. The switch.** In `infra/envs/<env>/variables.tf` set `tickets_enabled` to `true` and
-`jira_secret_name` to `aref-<env>-jira`. Then release as usual. No new permission is needed.
+**2. The switch.** On dev, in `infra/envs/dev/variables.tf`: set `tickets_enabled` to `true` and `jira_secret_name` to
+`aref-dev-jira`, then release as usual. On prod, two GitHub variables: `PROD_TICKETS` is `true` and `PROD_JIRA_SECRET_NAME`
+is `aref-prod-jira`, then promote the same release ([the order](prod_and_deploys.md), part H). No new permission is needed.
 
 ## 2. Check it
 
@@ -46,7 +47,8 @@ It reads the project and changes nothing. It prints one line:
 
 ## 3. Turn Jira off
 
-Set `jira_secret_name` to `""` in `infra/envs/<env>/variables.tf` and release. New tickets then go to the
+On dev, set `jira_secret_name` to `""` in `infra/envs/dev/variables.tf` and release. On prod, delete the GitHub variable
+`PROD_JIRA_SECRET_NAME` and promote the same release. New tickets then go to the
 built-in store. The function loses its right to read the secret, and nothing is deleted.
 
 - An open Jira ticket stays in Jira. The case page no longer sees how it ends.
@@ -54,7 +56,7 @@ built-in store. The function loses its right to read the secret, and nothing is 
   send the yes once more. Until then a live case stays on the Approvals page with its yes. A replay case is
   deleted after 7 days.
 
-`tickets_enabled = false` removes the whole function. That deletes resources, so the plan guard stops the
+`tickets_enabled = false` (on prod: `PROD_TICKETS` unset) removes the whole function. That deletes resources, so the plan guard stops the
 deploy: read the plan and apply it by hand (`prod_and_deploys.md`).
 
 ## 4. Change the token

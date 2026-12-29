@@ -39,8 +39,8 @@ TF=~/tools/terraform-1.17.3/terraform.exe   # prod_and_deploys.md, step 1
 **What changes in place:** the sign-in service gets the scope `review.request.tower`, the existing functions get new
 settings and code, and feedback files are deleted after 90 days.
 
-**On prod nothing of the tower exists after a promote,** because its switches are off there: `control_tower_enabled`,
-`tickets_enabled` and `improvement_enabled` in `infra/envs/prod/variables.tf`. The release still brings the new pages and
+**On prod nothing of the tower exists until its switches are on.** They are GitHub variables, and unset means off
+([prod_and_deploys.md](prod_and_deploys.md), part H). The release still brings the new pages and
 the 14 routes. They then say that the tower is switched off. The nightly feedback file is not behind a switch.
 
 **Cost when idle:** about $0.50 a month for the alarms, and $0.40 for the Jira secret. The models of dev stop at the

@@ -162,7 +162,9 @@ Terraform refuses to delete a bucket with files. The deploy's plan guard stops a
 
 ## The warehouse: the site reads Aurora DSQL (ADR-0050)
 
-On dev since 28 Dec 2026. The same steps for prod, one stage at a time.
+On dev since 28 Dec 2026. The same steps for prod, one stage at a time. There the switches are the GitHub variables
+`PROD_SALES_PIPELINE` and `PROD_SALES_WAREHOUSE`, and "deploy" means a promote of the same release:
+[prod_and_deploys.md](prod_and_deploys.md), part H, has the order.
 
 1. The owner applies the bootstrap lines (`infra/bootstrap`: `deploy_warehouse`, and `AppWarehouse` in the boundary).
 2. Set `sales_warehouse = "load"` and deploy. Run the state machine once. **Check:** the step `Load` is green, and

@@ -192,6 +192,7 @@ change elsewhere (the site, the docs) reuses the same image.
 | `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` | GitHub repository variables | hold the account id |
 | `DEV_MLFLOW_TRACKING_ARN` | GitHub repository variable | holds the account id; empty means dev has no App |
 | `PROD_ALARM_EMAIL` | GitHub repository variable, optional | a person's e-mail |
+| the switches of prod, `PROD_SALES_PIPELINE` and six more | GitHub repository variables; unset means off | a switch must not need a new build ([part H](../runbooks/prod_and_deploys.md)) |
 | image tag (dev) | computed per run, passed with `-var` | changes per build |
 | release (prod) | typed by the person running promote; zip and digest read from S3 and ECR | changes per release |
 The git-ignored `image.auto.tfvars` and `mlflow.auto.tfvars` still work for a person on a laptop.

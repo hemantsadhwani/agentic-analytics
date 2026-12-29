@@ -93,10 +93,15 @@ jobs:
       ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
       # Which parts prod switches on: GitHub variables, so the release dev tested goes to prod unchanged and
       # a switch is a promote of the same release (docs/runbooks/prod_and_deploys.md, part H). Unset = off.
-      # Unsetting one after it was on plans a delete, and the plan guard stops it.
+      # Unsetting one after it was on plans a delete, and the plan guard stops it. Only the Jira secret's name may
+      # be emptied again: tickets then go to the built-in store.
       TF_VAR_sales_pipeline_enabled: ${{ vars.PROD_SALES_PIPELINE || 'false' }}
       TF_VAR_sales_warehouse: ${{ vars.PROD_SALES_WAREHOUSE || 'off' }}
       TF_VAR_long_investigations_enabled: ${{ vars.PROD_LONG_INVESTIGATIONS || 'false' }}
+      TF_VAR_control_tower_enabled: ${{ vars.PROD_CONTROL_TOWER || 'false' }}
+      TF_VAR_tickets_enabled: ${{ vars.PROD_TICKETS || 'false' }}
+      TF_VAR_jira_secret_name: ${{ vars.PROD_JIRA_SECRET_NAME || '' }}
+      TF_VAR_improvement_enabled: ${{ vars.PROD_IMPROVEMENT || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -160,6 +165,16 @@ jobs:
           fi
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
+
+      # ADR-0050. The sales pipeline writes this file last, when the database holds a whole version. The app opens it
+      # at the start, so "read" before that file exists would take prod down.
+      - name: Refuse to read the sales database before it was filled
+        if: env.TF_VAR_sales_warehouse == 'read'
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          aws s3api head-object --bucket "aref-prod-artifacts-$ACCOUNT" --key data/sales_names.sqlite > /dev/null || {
+            echo "::error::PROD_SALES_WAREHOUSE is read, but the sales database was never filled. Nothing was planned or applied. Set it to load, promote, and run the sales pipeline first (docs/runbooks/prod_and_deploys.md, part H)."
+            exit 1; }
 
       # ADR-0057, before anything in AWS changes. Only the agents that differ from the release prod runs now
       # (AR_RELEASE on its chat function: the last apply set it) answer their questions, on the real models. A
