@@ -111,3 +111,9 @@ variable "improvement_github_subject" {
   type        = string
   default     = ""
 }
+
+variable "release" {
+  description = "The release this environment runs, release-<sha7> (deploy.yml passes it); on every model call's span (ADR-0057)."
+  type        = string
+  default     = ""
+}

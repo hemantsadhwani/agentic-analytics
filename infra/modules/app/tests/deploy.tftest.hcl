@@ -881,6 +881,7 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
   command = apply
   variables {
     name               = "aref-dev"
+    release            = "release-abc1234"
     service_image_tag  = "abc1234-feedbeef00"
     mcp_lambda_enabled = true
   }
@@ -888,6 +889,7 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
     condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0],
       aws_lambda_function.report[0], aws_lambda_function.demand[0], aws_lambda_function.demand_worker[0]] :
       f.environment[0].variables["AR_TRACE_EXPORT"] == "log" && f.environment[0].variables["AR_ENV"] == "aref-dev"
+      && f.environment[0].variables["AR_RELEASE"] == "release-abc1234"
     && f.environment[0].variables["AR_METRICS_NAMESPACE"] == "Aref"])
     error_message = "the chat, service, AG-UI, report, demand and demand-worker functions trace to their log and name their environment"
   }

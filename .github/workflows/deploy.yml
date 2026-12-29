@@ -322,7 +322,8 @@ jobs:
           AGUI_HOST=$(terraform -chdir=infra/envs/dev output -raw agui_url_host 2>/dev/null || true)
           echo "AGUI_HOST=$AGUI_HOST" >> "$GITHUB_ENV"
           terraform -chdir=infra/envs/dev plan -out=tfplan -var "pipeline_image_tag=$TAG" \
-            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$AGUI_HOST" "${MLFLOW[@]}"
+            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$AGUI_HOST" \
+            -var "release=release-${GITHUB_SHA::7}" "${MLFLOW[@]}"
           terraform -chdir=infra/envs/dev show -json tfplan > plan-dev.json
           python infra/plan_guard.py plan-dev.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Apply dev
@@ -359,7 +360,8 @@ jobs:
           MLFLOW=(-var mlflow_app_enabled=false)
           [ -n "$MLFLOW_ARN" ] && MLFLOW=(-var mlflow_app_enabled=true -var "mlflow_tracking_arn=$MLFLOW_ARN")
           terraform -chdir=infra/envs/dev plan -out=tfplan-agui -var "pipeline_image_tag=$TAG" \
-            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$HOST" "${MLFLOW[@]}"
+            -var "service_image_tag=$SVC_TAG" -var "agui_origin_host=$HOST" \
+            -var "release=release-${GITHUB_SHA::7}" "${MLFLOW[@]}"
           terraform -chdir=infra/envs/dev show -json tfplan-agui > plan-dev-agui.json
           python infra/plan_guard.py plan-dev-agui.json --summary "$GITHUB_STEP_SUMMARY"
           terraform -chdir=infra/envs/dev apply tfplan-agui
@@ -501,7 +503,9 @@ jobs:
           python - "$REL" "$IMAGE_URI" "$ZIP_SHA256" "$SERVICE_URI" "$WEB_SHA256" > release.json <<'EOF'
           import json, os, sys
           rel, image, sha, service, web = sys.argv[1:6]
-          print(json.dumps({"release": rel, "commit": os.environ["GITHUB_SHA"], "image_uri": image,
+          # Each agent's prompts, models and skills, and the specs, by their hashes (ADR-0057).
+          record = json.load(open("agentic_reporting/release_record.json", encoding="utf-8"))
+          print(json.dumps({**record, "release": rel, "commit": os.environ["GITHUB_SHA"], "image_uri": image,
                             "service_image_uri": service, "web_sha256": web,
                             "zip_sha256": sha, "run_id": os.environ["GITHUB_RUN_ID"]}, indent=1))
           EOF
