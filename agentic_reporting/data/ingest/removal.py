@@ -20,13 +20,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from agentic_reporting.core.clock import iso_now_z as now
 from agentic_reporting.data.documents import Chunk
 from agentic_reporting.data.ingest import indexer, publishing
 from agentic_reporting.data.ingest.blocked import block, blocked_texts, is_blocked, text_key
 from agentic_reporting.data.ingest.blocked import unblock as free
 from agentic_reporting.data.ingest.model import Rejected
 from agentic_reporting.data.ingest.shown import as_shown, name_of, version_chunks
-from agentic_reporting.data.ingest.versions import bring_back, good_versions, now, put_back, unmarked
+from agentic_reporting.data.ingest.versions import bring_back, good_versions, put_back, unmarked
 from agentic_reporting.data.ingest.workspace import (
     chunks_key,
     get_chunks,

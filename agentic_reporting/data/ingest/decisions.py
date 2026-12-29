@@ -34,13 +34,14 @@ import argparse
 import json
 from typing import Any
 
+from agentic_reporting.core.clock import iso_now_z as now
 from agentic_reporting.data.documents import Chunk
 from agentic_reporting.data.ingest import door, screening
 from agentic_reporting.data.ingest.model import Rejected, doc_id_of
 from agentic_reporting.data.ingest.removal import holders, pick, take_out, texts_of, unblock
 from agentic_reporting.data.ingest.screen_question import join, text_hash
 from agentic_reporting.data.ingest.shown import all_texts, as_shown, name_of, version_chunks, words
-from agentic_reporting.data.ingest.versions import keep_in_history, now, put_back, run_again
+from agentic_reporting.data.ingest.versions import keep_in_history, put_back, run_again
 from agentic_reporting.data.ingest.workspace import (
     check_doc_id,
     get_json,

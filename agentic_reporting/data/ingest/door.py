@@ -32,12 +32,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote_plus
 
+from agentic_reporting.core.clock import iso_now_z
 from agentic_reporting.data.ingest.model import Rejected, doc_id_of
 from agentic_reporting.data.ingest.workspace import Store, check_doc_id, get_json, put_json, refused_key
 
@@ -133,10 +133,6 @@ def _fact_key(bucket: str, key: str, version: str, name: str) -> str:
     return f"door/{_upload(bucket, key, version)}/{name}.json"
 
 
-def _now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-
 def principal(raw: str) -> str:
     """S3's principal id without the ``AWS:`` in front and without a role's session name."""
     return raw.removeprefix("AWS:").partition(":")[0]
@@ -162,7 +158,7 @@ def note_scan(store: Store, event: dict[str, Any]) -> dict[str, Any]:
     known = get_json(store, where) or {}
     if known.get("verdict") != "THREATS_FOUND":
         put_json(store, where, {"key": event["key"], "version": event["version"],
-                                "verdict": str(event["verdict"]), "at": _now()})
+                                "verdict": str(event["verdict"]), "at": iso_now_z()})
     return {"key": event["key"], "status": "noted", "verdict": event["verdict"]}
 
 
@@ -249,7 +245,7 @@ def record_outcome(store: Store, event: dict[str, Any], outcome: dict[str, Any])
     if not event.get("key") or not event.get("version"):
         return
     where = (str(event.get("bucket", "")), str(event["key"]), str(event["version"]))
-    note = {"key": event["key"], "version": event["version"], "at": _now(), **outcome}
+    note = {"key": event["key"], "version": event["version"], "at": iso_now_z(), **outcome}
     put_json(store, _fact_key(*where, "outcome"), note)
     if "error" in outcome:
         sender = get_json(store, _fact_key(*where, "sender")) or {}

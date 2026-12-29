@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agentic_reporting.core.clock import add_months, iso_at, iso_now
+from agentic_reporting.core.clock import add_months, iso_at, iso_now, iso_now_z
 
 
 def test_now_is_utc_to_the_second() -> None:
@@ -12,6 +12,12 @@ def test_now_is_utc_to_the_second() -> None:
     assert now.utcoffset() == UTC.utcoffset(None)
     assert now.microsecond == 0
     assert abs((datetime.now(UTC) - now).total_seconds()) < 5
+
+
+def test_the_z_form_is_the_same_moment() -> None:
+    written = iso_now_z()
+    assert written.endswith("Z") and len(written) == len("2026-12-29T06:30:00Z")
+    assert abs((datetime.now(UTC) - datetime.fromisoformat(written)).total_seconds()) < 5
 
 
 def test_a_moment_is_written_in_utc_to_the_second() -> None:
