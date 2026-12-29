@@ -3,6 +3,7 @@
 // question text, no user id. A row opens that answer's trace in the same waterfall the answer
 // pages draw. The full operator dashboard and the alarms stay in Amazon CloudWatch.
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Activity, CircleX } from "lucide-react";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { TraceBlock } from "@/blocks/components/TraceBlock";
@@ -10,17 +11,11 @@ import { StatusPill } from "@agentic/console-kit/status-pill";
 import { Tile } from "@agentic/console-kit/tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@agentic/console-kit/table";
 import { cn } from "@agentic/console-kit/cn";
+import { utcTime } from "@/components/time";
+import { agentName } from "@/oversight/words";
+import { AgentFilter, PromptsUsed } from "./ops/AgentFilter";
 import type { OpsRow, OpsView } from "./ops/types";
 import { useOps, useOpsTrace } from "./ops/useOps";
-
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "17 Dec, 09:15 UTC". */
-export function opsTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const two = (x: number) => String(x).padStart(2, "0");
-  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
-}
 
 const ROUTE_NAME: Record<string, string> = {
   sql: "SQL",
@@ -76,7 +71,12 @@ function ByRoute({ v }: { v: OpsView }) {
   );
 }
 
-function Rows({ id, title, rows, picked, onPick }: { id: string; title: string; rows: OpsRow[]; picked: string | null; onPick: (r: OpsRow) => void }) {
+type RowsProps = { id: string; title: string; all: OpsRow[]; agent: string; picked: string | null; onPick: (r: OpsRow) => void };
+
+/** One list of answers. With an agent picked: only the answers it worked on, and its prompts in each. */
+function Rows({ id, title, all, agent, picked, onPick }: RowsProps) {
+  const callsOf = (r: OpsRow) => r.calls_by_prompt.filter((calls) => calls.agent === agent);
+  const rows = agent ? all.filter((r) => callsOf(r).length) : all;
   return (
     <section aria-labelledby={id} className="min-w-0 space-y-2">
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
@@ -90,6 +90,7 @@ function Rows({ id, title, rows, picked, onPick }: { id: string; title: string; 
               <TableHead className="text-right">Seconds</TableHead>
               <TableHead className="text-right">Cost</TableHead>
               <TableHead className="text-right">Spans</TableHead>
+              {agent ? <TableHead>Its prompts</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -106,13 +107,13 @@ function Rows({ id, title, rows, picked, onPick }: { id: string; title: string; 
                     type="button"
                     className="text-left text-primary underline-offset-2 hover:underline"
                     aria-pressed={picked === r.key}
-                    aria-label={`Show the trace of the ${routeName(r.route)} answer at ${opsTime(r.at)}`}
+                    aria-label={`Show the trace of the ${routeName(r.route)} answer at ${utcTime(r.at)}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPick(r);
                     }}
                   >
-                    {opsTime(r.at)}
+                    {utcTime(r.at)}
                   </button>
                 </TableCell>
                 <TableCell>{routeName(r.route)}</TableCell>
@@ -129,12 +130,13 @@ function Rows({ id, title, rows, picked, onPick }: { id: string; title: string; 
                 <TableCell className="text-right tabular-nums">{formatNumber(r.seconds)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatUsd(r.cost_usd)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatNumber(r.spans)}</TableCell>
+                {agent ? <TableCell><PromptsUsed calls={callsOf(r)} /></TableCell> : null}
               </TableRow>
             ))}
           </TableBody>
         </Table>
       ) : (
-        <p className="text-sm text-muted-foreground">No answers in this window.</p>
+        <p className="text-sm text-muted-foreground">{agent ? `${agentName(agent)} worked on none of these answers.` : "No answers in this window."}</p>
       )}
     </section>
   );
@@ -145,7 +147,7 @@ function PickedTrace({ row }: { row: OpsRow }) {
   return (
     <section aria-label="The picked answer's trace" className="space-y-2" data-testid="ops-trace">
       <h2 className="text-lg font-semibold">
-        Trace of the {routeName(row.route)} answer at {opsTime(row.at)}
+        Trace of the {routeName(row.route)} answer at {utcTime(row.at)}
       </h2>
       {q.isPending ? (
         <p className="text-sm text-muted-foreground" role="status">Loading the trace…</p>
@@ -163,7 +165,16 @@ function PickedTrace({ row }: { row: OpsRow }) {
 export function Ops() {
   const ops = useOps();
   const [picked, setPicked] = useState<OpsRow | null>(null);
+  const [params, setParams] = useSearchParams();
+  const agent = params.get("agent") ?? "";
   const v = ops.data;
+  const stamps = v ? [...v.slowest, ...v.recent].flatMap((row) => row.calls_by_prompt) : [];
+  const agents = [...new Set(stamps.map((calls) => calls.agent))].sort();
+
+  function pickAgent(name: string) {
+    setPicked(null);
+    setParams(name ? { agent: name } : {}, { replace: true });
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-6 pt-12 pb-16">
@@ -178,7 +189,7 @@ export function Ops() {
         </p>
         {v?.updated_at ? (
           <p className="text-xs text-muted-foreground">
-            Updated {opsTime(v.updated_at)} · refreshes every 30 seconds
+            Updated {utcTime(v.updated_at)} · refreshes every 30 seconds
           </p>
         ) : null}
       </header>
@@ -200,9 +211,10 @@ export function Ops() {
         <>
           <Tiles v={v} />
           <ByRoute v={v} />
-          <div className="grid gap-8 lg:grid-cols-2">
-            <Rows id="ops-slowest" title="Slowest answers" rows={v.slowest} picked={picked?.key ?? null} onPick={setPicked} />
-            <Rows id="ops-recent" title="Recent answers" rows={v.recent} picked={picked?.key ?? null} onPick={setPicked} />
+          <AgentFilter agents={agents} picked={agent} onPick={pickAgent} />
+          <div className={cn("grid gap-8", !agent && "lg:grid-cols-2")}>
+            <Rows id="ops-slowest" title="Slowest answers" all={v.slowest} agent={agent} picked={picked?.key ?? null} onPick={setPicked} />
+            <Rows id="ops-recent" title="Recent answers" all={v.recent} agent={agent} picked={picked?.key ?? null} onPick={setPicked} />
           </div>
           {picked ? (
             <PickedTrace row={picked} />

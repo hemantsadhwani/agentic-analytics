@@ -5,7 +5,8 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { json, mockFetch } from "@/agui/mock";
 import { opsBody, opsTraces } from "@/fixtures/trace";
-import { Ops, opsTime } from "./Ops";
+import { utcTime } from "@/components/time";
+import { Ops } from "./Ops";
 import { readOps, readOpsTrace } from "./ops/types";
 
 function mount() {
@@ -103,7 +104,7 @@ describe("Operations page", () => {
     const good = opsTraces["inv-20261217T091502Z-a1"]!;
     expect(readOpsTrace(good)?.trace.spans).toHaveLength(17);
     expect(readOpsTrace({ ...good, trace: { ...good.trace, spans: [{ name: "x", kind: "weird", depth: 0, start_ms: 0, ms: 1 }] } })).toBeNull();
-    expect(opsTime("2026-12-17T09:05:00Z")).toBe("17 Dec, 09:05 UTC");
-    expect(opsTime("not a time")).toBe("not a time");
+    expect(utcTime("2026-12-17T09:05:00Z")).toBe("17 Dec, 09:05 UTC");
+    expect(utcTime("not a time")).toBe("not a time");
   });
 });

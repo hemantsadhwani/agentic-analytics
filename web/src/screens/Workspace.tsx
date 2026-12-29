@@ -3,8 +3,9 @@ import { useAuth } from "@/auth/AuthProvider";
 import { useReports, useThreads } from "@/api/queries";
 import { SignInButtons } from "@/components/Layout";
 
-/** Signed-in screens show this when nobody is signed in (no redirect: the address stays). */
-export function SignedInOnly({ what, children }: { what: string; children: React.ReactNode }) {
+/** Signed-in screens show this when nobody is signed in (no redirect: the address stays). `why`: what
+ *  signing in is good for on this screen; without it, the words for chat and reports. */
+export function SignedInOnly({ what, why, children }: { what: string; why?: string; children: React.ReactNode }) {
   const a = useAuth();
   if (a.status === "in") return <>{children}</>;
   return (
@@ -17,7 +18,7 @@ export function SignedInOnly({ what, children }: { what: string; children: React
       ) : (
         <>
           <p className="mt-3 text-muted-foreground">
-            Sign in to use your own chat, memory and reports. {a.google ? "We keep your first name, not your e-mail, on shared pages." : "For invited users."}
+            {why ?? "Sign in to use your own chat, memory and reports."} {a.google ? "We keep your first name, not your e-mail, on shared pages." : "For invited users."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <SignInButtons hero />
