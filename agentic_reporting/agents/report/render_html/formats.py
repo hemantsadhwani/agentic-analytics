@@ -14,14 +14,13 @@ MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "
                "September", "October", "November", "December"]
 
 
-                                          # renders near its set size
-
-
 def esc(v: Any) -> str:
+    """Text made safe to write into HTML; None is empty."""
     return html.escape("" if v is None else str(v), quote=True)
 
 
-def _month(v: Any) -> tuple[int, int] | None:
+def year_and_month(v: Any) -> tuple[int, int] | None:
+    """``2013-11`` as (2013, 11); None for anything that is not written that way."""
     s = str(v)
     if len(s) == 7 and s[4] == "-" and s[:4].isdigit() and s[5:].isdigit():
         return int(s[:4]), int(s[5:])
@@ -29,7 +28,8 @@ def _month(v: Any) -> tuple[int, int] | None:
 
 
 def month_label(v: Any, long: bool = False) -> str:
-    ym = _month(v)
+    """``2013-11`` as "Nov 2013", or "November 2013" when ``long``; anything else as it is."""
+    ym = year_and_month(v)
     if not ym:
         return str(v)
     y, m = ym
@@ -38,7 +38,7 @@ def month_label(v: Any, long: bool = False) -> str:
 
 def shift_month(v: Any, months: int) -> str | None:
     """The month ``months`` later (or earlier, when negative); None when ``v`` is not a month."""
-    return add_months(str(v), months) if _month(v) else None
+    return add_months(str(v), months) if year_and_month(v) else None
 
 
 def compact(v: float, fmt: str) -> str:
@@ -74,6 +74,7 @@ def full(v: Any, fmt: str) -> str:
 
 
 def column_format(col: str, default: str = "count") -> str:
+    """How to write a column's numbers, from its name: points, percent, dollars, else ``default``."""
     c = col.lower()
     if c.endswith("_pts"):
         return "pts"

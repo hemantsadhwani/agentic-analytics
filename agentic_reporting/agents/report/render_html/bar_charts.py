@@ -5,23 +5,30 @@ from __future__ import annotations
 from typing import Any
 
 from agentic_reporting.agents.report.render_html.formats import (
-    _month,
     compact,
     esc,
     full,
     month_label,
     nice_ticks,
+    year_and_month,
 )
-from agentic_reporting.agents.report.render_html.svg import W, _hbar_path, _legend, _tip, _vbar_path
+from agentic_reporting.agents.report.render_html.svg import (
+    W,
+    hbar_path,
+    legend_html,
+    series_classes,
+    series_names,
+    tooltip,
+    vbar_path,
+)
 from agentic_reporting.data.query import is_number
 
 
 def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
+    """A row per name with one bar per measure, and the value at the tip of the first."""
     xi, ys = cols.index(ch["x"]), [cols.index(y) for y in ch["y"]]
     fmt = ch.get("format", "count")
-    names = [ch.get("labels", {}).get(y, y) for y in ch["y"]]
-    classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
-               for i in range(len(ys))]
+    names, classes = series_names(ch), series_classes(ch)
     k = len(ys)
     bar = 16 if k == 1 else 11
     band = (bar + 14) if k == 1 else (k * bar + (k - 1) * 2 + 14)
@@ -49,22 +56,21 @@ def hbar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
             yb = y0 + s * (bar + 2)
             w = x_at(v) - left
             if w > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_hbar_path(left, yb, w, bar)}"/>')
+                out.append(f'<path class="bar {classes[s]}" d="{hbar_path(left, yb, w, bar)}"/>')
             if s == 0:                              # value at the tip, accent series only
                 out.append(f'<text class="val" x="{left + w + 6:.1f}" y="{yb + bar / 2 + 4:.1f}">{esc(compact(v, fmt))}</text>')
-        tip = _tip(name, [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
+        tip = tooltip(name, [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
         out.append(f'<rect class="hit" tabindex="0" x="0" y="{y0 - 5:.1f}" width="{W}" height="{band:.1f}" data-tip="{tip}"/>')
     out.append(f'<line class="axis" x1="{left}" x2="{left}" y1="{top - 4}" y2="{height - 4}"/>')
     out.append("</svg>")
-    return _legend(names, classes, "rect") + "".join(out)
+    return legend_html(names, classes, "rect") + "".join(out)
 
 
 def bar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str:
+    """A group per period with one bar per measure."""
     xi, ys = cols.index(ch["x"]), [cols.index(y) for y in ch["y"]]
     fmt = ch.get("format", "count")
-    names = [ch.get("labels", {}).get(y, y) for y in ch["y"]]
-    classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
-               for i in range(len(ys))]
+    names, classes = series_names(ch), series_classes(ch)
     k, n = len(ys), len(rows)
     left, right, top, bottom, height = 52, 12, 14, 30, 230        # margins and height, in SVG units
     pw, ph = W - left - right, height - top - bottom
@@ -86,10 +92,10 @@ def bar_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> str
             v = r[j] if is_number(r[j]) else 0.0
             h = y_at(0) - y_at(v)
             if h > 0.5:
-                out.append(f'<path class="bar {classes[s]}" d="{_vbar_path(gx + s * (bar + 2), y_at(v), bar, h)}"/>')
-        out.append(f'<text class="tick" x="{left + slot * (i + .5):.1f}" y="{height - 10}" text-anchor="middle">{esc(month_label(r[xi]) if _month(r[xi]) else r[xi])}</text>')
-        tip = _tip(str(r[xi]), [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
+                out.append(f'<path class="bar {classes[s]}" d="{vbar_path(gx + s * (bar + 2), y_at(v), bar, h)}"/>')
+        out.append(f'<text class="tick" x="{left + slot * (i + .5):.1f}" y="{height - 10}" text-anchor="middle">{esc(month_label(r[xi]) if year_and_month(r[xi]) else r[xi])}</text>')
+        tip = tooltip(str(r[xi]), [(full(r[j], fmt), nm, c) for j, nm, c in zip(ys, names, classes, strict=True)])
         out.append(f'<rect class="hit" tabindex="0" x="{left + slot * i:.1f}" y="{top}" width="{slot:.1f}" height="{ph}" data-tip="{tip}"/>')
     out.append(f'<line class="axis" x1="{left}" x2="{left + pw}" y1="{y_at(0):.1f}" y2="{y_at(0):.1f}"/>')
     out.append("</svg>")
-    return _legend(names, classes, "rect") + "".join(out)
+    return legend_html(names, classes, "rect") + "".join(out)

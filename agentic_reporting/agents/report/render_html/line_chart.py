@@ -7,14 +7,20 @@ from typing import Any
 
 from agentic_reporting.agents.report.render_html.formats import (
     MONTHS,
-    _month,
     compact,
     esc,
     full,
     month_label,
     nice_ticks,
+    year_and_month,
 )
-from agentic_reporting.agents.report.render_html.svg import W, _legend, _tip
+from agentic_reporting.agents.report.render_html.svg import (
+    W,
+    legend_html,
+    series_classes,
+    series_names,
+    tooltip,
+)
 from agentic_reporting.data.query import is_number
 
 
@@ -71,12 +77,9 @@ class LineSeries:
 def _line_series(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> LineSeries:
     """The series of a line chart read from the rows: numbers kept, anything else None."""
     x_index, ys = cols.index(ch["x"]), [cols.index(y) for y in ch["y"]]
-    names = [ch.get("labels", {}).get(y, y) for y in ch["y"]]
-    classes = [("s1" if i == 0 else "ctx") if ch.get("style") == "emphasis" else f"s{i + 1}"
-               for i in range(len(ys))]
     values = [[r[j] if is_number(r[j]) else None for r in rows] for j in ys]
     band = band_values(cols, rows, ch)                 # [] unless the chart type is band
-    return LineSeries(x_index, names, classes, values, band)
+    return LineSeries(x_index, series_names(ch), series_classes(ch), values, band)
 
 
 def _line_grid(plot: LinePlot, ticks: list[float], fmt: str) -> list[str]:
@@ -91,7 +94,7 @@ def _line_grid(plot: LinePlot, ticks: list[float], fmt: str) -> list[str]:
 
 def _x_tick_label(value: Any, i: int, n: int) -> str:
     """A month as "Jan", with the year on the first, the last and every January; else the value."""
-    ym = _month(value)
+    ym = year_and_month(value)
     if not ym:
         return str(value)
     with_year = i == 0 or ym[1] == 1 or i == n - 1
@@ -150,7 +153,7 @@ def _line_hits(plot: LinePlot, rows: list[list[Any]], ch: dict[str, Any], series
         band = series.band
         if band and band[i]:
             tip_rows.append((f"{full(band[i][0], fmt)} to {full(band[i][1], fmt)}", ch.get("band_label") or "range", "band"))
-        tip = _tip(month_label(r[series.x_index], long=True), tip_rows)
+        tip = tooltip(month_label(r[series.x_index], long=True), tip_rows)
         out.append(f'<rect class="hit" tabindex="0" x="{max(x0, plot.left - 4):.1f}" y="{plot.top}" width="{plot.width / max(n - 1, 1):.1f}" '
                    f'height="{plot.height}" data-x="{plot.x_at(i):.1f}" data-tip="{tip}"/>')
     return out
@@ -175,4 +178,4 @@ def line_chart(cols: list[str], rows: list[list[Any]], ch: dict[str, Any]) -> st
     out.append(f'<line class="crosshair" x1="0" x2="0" y1="{top}" y2="{top + plot.height}" visibility="hidden"/>')
     out += _line_hits(plot, rows, ch, series)
     out.append("</svg>")
-    return _legend(series.names, series.classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)
+    return legend_html(series.names, series.classes, "line", (ch.get("band_label") or "range") if band else None) + "".join(out)

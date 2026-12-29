@@ -7,13 +7,13 @@ from typing import Any
 from agentic_reporting.agents.report.render import MARK, RULE_PREFIX, forecast_line
 from agentic_reporting.agents.report.render_html.figures import chart_html, table_html
 from agentic_reporting.agents.report.render_html.formats import (
-    _month,
     column_format,
     compact,
     esc,
     full,
     month_label,
     shift_month,
+    year_and_month,
 )
 from agentic_reporting.data.query import is_number
 
@@ -37,21 +37,34 @@ def report_period(sections: list[tuple[dict[str, Any], Any, dict[str, Any]]]) ->
     for sec, _, q in sections:
         if sec.get("kind") == "kpis" and q.get("rows"):
             row = dict(zip(q.get("columns", []), q["rows"][0], strict=True))
-            if _month(row.get("month")):
+            if year_and_month(row.get("month")):
                 return month_label(row["month"], long=True)
             if isinstance(row.get("period"), str) and row["period"].strip():
                 return row["period"].strip()
     return None
 
 
+def _delta_html(change: float, tile: dict[str, Any], label: str) -> str:
+    """One change under a headline number: an arrow, the size, and whether it is good news."""
+    unit = " pts" if tile.get("change_format") == "pts" else "%"
+    if change == 0:
+        cls, arrow, word = "flat", "■", "flat"
+    else:
+        cls = "good" if (change > 0) == tile.get("up_is_good", True) else "bad"
+        arrow, word = ("▲", "up") if change > 0 else ("▼", "down")
+    return (f'<li class="{cls}"><span aria-hidden="true">{arrow}</span>'
+            f'<span class="sr">{word}</span> {abs(change):,.1f}{unit} <span class="vs">{esc(label)}</span></li>')
+
+
 def tiles_html(sec: dict[str, Any], q: dict[str, Any]) -> str:
+    """The headline tiles, each with its change against the last period and a year ago."""
     cols, rows = q.get("columns", []), q.get("rows", [])
     if not rows:
         return '<p class="note">No headline row returned.</p>'
     row = dict(zip(cols, rows[0], strict=True))
     month = row.get("month")
-    prior_lab = f"vs {month_label(shift_month(month, -1))}" if _month(month) else "vs last period"
-    year_lab = f"vs {month_label(shift_month(month, -12))}" if _month(month) else "vs a year ago"
+    prior_lab = f"vs {month_label(shift_month(month, -1))}" if year_and_month(month) else "vs last period"
+    year_lab = f"vs {month_label(shift_month(month, -12))}" if year_and_month(month) else "vs a year ago"
     if isinstance(row.get("prior_period"), str):          # a report that is not monthly names
         prior_lab = f"vs {row['prior_period']}"           # its own periods ("Q2 2013")
     if isinstance(row.get("year_ago_period"), str):
@@ -59,18 +72,9 @@ def tiles_html(sec: dict[str, Any], q: dict[str, Any]) -> str:
     out = []
     for t in sec["tiles"]:
         v = row.get(t["value"])
-        deltas = []
-        for col, lab in ((t.get("vs_prior"), prior_lab), (t.get("vs_year"), year_lab)):
-            d = row.get(col) if col else None
-            if not is_number(d):
-                continue
-            good = (d > 0) == t.get("up_is_good", True) if d != 0 else None
-            cls = "flat" if good is None else ("good" if good else "bad")
-            arrow = "▲" if d > 0 else ("▼" if d < 0 else "■")
-            unit = " pts" if t.get("change_format") == "pts" else "%"
-            word = "up" if d > 0 else ("down" if d < 0 else "flat")
-            deltas.append(f'<li class="{cls}"><span aria-hidden="true">{arrow}</span>'
-                          f'<span class="sr">{word}</span> {abs(d):,.1f}{unit} <span class="vs">{esc(lab)}</span></li>')
+        deltas = [_delta_html(row[col], t, lab)
+                  for col, lab in ((t.get("vs_prior"), prior_lab), (t.get("vs_year"), year_lab))
+                  if col and is_number(row.get(col))]
         out.append(f'<div class="tile"><div class="tlabel">{esc(t["label"])}</div>'
                    f'<div class="tvalue" title="{esc(full(v, t.get("format", "count")))}">'
                    f'{esc(compact(v, t.get("format", "count")) if is_number(v) else "–")}</div>'
@@ -79,6 +83,7 @@ def tiles_html(sec: dict[str, Any], q: dict[str, Any]) -> str:
 
 
 def decisions_html(q: dict[str, Any]) -> str:
+    """The list of what needs a decision, or one line that says nothing does."""
     cols, rows = q.get("columns", []), q.get("rows", [])
     if not rows:
         return '<p class="allclear"><span aria-hidden="true">✓</span> No rule flagged anything this month.</p>'
@@ -98,6 +103,7 @@ def decisions_html(q: dict[str, Any]) -> str:
 
 
 def status_html(state: dict[str, Any]) -> str:
+    """Where the report stands: approved, rejected, published without review, or waiting."""
     a = state.get("approval")
     if a == "approved":
         return f'<span class="status ok">Approved by {esc(state.get("decided_by"))}</span>'
