@@ -27,7 +27,7 @@ flowchart LR
 run on 6 Dec 2026 and cost what the table says (see Evidence). Nova Micro's prices were read on
 6 Dec 2026 from the AWS Price List API (us-east-1): training $0.001 per 1,000 tokens, $1.95 a
 month to keep a custom model, calls $0.035 in and $0.14 out per 1M tokens. They are in
-`finetuning/section_writer/config.py` with that date; read them again before a paid run.
+`finetuning/nova.py` with that date; read them again before a paid run.
 
 **Shell:** Git Bash on Windows, from the repo root. Set these once per window:
 
@@ -161,12 +161,12 @@ export STATE_STORE=dynamodb://aref-dev-state LLM_PROVIDER=bedrock-converse
 
 11. **Dry-run the training job.**
     ```bash
-    $PY -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl
+    $PY -m finetuning.train_job --data .finetune/data/train.jsonl
     ```
     You should see `looks valid for Nova Micro fine-tuning`, the request JSON, the token count,
     `cost: about $0.18 to train (estimate, 182,194 tokens x $0.001/1K), plus $1.95 a month to
     keep the model` (for the 96 bronze lines) and `DRY RUN: nothing was sent`. The prices are
-    in `finetuning/section_writer/config.py` with the day they were read. To read them again:
+    in `finetuning/nova.py` with the day they were read. To read them again:
     `aws pricing get-products --region us-east-1 --service-code AmazonBedrock --filters Type=TERM_MATCH,Field=regionCode,Value=us-east-1`
     and look for the usage types that start with `USE1-NovaMicro-`. Cost: $0.
 
@@ -204,7 +204,7 @@ you have no access to Nova Micro, turn it on under **Model access** in the us-ea
 
 13. **Submit the job.** Only when G1 passed and you chose to train.
     ```bash
-    $PY -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl \
+    $PY -m finetuning.train_job --data .finetune/data/train.jsonl \
         --train-s3 s3://$BUCKET/finetune/train.jsonl --output-s3 s3://$BUCKET/finetune/out/ \
         --role-arn arn:aws:iam::$ACCOUNT:role/aref-finetune --submit
     aws bedrock get-model-customization-job --job-identifier <job ARN> --query status

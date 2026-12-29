@@ -9,7 +9,7 @@
 
 Nova Micro can be tuned only in us-east-1, so the data, the job and the deployment live there
 (public sample data; ADR-0032 says so). The request body and the file checks are reused from the
-section writer (``finetuning.section_writer.train_job``). Every step writes what it did to
+section writer (``finetuning.train_job``). Every step writes what it did to
 ``eval/results/nova_reader_state.json`` so a later step (or a later session) resumes from it.
 """
 
@@ -26,8 +26,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from finetuning import train_job
 from finetuning.reader import config
-from finetuning.section_writer import train_job
 
 REGION = "us-east-1"
 ACCOUNT = "224348101366"

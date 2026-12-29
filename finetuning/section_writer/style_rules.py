@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from finetuning.section_writer import config
+from finetuning import nova as config
 
 MIN_COUNT = 2
 RULES = {

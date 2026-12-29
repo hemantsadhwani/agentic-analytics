@@ -303,7 +303,7 @@ python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .fi
 python -m finetuning.section_writer.build_dataset --bronze-file .finetune/bronze.jsonl --bronze all --out .finetune/data
 python -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl --out .finetune/results.json
 python -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
-python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl      # a dry run: sends nothing
+python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry run: sends nothing
 ```
 
 </details>

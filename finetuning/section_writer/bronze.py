@@ -32,7 +32,8 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting import reviews
-from finetuning.section_writer import asof, config
+from finetuning import nova as config
+from finetuning.section_writer import asof
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ("monthly-business-review", "quarterly-business-review")

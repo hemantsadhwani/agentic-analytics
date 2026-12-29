@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from finetuning.section_writer import config
+from finetuning import nova as config
 
 
 @dataclass

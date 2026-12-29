@@ -16,7 +16,9 @@ import pytest
 from agentic_reporting.draft import SYSTEM_PROMPT, SectionDraft
 from agentic_reporting.providers.fake import FabricatingProvider, FactsFakeProvider
 from agentic_reporting.providers.testing import FakeProvider
-from finetuning.section_writer import asof, bronze, config, dataset, evaluate, gate, train_job
+from finetuning import nova as config
+from finetuning import train_job
+from finetuning.section_writer import asof, bronze, dataset, evaluate, gate
 from finetuning.section_writer.metrics import levenshtein, summarise, unchanged, word_distance
 from finetuning.section_writer.style_rules import build_rules
 

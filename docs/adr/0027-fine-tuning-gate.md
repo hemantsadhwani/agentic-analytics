@@ -121,7 +121,7 @@ drafting JSON `{"text", "numbers_used"}`; the checker works out the citations. F
 
 One call per section, no repair. "Approved unchanged" = word edit distance at most 0.10.
 
-### The gate (`finetuning/section_writer/gate.py`, thresholds in `finetuning/section_writer/config.py`)
+### The gate (`finetuning/section_writer/gate.py`, thresholds in `finetuning/nova.py`)
 | Gate | Rule | If it fails |
 |---|---|---|
 | G1 data | at least 100 reviewed sections (gold + silver, after drops), at least 30 gold, train months end by 2013-03 and test months lie in 2013-04 .. 2013-11 | keep reviewing; do not train |

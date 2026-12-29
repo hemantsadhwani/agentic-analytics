@@ -19,7 +19,7 @@ finetuning/
 | 1. Data set | `python -m finetuning.reader.generate` | `data/reader/` (11,376 examples, G1 gate in the manifest) | $0 |
 | 2. Rewording (plan phase 5) | not built yet | reworded, round-trip-verified copies | ~$4 cap |
 | 3. Gap check G0 (plan phase 4) | not built yet; needs the 200 hand-written questions | `eval/results/` | ~$5 cap |
-| 4. Pilot and training | not built yet (`train_qlora.py`, `sm_job.py`; Nova via `section_writer/train_job.py`) | job ARNs, adapters in S3 | ~$26 cap |
+| 4. Pilot and training | not built yet (`train_qlora.py`, `sm_job.py`; Nova via `train_job.py`) | job ARNs, adapters in S3 | ~$26 cap |
 | 5. vLLM serving test | `python -m finetuning.reader.make_bench_prompts`, then `infra/finetune_evidence/` | matrix JSON in S3 | ~$8 cap |
 
 Training waits for G0: if a small untuned model with retrieval already reads as well as the

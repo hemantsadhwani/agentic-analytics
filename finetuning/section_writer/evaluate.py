@@ -46,7 +46,7 @@ from agentic_reporting.check import RowText, check_section, row_labels
 from agentic_reporting.draft import SYSTEM_PROMPT, SectionDraft, draft_max_tokens, user_message
 from agentic_reporting.providers.base import validate_text
 from agentic_reporting.skill_checks import SkillChecks, skill_problems
-from finetuning.section_writer import config
+from finetuning import nova as config
 from finetuning.section_writer.dataset import GRADE_RANK, read_examples
 from finetuning.section_writer.metrics import summarise, word_distance
 

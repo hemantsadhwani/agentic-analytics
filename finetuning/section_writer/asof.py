@@ -19,7 +19,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from finetuning.section_writer import config
+from finetuning import nova as config
 
 ROOT = Path(__file__).resolve().parents[2]
 WAREHOUSE = ROOT / "samples" / "adventureworks.sqlite"

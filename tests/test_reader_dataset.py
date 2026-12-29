@@ -10,7 +10,7 @@ import pytest
 from finetuning.reader import config, generate, verify
 from finetuning.reader.schema import ReadRequest
 from finetuning.reader.vocab import load
-from finetuning.section_writer.train_job import validate_jsonl
+from finetuning.train_job import validate_jsonl
 
 pytestmark = pytest.mark.skipif(not config.WAREHOUSE.exists(), reason="needs samples/adventureworks.sqlite")
 
