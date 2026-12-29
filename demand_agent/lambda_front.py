@@ -37,7 +37,6 @@ import agentic_reporting.tracing as tracing
 from demand_agent.app import Deps, build_app
 from demand_agent.config import Settings
 from demand_agent.door import CARD_PATH, MAX_BODY, Signin, route_of
-from demand_agent.executor import Dispatch
 from demand_agent.taskstore import DynamoTable, ReviewStore
 
 _DEPS: Deps | None = None
@@ -67,20 +66,17 @@ def lambda_dispatch(function_name: str, client: Any = None) -> Any:
     return dispatch
 
 
-def deps_from(s: Settings, dispatch: Dispatch) -> Deps:
-    """The agent in the cloud: tasks in DynamoDB, both tokens checked against the user pool."""
-    from agentic_reporting.tokens import TokenVerifier
-    return Deps(store=ReviewStore(DynamoTable(s.table)), dispatch=dispatch,
-                signin=Signin(TokenVerifier(s.issuer, s.agent_client_id),
-                              TokenVerifier(s.issuer, s.user_client_id), s.resource),
-                token_url=s.token_url, resource=s.resource, daily_cap=s.daily_cap)
-
-
 def cloud_deps() -> Deps:
     global _DEPS
     if _DEPS is None:
+        from agentic_reporting.tokens import TokenVerifier
+
         s = Settings.from_env()
-        _DEPS = deps_from(s, lambda_dispatch(s.worker_function))
+        _DEPS = Deps(store=ReviewStore(DynamoTable(s.table)),
+                     dispatch=lambda_dispatch(s.worker_function),
+                     signin=Signin(TokenVerifier(s.issuer, s.agent_client_id),
+                                   TokenVerifier(s.issuer, s.user_client_id), s.resource),
+                     token_url=s.token_url, resource=s.resource, daily_cap=s.daily_cap)
     return _DEPS
 
 

@@ -208,8 +208,7 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        or stuck split falls back to one process). Worker = 3,008 MB, two CPUs (demand_worker_memory_mb).
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
-                       agentcore.py = the same agent as one web server, for AgentCore Runtime. TRIAL ONLY (ADR-0051, 28 Dec
-                       2026: stays on Lambda); infra/agentcore_trial/ = its own root (provider 6, local state), eval/agentcore_trial.py
+                       It stays on Lambda: AgentCore Runtime was tried and its code removed (ADR-0051)
 agentic_reporting/corrections.py   finds "no, I meant ..." and what it names; all that is left of the learning loop
                        (ADR-0046, removed 29 Dec 2026: its proofs failed). No caller yet. Never say that the product learns
                        from its users. chat_audit.py = the chat's hash-chained log

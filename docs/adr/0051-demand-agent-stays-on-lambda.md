@@ -2,6 +2,9 @@
 
 **Status:** chosen 28 Dec 2026, after a run of the same agent on both. The agent stays on Lambda.
 
+> The trial's code was removed (`demand_agent/agentcore.py`, `eval/agentcore_trial.py`, `infra/agentcore_trial/`).
+> The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 **In one line:** AgentCore Runtime ran our agent correctly, but it gave us nothing we lack and hid our reasons for saying no.
 
 ## The problem
@@ -21,7 +24,7 @@ flowchart LR
 ```
 
 - **The agent stays on Lambda.** Both places gave the same decision in 6 of 6 reviews.
-- **The code can run on both.** `demand_agent/agentcore.py` is the same agent as one web server.
+- **The same code ran on both.** `demand_agent/agentcore.py` was the same agent as one web server.
 - **We look again when a review needs more than 15 minutes.** That is Lambda's limit. AgentCore allows 8 hours.
 
 ## Why not another way
@@ -89,7 +92,7 @@ Raw results: `eval/results/agentcore_trial_2026-12-28.json`.
   each GB-hour. Neither charges for compute when idle.
 - **What AgentCore needed.** An ARM container on port 9000 that answers `/ping`; `HealthyBusy` while a review runs, or the
   computer is stopped; the second token's header (`X-User-Authorization`) on an allow list; Terraform's AWS provider 6.
-- **The stack** is `infra/agentcore_trial/`, a Terraform root of its own that reads dev's files and changes nothing there. It is
+- **The stack** was `infra/agentcore_trial/`, a Terraform root of its own that read dev's files and changed nothing there. It was
   made, measured and destroyed.
 
 </details>

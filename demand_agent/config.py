@@ -41,10 +41,8 @@ class Settings:
     daily_cap: int = DEFAULT_DAILY_CAP
 
     @classmethod
-    def from_env(cls, *, own_worker: bool = False) -> Settings:
-        """``own_worker``: the reviews run in this same process, so there is no worker function."""
-        required = [k for k in REQUIRED if not (own_worker and k == "DEMAND_WORKER_FUNCTION")]
-        missing = [k for k in required if not os.environ.get(k, "").strip()]
+    def from_env(cls) -> Settings:
+        missing = [k for k in REQUIRED if not os.environ.get(k, "").strip()]
         if missing:
             # No fallback to "open": a front door without sign-in settings must not start.
             raise RuntimeError(f"the demand agent needs {', '.join(missing)}; it will not run "
@@ -53,7 +51,7 @@ class Settings:
         if cap < 0:
             raise RuntimeError("DEMAND_DAILY_CAP must be 0 or more")
         e = os.environ
-        return cls(table=e["DEMAND_TABLE"], worker_function=e.get("DEMAND_WORKER_FUNCTION", ""),
+        return cls(table=e["DEMAND_TABLE"], worker_function=e["DEMAND_WORKER_FUNCTION"],
                    issuer=e["AUTH_ISSUER"].rstrip("/"), user_client_id=e["AUTH_CLIENT_ID"],
                    agent_client_id=e["DEMAND_AGENT_CLIENT_ID"], resource=e["DEMAND_RESOURCE"],
                    token_url=e["DEMAND_TOKEN_URL"], daily_cap=cap)

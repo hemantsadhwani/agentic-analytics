@@ -56,7 +56,6 @@ CARD_PATH = "/.well-known/agent-card.json"
 RPC_PATH = "/"
 MAX_BODY = 64 * 1024              # a request is one small JSON part; anything larger is refused
 SCOPE_KEY = "demand_caller"       # where the door leaves the Caller in the ASGI scope
-ADDRESS_KEY = "demand_address"    # a host in front of us may leave the agent's public address here
 REALM = 'Bearer realm="demand-agent"'
 
 # operation -> (agent scope, needs the person's token)
@@ -110,8 +109,6 @@ class Refused(Exception):
 
 
 def base_url(scope: Scope) -> str:
-    if given := scope.get(ADDRESS_KEY):
-        return str(given)
     host = dict(scope.get("headers") or []).get(b"host", b"").decode("latin-1")
     if not host and scope.get("server"):
         name, port = scope["server"]

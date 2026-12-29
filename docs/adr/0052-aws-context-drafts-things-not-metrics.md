@@ -2,6 +2,8 @@
 
 **Status:** chosen 28 Dec 2026, after two measured drafts. It may help with a new country's things and links. It does not write our metrics.
 
+> The trial's script was removed (`eval/context_trial.py`). The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 **In one line:** from our table catalogue it drafted the business things and their links in 83 seconds, but 1 of our 13 sales metrics.
 
 ## The problem
