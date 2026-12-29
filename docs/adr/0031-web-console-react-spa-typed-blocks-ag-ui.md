@@ -76,7 +76,7 @@ build output replaces the files in `infra/site/`.
 | Address | Today | After |
 |---|---|---|
 | Site root on CloudFront (dev and prod) | `index.html` | The app's `index.html`, same distribution, same bucket |
-| `/?q=<question>` | Fills the question box | Same behaviour, covered by a browser test |
+| `/?q=<question>` | Fills the question box | Goes to `/ask?q=<question>`, where that box now is (ADR-0053); covered by a browser test |
 | `/privacy.html` | Static page (Google sign-in consent links to it) | Kept as a static file, unchanged |
 | `/config.json` | Sign-in settings per environment | Kept, same keys |
 | Sign-in return address | Site root | Site root; Cognito's settings do not change |

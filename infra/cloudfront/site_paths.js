@@ -1,5 +1,5 @@
 // CloudFront Function, viewer request, on the SITE behaviour only (ADR-0031). Runtime
-// cloudfront-js-2.0. The app is a single-page app: its screens (/chat, /reports, /reports/<id>)
+// cloudfront-js-2.0. The app is a single-page app: its screens (/cases, /cases/<id>, /ask)
 // are not files, so a path whose last part has no "." is served /index.html and the app's
 // router draws the screen. "/" is left alone (the distribution's default root object is
 // index.html); a real file (/privacy.html, /config.json, /assets/x.js) is left alone, and a

@@ -1,7 +1,10 @@
 # agentic-analytics
 
-**A sales assistant that writes reports, answers questions and forecasts demand. A model writes
-the words; code checks every number.**
+**Sales Control Tower: a multi-agent system that watches sales, explains what changed and proposes the
+next step. A person approves.**
+
+The control tower is being built now ([plan](docs/plans/2026-12-29-sales-control-tower.md)). It is not live
+yet. Everything below runs today: checked answers, reports, forecasts, investigations and a second agent.
 
 **Live:** https://d3qg87rr4x62it.cloudfront.net (production, on AWS in Mumbai) ·
 dev: https://d1u48d0s5pms0q.cloudfront.net
