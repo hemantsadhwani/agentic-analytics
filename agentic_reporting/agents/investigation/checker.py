@@ -81,12 +81,12 @@ def check_forecast(f: Found, run: Run) -> tuple[bool | None, str]:
             return False, f"the band says {calc}, the verdict says {ev.status}"
     if run.scope.metric == "total_units" and not run.completeness.incomplete:
         from agentic_reporting.agents.investigation.cuts import value
-        from agentic_reporting.agents.investigation.forecast_evidence import _month
+        from agentic_reporting.agents.investigation.forecast_evidence import month_period
         for r in ev.rows:
             if r.actual is None:
                 continue
             with progress.reporting(None):          # SQL compiled by code: no inner stages
-                got = value(run.scope, _month(r.period), run.db)
+                got = value(run.scope, month_period(r.period), run.db)
             if got is None or abs(got - r.actual) > max(0.5, 0.005 * abs(got)):
                 return False, (f"{r.period}: the forecast store's actual differs from the "
                                "warehouse's units")

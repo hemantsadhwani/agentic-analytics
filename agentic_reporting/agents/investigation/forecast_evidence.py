@@ -84,7 +84,8 @@ def months_of(p: Period) -> list[str] | None:
     return out
 
 
-def _month(ym: str) -> Period:
+def month_period(ym: str) -> Period:
+    """"2013-06" as a period of whole days."""
     y, m = int(ym[:4]), int(ym[5:])
     end = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).isoformat()
     return Period(label=ym, start=f"{ym}-01", end=end, grain="month")
@@ -206,7 +207,7 @@ def expected(s: Scope, periods: Periods, db: str | Path, forecasts: Any,
     units = scope(db, UNIT_METRIC, s.filters, metrics_path)
     out_rows, outside = [], []
     for r in band:
-        actual = value(units, _month(r.period), db, metrics_path=metrics_path)
+        actual = value(units, month_period(r.period), db, metrics_path=metrics_path)
         ok = (actual is not None and r.p10 is not None and r.p90 is not None
               and r.p10 <= actual <= r.p90)
         out_rows.append(r.model_copy(update={"actual": actual, "inside": ok}))
