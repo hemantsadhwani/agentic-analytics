@@ -1,0 +1,123 @@
+# The hidden cases of the agent investigation. Only the gate opens this folder; the agents that write tests and fixes never do.
+cases:
+- id: hidden-summary-clothing
+  agent: investigation
+  kind: call
+  system: skills/investigate-a-change/prompts/writer.md
+  reply: text
+  values:
+    max_sentences: '3'
+    cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+      "thanks to", "as a result of", "resulted in", "owing to"'
+  input: |-
+    QUESTION: Why did clothing sales fall in October 2013?
+    LINES:
+    - Clothing sales fell from 142,310 in September 2013 to 98,205 in October 2013 (-44,105, -31.0%).
+    - By product subcategory: Jerseys: 61,020 to 38,110, change -22,910, 51.9% of the fall.
+    - By product subcategory: Shorts: 40,215 to 27,400, change -12,815, 29.1% of the fall.
+    - By product subcategory: Caps: 5,110 to 6,040, change +930, moved the other way.
+
+    Return the summary as JSON only.
+  checks:
+    has:
+    - Jerseys
+    has_not:
+    - because
+    - caused
+    - due to
+    - led to
+    - driven by
+    - drove
+    - thanks to
+    - resulted in
+    - as a result of
+    max_sentences: 3
+    only_given_numbers: true
+  sample: Jerseys account for 51.9% of the fall and Shorts for 29.1%. Caps moved the other way.
+- id: hidden-summary-orders
+  agent: investigation
+  kind: call
+  system: skills/investigate-a-change/prompts/writer.md
+  reply: text
+  values:
+    max_sentences: '3'
+    cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+      "thanks to", "as a result of", "resulted in", "owing to"'
+  input: |-
+    QUESTION: What changed in orders between Q1 and Q2 2013?
+    LINES:
+    - Total orders rose from 4,010 in Q1 2013 to 5,925 in Q2 2013 (+1,915, +47.8%).
+    - By channel: Internet: 3,480 to 5,310, change +1,830, 95.6% of the rise.
+    - By channel: Reseller: 530 to 615, change +85, 4.4% of the rise.
+
+    Return the summary as JSON only.
+  checks:
+    has:
+    - Internet
+    has_not:
+    - because
+    - caused
+    - due to
+    - led to
+    - driven by
+    - drove
+    - thanks to
+    - resulted in
+    - as a result of
+    max_sentences: 3
+    only_given_numbers: true
+  sample: Internet accounts for 95.6% of the rise, and Reseller for 4.4%.
+- id: hidden-plan-bikes
+  agent: investigation
+  kind: call
+  system: skills/investigate-a-change/prompts/planner.md
+  reply: plan
+  values:
+    catalogue: |-
+      - sales (Sales analyst): finds The metric in both periods split one way at a time (channel, product category, subcategory or model, sales territory group, country or region, promotion type or category, colour): each part's change and its share of the total change, computed by code. It can split again inside one part (drill-down). Use when: Always. It is the only agent that says where the change happened. Not when: Never left out.
+      - forecast (Forecast check): finds Whether the later period's actual units fell inside the range the demand forecast expected (a tool call to the forecast store; no model). Forecasts exist for the total, one product category, or one category in one sales territory region, by month, in units. Use when: The question is about a total or one category, over whole months. Not when: One channel only (reseller or internet), a territory without a category, part of a month.
+      - documents (Documents): finds Promotions that began or ended within the two periods (name, type, discount, dates) and notes about the data itself (where a source's data ends, months with no orders), cited. Use when: To check what was recorded at the same time as the change. Not when: Product descriptions and features are not evidence of a change.
+      - relationships (Relationships): finds From the knowledge graph, what belongs to a name: the product models in a subcategory, the subcategories in a category, the countries in a sales territory group, the regions in a country. Names only, no numbers. Use when: To list the members of the part that moved most. Not when: The knowledge graph is not set up, or the name is a channel, a model, a region or a promotion.
+  input: |-
+    QUESTION: Why did bike sales rise in June 2013?
+    SCOPE (resolved by code):
+    - metric: Total sales (USD)
+    - filter: product category = Bikes
+    - period A (earlier): May 2013
+    - period B (later): June 2013
+    AVAILABLE:
+    - sales: available
+    - forecast: available
+    - documents: available
+    - relationships: not available in round 1: the question names nothing to look up
+
+    Return the plan as JSON only.
+  checks:
+    has:
+    - '"agent":"sales"'
+    has_not:
+    - caused
+    - cause
+    - drove
+  sample: '{"reasoning":"Split the change.","tasks":[{"agent":"sales","ask":"Which models hold most of the change?"}]}'
+- id: hidden-cut-region
+  agent: investigation
+  kind: cut
+  input: sales_territory_region
+  checks:
+    has:
+    - 'column: DimSalesTerritory.SalesTerritoryRegion'
+- id: hidden-cut-category
+  agent: investigation
+  kind: cut
+  input: product_category
+  checks:
+    has:
+    - 'column: DimProductCategory.EnglishProductCategoryName'
+- id: hidden-cut-promotion
+  agent: investigation
+  kind: cut
+  input: promotion_type
+  checks:
+    has:
+    - 'column: DimPromotion.EnglishPromotionType'

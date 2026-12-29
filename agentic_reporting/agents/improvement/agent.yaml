@@ -1,0 +1,28 @@
+# What the improvement team is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
+# It works offline, in two halves: steps 1 to 3 on AWS, steps 4 to 7 in GitHub Actions (README.md).
+name: improvement
+job: Turn recorded failures into a failing test and a proposed fix of a prompt or a spec, for a person to approve.
+owner: analytics-team
+pattern: [parallel workflow, prompt chain, evaluator and repair]
+models:
+  - id: google.gemma-3-12b-it
+    used_for: the name of each group of failures, and the diagnosis
+  - id: deepseek.v3.2
+    used_for: the failing test and the fix
+prompts: [name_group, choose_files, find_fault, write_test, write_fix]
+tools:
+  - {name: read_trace, access: read}
+  - {name: read_prompt, access: read}
+  - {name: read_spec, access: read}
+  - {name: write_test_case, access: write}
+  - {name: change_prompt_or_spec, access: write}
+  - {name: open_pull_request, access: write}
+limits:
+  steps: 70         # one run on AWS: at most 10 groups, each 2 tries for a name, 2 for the files, 3 for the diagnosis
+  cost_usd: 0.1     # an estimate for that run; the day's one model budget is the real stop
+  seconds: 600      # the function's timeout (infra/modules/app/improvement.tf)
+eval:
+  set: eval/datasets/improvement/faults.yaml        # run by eval/improvement_proof.py; not run yet on real models
+  pass_mark: 0.7    # 14 of 20 faults found; the two other marks are in docs/adr/0058
+talks_to:
+  - {who: every other agent, how: files}

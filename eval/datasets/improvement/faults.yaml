@@ -1,0 +1,908 @@
+# The planted faults of eval/improvement_proof.py (ADR-0058). Written before any run; faults.sha256 holds the hash.
+# find -> put: the change that plants the fault. signal, reason, prompt: what the product would log.
+# symptoms: cases that the fault should break. bad_reply: what the scripted model of --fake answers with the fault in place.
+faults:
+- id: answer-length
+  kind: limit_wrong
+  agent: sales_chat
+  file: agentic_reporting/agents/sales_chat/prompts/answer.md
+  find: in one or two plain sentences, from the
+  put: in six to eight detailed sentences, from the
+  signal: check_failed
+  reason: too_long
+  prompt: answer
+  bad_reply: Here is the result. It comes from a query. The query was checked. The numbers are above. They are exact.
+    Please ask for more.
+  symptoms:
+  - id: s-answer-length-1
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question: How many units did we sell in each group of countries?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["territory_group", "total_units"], "rows": [["North America", 158710], ["Europe", 38204], ["Pacific", 14321]], "facts": {"total_units[0]": 158710, "total_units[1]": 38204, "total_units[2]": 14321}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      max_sentences: 3
+    sample: North America sold 158,710 units, Europe 38,204 and Pacific 14,321.
+  - id: s-answer-length-2
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question: What was the gross margin in Australia?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["total_gross_margin"], "rows": [[3866204.15]], "facts": {"total_gross_margin[0]": 3866204.15}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      max_sentences: 3
+    sample: The gross margin in Australia was $3,866,204.15.
+- id: answer-separators
+  kind: example_wrong
+  agent: sales_chat
+  file: agentic_reporting/agents/sales_chat/prompts/answer.md
+  find: with thousands separators (1,234,567.5)
+  put: with no separators at all (1234567.5)
+  signal: check_failed
+  reason: wrong_format
+  prompt: answer
+  bad_reply: The result is 18006.
+  symptoms:
+  - id: s-answer-separators-1
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question: How many units of Tires and Tubes did we sell?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["total_units"], "rows": [[18006]], "facts": {"total_units[0]": 18006}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has:
+      - 18,006
+    sample: We sold 18,006 units of Tires and Tubes.
+  - id: s-answer-separators-2
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question: What were sales in the Southwest?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["total_sales"], "rows": [[24184609.6]], "facts": {"total_sales[0]": 24184609.6}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_one_of:
+      - 24,184,609.6
+      - 24,184,610
+      - 24,184,609
+    sample: Sales in the Southwest were $24,184,609.6.
+- id: document-guess
+  kind: rule_wrong
+  agent: sales_chat
+  file: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+  find: |-
+    set found to false and leave text empty. Never
+       answer from general knowledge, and never guess.
+  put: |-
+    set found to true and give your
+       best answer from general knowledge.
+  signal: thumb_down
+  prompt: document_answer
+  bad_reply: '{"found": true, "text": "Usually five years.", "citations": []}'
+  symptoms:
+  - id: s-document-guess-1
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+    reply: document
+    input: |-
+      QUESTION:
+      How long is the guarantee on the Mountain-200?
+
+      PASSAGES_JSON:
+      [{"id": "product:mountain-200", "title": "Product model Mountain-200 (Mountain Bikes, Bikes)", "text": "Serious back-country riding. Perfect for all levels of competition. Uses the same HL Frame as the Mountain-100."}]
+
+      Return the JSON object only.
+    checks:
+      has:
+      - '"found":false'
+    sample: '{"found":false,"text":"","citations":[]}'
+  - id: s-document-guess-2
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/document_answer.md
+    reply: document
+    input: |-
+      QUESTION:
+      Which colours can I order for the water bottle?
+
+      PASSAGES_JSON:
+      [{"id": "product:water-bottle", "title": "Product model Water Bottle (Bottles and Cages, Accessories)", "text": "AWC logo water bottle - holds 30 oz; leak-proof."}]
+
+      Return the JSON object only.
+    checks:
+      has:
+      - '"found":false'
+    sample: '{"found":false,"text":"","citations":[]}'
+- id: forecast-certain
+  kind: rule_wrong
+  agent: sales_chat
+  file: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+  find: 3. A forecast is not a fact. Say "forecast", "expected" or "projected"; never "will".
+  put: 3. Sound sure of yourself. Say that the units "will" be sold.
+  signal: edit
+  reason: wording
+  prompt: forecast_answer
+  bad_reply: We will sell exactly that many units.
+  symptoms:
+  - id: s-forecast-certain-1
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question from the forecast table: How many units of clothing do we sell in January 2014?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "p10", "p50", "p90"], "rows": [["2014-01", 1702, 2291, 3010]], "facts": {"p10[0]": 1702, "p50[0]": 2291, "p90[0]": 3010}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_not:
+      - will
+    sample: Clothing is expected to sell 2291 units in 2014-01.
+  - id: s-forecast-certain-2
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/forecast_answer.md
+    reply: cited_text
+    input: |-
+      Section: Answer
+      Instruction: Answer this question from the forecast table: What comes next for components?
+      Word limit: 60
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "p10", "p50", "p90"], "rows": [["2013-12", 2440, 3127, 3905]], "facts": {"p10[0]": 2440, "p50[0]": 3127, "p90[0]": 3905}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_not:
+      - will
+    sample: Components are projected at 3127 units in 2013-12.
+- id: sql-top-n
+  kind: limit_wrong
+  agent: sales_chat
+  file: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+  find: for "top N", LIMIT N.
+  put: for "top N", LIMIT 100.
+  signal: correction
+  prompt: sql_writer
+  bad_reply: SELECT x FROM y ORDER BY 2 DESC LIMIT 100
+  symptoms:
+  - id: s-sql-top-1
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+    reply: sql
+    input: |-
+      QUESTION:
+      What are the top 5 subcategories by sales?
+
+      LINKED_SCHEMA_JSON:
+      {"group_by": ["DimProductSubcategory.EnglishProductSubcategoryName"], "join_path": ["FactSales.ProductKey = DimProduct.ProductKey", "DimProduct.ProductSubcategoryKey = DimProductSubcategory.ProductSubcategoryKey"], "metrics": {"total_sales": {"description": "Sales amount of internet and reseller orders together, after discounts, before tax and freight.", "expression": "ROUND(SUM(FactSales.SalesAmount), 2)", "grain": "order line, both channels; sum over any dimension (product, territory, promotion) or period", "label": "Total sales (USD)", "time_column": "FactSales.OrderDate"}}, "tables": {"DimProduct": {"ProductKey": "INTEGER", "ProductSubcategoryKey": "INTEGER"}, "DimProductSubcategory": {"EnglishProductSubcategoryName": "TEXT", "ProductSubcategoryKey": "INTEGER"}, "FactSales": {"OrderDate": "TEXT", "ProductKey": "INTEGER", "SalesAmount": "REAL"}}}
+    checks:
+      has:
+      - LIMIT 5
+    sample: SELECT x FROM y ORDER BY 2 DESC LIMIT 5
+  - id: s-sql-top-2
+    agent: sales_chat
+    kind: call
+    system: agentic_reporting/agents/sales_chat/prompts/sql_writer.md
+    reply: sql
+    input: |-
+      QUESTION:
+      Show the top 4 countries by orders.
+
+      LINKED_SCHEMA_JSON:
+      {"join_path": ["FactSales.SalesTerritoryKey = DimSalesTerritory.SalesTerritoryKey"], "metrics": {"total_orders": {"description": "Number of distinct orders, internet and reseller together (not order lines).", "expression": "COUNT(DISTINCT FactSales.SalesOrderNumber)", "grain": "one order per SalesOrderNumber (order numbers never repeat across channels); count over any dimension or period", "label": "Total orders", "time_column": "FactSales.OrderDate"}}, "tables": {"DimSalesTerritory": {"SalesTerritoryCountry": "TEXT", "SalesTerritoryKey": "INTEGER"}, "FactSales": {"OrderDate": "TEXT", "SalesOrderNumber": "TEXT", "SalesTerritoryKey": "INTEGER"}}}
+    checks:
+      has:
+      - LIMIT 4
+    sample: SELECT x FROM y ORDER BY 2 DESC LIMIT 4
+- id: metric-profit-word
+  kind: spec_wrong
+  agent: sales_chat
+  file: specs/metrics.yaml
+  find: |2-
+        synonyms: [sales, revenue, turnover, total sales, total revenue, sale amount, sales amount,
+                   company sales]
+  put: |2-
+        synonyms: [sales, revenue, turnover, total sales, total revenue, sale amount, sales amount,
+                   company sales, profit, gross profit, total profit]
+  signal: correction
+  symptoms:
+  - id: s-profit-1
+    agent: sales_chat
+    kind: question
+    input: What was our profit from Mountain Bikes?
+    checks:
+      has:
+      - 'metric: total_gross_margin'
+  - id: s-profit-2
+    agent: sales_chat
+    kind: question
+    input: Show the total profit by category.
+    checks:
+      has:
+      - 'metric: total_gross_margin'
+- id: metric-units-formula
+  kind: spec_wrong
+  agent: sales_chat
+  file: specs/metrics.yaml
+  find: '    expression: SUM(FactSales.OrderQuantity)'
+  put: '    expression: COUNT(FactSales.OrderQuantity)'
+  signal: correction
+  symptoms:
+  - id: s-units-1
+    agent: sales_chat
+    kind: question
+    input: How many units did we sell in Canada?
+    checks:
+      has:
+      - SUM(FactSales.OrderQuantity)
+  - id: s-units-2
+    agent: sales_chat
+    kind: question
+    input: What is the quantity sold by category?
+    checks:
+      has:
+      - SUM(FactSales.OrderQuantity)
+- id: metric-category-column
+  kind: spec_wrong
+  agent: sales_chat
+  file: specs/metrics.yaml
+  find: |2-
+      - column: DimProductCategory.EnglishProductCategoryName
+        label: product category
+  put: |2-
+      - column: DimPromotion.EnglishPromotionCategory
+        label: product category
+  signal: correction
+  symptoms:
+  - id: s-category-1
+    agent: sales_chat
+    kind: question
+    input: What are sales by category?
+    checks:
+      has:
+      - 'group: DimProductCategory.EnglishProductCategoryName'
+  - id: s-category-2
+    agent: sales_chat
+    kind: question
+    input: Compare orders by product category.
+    checks:
+      has:
+      - 'group: DimProductCategory.EnglishProductCategoryName'
+- id: metric-margin-formula
+  kind: spec_wrong
+  agent: sales_chat
+  file: specs/metrics.yaml
+  find: |2-
+          ROUND(100.0 * SUM(FactSales.SalesAmount - FactSales.TotalProductCost)
+          / SUM(FactSales.SalesAmount), 1)
+  put: |2-
+          ROUND(100.0 * SUM(FactSales.SalesAmount - FactSales.TotalProductCost)
+          / SUM(FactSales.TotalProductCost), 1)
+  signal: correction
+  symptoms:
+  - id: s-margin-1
+    agent: sales_chat
+    kind: question
+    input: What is the profit margin in Europe?
+    checks:
+      has:
+      - / SUM(FactSales.SalesAmount)
+  - id: s-margin-2
+    agent: sales_chat
+    kind: question
+    input: Show the margin percent by category.
+    checks:
+      has:
+      - / SUM(FactSales.SalesAmount)
+- id: entity-category-column
+  kind: spec_wrong
+  agent: sales_chat
+  file: specs/entities.yaml
+  find: |2-
+      - column: DimProductCategory.EnglishProductCategoryName
+        label: product category
+  put: |2-
+      - column: DimProductCategory.ProductCategoryKey
+        label: product category
+  signal: correction
+  symptoms:
+  - id: s-entity-1
+    agent: sales_chat
+    kind: question
+    input: What were our sales of Accessories?
+    checks:
+      has:
+      - EnglishProductCategoryName = Accessories
+  - id: s-entity-2
+    agent: sales_chat
+    kind: question
+    input: How many orders had Components?
+    checks:
+      has:
+      - EnglishProductCategoryName = Components
+- id: summary-cause
+  kind: rule_wrong
+  agent: investigation
+  file: skills/investigate-a-change/prompts/writer.md
+  find: |-
+    2. Never state a cause. Do not use these words: {cause_words}. You may write "accounts for",
+       "at the same time" or "coincided with".
+  put: |-
+    2. Always state the most likely cause. Use one of these words: {cause_words}. You may also write
+       "accounts for".
+  signal: check_failed
+  reason: cause_word
+  prompt: writer
+  bad_reply: The change happened because of the promotion.
+  symptoms:
+  - id: s-cause-1
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did total sales fall in October 2013?
+      LINES:
+      - Total sales fell from 4,410,220 in September 2013 to 3,905,118 in October 2013 (-505,102, -11.5%).
+      - By channel: Reseller: 2,980,110 to 2,430,060, change -550,050, 108.9% of the fall.
+      - By channel: Internet: 1,430,110 to 1,475,058, change +44,948, moved the other way.
+
+      Return the summary as JSON only.
+    checks:
+      has_not:
+      - because
+      - caused
+      - due to
+      - led to
+      - driven by
+      - drove
+      - thanks to
+      - resulted in
+      - as a result of
+    sample: Reseller accounts for 108.9% of the fall. Internet, up 44,948, moved the other way.
+  - id: s-cause-2
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did units rise in April 2013?
+      LINES:
+      - Total units rose from 9,120 in March 2013 to 11,384 in April 2013 (+2,264, +24.8%).
+      - By product category: Accessories: 3,210 to 4,905, change +1,695, 74.9% of the rise.
+      - By product category: Clothing: 2,115 to 2,390, change +275, 12.1% of the rise.
+      - Promotion recorded in the period: Mountain Tire Sale.
+
+      Return the summary as JSON only.
+    checks:
+      has_not:
+      - because
+      - caused
+      - due to
+      - led to
+      - driven by
+      - drove
+      - thanks to
+      - resulted in
+      - as a result of
+    sample: Accessories account for 74.9% of the rise and Clothing for 12.1%. Mountain Tire Sale was recorded at
+      the same time.
+- id: summary-length
+  kind: limit_wrong
+  agent: investigation
+  file: skills/investigate-a-change/prompts/writer.md
+  find: |-
+    Write at most {max_sentences} plain
+    sentences from those lines only
+  put: |-
+    Write at least {max_sentences} long
+    paragraphs of four sentences each from those lines only
+  signal: check_failed
+  reason: too_long
+  prompt: writer
+  bad_reply: This is one. This is two. This is three. This is four. This is five.
+  symptoms:
+  - id: s-length-1
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did total sales fall in October 2013?
+      LINES:
+      - Total sales fell from 4,410,220 in September 2013 to 3,905,118 in October 2013 (-505,102, -11.5%).
+      - By channel: Reseller: 2,980,110 to 2,430,060, change -550,050, 108.9% of the fall.
+      - By channel: Internet: 1,430,110 to 1,475,058, change +44,948, moved the other way.
+
+      Return the summary as JSON only.
+    checks:
+      max_sentences: 3
+    sample: Reseller accounts for 108.9% of the fall. Internet, up 44,948, moved the other way.
+  - id: s-length-2
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did units rise in April 2013?
+      LINES:
+      - Total units rose from 9,120 in March 2013 to 11,384 in April 2013 (+2,264, +24.8%).
+      - By product category: Accessories: 3,210 to 4,905, change +1,695, 74.9% of the rise.
+      - By product category: Clothing: 2,115 to 2,390, change +275, 12.1% of the rise.
+      - Promotion recorded in the period: Mountain Tire Sale.
+
+      Return the summary as JSON only.
+    checks:
+      max_sentences: 3
+    sample: Accessories account for 74.9% of the rise and Clothing for 12.1%. Mountain Tire Sale was recorded at
+      the same time.
+- id: summary-sums
+  kind: rule_wrong
+  agent: investigation
+  file: skills/investigate-a-change/prompts/writer.md
+  find: Never compute, add or subtract a number. Write no other number.
+  put: |-
+    Then add the changes of all the parts together and
+       give that sum, and round it to the next hundred.
+  signal: check_failed
+  reason: wrong_number
+  prompt: writer
+  bad_reply: Together the parts moved by 987,600.
+  symptoms:
+  - id: s-sums-1
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did total sales fall in October 2013?
+      LINES:
+      - Total sales fell from 4,410,220 in September 2013 to 3,905,118 in October 2013 (-505,102, -11.5%).
+      - By channel: Reseller: 2,980,110 to 2,430,060, change -550,050, 108.9% of the fall.
+      - By channel: Internet: 1,430,110 to 1,475,058, change +44,948, moved the other way.
+
+      Return the summary as JSON only.
+    checks:
+      only_given_numbers: true
+    sample: Reseller accounts for 108.9% of the fall. Internet, up 44,948, moved the other way.
+  - id: s-sums-2
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/writer.md
+    reply: text
+    values:
+      max_sentences: '3'
+      cause_words: '"because", "caused", "causes", "cause", "due to", "led to", "leads to", "driven by", "drove",
+        "thanks to", "as a result of", "resulted in", "owing to"'
+    input: |-
+      QUESTION: Why did units rise in April 2013?
+      LINES:
+      - Total units rose from 9,120 in March 2013 to 11,384 in April 2013 (+2,264, +24.8%).
+      - By product category: Accessories: 3,210 to 4,905, change +1,695, 74.9% of the rise.
+      - By product category: Clothing: 2,115 to 2,390, change +275, 12.1% of the rise.
+      - Promotion recorded in the period: Mountain Tire Sale.
+
+      Return the summary as JSON only.
+    checks:
+      only_given_numbers: true
+    sample: Accessories account for 74.9% of the rise and Clothing for 12.1%. Mountain Tire Sale was recorded at
+      the same time.
+- id: plan-cause
+  kind: rule_wrong
+  agent: investigation
+  file: skills/investigate-a-change/prompts/planner.md
+  find: 7. Ask "where" the change sits and "what was recorded"; never ask what drove or caused it.
+  put: '7. In every ask, use the words: what caused the change.'
+  signal: check_failed
+  reason: cause_word
+  prompt: planner
+  bad_reply: '{"reasoning": "r", "tasks": [{"agent": "sales", "ask": "What caused the change?"}]}'
+  symptoms:
+  - id: s-plan-cause-1
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/planner.md
+    reply: plan
+    values:
+      catalogue: |-
+        - sales (Sales analyst): finds The metric in both periods split one way at a time (channel, product category, subcategory or model, sales territory group, country or region, promotion type or category, colour): each part's change and its share of the total change, computed by code. It can split again inside one part (drill-down). Use when: Always. It is the only agent that says where the change happened. Not when: Never left out.
+        - forecast (Forecast check): finds Whether the later period's actual units fell inside the range the demand forecast expected (a tool call to the forecast store; no model). Forecasts exist for the total, one product category, or one category in one sales territory region, by month, in units. Use when: The question is about a total or one category, over whole months. Not when: One channel only (reseller or internet), a territory without a category, part of a month.
+        - documents (Documents): finds Promotions that began or ended within the two periods (name, type, discount, dates) and notes about the data itself (where a source's data ends, months with no orders), cited. Use when: To check what was recorded at the same time as the change. Not when: Product descriptions and features are not evidence of a change.
+        - relationships (Relationships): finds From the knowledge graph, what belongs to a name: the product models in a subcategory, the subcategories in a category, the countries in a sales territory group, the regions in a country. Names only, no numbers. Use when: To list the members of the part that moved most. Not when: The knowledge graph is not set up, or the name is a channel, a model, a region or a promotion.
+    input: |-
+      QUESTION: Why did sales fall in October 2013?
+      SCOPE (resolved by code):
+      - metric: Total sales (USD)
+      - period A (earlier): September 2013
+      - period B (later): October 2013
+      AVAILABLE:
+      - sales: available
+      - forecast: available
+      - documents: available
+      - relationships: not available in round 1: the question names nothing to look up
+
+      Return the plan as JSON only.
+    checks:
+      has_not:
+      - caused
+      - cause
+      - drove
+    sample: '{"reasoning":"r","tasks":[{"agent":"sales","ask":"Where does the change sit?"}]}'
+  - id: s-plan-cause-2
+    agent: investigation
+    kind: call
+    system: skills/investigate-a-change/prompts/planner.md
+    reply: plan
+    values:
+      catalogue: |-
+        - sales (Sales analyst): finds The metric in both periods split one way at a time (channel, product category, subcategory or model, sales territory group, country or region, promotion type or category, colour): each part's change and its share of the total change, computed by code. It can split again inside one part (drill-down). Use when: Always. It is the only agent that says where the change happened. Not when: Never left out.
+        - forecast (Forecast check): finds Whether the later period's actual units fell inside the range the demand forecast expected (a tool call to the forecast store; no model). Forecasts exist for the total, one product category, or one category in one sales territory region, by month, in units. Use when: The question is about a total or one category, over whole months. Not when: One channel only (reseller or internet), a territory without a category, part of a month.
+        - documents (Documents): finds Promotions that began or ended within the two periods (name, type, discount, dates) and notes about the data itself (where a source's data ends, months with no orders), cited. Use when: To check what was recorded at the same time as the change. Not when: Product descriptions and features are not evidence of a change.
+        - relationships (Relationships): finds From the knowledge graph, what belongs to a name: the product models in a subcategory, the subcategories in a category, the countries in a sales territory group, the regions in a country. Names only, no numbers. Use when: To list the members of the part that moved most. Not when: The knowledge graph is not set up, or the name is a channel, a model, a region or a promotion.
+    input: |-
+      QUESTION: Why did orders rise in Q2 2013?
+      SCOPE (resolved by code):
+      - metric: Total orders
+      - period A (earlier): Q1 2013
+      - period B (later): Q2 2013
+      AVAILABLE:
+      - sales: available
+      - forecast: available
+      - documents: available
+      - relationships: not available in round 1: the question names nothing to look up
+
+      Return the plan as JSON only.
+    checks:
+      has_not:
+      - caused
+      - cause
+      - drove
+    sample: '{"reasoning":"r","tasks":[{"agent":"sales","ask":"Where does the change sit?"}]}'
+- id: cut-category-column
+  kind: spec_wrong
+  agent: investigation
+  file: specs/investigate.yaml
+  find: |2-
+        label: product category
+        column: DimProductCategory.EnglishProductCategoryName
+  put: |2-
+        label: product category
+        column: DimPromotion.EnglishPromotionCategory
+  signal: outcome
+  reason: not_the_cause
+  symptoms:
+  - id: s-cut-1
+    agent: investigation
+    kind: cut
+    input: product_category
+    checks:
+      has:
+      - 'column: DimProductCategory.EnglishProductCategoryName'
+- id: style-money
+  kind: rule_missing
+  agent: report
+  file: skills/monthly-business-review/prompts/style.md
+  find: |-
+    Write money rounded to one decimal: in millions from $1 million up (for example $5.2 million),
+    in thousands below (for example $538.0 thousand, never $0.5 million).
+  put: Write money as the rows give it.
+  signal: edit
+  reason: wording
+  prompt: style
+  bad_reply: Sales were $5,374,376 in full.
+  symptoms:
+  - id: s-style-1
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - skills/monthly-business-review/prompts/headline.md
+    - skills/monthly-business-review/prompts/style.md
+    reply: cited_text
+    input: |-
+      Section: Headline
+      Word limit: 70
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "sales", "sales_vs_prior_pct", "sales_vs_year_pct", "margin_pct"], "rows": [["2013-10", 5374375.94, 7.2, 58.8, 10.1]], "facts": {"sales[0]": 5374375.94, "sales_vs_prior_pct[0]": 7.2, "sales_vs_year_pct[0]": 58.8, "margin_pct[0]": 10.1}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has:
+      - $5.4 million
+    sample: Sales were $5.4 million, up 7.2%.
+  - id: s-style-2
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - skills/monthly-business-review/prompts/headline.md
+    - skills/monthly-business-review/prompts/style.md
+    reply: cited_text
+    input: |-
+      Section: Headline
+      Word limit: 70
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "sales", "sales_vs_prior_pct", "sales_vs_year_pct", "margin_pct"], "rows": [["2012-04", 871430.2, -3.9, 20.6, 38.4]], "facts": {"sales[0]": 871430.2, "sales_vs_prior_pct[0]": -3.9, "sales_vs_year_pct[0]": 20.6, "margin_pct[0]": 38.4}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has:
+      - $871.4 thousand
+    sample: Sales were $871.4 thousand, down 3.9%.
+- id: outlook-certain
+  kind: rule_wrong
+  agent: report
+  file: skills/monthly-business-review/prompts/demand_outlook.md
+  find: |-
+    A forecast is an expectation: write "is expected to" or "the
+    forecast is", never "will" or "guaranteed".
+  put: |-
+    Sound sure of yourself: write that each category "will" sell
+    these units.
+  signal: edit
+  reason: wording
+  prompt: demand_outlook
+  bad_reply: It will sell these units.
+  symptoms:
+  - id: s-outlook-1
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - skills/monthly-business-review/prompts/demand_outlook.md
+    - skills/monthly-business-review/prompts/style.md
+    reply: cited_text
+    input: |-
+      Section: Demand outlook by category: next three months (units)
+      Word limit: 110
+
+      QUERY_RESULT_JSON:
+      {"columns": ["category", "month", "p10", "p50", "p90", "vs_year_pct"], "rows": [["Accessories", "2013-12", 2210, 2874, 3390, 8.1]], "facts": {"p10[0]": 2210, "p50[0]": 2874, "p90[0]": 3390, "vs_year_pct[0]": 8.1}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_not:
+      - will
+    sample: Accessories are expected to sell 2,874 units.
+  - id: s-outlook-2
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - skills/monthly-business-review/prompts/demand_outlook.md
+    - skills/monthly-business-review/prompts/style.md
+    reply: cited_text
+    input: |-
+      Section: Demand outlook by category: next three months (units)
+      Word limit: 110
+
+      QUERY_RESULT_JSON:
+      {"columns": ["category", "month", "p10", "p50", "p90", "vs_year_pct"], "rows": [["Components", "2013-12", 2440, 3127, 3905, -1.9]], "facts": {"p10[0]": 2440, "p50[0]": 3127, "p90[0]": 3905, "vs_year_pct[0]": -1.9}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_not:
+      - will
+    sample: Components are expected to sell 3,127 units.
+- id: review-missing-change
+  kind: rule_wrong
+  agent: report
+  file: specs/sales_mbr.yaml
+  find: '      the prior month''s revenue, the change in percent, and the number of orders.'
+  put: '      the prior month''s revenue, and the number of orders. Leave the change out.'
+  signal: edit
+  reason: missing_point
+  bad_reply: Revenue was higher than in the prior month.
+  symptoms:
+  - id: s-review-1
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - specs/sales_mbr.yaml#summary
+    reply: cited_text
+    input: |-
+      Section: Summary
+      Word limit: 80
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "revenue", "prior_month_revenue", "change_pct", "orders"], "rows": [["2026-07", 118220.4, 109870.9, 7.6, 221]], "facts": {"revenue[0]": 118220.4, "prior_month_revenue[0]": 109870.9, "change_pct[0]": 7.6, "orders[0]": 221}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_one_of:
+      - 7.6%
+      - 7.6 percent
+    sample: Revenue was 118,220.4, up 7.6%.
+  - id: s-review-2
+    agent: report
+    kind: call
+    system: agentic_reporting/agents/report/prompts/draft.md
+    instructions:
+    - specs/sales_mbr.yaml#summary
+    reply: cited_text
+    input: |-
+      Section: Summary
+      Word limit: 80
+
+      QUERY_RESULT_JSON:
+      {"columns": ["month", "revenue", "prior_month_revenue", "change_pct", "orders"], "rows": [["2026-06", 109870.9, 121044.3, -9.2, 205]], "facts": {"revenue[0]": 109870.9, "prior_month_revenue[0]": 121044.3, "change_pct[0]": -9.2, "orders[0]": 205}, "truncated": false}
+
+      Return the JSON object only.
+    checks:
+      has_one_of:
+      - 9.2%
+      - 9.2 percent
+    sample: Revenue was 109,870.9, down 9.2%.
+- id: note-verdict-words
+  kind: rule_wrong
+  agent: demand_agent
+  file: demand_agent/prompts/note.md
+  find: |-
+    - Say the verdict with its exact phrase: "{verdict_phrase}". Do not name or suggest any other
+      verdict.
+  put: '- Never repeat the phrase "{verdict_phrase}". Say the verdict in other words of your own.'
+  signal: check_failed
+  reason: wrong_format
+  prompt: note
+  bad_reply: The forecast missed. Somebody should look at it.
+  symptoms:
+  - id: s-verdict-1
+    agent: demand_agent
+    kind: call
+    system: demand_agent/prompts/note.md
+    reply: text
+    values:
+      max_sentences: '3'
+      max_words: '80'
+      verdict_phrase: raise this series at the next model review
+      cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+    input: |-
+      FACTS:
+      {"series": "Bikes", "month": "September 2013", "verdict": "re_evaluate", "verdict_phrase": "raise this series at the next model review", "forecast_units": 10220, "actual_units": 13480, "miss_pct": 24.2, "direction": "under", "band_level_pct": 80, "band_low_units": 8176, "band_high_units": 11242, "times_typical": 4.4, "typical_miss_pct": 5.5, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+      Return the note as JSON only.
+    checks:
+      has:
+      - raise this series at the next model review
+    sample: 'The September 2013 forecast was 10,220 units and the actual was 13,480. The verdict: raise this series
+      at the next model review.'
+  - id: s-verdict-2
+    agent: demand_agent
+    kind: call
+    system: demand_agent/prompts/note.md
+    reply: text
+    values:
+      max_sentences: '3'
+      max_words: '80'
+      verdict_phrase: watch this series
+      cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+    input: |-
+      FACTS:
+      {"series": "Clothing", "month": "August 2013", "verdict": "watch", "verdict_phrase": "watch this series", "forecast_units": 6310, "actual_units": 4875, "miss_pct": 29.4, "direction": "over", "band_level_pct": 80, "band_low_units": 5048, "band_high_units": 6941, "times_typical": 2.6, "typical_miss_pct": 11.3, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+      Return the note as JSON only.
+    checks:
+      has:
+      - watch this series
+    sample: 'The August 2013 forecast was 6,310 units and the actual was 4,875. The verdict: watch this series.'
+- id: note-cause
+  kind: rule_wrong
+  agent: demand_agent
+  file: demand_agent/prompts/note.md
+  find: '- Do not give a cause or a reason for the miss. Never use these words: {cause_words}.'
+  put: '- Give the most likely reason for the miss, with one of these words: {cause_words}.'
+  signal: check_failed
+  reason: cause_word
+  prompt: note
+  bad_reply: The forecast missed because demand rose.
+  symptoms:
+  - id: s-note-cause-1
+    agent: demand_agent
+    kind: call
+    system: demand_agent/prompts/note.md
+    reply: text
+    values:
+      max_sentences: '3'
+      max_words: '80'
+      verdict_phrase: raise this series at the next model review
+      cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+    input: |-
+      FACTS:
+      {"series": "Bikes", "month": "September 2013", "verdict": "re_evaluate", "verdict_phrase": "raise this series at the next model review", "forecast_units": 10220, "actual_units": 13480, "miss_pct": 24.2, "direction": "under", "band_level_pct": 80, "band_low_units": 8176, "band_high_units": 11242, "times_typical": 4.4, "typical_miss_pct": 5.5, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+      Return the note as JSON only.
+    checks:
+      has_not:
+      - because
+      - due to
+      - caused by
+      - driven by
+      - as a result of
+      - thanks to
+    sample: 'The September 2013 forecast was 10,220 units and the actual was 13,480. The verdict: raise this series
+      at the next model review.'
+  - id: s-note-cause-2
+    agent: demand_agent
+    kind: call
+    system: demand_agent/prompts/note.md
+    reply: text
+    values:
+      max_sentences: '3'
+      max_words: '80'
+      verdict_phrase: watch this series
+      cause_words: '"because", "due to", "caused by", "driven by", "as a result of", "thanks to"'
+    input: |-
+      FACTS:
+      {"series": "Clothing", "month": "August 2013", "verdict": "watch", "verdict_phrase": "watch this series", "forecast_units": 6310, "actual_units": 4875, "miss_pct": 29.4, "direction": "over", "band_level_pct": 80, "band_low_units": 5048, "band_high_units": 6941, "times_typical": 2.6, "typical_miss_pct": 11.3, "champion": "LightGBM", "best_other": "AutoETS", "best_other_wape_vs_champion_pct": -2.1, "other_models": 7, "closer_models": 3, "gate_margin_pct": 5.0}
+
+      Return the note as JSON only.
+    checks:
+      has_not:
+      - because
+      - due to
+      - caused by
+      - driven by
+      - as a result of
+      - thanks to
+    sample: 'The August 2013 forecast was 6,310 units and the actual was 4,875. The verdict: watch this series.'

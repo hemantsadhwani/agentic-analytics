@@ -1,0 +1,93 @@
+# The known cases of the agent report. The improvement team may read them, and adds new ones as files here.
+# agentic_reporting/agents/improvement/cases.py explains each field. Rows and names are sample data.
+cases:
+- id: headline-november
+  agent: report
+  kind: call
+  system: agentic_reporting/agents/report/prompts/draft.md
+  instructions:
+  - skills/monthly-business-review/prompts/headline.md
+  - skills/monthly-business-review/prompts/style.md
+  reply: cited_text
+  input: |-
+    Section: Headline
+    Word limit: 70
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "sales", "sales_vs_prior_pct", "sales_vs_year_pct", "margin_pct"], "rows": [["2013-11", 5197154.91, 2.4, 61.7, 9.8]], "facts": {"sales[0]": 5197154.91, "sales_vs_prior_pct[0]": 2.4, "sales_vs_year_pct[0]": 61.7, "margin_pct[0]": 9.8}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has:
+    - $5.2 million
+    max_sentences: 3
+  sample: Sales this month were $5.2 million, up 2.4% on the prior month and 61.7% on a year ago. The gross margin
+    was 9.8%.
+- id: headline-small
+  agent: report
+  kind: call
+  system: agentic_reporting/agents/report/prompts/draft.md
+  instructions:
+  - skills/monthly-business-review/prompts/headline.md
+  - skills/monthly-business-review/prompts/style.md
+  reply: cited_text
+  input: |-
+    Section: Headline
+    Word limit: 70
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "sales", "sales_vs_prior_pct", "sales_vs_year_pct", "margin_pct"], "rows": [["2011-02", 466334.9, -5.1, 12.3, 41.2]], "facts": {"sales[0]": 466334.9, "sales_vs_prior_pct[0]": -5.1, "sales_vs_year_pct[0]": 12.3, "margin_pct[0]": 41.2}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has:
+    - $466.3 thousand
+    max_sentences: 3
+  sample: Sales were $466.3 thousand, down 5.1% on the prior month and up 12.3% on a year ago. The gross margin
+    was 41.2%.
+- id: outlook-bikes
+  agent: report
+  kind: call
+  system: agentic_reporting/agents/report/prompts/draft.md
+  instructions:
+  - skills/monthly-business-review/prompts/demand_outlook.md
+  - skills/monthly-business-review/prompts/style.md
+  reply: cited_text
+  input: |-
+    Section: Demand outlook by category: next three months (units)
+    Word limit: 110
+
+    QUERY_RESULT_JSON:
+    {"columns": ["category", "month", "p10", "p50", "p90", "vs_year_pct"], "rows": [["Bikes", "2013-12", 3105, 4410, 5262, 12.5]], "facts": {"p10[0]": 3105, "p50[0]": 4410, "p90[0]": 5262, "vs_year_pct[0]": 12.5}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - expected
+    - forecast
+    has_not:
+    - will
+    - guaranteed
+    only_given_numbers: true
+  sample: Bikes are expected to sell 4,410 units, with a likely range from 3,105 to 5,262, up 12.5% on a year ago.
+- id: review-september
+  agent: report
+  kind: call
+  system: agentic_reporting/agents/report/prompts/draft.md
+  instructions:
+  - specs/sales_mbr.yaml#summary
+  reply: cited_text
+  input: |-
+    Section: Summary
+    Word limit: 80
+
+    QUERY_RESULT_JSON:
+    {"columns": ["month", "revenue", "prior_month_revenue", "change_pct", "orders"], "rows": [["2026-09", 111850.2, 124001.7, -9.8, 212]], "facts": {"revenue[0]": 111850.2, "prior_month_revenue[0]": 124001.7, "change_pct[0]": -9.8, "orders[0]": 212}, "truncated": false}
+
+    Return the JSON object only.
+  checks:
+    has_one_of:
+    - 9.8%
+    - 9.8 percent
+    max_sentences: 4
+  sample: Revenue was 111,850.2, down 9.8% from 124,001.7 in the prior month, on 212 orders.
