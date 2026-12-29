@@ -50,7 +50,6 @@ max-statements = 50
 "agentic_reporting/agents/sales_chat/session.py" = ["T20"]
 "agentic_reporting/agents/sales_chat/ask.py" = ["T20"]
 "agentic_reporting/agents/report/skills.py" = ["T20"]
-"agentic_reporting/data/ontology.py" = ["T20"]
 "agentic_reporting/data/graphdb.py" = ["T20"]
 "agentic_reporting/agents/report/reviews.py" = ["T20"]
 "agentic_reporting/agents/sales_chat/chat.py" = ["T20"]
