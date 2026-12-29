@@ -60,7 +60,7 @@ from agentic_reporting.agents.investigation.lines import (
 from agentic_reporting.agents.investigation.plan import Cut, Member, Period
 from agentic_reporting.agents.investigation.run import Run
 from agentic_reporting.agents.investigation.tasks import Found
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, tracing
 
 SUMMARY_TOKENS = 500
 MOVERS_PER_CUT = 3
@@ -453,7 +453,7 @@ def _repair_message(user: str, problems: list[str], previous: str | None) -> str
 
 def _ask_summary(run: Run, system: str, content: str) -> Any:
     """One summary call to the planner model (run on the writer's own thread)."""
-    with progress.stage("write_answer"):
+    with progress.stage("write_answer"), tracing.using(run.pb.prompts["writer"]):
         return run.planner.complete(system=system, max_tokens=SUMMARY_TOKENS, schema=Summary,
                                     messages=[{"role": "user", "content": content}])
 

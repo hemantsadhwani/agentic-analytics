@@ -1,8 +1,8 @@
 """The public Operations view (ADR-0037): the last 24 hours of answers, from our own table.
 
-Every answer writes two items (kept 7 days, the same key): a small row (kind
-``ops``: when, route, status, seconds, model cost, error or not) and its trace view (kind
-``ops_trace``, ``trace_view.py``: names and numbers only). The summary reads the rows alone.
+Every answer writes two items (kept 7 days, the same key): a small row (kind ``ops``: when, route,
+status, seconds, model cost, error or not, its model calls by agent and prompt) and its trace view
+(kind ``ops_trace``, ``trace_view.py``: names and numbers only). The summary reads the rows alone.
 ``GET /api/ops`` sums the last 24 hours; ``GET /api/ops/trace/{key}`` returns one answer's
 trace. Nothing is read from CloudWatch, so a visitor cannot run up query costs and the service
 needs no new permission. The summary is cached for ``CACHE_SECONDS`` per process.
@@ -50,7 +50,8 @@ def _owner(key: str) -> str:
 
 def record(store: Any, seen: dict[str, Any], *, seconds: float, now: float | None = None) -> str | None:
     """Write one answer's item. ``seen`` is what ``metrics.answering`` yielded (route, status,
-    cost_usd, error, trace). Returns the key, or None when there is no store. Never raises."""
+    cost_usd, error, trace, calls_by_prompt). Returns the key, or None when there is no store.
+    Never raises."""
     if store is None:
         return None
     try:
@@ -64,7 +65,8 @@ def record(store: Any, seen: dict[str, Any], *, seconds: float, now: float | Non
                 "cost_usd": round(float(seen.get("cost_usd") or 0.0), 7),
                 "error": bool(seen.get("error")),
                 "spans": len((trace or {}).get("spans") or []),
-                "model_calls": int((trace or {}).get("model_calls") or 0)}
+                "model_calls": int((trace or {}).get("model_calls") or 0),
+                "calls_by_prompt": seen.get("calls_by_prompt") or []}
         keep_days = PutOptions(expires_at=int(now) + KEEP_DAYS * 86400)
         if trace:
             store.put(_owner(key), TRACE_KIND, key, trace, keep_days)
@@ -85,7 +87,8 @@ def _row(key: str, b: dict[str, Any]) -> dict[str, Any]:
     return {"key": key, "at": b.get("at"), "route": b.get("route"), "status": b.get("status"),
             "seconds": b.get("seconds") or 0, "cost_usd": b.get("cost_usd") or 0,
             "error": bool(b.get("error")), "spans": b.get("spans") or 0,
-            "model_calls": b.get("model_calls") or 0}
+            "model_calls": b.get("model_calls") or 0,
+            "calls_by_prompt": b.get("calls_by_prompt") or []}
 
 
 def _newest(store: Any) -> list[tuple[str, dict[str, Any]]]:

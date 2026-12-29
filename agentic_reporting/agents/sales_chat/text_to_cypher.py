@@ -44,7 +44,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.core import progress, prompts
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.data.graphdb import DEFAULT_NS, GraphError, GraphSchema, as_backend, ident
 
@@ -411,8 +411,9 @@ def user_message(question: str, names: list[dict[str, Any]]) -> str:
 
 
 def _ask(provider: Provider, schema: GraphSchema, messages: list[dict]) -> tuple[CypherAnswer, Any]:
-    resp = provider.complete(system=system_prompt(schema), messages=messages,
-                             max_tokens=CYPHER_MAX_TOKENS, schema=CypherAnswer)
+    with tracing.using(CYPHER_PROMPT):
+        resp = provider.complete(system=system_prompt(schema), messages=messages,
+                                 max_tokens=CYPHER_MAX_TOKENS, schema=CypherAnswer)
     answer = (resp.parsed if isinstance(resp.parsed, CypherAnswer)
               else CypherAnswer.model_validate_json(resp.text))
     return answer, resp

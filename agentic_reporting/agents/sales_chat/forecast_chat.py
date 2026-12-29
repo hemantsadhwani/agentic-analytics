@@ -51,7 +51,7 @@ from agentic_reporting.agents.sales_chat.chat import (
     not_understood,
 )
 from agentic_reporting.agents.sales_chat.timeframe import NUM_WORDS, resolve
-from agentic_reporting.core import progress, prompts
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.check import RowText, check_section, row_labels
 from agentic_reporting.core.prompt_guard import safe_error
 from agentic_reporting.core.providers.base import ProviderUnavailable, ToolChoice, pick_tool
@@ -452,7 +452,7 @@ def pick_checked(question: str, resolved: dict[str, Any], tools: list[dict[str, 
     spent: list[int | float] = [0, 0, 0.0]
     for attempt in range(2):
         msg = pick_message(question, resolved, problems or None, previous)
-        with progress.stage("pick_tool"):
+        with progress.stage("pick_tool"), tracing.using(PICK_PROMPT):
             choice = pick_tool(picker, system=PICK_PROMPT.text, max_tokens=PICK_MAX_TOKENS,
                                messages=[{"role": "user", "content": msg}], tools=tools)
         spent = [spent[0] + choice.input_tokens, spent[1] + choice.output_tokens,
@@ -795,7 +795,7 @@ def write_answer(ans: ChatAnswer, result: QueryResult, provider: Any,
     previous = None
     for _ in range(2):
         try:
-            with progress.stage("write_answer"):
+            with progress.stage("write_answer"), tracing.using(ANSWER_PROMPT):
                 resp = provider.complete(system=ANSWER_PROMPT.text, max_tokens=ANSWER_MAX_TOKENS,
                                          schema=SectionDraft, messages=[{"role": "user", "content":
                                          draft_message(section, query, problems, previous)}])

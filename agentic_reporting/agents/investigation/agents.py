@@ -167,7 +167,7 @@ def pick_cuts(run: Run, task: Task, options: list[str]) -> tuple[list[str], str]
             [] if picks else ["pick at least one cut"])
 
     with progress.stage("pick_cuts"):
-        picks, source, _, rec = ask_model(run, ModelAsk(system, user, schema, PICK_TOKENS),
+        picks, source, _, rec = ask_model(run, ModelAsk("cuts", system, user, schema, PICK_TOKENS),
                                           validate)
     task_rec = run.record.setdefault("tasks", {}).setdefault(task.id, {})
     task_rec.setdefault("picks", []).append({"kind": "cuts", "source": source, **rec})
@@ -226,7 +226,7 @@ def pick_drills(run: Run, task: Task, found: list[Found]) -> tuple[list[tuple[Wi
         return out[:most], problems
 
     with progress.stage("pick_drills"):
-        drills, source, _, rec = ask_model(run, ModelAsk(system, user, schema, PICK_TOKENS),
+        drills, source, _, rec = ask_model(run, ModelAsk("drills", system, user, schema, PICK_TOKENS),
                                            validate)
     run.record.setdefault("tasks", {}).setdefault(task.id, {}).setdefault("picks", []).append(
         {"kind": "drills", "source": source, **rec})

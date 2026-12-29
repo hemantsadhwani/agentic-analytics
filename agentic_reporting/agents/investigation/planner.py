@@ -54,7 +54,7 @@ from agentic_reporting.agents.investigation.tasks import (
     Task,
     follow_up_model,
 )
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, tracing
 from agentic_reporting.data.schema_graph import DEFAULT_METRICS
 
 MAX_ASK = 160
@@ -153,8 +153,8 @@ def _relation_target(run: Run) -> tuple[str, str] | None:
 
 @dataclass(frozen=True)
 class ModelAsk:
-    """One request to the planner model: the system prompt, the user message, the schema the
-    reply must fit, and the most tokens it may write."""
+    """One request to the planner model; ``prompt`` names the file that ``system`` was filled from."""
+    prompt: str
     system: str
     user: str
     schema: type[BaseModel]
@@ -167,13 +167,12 @@ def _call(run: Run, ask: ModelAsk, problems: list[str] | None, previous: str | N
     if problems:
         content += ("\n\nREPAIR: your previous answer was rejected: " + json.dumps(problems)
                     + f"\nPrevious answer: {previous or ''}\nAnswer again, fixing every problem.")
-    resp = run.planner.complete(system=ask.system,
-                                messages=[{"role": "user", "content": content}],
-                                max_tokens=ask.max_tokens, schema=ask.schema)
-    parsed = resp.parsed
-    if not isinstance(parsed, BaseModel):
-        parsed = ask.schema.model_validate_json(resp.text)
-    return parsed
+    with tracing.using(run.pb.prompts[ask.prompt]):
+        resp = run.planner.complete(system=ask.system, max_tokens=ask.max_tokens, schema=ask.schema,
+                                    messages=[{"role": "user", "content": content}])
+    if isinstance(resp.parsed, BaseModel):
+        return resp.parsed
+    return ask.schema.model_validate_json(resp.text)
 
 
 def ask_model(run: Run, ask: ModelAsk, validate: Any, extra_problems: list[str] | None = None
@@ -336,7 +335,7 @@ def plan(run: Run) -> tuple[list[Task], str, list[str]]:
 
     with progress.stage("plan"):
         planned, source, problems, rec = ask_model(
-            run, ModelAsk(system, user, Plan, PLAN_TOKENS), validate)
+            run, ModelAsk("planner", system, user, Plan, PLAN_TOKENS), validate)
     run.record["planner"] = {**rec, "source": source, "problems": problems}
     if planned is None:
         tasks, notes = standard_plan(run, avail, reserved)
@@ -545,7 +544,8 @@ def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]
                            catalogue=run.pb.catalogue())
     round1 = {" ".join(t.ask.lower().split()) for t in run.board.tasks.values() if t.round == 1}
     check = _FollowUpCheck(run, {m.label: m for m in top}, avail, round1)
-    ask = ModelAsk(system, _follow_up_message(run, found, top, avail), schema, FOLLOW_TOKENS)
+    user = _follow_up_message(run, found, top, avail)
+    ask = ModelAsk("follow_up", system, user, schema, FOLLOW_TOKENS)
     with progress.stage("follow_up"):
         tasks, source, problems, rec = ask_model(run, ask, check)
     run.record["follow_up"] = {**rec, "source": source, "problems": problems}

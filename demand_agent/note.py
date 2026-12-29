@@ -30,6 +30,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 import agentic_reporting.core.prompts as prompts
+import agentic_reporting.core.tracing as tracing
 from agentic_reporting.core.providers import LLMResponse
 from demand_agent import rules
 from demand_agent.events import short_error
@@ -135,8 +136,9 @@ def write_note(provider: Any, facts: dict[str, Any], verdict: str, allowed: set[
             user + "\n\nREPAIR: your previous note was rejected: " + json.dumps(problems)
             + f"\nPrevious note: {previous}\nWrite it again, fixing every problem.")
         try:
-            resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
-                                     messages=[{"role": "user", "content": content}])
+            with tracing.using(NOTE_PROMPT):
+                resp = provider.complete(system=system, max_tokens=NOTE_TOKENS, schema=Note,
+                                         messages=[{"role": "user", "content": content}])
         except Exception as exc:  # noqa: BLE001  a model failure never fails the review
             out.attempts.append({"error": short_error(exc)})
             break

@@ -17,7 +17,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.core import prompts
+from agentic_reporting.core import prompts, tracing
 from agentic_reporting.core.budget import charge, denied
 
 DRAFT_MAX_TOKENS = 700          # floor; a section citing many numbers gets more (draft_max_tokens)
@@ -95,14 +95,15 @@ def draft_section(provider: Any, section: dict[str, Any], query: dict[str, Any],
     if why:
         return None, f"budget exhausted ({why})"
     try:
-        resp = provider.complete(
-            system=DRAFT_PROMPT.text,
-            messages=[{"role": "user",
-                       "content": user_message(section, query, repair.unsupported, repair.previous)}],
-            max_tokens=draft_max_tokens(section, query),
-            schema=SectionDraft,
-            cache_system=True,
-        )
+        with tracing.using(DRAFT_PROMPT):
+            resp = provider.complete(
+                system=DRAFT_PROMPT.text,
+                messages=[{"role": "user",
+                           "content": user_message(section, query, repair.unsupported, repair.previous)}],
+                max_tokens=draft_max_tokens(section, query),
+                schema=SectionDraft,
+                cache_system=True,
+            )
     except (ValueError, ProviderUnavailable) as e:   # ValidationError is a ValueError
         return None, f"{type(e).__name__}: {str(e)[:160]}"
     charge(budget, resp.cost_usd)

@@ -44,7 +44,7 @@ from agentic_reporting.agents.sales_chat.sql_guard import (
     time_problems,
 )
 from agentic_reporting.agents.sales_chat.timeframe import GRAIN_SQL
-from agentic_reporting.core import progress, prompts
+from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.data.query import QueryResult, run_query
 from agentic_reporting.data.schema_graph import LinkResult
@@ -394,8 +394,9 @@ def user_message(question: str, link_result: LinkResult) -> str:
 
 
 def _ask(provider: Provider, messages: list[dict]) -> tuple[SQLAnswer, Any]:
-    resp = provider.complete(system=SQL_PROMPT.text, messages=messages,
-                             max_tokens=SQL_MAX_TOKENS, schema=SQLAnswer)
+    with tracing.using(SQL_PROMPT):
+        resp = provider.complete(system=SQL_PROMPT.text, messages=messages,
+                                 max_tokens=SQL_MAX_TOKENS, schema=SQLAnswer)
     answer = (resp.parsed if isinstance(resp.parsed, SQLAnswer)
               else SQLAnswer.model_validate_json(resp.text))
     return answer, resp

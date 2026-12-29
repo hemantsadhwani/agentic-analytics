@@ -979,7 +979,7 @@ def _draft(ans: ChatAnswer, provider: Any, prose: _Prose, problems: list[str] | 
     """One model call for the sentence (a repair turn when ``problems``); its tokens and cost
     are added to ``ans``. None when the call fails or returns no draft."""
     try:
-        with progress.stage("write_answer"):
+        with progress.stage("write_answer"), tracing.using(ANSWER_PROMPT):
             resp = provider.complete(system=ANSWER_PROMPT.text, max_tokens=ANSWER_MAX_TOKENS,
                                      schema=SectionDraft, messages=[{"role": "user", "content":
                                      draft_message(prose.section, prose.query, problems, previous)}])

@@ -20,8 +20,9 @@ from typing import Any
 from pydantic import ValidationError
 
 from agentic_reporting.agents.sales_chat.metric_words import ranking_direction
-from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT, ReadRequest
+from agentic_reporting.agents.sales_chat.read_request import READER, ReadRequest
 from agentic_reporting.agents.sales_chat.reader import Reading
+from agentic_reporting.core import tracing
 from agentic_reporting.core.providers.base import LLMResponse, extract_json
 
 READ_MAX_TOKENS = 200
@@ -29,9 +30,8 @@ SORT_WORDS = {"desc": "top", "asc": "bottom"}
 
 
 class PlainJSONReader:
-    def __init__(self, provider: Any, system: str = READER_PROMPT,
-                 max_tokens: int = READ_MAX_TOKENS) -> None:
-        self.provider, self.system, self.max_tokens = provider, system, max_tokens
+    def __init__(self, provider: Any, max_tokens: int = READ_MAX_TOKENS) -> None:
+        self.provider, self.max_tokens = provider, max_tokens
         self.model = f"{getattr(provider, 'name', '?')}/{getattr(provider, 'model', '?')}"
 
     def read(self, question: str) -> Reading:
@@ -43,8 +43,9 @@ class PlainJSONReader:
 
     def _read_once(self, question: str) -> Reading:
         t0 = time.perf_counter()
-        resp = self.provider.complete(system=self.system, max_tokens=self.max_tokens,
-                                      messages=[{"role": "user", "content": question}])
+        with tracing.using(READER):
+            resp = self.provider.complete(system=READER.text, max_tokens=self.max_tokens,
+                                          messages=[{"role": "user", "content": question}])
         out = Reading(None, self.model, latency_ms=resp.latency_ms or int(
                           (time.perf_counter() - t0) * 1000),
                       input_tokens=resp.input_tokens, output_tokens=resp.output_tokens,

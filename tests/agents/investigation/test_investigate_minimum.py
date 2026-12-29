@@ -164,7 +164,7 @@ def test_caps_hold_the_minimum_is_one_of_the_rounds_tasks() -> None:
     pb = playbook.load()
     most = pb.rules.caps.tasks_per_round - 1
     # the planner prompt says what the validator enforces: one task fewer than the round's cap
-    assert re.search(rf"\b1 to {most} tasks\b", pb.prompts["planner"])
+    assert re.search(rf"\b1 to {most} tasks\b", pb.prompts["planner"].text)
     six = plan(*[("documents", f"What was recorded about part {c}?") for c in "abcdef"])
     p = RoleFake(Plan=[six, plan(*STANDARD_TASKS)])
     run = make_run(DEC, p, docs=documents(None))

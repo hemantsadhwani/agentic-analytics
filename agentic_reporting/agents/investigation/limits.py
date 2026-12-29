@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.agents.investigation.playbook import Caps, Playbook, load
-from agentic_reporting.core import progress
+from agentic_reporting.core import progress, tracing
 
 ENV = {"tasks_per_round": "INVESTIGATE_MAX_TASKS", "rounds": "INVESTIGATE_MAX_ROUNDS",
        "model_calls": "INVESTIGATE_MAX_CALLS", "usd": "INVESTIGATE_MAX_USD",
@@ -156,7 +156,8 @@ class Metered:
     def complete(self, **kw: Any) -> Any:
         self.meter.check()
         t0 = time.perf_counter()
-        resp = self.inner.complete(**kw)
+        with tracing.using(agent="investigation"):
+            resp = self.inner.complete(**kw)
         usage = CallUsage(int(getattr(resp, "api_calls", 1) or 1), resp.input_tokens,
                           resp.output_tokens, resp.cost_usd, int((time.perf_counter() - t0) * 1000))
         self.meter.charge(self._who(), f"{self.name}/{self.model}", usage)
@@ -164,7 +165,8 @@ class Metered:
 
     def _pick_tool(self, **kw: Any) -> Any:
         self.meter.check()
-        got = self.inner.pick_tool(**kw)
+        with tracing.using(agent="investigation"):
+            got = self.inner.pick_tool(**kw)
         self.meter.charge(self._who(), f"{self.name}/{self.model}",
                           CallUsage(1, got.input_tokens, got.output_tokens, got.cost_usd))
         return got

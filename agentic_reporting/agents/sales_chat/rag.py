@@ -36,7 +36,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.core import guardrail, progress, prompts
+from agentic_reporting.core import guardrail, progress, prompts, tracing
 from agentic_reporting.core.check import RowText, check_section
 from agentic_reporting.core.prompt_guard import relevant, ungrounded
 from agentic_reporting.core.providers.base import ProviderUnavailable
@@ -142,7 +142,7 @@ def answer_from_documents(question: str, passages: list[Chunk], provider: Any,
     previous = None
     for attempt in range(2):
         try:
-            with progress.stage("write_answer"):
+            with progress.stage("write_answer"), tracing.using(DOCUMENT_PROMPT):
                 resp = provider.complete(system=DOCUMENT_PROMPT.text, max_tokens=RAG_MAX_TOKENS,
                                          schema=RagAnswer, messages=[{"role": "user", "content":
                                          user_message(question, passages, problems, previous)}])
