@@ -10,7 +10,7 @@ export const others = tower("other_cases") as unknown as Record<"no_action" | "r
 export const whole = byStep.wait_for_person;
 const wholeBoard: Board = boards.wait_for_person;
 
-export const JIRA: NonNullable<Case["ticket"]> = { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open" };
+export const JIRA: NonNullable<Case["ticket"]> = { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open", note: "" };
 
 const lineOf = (one: Case): CaseSummary => ({
   id: one.id, kind: one.kind, title: one.title, series: one.series, month: one.month, status: one.status,

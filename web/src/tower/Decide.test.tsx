@@ -17,7 +17,7 @@ const DECIDE = `POST /api/tower/cases/${waiting.id}/decision`;
 const approved: Case = {
   ...waiting, status: "close", closed_as: "ticket_opened",
   decision: { decision: "approve", reason: null, by: "u:asha", at: "2026-12-29T09:30:00Z", edited_title: null, edited_body: null },
-  ticket: { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open" },
+  ticket: { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open", note: "" },
 };
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
