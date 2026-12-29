@@ -47,7 +47,6 @@ max-statements = 50
 # Package modules with a command-line main() (`python -m agentic_reporting.<name>`):
 # every print in them sits in main() or a helper only main() calls.
 "agentic_reporting/agents/report/run.py" = ["T20"]
-"agentic_reporting/agents/sales_chat/session.py" = ["T20"]
 "agentic_reporting/agents/sales_chat/ask.py" = ["T20"]
 "agentic_reporting/agents/report/skills.py" = ["T20"]
 "agentic_reporting/agents/report/reviews.py" = ["T20"]

@@ -24,6 +24,7 @@ from agentic_reporting.agents.sales_chat.session import (
     get_thread,
     remembered,
     threads,
+    turn,
     turn_key,
 )
 from agentic_reporting.core.identity import User
@@ -66,7 +67,7 @@ def test_turns_are_stored_small(db: Path) -> None:
 
 
 def test_a_thread_is_capped(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(session, "MAX_TURNS", 2)
+    monkeypatch.setattr(turn, "MAX_TURNS", 2)
     deps = make_deps(db)
     t = ask_as(ASHA, Q_CANADA, deps)
     ask_as(ASHA, "and France?", deps, thread=t.thread)

@@ -89,6 +89,7 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
             "agentic_reporting.agents.sales_chat.chat",
             "agentic_reporting.agents.sales_chat.followup",
             "agentic_reporting.agents.sales_chat.forecast_chat",
+            "agentic_reporting.agents.sales_chat.session",
             "agentic_reporting.agents.sales_chat.text_to_cypher",
             "agentic_reporting.core.demand_review", "agentic_reporting.core.providers",
             "agentic_reporting.core.store", "agentic_reporting.data",
