@@ -19,7 +19,7 @@ forecasting/out/
 eval/results/*.lock
 eval/results/*.once.part
 
-# fine-tuning work files (as-of copies, bronze, data sets, results); docs/runbooks/fine_tuning.md
+# the retired section writer's local work files (ADR-0027)
 .finetune/
 
 # cloud dev stack (infra/modules, infra/envs): build outputs, provider plugins, local state

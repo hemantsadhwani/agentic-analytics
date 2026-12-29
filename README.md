@@ -292,21 +292,9 @@ flowchart LR
 
 A report costs under one cent, so cost is not the reason to fine-tune. One proof run on 6 Dec
 2026 tuned Nova Micro on 96 machine-checked drafts: unverified numbers fell from 61 to 3, but it
-did not beat three examples in the prompt, so the gate kept the prompt (`ship B2`). The steps and
-the Evidence table are in [docs/runbooks/fine_tuning.md](docs/runbooks/fine_tuning.md).
-
-<details>
-<summary>Commands (offline)</summary>
-
-```
-python -m finetuning.section_writer.bronze --provider fake --max-usd 0 --out .finetune/bronze.jsonl
-python -m finetuning.section_writer.build_dataset --bronze-file .finetune/bronze.jsonl --bronze all --out .finetune/data
-python -m finetuning.section_writer.evaluate --examples .finetune/data/examples.jsonl --out .finetune/results.json
-python -m finetuning.section_writer.gate --manifest .finetune/data/manifest.json --results .finetune/results.json
-python -m finetuning.train_job --data .finetune/data/train.jsonl      # a dry run: sends nothing
-```
-
-</details>
+did not beat three examples in the prompt, so the gate kept the prompt (`ship B2`). The numbers are
+in [the evidence page](docs/evidence/fine_tuning_section_writer.md). This section writer was then
+retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The capture stays.
 
 ## Where to read next
 
@@ -384,7 +372,7 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `specs/` | `metrics.yaml` (one meaning per business word), `documents.yaml` (the only text the document index may read), `data_notes/`, and two small test specs |
 | `web/` | The React console; the Investigate page is `web/src/screens/Investigate.tsx` with its run board in `web/src/screens/investigate/` |
 | `forecasting/` | The forecast job, the gate, the forecast store and the MCP server |
-| `finetuning/` | Fine-tuning: `reader/` (question reader: verified data set generator, 11,376 examples), `section_writer/` (bronze, data set, arms, gate, the training job as a dry run), `data/`, `models/` (model cards; weights never in git) |
+| `finetuning/` | Fine-tuning: `reader/` (question reader: verified data set generator, 11,376 examples), `train_job.py` (the Nova training request), `data/`, `models/` (model cards; weights never in git) |
 | `ontology/` | The business words as an ontology (OWL, SKOS, SHACL), generated from the specs |
 | `eval/` | Golden sets and model benchmarks; results in `eval/results/`. `investigate_eval.py` measures investigations in four arms, A to D (`--fake` runs offline in CI) |
 | `tests/` | The tests |

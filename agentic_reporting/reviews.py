@@ -1,7 +1,7 @@
 """What a reviewer did at the gate, kept section by section (ADR-0027).
 
 The audit row (``audit.py``) says who decided a report. This record says what they decided
-about each section, so the fine-tuning data can be built from it (``finetuning/``):
+about each section, so training data can be built from it:
 
 | Field | Meaning |
 |---|---|
@@ -126,11 +126,6 @@ def write_jsonl(rows: list[dict[str, Any]], path: str | Path) -> int:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
     return len(rows)
-
-
-def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
-    with Path(path).open(encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
 
 
 def export(store: StateStore, path: str | Path) -> int:

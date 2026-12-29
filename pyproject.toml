@@ -79,7 +79,7 @@ packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporti
             "agentic_reporting.investigate", "agentic_reporting.demand_review",
             "agentic_reporting.long_investigation", "agentic_reporting.learning",
             "agentic_reporting.ingest", "agentic_reporting.ingest.parsers", "agentic_reporting.routes",
-            "forecasting", "finetuning", "finetuning.section_writer",
+            "forecasting", "finetuning",
             "finetuning.reader", "demand_agent", "sales_pipeline"]
 
 [tool.setuptools.package-data]

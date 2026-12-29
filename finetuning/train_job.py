@@ -1,16 +1,8 @@
-"""The Nova Micro training job: check the file, build the request, estimate the cost. Dry run.
+"""The Nova Micro training job: check the file, build the request, estimate the cost. Calls nothing.
 
-    python -m finetuning.train_job --data .finetune/data/train.jsonl \\
-        --train-s3 s3://<bucket>/finetune/train.jsonl --output-s3 s3://<bucket>/finetune/out/ \\
-        --role-arn arn:aws:iam::<account>:role/<role>
-
-By default it calls NOTHING: it validates the JSONL, prints the exact
-``CreateModelCustomizationJob`` request and a token count with a cost estimate, and stops.
-Only ``--submit`` sends the request to Bedrock (``boto3`` is imported only then).
-
-Where: Nova Micro can be fine-tuned only in us-east-1 (``config.NOVA_REGION``), so the job,
-the S3 bucket it reads and the tuned model live there, not in Mumbai. That is fine for public
-sample data; say so when you explain it.
+``finetuning/reader/nova_job.py`` sends the request. Nova Micro can be fine-tuned only in us-east-1,
+so the job, the S3 bucket it reads and the tuned model live there, not in Mumbai. That is fine for
+public sample data.
 
 API fields (request syntax, required: baseModelIdentifier, customModelName, jobName,
 outputDataConfig, roleArn, trainingDataConfig). Source, read 2026-12-05:
@@ -19,22 +11,17 @@ outputDataConfig, roleArn, trainingDataConfig). Source, read 2026-12-05:
 
 from __future__ import annotations
 
-import argparse
 import json
 import math
 import re
-import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from finetuning import nova as config
-from finetuning.section_writer.dataset import NOVA_RESERVED
 
 _NAME = re.compile(r"^[a-zA-Z0-9](-*[a-zA-Z0-9+\-.])*$")     # jobName pattern (API reference)
 _MODEL_NAME = re.compile(r"^([0-9a-zA-Z][_-]?){1,63}$")       # customModelName pattern
-_ROLE = re.compile(r"^arn:aws(-[^:]+)?:iam::\d{12}:role/.+$")
 _S3 = re.compile(r"^s3://[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9](/.*)?$")
 
 
@@ -91,7 +78,7 @@ def record_problems(rec: Any) -> list[str]:
             out.append("each turn's content must be a non-empty list of {text}")
             break
     blob = json.dumps(rec)
-    out += [f"contains the reserved word {w!r}" for w in NOVA_RESERVED if w in blob]
+    out += [f"contains the reserved word {w!r}" for w in config.NOVA_RESERVED if w in blob]
     if len(blob) / config.CHARS_PER_TOKEN > config.NOVA_MAX_TOKENS:
         out.append(f"over {config.NOVA_MAX_TOKENS} tokens (estimate)")
     return out
@@ -126,8 +113,8 @@ def build_request(*, job_name: str, model_name: str, role_arn: str, places: S3Pl
         raise ValueError(f"bad job name {job_name!r}")
     if not _MODEL_NAME.match(model_name):
         raise ValueError(f"bad custom model name {model_name!r}")
-    for label, uri in (("--train-s3", train_s3), ("--output-s3", output_s3)):
-        if "<" not in uri and not _S3.match(uri):          # "<bucket>" is a dry-run placeholder
+    for label, uri in (("train_s3", train_s3), ("output_s3", output_s3)):
+        if not _S3.match(uri):
             raise ValueError(f"{label} must be s3://bucket/key, got {uri!r}")
     return {
         "jobName": job_name, "customModelName": model_name, "roleArn": role_arn,
@@ -152,60 +139,3 @@ def estimate(tokens: int, epochs: int) -> tuple[int, str]:
     return trained, (f"about ${trained / 1000 * price:.2f} to train (estimate, {trained:,} tokens "
                      f"x ${price}/1K)" + (f", plus ${store:.2f} a month to keep the model"
                                           if store is not None else ""))
-
-
-def submit(request: dict[str, Any], region: str) -> str:
-    """Send the request. Only ``--submit`` calls this. Returns the job ARN."""
-    import boto3
-    return boto3.client("bedrock", region_name=region).create_model_customization_job(**request)["jobArn"]
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m finetuning.train_job",
-                                 description=__doc__.splitlines()[0])
-    ap.add_argument("--data", required=True, help="train.jsonl from build_dataset")
-    ap.add_argument("--train-s3", default="s3://<bucket>/finetune/train.jsonl",
-                    help="where train.jsonl is (or will be) in S3, in us-east-1")
-    ap.add_argument("--output-s3", default="s3://<bucket>/finetune/out/")
-    ap.add_argument("--role-arn", default="arn:aws:iam::<account>:role/<bedrock-customization-role>")
-    ap.add_argument("--job-name", default=f"aref-section-writer-{datetime.now(UTC):%Y%m%d-%H%M}")
-    ap.add_argument("--model-name", default="aref-section-writer")
-    ap.add_argument("--epochs", type=int, default=config.EPOCHS)
-    ap.add_argument("--learning-rate", type=float, default=config.LEARNING_RATE)
-    ap.add_argument("--region", default=config.NOVA_REGION)
-    ap.add_argument("--submit", action="store_true",
-                    help="really create the job on Bedrock (costs money). Without it: a dry run")
-    args = ap.parse_args(argv)
-
-    problems, records, tokens = validate_jsonl(args.data)
-    print(f"{args.data}: {records} records, about {tokens:,} tokens (characters / 4)")
-    if problems:
-        print(f"NOT VALID ({len(problems)} problems):")
-        for p in problems[:20]:
-            print(f"  - {p}")
-        return 1
-    print("  looks valid for Nova Micro fine-tuning")
-    hyper = hyper_parameters(records, args.epochs, args.learning_rate)
-    placeholders = any("<" in v for v in (args.train_s3, args.output_s3, args.role_arn))
-    request = build_request(job_name=args.job_name, model_name=args.model_name,
-                            role_arn=args.role_arn, places=S3Places(args.train_s3, args.output_s3),
-                            hyper=hyper)
-    trained, cost = estimate(tokens, args.epochs)
-    print(f"region {args.region} · base model {config.NOVA_BASE_MODEL}")
-    print("request (CreateModelCustomizationJob):")
-    print(json.dumps(request, indent=2))
-    print(f"tokens trained: {trained:,} ({tokens:,} x {args.epochs} epochs) · cost: {cost}")
-    if not args.submit:
-        print("DRY RUN: nothing was sent. Add --submit to create the job (it costs money).")
-        return 0
-    if placeholders or not _ROLE.match(args.role_arn):
-        print("refused: --submit needs a real --train-s3, --output-s3 and --role-arn", file=sys.stderr)
-        return 2
-    print(f"submitted: {submit(request, args.region)}")
-    return 0
-
-
-if __name__ == "__main__":
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.exit(main())

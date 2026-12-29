@@ -1,11 +1,13 @@
-# finetuning/: code, data and models for the two fine-tuning projects
+# finetuning/: code, data and models of the question reader
+
+A second project, the section writer (ADR-0027), was retired on 9 Dec 2026 with a negative result
+([evidence](../docs/evidence/fine_tuning_section_writer.md)). Its last commit is fbe6688.
 
 ```
 finetuning/
 ├── reader/            CODE: the question reader (ADR-0032, active). A small tuned model reads a
 │                      sales question into a typed request; code checks it and compiles the SQL.
-├── section_writer/    CODE: the section writer (ADR-0027, retired 9 Dec 2026, kept as the record
-│                      of a negative result). Bronze replay, data set, arms, gate, Nova job (dry run).
+├── train_job.py       CODE: the Nova training request and the check of its file; nova.py = its limits and prices.
 ├── data/              DATA: what the generators write. Small files committed, big files rebuilt.
 │   └── reader/        manifest.json, schema.json, sample.jsonl (+ git-ignored jsonl, hf/, nova/)
 └── models/            MODELS: one model card per tuned model. Weights live in S3, never in git.

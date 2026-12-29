@@ -8,8 +8,8 @@
     python -m finetuning.reader.nova_job cleanup           # deployments, models, bucket, role
 
 Nova Micro can be tuned only in us-east-1, so the data, the job and the deployment live there
-(public sample data; ADR-0032 says so). The request body and the file checks are reused from the
-section writer (``finetuning.train_job``). Every step writes what it did to
+(public sample data; ADR-0032 says so). The request body and the file checks are in
+``finetuning.train_job``. Every step writes what it did to
 ``eval/results/nova_reader_state.json`` so a later step (or a later session) resumes from it.
 """
 
