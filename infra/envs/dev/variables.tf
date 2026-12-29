@@ -94,14 +94,14 @@ variable "secrets_manager_enabled" {
   default     = false
 }
 
-variable "long_investigations_enabled" {
-  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md. On in dev since 28 Dec 2026."
+variable "control_tower_enabled" {
+  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md."
   type        = bool
   default     = true
 }
 
-variable "control_tower_enabled" {
-  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md."
+variable "long_investigations_enabled" {
+  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md. On in dev since 28 Dec 2026."
   type        = bool
   default     = true
 }
