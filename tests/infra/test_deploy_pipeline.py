@@ -637,6 +637,25 @@ def test_promote_is_manual_typed_and_checks_what_it_promotes() -> None:
     assert "required reviewer" in text  # names the second approval, on the prod environment
 
 
+@pytest.mark.parametrize(("name", "env"), [("deploy.yml", "dev"), ("promote.yml", "prod")])
+def test_new_readers_are_let_into_the_warehouse_right_after_the_apply(name: str, env: str) -> None:
+    """29 Dec 2026: the tower's new role could not read the warehouse until the next night's sales run."""
+    steps = load(name)["jobs"][env]["steps"]
+    runs = [str(step.get("run", "")) for step in steps]
+    place = next(i for i, run in enumerate(runs) if '{"step":"grant"}' in run)
+    apply = next(i for i, run in enumerate(runs) if run.strip().endswith("apply tfplan"))
+    smoke = next(i for i, run in enumerate(runs) if "infra/smoke.py" in run)
+    assert apply < place < smoke
+    grant = runs[place]
+    assert f"-chdir=infra/envs/{env} output -raw warehouse_function" in grant
+    skip = grant.index('if [ -z "$FN" ]')
+    assert skip < grant.index("exit 0") < grant.index("aws lambda invoke")       # no warehouse: nothing to do
+    assert grant.index("set -o pipefail") < grant.index("| tee")
+    assert "get('status') == 'granted'" in grant and not steps[place].get("continue-on-error")
+    outputs = (INFRA / "envs" / env / "outputs.tf").read_text(encoding="utf-8")
+    assert 'output "warehouse_function"' in outputs
+
+
 def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws() -> None:
     """ADR-0057: it runs in the release's own commit, and nothing in prod is touched before it passed."""
     steps = load("promote.yml")["jobs"]["prod"]["steps"]

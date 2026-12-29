@@ -3,8 +3,10 @@
 The owner's steps, in order: first dev, then the improvement team's GitHub half, then the right that a promote to
 prod needs. Each step has its command and what to expect.
 
-**State today (29 Dec 2026):** none of these steps has been done. The counts come from Terraform plans on this
-computer, against a stand-in for AWS. The real plan may show more changes, if dev differs from `main`.
+**State today (29 Dec 2026):** the tower is on dev, as release-2b7adfa, and cases have run there on real models. What was seen
+is in the [record](#record) at the end. Nothing of it is on prod. Not run yet: the release gate on real models, the
+improvement team's planted-fault proof, and June 2013 on dev. The counts below come from Terraform plans on a computer,
+against a stand-in for AWS.
 
 ```mermaid
 flowchart LR
@@ -69,12 +71,12 @@ product's daily budget, $0.20 for everybody together.
 
 4. **Merge to `main`.** The push deploys dev ([prod_and_deploys.md](prod_and_deploys.md), step 25).
    You should see the plan guard's line `Plan: 55 to add, <n> to change, 0 to destroy.` (57 with step 3), then
-   `Apply complete!` and the smoke test's `all checks passed`. The smoke test also opens the new addresses,
+   `Apply complete!`, the answer `{"status": "granted"}` of the step that lets new readers into the sales warehouse, and the smoke test's `all checks passed`. The smoke test also opens the new addresses,
    such as `/cases` and `/approvals`. `STOP` means that the plan wants to delete something: nothing was applied.
 
 5. **Follow one case on dev.** This is the first run on real models.
    1. Sign in as an approver, open `/` and press the replay button.
-   2. Watch the board until a case says "Wait for a person". Write down the seconds: they are not measured yet.
+   2. Watch the board until a case says "Wait for a person". Write down the seconds. The first ones are in the record.
    3. Approve with one edit. You should see a ticket in Jira whose title starts with `[Replay]`.
    4. Close it in Jira with the label `cause-confirmed`, then open the case page again. It shows the outcome.
    5. Write down what the case cost: open its trace from the page.
@@ -92,7 +94,7 @@ product's daily budget, $0.20 for everybody together.
 6. **Finish the improvement team's GitHub half.** [improvement_team.md](improvement_team.md), section 2, steps 3 and 4:
    the repository variable `AWS_IMPROVE_ROLE_ARN`, and the setting that lets Actions create pull requests.
 
-7. **Before the first promote: give the deploy role the release gate's right.** The gate asks real models 34
+7. **Before the first promote: give the deploy role the release gate's right.** The gate asks real models 36
    questions, and the role may not call a model yet. This is the only change to the bootstrap.
    ```bash
    $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
@@ -115,7 +117,10 @@ product's daily budget, $0.20 for everybody together.
 | Step | Date | What was seen |
 |---|---|---|
 | 2. Jira check | | |
-| 4. Dev deploy: plan line, release | | |
-| 5. First case: seconds, dollars, ticket | | |
+| 4. Dev deploy: plan line, release | 29 Dec 2026 | release-2b7adfa. The apply succeeded and the smoke test passed. |
+| 5. First press of the replay button (June 2013) | 29 Dec 2026 | Failed: `WarehouseUnavailable ... access denied`. The warehouse keeps its own list of readers. The deploy added the tower's role to the setting, but only the nightly sales run writes that list. Mended by hand with the sales function's `load` step, which answered `{"status": "loaded"}`; the next run worked. Since then the deploy itself lets new readers in ([what to do](control_tower.md#4-look-at-one-case)). |
+| 5. First cases: seconds, dollars, ticket | 29 Dec 2026 | Three replays, of July and September 2013. A replay of July opened 4 cases within 15 seconds. An investigation took 5 to 9 seconds with all four specialists. The forecast team's agent answered over A2A in 40 to 77 seconds. One ticket was approved with an edit and opened in Jira in 7 seconds. Closed in Jira with the label `cause-confirmed`, the case showed "The cause was confirmed". The models cost about $0.0016 for one case. |
+| 5. The words of the tickets | 29 Dec 2026 | Five were read, and four said something untrue about a part of the change. Code writes that sentence now ([ADR-0055](../adr/0055-one-action-behind-an-approval.md)). The new words have not run on dev yet. |
+| Not run yet | | The release gate on real models, the improvement team's planted-fault proof, June 2013 on dev. |
 | 7. Bootstrap plan line | | |
 | 8. Gate scores and cost | | |

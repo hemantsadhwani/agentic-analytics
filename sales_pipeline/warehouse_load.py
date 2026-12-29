@@ -1,6 +1,7 @@
 """Load a published version into the warehouse, then switch the app to it (ADR-0050).
 
     load_live(store, contract, Warehouse(url, readers, names_in))
+    let_readers_in(warehouse)           # a deploy added a reader: no table and no version is touched
 
 Each version gets its own schema, ``sales_<version>``: the gold tables, and on top of them views with
 the names the app has always used (``FactSales``, ``DimProduct``). Nobody reads a schema before it is
@@ -18,7 +19,14 @@ from pathlib import Path
 from typing import Any
 
 from agentic_reporting.data.warehouse import connect
-from agentic_reporting.data.warehouse_write import Readers, copy_rows, drop_old, let_read, table_exists
+from agentic_reporting.data.warehouse_write import (
+    Readers,
+    copy_rows,
+    drop_old,
+    let_read,
+    let_sign_in,
+    table_exists,
+)
 from sales_pipeline.contract import Column, Contract, Table
 from sales_pipeline.names_file import build_names_file
 from sales_pipeline.parquet import read_rows, table_key
@@ -65,6 +73,15 @@ def load_live(store: Store, contract: Contract, warehouse: Warehouse) -> str:
     finally:
         owner.close()
     return schema
+
+
+def let_readers_in(warehouse: Warehouse) -> None:
+    """Every AWS role in ``warehouse.readers`` may sign in as the reader from now on."""
+    owner = connect(warehouse.url, read_only=False)
+    try:
+        let_sign_in(owner, warehouse.readers)
+    finally:
+        owner.close()
 
 
 def _switch_the_app(store: Store, contract: Contract, version: str, names_in: Store) -> None:

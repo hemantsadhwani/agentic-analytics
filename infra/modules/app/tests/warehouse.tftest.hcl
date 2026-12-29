@@ -77,6 +77,10 @@ run "warehouse_off_by_default" {
     && !contains(keys(aws_lambda_function.sales[0].environment[0].variables), "SALES_WAREHOUSE_URL"))
     error_message = "off: no cluster, no right, no setting"
   }
+  assert {
+    condition     = output.warehouse_function == ""
+    error_message = "off: the deploy has no reader to let in"
+  }
 }
 
 run "warehouse_needs_the_sales_pipeline" {
@@ -98,6 +102,10 @@ run "warehouse_load_fills_it_and_the_site_stays" {
   assert {
     condition     = aws_lambda_function.sales[0].environment[0].variables["SALES_WAREHOUSE_URL"] == "dsql://admin@mockclusterid.dsql.ap-south-1.on.aws"
     error_message = "the sales pipeline writes as the owner"
+  }
+  assert {
+    condition     = output.warehouse_function == "aref-dev-sales"
+    error_message = "the deploy asks the sales pipeline's function to let new readers in"
   }
   assert {
     condition = (!contains(keys(local.chat_env), "SALES_NAMES_KEY") && local.sales_data_key == var.data_key

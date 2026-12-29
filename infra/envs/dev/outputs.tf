@@ -25,3 +25,4 @@ output "tower_function" { value = module.app.tower_function }
 output "sales_bucket" { value = module.app.sales_bucket }
 output "sales_state_machine_arn" { value = module.app.sales_state_machine_arn }
 output "sales_databases" { value = module.app.sales_databases }
+output "warehouse_function" { value = module.app.warehouse_function }

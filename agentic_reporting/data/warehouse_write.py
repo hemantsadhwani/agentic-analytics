@@ -65,14 +65,19 @@ def _copy_batch(connection: Any, table: str, columns: Sequence[str], batch: Sequ
             copy.write_row(row)
 
 
-def let_read(owner: Any, schema: str, readers: Readers) -> None:
-    """The reader role sees this schema and can change nothing. Aurora DSQL ties it to the AWS roles."""
-    if not readers.role:
-        return
+def let_sign_in(owner: Any, readers: Readers) -> None:
+    """The reader role exists, and Aurora DSQL lets these AWS roles use it. Safe to repeat."""
     if owner.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (readers.role,)).fetchone() is None:
         owner.execute(f"CREATE ROLE {readers.role} WITH LOGIN")
     for arn in readers.arns:
         owner.execute(f"AWS IAM GRANT {readers.role} TO '{arn}'")
+
+
+def let_read(owner: Any, schema: str, readers: Readers) -> None:
+    """The reader role sees this schema and can change nothing."""
+    if not readers.role:
+        return
+    let_sign_in(owner, readers)
     owner.execute(f"GRANT USAGE ON SCHEMA {schema} TO {readers.role}")
     owner.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {readers.role}")
 

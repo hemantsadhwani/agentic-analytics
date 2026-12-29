@@ -1,4 +1,4 @@
-"""The action agent's cases: does code pick the right ticket, and does the model write it well enough?
+"""The action agent's cases: does code pick the right ticket, and does the model open it well enough?
 
     python -m eval.action_eval --fake                                    # offline, $0, runs in the tests
     python -m eval.action_eval --provider bedrock-converse --model M     # real calls (cents); not in CI
@@ -7,12 +7,15 @@ The cases are in ``agentic_reporting/agents/action/evals/cases.json``. A case is
 
 * code picked the ticket the file names, or none;
 * the model's own draft passed the check (``draft_check.py``), with at most one repair;
-* the ticket names what was sold and the month, and all six rules pass.
+* the ticket names what was sold and the month, and all six rules pass;
+* what it says about the part with most of the change is true: its own units, "more than the whole change"
+  only for a share over 100%, and nothing about a part without a name.
 
 The share of right cases is the score; ``agent.yaml`` holds the pass mark. ``--fake`` runs every case with
-four scripted writers: a good one; one whose first draft has an invented number or a cause word; and two
-that never repair it. The last two must end with code's own text, never with the invented words. That
-proves the graph and the check. It says nothing about a real model.
+five scripted writers: a good one; one whose first draft has an invented number or a cause word; and three
+that never repair it. One of these writes the untrue sentence that a real model wrote on dev. The three must
+end with code's own text, never with their words. That proves the graph and the check. It says nothing about
+a real model.
 """
 
 from __future__ import annotations
@@ -39,18 +42,19 @@ FOLDER = agent_folder("action")
 CASES = FOLDER / "evals" / "cases.json"
 OPENED = datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
 INVENTED = "4321"
+REFUSED = "the draft was refused"
 
 
 # --- the scripted writers ---------------------------------------------------------------------------
 
 class GoodWriter:
-    """Writes a correct ticket from the facts in the message, as a good model should."""
+    """Writes a correct title and opening from the facts in the message, as a good model should."""
 
     name, model = "fake", "fake-ticket"
 
     def complete(self, *, system: str, messages: list[dict[str, Any]], max_tokens: int,
                  schema: Any = None, cache_system: bool = True) -> LLMResponse:
-        """One reply: a title and a body."""
+        """One reply: a title and an opening."""
         message = messages[-1]["content"]
         brief = json.loads(message.split(f"{FACTS_MARKER}\n", 1)[1].split("\n", 1)[0])
         draft = self.spoil(self.draft(brief), repairing=REPAIR_MARKER in message)
@@ -60,19 +64,8 @@ class GoodWriter:
                            cost_usd=0.0, structured_mode="native")
 
     def draft(self, brief: dict[str, Any]) -> TicketDraft:
-        """The ticket in plain words."""
-        part = brief["part_with_most_of_the_change"]
-        middle = f" {self.size_of(part)}" if part else ""
-        return TicketDraft(title=brief["what_happened"],
-                           body=f"{brief['what_happened']}.{middle} {brief['ask']}")
-
-    def size_of(self, part: dict[str, Any]) -> str:
-        """How much of the change the part holds, as rule 6 of the prompt says."""
-        if "share_pct" in part:
-            return f"{part['part']} holds {part['share_pct']:.0f}% of the change."
-        moved = "fell" if part["change_units"] < 0 else "rose"
-        return (f"The {part['part']} {part['split']} {moved} by {abs(part['change_units']):,.0f} units, "
-                f"{part['size']}.")
+        """What happened, in plain words."""
+        return TicketDraft(title=brief["what_happened"], opening=f"{brief['what_happened']}.")
 
     def spoil(self, draft: TicketDraft, *, repairing: bool) -> TicketDraft:
         """What this writer gets wrong: nothing."""
@@ -84,7 +77,7 @@ class CarelessWriter(GoodWriter):
 
     def spoil(self, draft: TicketDraft, *, repairing: bool) -> TicketDraft:
         """Wrong once."""
-        wrong = TicketDraft(title=draft.title, body=f"{INVENTED} units, because of rain.")
+        wrong = TicketDraft(title=draft.title, opening=f"{INVENTED} units, because of rain.")
         return draft if repairing else wrong
 
 
@@ -93,7 +86,16 @@ class InventingWriter(GoodWriter):
 
     def spoil(self, draft: TicketDraft, *, repairing: bool) -> TicketDraft:
         """Wrong every time."""
-        return TicketDraft(title=draft.title, body=f"We lost {INVENTED} units. Please check.")
+        return TicketDraft(title=draft.title, opening=f"We lost {INVENTED} units.")
+
+
+class CopyingWriter(GoodWriter):
+    """It fills in the example sentence that the prompt once held, as Gemma did on dev on 29 Dec 2026."""
+
+    def spoil(self, draft: TicketDraft, *, repairing: bool) -> TicketDraft:
+        """Wrong every time, and no number in it is invented."""
+        copied = "The colour split fell, more than the whole change. Please check what changed there."
+        return TicketDraft(title=draft.title, opening=f"{draft.opening} {copied}")
 
 
 class SilentWriter(GoodWriter):
@@ -114,8 +116,9 @@ def case_of(row: dict[str, Any]) -> Case:
     else:
         sighting = RangeMiss(**{name: row[name] for name in ("series", "month", "forecast", "actual")})
     case = open_case(sighting, trace_id="action-eval", release="local", opened_at=OPENED)
-    part, change = row.get("clear_part"), row.get("clear_part_change_units")
-    facts = [Fact(name="clear_part_change_units", value=change, unit="units")] if change else []
+    part = row.get("clear_part")
+    facts = [Fact(name=name, value=row[name], unit="units")
+             for name in ("change_units", "clear_part_change_units") if name in row]
     left = {"investigate": {"finding": Finding(sentences=[f"{case.title}."], facts=facts,
                                                clear_part=ClearPart(**part) if part else None,
                                                region=case.series.partition("|")[2])},
@@ -133,11 +136,26 @@ def problems_of(row: dict[str, Any], after: Case) -> list[str]:
         return [] if after.closed_as == "no_action" else ["a ticket was proposed, and none fits"]
     if action is None or {"kind": action.kind, "owner": action.owner} != wanted:
         return [f"the wrong ticket was picked: {action and (action.kind, action.owner)}"]
-    found = [f"the draft was refused: {action.draft_refused}"] if action.draft_refused else []
+    found = [f"{REFUSED}: {action.draft_refused}"] if action.draft_refused else []
     text = f"{action.title} {action.body}"
     found += [f"the ticket does not name {words}" for words in _must_name(row)
               if words.lower() not in text.lower()]
+    found += _untrue_about_the_part(row, action.body)
     return found + [result.reason for result in check_rules(after, Today(tickets=0)) if not result.passed]
+
+
+def _untrue_about_the_part(row: dict[str, Any], body: str) -> list[str]:
+    """What the text says about the part and the figures of the case do not."""
+    part, units = row.get("clear_part"), row.get("clear_part_change_units")
+    named = bool(part and units and not row.get("no_name"))
+    found = []
+    if ("whole change" in body) != (named and part["share_pct"] > 100):
+        found.append("the text is wrong about the whole change")
+    if part and row.get("no_name") and re.search(rf"\b({part['part']}|{part['split']})\b", body):
+        found.append("the text mentions a part without a name")
+    if named and not re.search(rf"The {part['part']} [a-z ]+ by {abs(units):,} units", body):
+        found.append("the units of the part are not next to it")
+    return found
 
 
 def _must_name(row: dict[str, Any]) -> list[str]:
@@ -165,9 +183,10 @@ def run(writer: Provider) -> Outcome:
 # --- the command line -----------------------------------------------------------------------------------
 
 def _code_wrote_all(outcome: Outcome) -> bool:
-    """Every ticket has code's text and says that the draft was refused; the invented number is nowhere."""
-    return all(action.draft_refused and not re.search(INVENTED, action.title + action.body)
-               for action in outcome.actions)
+    """Every ticket has code's text and says that the draft was refused; nothing else is wrong with it."""
+    only_refused = all(len(found) == 1 and found[0].startswith(REFUSED) for found in outcome.wrong.values())
+    return only_refused and all(action.draft_refused and INVENTED not in action.title + action.body
+                                for action in outcome.actions)
 
 
 def fake_checks() -> dict[str, bool]:
@@ -176,6 +195,7 @@ def fake_checks() -> dict[str, bool]:
         "a good writer: every case right": (GoodWriter(), lambda outcome: outcome.score == 1.0),
         "a careless writer: every draft repaired": (CarelessWriter(), lambda outcome: outcome.score == 1.0),
         "an inventing writer: code's text on every ticket": (InventingWriter(), _code_wrote_all),
+        "a copying writer: code's text on every ticket": (CopyingWriter(), _code_wrote_all),
         "a silent writer: code's text on every ticket": (SilentWriter(), _code_wrote_all)}
     return {name: passes(run(writer)) for name, (writer, passes) in expected.items()}
 

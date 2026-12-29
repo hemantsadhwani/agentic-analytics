@@ -1,11 +1,11 @@
 # What the action agent is, may use and is tested on (docs/guide/agent_yaml_template.yaml explains each field).
 name: action
-job: Write the title and at most three sentences of one ticket from the typed facts of a case.
+job: Write the title and the opening of one ticket from the typed facts of a case; code writes the part and the ask.
 owner: Sales control tower team
 pattern: [prompt chain, evaluator and repair]
 models:
   - id: google.gemma-3-12b-it
-    used_for: the words of the ticket
+    used_for: the title and the opening of the ticket
   - id: deepseek.v3.2
     used_for: the backup when the model above cannot answer
 prompts: [ticket]

@@ -41,7 +41,7 @@ Step = Literal["open", "investigate", "review", "propose", "rules", "wait_for_pe
 ClosedAs = Literal["ticket_opened", "no_action", "refused_by_rules", "rejected", "dismissed",
                    "not_decided", "stopped_by_limit", "failed"]
 Verdict = Literal["keep", "watch", "re_evaluate"]                   # the demand agent's (its contract)
-EditReason = Literal["wrong_emphasis", "wording", "hedging", "too_long", "missing_point"]
+EditReason = Literal["wrong_fact", "wrong_emphasis", "wording", "hedging", "too_long", "missing_point"]
 TicketKind = Literal["data_gap", "model_review", "sales_change"]
 RuleName = Literal["allowed_kind", "allowed_owner", "one_ticket_per_case", "daily_cap",
                    "no_personal_data", "safe_text"]

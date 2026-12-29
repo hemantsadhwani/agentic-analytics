@@ -2,6 +2,14 @@
 
 **Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). Not deployed yet, and not run on real models. Tested against a small Jira of our own, not yet against the real one.
 
+**Changed on 29 Dec 2026, after the first run on real models (on dev).** The model writes less than this page first said. It writes the title and the opening. Code writes the sentence about the part and the ask.
+- **What was seen:** five tickets were read. Four said something untrue, and every number in them was one of the facts. An example: "The Reseller split fell by 245 units, more than the whole change." The part fell by 229 of 245 units.
+- **Why:** the prompt held an example sentence about a part, and the model copied it into every ticket. The number check cannot see a right number in a false sentence. The offline tests use a scripted model, so they did not show it.
+- **What changed:** code writes "The Reseller channel fell by 229 units from the month before, 93.5% of the change." A part without a name in the data ("NA") gets no sentence. The check now refuses a draft that writes about a part or asks for something. The five cases are in the eval set. The new words have not run on a real model yet.
+- **A new reason code** for an edit or a rejection: `wrong_fact`, "A fact is wrong".
+
+The same day a ticket was opened in the real Jira from dev, after an approver's edit, and its outcome came back.
+
 **In one line:** One thing: open a ticket, through one tool, after rules in code and an approver's yes.
 
 ## The problem
@@ -48,7 +56,7 @@ flowchart LR
 python -m pytest tests/agents/action
 python -m eval.action_eval --fake
 ```
-The first runs a case to a ticket in a small Jira on your computer. The second drafts 16 tickets with scripted writers.
+The first runs a case to a ticket in a small Jira on your computer. The second drafts 21 tickets with scripted writers.
 
 ## In short
 > The agents may do one thing outside the product: open a ticket. Code decides which ticket and for whom. A model writes three sentences, and code checks them. Rules run first, then an approver decides, and one tool opens it once. The model never holds the tool, so nothing it reads can make it act.
@@ -88,7 +96,7 @@ The first runs a case to a ticket in a small Jira on your computer. The second d
 
 **A replay and Jira.** A replay case may reach Jira, but only after an approver's decision, and at most 5 tickets a day. Its title starts with "[Replay]" and it carries the label `replay`. A visitor may press the replay button. A visitor never decides, so a visitor never causes a ticket.
 
-**An edit** needs one of the five reason codes of `approval.py`: `wrong_emphasis`, `wording`, `hedging`, `too_long`, `missing_point`.
+**An edit** needs one of the six reason codes of `core/feedback_record.py`: `wrong_fact`, `wrong_emphasis`, `wording`, `hedging`, `too_long`, `missing_point`.
 
 **The outcome** of a closed ticket: `cause_confirmed`, `not_the_cause` or `no_action_needed`. It goes to the feedback record ([ADR-0056](0056-one-feedback-record.md)).
 

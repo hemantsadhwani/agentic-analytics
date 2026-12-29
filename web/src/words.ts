@@ -96,8 +96,9 @@ export const DECISIONS: Record<AuditRow["decision"], Named> = {
   outcome: { text: "Ticket closed", tone: "info" },
 };
 
-/** Why an approver changed or rejected a ticket: the five codes they can pick from. */
+/** Why an approver changed or rejected a ticket: the codes they can pick from. */
 export const REASONS: Record<Reason, string> = {
+  wrong_fact: "A fact is wrong",
   wrong_emphasis: "Wrong emphasis",
   wording: "Wording",
   hedging: "Not clear enough",

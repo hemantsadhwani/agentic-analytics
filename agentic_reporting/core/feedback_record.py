@@ -20,7 +20,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 Signal = Literal["approve", "reject", "edit", "dismiss", "thumb_up", "thumb_down", "correction",
                  "check_failed", "repair_used", "refused", "limit_hit", "outcome"]
 
-EDIT_REASONS = ("wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
+# What a person says is wrong with a text. ``wrong_fact``: it is untrue, even when each number is right.
+EDIT_REASONS = ("wrong_fact", "wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
 # What a check can find: in a text, then in the query a model wrote.
 CHECKS = ("wrong_number", "wrong_period", "no_source", "cause_word", "too_long", "wrong_format",
           "wrong_query")

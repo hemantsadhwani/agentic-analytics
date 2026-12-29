@@ -87,6 +87,17 @@ def test_failures_group_by_agent_signal_reason_and_prompt_hash() -> None:
     assert groups[0].name == "investigation check failed cause word"
 
 
+@pytest.mark.parametrize("signal", ["reject", "edit"])
+def test_a_ticket_that_says_something_untrue_is_a_failure_of_its_own_kind(tmp_path: Any, signal: str) -> None:
+    ticket = {"signal": signal, "agent": "action", "by": "u:asha",
+              "prompt": {"name": "ticket", "hash": "0" * 12}}
+    write_day(LocalBlobs(tmp_path), "2026-12-29",
+              a_failure(**ticket, reason="wrong_fact").to_json_line(),
+              a_failure(**ticket, id="f-2", reason="wording").to_json_line())
+    groups = group(collect(LocalBlobs(tmp_path), TODAY).failures)
+    assert {one.name for one in groups} == {f"action {signal} wrong fact", f"action {signal} wording"}
+
+
 def test_a_model_names_the_group_and_code_takes_over_when_the_name_is_bad() -> None:
     first = group([a_failure()])[0]
     assert name_group(says(GroupTitle(name="summary states a cause")), first).name == "summary states a cause"

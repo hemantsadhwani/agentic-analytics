@@ -3,8 +3,8 @@
 How to switch the tower on, prepare a demo, look at a case that failed, and switch it off. Profile `agentic`,
 ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today (29 Dec 2026):** the switch is on for dev and off for prod. It is not deployed yet, so no command on this
-page has been run. The owner's steps for the first deploy: [first_deploy_of_the_tower.md](first_deploy_of_the_tower.md).
+**State today (29 Dec 2026):** the switch is on for dev and off for prod. It is on dev since today, as release-2b7adfa
+([what was seen](first_deploy_of_the_tower.md#record)). The owner's steps for the first deploy: [first_deploy_of_the_tower.md](first_deploy_of_the_tower.md).
 How a case moves through the code: [start here](../guide/start_here.md).
 
 ```bash
@@ -40,7 +40,8 @@ person". `<case id>-act-<number>` opens the ticket after a yes.
 
 1. Sign in as an approver, open the control room (`/`) and press **Warm up before a demo**. It sends
    `POST /api/tower/warmup`, which wakes the graph database and the demand agent, and starts one replay.
-2. Wait until a case says "Wait for a person". How long that takes is not measured yet.
+2. Wait until a case says "Wait for a person". On dev the cases opened within 15 seconds. An investigation then took 5 to 9
+   seconds, and the forecast team's agent 40 to 77 seconds.
 3. Press the replay button when you show it. Your prepared case stays usable until a case of the new run waits.
 
 Each press takes the next month in turn: June, July, September 2013. June opens five cases. The turn is remembered for
@@ -67,9 +68,17 @@ Each step writes one log line, `tower_step`: the case, the step, the time, and t
 |---|---|---|
 | Closed as `stopped_by_limit` | A day's cap or the kill switch stopped it before the agents started. The first row says which. | For a cap, wait until 00:00 UTC. Nothing is broken, and the alarm does not ring. |
 | Closed as `failed` | A step failed three times. The alarm rings. | Read the log line. Press replay for a new case. |
+| `WarehouseUnavailable ... access denied` in the log, and no case opens | The function's role is not on the sales warehouse's own list of readers. The deploy adds new readers after the apply, in the step "Let every function that reads the sales warehouse sign in to it". | Read that step of the last deploy. By hand, safe to repeat: the command below the table. Then press replay again. |
 | "The demand agent did not answer" | The review took over three minutes, or that agent is down. The case went on without it. | [Its runbook](demand_agent.md). |
 | "The ticket could not be opened yet" | The yes is kept: the case shows it (`yes_kept`). | After two minutes any approver sends the same decision again (for a replay case, its owner). No second ticket, no second audit row. |
 | No live case after a sales run | The newest month had nothing new to say, or its case is open already. | Nothing. One series and month gives one live case. |
+
+Let every reader into the sales warehouse. It changes no data:
+
+```bash
+aws lambda invoke --function-name aref-<env>-sales --cli-binary-format raw-in-base64-out \
+  --payload '{"step":"grant"}' /dev/stdout          # {"status": "granted"}
+```
 
 ## 5. Switch it off
 
@@ -87,7 +96,7 @@ The chat, the reports and the investigations do not depend on any of this.
 ## 6. Cost
 
 - **Idle: about $0.30 a month**, for the one alarm: it reads three metrics, $0.10 each.
-- **One case:** not measured on real models. Step Functions makes about 14 state changes for a first run, $0.0004
+- **One case:** the models cost about $0.0016 on dev (29 Dec 2026). Step Functions makes about 14 state changes for a first run, $0.0004
   at $0.000025 each.
 
 ## 7. Run it on your own computer

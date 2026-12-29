@@ -16,7 +16,7 @@ flowchart LR
     P[Prompt file and its hash] --> T[On a text model call's trace]
     P --> R[Release record: prompts, models, scores by agent]
     Y[agent.yaml] --> R
-    R --> G{Release gate: 34 questions, real models}
+    R --> G{Release gate: 36 questions, real models}
     G -- at or above the marks --> O[Prod]
     G -- below --> X[Refused]
 ```
@@ -40,7 +40,7 @@ flowchart LR
 - It does not ask the graph database, the fine-tuned question reader or the picture prompts.
 - **Not every model call has a stamp.** Text model calls carry the agent, the prompt's name and hash, and the release. Three kinds carry none: screening a document, reading pictures and scans, and embeddings (text turned into numbers for search). The Agents page lists them.
 - Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.
-- 34 questions catch a broken prompt, not a small loss of quality.
+- 36 questions catch a broken prompt, not a small loss of quality.
 - A recorded reply shows what the model said then. The gate must ask it again when a prompt or a model changes.
 
 ## Try it
@@ -50,7 +50,7 @@ python -m agentic_reporting.core.release_record --check  # the committed record 
 ```
 
 ## In short
-> For a text that a model wrote, I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 34 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
+> For a text that a model wrote, I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 36 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
 
 ## New words
 | Word | Meaning |

@@ -4,9 +4,11 @@ Public repo, and the ONLY home of this product (6 Dec 2026). It is the **Sales C
 sales, explains what changed and proposes the next step; a person approves. Around it: a sales chat, reports, forecasts and
 investigations. A model writes the words; a deterministic checker owns every number. Never build it in a second copy.
 
-**State on 29 Dec 2026.** Live: chat, reports, forecasts, investigations, the demand agent. **Built, not deployed yet, not run on real
-models:** the control tower, the action agent, the tickets server, the feedback file, the release gate, the improvement team
-([plan and record](docs/plans/2026-12-29-sales-control-tower.md), [first deploy](docs/runbooks/first_deploy_of_the_tower.md)).
+**State on 29 Dec 2026.** Live: chat, reports, forecasts, investigations, the demand agent. **On dev since 29 Dec 2026
+(release-2b7adfa), nothing of it on prod:** the control tower, the action agent, the tickets server, the feedback file, the improvement team.
+Three replays ran on real models there: about $0.0016 of model cost a case, and one ticket opened in Jira after an approver's yes. **Not run yet:** the
+release gate on real models, the improvement team's planted-fault proof, June 2013 on dev
+([what was seen](docs/runbooks/first_deploy_of_the_tower.md#record), [plan and record](docs/plans/2026-12-29-sales-control-tower.md)).
 
 **Deployed only from this repo by GitHub Actions** (role `aref-deploy` trusts this repo's
 `main` and environment `prod`): prod https://d3qg87rr4x62it.cloudfront.net,
@@ -64,7 +66,7 @@ ENDS. A person's yes starts `act`. Nothing waits inside AWS; a case waits in the
 
 **How agents talk** (ADR-0054). Typed state inside a team, MCP to a tool, A2A only to another team's agent, files to the improvement team.
 
-**The action agent** (ADR-0055). Code picks the ticket, a model writes its words, six rules run, a person decides, one MCP tool opens it. Only the
+**The action agent** (ADR-0055). Code picks the ticket, a model writes the title and the opening, code writes the part and the ask, six rules run, a person decides, one MCP tool opens it. Only the
 tower's step role may open a ticket (`TICKETS_WRITERS`). Owners and limits: `specs/tickets.yaml`. The Jira secret is read by one function and never logged.
 
 **Investigations** (ADR-0035). `gate.py` (code) > every split measured by code (`code_first.py`) > four specialists at once > `checker.py` (code) > at most one more
@@ -140,7 +142,7 @@ deployed product refuses to start with it. Not the same as the tower's replay bu
   `limits.cost_usd` is a number only where code stops the run at it, else `none` with a comment that says what applies.
   Change the file with the code.
 * **The release record is committed** (`agentic_reporting/release_record.json`). Change a prompt, a model, a skill or a spec, a comment in a spec too, and write it again. CI fails otherwise.
-* **A release must pass the gate** before prod: `agents/<agent>/evals/gate.json`, 34 questions on the real models, at most $0.10. A failure that people met becomes a new question.
+* **A release must pass the gate** before prod: `agents/<agent>/evals/gate.json`, 36 questions on the real models, at most $0.10. A failure that people met becomes a new question.
 * **Three kinds of commit, never mixed:** delete only, move only, change. A move changes no line but imports and paths.
 * **Feedback holds codes, never text.** A new signal or reason goes into `core/feedback_record.py`.
 * **Words:** the watcher is code; the product is not called "live" where it is not deployed; "replay" is the button, "recorded replies" are for tests.
