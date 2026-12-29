@@ -55,6 +55,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     filter { prefix = local.long_files }
     expiration { days = 90 }
   }
+  # The nightly feedback files name people by their id: they go when the signals in the table go
+  # (feedback.py KEEP_DAYS).
+  rule {
+    id     = "expire-feedback"
+    status = "Enabled"
+    filter { prefix = "${local.feedback_prefix}/" }
+    expiration { days = 90 }
+  }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }
 
