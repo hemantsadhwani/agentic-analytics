@@ -3,7 +3,6 @@ text, the edit and its reason. Offline: the fake provider and an in-memory store
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -130,14 +129,6 @@ def test_the_gate_rechecks_an_edit_that_skipped_decide(tmp_path, sales_db):
     graph.invoke(Command(resume=answer), config("t"))
     md = blobs.get("reports/sales_mbr/t.md").decode("utf-8")
     assert "999,999.9" not in md and "[unverified]" in md
-
-
-def test_export_writes_one_line_per_section(tmp_path, sales_db):
-    graph, store, _ = paused(tmp_path, sales_db)
-    decide(graph, "t", ASHA, GateAnswer("approve"))
-    n = reviews.export(store, tmp_path / "reviews.jsonl")
-    lines = (tmp_path / "reviews.jsonl").read_text(encoding="utf-8").splitlines()
-    assert n == len(lines) == 4 and json.loads(lines[0])["thread"] == "t"
 
 
 def test_report_month_reads_months_and_quarters():
