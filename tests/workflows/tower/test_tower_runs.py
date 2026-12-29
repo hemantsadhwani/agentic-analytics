@@ -129,6 +129,28 @@ def test_a_yes_is_kept_when_the_ticket_cannot_be_opened(world: TowerWorld,
     assert store.read(world.state, ASHA, case.id).closed_as == "ticket_opened"
 
 
+def test_an_act_run_without_a_yes_ends_and_leaves_the_case_waiting(world: TowerWorld) -> None:
+    world.press(ASHA, "2013-09")
+    case = waiting(world)[0]
+    world.runs.act(case.id)
+    world.finish()
+    assert store.read(world.state, ASHA, case.id) == case
+    run = next(run for name, run in world.machine.executions.items() if "-act-" in name)
+    assert (run.status, run.pause_seconds) == ("SUCCEEDED", 0)
+
+
+def test_a_mistake_in_our_own_code_is_not_tried_again(world: TowerWorld) -> None:
+    asked: list[str] = []
+
+    def refuse(payload: dict[str, Any]) -> None:
+        if payload["step"] == "rules":
+            asked.append(payload["case"])
+            raise ValueError("no such move")
+    world.before_step = refuse
+    world.press(ASHA, "2013-09")
+    assert len(asked) == len(set(asked)) == 2
+
+
 def _acting(act: Any) -> Any:
     from unittest import mock
 

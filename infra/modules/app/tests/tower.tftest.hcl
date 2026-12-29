@@ -127,7 +127,8 @@ run "on" {
   assert {
     condition = (jsondecode(aws_sfn_state_machine.tower[0].definition).TimeoutSeconds == 2 * 3600
       && jsondecode(aws_sfn_state_machine.tower[0].definition).States.Investigate.TimeoutSeconds == 330
-      && length(jsondecode(aws_sfn_state_machine.tower[0].definition).States.Investigate.Retry) == 2
+      && length(jsondecode(aws_sfn_state_machine.tower[0].definition).States.Investigate.Retry) == 3
+      && jsondecode(aws_sfn_state_machine.tower[0].definition).States.Investigate.Retry[0].MaxAttempts == 0
     && jsondecode(aws_sfn_state_machine.tower[0].definition).States.Open.Parameters.FunctionName == aws_lambda_function.tower[0].arn)
     error_message = "the definition file is filled with this environment's numbers"
   }

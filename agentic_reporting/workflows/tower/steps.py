@@ -119,10 +119,11 @@ STEPS: dict[Step, Callable[[Bench, Case, Worklog], Did]] = {
 
 def run_step(bench: Bench, event: dict[str, Any]) -> dict[str, Any]:
     """Do one step: read the case, call its function in ``STEPS``, save the case. ``event`` holds the step,
-    the case id and the owner; the reply holds the ids and the word the state machine chooses by."""
+    the case id and the owner; the reply holds the ids and the word the state machine chooses by. A run of
+    ``act`` without a person's yes ends at once, and the case goes on waiting."""
     step = event["step"]
     case = store.read(bench.state, event["owner"], event["case"])
-    if case is None or case.status == "close":
+    if case is None or case.status == "close" or (step == "act" and not case.said_yes):
         return _reply(event, END)
     path = PATHS[case.kind]
     if path.index(case.status) <= path.index(step):

@@ -1,6 +1,12 @@
 [
   {
     "ErrorEquals": [
+      "ValueError"
+    ],
+    "MaxAttempts": 0
+  },
+  {
+    "ErrorEquals": [
       "Lambda.TooManyRequestsException",
       "Lambda.ServiceException",
       "Lambda.AWSLambdaException",
