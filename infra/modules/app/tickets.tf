@@ -9,7 +9,11 @@
 # The same zip as the chat, with another handler (agentic_reporting/agents/action/tickets_lambda.py).
 #
 # Who may call it: a role that carries data.aws_iam_policy_document.call_tickets. The chat's role gets it
-# here; the tower's step role gets it in its own file. Nobody else.
+# here; the tower's step role gets it in its own file. Nobody else. They may call the function's URL only.
+#
+# Who may open a ticket: the roles in local.tickets_writer_roles, and that is the tower's step role alone. Both
+# tools share the one URL and AWS cannot tell them apart, so the function checks the role that AWS names in the
+# event (tickets_lambda.py). A direct call could bring a made-up event, so nobody gets the right to one here.
 #
 # The Jira secret is made by hand (docs/runbooks/tickets_and_jira.md), so its value is never in Terraform's
 # state. This file knows only its name. An empty name: Jira is off, and no role here may read any secret.
@@ -39,6 +43,10 @@ locals {
   tickets_timeout = 60 # seconds; ticket_items.py holds a key for longer than this (BUSY_SECONDS)
   # Secrets Manager adds six random characters to a secret's ARN: ?????? is exactly them.
   jira_secret_arn = "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${var.jira_secret_name}-??????"
+  # The names of the roles that may open a ticket. Empty: nobody can, and every approved case waits without one.
+  # THE TOWER FILLS THIS: when tower.tf is in this module, write aws_iam_role.tower[*].name here. Never the
+  # chat's role: it takes text from everybody, and it only needs to read how a ticket is doing.
+  tickets_writer_roles = []
   # For every function that calls the tickets server (api.tf, the tower). Empty while off.
   tickets_env = local.tickets_on ? {
     TICKETS_MCP_URL = "${aws_lambda_function_url.tickets[0].function_url}mcp" # the URL ends in "/"
@@ -92,6 +100,7 @@ resource "aws_lambda_function" "tickets" {
     variables = merge({
       STATE_TABLE      = aws_dynamodb_table.state[0].name
       PRODUCT_URL      = local.site_url # a Jira ticket links back to its case
+      TICKETS_WRITERS  = join(",", local.tickets_writer_roles)
       PYTHONIOENCODING = "utf-8"
     }, local.jira_on ? { JIRA_SECRET_ID = var.jira_secret_name } : {})
   }
@@ -105,6 +114,7 @@ resource "aws_lambda_function_url" "tickets" {
 }
 
 # The right to call this one function by its URL, signed. AWS checks both actions, as in mcp.tf.
+# The second one holds for calls through the URL only: see "Who may open a ticket" above.
 data "aws_iam_policy_document" "call_tickets" {
   count = local.tickets_on ? 1 : 0
   statement {
@@ -121,6 +131,11 @@ data "aws_iam_policy_document" "call_tickets" {
     sid       = "CallTheTicketsFunction"
     actions   = ["lambda:InvokeFunction"]
     resources = [aws_lambda_function.tickets[0].arn]
+    condition {
+      test     = "Bool"
+      variable = "lambda:InvokedViaFunctionUrl"
+      values   = ["true"]
+    }
   }
 }
 

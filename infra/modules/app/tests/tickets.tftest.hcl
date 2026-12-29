@@ -113,6 +113,25 @@ run "on_without_jira" {
   }
 }
 
+run "one_role_may_open_a_ticket_and_nobody_may_call_the_function_directly" {
+  command = apply
+  variables { tickets_enabled = true }
+  assert {
+    condition     = aws_lambda_function.tickets[0].environment[0].variables["TICKETS_WRITERS"] == join(",", local.tickets_writer_roles)
+    error_message = "the function knows the roles that may open a ticket"
+  }
+  assert {
+    condition     = !contains(local.tickets_writer_roles, aws_iam_role.chat.name)
+    error_message = "the chat service reads a ticket's status and never opens a ticket"
+  }
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.call_tickets[0].statement :
+      anytrue([for c in s.condition : c.variable == "lambda:InvokedViaFunctionUrl" && c.values == tolist(["true"])])
+    if contains(s.actions, "lambda:InvokeFunction")])
+    error_message = "a direct call could bring an event with a made-up role, so nobody gets the right to one"
+  }
+}
+
 run "on_with_jira_the_grants_are_no_wider" {
   command = apply
   variables {

@@ -220,3 +220,40 @@ def client_of(jira: FakeJira) -> JiraClient:
 def jira_store(jira: FakeJira) -> JiraTickets:
     """The Jira store over the fake."""
     return JiraTickets(client_of(jira), PRODUCT)
+
+
+# --- the tickets function behind its signed address -----------------------------------------------------
+
+class FunctionUrl:
+    """The client's HTTP way to the tickets function, with the hop to AWS replaced by a direct call to the
+    handler. ``signed_by`` sets the ARN that AWS would name as the caller."""
+
+    def __init__(self, patch: Any) -> None:
+        import httpx2
+        from botocore.credentials import Credentials
+
+        from agentic_reporting.agents.action import tickets_client
+        self.seen: list[dict[str, Any]] = []
+        self.arn: object = None
+        signature = tickets_client.SigV4(credentials=Credentials("AKIDEXAMPLE", "secret"))
+        real_client = httpx2.AsyncClient
+        patch.setattr(tickets_client, "SigV4", lambda: signature)
+        patch.setattr(tickets_client.httpx2, "AsyncClient", lambda **options: real_client(
+            **options, transport=httpx2.MockTransport(self._answer)))
+        patch.setenv("TICKETS_MCP_URL", "https://abc.lambda-url.ap-south-1.on.aws/mcp")
+
+    def signed_by(self, arn: object) -> None:
+        """From now on this caller signs."""
+        self.arn = arn
+
+    async def _answer(self, sent: Any) -> Any:
+        import anyio
+        import httpx2
+        from test_cloud_dev import to_event
+
+        from agentic_reporting.agents.action import tickets_lambda
+        event = to_event(sent)
+        event["requestContext"]["authorizer"] = {"iam": {"accountId": "111122223333", "userArn": self.arn}}
+        self.seen.append(event)
+        reply = await anyio.to_thread.run_sync(tickets_lambda.handler, event)
+        return httpx2.Response(reply["statusCode"], headers=reply["headers"], content=reply["body"].encode())

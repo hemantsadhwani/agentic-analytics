@@ -29,7 +29,7 @@ from agentic_reporting.agents.action.tickets_contract import (
     TicketStatusIn,
     TicketsUnavailable,
 )
-from agentic_reporting.agents.action.tickets_server import NO_TICKET, build_server, tickets_over
+from agentic_reporting.agents.action.tickets_server import IN_PROCESS, NO_TICKET, build_server, tickets_over
 from agentic_reporting.core import tracing
 from agentic_reporting.core.store import StateStore
 from forecasting.client import SigV4, run_sync
@@ -87,5 +87,5 @@ def tickets_from_env(state: StateStore) -> TicketsOverMcp:
     over ``state``."""
     if url := os.environ.get("TICKETS_MCP_URL"):
         return TicketsOverMcp(lambda seconds: _signed(url, seconds))
-    server = build_server(tickets_over(state))
+    server = build_server(tickets_over(state), IN_PROCESS)
     return TicketsOverMcp(lambda seconds: server)

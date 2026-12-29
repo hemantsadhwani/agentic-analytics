@@ -235,9 +235,9 @@ def test_a_jira_ticket_ends_in_jira_and_is_asked_once_a_minute(office: Office, w
     pytest.importorskip("mcp")
     from agentic_reporting.agents.action import tickets_client
     from agentic_reporting.agents.action.tickets_client import TicketsOverMcp
-    from agentic_reporting.agents.action.tickets_server import build_server
+    from agentic_reporting.agents.action.tickets_server import IN_PROCESS, build_server
     with running_jira() as jira:
-        server = build_server(TicketOpening(TicketItems(office.state), jira_store(jira)))
+        server = build_server(TicketOpening(TicketItems(office.state), jira_store(jira)), IN_PROCESS)
         monkeypatch.setattr(tickets_client, "tickets_from_env", lambda _: TicketsOverMcp(lambda _: server))
         case = office.keep(act(approved(waiting), tickets_client.tickets_from_env(office.state)))
         with pytest.raises(NotNow, match="Close it there"):

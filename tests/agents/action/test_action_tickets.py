@@ -6,7 +6,6 @@ import base64
 import json
 import logging
 from collections.abc import Iterator
-from typing import Any
 
 import pytest
 from action_helpers import (
@@ -17,6 +16,7 @@ from action_helpers import (
     TOKEN,
     Clock,
     FakeJira,
+    FunctionUrl,
     approved,
     case_at,
     client_of,
@@ -39,7 +39,13 @@ from agentic_reporting.agents.action.tickets_contract import (  # noqa: E402
     TicketState,
     TicketsUnavailable,
 )
-from agentic_reporting.agents.action.tickets_server import build_server, tool_definitions  # noqa: E402
+from agentic_reporting.agents.action.tickets_server import (  # noqa: E402
+    IN_PROCESS,
+    Asker,
+    build_server,
+    run_tool,
+    tool_definitions,
+)
 from agentic_reporting.core import tracing  # noqa: E402
 from agentic_reporting.core.store.memory import MemoryStore  # noqa: E402
 
@@ -64,7 +70,7 @@ def items(clock: Clock) -> TicketItems:
 
 def over_mcp(opening: TicketOpening) -> TicketsOverMcp:
     """The stores behind the real MCP server and the real MCP client, in process."""
-    server = build_server(opening)
+    server = build_server(opening, IN_PROCESS)
     return TicketsOverMcp(lambda seconds: server)
 
 
@@ -267,36 +273,80 @@ def test_the_server_lists_the_two_tools_of_the_contract() -> None:
 
 
 def test_wrong_arguments_are_refused_in_one_line(items: TicketItems) -> None:
-    from agentic_reporting.agents.action.tickets_server import run_tool
-    result = run_tool(TicketOpening(items), "open_ticket", {"case_id": "C-1"})
+    result = run_tool(TicketOpening(items), IN_PROCESS, "open_ticket", {"case_id": "C-1"})
     assert result.is_error and result.content[0].text.startswith("invalid arguments for open_ticket")
 
 
-def test_the_function_behind_its_signed_address_does_the_same(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The client's HTTP way, with the hop to AWS replaced by a direct call to the function's handler."""
-    import anyio
-    import httpx2
-    from botocore.credentials import Credentials
-    from test_cloud_dev import to_event
-    seen: list[dict[str, Any]] = []
+# --- who may open a ticket ---------------------------------------------------------------------------
 
-    async def function_url(sent: httpx2.Request) -> httpx2.Response:
-        seen.append(to_event(sent))
-        reply = await anyio.to_thread.run_sync(tickets_lambda.handler, seen[-1])
-        return httpx2.Response(reply["statusCode"], headers=reply["headers"], content=reply["body"].encode())
+STEP, CHAT = "aref-dev-tower", "aref-dev-chat"
 
-    signature = tickets_client.SigV4(credentials=Credentials("AKIDEXAMPLE", "secret"))
-    real_client = httpx2.AsyncClient
-    monkeypatch.setattr(tickets_client, "SigV4", lambda: signature)
-    monkeypatch.setattr(tickets_client.httpx2, "AsyncClient", lambda **options: real_client(
-        **options, transport=httpx2.MockTransport(function_url)))
-    monkeypatch.setenv("TICKETS_MCP_URL", "https://abc.lambda-url.ap-south-1.on.aws/mcp")
+
+def session_of(role: str) -> str:
+    """The ARN that AWS puts into the event for a caller that signs with ``role``."""
+    return f"arn:aws:sts::111122223333:assumed-role/{role}/some-function"
+
+
+@pytest.fixture
+def function(monkeypatch: pytest.MonkeyPatch) -> Iterator[FunctionUrl]:
+    """The tickets function with one role on its list."""
+    monkeypatch.setenv("TICKETS_WRITERS", f" {STEP} ,")
     tickets_lambda._state.cache_clear()
+    yield FunctionUrl(monkeypatch)
+    tickets_lambda._state.cache_clear()
+
+
+def test_the_function_behind_its_signed_address_does_the_same(function: FunctionUrl) -> None:
+    function.signed_by(session_of(STEP))
     tickets = tickets_from_env(MemoryStore())
     opened = tickets.open(request())
     assert opened.backend == "builtin" and tickets.status(opened.ticket_id).status == "open"
-    assert all(event["headers"]["authorization"].startswith("AWS4-HMAC-SHA256") for event in seen)
-    tickets_lambda._state.cache_clear()
+    assert all(event["headers"]["authorization"].startswith("AWS4-HMAC-SHA256") for event in function.seen)
+
+
+def test_a_role_that_is_not_on_the_list_may_look_and_not_open(function: FunctionUrl,
+                                                              caplog: pytest.LogCaptureFixture) -> None:
+    function.signed_by(session_of(STEP))
+    tickets = tickets_from_env(MemoryStore())
+    opened = tickets.open(request(1))
+    function.signed_by(session_of(CHAT))
+    with pytest.raises(TicketsUnavailable, match="Only the step after an approver's yes"):
+        tickets.open(request(2))
+    assert tickets.status(opened.ticket_id).status == "open"
+    with pytest.raises(LookupError):
+        tickets.status("T-0000000002")                                   # nothing was opened
+    assert f"open_ticket refused for {CHAT}" in caplog.text
+    assert TITLE not in caplog.text and BODY not in caplog.text
+
+
+@pytest.mark.parametrize("arn", [
+    None, "", 7, "aref-dev-tower", f"arn:aws:iam::111122223333:role/{STEP}",
+    f"arn:aws:iam::111122223333:user/{STEP}", f"arn:aws:sts::111122223333:assumed-role/{STEP}",
+    f"arn:aws:sts::111122223333:assumed-role/other/{STEP}", session_of(f"{STEP}-2"), f"{session_of(STEP)}\n",
+    f"arn:aws:sts::111122223333:federated-user/{STEP}/x"])
+def test_a_caller_without_a_proper_listed_role_opens_nothing(function: FunctionUrl, arn: object) -> None:
+    function.signed_by(arn)
+    with pytest.raises(TicketsUnavailable, match="Only the step"):
+        tickets_from_env(MemoryStore()).open(request())
+
+
+@pytest.mark.parametrize("context", [None, "x", {}, {"authorizer": None}, {"authorizer": {"iam": None}},
+                                     {"authorizer": {"iam": {}}}, {"authorizer": {"lambda": {}}}])
+def test_an_event_without_a_caller_may_not_write(monkeypatch: pytest.MonkeyPatch, context: object) -> None:
+    monkeypatch.setenv("TICKETS_WRITERS", f"{STEP},unknown")
+    assert tickets_lambda.asker_of({"requestContext": context}) == Asker("unknown", may_write=False)
+
+
+@pytest.mark.parametrize("writers", [None, "", " , "])
+def test_an_empty_list_means_that_nobody_may_open(function: FunctionUrl, monkeypatch: pytest.MonkeyPatch,
+                                                  writers: str | None) -> None:
+    if writers is None:
+        monkeypatch.delenv("TICKETS_WRITERS")
+    else:
+        monkeypatch.setenv("TICKETS_WRITERS", writers)
+    function.signed_by(session_of(STEP))
+    with pytest.raises(TicketsUnavailable, match="Only the step"):
+        tickets_from_env(MemoryStore()).open(request())
 
 
 def test_a_tickets_function_that_is_away_is_one_plain_line(monkeypatch: pytest.MonkeyPatch) -> None:
