@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AskTheProductsTextModels",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:${region}::foundation-model/google.gemma-3-12b-it",
+        "arn:aws:bedrock:${region}::foundation-model/deepseek.v3.2"
+      ]
+    }
+  ]
+}

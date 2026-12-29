@@ -152,6 +152,27 @@ jobs:
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Promoting $RELEASE: commit $COMMIT, image $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
 
+      # ADR-0057, before anything in AWS changes. Only the agents that differ from the release prod runs now
+      # (AR_RELEASE on its chat function: the last apply set it) answer their questions, on the real models. A
+      # reply that was paid once is read back. A release made before the gate has no such file: it passes, so
+      # going back always works.
+      - name: "Release gate: test the changed agents, refuse when one is below its pass mark"
+        run: |
+          set -o pipefail # a failure before | tee must fail the step
+          if [ ! -f eval/release_gate.py ]; then
+            echo "This release was made before the release gate."; exit 0
+          fi
+          pip install --quiet -e ".[forecast,mcp,api,a2a]" # the demand agent and the forecast questions
+          unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          LAST=$(aws lambda get-function-configuration --function-name aref-prod-chat \
+            --query Environment.Variables.AR_RELEASE --output text || true)
+          [ "$LAST" != "None" ] || LAST="" # prod runs a release from before AR_RELEASE: measure every agent
+          export REPLY_STORE="s3://aref-dev-artifacts-$ACCOUNT/recorded-replies"
+          python -m eval.release_gate --release "$RELEASE" --last "$LAST" --max-usd 0.10 \
+            --store "s3://aref-dev-artifacts-$ACCOUNT" --publish "s3://aref-prod-artifacts-$ACCOUNT" | tee gate.txt
+          grep -v '^{' gate.txt >> "$GITHUB_STEP_SUMMARY"
+
       # ADR-0030. A release made before the graph route has no infra/neptune_graph.py: then prod
       # gets no graph (TF_VAR_ for a variable the release does not declare is ignored).
       - name: Make sure the knowledge graph exists (Neptune graph session aref-prod-kg)
