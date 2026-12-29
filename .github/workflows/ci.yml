@@ -179,6 +179,9 @@ jobs:
       # The contract set, offline: every series-month of the store, every door rule, the
       # sign-off rules, duplicates and the cap, through the real app (fake note model, $0).
       - run: python -m eval.demand_agent_eval --fake
+      # The control tower (ADR-0053) asks that agent, so its tests and its offline eval run here too.
+      - run: pytest -q tests/workflows/tower
+      - run: python -m eval.tower_eval --fake
 
   # The red-team gate (ADR-0034): every attack of the dev set through the real entry points with
   # the models assumed fully tricked (scripted worst replies, $0); an attack that gets through

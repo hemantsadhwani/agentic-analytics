@@ -1,5 +1,5 @@
 {
- "about": "What the watcher must find in the sample data, month by month. Each miss is a row of the forecast store (table forecast_history, step 1) whose actual lies outside p10 to p90, checked by hand. A run opens the first five, so 'opens' says how many. 'too_short' lists misses that are left out: the series has under 24 months of history.",
+ "about": "What the watcher must find in the sample data, month by month. Each miss is a row of the forecast store (table forecast_history, step 1) whose actual lies outside p10 to p90, checked by hand. A run opens the first five, so 'opens' says how many. 'too_short' lists misses that are left out: the series has under 24 months of history. 'ends' is where the first run must leave each case, in order: the demand agent's verdict, then the ticket that waits for a person and for whom, or how the case closed.",
  "columns": ["series", "forecast", "low", "high", "actual"],
  "months": {
   "2013-06": {
@@ -15,7 +15,14 @@
     ["Components|Central", 105, 33, 343, 15]
    ],
    "too_short": ["Components|Australia"],
-   "gaps": []
+   "gaps": [],
+   "ends": {
+    "total": ["watch", "sales_change", "sales-manager/all-regions"],
+    "Components": ["re_evaluate", "model_review", "demand-planning"],
+    "Bikes|Canada": ["re_evaluate", "model_review", "demand-planning"],
+    "Components|France": ["watch", "no_action", ""],
+    "Accessories|Canada": ["re_evaluate", "model_review", "demand-planning"]
+   }
   },
   "2013-07": {
    "opens": 4,
@@ -26,7 +33,13 @@
     ["Components|United Kingdom", 147, 80, 367, 39]
    ],
    "too_short": [],
-   "gaps": []
+   "gaps": [],
+   "ends": {
+    "total": ["watch", "no_action", ""],
+    "Clothing|United Kingdom": ["watch", "sales_change", "sales-manager/united-kingdom"],
+    "Accessories|United Kingdom": ["watch", "sales_change", "sales-manager/united-kingdom"],
+    "Components|United Kingdom": ["watch", "sales_change", "sales-manager/united-kingdom"]
+   }
   },
   "2013-08": {"opens": 0, "misses": [], "too_short": [], "gaps": []},
   "2013-09": {
@@ -36,13 +49,20 @@
     ["Components|Central", 164, 87, 417, 56]
    ],
    "too_short": [],
-   "gaps": []
+   "gaps": [],
+   "ends": {
+    "Bikes|United Kingdom": ["keep", "sales_change", "sales-manager/united-kingdom"],
+    "Components|Central": ["re_evaluate", "model_review", "demand-planning"]
+   }
   },
   "2013-11": {
    "opens": 1,
    "misses": [],
    "too_short": [],
-   "gaps": [["Reseller", "2013-11-29"]]
+   "gaps": [["Reseller", "2013-11-29"]],
+   "ends": {
+    "Reseller": ["", "data_gap", "data-team"]
+   }
   }
  }
 }
