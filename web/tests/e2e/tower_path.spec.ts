@@ -76,6 +76,7 @@ const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 test("the view follows the work, and keeps still after a person has scrolled", async ({ page }) => {
   const tower = await startOnASmallScreen(page);
   tower.at("wait_for_person");
+  await expect(page.getByRole("button", { name: "Approve" })).toBeInViewport({ ratio: 1 }); // the folded step is in view before
   await expect(page.getByRole("region", { name: "Propose one ticket" })).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(1000);
   await page.mouse.move(600, 400);

@@ -122,7 +122,7 @@ function useFreshNumbers(status: Step | undefined) {
   const client = useQueryClient();
   useEffect(() => {
     if (!status) return;
-    void client.invalidateQueries({ queryKey: towerKeys.cases() });
+    void client.invalidateQueries({ queryKey: towerKeys.cases });
     void client.invalidateQueries({ queryKey: towerKeys.summary });
   }, [client, status]);
 }
@@ -156,10 +156,9 @@ export function ControlRoom() {
         </section>
         {openId ? (
           <section aria-label="The open case">
-            <CaseView caseQuery={caseQuery} boardQuery={boardQuery} inPlace />
+            <CaseView caseQuery={caseQuery} boardQuery={boardQuery} inPlace next={<NextCase open={openCase} cases={cases} onOpen={open} />} />
           </section>
         ) : null}
-        <NextCase open={openCase} cases={cases} onOpen={open} />
         <FeedbackLine />
       </div>
     </Page>

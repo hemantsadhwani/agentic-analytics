@@ -1,19 +1,8 @@
-// For the tests of this folder: the app's own routes with a fake service that a test can change as it goes.
-import { render } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+// For the tests of the tower: a fake service that a test can change as it goes.
 import { vi } from "vitest";
 import { json } from "@/agui/mock";
 import type { Board, Case } from "@/api/tower";
-import { AppRoutes } from "@/App";
-import { AuthContext, type Auth } from "@/auth/AuthProvider";
 import { agents, cases, quality, summary } from "@/fixtures/tower";
-
-export const APPROVER: Auth = {
-  status: "in", env: "dev", google: true, name: "Asha", approver: true, note: "", token: "t",
-  signIn: vi.fn(), signOut: vi.fn(), setServerName: vi.fn(),
-};
-export const VISITOR: Auth = { ...APPROVER, status: "out", approver: false, token: null, name: "" };
 
 type Answer = Response | unknown;
 /** What the service answers, by "GET /path"; change it during a test. */
@@ -40,18 +29,4 @@ export function serve(one?: Case, board?: Board, more: Record<string, Answer> = 
     return answer === undefined ? json({ error: "not_found", message: "No such thing here." }, 404) : json(answer);
   }) as typeof fetch);
   return service;
-}
-
-/** Opens one address of the app as `who`. */
-export function visit(path: string, who: Auth = APPROVER) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <AuthContext.Provider value={who}>
-        <MemoryRouter initialEntries={[path]}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthContext.Provider>
-    </QueryClientProvider>,
-  );
 }

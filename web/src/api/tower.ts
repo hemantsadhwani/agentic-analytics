@@ -33,7 +33,6 @@ export type AgentCards = Schemas["AgentCards"]; // AgentCards
 export type Quality = Schemas["Quality"]; // Quality
 export type FeedbackKept = Schemas["FeedbackKept"]; // FeedbackKept
 // agentic_reporting/api/routes/tower_models.py
-export type ReplayMonth = NonNullable<Schemas["ReplayRequest"]["month"]>; // ReplayMonth
 export type CaseDecision = Schemas["CaseDecisionRequest"]; // CaseDecisionRequest
 export type Thumb = Schemas["ThumbRequest"]; // ThumbRequest
 
@@ -41,7 +40,7 @@ export type Thumb = Schemas["ThumbRequest"]; // ThumbRequest
 export const towerKeys = {
   all: ["tower"] as const,
   summary: ["tower", "summary"] as const,
-  cases: (status?: Step) => ["tower", "cases", status ?? "all"] as const,
+  cases: ["tower", "cases"] as const,
   case: (id: string) => ["tower", "case", id] as const,
   board: (id: string) => ["tower", "board", id] as const,
   approvals: ["tower", "approvals"] as const,
@@ -50,9 +49,8 @@ export const towerKeys = {
   quality: ["quality"] as const,
 };
 
-/** Replay one past month; without a month, the first one not used today. */
-export const startReplay = (month?: ReplayMonth): Promise<Said<ReplayStarted>> =>
-  said(() => api.POST("/api/tower/replay", { body: month ? { month } : {} }));
+/** Replay one past month: the one after the month that this caller replayed last. */
+export const startReplay = (): Promise<Said<ReplayStarted>> => said(() => api.POST("/api/tower/replay", { body: {} }));
 
 /** Before a demo: wake everything and start one replay run. Approvers only. */
 export const warmUp = (): Promise<Said<ReplayStarted>> => said(() => api.POST("/api/tower/warmup"));
@@ -60,9 +58,8 @@ export const warmUp = (): Promise<Said<ReplayStarted>> => said(() => api.POST("/
 /** The control room's tiles. */
 export const getSummary = (): Promise<Said<Summary>> => said(() => api.GET("/api/tower/summary"));
 
-/** The live cases and the caller's own replay cases, newest first. */
-export const listCases = (status?: Step): Promise<Said<CaseList>> =>
-  said(() => api.GET("/api/tower/cases", { params: { query: status ? { status } : {} } }));
+/** The live cases and the caller's own replay cases, newest first; inside a run the biggest miss first. */
+export const listCases = (): Promise<Said<CaseList>> => said(() => api.GET("/api/tower/cases"));
 
 /** One whole case. */
 export const getCase = (id: string): Promise<Said<Case>> => said(() => api.GET("/api/tower/cases/{case}", { params: { path: { case: id } } }));

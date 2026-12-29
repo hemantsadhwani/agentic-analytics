@@ -1,5 +1,5 @@
 // One case, step by step, as it happens: on the control room in place, and on its own page.
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { formatNumber } from "@agentic/console-kit/format";
 import { StatusPill } from "@agentic/console-kit/status-pill";
@@ -54,9 +54,9 @@ function Now({ one, board, inPlace }: { one: Case; board: Board | null; inPlace:
   );
 }
 
-type StepsProps = { one: Case; board: Board | null; /** a look failed, so this is an older state */ lost: boolean; /** why there is no board */ noBoard: string | null; inPlace: boolean };
+type StepsProps = { one: Case; board: Board | null; /** a look failed, so this is an older state */ lost: boolean; /** why there is no board */ noBoard: string | null; inPlace: boolean; next?: ReactNode };
 
-function Steps({ one, board, lost, noBoard, inPlace }: StepsProps) {
+function Steps({ one, board, lost, noBoard, inPlace, next }: StepsProps) {
   const root = useRef<HTMLDivElement>(null);
   useFollow(root, inPlace);
   return (
@@ -70,18 +70,21 @@ function Steps({ one, board, lost, noBoard, inPlace }: StepsProps) {
       <HandOff one={one} board={board} />
       <Proposal one={one} board={board} />
       <TicketStep one={one} board={board} />
+      {next}
       {one.closed_as || (atRest(one) && !inPlace) ? <HowItRan one={one} board={board} /> : null}
     </div>
   );
 }
 
+type Props = { caseQuery: UseQueryResult<Said<Case>>; boardQuery: UseQueryResult<Said<Board>>; inPlace?: boolean; next?: ReactNode };
+
 /** One case with its live board, both read by the screen. `inPlace`: on the control room, where it brings its
- *  own title and moves into view when it opens. */
-export function CaseView({ caseQuery, boardQuery, inPlace = false }: { caseQuery: UseQueryResult<Said<Case>>; boardQuery: UseQueryResult<Said<Board>>; inPlace?: boolean }) {
+ *  own title and moves into view when it opens. `next`: what the screen adds after the last step. */
+export function CaseView({ caseQuery, boardQuery, inPlace = false, next }: Props) {
   const board = boardQuery.data;
   return (
     <Loaded query={caseQuery} what="the case">
-      {(one) => !board ? <p role="status">Loading the board…</p> : <Steps key={one.id} inPlace={inPlace} one={one} board={board.ok ? board.body : null} lost={caseQuery.isError || boardQuery.isError} noBoard={!board.ok ? board.message : null} />}
+      {(one) => !board ? <p role="status">Loading the board…</p> : <Steps key={one.id} inPlace={inPlace} next={next} one={one} board={board.ok ? board.body : null} lost={caseQuery.isError || boardQuery.isError} noBoard={!board.ok ? board.message : null} />}
     </Loaded>
   );
 }

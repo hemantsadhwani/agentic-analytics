@@ -4,7 +4,7 @@ import { useQuery, useQueryClient, type QueryKey, type UseQueryResult } from "@t
 import { getBoard, getCase, listCases, towerKeys, type Board, type Case, type CaseList, type Step } from "@/api/tower";
 import type { Said } from "@/api/long";
 
-export const LIVE_MS = 1000;
+const LIVE_MS = 1000;
 /** After so many looks (a quarter of an hour) an open page asks less often. */
 const MANY_LOOKS = 900;
 const SLOW_MS = 15_000;
@@ -45,7 +45,7 @@ export const useBoard = (id: string): UseQueryResult<Said<Board>> => useLive(tow
 
 /** Every case the caller may see. `watching`: keep looking, also while no case runs yet. */
 export const useCases = (watching = false): UseQueryResult<Said<CaseList>> =>
-  useLive(towerKeys.cases(), () => listCases(), (list) => watching || list.cases.some((one) => !atRest(one)));
+  useLive(towerKeys.cases, listCases, (list) => watching || list.cases.some((one) => !atRest(one)));
 
 /** The time now, once a second while `on`. */
 export function useClock(on: boolean): number {

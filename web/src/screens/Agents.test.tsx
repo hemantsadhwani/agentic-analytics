@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agents, quality } from "@/fixtures/tower";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const cardOf = (name: string) => screen.findByRole("article", { name });
 afterEach(() => vi.unstubAllGlobals());

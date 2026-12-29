@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Approvals } from "@/api/tower";
 import { approvals, audit } from "@/fixtures/tower";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const open = (waiting: Approvals = approvals) => openScreen("/approvals", { "/api/tower/approvals": waiting, "/api/tower/audit": audit });
 afterEach(() => vi.unstubAllGlobals());

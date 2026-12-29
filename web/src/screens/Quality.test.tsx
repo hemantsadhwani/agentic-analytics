@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Quality } from "@/api/tower";
 import { quality } from "@/fixtures/tower";
-import { openScreen } from "@/test/openScreen";
+import { openScreen } from "@/test/app";
 
 const open = (changes: Partial<Quality> = {}) => openScreen("/quality", { "/api/quality": { ...quality, ...changes } });
 afterEach(() => vi.unstubAllGlobals());

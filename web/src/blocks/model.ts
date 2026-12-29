@@ -32,9 +32,7 @@ export type {
 
 export type AnswerState = GenAnswerState;
 export type Block = GenAnswerState["blocks"][number];
-export type BlockType = Block["type"];
 export type Series = Series1;
-export type ChartBlock = Extract<Block, { type: "bars" | "line" | "band" | "tile" | "share" }>;
 
 export const BLOCKS_VERSION = 1;
 

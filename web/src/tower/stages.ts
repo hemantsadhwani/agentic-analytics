@@ -40,7 +40,7 @@ export function ticketStage(one: Case, board: Board | null): Stage {
   return saidYes(one) && stage.state === "idle" ? { ...stage, state: "active" } : stage;
 }
 
-export type CaseStep = "investigate" | "review" | "decide" | "ticket";
+type CaseStep = "investigate" | "review" | "decide" | "ticket";
 
 const STEP_AT: Record<Step, CaseStep> = {
   open: "investigate", investigate: "investigate", review: "review", propose: "decide", rules: "decide", wait_for_person: "decide", act: "ticket", close: "decide",

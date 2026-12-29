@@ -6,7 +6,8 @@ import { json } from "@/agui/mock";
 import type { Case } from "@/api/tower";
 import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
 import { boardAfterYes, boardAt, boardWithFailed } from "@/fixtures/towerPath";
-import { APPROVER, VISITOR, serve, visit } from "./testkit";
+import { VISITOR, visit } from "@/test/app";
+import { serve } from "./testkit";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,7 +35,7 @@ const sentTo = (service: ReturnType<typeof serve>, call: string) => service.sent
 describe("who may decide", () => {
   it.each([
     ["a visitor", VISITOR, /You started this replay as a visitor/],
-    ["a person who is no approver", { ...APPROVER, approver: false }, /Your account is not an approver/],
+    ["a person who is no approver", { approver: false }, /Your account is not an approver/],
   ])("%s sees the three choices, switched off, and why", async (_who, auth, why) => {
     serve(waiting, board);
     visit(address, auth);
@@ -172,7 +173,7 @@ describe("a yes whose ticket could not be opened", () => {
 
   it("gives nobody else a button", async () => {
     serve(stuck(3), broken);
-    visit(address, { ...APPROVER, approver: false });
+    visit(address, { approver: false });
     expect(await screen.findByText("An approver can send the yes again.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Send the yes again/ })).not.toBeInTheDocument();
   });

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { json } from "@/agui/mock";
 import { boardsByStep, cases, casesByStep, replay } from "@/fixtures/tower";
 import { boardAt, caseAt } from "@/fixtures/towerPath";
-import { VISITOR, serve, visit } from "@/tower/testkit";
+import { VISITOR, visit } from "@/test/app";
+import { serve } from "@/tower/testkit";
 
 afterEach(() => vi.unstubAllGlobals());
 

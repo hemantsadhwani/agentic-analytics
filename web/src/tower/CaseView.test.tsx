@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Case } from "@/api/tower";
 import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
 import { boardAt, boardWithFailed, caseAt, notAsked } from "@/fixtures/towerPath";
-import { serve, visit } from "./testkit";
+import { visit } from "@/test/app";
+import { serve } from "./testkit";
 
 afterEach(() => vi.unstubAllGlobals());
 

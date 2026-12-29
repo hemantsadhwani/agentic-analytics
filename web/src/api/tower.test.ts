@@ -27,7 +27,7 @@ describe("who the tower's calls come from", () => {
   it("a visitor sends the same session every time, and no token", async () => {
     setSession({ token: () => null, onExpired });
     serve(replay, 202);
-    expect(await startReplay("2013-06")).toEqual({ ok: true, body: replay });
+    expect(await startReplay()).toEqual({ ok: true, body: replay });
     await startReplay();
     const sessions = sent.map((request) => request.headers.get("x-visitor-session"));
     expect(sessions[0]).toMatch(/^[A-Za-z0-9-]{16,64}$/);
@@ -39,8 +39,8 @@ describe("who the tower's calls come from", () => {
   it("a signed-in person sends the token, and no session", async () => {
     setSession({ token: () => "t", onExpired });
     serve(cases);
-    await listCases("rules");
-    expect(sent[0]!.url).toContain("/api/tower/cases?status=rules");
+    await listCases();
+    expect(sent[0]!.url).toContain("/api/tower/cases");
     expect(sent[0]!.headers.get("authorization")).toBe("Bearer t");
     expect(sent[0]!.headers.has("x-visitor-session")).toBe(false);
   });

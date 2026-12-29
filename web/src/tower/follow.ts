@@ -20,7 +20,7 @@ const noteScrollbar = (event: MouseEvent) => {
   if (event.target === document.documentElement) noteHand();
 };
 
-export type Places = { stops: number[]; top: number; bottom: number; /** the bottom of what should be seen too, if it fits */ alsoBottom: number };
+type Places = { stops: number[]; top: number; bottom: number; /** the bottom of what should be seen too, if it fits */ alsoBottom: number };
 
 /** Where the page should scroll to. All places are measured from the top of the page.
  *  `stops` are the places where the view may begin, from the top down; the last one is the case's heading.
@@ -77,4 +77,5 @@ export function useFollow(root: RefObject<HTMLElement | null>, fromOpening: bool
     const watcher = new ResizeObserver(follow);
     watcher.observe(element);
     return () => watcher.disconnect();
-  }, [root, fromOpening]);}
+  }, [root, fromOpening]);
+}
