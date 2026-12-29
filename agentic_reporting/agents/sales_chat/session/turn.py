@@ -8,17 +8,12 @@ from typing import Any
 
 from agentic_reporting.agents.sales_chat import answer_cache, chat, followup, memory, preferences, signals
 from agentic_reporting.agents.sales_chat.session.commands import command
-from agentic_reporting.agents.sales_chat.session.conversations import (
-    NO_THREAD,
-    _iso,
-    _keep,
-    get_thread,
-    turn_key,
-)
+from agentic_reporting.agents.sales_chat.session.conversations import NO_THREAD, expiry, get_thread, turn_key
 from agentic_reporting.agents.sales_chat.session.past_questions import asked_before, remember_asked
 from agentic_reporting.agents.sales_chat.session.records import Deps, Turn, TurnContext
 from agentic_reporting.core import progress, tracing
 from agentic_reporting.core.chat_limits import charge, check_limits
+from agentic_reporting.core.clock import iso_at
 from agentic_reporting.core.identity import User, owner_of
 
 MAX_TURNS = 50                # turns in one thread; then "start a new thread"
@@ -30,7 +25,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
     """One turn for ``user`` (steps in the module docstring)."""
     owner = owner_of(user)
     now = deps.clock()
-    at = _iso(now)
+    at = iso_at(now)
     audit = chat._Audit(deps.audit)
     # 1. limits
     if (why := check_limits(owner, deps, now)) is not None:
@@ -66,9 +61,9 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
         t = _ask_turn(user, message, deps, TurnContext(thread, last, at), n)     # 4. rewrite, 5. ask
     charge(owner, deps, now, t.answer.cost_usd)
     # 6. save the turn and the thread
-    deps.store.put(owner, "turn", turn_key(thread, n), _turn_body(t, message, at, extra_body), _keep(now))
+    deps.store.put(owner, "turn", turn_key(thread, n), _turn_body(t, message, at, extra_body), expiry(now))
     tbody.update(turns=n, updated_at=at)
-    deps.store.put(owner, "thread", thread, tbody, _keep(now))
+    deps.store.put(owner, "thread", thread, tbody, expiry(now))
     return t
 
 

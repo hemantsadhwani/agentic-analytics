@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.session.conversations import _keep
+from agentic_reporting.agents.sales_chat.session.conversations import expiry
 from agentic_reporting.agents.sales_chat.session.records import Deps
 
 ASKED = "asked"               # past answered questions, for "you asked before"
@@ -22,7 +22,7 @@ def remember_asked(deps: Deps, owner: str, question: str, at: str) -> None:
     vec = deps.embedder.embed([question], kind="query")[0]
     key = hashlib.sha256(_norm_q(question).encode("utf-8")).hexdigest()
     body = {"question": question, "at": at, "embedding": vec}
-    deps.store.put(owner, ASKED, key, body, _keep(deps.clock()))
+    deps.store.put(owner, ASKED, key, body, expiry(deps.clock()))
 
 
 def asked_before(deps: Deps, owner: str, message: str) -> list[dict[str, Any]]:

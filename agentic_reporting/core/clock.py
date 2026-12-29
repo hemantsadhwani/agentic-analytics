@@ -10,6 +10,11 @@ def iso_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def iso_at(seconds: float) -> str:
+    """A moment given in seconds since 1970, in the same form as ``iso_now``."""
+    return datetime.fromtimestamp(seconds, UTC).isoformat(timespec="seconds")
+
+
 def add_months(month: str, count: int) -> str:
     """The month ``count`` months later, earlier when negative: ``2013-12`` and 1 → ``2014-01``."""
     year, month_index = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + count, 12)

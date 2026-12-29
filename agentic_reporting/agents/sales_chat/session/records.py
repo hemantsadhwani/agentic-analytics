@@ -48,9 +48,11 @@ class Turn:
 
     @property
     def status(self) -> str:
+        """The answer's own status."""
         return self.answer.status
 
     def to_dict(self) -> dict[str, Any]:
+        """The turn as plain data, for JSON and the page."""
         d = asdict(self)
         d["answer"] = self.answer.to_dict()
         return d

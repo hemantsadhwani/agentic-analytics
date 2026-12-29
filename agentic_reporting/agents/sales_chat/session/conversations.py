@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from agentic_reporting.core.store import StateStore
@@ -13,16 +12,13 @@ NO_THREAD = ("There is no thread with that id among your threads. Leave out --th
              "use --new-thread) to start a new one.")
 
 
-def _iso(t: float) -> str:
-    return datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds")
-
-
-def _keep(now: float) -> PutOptions:
+def expiry(now: float) -> PutOptions:
     """Conversations are deleted ``KEEP_DAYS`` after their last use; saved terms never are."""
     return PutOptions(expires_at=int(now) + KEEP_DAYS * 86400)
 
 
 def turn_key(thread: str, n: int) -> str:
+    """The key of turn ``n`` of a thread in the state store."""
     return f"{thread}.{n:04d}"
 
 
@@ -41,6 +37,7 @@ def threads(store: StateStore, owner: str) -> list[tuple[str, dict[str, Any]]]:
 
 
 def delete_thread(store: StateStore, owner: str, thread: str) -> bool:
+    """Delete one of the caller's threads with its turns. False when there is no such thread."""
     body = get_thread(store, owner, thread)
     if body is None:
         return False

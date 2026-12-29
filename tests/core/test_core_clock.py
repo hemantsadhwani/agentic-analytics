@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agentic_reporting.core.clock import add_months, iso_now
+from agentic_reporting.core.clock import add_months, iso_at, iso_now
 
 
 def test_now_is_utc_to_the_second() -> None:
@@ -12,6 +12,10 @@ def test_now_is_utc_to_the_second() -> None:
     assert now.utcoffset() == UTC.utcoffset(None)
     assert now.microsecond == 0
     assert abs((datetime.now(UTC) - now).total_seconds()) < 5
+
+
+def test_a_moment_is_written_in_utc_to_the_second() -> None:
+    assert iso_at(1_800_000_000.9) == "2027-01-15T08:00:00+00:00"
 
 
 @pytest.mark.parametrize("month, count, expected", [

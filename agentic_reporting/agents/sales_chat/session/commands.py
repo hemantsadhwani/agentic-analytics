@@ -13,6 +13,7 @@ from agentic_reporting.core.store import StateStore
 
 
 def _delete_kind(store: StateStore, owner: str, kind: str) -> int:
+    """Delete everything of one kind the caller has. Returns how many."""
     n = 0
     while items := store.query(owner, kind, limit=200):
         gone = sum(store.delete(owner, kind, k) for k, _ in items)

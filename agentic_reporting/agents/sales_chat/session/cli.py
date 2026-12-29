@@ -14,7 +14,6 @@ from agentic_reporting.agents.sales_chat import chat, memory, preferences
 from agentic_reporting.agents.sales_chat.session.commands import remembered
 from agentic_reporting.agents.sales_chat.session.conversations import (
     NO_THREAD,
-    _iso,
     delete_thread,
     get_thread,
     threads,
@@ -22,6 +21,7 @@ from agentic_reporting.agents.sales_chat.session.conversations import (
 )
 from agentic_reporting.agents.sales_chat.session.records import Deps
 from agentic_reporting.agents.sales_chat.session.turn import ask_as
+from agentic_reporting.core.clock import iso_at
 from agentic_reporting.core.identity import local_user, owner_of
 from agentic_reporting.core.ratelimit import open_limiter
 from agentic_reporting.core.store import StateStore, open_store
@@ -95,13 +95,14 @@ def _forget(store: StateStore, owner: str, ident: str) -> int:
     if ident.startswith("term:"):
         print(memory.forget_term(store, owner, ident[5:]))
     elif ident == preferences.DEFAULT_SCOPE:
-        print(preferences.clear_default(store, owner, "", _iso(time.time())))
+        print(preferences.clear_default(store, owner, "", iso_at(time.time())))
     else:
         print("Deleted." if delete_thread(store, owner, ident) else NO_THREAD)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Show or forget what the store holds for one person; returns the exit code."""
     ap = argparse.ArgumentParser(description="Your own threads, saved terms and default scope.")
     ap.add_argument("what", choices=["threads", "show", "memory", "prefs", "forget"])
     ap.add_argument("id", nargs="?", help="show: a thread id; forget: a term id (term:mtb), "
