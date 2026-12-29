@@ -1144,6 +1144,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "wrong_fact",
                   "wrong_emphasis",
                   "wording",
                   "hedging",
@@ -1445,6 +1446,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "wrong_fact",
                   "wrong_emphasis",
                   "wording",
                   "hedging",

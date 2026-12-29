@@ -1153,7 +1153,7 @@ export interface components {
             /** Edited Title */
             edited_title?: string | null;
             /** Reason */
-            reason?: ("wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
+            reason?: ("wrong_fact" | "wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
         };
         /**
          * CaseList
@@ -1283,7 +1283,7 @@ export interface components {
             /** Edited Title */
             edited_title?: string | null;
             /** Reason */
-            reason?: ("wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
+            reason?: ("wrong_fact" | "wrong_emphasis" | "wording" | "hedging" | "too_long" | "missing_point") | null;
         };
         /** DecisionRequest */
         DecisionRequest: {

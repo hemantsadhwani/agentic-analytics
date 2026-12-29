@@ -26,7 +26,7 @@
    ],
    "prompts": {
     "choose_files": "81d53ee4bfba",
-    "find_fault": "5f07d1bb4919",
+    "find_fault": "5a6c854ed510",
     "name_group": "ba44957f3fd1",
     "write_fix": "aee23bb410c4",
     "write_test": "6834e6a7b5d3"

@@ -69,7 +69,7 @@ python -m agentic_reporting.core.feedback_export --day 2026-12-28    # needs the
 | Signal | Reasons |
 |---|---|
 | `approve`, `thumb_up`, `thumb_down`, `correction` | none |
-| `edit` | one of the five codes of `approval.py`; required |
+| `edit` | `wrong_fact` (the text says something untrue; since 29 Dec 2026), `wrong_emphasis`, `wording`, `hedging`, `too_long`, `missing_point`; required |
 | `reject` | the same codes; may be left out |
 | `dismiss` | `not_a_real_change`; it is about the watcher, which is code, so `agent` is empty |
 | `check_failed`, `repair_used` | in a text: `wrong_number`, `wrong_period`, `no_source`, `cause_word`, `too_long`, `wrong_format`; in a query: `wrong_query`; may be left out |

@@ -66,6 +66,13 @@ def test_a_yes_is_kept_and_starts_the_second_run(office: Office, waiting: Case) 
     assert signal.trace_id == "trace-0001"
 
 
+def test_a_ticket_that_says_something_untrue_has_its_own_reason(office: Office, waiting: Case) -> None:
+    untrue = Decision(decision="reject", reason="wrong_fact", by=ASHA, at=NOW)
+    assert desk.decide(APPROVER, waiting.id, untrue).closed_as == "rejected"
+    (signal,) = office.feedback.values()
+    assert (signal.signal, signal.reason, signal.agent) == ("reject", "wrong_fact", "action")
+
+
 def test_an_edit_keeps_the_new_words_and_their_reason(office: Office, waiting: Case) -> None:
     desk.decide(APPROVER, waiting.id, yes(edited_title="Better words"))
     row = audit_log.find_case(office.state, "org", waiting.id)

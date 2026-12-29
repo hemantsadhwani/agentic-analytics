@@ -83,7 +83,8 @@ repair), whether the draft passed every check, the published text (after `[unver
 redaction), edited yes or no, reason code, reviewer, model, decision time, report month.
 Rejected reports are recorded too (no published text). `--no-gate` runs are not reviews.
 
-Reason codes: `wrong_emphasis`, `wording`, `hedging`, `too_long`, `missing_point`.
+Reason codes: `wrong_fact` (since 29 Dec 2026), `wrong_emphasis`, `wording`, `hedging`, `too_long`,
+`missing_point`. Their one home is `core/feedback_record.py`.
 
 How an edit gets in: `approval.decide(..., edits={section: {text, reason}})`. It refuses (and
 leaves the run paused) an edit with a number not in the section's facts, an unknown section, a
