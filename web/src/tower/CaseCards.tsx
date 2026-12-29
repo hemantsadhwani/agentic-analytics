@@ -10,10 +10,10 @@ import { monthName, statusOf } from "@/words";
 type Line = CaseSummary & { decision?: Case["decision"] };
 
 /** Where a case is, in a pill; a case at work also has a moving mark. */
-export function CaseStatus({ one }: { one: Line }) {
+export function CaseStatus({ one, className }: { one: Line; className?: string }) {
   const { text, tone } = statusOf(one);
   return (
-    <StatusPill tone={tone} className="gap-1 text-[13px] tracking-normal">
+    <StatusPill tone={tone} className={cn("gap-1 text-[13px] tracking-normal", className)}>
       {atRest(one) ? null : <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
       {text}
     </StatusPill>
@@ -37,8 +37,8 @@ function CaseCard({ one, open, sameMonth, onOpen }: { one: Line; open: boolean; 
     >
       <span className="text-[15px] leading-tight font-semibold"><Title one={one} sameMonth={sameMonth} /></span>
       <span className="flex flex-wrap gap-1">
-        <CaseStatus one={one} />
-        {one.replay_run ? <StatusPill tone="neutral" className="text-[13px] tracking-normal">Replay</StatusPill> : null}
+        <CaseStatus one={one} className="px-1.5" />
+        {one.replay_run ? <StatusPill tone="neutral" className="px-1.5 text-[13px] tracking-normal">Replay</StatusPill> : null}
       </span>
     </button>
   );

@@ -162,7 +162,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "How this case ran" })).toBeInViewport({ ratio: 1 });
       for (const [name, menu] of [["11-quality", "Quality"], ["12-approvals", "Approvals"], ["13-agents", "Agents"]] as const) {
         await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: menu, exact: true }).click();
-        await expect(page.getByRole("heading", { level: 1, name: menu })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: menu })).toBeInViewport({ ratio: 1 }); // a new screen starts at its top
         await see(name);
       }
     });

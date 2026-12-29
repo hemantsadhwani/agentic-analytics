@@ -1,5 +1,5 @@
-import { Suspense } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Suspense, useLayoutEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router";
 import { useConfig } from "@/config";
 import { useAuth } from "@/auth/AuthProvider";
 import { Loading } from "@/components/Loading";
@@ -59,7 +59,17 @@ function MoreScreens() {
   );
 }
 
+/** A new screen starts at its top. Going back keeps the browser's own place. */
+function useStartAtTop() {
+  const { pathname } = useLocation();
+  const way = useNavigationType();
+  useLayoutEffect(() => {
+    if (way !== "POP") window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname, way]);
+}
+
 export function Layout() {
+  useStartAtTop();
   const a = useAuth();
   const nav = (
     <>

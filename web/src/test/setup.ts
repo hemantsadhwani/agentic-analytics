@@ -28,6 +28,7 @@ window.matchMedia ??= ((q: string) => ({
   dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
 Element.prototype.scrollIntoView ??= function () {};
+window.scrollTo = () => {}; // jsdom has the name but only prints "Not implemented"
 
 // ...and the chart container a size, since jsdom lays nothing out (Recharts reads it to draw).
 // Only the container: a legend that measured 640x320 would leave no room for the plot.

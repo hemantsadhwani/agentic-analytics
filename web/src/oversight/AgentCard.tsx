@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Eye, PencilLine } from "lucide-react";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
@@ -73,6 +73,11 @@ function LastDay({ card: { manifest, numbers } }: { card: Card }) {
   );
 }
 
+/** A file path that breaks after a slash, never inside a name. */
+function FilePath({ path }: { path: string }) {
+  return <code>{path.split("/").map((name, at) => <Fragment key={at}>{at ? <>/<wbr /></> : null}{name}</Fragment>)}</code>;
+}
+
 /** One agent: its job, how it works and why so, what it may use, how it is tested, and its last day.
  *  `lastScore` is in words, because a missing score has a reason too. */
 export function AgentCard({ card, lastScore }: { card: Card; lastScore: string }) {
@@ -99,7 +104,7 @@ export function AgentCard({ card, lastScore }: { card: Card; lastScore: string }
           </Fact>
           <Fact name="Test">
             <p>Last score: <b>{lastScore}</b> · pass mark {percent(manifest.eval.pass_mark)}</p>
-            <p className="text-xs break-all text-muted-foreground"><code>{manifest.eval.set}</code></p>
+            <p className="text-xs text-muted-foreground"><FilePath path={manifest.eval.set} /></p>
           </Fact>
           <Fact name="Last 24 hours"><LastDay card={card} /></Fact>
           <Fact name="Limits of a run">
