@@ -20,9 +20,11 @@ tools:
   - name: open_ticket
     access: write
 # The most one run may take: steps (model and tool calls together), US dollars, seconds.
+# cost_usd is a number only where code stops the run at it, as in the report (REPORT_MAX_USD) and the investigation (its own cap).
+# Otherwise write the word none, and say in a comment what does apply.
 limits:
   steps: 6
-  cost_usd: 0.01
+  cost_usd: none    # what applies: one person's daily cap, and the whole system's daily budget (core/day_budget.py)
   seconds: 30
 # The questions that test it, and the share it must get right before a release (0.9 is 90%).
 eval:

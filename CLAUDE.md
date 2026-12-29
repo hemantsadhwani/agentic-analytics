@@ -57,6 +57,7 @@ A module that grew too big is a package of the same name now (`chat/`, `session/
 ENDS. A person's yes starts `act`. Nothing waits inside AWS; a case waits in the state table and only goes forward.
 - The watcher is code. Never call it an agent.
 - Replay = a past month of the sample data, run again by the button. A replay case belongs to who pressed; it is gone after 7 days.
+- The turn of the replay button is remembered for one hour; the warm-up uses up none. A limit closes a case as `stopped_by_limit`, never `failed`.
 - Caps: $0.20 a day for all visitors together, $0.20 a day for each signed-in person; the product's daily budget above both.
 - The 14 routes are named one by one in `infra/modules/app/tower.tf`; the service checks the token itself.
 - After a change to `workflows/tower/views.py`: `python -m eval.tower_fixtures`, then `npm run gen` in `web/`.
@@ -88,6 +89,8 @@ needs a PERSON's release (`eval/own_texts.py`): never give it yourself, never re
 
 **Tracing** (ADR-0037). OpenTelemetry with its GenAI names, as log lines (`AR_TRACE_EXPORT=log`) or to CloudWatch (`otlp`); `AR_TRACING=off` wins. No text in spans
 unless `AR_TRACE_CONTENT=1`. `jsonlines.py` is the ONE writer of log lines. `/ops` shows the last 24 hours, with no text and no user id.
+Text model calls carry a stamp: agent, prompt name, prompt hash, release (`core/stamps.py`, ADR-0057). Screening a document, reading pictures and scans, and
+embeddings carry none (`CALLS_WITHOUT_STAMP` in `core/agent_cards.py`).
 
 **Money.** One dollar cap a day for everybody (`core/day_budget.py`; set in `infra/envs/*/main.tf`), then limits for each person (`chat_limits.py`) and each run (`budget.py`).
 
@@ -133,8 +136,9 @@ deployed product refuses to start with it. Not the same as the tower's replay bu
 
 * **Prompts are files:** `agents/<agent>/prompts/<name>.md`, loaded at the top of a module with `prompts.load("<agent>", "<name>")`. No prompt text in Python. Do not put a
   README into a `prompts/` folder: every `.md` there is a prompt.
-* **Every agent has an `agent.yaml`** (template: `docs/guide/agent_yaml_template.yaml`): job, owner, pattern, models, prompts, tools, limits, tests. `core/agent_manifest.py` checks it. Change it
-  with the code.
+* **Every agent has an `agent.yaml`** (template: `docs/guide/agent_yaml_template.yaml`): job, owner, pattern, models, prompts, tools, limits, tests. `core/agent_manifest.py` checks it.
+  `limits.cost_usd` is a number only where code stops the run at it, else `none` with a comment that says what applies.
+  Change the file with the code.
 * **The release record is committed** (`agentic_reporting/release_record.json`). Change a prompt, a model, a skill or a spec, a comment in a spec too, and write it again. CI fails otherwise.
 * **A release must pass the gate** before prod: `agents/<agent>/evals/gate.json`, 34 questions on the real models, at most $0.10. A failure that people met becomes a new question.
 * **Three kinds of commit, never mixed:** delete only, move only, change. A move changes no line but imports and paths.

@@ -18,7 +18,7 @@ Each has one folder, and the folder holds all of it.
 | File or folder | What it is |
 |---|---|
 | `agent.yaml` | The agent's page of facts: job, owner, pattern, models, prompts, tools, limits, tests, and who it talks to |
-| `prompts/*.md` | Each text a model is given, one file for each. The text's hash is stamped on the calls made with it |
+| `prompts/*.md` | Each text a model is given, one file for each. The text's hash is on the trace of the text calls made with it |
 | `evals/gate.json` | The questions the release gate asks before prod, or the name of the eval that measures the agent instead |
 | `README.md` | Where to start reading |
 

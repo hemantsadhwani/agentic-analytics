@@ -22,7 +22,7 @@ flowchart LR
 ```
 
 - **Prompts are files,** one folder for each agent. One loader gives the text and its hash.
-- **Each agent has an `agent.yaml`:** job, owner, pattern, models, prompts, tools, limits, tests, and who it talks to.
+- **Each agent has an `agent.yaml`:** job, owner, pattern, models, prompts, tools, limits, tests, and who it talks to. It shows a limit in dollars only where code stops a run at it.
 - **The release record grows.** `release.json` also names each agent's prompt hashes, models and scores. CI fails when it is out of date.
 - **A gate on the real models** stands before every promote to prod. The questions grow from failures.
 - **Recorded replies make a repeat free.** A real reply is kept once. The same call later reads it back.
@@ -38,7 +38,7 @@ flowchart LR
 ## What it cannot do yet
 - **The gate has not run on the real models yet.** Its first run needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied).
 - It does not ask the graph database, the fine-tuned question reader or the picture prompts.
-- Not every model call has a stamp. Calls that read a picture make no trace step. The document pipeline sends no traces.
+- **Not every model call has a stamp.** Text model calls carry the agent, the prompt's name and hash, and the release. Three kinds carry none: screening a document, reading pictures and scans, and embeddings (text turned into numbers for search). The Agents page lists them.
 - Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.
 - 34 questions catch a broken prompt, not a small loss of quality.
 - A recorded reply shows what the model said then. The gate must ask it again when a prompt or a model changes.
@@ -50,7 +50,7 @@ python -m agentic_reporting.core.release_record --check  # the committed record 
 ```
 
 ## In short
-> For any answer I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 34 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
+> For a text that a model wrote, I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 34 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
 
 ## New words
 | Word | Meaning |
@@ -64,6 +64,7 @@ python -m agentic_reporting.core.release_record --check  # the committed record 
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 - **Files:** `agents/<agent>/prompts/<name>.md` and `agents/<agent>/agent.yaml`. The word for the pattern comes from [ADR-0045](0045-which-agent-pattern-for-which-job.md).
+- **The dollar limit in `agent.yaml`** (`limits.cost_usd`) is a number only where code stops the run at it: the report ($0.05, `REPORT_MAX_USD`) and the investigation ($0.02, its own `caps.usd`). Everywhere else it is the word `none`, and a comment beside it says what does apply: a person's daily cap, the whole system's daily budget, or the demand agent's number of reviews a day.
 - **Stamps on the trace of a text model call:** agent, prompt name and hash, release (`core/stamps.py`). Never the prompt's text.
 - **The release record** (`release.json`, written by `.github/workflows/deploy.yml`) holds the release, the commit, the two images, two file hashes and the run id. For each agent it also holds the hashes of its prompts, models, skills and specs.
 - **The gate** (`eval/release_gate.py`) runs in `promote.yml`, in the release's own commit, before anything in AWS changes.
