@@ -43,7 +43,6 @@ LEVELS: tuple[str, ...] = ("total", "category", "category_territory")
 # out_of_horizon  more than HORIZON months ahead, or a period the store does not cover
 # no_data         the store has nothing for this request (for example an empty date range)
 Status = Literal["ok", "unknown_series", "too_short", "stale", "out_of_horizon", "no_data"]
-SeriesStatus = Literal["ok", "too_short"]
 
 TOOLS: tuple[str, ...] = ("list_series", "get_forecast", "forecast_vs_actual",
                           "explain_forecast", "backtest_report")

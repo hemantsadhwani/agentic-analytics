@@ -69,15 +69,6 @@ def forecast_of(a) -> dict:
     return next(f for f in a.investigation["findings"] if f["agent"] == "forecast")
 
 
-def strip_volatile(d: dict) -> dict:
-    d = json.loads(json.dumps(d))
-    for k in ("id", "ms", "cost_usd"):
-        d.pop(k, None)
-    for t in d.get("tasks", []):
-        t.pop("ms", None)
-    return d
-
-
 def test_off_the_key_is_absent_on_and_outside_the_band_it_names_the_series_and_month(
         june_store, monkeypatch) -> None:
     for k in ON:

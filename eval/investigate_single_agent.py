@@ -48,7 +48,6 @@ MAX_TOOLS = 12
 ANSWER_SENTENCES = 5           # the product: up to 2 code-written lead lines + a 3-sentence summary
 STEP_TOKENS = 1200
 COST_SHARE = 0.75              # answer now once 75% of the dollar cap is spent
-TOOL_NAMES = ("run_cut", "forecast_check", "search_documents", "ask_graph")
 
 
 # --- the model client ------------------------------------------------------------------------------

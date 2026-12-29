@@ -32,9 +32,6 @@ class Budget:
     spent_usd: float = 0.0
     llm_calls: int = 0
 
-    def exhausted(self) -> bool:
-        return self.reason() is not None
-
     def reason(self) -> str | None:
         """Which limit is exhausted, as ``"$0.2000 ≥ $0.1500"`` / ``"1 ≥ 1 llm calls"``."""
         if self.max_usd is not None and self.spent_usd >= self.max_usd:

@@ -137,13 +137,6 @@ def _decimals(num: str) -> int:
     return len(num.split(".")[1]) if "." in num else 0
 
 
-def parse_number(token: str) -> list[float]:
-    """Candidate values for a plain or percent token: ``12.5%`` -> [12.5, 0.125]."""
-    pct = token.endswith("%")
-    v = float(token.rstrip("%").replace(",", "").replace("−", "-"))
-    return [v, v / 100.0] if pct else [v]
-
-
 def _candidates(m: re.Match[str], sign: float) -> list[tuple[float, float]] | None:
     """(value, absolute tolerance) pairs for a numeric match; None = not a checked number."""
     num = m.group("num")

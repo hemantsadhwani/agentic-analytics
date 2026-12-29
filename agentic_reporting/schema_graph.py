@@ -92,7 +92,6 @@ _FORBIDDEN_RE = re.compile(r"\b(" + "|".join(FORBIDDEN) + r")\b", re.IGNORECASE)
 # confidence = W_METRIC·[metric found] + W_JOINED·[every candidate table joined]
 #            + W_COVERAGE·(share of content words explained by a node or a time word)
 W_METRIC, W_JOINED, W_COVERAGE = 0.4, 0.3, 0.3
-PATH_EDGES = frozenset({"has_column", "joins_on"})
 
 
 # --- tokens ------------------------------------------------------------------------------

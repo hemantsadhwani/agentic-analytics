@@ -54,7 +54,6 @@ from agentic_reporting.spec import ReportSpec
 
 SKILLS_ROOT = Path("skills")          # relative to where you run, like specs/ and samples/
 SHARED = "_shared"
-REQUIRED_FILES = ("SKILL.md", "report.yaml", "checks.yaml", "golden.json")
 _NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 _INCLUDE_RE = re.compile(r"^[A-Za-z0-9_.-]+\.sql$")      # a plain file name, no folders
 DIRECTIVE_RE = re.compile(r"\{\{\s*([a-z_]+)\s*:\s*([^{}]*?)\s*\}\}")

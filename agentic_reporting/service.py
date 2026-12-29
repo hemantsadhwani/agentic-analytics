@@ -117,7 +117,6 @@ except ImportError:   # an image built without it: the two AG-UI routes answer 5
 
 MAX_BODY = 4096          # the same cap the Lambda handlers had
 KEEPALIVE_S = 5.0        # a comment line on the stream this often, so proxies keep it open
-WEB_PREFIXES = ("/api/me/", "/api/reports")
 
 
 # --- the contract: request models ------------------------------------------------------------
