@@ -2,7 +2,7 @@
 # from var.name ("aref-dev"). The provider (region, profile, default tags) is set by the
 # environment root that calls this module (infra/envs/<env>/main.tf), never here.
 terraform {
-  required_version = ">= 1.11" # write-only arguments: a value that stays out of the state (learning.tf)
+  required_version = ">= 1.11" # the lock file in S3 (use_lockfile) needs it
   required_providers {
     aws    = { source = "hashicorp/aws", version = "~> 5.87" }
     random = { source = "hashicorp/random", version = "~> 3.7" }

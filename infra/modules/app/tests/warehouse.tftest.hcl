@@ -134,13 +134,12 @@ run "warehouse_read_moves_every_reader" {
   }
 }
 
-run "warehouse_read_moves_the_two_optional_jobs_too" {
+run "warehouse_read_moves_the_long_investigations_too" {
   command = apply
   variables {
     name                        = "aref-dev"
     sales_pipeline_enabled      = true
     sales_warehouse             = "read"
-    learning_enabled            = true
     long_investigations_enabled = true
     service_image_uri           = "111122223333.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:1111111111111111111111111111111111111111111111111111111111111111"
   }
@@ -150,13 +149,7 @@ run "warehouse_read_moves_the_two_optional_jobs_too" {
     error_message = "a long investigation reads the same numbers as the chat"
   }
   assert {
-    condition = (aws_lambda_function.learning[0].environment[0].variables["SALES_WAREHOUSE_URL"] == local.chat_env["SALES_WAREHOUSE_URL"]
-      && aws_lambda_function.learning[0].environment[0].variables["DATA_KEY"] == "data/sales_names.sqlite"
-    && strcontains(aws_iam_role_policy.learning[0].policy, "data/sales_names.sqlite"))
-    error_message = "the learning job tests its words on the same numbers as the chat"
-  }
-  assert {
-    condition     = length(setsubtract(["long", "learning"], keys(aws_iam_role_policy.warehouse_reader))) == 0
-    error_message = "both jobs may sign in as the reader"
+    condition     = contains(keys(aws_iam_role_policy.warehouse_reader), "long")
+    error_message = "a long investigation may sign in as the reader"
   }
 }

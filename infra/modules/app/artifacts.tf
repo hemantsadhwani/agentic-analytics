@@ -55,16 +55,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {
     filter { prefix = local.long_files }
     expiration { days = 90 }
   }
-  # The working files of the learning runs hold words people typed (learning.tf, ADR-0046).
-  dynamic "rule" {
-    for_each = local.learning_on ? [90] : []
-    content {
-      id     = "expire-the-learning-runs"
-      status = "Enabled"
-      filter { prefix = "learning/runs/" }
-      expiration { days = rule.value }
-    }
-  }
   depends_on = [aws_s3_bucket_versioning.artifacts]
 }
 

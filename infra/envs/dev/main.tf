@@ -91,10 +91,6 @@ module "app" {
   # ADR-0044: dev spends at most $0.20 a day on models, prod $0.30, so $0.50 together
   daily_usd_cap           = 0.2
   secrets_manager_enabled = var.secrets_manager_enabled
-  # ADR-0046: the learning loop; false = nothing in learning.tf exists
-  learning_enabled  = var.learning_enabled
-  learning_paused   = var.learning_paused
-  learning_schedule = var.learning_schedule
 
   permissions_boundary = "aref-workload-boundary"
   ecr_pull_extra_names = ["aref-prod"]
