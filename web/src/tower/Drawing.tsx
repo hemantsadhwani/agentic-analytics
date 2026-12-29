@@ -2,6 +2,7 @@
 // open case is in. Wide screens get a row, narrow ones a column; both draw the same parts.
 import { cn } from "@agentic/console-kit/cn";
 import { PARTS, watching, type Part, type PartName, type PartState } from "./parts";
+import { FitText } from "./FitText";
 import { shortName } from "./Who";
 
 type States = Record<PartName, PartState>;
@@ -27,6 +28,7 @@ function Frame({ state, x, y, width, height }: { state: PartState; x: number; y:
 // --- a row: seven boxes, 126 wide, 37 apart -----------------------------------------------------------
 
 const WIDE = { width: 126, height: 98, gap: 37, top: 26 };
+const ROOM = WIDE.width - 8;
 
 function WideBox({ part, state, x, y }: At) {
   const middle = x + WIDE.width / 2;
@@ -34,10 +36,10 @@ function WideBox({ part, state, x, y }: At) {
     <g textAnchor="middle">
       <text x={middle} y={y + WIDE.height + 17} fontSize={14} fontWeight={700} className={WORD_CLS[state]}>{STATE_WORD[state]}</text>
       <Frame state={state} x={x} y={y} width={WIDE.width} height={WIDE.height} />
-      <text x={middle} y={y + 25} fontSize={17} fontWeight={700} className="fill-foreground">{part.title}</text>
-      <text x={middle} y={y + 43} fontSize={12} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</text>
+      <FitText room={ROOM} x={middle} y={y + 25} fontSize={17} fontWeight={700} className="fill-foreground">{part.title}</FitText>
+      <FitText room={ROOM} x={middle} y={y + 43} fontSize={12} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</FitText>
       {part.does.map((line, i) => (
-        <text key={line} x={middle} y={y + 66 + i * 18} fontSize={13.5} className="fill-ink2">{line}</text>
+        <FitText key={line} room={ROOM} x={middle} y={y + 66 + i * 18} fontSize={13.5} className="fill-ink2">{line}</FitText>
       ))}
     </g>
   );
@@ -49,7 +51,7 @@ function WideArrow({ part, state, x, y }: At) {
   return (
     <g>
       <path d={`M${x - WIDE.gap + 4} ${middle}H${x - 6}m-6 -5l6 5l-6 5`} fill="none" strokeWidth={2} className={reached ? "stroke-primary" : "stroke-muted-foreground"} />
-      <text x={x - WIDE.gap / 2 - 3} y={middle - 12} fontSize={12} fontWeight={700} textAnchor="middle" className="fill-primary">{PROTOCOL[part.name]}</text>
+      <FitText room={WIDE.gap - 9} x={x - WIDE.gap / 2 - 3} y={middle - 12} fontSize={12} fontWeight={700} textAnchor="middle" className="fill-primary">{PROTOCOL[part.name]}</FitText>
     </g>
   );
 }
@@ -59,7 +61,7 @@ function OtherTeam({ x }: { x: number }) {
   return (
     <g>
       <rect x={x - 6} y={2} width={WIDE.width + 12} height={WIDE.height + 47} rx={16} strokeWidth={2} strokeDasharray="7 5" className="fill-none stroke-warning" />
-      <text x={x + WIDE.width / 2} y={18} fontSize={13} fontWeight={700} textAnchor="middle" className="fill-warning">The forecast team</text>
+      <FitText room={ROOM} x={x + WIDE.width / 2} y={18} fontSize={13} fontWeight={700} textAnchor="middle" className="fill-warning">The forecast team</FitText>
     </g>
   );
 }
@@ -86,10 +88,10 @@ function TallBox({ part, state, x, y }: At) {
       {y > 2 ? <path d={`M30 ${y - 22}V${y - 4}m-5 -6l5 6l5 -6`} fill="none" strokeWidth={2} className="stroke-muted-foreground" /> : null}
       {protocol ? <text x={42} y={y - 8} fontSize={12} fontWeight={700} className="fill-primary">{protocol}</text> : null}
       <Frame state={state} x={x} y={y} width={TALL.width} height={TALL.height} />
-      <text x={14} y={y + 25} fontSize={16} fontWeight={700} className="fill-foreground">{part.title}</text>
-      <text x={134} y={y + 25} fontSize={12.5} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</text>
+      <FitText room={114} x={14} y={y + 25} fontSize={16} fontWeight={700} className="fill-foreground">{part.title}</FitText>
+      <FitText room={136} x={134} y={y + 25} fontSize={12.5} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</FitText>
       <text x={TALL.width - 10} y={y + 25} fontSize={12.5} fontWeight={700} textAnchor="end" className={WORD_CLS[state]}>{STATE_WORD[state]}</text>
-      <text x={14} y={y + 47} fontSize={13} className="fill-ink2">{part.does.join(" ")}</text>
+      <FitText room={TALL.width - 28} x={14} y={y + 47} fontSize={13} className="fill-ink2">{part.does.join(" ")}</FitText>
     </g>
   );
 }

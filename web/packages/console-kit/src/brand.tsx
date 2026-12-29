@@ -25,7 +25,7 @@ const initial = (name: string) => (name.match(/[A-Za-z0-9]/)?.[0] ?? "?").toUppe
 
 export function Avatar({ name, small }: { name: string; small?: boolean }) {
   return (
-    <span aria-hidden className={cn("inline-grid place-items-center rounded-full bg-accent font-semibold text-accent-foreground", small ? "size-6 text-xs" : "size-7 text-sm")}>
+    <span aria-hidden className={cn("inline-grid shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground", small ? "size-6 text-xs" : "size-7 text-sm")}>
       {initial(name)}
     </span>
   );

@@ -73,13 +73,21 @@ async function startOnASmallScreen(page: Page): Promise<TowerCase> {
 }
 const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
-test("a long name leaves the header on one line", async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await installMocks(page, { signedIn: { approver: true, name: "Bartholomew-Alexander" } });
-  await page.goto("/");
-  await expect(page.getByText("Bartholomew-Alexander")).toBeVisible();
-  expect(await page.locator("header").first().evaluate((header) => header.clientHeight)).toBeLessThan(80);
-});
+for (const width of [1280, 1366]) {
+  test(`the header is one line at ${width}, for everybody`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await installMocks(page, { signedIn: { approver: true, name: "Bartholomew-Alexander" } });
+    await page.goto("/");
+    await expect(page.getByText("Approver", { exact: true })).toBeVisible();
+    const middle = async (name: string) => {
+      const box = (await page.locator("header").first().getByText(name, { exact: true }).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const brand = await middle("Sales Control Tower");
+    for (const name of ["Control room", "Operations", "Ask", "Approver", "Sign out"]) expect(Math.abs((await middle(name)) - brand)).toBeLessThan(6);
+    for (const link of await page.getByRole("navigation", { name: "Main" }).getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 0.99 }); // none is scrolled away
+  });
+}
 
 test("on a narrow window, where the header is taller, the case's title stays under it", async ({ page }) => {
   await installMocks(page, { signedIn: { approver: true } });
@@ -93,7 +101,7 @@ test("on a narrow window, where the header is taller, the case's title stays und
   await expect(page.getByRole("button", { name: "Approve" })).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(1000); // the smooth scroll has ended
   const [title, header] = await Promise.all([page.getByRole("heading", { level: 2, name: whole.title }).boundingBox(), page.locator("header").first().boundingBox()]);
-  expect(title!.y).toBeGreaterThanOrEqual(header!.height);
+  expect(title!.y).toBeGreaterThanOrEqual(header!.height - 0.5); // a page scrolls by whole pixels, and heights have fractions
 });
 
 test("the view follows the work, and keeps still after a person has scrolled", async ({ page }) => {

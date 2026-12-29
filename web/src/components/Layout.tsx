@@ -5,7 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Loading } from "@/components/Loading";
 import { Button } from "@agentic/console-kit/button";
 import { Avatar, GoogleG } from "@agentic/console-kit/brand";
-import { AppShell, Brand, BRAND_LINK, navCls } from "@agentic/console-kit/shell";
+import { AppShell, Brand, BRAND_LINK, HeaderName, navCls } from "@agentic/console-kit/shell";
 
 function SignInButtons({ hero }: { hero?: boolean }) {
   const a = useAuth();
@@ -71,21 +71,20 @@ function useStartAtTop() {
 export function Layout() {
   useStartAtTop();
   const a = useAuth();
-  const nav = (
+  const menu = MENU.map(([to, name]) => (
+    <NavLink key={to} to={to} end={to === "/"} className={navCls}>
+      {name}
+    </NavLink>
+  ));
+  const account = (
     <>
-      {MENU.map(([to, name]) => (
-        <NavLink key={to} to={to} end={to === "/"} className={navCls}>
-          {name}
-        </NavLink>
-      ))}
       {a.status === "in" ? (
-        <span className="flex items-center gap-2 text-sm text-ink2" title={`Signed in as ${a.name}${a.approver ? " (approver)" : ""}`}>
+        <span className="contents text-sm text-ink2" title={`Signed in as ${a.name}${a.approver ? " (approver)" : ""}`}>
           <Avatar name={a.name} />
-          <span className="max-w-16 truncate">{a.name}</span>
-          {a.approver ? <span className="rounded-full bg-wash-good px-2 text-xs font-semibold text-good">Approver</span> : null}
+          <HeaderName name={a.name} />
+          {a.approver ? <span className="shrink-0 rounded-full bg-wash-good px-2 text-xs font-semibold text-good">Approver</span> : null}
         </span>
       ) : null}
-      {a.note ? <span className="text-sm text-ink2" role="status">{a.note}</span> : null}
       <SignInButtons />
       {a.status === "in" ? (
         <Button type="button" variant="outline" size="sm" onClick={a.signOut}>
@@ -113,7 +112,8 @@ export function Layout() {
     </NavLink>
   );
   return (
-    <AppShell brand={brand} nav={nav} footer={footer}>
+    <AppShell brand={brand} menu={menu} account={account} footer={footer}>
+      {a.note ? <p role="status" className="mx-auto max-w-6xl px-6 pt-3 text-ink2">{a.note}</p> : null}
       <Suspense fallback={<Loading />}>
         <Outlet />
       </Suspense>

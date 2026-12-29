@@ -3,8 +3,8 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { installMocks } from "./mock";
+import { pictureFolder } from "./wide_font";
 
-const OUT = path.resolve(import.meta.dirname, "../../screenshots");
 const CASES = [
   ["ask-bars", "What were internet sales by product category in 2013?"],
   ["ask-compare", "Sales of the top five products in 2013 vs 2012?"],
@@ -24,7 +24,7 @@ for (const [name, q] of CASES) {
     await expect(answer.getByRole("article")).toBeVisible();
     if (await page.getByRole("figure").count()) await expect(page.locator(".recharts-surface").first()).toBeVisible();
     await page.waitForTimeout(300);
-    await answer.screenshot({ path: path.join(OUT, `${name}.png`) });
+    await answer.screenshot({ path: path.join(pictureFolder("."), `${name}.png`) });
   });
 }
 
@@ -41,7 +41,7 @@ for (const [name, opt, width] of [
     const answer = page.getByRole("region", { name: "Answer" });
     await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
     await page.waitForTimeout(300);
-    await answer.screenshot({ path: path.join(OUT, `${name}.png`) });
+    await answer.screenshot({ path: path.join(pictureFolder("."), `${name}.png`) });
   });
 }
 
@@ -60,6 +60,6 @@ for (const [name, scheme, width, q] of [
     const board = page.getByRole("region", { name: "The run board" });
     await expect(board).toHaveAttribute("data-phase", q ? "done" : "idle");
     await page.waitForTimeout(400);
-    await board.screenshot({ path: path.join(OUT, `${name}.png`) });
+    await board.screenshot({ path: path.join(pictureFolder("."), `${name}.png`) });
   });
 }

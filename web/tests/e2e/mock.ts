@@ -9,6 +9,7 @@ import { juneEvents } from "../../src/fixtures/demandReview";
 import type { ReviewView } from "../../src/api/reviews";
 import type { AnswerState } from "../../src/blocks/model";
 import { sseText } from "../../src/agui/mock";
+import { widenLetters } from "./wide_font";
 
 export const AUTH = { domain: "https://aref-test.auth.ap-south-1.amazoncognito.com", client_id: "testclient", scope: "openid email profile", google: true };
 
@@ -95,6 +96,7 @@ export type Recorded = {
 
 export async function installMocks(page: Page, opt: MockOptions = {}): Promise<Recorded> {
   const rec: Recorded = { agui: [], ask: [], meAgui: [], decisions: [], reviews: [] };
+  await widenLetters(page);
   await page.addInitScript(() => {
     (window as unknown as { __csp: string[] }).__csp = [];
     document.addEventListener("securitypolicyviolation", (e) => {

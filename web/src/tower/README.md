@@ -20,6 +20,7 @@ work crosses to another team's agent, and it stops for a person.
 | File | What it is |
 |---|---|
 | `Drawing.tsx` | The one drawing of the system, as SVG; it lights up where the case is |
+| `FitText.tsx` | One line of text in the drawing, pressed together when the computer's font is too wide |
 | `parts.ts` | The seven parts of the drawing, and how far a case is in them |
 | `Who.tsx` | The labels that say who does a step: code, agent, another team's agent, tool, a person |
 | `now.ts` | One sentence that says who is at work now |

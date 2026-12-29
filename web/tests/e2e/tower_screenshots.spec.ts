@@ -6,9 +6,8 @@ import type { Case, Step } from "../../src/api/tower";
 import { caseAt } from "../../src/fixtures/towerPath";
 import { installMocks, type MockOptions } from "./mock";
 import { JIRA, TowerCase, whole, type Shown } from "./tower_case";
+import { pictureFolder } from "./wide_font";
 
-const OUT = path.resolve(import.meta.dirname, "../../screenshots/tower");
-const FINAL = path.resolve(import.meta.dirname, "../../screenshots/final");
 const APPROVER: MockOptions = { signedIn: { approver: true, name: "Asha" } };
 const refusedRules = whole.rules?.map((rule) => (rule.rule === "daily_cap" ? { ...rule, passed: false, reason: "Today's 20 tickets are used up. They start again at 00:00 UTC." } : rule));
 const NOTHING = { finding: null, review: null, action: null, rules: [] };
@@ -58,7 +57,7 @@ const NO_RUN = [
 async function shoot(page: Page, name: string, scheme: string) {
   await page.waitForTimeout(700); // the smooth scroll and the cards' entrance
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: path.join(OUT, `${name}-${scheme}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(pictureFolder("tower"), `${name}-${scheme}.png`), fullPage: true });
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -132,7 +131,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const see = async (name: string, step?: string) => {
         if (step) await expect(atWork.getByRole("heading", { level: 3 })).toHaveText(step);
         await page.waitForTimeout(1200); // the view follows smoothly
-        await page.screenshot({ path: path.join(FINAL, `${name}-${colorScheme}.png`) });
+        await page.screenshot({ path: path.join(pictureFolder("final"), `${name}-${colorScheme}.png`) });
         if (step) await expect(page.getByRole("heading", { level: 2, name: whole.title })).toBeInViewport({ ratio: 1 });
         if (step) await expect(atWork).toBeInViewport({ ratio: 1 });
       };

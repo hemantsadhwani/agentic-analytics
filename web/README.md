@@ -83,6 +83,8 @@ public/          privacy.html + its style.css, report-frame.html (the report vie
   end them with a network error. The fixtures in `src/fixtures/answers.ts` copy real dev answers.
   The by-category bars, the by-year line, the Canada tile and the refusal are real. In the
   five-product compare, only the first row is real.
+- **A wide font too:** `npm run e2e` runs every test twice: with this computer's own font, and in the project
+  `wide-font` with letters as wide as on Linux (`tests/e2e/wide_font.ts`). CI runs `mocked` only, on Linux.
 - **Playwright:** the app is the real build, served by `vite preview` with the strict CSP. The
   browser intercepts `/config.json` and `/api/*` (`tests/e2e/mock.ts`). Signed-in tests put a
   fake access token in sessionStorage. That token is for display only, because the service is

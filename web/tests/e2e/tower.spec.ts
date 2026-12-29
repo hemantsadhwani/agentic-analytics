@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { cspViolations, installMocks, tower } from "./mock";
+import { isWide } from "./wide_font";
 
 const waiting = tower("cases_by_step").wait_for_person as { id: string; title: string };
 const SCREENS = [
@@ -47,3 +48,29 @@ test("an old link with a question opens Ask and asks it once", async ({ page }) 
   await expect(page.getByRole("figure")).toBeVisible();
   expect(rec.agui).toHaveLength(1);
 });
+
+test("the wide-font project really draws wide letters", async ({ page }) => {
+  await installMocks(page);
+  await page.goto("/");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  expect(await title.evaluate((heading) => getComputedStyle(heading).fontFamily.startsWith("Verdana"))).toBe(isWide());
+});
+
+for (const width of [1366, 375]) {
+  test(`no text of the drawing leaves its box at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await installMocks(page);
+    await page.goto("/");
+    const drawing = page.getByRole("img", { name: /^How the work goes/ });
+    await expect(drawing).toBeVisible();
+    const outside = await drawing.locator("g:has(> rect)").evaluateAll((boxes) =>
+      boxes.flatMap((box) => {
+        const frame = box.querySelector("rect")!.getBoundingClientRect();
+        const texts = [...box.querySelectorAll("text")].map((text) => ({ words: text.textContent, at: text.getBoundingClientRect() }));
+        return texts.filter(({ at }) => at.width > 0 && (at.left < frame.left - 1 || at.right > frame.right + 1)).map(({ words }) => words);
+      }),
+    );
+    expect(outside).toEqual([]);
+  });
+}

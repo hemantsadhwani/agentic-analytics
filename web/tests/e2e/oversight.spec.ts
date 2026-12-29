@@ -9,8 +9,8 @@ import { opsWithAgents } from "../../src/fixtures/opsAgents";
 import { opsBody, sqlTrace } from "../../src/fixtures/trace";
 import { sseText } from "../../src/agui/mock";
 import { answerFor, cspViolations, installMocks, tower, type MockOptions } from "./mock";
+import { pictureFolder } from "./wide_font";
 
-const OUT = path.resolve(import.meta.dirname, "../../screenshots/tower");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const QUESTION = "What were internet sales by product category in 2013?";
 
@@ -95,7 +95,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await openState(page, state);
         await expect(page.getByText("Drawing the chart…")).toHaveCount(0);
         if (state.name.startsWith("thumbs")) await page.getByRole("group", { name: "Was this answer helpful?" }).scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(OUT, `${state.name}-${colorScheme}.png`), fullPage: !state.name.startsWith("thumbs") });
+        await page.screenshot({ path: path.join(pictureFolder("tower"), `${state.name}-${colorScheme}.png`), fullPage: !state.name.startsWith("thumbs") });
         const found = await new AxeBuilder({ page }).withTags(TAGS).analyze();
         expect(found.violations.filter((one) => one.impact === "serious" || one.impact === "critical").map((one) => one.id)).toEqual([]);
         expect(await cspViolations(page)).toEqual([]);
@@ -109,7 +109,7 @@ test.describe("oversight on a phone", () => {
   for (const name of ["approvals-filled", "agents-filled", "quality-filled", "ops-one-agent", "thumbs-up"]) {
     test(`${name} fits 375 pixels`, async ({ page }) => {
       await openState(page, STATES.find((state) => state.name === name)!);
-      await page.screenshot({ path: path.join(OUT, `${name}-phone.png`), fullPage: true });
+      await page.screenshot({ path: path.join(pictureFolder("tower"), `${name}-phone.png`), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     });
   }
