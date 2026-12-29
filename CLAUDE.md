@@ -46,7 +46,6 @@ finetuning/              the question reader's data and training request
 samples/                 sample data and its loaders; *.sqlite are git-ignored
 tests/                   pytest, offline; folders mirror the code
 docs/                    guide/, adr/, runbooks/, plans/, evidence/, data/
-demo/, deploy/k8s/       the page of the old demo (its stack is gone); an older Kubernetes option. Not the main path
 ```
 
 A module that grew too big is a package of the same name now (`chat/`, `session/`, `blocks/`, `forecast_chat/`, `followup/`, `text_to_cypher/`,

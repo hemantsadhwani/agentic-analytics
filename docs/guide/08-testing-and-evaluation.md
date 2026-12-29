@@ -153,8 +153,6 @@ A change to documents alone runs only the lint job. These are the main jobs:
 | chat-eval | downloads AdventureWorks (pinned, checksummed), runs the 22 chatbot questions and the three controls |
 | lint | ruff (pinned version), the code map, the release record |
 | stores, graphdb | the tests that need a real Postgres, Redis or Neo4j |
-| docker | the image builds and runs a report end to end with the fake model |
-| k8s | the Kubernetes manifests render |
 
 **In an enterprise.** The same layers, plus: evals on a sample of real (anonymised) questions,
 online monitoring of answer quality and cost, and an eval gate before every model or prompt

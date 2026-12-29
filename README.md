@@ -407,7 +407,6 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | `samples/` | Small synthetic databases and the AdventureWorks loader |
 | `infra/` | Terraform for AWS, the web page, the zip and image builders, the smoke test |
 | `docs/` | The guide, the decision pages, the runbooks, diagrams (draw.io) |
-| `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
 
 Other built parts that are not on the main path: Neo4j as the free test engine
 for the graph in CI (the same Cypher runs on Neptune and on Neo4j;

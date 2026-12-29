@@ -1,5 +1,5 @@
 # agentic-reporting: every target is offline and $0 unless it says otherwise.
-# Uses the repo venv if it exists, else whatever `python` is on PATH (CI, Docker).
+# Uses the repo venv if it exists, else whatever `python` is on PATH (CI).
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
 OLLAMA_HOST ?= http://localhost:11434
 OLLAMA_MODEL ?= qwen2.5:7b-instruct
