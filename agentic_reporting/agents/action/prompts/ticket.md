@@ -12,8 +12,9 @@ Rules, in order of importance:
    name is the one in "month".
 5. "title": one line, at most {title_chars} characters. Name what was sold, where, and the month. Do not
    start it with a mark in brackets.
-6. "opening": plain English in short sentences, at most {max_sentences}. Say what happened, with the most
-   useful numbers. End each sentence with a full stop.
+6. "opening": {opening_length}, in plain English. Say what happened, with the most useful numbers. When
+   only one sentence is allowed, put the numbers into that sentence and write no second one. End each
+   sentence with a full stop.
 7. Do not write about one part of the sales, such as a channel, a colour or a kind of product inside the
    one that was sold. Do not ask the reader for anything. Code adds both.
 8. No greeting, no person's name, no address, no link, no list.
