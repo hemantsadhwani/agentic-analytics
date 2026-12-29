@@ -44,9 +44,9 @@ locals {
   # Secrets Manager adds six random characters to a secret's ARN: ?????? is exactly them.
   jira_secret_arn = "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${var.jira_secret_name}-??????"
   # The names of the roles that may open a ticket. Empty: nobody can, and every approved case waits without one.
-  # THE TOWER FILLS THIS: when tower.tf is in this module, write aws_iam_role.tower[*].name here. Never the
-  # chat's role: it takes text from everybody, and it only needs to read how a ticket is doing.
-  tickets_writer_roles = []
+  # Only the tower's step role (tower.tf): it gets to that call after a person's yes. Never the chat's role:
+  # it takes text from everybody, and it only needs to read how a ticket is doing.
+  tickets_writer_roles = aws_iam_role.tower[*].name
   # For every function that calls the tickets server (api.tf, the tower). Empty while off.
   tickets_env = local.tickets_on ? {
     TICKETS_MCP_URL = "${aws_lambda_function_url.tickets[0].function_url}mcp" # the URL ends in "/"

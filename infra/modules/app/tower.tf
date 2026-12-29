@@ -163,9 +163,18 @@ resource "aws_lambda_function" "tower" {
       PYTHONIOENCODING       = "utf-8"
       ANTHROPIC_API_KEY      = ""
       }, local.tower_env, local.chat_demand_env, local.chat_graph_env, local.chat_guardrail_env,
-    local.observability_env, local.backup_env, local.warehouse_app_env)
+    local.observability_env, local.backup_env, local.warehouse_app_env, local.tickets_env)
   }
   depends_on = [aws_cloudwatch_log_group.tower, aws_iam_role_policy.tower]
+}
+
+# The right to call the tickets function (tickets.tf). This role is also the only one named in
+# local.tickets_writer_roles, so it alone may open a ticket there.
+resource "aws_iam_role_policy" "tower_tickets" {
+  count  = local.tower_on && local.tickets_on ? 1 : 0
+  name   = "call-the-tickets-function"
+  role   = aws_iam_role.tower[0].id
+  policy = data.aws_iam_policy_document.call_tickets[0].json
 }
 
 # --- the state machine -------------------------------------------------------------------------
