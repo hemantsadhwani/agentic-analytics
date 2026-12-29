@@ -111,7 +111,7 @@ test proves no other network connection is tried.
 |---|---|---|
 | Sales Control Tower (on dev since 29 Dec 2026, not on prod) | New sales data, or a replay of a past month, starts it. A miss opens a case; agents explain it, the demand agent reviews the forecast, one ticket is drafted, and an approver decides. A live board shows each step. | [ADR-0053](docs/adr/0053-sales-control-tower.md), [0054](docs/adr/0054-how-the-agents-talk.md), [0055](docs/adr/0055-one-action-behind-an-approval.md), [runbook](docs/runbooks/control_tower.md) |
 | Feedback and improvement (on dev since 29 Dec 2026, not on prod) | Every yes, no, edit, thumb and failed check becomes one small record. A second team of agents turns failures into a failing test and a changed prompt or spec, as a pull request. That team has never run, and neither has its proof on real models. | [ADR-0056](docs/adr/0056-one-feedback-record.md), [0058](docs/adr/0058-the-improvement-team.md), [runbook](docs/runbooks/improvement_team.md) |
-| Versions (on dev since 29 Dec 2026, not on prod) | Prompts are files. Each agent has an `agent.yaml`. A release record holds the hash of every prompt, and a gate asks 36 fixed questions of the real models before prod. The gate has not run on them yet. | [ADR-0057](docs/adr/0057-prompts-agents-and-releases-have-versions.md) |
+| Versions (on dev since 29 Dec 2026, not on prod) | Prompts are files. Each agent has an `agent.yaml`. A release record holds the hash of every prompt, and a gate asks 36 fixed questions of the real models before prod. It ran once by hand and refused a release; it has not run inside a promote yet. | [ADR-0057](docs/adr/0057-prompts-agents-and-releases-have-versions.md) |
 | Reports | A report is drafted from read-only SQL, code checks every number in it, and a person approves it before it is published. | [ADR-0001](docs/adr/0001-report-from-facts.md), [0002](docs/adr/0002-deterministic-number-checker.md), [0017](docs/adr/0017-reports-as-skills.md) |
 | Chat | You ask in plain English; code turns the question into one safe, read-only query and checks the numbers in the answer. | [ADR-0006](docs/adr/0006-governed-analytics-chatbot.md), [0015](docs/adr/0015-two-period-questions-in-code.md), [0021](docs/adr/0021-follow-up-questions-in-code.md) |
 | Knowledge graph | A question about how names relate ("which resellers in Ontario are a Value Added Reseller?") is answered by one read-only Cypher query over the knowledge graph in Amazon Neptune. The graph runs as a graph session: when nobody asks, it costs only its storage. | [ADR-0007](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md), [0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) |
@@ -333,7 +333,7 @@ retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The 
 
 - **The control tower is on dev only.** There the models cost about $0.0016 for one case, and an investigation took 5 to 9 seconds ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). Nothing of it is measured on prod.
 - The improvement team has never run, and neither has its proof on real models. So nothing is claimed for it.
-- The release gate has not run on real models.
+- The release gate ran once on the real models, by hand: it refused a release, and the prompt was changed ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). It has not run inside a promote.
 - The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
@@ -474,7 +474,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0054 how the agents talk (on dev, not on prod)](docs/adr/0054-how-the-agents-talk.md) ·
 [0055 one action behind an approval (on dev, not on prod)](docs/adr/0055-one-action-behind-an-approval.md) ·
 [0056 one feedback record (on dev, not on prod)](docs/adr/0056-one-feedback-record.md) ·
-[0057 prompts, agents and releases have versions (on dev, not on prod; its gate has not run on real models)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
+[0057 prompts, agents and releases have versions (on dev, not on prod; its gate ran once by hand, not yet in a promote)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
 [0058 the improvement team (its AWS half is on dev and has never run; its proof has not run)](docs/adr/0058-the-improvement-team.md) ·
 [0059 one folder for each agent, and lean code (done; no product file over 600 lines)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
 
