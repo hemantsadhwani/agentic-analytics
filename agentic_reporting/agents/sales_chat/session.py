@@ -19,8 +19,7 @@ Steps of ``ask_as``, in order:
    person and for everybody signed in together. Over one: status ``limited``, no model call.
 2. **Thread**: a new one, or the caller's own. Someone else's thread id gets exactly the same
    answer as a made-up one, so no one can probe for other users' threads.
-3. **Memory and preference commands** ("remember ...", "forget ...", "set my default ...")
-   are handled here. They never reach the pipeline.
+3. **Memory and preference commands** ("remember ...", "set my default ...") never reach the pipeline.
 4. **Rewrite**: saved terms, then follow-up carry-over, then the default scope. Each step that
    changes the question adds one plain sentence to ``rewrites``.
 5. **Ask** the standalone question. The rewrites go first in the answer's assumptions.
@@ -294,8 +293,7 @@ def _turn_body(t: Turn, message: str, at: str, extra: dict[str, Any]) -> dict[st
             "route": a.route, "text": a.text[:TEXT_CHARS],
             "metric": (a.metric or {}).get("name"), "metric_choice": t.metric_choice,
             "filters": a.filters, "time_range": a.time_range, "options": a.options,
-            "rewrites": t.rewrites, "memory_used": t.memory_used,
-            "trace_id": tracing.last_trace_id(),
+            "rewrites": t.rewrites, "memory_used": t.memory_used, "trace_id": tracing.last_trace_id(),
             "sql_sha256": hashlib.sha256(a.sql.encode("utf-8")).hexdigest() if a.sql else None,
             **extra}
 

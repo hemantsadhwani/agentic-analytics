@@ -241,8 +241,7 @@ class Web:
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
-        # Shared rows: numbers and codes only, no user id.
-        signals.keep(t.answer, m, ops.record(self.store, m, seconds=m["seconds"]))
+        signals.keep(t.answer, m, ops.record(self.store, m, seconds=m["seconds"]))   # no user id in a row
         return 200, {"thread": t.thread, "turn": t.turn, "message": msg,
                      "standalone": t.standalone,
                      "read_as": t.standalone if t.standalone != msg else None,
