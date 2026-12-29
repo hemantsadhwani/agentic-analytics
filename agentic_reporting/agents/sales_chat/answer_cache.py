@@ -79,7 +79,7 @@ def ask(question: str, db: str | Path, sql_provider: Any, answer_provider: Any =
     kept = _read(url, key)
     if kept is not None:
         kept.question = question
-        chat._Audit(options.audit).write(kept, {**(options.audit_extra or {}), "cached": True})
+        chat.AuditLog(options.audit).write(kept, {**(options.audit_extra or {}), "cached": True})
         return kept
     answer = chat.ask(question, db, sql_provider, answer_provider, options=options)
     if may_keep(answer):

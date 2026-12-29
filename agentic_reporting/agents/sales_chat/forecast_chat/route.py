@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat import ChatAnswer, Warehouse
-from agentic_reporting.agents.sales_chat.chat.words import _time_words
+from agentic_reporting.agents.sales_chat.chat.words import time_words
 from agentic_reporting.agents.sales_chat.forecast_chat.model_sentence import write_answer
 from agentic_reporting.agents.sales_chat.forecast_chat.names import UNIT_METRIC, Understood, understand
 from agentic_reporting.agents.sales_chat.forecast_chat.sentences import row_sentence, tool_sentence
@@ -93,7 +93,7 @@ def forecast_answer(question: str, warehouse: Warehouse, fc: Forecasts | None,
     lines = read_as(got, time_note, idx, db)
     # Time words code understood but did not turn into months: a model's period may be the
     # user's, so it is never dropped (``drop_unasked``); the check judges it.
-    keep = frozenset(TIME_KEYS) if _time_words(got.rest) and not slots else frozenset()
+    keep = frozenset(TIME_KEYS) if time_words(got.rest) and not slots else frozenset()
     try:
         offered = offered_tools(got.rest, tools, resolved)
         choice, problems, repaired, spent, dropped = pick_checked(question, resolved, offered,

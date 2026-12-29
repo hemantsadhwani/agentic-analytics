@@ -9,7 +9,7 @@ from typing import Any
 from agentic_reporting.agents.sales_chat.chat.answer import ChatAnswer
 from agentic_reporting.agents.sales_chat.chat.request import AskOptions
 from agentic_reporting.agents.sales_chat.chat.routing import answer_by_route
-from agentic_reporting.agents.sales_chat.chat_audit import _Audit
+from agentic_reporting.agents.sales_chat.chat_audit import AuditLog
 from agentic_reporting.agents.sales_chat.timeframe import fix_spelling
 from agentic_reporting.core import guardrail, tracing
 from agentic_reporting.core.prompt_guard import strip_orders
@@ -72,7 +72,7 @@ def _refusal(question: str, orders: list[str]) -> dict[str, Any] | None:
 def _close(answer: ChatAnswer, started: float, options: AskOptions) -> None:
     """Note how long the answer took, then write its audit line."""
     answer.latency_ms = int((time.perf_counter() - started) * 1000)
-    _Audit(options.audit).write(answer, options.audit_extra)
+    AuditLog(options.audit).write(answer, options.audit_extra)
 
 
 def _trace_facts(answer: ChatAnswer) -> dict[str, Any]:

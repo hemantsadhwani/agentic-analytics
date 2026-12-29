@@ -146,7 +146,7 @@ def decide(question: str, db: str | Path, reading: Reading, *,
     answer to a clarifying question, if any."""
     g, idx, lr = reading.graph, reading.values, reading.linked
     from agentic_reporting.agents.investigation import dims, periods
-    from agentic_reporting.agents.sales_chat.chat import _time_words, _without_spans
+    from agentic_reporting.agents.sales_chat.chat import time_words, without_spans
     from agentic_reporting.agents.sales_chat.forecast_chat import is_forecast_question
     if not is_why(question) or is_forecast_question(question):
         return Gate("no", reason="not a why question")
@@ -169,8 +169,8 @@ def decide(question: str, db: str | Path, reading: Reading, *,
             return _ask("clarify", question, "Which number should I explain?",
                         [{"label": _metric_label(g, m), "metric": m} for m in tied], "metric tie")
     matches = idx.match(question)
-    rest = _without_spans(question, [(m.start, m.end) for m in matches])
-    known = VOCAB | _time_words(periods.expand(rest))
+    rest = without_spans(question, [(m.start, m.end) for m in matches])
+    known = VOCAB | time_words(periods.expand(rest))
     leftover = [w for w in lr.unexplained if w not in known]
     if leftover:
         return Gate("no", reason=f"words not understood: {leftover}")

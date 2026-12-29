@@ -12,9 +12,9 @@ from agentic_reporting.agents.sales_chat.chat.request import Asked, AskOptions, 
 from agentic_reporting.agents.sales_chat.chat.sql_answer import answer_from_sql
 from agentic_reporting.agents.sales_chat.chat.words import (
     TOP_N_RE,
-    _time_words,
-    _without_spans,
     not_understood,
+    time_words,
+    without_spans,
 )
 from agentic_reporting.agents.sales_chat.understood import reader_line
 from agentic_reporting.core import progress
@@ -32,8 +32,8 @@ def answer_by_route(question: str, db: str | Path, sql_provider: Any, answer_pro
         return forecast_chat.forecast_answer(question, warehouse, options.forecasts, answer_provider)
     with progress.stage("understand"):
         matches = idx.match(question)
-        rest = _without_spans(question, [(m.start, m.end) for m in matches])
-        explained = idx.explained(matches) | _time_words(rest)
+        rest = without_spans(question, [(m.start, m.end) for m in matches])
+        explained = idx.explained(matches) | time_words(rest)
         explained |= {m.group(1) for m in TOP_N_RE.finditer(question)}
         try:
             lr = link(question, g, metric=metric, filter_columns=[m.column for m in matches],
@@ -102,7 +102,7 @@ def _reader_answer(question: str, warehouse: Warehouse, reader: Any,
         reading.outcome, reading.problems = "failed_check", [
             f"no join path to {', '.join(lr.unreachable) or 'any table'}"]
         return None, reading
-    rest = _without_spans(question, [(m.start, m.end) for m in idx.match(question)])
+    rest = without_spans(question, [(m.start, m.end) for m in idx.match(question)])
     ans = answer_from_sql(warehouse, Asked(question, lr, matches, rest), None, answer_provider,
                           compiled=True)
     if ans.status not in ("answered", "clarify"):

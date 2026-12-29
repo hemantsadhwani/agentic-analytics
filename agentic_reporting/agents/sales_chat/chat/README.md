@@ -39,5 +39,5 @@ Three words used everywhere here:
 | `printing.py` | An answer as plain text |
 | `cli.py`, `__main__.py` | The command `python -m agentic_reporting.agents.sales_chat.chat` |
 
-`__init__.py` lists the names other folders may import. `_time_words`, `_without_spans` and `_Audit` are on
+`__init__.py` lists the names other folders may import. `time_words`, `without_spans` and `AuditLog` are on
 that list because the investigation agent, the answer cache and the evals use them.

@@ -12,13 +12,13 @@ pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventur
 
 
 def decide(q: str, metric: str | None = None) -> gate.Gate:
-    from agentic_reporting.agents.sales_chat.chat import _time_words, _without_spans, knowledge
+    from agentic_reporting.agents.sales_chat.chat import knowledge, time_words, without_spans
     from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(AW)
     m = idx.match(q)
-    rest = _without_spans(q, [(x.start, x.end) for x in m])
+    rest = without_spans(q, [(x.start, x.end) for x in m])
     lr = link(q, g, metric=metric, filter_columns=[x.column for x in m],
-              explained_words=idx.explained(m) | _time_words(rest))
+              explained_words=idx.explained(m) | time_words(rest))
     return gate.decide(q, AW, gate.Reading(g, idx, lr), metric=metric)
 
 

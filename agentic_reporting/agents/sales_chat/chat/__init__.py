@@ -71,13 +71,13 @@ from agentic_reporting.agents.sales_chat.chat.wiring import (
     get_providers,
     golden_sql,
 )
-from agentic_reporting.agents.sales_chat.chat.words import _time_words, _without_spans, not_understood
-from agentic_reporting.agents.sales_chat.chat_audit import _Audit
+from agentic_reporting.agents.sales_chat.chat.words import not_understood, time_words, without_spans
+from agentic_reporting.agents.sales_chat.chat_audit import AuditLog
 from agentic_reporting.data.documents import Documents
 
 __all__ = [
-    "AskOptions", "Asked", "ChatAnswer", "Documents", "EXIT", "Status", "Warehouse", "_Audit",
-    "_time_words", "_without_spans", "ask", "completeness_notes", "documents_for", "entity_terms",
-    "forecasts_for", "get_providers", "golden_sql", "group_answer", "knowledge", "last_dates", "main",
-    "not_understood", "render", "series_answer", "template_answer", "with_separators",
+    "AskOptions", "Asked", "AuditLog", "ChatAnswer", "Documents", "EXIT", "Status", "Warehouse", "ask",
+    "completeness_notes", "documents_for", "entity_terms", "forecasts_for", "get_providers", "golden_sql",
+    "group_answer", "knowledge", "last_dates", "main", "not_understood", "render", "series_answer",
+    "template_answer", "time_words", "with_separators", "without_spans",
 ]

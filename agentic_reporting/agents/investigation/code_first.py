@@ -164,7 +164,7 @@ def _code_follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list
     for t in tasks:
         t.added_by = FOLLOW_NOTE
         if t.agent == "sales" and t.within is not None:
-            options = planner._drill_cuts(run, t.within.dimension, t.within.member)
+            options = planner.drill_cuts(run, t.within.dimension, t.within.member)
             standard = [c for c in run.pb.agents.standard_cuts if c in options]
             t.cuts = (standard or options)[:run.caps.cuts_per_task]
     added, notes = planner.round2_minimum(run, tops, avail, tasks)

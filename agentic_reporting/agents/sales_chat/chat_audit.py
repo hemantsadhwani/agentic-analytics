@@ -25,7 +25,7 @@ def _audit_compare(c: dict[str, Any] | None) -> dict[str, Any] | None:
             "second_sql_sha256": hashlib.sha256(c["second_sql"].encode("utf-8")).hexdigest()}
 
 
-class _Audit:
+class AuditLog:
     """Append-only JSONL; each line carries the sha256 of the line before it."""
 
     def __init__(self, path: Path | None) -> None:

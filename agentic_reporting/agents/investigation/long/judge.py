@@ -101,7 +101,7 @@ def goal_reached(run: Run, found: list[Found]) -> bool:
     looked_inside = any(f.cut is not None and f.cut.within is not None
                         and f.cut.within.dimension == place.cut and f.cut.within.member == place.part
                         for f in _checked(found))
-    return looked_inside or not planner._drill_cuts(run, place.cut, place.part)
+    return looked_inside or not planner.drill_cuts(run, place.cut, place.part)
 
 
 def news_in(run: Run, found: list[Found]) -> set[str]:

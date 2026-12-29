@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from agentic_reporting.agents.investigation.plan import Within
 from agentic_reporting.agents.investigation.planner.available import RELATIONS
-from agentic_reporting.agents.investigation.planner.moved_parts import Mover, _drill_cuts
+from agentic_reporting.agents.investigation.planner.moved_parts import Mover, drill_cuts
 from agentic_reporting.agents.investigation.run import Run
 from agentic_reporting.agents.investigation.tasks import Task
 
@@ -22,7 +22,7 @@ def _round2_task(run: Run, agent: str, ask: str, mover: Mover,
         if mover.nested:
             return None, (f"{mover.label} comes from a drill-down already; pick a mover of a "
                           "first-round cut")
-        if not _drill_cuts(run, mover.cut, mover.label):
+        if not drill_cuts(run, mover.cut, mover.label):
             return None, f"no cut can split {mover.label} further"
         t.within = Within(dimension=mover.cut, member=mover.label)
     elif agent == "documents":
@@ -96,7 +96,7 @@ def _promotion_split(run: Run, mover: Mover, tasks: list[Task], ask: str) -> Tas
     cut, no model call. None when no promotion is eligible, the cut is not allowed inside the
     mover, or a task already splits that mover: then the split is required of that task
     (``Task.require``), so it runs once, inside the model's own task."""
-    if PROMOTION_CUT not in _drill_cuts(run, mover.cut, mover.label):
+    if PROMOTION_CUT not in drill_cuts(run, mover.cut, mover.label):
         return None
     if not promotions_eligible(run):
         return None

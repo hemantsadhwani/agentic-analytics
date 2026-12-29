@@ -504,7 +504,7 @@ def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monk
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)
     monkeypatch.undo()
     for module in (planner, round_two_tasks):        # each looks the cuts up under its own name
-        monkeypatch.setattr(module, "_drill_cuts", lambda run, cut, member: ["product_model"])
+        monkeypatch.setattr(module, "drill_cuts", lambda run, cut, member: ["product_model"])
     a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
     assert not any(t.round == 2 and t.agent == "sales" for t in w.tasks)

@@ -143,9 +143,9 @@ def resolve_at(question: str, anchor: date) -> PeriodPair | AskBack:
 def resolve(question: str, db: str | Path, metric: str = "total_sales", *,
             metrics_path: str | Path = DEFAULT_METRICS) -> PeriodPair | AskBack:
     """The two periods of ``question`` for ``metric`` in ``db``, or an ask-back."""
-    from agentic_reporting.agents.sales_chat.chat import _without_spans, knowledge
+    from agentic_reporting.agents.sales_chat.chat import knowledge, without_spans
     _, idx = knowledge(db, metrics_path)
-    rest = _without_spans(question, [(m.start, m.end) for m in idx.match(question)])
+    rest = without_spans(question, [(m.start, m.end) for m in idx.match(question)])
     anchor = anchor_of(db, metric, metrics_path)
     if anchor is None:
         return AskBack(reason="no_period", text=f"{metric} has no dates, so it cannot be "

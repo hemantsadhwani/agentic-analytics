@@ -67,7 +67,7 @@ def _past_first(run: Run, tasks: list[Task], places: list[Place]) -> list[Task]:
             continue
         within = (Within(dimension=place.within_cut, member=place.within_part or "")
                   if place.within_cut else None)
-        can = planner._drill_cuts(run, within.dimension, within.member) if within else options
+        can = planner.drill_cuts(run, within.dimension, within.member) if within else options
         key = cut_key(place.cut, within)
         if place.cut not in can or any(cut_key(task.cuts[0], task.within) == key for task in out):
             continue
@@ -113,7 +113,7 @@ def _unmeasured(run: Run, within: Within, wanted: list[str]) -> list[str]:
 
 def _splits_for(run: Run, within: Within, wanted: list[str]) -> list[str]:
     """The next splits to measure inside ``within``: the wanted ones, else the standard ones first."""
-    options = planner._drill_cuts(run, within.dimension, within.member)
+    options = planner.drill_cuts(run, within.dimension, within.member)
     standard = [cut for cut in run.pb.agents.standard_cuts if cut in options]
     new = _unmeasured(run, within, [cut for cut in wanted if cut in options])
     return (new or _unmeasured(run, within, [*standard, *options]))[:run.caps.cuts_per_task]

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat import ChatAnswer
-from agentic_reporting.agents.sales_chat.chat.words import _time_words, _without_spans, not_understood
+from agentic_reporting.agents.sales_chat.chat.words import not_understood, time_words, without_spans
 from agentic_reporting.agents.sales_chat.forecast_chat.time_words import NEXT_RE
 from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.schema_graph import link, stem, tokens
@@ -44,9 +44,9 @@ def understand(question: str, g: Any, idx: Any) -> Understood | ChatAnswer:
     if any(len({m.value for m in ms}) > 1 for ms in found.values()):
         return ChatAnswer("refused", question, "Ask about one category and one territory at a "
                           "time: each forecast is one series.", route="forecast")
-    rest = _without_spans(question, [(m.start, m.end) for m in matches])
+    rest = without_spans(question, [(m.start, m.end) for m in matches])
     nxt = NEXT_RE.search(rest)
-    explained = idx.explained(matches) | VOCAB | _time_words(rest)
+    explained = idx.explained(matches) | VOCAB | time_words(rest)
     explained |= set(tokens(nxt.group(0))) if nxt else set()
     lr = link(question, g, filter_columns=[m.column for m in matches], explained_words=explained)
     if lr.clarify or (lr.metrics and lr.metrics[0] != UNIT_METRIC):

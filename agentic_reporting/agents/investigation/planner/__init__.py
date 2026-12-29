@@ -37,7 +37,7 @@ Every task code adds says so on the plan (``Task.added_by``).
 from agentic_reporting.agents.investigation.planner.asks import scope_lines
 from agentic_reporting.agents.investigation.planner.available import RELATIONS, availability
 from agentic_reporting.agents.investigation.planner.model_call import ModelAsk, ask_model
-from agentic_reporting.agents.investigation.planner.moved_parts import _drill_cuts, movers
+from agentic_reporting.agents.investigation.planner.moved_parts import drill_cuts, movers
 from agentic_reporting.agents.investigation.planner.round_one import plan, round1_minimum, standard_plan
 from agentic_reporting.agents.investigation.planner.round_two import finding_digest, follow_up
 from agentic_reporting.agents.investigation.planner.round_two_tasks import (
@@ -47,7 +47,7 @@ from agentic_reporting.agents.investigation.planner.round_two_tasks import (
 )
 
 __all__ = [
-    "ModelAsk", "PLAYBOOK_RULE", "RELATIONS", "_drill_cuts", "ask_model", "availability",
+    "ModelAsk", "PLAYBOOK_RULE", "RELATIONS", "ask_model", "availability", "drill_cuts",
     "finding_digest", "follow_up", "movers", "plan", "round1_minimum", "round2_minimum", "scope_lines",
     "standard_follow_up", "standard_plan",
 ]

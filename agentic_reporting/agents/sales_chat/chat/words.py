@@ -14,13 +14,13 @@ TOP_N_RE = re.compile(r"\b(?:top|bottom|first|best|worst|largest|smallest)\s+(\d
 _WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
 
 
-def _without_spans(question: str, spans: list[tuple[int, int]]) -> str:
+def without_spans(question: str, spans: list[tuple[int, int]]) -> str:
     """The question's words with the value matches removed (so "Discount-2002" is no year)."""
     words = _WORD_RE.findall(question.lower())
     return " ".join(w for i, w in enumerate(words) if not any(a <= i < b for a, b in spans))
 
 
-def _time_words(rest: str) -> set[str]:
+def time_words(rest: str) -> set[str]:
     """Word stems the time rules understand (only which words; the dates come later)."""
     probe, two = resolve(rest, date(2000, 1, 1)), resolve_two(rest, date(2000, 1, 1))
     grain = time_grain(rest)

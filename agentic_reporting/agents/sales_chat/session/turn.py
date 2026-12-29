@@ -26,7 +26,7 @@ def ask_as(user: User, message: str, deps: Deps, *, thread: str | None = None) -
     owner = owner_of(user)
     now = deps.clock()
     at = iso_at(now)
-    audit = chat._Audit(deps.audit)
+    audit = chat.AuditLog(deps.audit)
     # 1. limits
     if (why := check_limits(owner, deps, now)) is not None:
         a = chat.ChatAnswer("limited", message, why)
@@ -75,7 +75,7 @@ def _ask_turn(user: User, message: str, deps: Deps, context: TurnContext, n: int
     standalone = message
     if fu.clarify is not None:
         ans = fu.clarify
-        chat._Audit(deps.audit).write(ans, extra)
+        chat.AuditLog(deps.audit).write(ans, extra)
     else:
         options = chat.AskOptions(metric=fu.metric, audit=deps.audit, documents=deps.documents,
                                   forecasts=deps.forecasts, graph=deps.graph, reader=deps.reader,

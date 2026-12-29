@@ -43,7 +43,8 @@ def movers(run: Run, found: list[Found]) -> list[Mover]:
     return sorted(out.values(), key=lambda x: -x.share)
 
 
-def _drill_cuts(run: Run, cut: str, member: str) -> list[str]:
+def drill_cuts(run: Run, cut: str, member: str) -> list[str]:
+    """The cuts that can split one part again, such as "by country" inside Bikes."""
     from agentic_reporting.agents.investigation.cuts import _within_filter
     from agentic_reporting.agents.investigation.dims import allowed
     try:

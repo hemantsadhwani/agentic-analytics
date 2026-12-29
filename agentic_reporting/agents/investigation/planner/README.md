@@ -32,4 +32,4 @@ Three words used everywhere here:
 | `asks.py` | The rules for an ask: plain words, no number, no cause |
 | `model_call.py` | One question to the planner model, checked, with one repair |
 
-`_drill_cuts` is on the public list in `__init__.py` because `../code_first.py` and `../long/` use it.
+`drill_cuts` is on the public list in `__init__.py` because `../code_first.py` and `../long/` use it.
