@@ -94,7 +94,7 @@ def test_a_case_can_gain_a_finding_without_moving() -> None:
     ("Bikes|United Kingdom", 100, 130, "Bikes in the United Kingdom sold 30% over forecast in June 2013"),
     ("Components|Northwest", 445, 82, "Components in the US Northwest sold 82% under forecast in June 2013"),
     ("Clothing", 3856, 2370, "Clothing sold 39% under forecast in June 2013"),
-    ("total", 14355, 9662, "All products together sold 33% under forecast in June 2013"),
+    ("total", 11505, 9662, "All products together sold 16% under forecast in June 2013"),
     ("Bikes", 1000, 999, "Bikes sold less than 1% under forecast in June 2013"),
     ("Bikes", 0, 12, "Bikes sold 12 units in June 2013, and the forecast was none"),
 ])
@@ -103,7 +103,7 @@ def test_the_title_says_who_sold_how_far_from_the_forecast(series: str, forecast
     assert title_of(RangeMiss(series=series, month="2013-06", forecast=forecast, actual=actual)) == title
 
 
-@pytest.mark.parametrize(("forecast", "actual"), [(3856, 2370), (100, 130), (14355, 9662)])
+@pytest.mark.parametrize(("forecast", "actual"), [(3856, 2370), (100, 130), (11505, 9662)])
 def test_the_number_checker_accepts_the_title_on_the_facts_of_the_case(forecast: float,
                                                                        actual: float) -> None:
     case = a_case(RangeMiss(series="Clothing", month="2013-06", forecast=forecast, actual=actual))

@@ -1,0 +1,48 @@
+{
+ "about": "What the watcher must find in the sample data, month by month. Each miss is a row of the forecast store (table forecast_history, step 1) whose actual lies outside p10 to p90, checked by hand. A run opens the first five, so 'opens' says how many. 'too_short' lists misses that are left out: the series has under 24 months of history.",
+ "columns": ["series", "forecast", "low", "high", "actual"],
+ "months": {
+  "2013-06": {
+   "opens": 5,
+   "misses": [
+    ["total", 11505, 10783, 20161, 9662],
+    ["Components", 1349, 852, 3583, 709],
+    ["Bikes|Canada", 491, 271, 1215, 269],
+    ["Components|France", 198, 118, 462, 7],
+    ["Accessories|Canada", 725, 553, 1289, 541],
+    ["Bikes|Australia", 415, 321, 726, 295],
+    ["Components|United Kingdom", 162, 97, 377, 54],
+    ["Components|Central", 105, 33, 343, 15]
+   ],
+   "too_short": ["Components|Australia"],
+   "gaps": []
+  },
+  "2013-07": {
+   "opens": 4,
+   "misses": [
+    ["total", 12236, 11491, 21172, 11041],
+    ["Clothing|United Kingdom", 300, 191, 660, 170],
+    ["Accessories|United Kingdom", 454, 342, 821, 341],
+    ["Components|United Kingdom", 147, 80, 367, 39]
+   ],
+   "too_short": [],
+   "gaps": []
+  },
+  "2013-08": {"opens": 0, "misses": [], "too_short": [], "gaps": []},
+  "2013-09": {
+   "opens": 2,
+   "misses": [
+    ["Bikes|United Kingdom", 345, 218, 763, 204],
+    ["Components|Central", 164, 87, 417, 56]
+   ],
+   "too_short": [],
+   "gaps": []
+  },
+  "2013-11": {
+   "opens": 1,
+   "misses": [],
+   "too_short": [],
+   "gaps": [["Reseller", "2013-11-29"]]
+  }
+ }
+}
