@@ -88,7 +88,7 @@ def test_a_translation_that_is_the_things_own_name_is_no_doubt():
 
 
 def test_an_objection_to_one_form_says_nothing_about_the_other(tmp_path):
-    from agentic_reporting.learning.evidence import objects
+    from agentic_reporting.corrections import objects
     asked = "What was GM in Germany in 2013?"
     used = {"typed": "GM", "target": MARGIN}
     assert objects("GM does not mean that", used, asked, vocabulary_of(AW))

@@ -26,9 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import secret_store
+from agentic_reporting import corrections, secret_store
 from agentic_reporting.blobs import open_blobs
-from agentic_reporting.learning import evidence, terms
+from agentic_reporting.learning import terms
 from agentic_reporting.learning.library import Library, LiveNames
 from agentic_reporting.learning.policy import Policy, load_policy
 from agentic_reporting.learning.reading import PersonalNames
@@ -135,7 +135,7 @@ class Learner:
         learned = last.get("learned")
         if learned:
             self._save_corrections(turn.message, last, code, vocabulary)
-        says_no = learned and evidence.is_correction(turn.message)      # that never explains another word
+        says_no = learned and corrections.is_correction(turn.message)      # that never explains another word
         if turn.answer.status == "answered" and last.get("unknown") and not says_no:
             self._save_meaning(turn, last, code, vocabulary)
         if turn.answer.status == "answered":
@@ -146,12 +146,12 @@ class Learner:
                       vocabulary: Vocabulary) -> None:
         """The person said the last question again, in words the product knows: their own, or ours."""
         asked = last["standalone"]
-        found = evidence.explained(asked, last["unknown"], turn.asked, vocabulary)
+        found = corrections.explained(asked, last["unknown"], turn.asked, vocabulary)
         if found is None:
             return
         word, meant = found
         took = self._was_offered(turn, last)
-        if took and not evidence.may_be_taken(meant, self.policy.suggestions_teach):
+        if took and not corrections.may_be_taken(meant, self.policy.suggestions_teach):
             return
         countries = self._countries(asked, vocabulary)
         if reason_not_to_save(word, asked, self.policy.first_names, self._capital_nouns(countries)) is None:
@@ -165,23 +165,23 @@ class Learner:
 
     @staticmethod
     def _was_offered(turn: WatchedTurn, last: dict[str, Any]) -> bool:
-        return any(evidence.was_offered(said, last.get("options")) for said in (turn.message, turn.asked))
+        return any(corrections.was_offered(said, last.get("options")) for said in (turn.message, turn.asked))
 
     def _save_corrections(self, message: str, last: dict[str, Any], code: str,
                           vocabulary: Vocabulary) -> None:
         for used in last["learned"]:
             meant = None
-            if evidence.is_correction(message):
-                meant = evidence.corrected_to(message, used["target"], vocabulary)
-            if meant is None and evidence.objects(message, used, last["standalone"], vocabulary):
-                meant = evidence.NOTHING_KNOWN
+            if corrections.is_correction(message):
+                meant = corrections.corrected_to(message, used["target"], vocabulary)
+            if meant is None and corrections.objects(message, used, last["standalone"], vocabulary):
+                meant = corrections.NOTHING_KNOWN
             if meant is not None:
                 self._save("corrected", used["typed"], code, used["country"], meant)
 
     def _save_taught(self, message: str, code: str, vocabulary: Vocabulary) -> None:
         """"Remember that umsatz means gross margin", while everybody's umsatz means something else, is a
         correction. A person's other saved words are their own business and stay private."""
-        taught = evidence.taught_by_command(message, vocabulary)
+        taught = corrections.taught_by_command(message, vocabulary)
         if taught is None or taught[1] is None:
             return
         word, target = taught

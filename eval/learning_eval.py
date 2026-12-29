@@ -15,7 +15,7 @@ words that are true names for something the product knows, and words that must n
 user is in it, and a pass says that the loop works, not that it learned from real people.
 
 **What the crowd makes easy.** Every invented person who is not understood asks the same question again
-in known words, which is the one form the code reads (``learning/evidence.py``). So this measures what
+in known words, which is the one form the code reads (``corrections.py``). So this measures what
 the loop does with such evidence. It says nothing about how often real people give it.
 
 **What runs is the product.** Every person asks in their own thread through ``session.ask_as`` (the

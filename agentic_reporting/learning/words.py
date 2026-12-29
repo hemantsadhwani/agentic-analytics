@@ -9,7 +9,7 @@ or an order, an order to the assistant, a long phrase, and what looks like a per
 
 No rule of shape can tell every name from every word: "sunitha" in small letters looks like a word.
 What stops it is that a word is stored only when the same person then said what it means
-(``evidence.py``), and that is rare for a person's name. It is not impossible.
+(``corrections.py``), and that is rare for a person's name. It is not impossible.
 
 Only Latin letters: the product reads no other script, so it cannot say what is unknown in one.
 """

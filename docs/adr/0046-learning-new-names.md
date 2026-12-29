@@ -249,7 +249,7 @@ A record holds the word as typed, what it meant, the country the question names,
 - **What can still be saved:** somebody's name in small letters, as one word, when the same person then asks the same question with a known word in its place. No rule of shape can tell every name from every word.
 - The code is HMAC-SHA256 of the user id with a secret key, cut to 24 letters. Without the key nothing is saved.
 - One record for each person, event, word and country. Clicking a hundred times makes one record.
-- What a person meant comes from their next question (`learning/evidence.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
+- What a person meant comes from their next question (`corrections.py`): the same question in every part but one. A next question that is one of the options the product offered says nothing: the product would teach itself its own guess.
 - An objection counts when it names another meaning that the product knows: "no, I meant gross margin". Without such a meaning it counts only when it names the learned word itself, in any spelling, and says that it is wrong or means something else: "umsatz does not mean that". "No, that is wrong" and "no, I meant my boss wants this" may be about anything, so they count for nothing. The answer tells people both ways.
 - The country is the one the question names. The product does not know where a person is.
 - Only Latin letters. The product reads no other script, so it cannot say what is unknown in one.

@@ -4,8 +4,8 @@
     "How many units of bidons and cages?"    unknown: "bidons", "cages"   the term: "bidons and cages"
     "What was top line in France?"           unknown: nothing at all      the term: "top line"
 
-A person means the whole term by it, so the whole term is what can be learned (``evidence.py``). In the third
-proof only the unknown words themselves were looked at, and such terms were lost (ADR-0046).
+A person means the whole term by it, so the whole term is what can be learned (``corrections.py``). In the
+third proof only the unknown words themselves were looked at, and such terms were lost (ADR-0046).
 """
 
 from __future__ import annotations

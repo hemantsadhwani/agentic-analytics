@@ -20,11 +20,11 @@ from learning_helpers import (
 )
 from session_helpers import AW, needs_aw
 
-from agentic_reporting import answer_cache, chat, session
+from agentic_reporting import answer_cache, chat, corrections, session
 from agentic_reporting.day_budget import MemoryBudget
 from agentic_reporting.demo_api import Demo, DemoSetup
 from agentic_reporting.identity import User
-from agentic_reporting.learning import evidence, learner, steps
+from agentic_reporting.learning import learner, steps
 from agentic_reporting.learning.names import LearnedName
 from agentic_reporting.learning.targets import vocabulary_of
 from eval.learning_crowd import CodeSQL, ask_public, say
@@ -139,8 +139,8 @@ def test_the_next_question_says_what_the_word_meant(tmp_path):
 ])
 def test_a_different_question_says_nothing_about_the_word(then):
     vocabulary = vocabulary_of(AW)
-    assert evidence.explained(ASK, ["umsatz"], then, vocabulary) is None
-    word, target = evidence.explained(ASK, ["umsatz"], KNOWN, vocabulary)
+    assert corrections.explained(ASK, ["umsatz"], then, vocabulary) is None
+    word, target = corrections.explained(ASK, ["umsatz"], KNOWN, vocabulary)
     assert (word.text, target) == ("umsatz", SALES)
 
 
