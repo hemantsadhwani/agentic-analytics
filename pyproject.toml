@@ -76,7 +76,9 @@ agentic-reporting = "agentic_reporting.agents.report.run:main"
 
 [tool.setuptools]
 packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.agents.action",
-            "agentic_reporting.agents.investigation", "agentic_reporting.agents.investigation.long",
+            "agentic_reporting.agents.investigation", "agentic_reporting.agents.investigation.agents",
+            "agentic_reporting.agents.investigation.long",
+            "agentic_reporting.agents.investigation.planner",
             "agentic_reporting.agents.improvement", "agentic_reporting.agents.report",
             "agentic_reporting.agents.sales_chat",
             "agentic_reporting.api", "agentic_reporting.api.routes", "agentic_reporting.api.service",
