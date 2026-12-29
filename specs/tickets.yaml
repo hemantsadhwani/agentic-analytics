@@ -1,0 +1,25 @@
+# Which tickets the action agent may propose, for whom, and how many a day (ADR-0055).
+# Read by code only (agentic_reporting/agents/action/rules.py). A ticket that is not on this list is
+# refused before a person sees it.
+
+# The owners each kind of ticket may go to.
+owners:
+  data_gap: [data-team]
+  model_review: [demand-planning]
+  sales_change:
+    - sales-manager/all-regions
+    - sales-manager/australia
+    - sales-manager/canada
+    - sales-manager/central
+    - sales-manager/france
+    - sales-manager/germany
+    - sales-manager/northeast
+    - sales-manager/northwest
+    - sales-manager/southeast
+    - sales-manager/southwest
+    - sales-manager/united-kingdom
+
+# The most tickets opened in one day (UTC), in both stores together, and in Jira alone.
+a_day:
+  all: 20
+  jira: 5

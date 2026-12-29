@@ -102,12 +102,19 @@ TOOLS: dict[str, ToolShape] = {
 
 
 class TicketBackend(Protocol):
-    """A ticket store: ``builtin`` (the state table) or ``jira``."""
-
-    name: Backend
+    """Where tickets are opened: a store (built-in or Jira), or the MCP server in front of both."""
 
     def open(self, request: OpenTicketIn) -> OpenedTicket:
-        """Open the ticket, or return the one this idempotency key opened before."""
+        """Open the ticket, or return the one this idempotency key opened before.
+        ``TicketsUnavailable`` when it cannot be done now."""
 
     def status(self, ticket_id: str) -> TicketState:
         """Where the ticket is; ``LookupError`` when there is no such ticket."""
+
+
+class TicketsUnavailable(RuntimeError):
+    """The ticket system did not do it. The message is one plain line for a person; it names no secret."""
+
+
+class NothingOpened(TicketsUnavailable):
+    """The same, and it is certain that no ticket was opened: trying again at once is safe."""
