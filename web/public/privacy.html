@@ -31,8 +31,13 @@
     <tbody>
       <tr><td>Your id: the <code>sub</code> in your sign-in token, a random string</td><td>To keep your chat and memory apart from everyone else's</td><td>As long as your threads or records are kept</td></tr>
       <tr><td>Your first name, if you sign in with Google</td><td>Shown as "Started by" or "Decided by" next to report runs</td><td>With those report runs. Our copy is read again from Cognito every 30 days</td></tr>
-      <tr><td>Your chat threads and the terms you ask it to remember</td><td>So you can come back to them</td><td>Until you delete them</td></tr>
+      <tr><td>Your chat threads and past questions</td><td>So you can come back to them</td><td>90 days after their last use, or until you delete them</td></tr>
+      <tr><td>The terms you ask it to remember</td><td>So that it understands your words next time</td><td>Until you delete them</td></tr>
       <tr><td>Report runs and the audit trail (who started, approved or rejected a report)</td><td>A report is published only after a person approves it; the record shows who did what</td><td>Kept as the record</td></tr>
+      <tr><td>Your decision on a case: yes, no, or yes with your own words. With it: your id, your first name, the time and the reason</td><td>A ticket is opened only after a person says yes; the record shows who did</td><td>Kept as the record</td></tr>
+      <tr><td>If you are not signed in: a visitor id. It is a random text that your browser makes and keeps in this one tab. It goes with each request of the control room as <code>x-visitor-session</code></td><td>So that you see only the replay cases you started. It says nothing about who you are</td><td>In your browser until you close the tab. With us, on your replay cases, for 7 days</td></tr>
+      <tr><td>The replay cases you start. A replay is a past month of the sample data, run again</td><td>So that you can follow your own case</td><td>7 days</td></tr>
+      <tr><td>A thumb up or down, and that you corrected an answer. We keep what it was about, never a text of yours. If you are signed in, your id is with it. If not, it says only "visitor"</td><td>To find what goes wrong</td><td>90 days</td></tr>
       <tr><td>Questions typed in the public ask box</td><td>To find faults and watch the cost. Your IP address is not logged</td><td>14 days on the development site, 30 days on the production site</td></tr>
     </tbody>
   </table>
@@ -41,7 +46,8 @@
   <ul class="list">
     <li>Your e-mail address is never shown on shared pages. Other people see only your first name, or "Google user".</li>
     <li>We never see your password. If you sign in with Google, Google holds it.</li>
-    <li>Signing in with Google gives you no special rights. Only a few people, added by hand, can publish a report.</li>
+    <li>Signing in with Google gives you no special rights. Only a few people, added by hand, can publish a report or decide on a case.</li>
+    <li>There is no comment box on a case or an answer. A thumb cannot carry a text.</li>
   </ul>
 
   <h2>Where it is kept</h2>
@@ -53,7 +59,8 @@
   <h2>How to delete it</h2>
   <ul class="list">
     <li>In your chat, say <b>forget everything</b>, then <b>yes</b>. It deletes your saved terms, your default scope,
-      your past questions and your other threads.</li>
+      your past questions and your other threads. Your thumbs stay for their 90 days, and your decisions stay in the record.</li>
+    <li>Close the browser tab to drop the visitor id. A new tab gets a new one, and does not see the cases of the old one.</li>
     <li>For anything else, such as your account, contact the site owner. Use the support address shown on Google's
       sign-in consent screen for this app.</li>
   </ul>
