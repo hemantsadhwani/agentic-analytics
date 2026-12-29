@@ -96,7 +96,8 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
             "agentic_reporting.data.ontology",
             "agentic_reporting.data.graphdb",
             "agentic_reporting.workflows", "agentic_reporting.workflows.tower", "forecasting",
-            "finetuning", "finetuning.reader", "demand_agent", "sales_pipeline"]
+            "finetuning", "finetuning.reader", "demand_agent", "demand_agent.taskstore",
+            "sales_pipeline"]
 
 [tool.setuptools.package-data]
 # Each agent's prompts are read from the package when it starts (agentic_reporting/core/prompts.py), and
