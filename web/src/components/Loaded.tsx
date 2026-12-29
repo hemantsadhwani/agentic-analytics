@@ -11,10 +11,11 @@ type Props<T> = {
   children: (body: T) => ReactNode;
 };
 
-/** One service answer in its four states: loading, refused (in the service's own words), empty, filled. */
+/** One service answer in its four states: loading, refused (in the service's own words), empty, filled.
+ *  When a later look fails, the last good answer stays. */
 export function Loaded<T>({ query, what, empty, children }: Props<T>) {
   const answer = query.data;
-  if (query.isError) return <p role="alert" className="text-sm">The service could not be reached just now.</p>;
+  if (query.isError && !answer) return <p role="alert" className="text-sm">The service could not be reached just now.</p>;
   if (!answer) return <p role="status" className="text-sm text-muted-foreground">Loading {what}…</p>;
   if (!answer.ok) return <p role="alert" className="text-sm">{answer.message}</p>;
   const nothing = empty?.(answer.body);

@@ -58,7 +58,7 @@ afterEach(() => vi.unstubAllGlobals());
 const SCREENS: [path: string, title: string, shown: string | RegExp][] = [
   ["/", "Control room", "Approvals waiting"],
   ["/cases", "Cases", waiting.title],
-  [`/cases/${waiting.id}`, waiting.title, "Wait for a person: running"],
+  [`/cases/${waiting.id}`, waiting.title, "The agents have finished. A person decides what happens next."],
   ["/approvals", "Approvals", waiting.title],
   ["/agents", "Agents", "investigation"],
   ["/quality", "Quality", "The planted-fault proof has not run yet."],

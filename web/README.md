@@ -63,11 +63,14 @@ src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middl
                  tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
 src/oversight/   the parts of Approvals, Agents and Quality, and the thumbs (its README lists them)
 src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
+src/tower/       the case on screen: the one drawing, the live board, the approval (its README says where to start)
 src/screens/     ControlRoom (/), Cases, CasePage, Approvals, Agents, Ops, Quality, Ask;
                  then Investigate, Chat (+ ChatThread on assistant-ui), Reports, LongInvestigations
 src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists; tower/ is
-                 GENERATED from the Python records (python -m eval.tower_fixtures)
-tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/
+                 GENERATED from the Python records (python -m eval.tower_fixtures); towerPath.ts cuts
+                 one case back to any earlier step
+tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/;
+                 tower_path (the demo path) and tower_screenshots (every state, into screenshots/tower/)
 public/          privacy.html + its style.css, report-frame.html (the report viewer), favicon.svg
 ```
 
