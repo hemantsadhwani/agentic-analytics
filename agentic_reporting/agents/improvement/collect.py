@@ -3,7 +3,7 @@
     found = collect(blobs, last_day, days=7)
     found.failures, found.unreadable
 
-A file is ``feedback/YYYY-MM-DD.jsonl``, written by ``core/feedback_export.py``: one ``Feedback`` record on a
+A file is ``feedback/YYYY-MM-DD.jsonl``, written by ``core/feedback_export.py``: one ``Feedback`` record a
 line. The Operations records give the trace of a failure (``trace_of``): the steps, times and errors, never a
 question or an answer.
 """
