@@ -21,7 +21,7 @@ class Attribute:
 
 
 class CypherKG:
-    """Read-only Cypher over one namespace. Each method mirrors a SPARQL helper in ontology.py."""
+    """Read-only Cypher over one namespace. Each method mirrors a SPARQL helper in ``ontology/queries.py``."""
 
     def __init__(self, backend: Any, ns: str = DEFAULT_NS, database: str | None = None,
                  schema: GraphSchema | None = None) -> None:

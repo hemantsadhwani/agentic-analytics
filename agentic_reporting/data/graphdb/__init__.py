@@ -20,7 +20,7 @@ list values are one text, items joined by ``|``), static labels only, no constra
 extra ``[graphdb]`` (neo4j driver, boto3, plus ``[ontology]``); tests skip without a server.
 
 **One source of truth.** The property graph is converted from the RDF graph that
-``ontology.py`` builds (instances + SKOS vocabulary), and its labels and relationship types
+the ``ontology`` package builds (instances + SKOS vocabulary), and its labels and relationship types
 come from the OWL TBox, which is generated from ``specs/entities.yaml``. Nothing here names a
 business class or relation by hand:
 
