@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.agents.sales_chat.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
+from agentic_reporting.agents.sales_chat.chat import knowledge
+from agentic_reporting.agents.sales_chat.chat.words import _TOP_N_RE, _time_words, _without_spans
 from agentic_reporting.data.schema_graph import link
 
 DB = Path(__file__).resolve().parents[3] / "samples" / "adventureworks.sqlite"

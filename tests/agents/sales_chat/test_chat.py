@@ -192,7 +192,7 @@ def test_suggestions_and_hierarchy(aw: Path) -> None:
     # "the North region": a place slot, so only places are offered (dev showed "Shorts", 10 Dec)
     assert all(s["column"].startswith(("DimSalesTerritory.", "DimGeography."))
                for s in idx.suggest("north", kind="Territory"))
-    from agentic_reporting.agents.sales_chat.chat import _slot_kind
+    from agentic_reporting.agents.sales_chat.chat.words import _slot_kind
     assert _slot_kind("Internet sales in the North region in 2013", "North") == "Territory"
     assert _slot_kind("Sales of north bikes", "north") is None
     assert g.has_edge("value:DimGeography.StateProvinceName=Ontario",
@@ -333,7 +333,8 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     """The by-month chip took ~30 s: the model's series sentence failed the check (9 Dec 2026)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.agents.sales_chat.chat import Asked, ChatAnswer, Periods, _model_answer
+    from agentic_reporting.agents.sales_chat.chat import Asked, ChatAnswer
+    from agentic_reporting.agents.sales_chat.chat.model_sentence import Periods, _model_answer
 
     class NoCall:
         def complete(self, **kw: Any) -> LLMResponse:

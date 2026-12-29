@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.chat import _fmt
+from agentic_reporting.agents.sales_chat.chat.code_sentences import _fmt
 from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.query import is_number
 

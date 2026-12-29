@@ -172,6 +172,7 @@ def test_stages_wrap_the_calls_they_name():
     run_sql; the checker reads the words inside check. A golden question on AdventureWorks whose
     answer the model writes (several rows), so every stage of the SQL route runs."""
     from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.agents.sales_chat.chat import model_sentence
     aw = Path(__file__).resolve().parents[2] / "samples" / "adventureworks.sqlite"
     if not aw.is_file():
         pytest.skip("samples/adventureworks.sqlite not built (python samples/load_adventureworks.py)")
@@ -187,19 +188,19 @@ def test_stages_wrap_the_calls_they_name():
             log.append(f"model:{self.tag}")
             return self.inner.complete(**kw)
 
-    real_check = chat.check_section
+    real_check = model_sentence.check_section
 
     def check_spy(*a: Any, **k: Any) -> Any:
         log.append("checker")
         return real_check(*a, **k)
 
-    chat.check_section, saved = check_spy, chat.check_section
+    model_sentence.check_section, saved = check_spy, model_sentence.check_section
     try:
         with progress.reporting(lambda e, n: log.append(f"{e}:{n}")):
             a = chat.ask("Internet sales by sales territory group in Q3 2013", aw,
                          Spy(sql_p, "sql"), Spy(ans_p, "answer"))
     finally:
-        chat.check_section = saved
+        model_sentence.check_section = saved
     assert a.status == "answered" and a.answer_mode == "model"
     i = log.index("started:write_sql")
     assert log[i:i + 3] == ["started:write_sql", "model:sql", "finished:write_sql"]

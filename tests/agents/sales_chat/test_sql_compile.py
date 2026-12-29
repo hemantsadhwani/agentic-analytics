@@ -39,7 +39,8 @@ def _readings() -> list[dict]:
 
 
 def _matcher_link(question: str, metric: str | None):
-    from agentic_reporting.agents.sales_chat.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.agents.sales_chat.chat.words import _TOP_N_RE, _time_words, _without_spans
     from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(DB)
     matches = idx.match(question)
@@ -58,7 +59,8 @@ def test_fixture_covers_every_answered_golden_question() -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_compiler_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.agents.sales_chat.chat import Asked, Warehouse, _answer_sql
+    from agentic_reporting.agents.sales_chat.chat import Asked, Warehouse
+    from agentic_reporting.agents.sales_chat.chat.sql_answer import _answer_sql
     from agentic_reporting.core.providers.fake import FactsFakeProvider
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
@@ -75,7 +77,8 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_reader_path_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.agents.sales_chat.chat import Warehouse, _reader_answer, knowledge
+    from agentic_reporting.agents.sales_chat.chat import Warehouse, knowledge
+    from agentic_reporting.agents.sales_chat.chat.routing import _reader_answer
     from agentic_reporting.core.providers.fake import FactsFakeProvider
     from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
     from eval.chat_eval import expected_rows, rows_match
