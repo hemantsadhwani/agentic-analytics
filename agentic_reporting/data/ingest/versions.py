@@ -11,9 +11,9 @@ A version is never put back as it was: today's rules read it first (verdicts alr
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
+from agentic_reporting.core.clock import iso_now_z
 from agentic_reporting.data.ingest import screening, steps
 from agentic_reporting.data.ingest.blocked import is_blocked
 from agentic_reporting.data.ingest.model import Rejected, sha256
@@ -26,10 +26,6 @@ from agentic_reporting.data.ingest.workspace import (
     put_json,
     record_key,
 )
-
-
-def now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 def keep_in_history(s: Any, doc_id: str, sha: str, notes: list[dict[str, Any]],
@@ -100,7 +96,7 @@ def bring_back(s: Any, doc_id: str) -> str | None:
         run_again(s, _record_of(s, doc_id, version["sha"]), beside=True)
         live = live_sha(s.store, doc_id)
         if live:
-            keep_in_history(s, doc_id, live, [{"action": "put-back", "by": "the pipeline", "at": now(),
+            keep_in_history(s, doc_id, live, [{"action": "put-back", "by": "the pipeline", "at": iso_now_z(),
                                                "why": "a take-out left nothing live"}])
             return live
     return None
@@ -112,9 +108,9 @@ def put_back(s: Any, doc_id: str, version: str, *, by: str, why: str) -> dict[st
         raise Rejected("a put-back needs who (--by) and why (--why)")
     record = _record_of(s, doc_id, version)
     sha, old = record["sha"], get_json(s.store, record_key(doc_id)) or {}
-    record |= {"key": record["key"] or old.get("key"), "status": "putting back", "put_back_at": now(),
+    record |= {"key": record["key"] or old.get("key"), "status": "putting back", "put_back_at": iso_now_z(),
                **{key: old[key] for key in ("removing", "removing_version") if key in old}}
-    keep_in_history(s, doc_id, sha, [{"action": "put-back", "by": by, "why": why, "at": now()}])
+    keep_in_history(s, doc_id, sha, [{"action": "put-back", "by": by, "why": why, "at": iso_now_z()}])
     put_json(s.store, record_key(doc_id), record)
     out = run_again(s, record)
     if out["status"] == "not published":

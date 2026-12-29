@@ -16,6 +16,7 @@ import pytest
 from session_helpers import BOOK, Q_CANADA, book_sql, make_db, make_deps, rows_of
 
 from agentic_reporting.agents.sales_chat import chat, memory, session
+from agentic_reporting.agents.sales_chat.chat import wiring
 from agentic_reporting.agents.sales_chat.session import (
     NO_THREAD,
     Limits,
@@ -23,6 +24,7 @@ from agentic_reporting.agents.sales_chat.session import (
     get_thread,
     remembered,
     threads,
+    turn,
     turn_key,
 )
 from agentic_reporting.core.identity import User
@@ -65,7 +67,7 @@ def test_turns_are_stored_small(db: Path) -> None:
 
 
 def test_a_thread_is_capped(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(session, "MAX_TURNS", 2)
+    monkeypatch.setattr(turn, "MAX_TURNS", 2)
     deps = make_deps(db)
     t = ask_as(ASHA, Q_CANADA, deps)
     ask_as(ASHA, "and France?", deps, thread=t.thread)
@@ -284,7 +286,7 @@ def test_cli_with_a_user_goes_through_the_session(db: Path, tmp_path: Path,
                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     from agentic_reporting.core.providers.fake import question_key
     book = {question_key(q): (s, ["internet_sales"]) for q, s in BOOK.items()}
-    monkeypatch.setattr(chat, "golden_sql", lambda d: book)
+    monkeypatch.setattr(wiring, "golden_sql", lambda d: book)
     state = f"sqlite:///{(tmp_path / 'state.sqlite').as_posix()}"
     base = ["--db", str(db), "--docs", "off", "--forecast-store", "off", "--audit", "",
             "--state", state]
@@ -313,7 +315,7 @@ def test_cli_without_a_user_is_stateless(db: Path, capsys: pytest.CaptureFixture
     from agentic_reporting.core.providers.fake import question_key
     monkeypatch.delenv("REPORT_USER", raising=False)
     book = {question_key(q): (s, ["internet_sales"]) for q, s in BOOK.items()}
-    monkeypatch.setattr(chat, "golden_sql", lambda d: book)
+    monkeypatch.setattr(wiring, "golden_sql", lambda d: book)
     assert chat.main([Q_CANADA, "--db", str(db), "--docs", "off", "--forecast-store", "off",
                       "--audit", ""]) == 0
     assert not capsys.readouterr().out.startswith("thread ")

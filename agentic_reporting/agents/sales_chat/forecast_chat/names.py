@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.chat import ChatAnswer, _time_words, _without_spans, not_understood
+from agentic_reporting.agents.sales_chat.chat import ChatAnswer
+from agentic_reporting.agents.sales_chat.chat.words import _time_words, _without_spans, not_understood
 from agentic_reporting.agents.sales_chat.forecast_chat.time_words import NEXT_RE
 from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.schema_graph import link, stem, tokens

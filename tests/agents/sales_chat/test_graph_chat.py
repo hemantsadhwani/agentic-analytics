@@ -149,10 +149,11 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
     """chat.ask: a graph question with a graph configured → the graph route; refused there → the
     documents route; no graph configured → the documents route, as before."""
     from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.agents.sales_chat.chat import routing
     from agentic_reporting.core.providers.fake import FakeSQLProvider
 
     seen: list[str] = []
-    monkeypatch.setattr(chat, "_documents_answer",
+    monkeypatch.setattr(routing, "documents_answer",
                         lambda question, *rest: seen.append(question) or chat.ChatAnswer(
                             "answered", question, "doc", route="documents"))
     docs = chat.Documents(chunks=[], provider=None)
