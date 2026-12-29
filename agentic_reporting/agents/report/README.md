@@ -38,3 +38,4 @@ Three words used here:
 | `checkpoint.py` | Where a paused run is kept: a SQLite file, or a DynamoDB table |
 | `prompts/` | The instruction every section's draft starts from |
 | `agent.yaml` | What this agent is, may use, may spend and is tested on |
+| `evals/gate.json` | The questions the release gate asks: four sections of one monthly review on the made-up sales data |

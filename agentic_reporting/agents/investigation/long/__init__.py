@@ -23,5 +23,7 @@ package runs the same agents, checker and writer as a job that survives a crash:
 * ``desk``      start, read, stop: what the API calls; ``views``: what the page gets.
 
 Off unless ``LONG_INVESTIGATIONS=1``: then no route, no record and no call exists, and the service
-loads nothing of this package. Only "forget everything" uses ``forget`` when a person asks for it.
+loads nothing of this package when it starts. Two parts are also used while it is off: ``forget``,
+when a person asks "what do you remember?" or "forget everything", and ``ledger`` (with ``records``),
+by the steps of the control tower (``agentic_reporting.workflows.tower``).
 """

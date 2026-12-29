@@ -37,5 +37,6 @@ Three words used here:
 | `lambda_handler.py` | The job as a Lambda function |
 | `registry.py`, `model_card.py` | The record of each training run, and a page about the champion |
 | `sql/` | The one query that reads the sales |
+| `Dockerfile.lambda`, `requirements-lambda.txt` | The image of the job, and its pinned packages |
 
 `make forecast` runs it offline on the sample data.

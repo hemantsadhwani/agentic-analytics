@@ -14,11 +14,12 @@ Three layers:
 3. `balance.py`: why a wrong run cannot go live.
 
 ## The flow
-1. **land and plan:** `raw.py` copies the file and notes its hash. Nothing new: the run stops.
+1. **land and plan:** `raw.py` copies the file and notes its hash. Nothing new: the run goes straight to step 6.
 2. **silver:** `clean.py` and `silver.py` type the rows; `history.py` looks for values far from the past.
 3. **gold:** `gold.py` and `monthly.py` make the tables, with the formulas of `specs/metrics.yaml`.
 4. **balance:** `balance.py` counts the rows and adds the money again, from the stored files. Not equal: stop.
 5. **publish:** `publish.py` compares with the live version, then moves one pointer.
+6. **load and refresh:** `warehouse_load.py` brings the warehouse to the live version, if there is one. `live_copy.py` renews the copy for queries.
 
 ## The files
 | File | What it is |

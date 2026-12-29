@@ -33,7 +33,7 @@ Three words used here:
 | **Who and where** | |
 | `identity.py`, `tokens.py`, `names.py` | Who asks, the check of the token, and a first name for the page |
 | `store/`, `blobs.py`, `audit.py` | Records, files, and who decided what |
-| `secret_store.py`, `switches.py`, `aws_clients.py` | One secret, the switches, the AWS clients |
+| `secret_store.py`, `switches.py`, `aws_clients.py`, `step_functions.py` | One secret, the switches, the AWS clients, and the one call that starts a state machine |
 | **Versions** | |
 | `prompts.py`, `agent_manifest.py` | Prompts as files, and the check of an `agent.yaml` |
 | `release_record.py` | The record of what one version holds; `--check` compares it with the files |
