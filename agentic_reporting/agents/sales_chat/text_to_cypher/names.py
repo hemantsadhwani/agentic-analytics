@@ -8,14 +8,16 @@ from typing import Any
 from agentic_reporting.agents.sales_chat.text_to_cypher.patterns import (
     PATH_NODE,
     STRING_RE,
-    _names,
+    NodeLabels,
     mask_strings,
     string_literals,
+    unquote,
 )
 from agentic_reporting.data.graphdb import GraphSchema
 
 
 def missing_names(cypher: str, names: list[dict[str, Any]]) -> list[str]:
+    """The names the question used that the query does not hold as a string."""
     lits = string_literals(cypher)
     return [n["value"] for n in names if n["value"] not in lits]
 
@@ -25,29 +27,19 @@ NAME_IN_NODE = re.compile(r"\bname\s*:\s*" + _LIT)
 NAME_IN_WHERE = re.compile(r"\b([A-Za-z_]\w*)\.name\s*=\s*" + _LIT)
 
 
-def _unquote(lit: str) -> str:
-    return re.sub(r"\\(.)", r"\1", lit[1:-1])
-
-
 def name_uses(cypher: str) -> list[tuple[str | None, str]]:
     """(class label or None, value) for every name the query filters on: ``{name: '...'}`` in a
     node pattern, or ``x.name = '...'`` where ``x`` is bound to a label."""
     masked = mask_strings(cypher)
     nodes = list(PATH_NODE.finditer(masked))
-    var_label: dict[str, str] = {}
-    for m in nodes:
-        labels = _names(m.group(2) or "", ":")
-        if m.group(1) and labels:
-            var_label.setdefault(m.group(1), labels[0])
+    labels = NodeLabels(nodes)
     out: list[tuple[str | None, str]] = []
     for m in nodes:
-        labels = _names(m.group(2) or "", ":")
-        label = labels[0] if labels else var_label.get(m.group(1) or "")
         for lit in NAME_IN_NODE.finditer(cypher, m.start(), m.end()):
-            out.append((label, _unquote(lit.group(1))))
+            out.append((labels.of(m), unquote(lit.group(1))))
     for lit in NAME_IN_WHERE.finditer(cypher):
         if not any(n.start() <= lit.start() < n.end() for n in nodes):
-            out.append((var_label.get(lit.group(1)), _unquote(lit.group(2))))
+            out.append((labels.by_variable.get(lit.group(1)), unquote(lit.group(2))))
     return out
 
 

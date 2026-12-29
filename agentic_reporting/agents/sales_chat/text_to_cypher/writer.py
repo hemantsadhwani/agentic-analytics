@@ -34,6 +34,7 @@ EXAMPLES = [
 ]
 
 
+# The shape of the model's reply. No docstring: it would become part of the schema the model reads.
 class CypherAnswer(BaseModel):
     cypher: str = Field(min_length=1)
     rationale: str = ""
@@ -41,6 +42,7 @@ class CypherAnswer(BaseModel):
 
 @dataclass
 class WrittenCypher:
+    """A query that passed every rule, who wrote it, what it cost, and what was repaired."""
     cypher: str
     rationale: str
     provider: str
@@ -54,16 +56,19 @@ class WrittenCypher:
 
 
 def system_prompt(schema: GraphSchema) -> str:
+    """The writer's prompt, filled with this graph's schema and the examples."""
     examples = "\n".join(f"  Q: {q}\n  {json.dumps({'cypher': c})}" for q, c in EXAMPLES)
     return prompts.fill(CYPHER_PROMPT, schema=schema.describe(), hierarchy=schema.hierarchy_pattern(),
                         depth=schema.max_depth, examples=examples)
 
 
 def user_message(question: str, names: list[dict[str, Any]]) -> str:
+    """The question and the names code resolved in it."""
     return "\n".join([QUESTION_MARKER, question.strip(), "", NAMES_MARKER, json.dumps(names, sort_keys=True)])
 
 
 def _ask(provider: Provider, schema: GraphSchema, messages: list[dict]) -> tuple[CypherAnswer, Any]:
+    """One structured call: the answer, and the reply with its tokens and cost."""
     with tracing.using(CYPHER_PROMPT):
         resp = provider.complete(system=system_prompt(schema), messages=messages,
                                  max_tokens=CYPHER_MAX_TOKENS, schema=CypherAnswer)
@@ -72,7 +77,14 @@ def _ask(provider: Provider, schema: GraphSchema, messages: list[dict]) -> tuple
     return answer, resp
 
 
+def _repair_turn(previous: str, why: str) -> list[dict[str, str]]:
+    """The model's own query back to it, and what was wrong with it."""
+    ask = f"{REPAIR_MARKER} {why}. Rewrite it and return the JSON object only."
+    return [{"role": "assistant", "content": previous}, {"role": "user", "content": ask}]
+
+
 def _problems(cypher: str, schema: GraphSchema, names: list[dict[str, Any]]) -> list[str]:
+    """Every broken rule: the guard's, then the names left out, then the names that do not belong."""
     out = violations(cypher, schema)
     out += [f"the name {v!r} is not used as a string literal" for v in missing_names(cypher, names)]
     out += name_violations(cypher, names, schema)
@@ -88,18 +100,16 @@ def write_cypher(question: str, names: list[dict[str, Any]], schema: GraphSchema
     """
     messages = [{"role": "user", "content": user_message(question, names)}]
     if error:
-        messages += [{"role": "assistant", "content": json.dumps({"cypher": error[0]})},
-                     {"role": "user", "content": f"{REPAIR_MARKER} The graph database rejected that query: "
-                      f"{error[1][:300]}. Rewrite it and return the JSON object only."}]
+        messages += _repair_turn(json.dumps({"cypher": error[0]}),
+                                 f"The graph database rejected that query: {error[1][:300]}")
     answer, resp = _ask(provider, schema, messages)
     cost, tin, tout = resp.cost_usd, resp.input_tokens, resp.output_tokens
     problems, first, repaired = _problems(answer.cypher, schema, names), answer.cypher, False
     reasons = list(problems)
     if problems:
         repaired = True
-        messages += [{"role": "assistant", "content": answer.model_dump_json()},
-                     {"role": "user", "content": REPAIR_MARKER + " your query breaks these rules: "
-                      + "; ".join(problems) + ". Rewrite it and return the JSON object only."}]
+        messages += _repair_turn(answer.model_dump_json(),
+                                 "your query breaks these rules: " + "; ".join(problems))
         answer, resp = _ask(provider, schema, messages)
         cost, tin, tout = cost + resp.cost_usd, tin + resp.input_tokens, tout + resp.output_tokens
         problems = _problems(answer.cypher, schema, names)

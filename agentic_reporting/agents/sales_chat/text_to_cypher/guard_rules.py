@@ -9,8 +9,8 @@ from agentic_reporting.agents.sales_chat.text_to_cypher.patterns import (
     MAX_HOPS,
     NODE_RE,
     REL_RE,
-    _names,
     mask_strings,
+    split_names,
 )
 from agentic_reporting.data.graphdb import GraphSchema
 
@@ -60,7 +60,7 @@ def _label_violations(masked: str, known_labels: set[str]) -> list[str]:
         if re.search(r"[|&!%]", expr):
             out.append(f"node label expression {expr.strip()!r}: use plain labels (:A:B)")
             continue
-        unknown = [lab for lab in _names(expr, ":") if lab not in known_labels]
+        unknown = [lab for lab in split_names(expr, ":") if lab not in known_labels]
         if unknown:
             out.append(f"unknown label(s) {unknown}; known: {sorted(known_labels)}")
     return out
@@ -71,7 +71,7 @@ def _type_violations(types: str, known_types: set[str]) -> list[str]:
     out = []
     if "!" in types or "&" in types or "%" in types:
         out.append(f"relationship type expression {types.strip()!r}: use TYPE or TYPE1|TYPE2")
-    unknown = [t for t in _names(types, ":|!&%") if t not in known_types]
+    unknown = [t for t in split_names(types, ":|!&%") if t not in known_types]
     if unknown:
         out.append(f"unknown relationship type(s) {unknown}; known: {sorted(known_types)}")
     return out
@@ -123,6 +123,7 @@ def violations(cypher: str, schema: GraphSchema) -> list[str]:
 
 
 def guard(cypher: str, schema: GraphSchema) -> str:
+    """The query, ready to run; ``CypherRefused`` with every broken rule otherwise."""
     bad = violations(cypher, schema)
     if bad:
         raise CypherRefused("; ".join(bad))

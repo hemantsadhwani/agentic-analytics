@@ -19,6 +19,7 @@ TIMEOUT_S = 5.0
 
 @dataclass
 class CypherResult:
+    """The rows of one query, and the text that really ran."""
     columns: list[str]
     rows: list[list[Any]]
     truncated: bool

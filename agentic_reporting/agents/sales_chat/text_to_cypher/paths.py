@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import re
 
-from agentic_reporting.agents.sales_chat.text_to_cypher.patterns import MAX_HOPS, PATH_NODE, PATH_REL, _names
+from agentic_reporting.agents.sales_chat.text_to_cypher.patterns import (
+    MAX_HOPS,
+    PATH_NODE,
+    PATH_REL,
+    NodeLabels,
+    split_names,
+)
 from agentic_reporting.data.graphdb import GraphSchema
 
 
@@ -14,6 +20,7 @@ def _compatible(a: str, x: str, schema: GraphSchema) -> bool:
 
 
 def _edge_set(schema: GraphSchema) -> set[tuple[str, str, str]]:
+    """Every (class, relationship, class) the schema allows."""
     edges = set(schema.edges)
     typed = {t for _, t, _ in edges}
     edges |= {(a, t, b) for t, (a, b) in schema.rel_types.items() if t not in typed}
@@ -21,6 +28,7 @@ def _edge_set(schema: GraphSchema) -> set[tuple[str, str, str]]:
 
 
 def _hops(spec: str | None) -> tuple[int, int]:
+    """The fewest and the most hops of ``*1..3``; one hop when nothing is written."""
     if not spec:
         return 1, 1
     m = re.fullmatch(r"\*\s*(\d*)\s*(?:(\.\.)\s*(\d*))?", spec.strip())
@@ -49,27 +57,18 @@ def path_violations(masked: str, schema: GraphSchema) -> list[str]:
     """Hops whose two end labels the schema never joins by that type: ``(:Reseller)-[:LOCATED_IN]->
     (:SalesTerritoryCountry)`` is refused because LOCATED_IN goes to a StateProvince."""
     nodes = list(PATH_NODE.finditer(masked))
-    var_label: dict[str, str] = {}
-    for m in nodes:
-        labels = _names(m.group(2) or "", ":")
-        if m.group(1) and labels:
-            var_label.setdefault(m.group(1), labels[0])
-
-    def label(m: re.Match) -> str | None:
-        labels = _names(m.group(2) or "", ":")
-        return labels[0] if labels else var_label.get(m.group(1) or "")
-
+    labels = NodeLabels(nodes)
     known = schema.all_labels()
     out = []
     for left, right in zip(nodes, nodes[1:], strict=False):
         rel = PATH_REL.fullmatch(masked, left.end(), right.start())
         if not rel:
             continue
-        a, b = label(left), label(right)
+        a, b = labels.of(left), labels.of(right)
         if not a or not b or a not in known or b not in known:
             continue
         back, types, hops, fwd = rel.group(1), rel.group(2), rel.group(3), rel.group(4)
-        tset = set(_names(types, ":|")) if types else None
+        tset = set(split_names(types, ":|")) if types else None
         span = _hops(hops)
         if back and not fwd:
             a, b = b, a
