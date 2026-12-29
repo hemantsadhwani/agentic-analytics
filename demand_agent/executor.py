@@ -10,7 +10,8 @@ Then, in this order:
    REJECTED (``duplicate`` with the existing ``review_id``, or ``daily_cap``). A finished
    review does not stand in the way: the month can be reviewed again. A review that still
    WAITS for a demand planner is replaced: it is set CANCELED in the same write as the new
-   task, so the planner is never asked to sign two reviews of one month;
+   task, so the planner is never asked to sign two reviews of one month. The control tower replaces
+   none: a review that waits is its answer too (``duplicate``);
 2. hand the task to the worker (``dispatch``: an asynchronous Lambda invoke in the cloud);
 3. only then hand the stored task to the SDK.
 
@@ -63,6 +64,7 @@ from a2a.utils.errors import (
 
 from demand_agent.contracts import (
     CONTRACT_VERSION,
+    TOWER,
     PlannerDecision,
     Refusal,
     ReviewRequest,
@@ -239,6 +241,18 @@ class ReviewExecutor(AgentExecutor):
         return self._task(context, S.TASK_STATE_REJECTED, md,
                           agent_message(context.task_id, context.context_id, data=refusal))
 
+    def _waits(self, task_id: str) -> bool:
+        """Whether this review waits for a demand planner."""
+        task = self.store.load(task_id)
+        return task is not None and task.status.state == S.TASK_STATE_INPUT_REQUIRED
+
+    def _read_that_one(self, held: Conflict) -> str:
+        """Why nothing new was opened, in words: another review is the answer."""
+        if held.kind == "message":
+            return "This message was already received; read the review it opened."
+        now = "waiting for a demand planner" if held.task_id and self._waits(held.task_id) else "running"
+        return f"A review of this series and month is {now}; read it."
+
     def open(self, context: RequestContext) -> Task:
         """The task to hand the SDK (see the module docstring for the order)."""
         caller = caller_of(context.call_context)
@@ -264,16 +278,15 @@ class ReviewExecutor(AgentExecutor):
                 # claim if it is finished (taskstore: takeover). All in one write.
                 if first.kind != "open" or not first.task_id:
                     raise
+                if caller.user == TOWER and self._waits(first.task_id):
+                    raise
                 replaced = self.store.create(task, claims, replace=first.task_id)
         except Conflict as c:
             if c.kind == "cap":
                 return self._refuse(context, Refusal(
                     code="daily_cap", message=f"Today's {self.daily_cap} reviews are used up. Ask "
                                               "again tomorrow (UTC)."), md)
-            words = ("This message was already received; read the review it opened."
-                     if c.kind == "message" else
-                     "A review of this series and month is running; read it.")
-            return self._refuse(context, Refusal(code="duplicate", message=words,
+            return self._refuse(context, Refusal(code="duplicate", message=self._read_that_one(c),
                                                  review_id=c.task_id), md)
         log("opened", req.trace_id, task.id, series=req.series_id, period=req.period,
             replaced=replaced)

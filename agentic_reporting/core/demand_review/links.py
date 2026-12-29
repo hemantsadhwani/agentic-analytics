@@ -41,7 +41,8 @@ REFRESH_S = 2.0
 SCAN = 200                       # records read to find the newest (the store's query cap)
 
 
-def _iso(t: float) -> str:
+def iso(t: float) -> str:
+    """Unix seconds as "2026-12-29T10:30:00Z"."""
     return datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
@@ -84,7 +85,7 @@ class Links:
                "trace_id": link.trace_id, "investigation_id": link.investigation_id,
                "state": view.state, "view": view.model_dump(mode="json"),
                "requested_by": who.requested_by, "signed_by": who.signed_by,
-               "created_at": (old or {}).get("created_at") or _iso(now), "updated_at": _iso(now),
+               "created_at": (old or {}).get("created_at") or iso(now), "updated_at": iso(now),
                "checked_at": now}
         self.store.put(ORG, KIND, link.task_id, rec, self._kept())
         return rec

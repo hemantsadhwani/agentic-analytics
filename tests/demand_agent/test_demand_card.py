@@ -11,7 +11,7 @@ from demand_helpers import BASE, RESOURCE, TOKEN_URL, Kit, call, send
 
 from demand_agent.app import build_app
 from demand_agent.card import AGENT_SCHEME, CARD_CACHE, USER_SCHEME, build_card
-from demand_agent.contracts import SCOPES, SKILL_ID, USER_TOKEN_HEADER
+from demand_agent.contracts import SCOPE_TOWER, SCOPES, SKILL_ID, USER_TOKEN_HEADER
 from demand_agent.door import CARD_PATH
 
 REQUIRED = ("name", "description", "version", "supportedInterfaces", "capabilities",
@@ -82,13 +82,17 @@ def test_two_security_schemes(served) -> None:
     assert key["location"] == "header" and key["name"] == USER_TOKEN_HEADER
 
 
-def test_one_requirement_that_combines_both(served) -> None:
+def test_a_call_for_a_person_needs_both_tokens(served) -> None:
+    for_a_person = served[0]["securityRequirements"][0]["schemes"]
+    assert set(for_a_person) == {AGENT_SCHEME, USER_SCHEME}
+    assert set(for_a_person[AGENT_SCHEME]["list"]) == {f"{RESOURCE}/{s}" for s in SCOPES if s != SCOPE_TOWER}
+    assert not for_a_person[USER_SCHEME].get("list")
+
+
+def test_the_tower_needs_its_own_scope_and_no_person(served) -> None:
     reqs = served[0]["securityRequirements"]
-    assert len(reqs) == 1
-    schemes = reqs[0]["schemes"]
-    assert set(schemes) == {AGENT_SCHEME, USER_SCHEME}
-    assert set(schemes[AGENT_SCHEME]["list"]) == {f"{RESOURCE}/{s}" for s in SCOPES}
-    assert not schemes[USER_SCHEME].get("list")
+    assert len(reqs) == 2
+    assert reqs[1]["schemes"] == {AGENT_SCHEME: {"list": [f"{RESOURCE}/{SCOPE_TOWER}"]}}
 
 
 def test_the_card_is_cached_five_minutes(served) -> None:

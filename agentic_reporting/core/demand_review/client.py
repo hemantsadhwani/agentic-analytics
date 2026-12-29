@@ -19,7 +19,8 @@ client-credentials token: which agent is calling, with ONE scope, the narrowest 
 (``review.request`` to open, ``review.read`` to read, ``review.sign`` to decide).
 ``X-User-Authorization`` carries the signed-in person's own access token, exactly as the
 service verified it: who the call is for. It is passed through on open and decide only, never
-on reads, and this module neither keeps it nor writes it anywhere.
+on reads, and this module neither keeps it nor writes it anywhere. The control tower asks with
+no person: one token, with the scope ``review.request.tower`` and no other.
 
 **Client tokens are cached in memory** until 60 seconds before they expire: a token request is
 billed, so one per scope per hour, not one per call. A 401 from the agent drops that scope's
@@ -55,6 +56,7 @@ from agentic_reporting.core.demand_review.contract import (
     SCOPE_READ,
     SCOPE_REQUEST,
     SCOPE_SIGN,
+    SCOPE_TOWER,
     SKILL_ID,
     USER_TOKEN_HEADER,
     PlannerDecision,
@@ -226,14 +228,15 @@ class DemandAgent:
 
     # --- the three calls ----------------------------------------------------------------------
 
-    def send(self, request: ReviewRequest, user_token: str) -> dict[str, Any]:
-        """Open a review. Returns the task. Never retried."""
+    def send(self, request: ReviewRequest, user_token: str | None) -> dict[str, Any]:
+        """Open a review for a person; ``user_token`` None: for the control tower. Returns the task.
+        Never retried."""
         body = {"message": message(to_wire(request.model_dump(mode="json"))),
                 "configuration": {"returnImmediately": True}}
         url = self.card() + "/message:send"
         with tracing.observation(AGENT_NAME, as_type="agent", kind="client",
                                  metadata={"operation": "open"}):
-            out = self._json(self._call("POST", url, scope=SCOPE_REQUEST,
+            out = self._json(self._call("POST", url, scope=SCOPE_REQUEST if user_token else SCOPE_TOWER,
                                         user_token=user_token, body=body))
             task = _task_of(out)
             tracing.annotate(task=task.get("id"))
