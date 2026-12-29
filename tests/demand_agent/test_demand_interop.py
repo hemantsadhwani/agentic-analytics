@@ -32,7 +32,6 @@ pytest.importorskip("jwt")
 pytest.importorskip("pandas")
 
 import httpx  # noqa: E402
-from eval.demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from agentic_reporting.api import service  # noqa: E402
@@ -47,6 +46,7 @@ from demand_agent.note import NoteFake  # noqa: E402
 from demand_agent.taskstore import STALE_SECONDS, STALLED, ReviewStore, SqliteTable  # noqa: E402
 from demand_agent.worker import DONE, READY, WorkerDeps, review  # noqa: E402
 from eval.demand_sample import sample  # noqa: E402
+from eval.demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 
 DB = Path(__file__).resolve().parents[2] / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
