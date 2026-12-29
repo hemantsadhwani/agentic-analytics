@@ -1,31 +1,21 @@
 import { Link, useParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { getBoard, getCase, towerKeys } from "@/api/tower";
-import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
+import { CaseView } from "@/tower/CaseView";
+import { Drawing } from "@/tower/Drawing";
+import { partStates } from "@/tower/parts";
+import { useCase } from "@/tower/useTower";
 
-/** One case, from what the watcher saw to the outcome of its ticket. */
+/** One case at its own address, so a link from a ticket lands on it. The same view as on the control room. */
 export function CasePage() {
   const { id = "" } = useParams();
-  const one = useQuery({ queryKey: towerKeys.case(id), queryFn: () => getCase(id) });
-  const board = useQuery({ queryKey: towerKeys.board(id), queryFn: () => getBoard(id) });
-  const title = one.data?.ok ? one.data.body.title : "Case";
+  const query = useCase(id);
+  const one = query.data?.ok ? query.data.body : null;
   return (
-    <Page title={title} intro={<Link to="/cases" className="text-primary underline">All cases</Link>}>
-      <Loaded query={one} what="the case">
-        {(found) => (found.finding ? <p>{found.finding.sentences.join(" ")}</p> : <p>The investigation has not finished yet.</p>)}
-      </Loaded>
-      <Loaded query={board} what="the board">
-        {(now) => (
-          <ol aria-label="The steps" className="divide-y rounded-lg border">
-            {now.rows.map((row) => (
-              <li key={row.step + row.specialist} className="px-3 py-2 text-sm">
-                {row.label}: {row.state}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Loaded>
+    <Page title={one?.title ?? "Case"} intro={<Link to="/cases" className="text-primary underline">All cases</Link>}>
+      {one ? <Drawing states={partStates(one)} /> : null}
+      <div>
+        <CaseView id={id} query={query} />
+      </div>
     </Page>
   );
 }
