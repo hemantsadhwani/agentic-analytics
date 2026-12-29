@@ -1,6 +1,6 @@
 # 57. Which prompt gave this answer?
 
-**Status:** Decided 29 Dec 2026, not built yet.
+**Status:** Decided and built 29 Dec 2026. The release gate has not run on the real models yet.
 
 **In one line:** Every prompt is a file with a hash, every agent has one page of facts, every release has a record, and no release reaches prod before the real models passed a fixed set of questions.
 
@@ -16,7 +16,7 @@ flowchart LR
     P[Prompt file and its hash] --> T[On every model call's trace]
     P --> R[Release record: prompts, models, scores by agent]
     Y[agent.yaml] --> R
-    R --> G{Release gate: about 30 questions, real models}
+    R --> G{Release gate: 29 questions, real models}
     G -- at or above the marks --> O[Prod]
     G -- below --> X[Refused]
 ```
@@ -36,18 +36,19 @@ flowchart LR
 | Real models on every push | It costs money each time and would fail on a slow reply |
 
 ## What it cannot do yet
-- **None of it is built.** The gate has not run, and its pass marks are not set.
-- 30 questions catch a broken prompt, not a small loss of quality.
+- **The gate has not run on the real models yet.** Its first run needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied).
+- It does not ask the graph database, the fine-tuned question reader or the picture prompts.
+- 29 questions catch a broken prompt, not a small loss of quality.
 - A recorded reply shows what the model said then. The gate must ask it again when a prompt or a model changes.
 
 ## Try it
-Nothing to run yet. The checks that exist today:
 ```
-python -m eval.chat_eval --fake
+python -m eval.release_gate --fake                       # every question, offline models, $0
+python -m agentic_reporting.core.release_record --check  # the committed record is today's
 ```
 
 ## In short
-> For any answer I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer about thirty fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
+> For any answer I can say which agent, which prompt, which model and which release made it. Prompts change like code: a file, a review, a test. Before prod, the real models answer 29 fixed questions, and a bad prompt stops the release. Repeats read recorded replies, so they are free.
 
 ## New words
 | Word | Meaning |
@@ -62,9 +63,14 @@ python -m eval.chat_eval --fake
 
 - **Files:** `agents/<agent>/prompts/<name>.md` and `agents/<agent>/agent.yaml`. The word for the pattern comes from [ADR-0045](0045-which-agent-pattern-for-which-job.md).
 - **Stamps on each model call's trace:** agent, prompt name and hash, release. Never the prompt's text.
-- **The release record today** (`.github/workflows/deploy.yml`) holds the release, the commit, the two images, two file hashes and the run id. It gains the hash of the specs, and for each agent its prompt hashes, models and eval scores.
-- **The gate** runs against dev's build, and only for agents whose prompt or folder changed. Below the recorded marks, the promote is refused.
-- **A recorded reply** is kept under the hash of model, prompt and settings, in S3 under a test prefix, never in this public repo.
+- **The release record** (`release.json`, written by `.github/workflows/deploy.yml`) holds the release, the commit, the two images, two file hashes and the run id. For each agent it also holds the hashes of its prompts, models, skills and specs.
+- **The gate** (`eval/release_gate.py`) runs in `promote.yml`, in the release's own commit, before anything in AWS changes.
+  - It compares the release with the one prod runs now, and asks only the agents whose hashes differ. Every other agent keeps its last score.
+  - The questions are in each agent's `evals/gate.json`: sales chat 12, investigation 7, demand agent 6, report 4. The pass mark is in its `agent.yaml`.
+  - Below a mark, the promote is refused. So is a run that reaches $0.10: it writes nothing.
+  - Scores go to `releases/<sha7>/scores.json`. The Quality page reads `releases/score_history.json`.
+  - A release made before the gate passes without a test, so that going back always works.
+- **A recorded reply** is kept under the hash of model, prompt and settings, in dev's bucket under `recorded-replies/`, never in this public repo. A reply that is read back costs nothing.
 - **One word, two things:** "recorded replies" are for tests. A "replay" is the button that runs a past month again ([ADR-0053](0053-sales-control-tower.md)).
 
 **A prompt change matters: one measured case.** The first prompt of the demand agent's note gave 14 of 14 notes that passed the code check. One of them still said that a miss was "within the 80% band", with true numbers. Only reading the notes showed it. The prompt and the check were both changed ([evidence](../evidence/a2a_demand_agent.md), section 6). So the gate needs questions that come from failures, not only more questions.

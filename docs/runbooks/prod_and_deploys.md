@@ -319,6 +319,9 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     - `release.json` (its `commit` starts with `<sha7>`, its `image_uri` is step 25's);
     - `digest=sha256:...` and `image_uri=...` from `resolve`, equal to `release.json`'s;
     - `chat_lambda.zip: OK` (the zip dev ran, checked against the sha256 stored with it);
+    - the release gate (ADR-0057): `release-<sha7> against release-...: to measure: ...`, a score for each
+      agent, and its cost. When no agent changed it says `no agent` and costs $0. It needs the deploy
+      role's right from step 40;
     - the plan guard's `Plan: 0 to add, N to change, 0 to destroy.` On this first promotion: the
       chat and report functions (prod was made from the laptop's zip), the pipeline function if
       the digest differs from `release-f94d7de`'s, site files that changed (new files are adds),
@@ -491,6 +494,21 @@ report's inline style and script.
     `assets/` object only when it is older than 30 days AND no `web.zip` of the last 10 releases
     holds it (a page open in a tab, or a rollback, may still ask for it). Not automated yet.
 
+## Part G: the right the release gate needs (ADR-0057)
+
+Not applied yet. Until it is, a promote of a release whose agents changed stops at the gate, before
+anything in prod changes.
+
+40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
+    `aref-deploy-release-gate` allows `bedrock:InvokeModel` on Gemma 3 12B and DeepSeek V3.2 in this
+    region, and nothing else.
+    ```bash
+    $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
+    $TF -chdir=infra/bootstrap apply bootstrap.tfplan
+    ```
+    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy and its attachment. If the
+    plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
+
 ## What could fail on the first run (most likely first)
 
 1. **The role cannot be taken on:** `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
@@ -537,6 +555,12 @@ report's inline style and script.
    behaviours have compression off. The page still works: the same events arrive at the end.
 14. **ADR-0031, `/chat` answers `403` (S3's AccessDenied XML):** the path function is not on the
    site behaviour, or not published. `/` and `/privacy.html` still work.
+
+15. **The release gate refuses (ADR-0057).** Nothing was applied, and prod runs what it ran. Read the named
+   questions in the step's log.
+   - `below its pass mark`: a changed prompt or model answers worse. Fix it, deploy to dev, promote the new release.
+   - `AccessDenied` on `bedrock:InvokeModel`: step 40 was not applied.
+   - The money limit was reached: run it again. Replies that were paid once are read back from dev's bucket.
 
 ## What it costs
 
