@@ -38,10 +38,10 @@ def test_the_words_of_the_pages_examples_are_what_a_run_says_today(sales: Path) 
 def test_a_forecast_may_differ_by_platform_and_nothing_else_may() -> None:
     kept = "Bikes sold 16% under forecast in June 2013. Forecast in June 2013: 11,505; actual 9,662."
     assert_same_words(kept.replace("11,505", "11,517").replace("16%", "17%"), kept)
-    for wrong in (kept.replace("11,505", "11,705"), kept.replace("16%", "18%"), kept.replace("9,662", "9,663"),
-                  kept.replace("under", "over"), kept.replace("Bikes", "Clothing")):
+    for right, wrong in (("11,505", "11,705"), ("16%", "18%"), ("9,662", "9,663"), ("under", "over"),
+                         ("Bikes", "Clothing")):
         with pytest.raises(AssertionError):
-            assert_same_words(wrong, kept)
+            assert_same_words(kept.replace(right, wrong), kept)
 
 
 def test_another_end_is_reported(sales: Path) -> None:

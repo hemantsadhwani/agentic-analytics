@@ -1,4 +1,4 @@
-"""``python -m agentic_reporting.agents.investigation``: one offline run by hand, from the question to the answer."""
+"""``python -m agentic_reporting.agents.investigation``: one offline run by hand."""
 
 from __future__ import annotations
 

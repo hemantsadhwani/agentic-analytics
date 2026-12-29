@@ -16,9 +16,10 @@ import pytest
 
 TOLERANCE = 0.01
 # Where the tower's sentences hold a number that comes from a forecast.
-FROM_A_FORECAST = re.compile(r"(?<=\(middle )[\d,]+(?=\))"                 # "(middle 11,505)"
-                             r"|(?<=\d{4}: )[\d,]+(?=; actual )"           # "in June 2013: 11,505; actual 9,662"
-                             r"|\b\d+(?=% (?:under|over) forecast)")       # "sold 16% under forecast"
+FROM_A_FORECAST = re.compile(
+    r"(?<=\(middle )[\d,]+(?=\))"                 # "(middle 11,505)"
+    r"|(?<=\d{4}: )[\d,]+(?=; actual )"           # "in June 2013: 11,505; actual 9,662"
+    r"|\b\d+(?=% (?:under|over) forecast)")       # "sold 16% under forecast"
 
 
 def near(forecast: float) -> Any:
