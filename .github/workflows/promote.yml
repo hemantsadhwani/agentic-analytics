@@ -193,6 +193,9 @@ jobs:
             --query Environment.Variables.AR_RELEASE --output text || true)
           [ "$LAST" != "None" ] || LAST="" # prod runs a release from before AR_RELEASE: measure every agent
           export REPLY_STORE="s3://aref-dev-artifacts-$ACCOUNT/recorded-replies"
+          # The document questions search dev's index: the deploy of this release filled it (ADR-0041).
+          DOC_INDEX_BUCKET=$(python infra/document_index.py bucket --env dev)
+          export DOC_INDEX_BUCKET
           python -m eval.release_gate --release "$RELEASE" --last "$LAST" --max-usd 0.10 \
             --store "s3://aref-dev-artifacts-$ACCOUNT" --publish "s3://aref-prod-artifacts-$ACCOUNT" | tee gate.txt
           grep -v '^{' gate.txt >> "$GITHUB_STEP_SUMMARY"

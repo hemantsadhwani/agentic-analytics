@@ -47,7 +47,7 @@ variable "create_oidc_provider" {
 }
 
 variable "embed_model" {
-  description = "The one Bedrock model the deploy role may call: Titan embeddings, for the chat zip's document index."
+  description = "The embeddings model the deploy role may call: Titan, for the document index and the release gate's questions to it."
   type        = string
   default     = "amazon.titan-embed-text-v2:0"
 }

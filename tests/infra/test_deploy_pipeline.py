@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 from datetime import UTC, datetime
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
@@ -705,7 +706,8 @@ def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws
     runs = [str(step.get("run", "")) for step in steps]
     place = next(i for i, run in enumerate(runs) if "eval.release_gate" in run)
     find = next(i for i, run in enumerate(runs) if "git checkout --quiet --detach" in run)
-    touches_prod = re.compile(r"neptune_graph|document_index|terraform .*plan")
+    # document_index.py: "bucket" only prints a name; every other action writes
+    touches_prod = re.compile(r"neptune_graph|document_index\.py (?!bucket --env dev)|terraform .*plan")
     changes = [i for i, run in enumerate(runs) if touches_prod.search(run)]
     assert find < place < min(changes)
     gate = runs[place]
@@ -714,6 +716,8 @@ def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws
     assert "--function-name aref-prod-chat" in gate and '--last "$LAST"' in gate
     assert "recorded-replies" in gate and "--max-usd 0.10" in gate
     assert "if [ ! -f eval/release_gate.py ]" in gate                         # an older release: the rollback
+    index = gate.index("DOC_INDEX_BUCKET=$(python infra/document_index.py bucket --env dev)")
+    assert index < gate.index("export DOC_INDEX_BUCKET") < gate.index("python -m eval.release_gate")
 
 
 def test_the_gates_right_is_to_ask_the_products_text_models_only() -> None:
@@ -726,6 +730,37 @@ def test_the_gates_right_is_to_ask_the_products_text_models_only() -> None:
     assert named < asked
     oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
     assert "policy_arn = aws_iam_policy.deploy_release_gate.arn" in oidc
+
+
+def deploy_role_may(action: str, resource: str) -> bool:
+    """One of the deploy role's policies allows ``action`` on ``resource``, without a condition."""
+    return any(statement["Effect"] == "Allow" and "Condition" not in statement
+               and any(fnmatch(action, allowed) for allowed in as_list(statement["Action"]))
+               and any(fnmatch(resource, allowed) for allowed in as_list(statement["Resource"]))
+               for path in (INFRA / "bootstrap").glob("*_policy.json.tftpl")
+               for statement in render(path.name)["Statement"])
+
+
+def test_the_deploy_role_may_do_all_that_the_release_gate_does() -> None:
+    """29 Dec 2026: the gate's document questions need more than the two text models. The embeddings model and
+    dev's index are in the policies that fill that index in each deploy, so the gate's own stays small."""
+    chat = load_manifest(agent_folder("sales_chat"))
+    embedder = next(model.id for model in chat.models if "embed" in model.id)
+    models = ["google.gemma-3-12b-it", "deepseek.v3.2", embedder]
+    assert all(deploy_role_may("bedrock:InvokeModel", f"arn:aws:bedrock:ap-south-1::foundation-model/{model}")
+               for model in models)
+    module = (INFRA / "modules" / "app" / "doc_index.tf").read_text(encoding="utf-8")
+    search = re.findall(r'"(s3vectors:\w+)"', module.split("doc_index_read")[1].split("]")[0])
+    assert "s3vectors:QueryVectors" in search
+    index = f"arn:aws:s3vectors:ap-south-1:{ACCOUNT}:bucket/aref-dev-vectors-{ACCOUNT}/index/docs-x"
+    assert all(deploy_role_may(action, index) for action in search)
+    dev, prod = (f"arn:aws:s3:::aref-{env}-artifacts-{ACCOUNT}" for env in ("dev", "prod"))
+    files = [f"{dev}/recorded-replies/a.json", f"{dev}/releases/abc1234/scores.json",
+             f"{dev}/releases/score_history.json", f"{prod}/releases/score_history.json"]
+    assert all(deploy_role_may(action, file) for action in ("s3:GetObject", "s3:PutObject") for file in files)
+    assert deploy_role_may("s3:ListBucket", dev)                   # a missing file is then "404", not "403"
+    assert deploy_role_may("lambda:GetFunctionConfiguration",
+                           f"arn:aws:lambda:ap-south-1:{ACCOUNT}:function:aref-prod-chat")
 
 
 @pytest.mark.parametrize("name, job", [("deploy.yml", "dev"), ("promote.yml", "prod")])

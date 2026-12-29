@@ -511,13 +511,14 @@ anything in prod changes.
 
 40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
     `aref-deploy-release-gate` allows `bedrock:InvokeModel` on Gemma 3 12B and DeepSeek V3.2 in this
-    region, and nothing else.
+    region, and nothing else. The gate also searches dev's document index and turns those questions into numbers with
+    Titan. The role may do both already: each deploy fills that index with the same rights.
     ```bash
     $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
     $TF -chdir=infra/bootstrap apply bootstrap.tfplan
     ```
-    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy and its attachment. If the
-    plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
+    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: `aws_iam_policy.deploy_release_gate` and
+    `aws_iam_role_policy_attachment.deploy_release_gate`. If the plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
 
 ## Part H: switch the new parts on, in two moves (ADR-0047, 0049, 0050, 0053, 0055)
 
@@ -651,7 +652,7 @@ export TF_VAR_sales_pipeline_enabled=true TF_VAR_sales_warehouse=read TF_VAR_lon
 15. **The release gate refuses (ADR-0057).** Nothing was applied, and prod runs what it ran. Read the named
    questions in the step's log.
    - `below its pass mark`: a changed prompt or model answers worse. Fix it, deploy to dev, promote the new release.
-   - `AccessDenied` on `bedrock:InvokeModel`: step 40 was not applied.
+   - `AccessDenied` on `bedrock:InvokeModel` for Gemma or DeepSeek: step 40 was not applied.
    - The money limit was reached: run it again. Replies that were paid once are read back from dev's bucket.
 
 ## What it costs
@@ -664,7 +665,7 @@ export TF_VAR_sales_pipeline_enabled=true TF_VAR_sales_warehouse=read TF_VAR_lon
 | Prod schedule | Lambda 2 GB × about 120 s | once a month | about $0.003 a month |
 | One deploy run | CodeBuild $0.05 only if the image source changed; Titan under $0.0001; a smoke test about $0.001 | per push to `main` that touches the product | $0.001 to $0.06 |
 | One promotion | a smoke test about $0.001 | by hand | about $0.001 |
-| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops; not measured yet |
+| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops. By hand, for all five agents: $0.012 (29 Dec 2026) |
 | Releases in S3 | S3 about $0.025 per GB-month | one zip of about 17 MB per release | about $0.0004 per release per month |
 | GitHub Actions | standard runners are free in a public repository | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 |
 | Bootstrap, IAM, OIDC | free | once | $0 |
