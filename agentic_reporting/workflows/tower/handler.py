@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import Any
 
 from agentic_reporting.core import jsonlines, tracing
-from agentic_reporting.workflows.tower import opening, steps, store
+from agentic_reporting.workflows.tower import numbers, opening, steps, store
 from agentic_reporting.workflows.tower.bench import Bench
 
 _BENCH: Bench | None = None
@@ -53,7 +53,7 @@ def work(bench: Bench, event: dict[str, Any]) -> dict[str, Any]:
     if event["step"] == "watch":
         return opening.open_cases(bench, event)
     do = steps.fail_step if event["step"] == "failed" else steps.run_step
-    with tracing.remote(_parent(bench, event)), tracing.trace(
+    with numbers.counted(bench, event), tracing.remote(_parent(bench, event)), tracing.trace(
             "control-tower", as_type="chain", tags=["tower", event["step"]],
             metadata={"case": event["case"], "step": event["step"]}):
         return do(bench, event)

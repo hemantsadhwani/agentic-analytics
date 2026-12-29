@@ -134,7 +134,8 @@ def test_a_yes_sent_again_later_tries_the_second_run_again(office: Office, waiti
     desk.decide(APPROVER, waiting.id, yes())
     assert desk.approvals(APPROVER).actions == []
     office.wait(minutes=3)                         # Jira was down: the case still has no ticket
-    assert [(line.case_id, line.yes_kept) for line in desk.approvals(APPROVER).actions] == [(waiting.id, True)]
+    (line,) = desk.approvals(APPROVER).actions
+    assert (line.case_id, line.yes_kept) == (waiting.id, True)
     desk.decide(APPROVER, waiting.id, yes())
     assert office.started == [waiting.id] * 2
 

@@ -1,5 +1,8 @@
 """The public Operations view (ADR-0037): the last 24 hours of answers, from our own table.
 
+An answer is a chat's reply, or one step of a control tower case in which an agent worked
+(``workflows/tower/numbers.py``).
+
 Every answer writes three items, kept 7 days. Two have the same key: a small row (kind ``ops``: when,
 route, status, seconds, model cost, error or not, release, its model calls by agent and prompt) and its
 trace view (kind ``ops_trace``, ``trace_view.py``: names and numbers only). The third (kind ``ops_origin``,
@@ -31,8 +34,10 @@ from agentic_reporting.core.release_record import current_release
 from agentic_reporting.core.store.base import ORG, PutOptions, shard_owner
 
 KIND, TRACE_KIND, ORIGIN_KIND = "ops", "ops_trace", "ops_origin"
-AGENT_OF_ROUTE = {"investigate": "investigation"}        # every other route is the sales chat's
-CHAT_AGENT = "sales_chat"
+ROUTE_OF_STEP = {"investigate": "case_investigate", "review": "case_review", "propose": "case_propose"}
+AGENT_OF_ROUTE = {"investigate": "investigation", "case_investigate": "investigation",
+                  "case_review": "demand_agent", "case_propose": "action"}
+CHAT_AGENT = "sales_chat"        # answers every other route
 SHARDS = 8                       # owners ``org``, ``org.1``, ... ``org.7``
 KEEP_DAYS = 7
 WINDOW_HOURS = 24
@@ -140,8 +145,8 @@ def _in_window(store: Any, now: float) -> list[dict[str, Any]]:
 
 
 def numbers_by_agent(store: Any, *, now: float | None = None) -> dict[str, dict[str, Any]]:
-    """The last ``WINDOW_HOURS`` of each agent that answers questions, for the Agents page. An agent that
-    is not here writes no rows: nobody measures it. Empty without a store."""
+    """The last ``WINDOW_HOURS`` of each agent that writes rows, for the Agents page. An agent that is not
+    here writes none: nobody measures it. Empty without a store."""
     if store is None:
         return {}
     rows = _in_window(store, time.time() if now is None else now)

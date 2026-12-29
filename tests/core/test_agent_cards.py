@@ -30,12 +30,15 @@ def test_numbers_are_the_agents_own_rows_and_an_unmeasured_agent_has_none() -> N
     ops.record(store, {"route": "sql", "cost_usd": 0.002}, seconds=2.0)
     ops.record(store, {"route": "documents", "cost_usd": 0.001, "error": True}, seconds=4.0)
     ops.record(store, {"route": "investigate", "cost_usd": 0.03}, seconds=30.0)
+    ops.record(store, {"route": "case_investigate", "cost_usd": 0.01}, seconds=20.0)
+    ops.record(store, {"route": "case_review", "cost_usd": 0.0004}, seconds=25.0)
     numbers = {card.manifest.name: card.numbers for card in agent_cards.cards().agents}
     chat, investigation = numbers["sales_chat"], numbers["investigation"]
     assert chat is not None and investigation is not None
     assert (chat.runs, chat.errors, chat.p50_seconds, chat.cost_usd) == (2, 1, 2.0, 0.003)
-    assert (investigation.runs, investigation.p50_seconds) == (1, 30.0)
-    assert numbers["report"] is None and numbers["demand_agent"] is None
+    assert (investigation.runs, investigation.p50_seconds) == (2, 20.0)
+    assert numbers["demand_agent"].cost_usd == 0.0004
+    assert numbers["report"] is None and numbers["improvement"] is None
 
 
 def test_a_day_without_questions_is_nought_runs_and_no_time() -> None:

@@ -30,9 +30,11 @@ SIGNED = "A demand planner has signed it."
 
 @dataclass(frozen=True)
 class Answer:
-    """What came back: one line for the board, and the review when there is a verdict."""
+    """What came back: one line for the board, the review when there is a verdict, and what its note cost.
+    A review that answers another case as well costs only the one that asked for it."""
     said: str
     review: Review | None = None
+    cost_usd: float = 0.0
 
 
 def ask(reviews: Reviews | None, case: Case, sleep: Callable[[float], None]) -> Answer:
@@ -49,10 +51,10 @@ def ask(reviews: Reviews | None, case: Case, sleep: Callable[[float], None]) -> 
             view = reviews.one(view.id, NOBODY)
     except (NotAvailable, AgentUnavailable, AgentRefused, AgentNotFound):
         return Answer(NO_ANSWER)
-    return _answer_of(view)
+    return _answer_of(view, asked_here=view.trace_id == case.trace_id)
 
 
-def _answer_of(view: ReviewView) -> Answer:
+def _answer_of(view: ReviewView, asked_here: bool) -> Answer:
     if view.verdict is None:
         return Answer(f"The demand agent refused: {view.refusal.message}" if view.refusal else NO_ANSWER)
     verdict = view.verdict.verdict
@@ -60,4 +62,5 @@ def _answer_of(view: ReviewView) -> Answer:
     if verdict == "re_evaluate":
         said.append(SIGNED if view.sign_off else WAITS)
     facts = [Fact(name="forecast_model", value=view.verdict.champion, unit="text")]
-    return Answer(" ".join(said), Review(review_id=view.id, verdict=verdict, facts=facts))
+    return Answer(" ".join(said), Review(review_id=view.id, verdict=verdict, facts=facts),
+                  view.verdict.cost_usd if asked_here else 0.0)

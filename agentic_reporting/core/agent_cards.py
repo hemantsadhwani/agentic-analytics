@@ -1,8 +1,8 @@
 """The Agents page: one card per agent, from ``agent.yaml``, the release record and Operations.
 
-The numbers are the last 24 hours of the Operations rows (``ops.py``), the same as on that page. Only the
-agents that answer questions write such rows. Every other agent's card has no numbers, and the page then
-says "not measured".
+The numbers are the last 24 hours of the Operations rows (``ops.py``), the same as on that page. The chat,
+and the agents that work on a case, write such rows. Every other agent's card has no numbers, and the page
+then says "not measured".
 """
 
 from __future__ import annotations

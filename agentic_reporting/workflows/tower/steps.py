@@ -72,7 +72,8 @@ def review_step(bench: Bench, case: Case, log: Worklog) -> Did:
     """Ask the demand agent over A2A to review the forecast; keeps ``review``. Without an answer the case
     goes on without one, and the row says so."""
     answer = ask(bench.reviews, case, bench.sleep)
-    return Did(case.changed(review=answer.review) if answer.review else case, Result(answer.said))
+    return Did(case.changed(review=answer.review) if answer.review else case,
+               Result(answer.said, cost_usd=answer.cost_usd))
 
 
 def propose_step(bench: Bench, case: Case, log: Worklog) -> Did:

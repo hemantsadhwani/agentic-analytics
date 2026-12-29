@@ -15,8 +15,9 @@ CASE = SimpleNamespace(series="Bikes", month="2013-06", trace_id="0" * 32)
 
 
 def view(state: str = "working", verdict: Any = None, refusal: Any = None, sign_off: Any = None) -> Any:
-    """What the sales side shows of a review."""
-    return SimpleNamespace(id="t-1", state=state, verdict=verdict, refusal=refusal, sign_off=sign_off)
+    """What the sales side shows of a review that ``CASE`` asked for."""
+    return SimpleNamespace(id="t-1", state=state, verdict=verdict, refusal=refusal, sign_off=sign_off,
+                           trace_id=CASE.trace_id)
 
 
 def answer(monkeypatch: pytest.MonkeyPatch, first: Any,
@@ -33,11 +34,18 @@ def test_an_agent_that_never_ends_is_given_up_after_three_minutes(monkeypatch: p
 
 
 def test_the_verdict_is_taken_as_soon_as_it_is_there(monkeypatch: pytest.MonkeyPatch) -> None:
-    verdict = SimpleNamespace(verdict="re_evaluate", champion="AutoETS")
+    verdict = SimpleNamespace(verdict="re_evaluate", champion="AutoETS", cost_usd=0.0004)
     got, slept = answer(monkeypatch, view(), view("input_required", verdict))
     assert len(slept) == 1
     assert got.review.verdict == "re_evaluate"
     assert got.said.endswith("A demand planner has not signed this yet. The case goes on.")
+
+
+def test_only_the_case_that_asked_pays_for_the_review(monkeypatch: pytest.MonkeyPatch) -> None:
+    done = view("completed", SimpleNamespace(verdict="keep", champion="AutoETS", cost_usd=0.0004))
+    assert answer(monkeypatch, done)[0].cost_usd == 0.0004
+    done.trace_id = "1" * 32                       # another replay of this month asked for it today
+    assert answer(monkeypatch, done)[0].cost_usd == 0.0
 
 
 def test_a_refusal_is_said_in_the_agents_words(monkeypatch: pytest.MonkeyPatch) -> None:

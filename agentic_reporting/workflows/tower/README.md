@@ -32,6 +32,7 @@ What starts a look: a good run of the sales pipeline, or the replay button (`rep
 | `review.py` | Asks the demand agent over A2A, as `system:tower`, and waits up to three minutes |
 | `store.py` | Cases in the state table; a case only goes forward |
 | `board.py` | The live board: one row for each step and each specialist, written as the work happens |
+| `numbers.py` | One Operations row for each step in which an agent worked |
 | `caps.py` | What the replays may cost, and the plain sentence when a cap is reached |
 | `replays.py` | One press of the replay button: the next month in turn that has something to find |
 | `runs.py` | Starts the runs of the state machine; `start_act_run(case_id)` is the one after a yes |

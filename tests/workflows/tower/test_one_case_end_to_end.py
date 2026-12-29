@@ -29,7 +29,7 @@ from agentic_reporting.agents.action import jira_client  # noqa: E402
 from agentic_reporting.agents.action.ticket_items import POLL_KIND  # noqa: E402
 from agentic_reporting.agents.improvement.collect import collect  # noqa: E402
 from agentic_reporting.api import cloud_api  # noqa: E402
-from agentic_reporting.core import feedback, prompts, quality  # noqa: E402
+from agentic_reporting.core import agent_cards, feedback, ops, prompts, quality, tracing  # noqa: E402
 from agentic_reporting.core import store as state_store  # noqa: E402
 from agentic_reporting.core.blobs import LocalBlobs  # noqa: E402
 from agentic_reporting.core.feedback_export import export_day  # noqa: E402
@@ -181,6 +181,24 @@ def test_the_improvement_team_finds_the_edit_in_the_nightly_file(tower: Tower, t
     failures = collect(bucket, today).failures
     assert [(found.agent, found.signal, found.trace_id) for found in failures] == [
         ("action", "edit", waiting["trace_id"])]
+
+
+def test_operations_and_the_agents_page_count_the_work_on_a_case(tower: Tower) -> None:
+    pytest.importorskip("opentelemetry.sdk.trace")
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    tracing.set_exporter(InMemorySpanExporter())
+    ops._cache.clear()
+    agent_cards._CARDS.forget()
+    tower.replay(tower.approver)
+    rows = tower.get("/api/ops", SESSION)["recent"]
+    assert {row["route"] for row in rows} == {"case_investigate", "case_propose"}
+    stamps = [call for row in rows if row["route"] == "case_propose" for call in row["calls_by_prompt"]]
+    assert {(call["agent"], call["prompt"]) for call in stamps} == {("action", "ticket")}
+    trace = tower.get(f"/api/ops/trace/{rows[0]['key']}", SESSION)
+    assert trace["trace"]["spans"][0]["name"] == "control-tower"
+    cards = tower.get("/api/agents", SESSION)["agents"]
+    numbers = {card["manifest"]["name"]: card["numbers"] for card in cards}
+    assert (numbers["investigation"]["runs"], numbers["action"]["runs"]) == (5, 4)
 
 
 def test_how_a_jira_ticket_ended_comes_back_as_feedback(tower: Tower, jira: FakeJira) -> None:
