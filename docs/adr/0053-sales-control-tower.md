@@ -42,7 +42,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m pytest tests/test_tower_records.py
+python -m pytest tests/workflows/tower/test_tower_records.py
 ```
 These are the records alone: the legal moves, the titles, who owns a replay.
 

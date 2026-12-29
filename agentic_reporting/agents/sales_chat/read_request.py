@@ -87,7 +87,7 @@ SYSTEM_PROMPT = (
 
 # Every governed metric and table.column name, in compact form. The tuned reader (ADR-0032) is
 # trained and served with this text after SYSTEM_PROMPT, so it reads names instead of memorising
-# them. tests/test_reader_arms.py fails if it drifts from specs/ (via the bench prompt).
+# them. tests/finetuning/test_reader_arms.py fails if it drifts from specs/ (via the bench prompt).
 NAMES_BLOCK = (
     '\n'
     '\n'

@@ -1,5 +1,5 @@
 {
- "note": "Readings of the 27 answered golden chat questions, derived once from the word matcher and the reference SQL (scratch derive script, 10 Dec 2026), then frozen. tests/test_sql_compile.py compiles each and compares with the golden rows.",
+ "note": "Readings of the 27 answered golden chat questions, derived once from the word matcher and the reference SQL (scratch derive script, 10 Dec 2026), then frozen. tests/agents/sales_chat/test_sql_compile.py compiles each and compares with the golden rows.",
  "readings": [
   {
    "question": "What were internet sales of Mountain-200 Black, 38 in the Northwest in the last 10 days?",

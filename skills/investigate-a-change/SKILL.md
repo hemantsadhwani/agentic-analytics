@@ -124,6 +124,6 @@ It does **not** answer, and says so with options instead:
 
 ## How to change it safely
 
-1. Change one file. Run `pytest -q tests/test_investigate_playbook.py tests/test_skill_lint.py`.
-2. Run the offline investigation tests: `pytest -q tests/test_investigate_*.py`.
+1. Change one file. Run `pytest -q tests/agents/investigation/test_investigate_playbook.py tests/agents/report/test_skill_lint.py`.
+2. Run the offline investigation tests: `pytest -q tests/agents/investigation/test_investigate_*.py`.
 3. Add one line to `CHANGELOG.md`.

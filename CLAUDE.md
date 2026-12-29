@@ -116,9 +116,9 @@ agentic_reporting/agents/investigation/long/   ADR-0049: a "why" question as a S
                        data, desk.py = the API's rules, steps.py = one
                        step (rights asked again each time), ledger.py = a result once, dollars once, forget.py = "forget everything",
                        cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
-                       eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
+                       eval/state_machine.py runs the deployed definition file in tests/agents/investigation/test_long_*.py;
                        eval/long_investigation_eval.py --fake runs in CI. Off (switches.py), the service loads none of its
-                       modules and no langgraph (tests/test_long_routes.py); on, create_app loads api/routes/long.py, which
+                       modules and no langgraph (tests/agents/investigation/test_long_routes.py); on, create_app loads api/routes/long.py, which
                        loads it. "Forget everything" loads forget.py alone, also while off
 agentic_reporting/core/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
@@ -276,7 +276,7 @@ make list                          # audit rows + open threads
 make demo-private                  # needs `ollama serve`; exits 0 with a hint if absent
 make demo-ask                      # question → schema graph → SQL → rows (fake SQL writer answers the 10 golden questions only)
 make demo-chat Q="..."             # the chatbot on AdventureWorks (fake = golden questions only; PROVIDER=bedrock-converse)
-make graphdb graphdb-check         # load AdventureWorks + parity; + tests/test_graphdb.py (NEPTUNE_GRAPH_ID or NEO4J_* env)
+make graphdb graphdb-check         # load AdventureWorks + parity; + tests/data/test_graphdb.py (NEPTUNE_GRAPH_ID or NEO4J_* env)
 make eval-cypher                   # text-to-Cypher golden set, offline writer; CYPHER_ARGS="--provider bedrock-converse ..."
 ```
 
@@ -302,10 +302,10 @@ unless a real call is intended. No `LLM_PROVIDER` = the offline `fake` provider.
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
 * The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`
-  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` (`tests/test_demand_boundary.py`). They
+  imports from `agentic_reporting` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` (`tests/demand_agent/test_demand_boundary.py`). They
   agree through `contracts.py` alone; a change there is a new contract version.
 * The demand agent's verdict is code, never a model; nothing the agent says enters a prompt on the sales side.
-  `tests/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.
+  `tests/demand_agent/test_demand_interop.py` runs the real client against the real agent in one process: keep it passing.
 * A file packed for an image is `rw-r--r--` (`READABLE` in both `infra/package_*_source.py`): Lambda does not run
   as root. A new function on an image is not tested until a deploy step has called it: the pipeline function
   answers `{"check": "imports"}` for that.

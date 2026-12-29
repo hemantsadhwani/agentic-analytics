@@ -41,7 +41,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_finetune_capture.py tests/test_train_job.py     # offline, fakes only
+pytest -q tests/agents/report/test_finetune_capture.py tests/finetuning/test_train_job.py     # offline, fakes only
 ```
 What was measured is in [the evidence page](../evidence/fine_tuning_section_writer.md).
 

@@ -136,7 +136,7 @@ def controls(golden: list[dict[str, Any]], store: str) -> tuple[list[str], list[
             fails.append(f"control/{picker.model}: a faulty pick was called")
     # Since 8 Dec 2026 code writes the sentence for every known tool's table, so the writer
     # must not even be asked; the model-writer path (a tool the chat has not seen) and its
-    # checker are proven in tests/test_forecast_chat.py with the same fabricating writer.
+    # checker are proven in tests/agents/sales_chat/test_forecast_chat.py with the same fabricating writer.
     writers = [fake.FabricatingProvider() for _ in answered]
     runs = [run_one(q, store, writer=w) for q, w in zip(answered, writers, strict=True)]
     leaked = [a.question for a in runs if fake.FABRICATED in a.text]

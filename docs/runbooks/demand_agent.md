@@ -134,7 +134,7 @@ sleep 5; aws logs get-query-results --query-id "$QID"
 Logs Insights finds `trace_id` on its own when a log line is one JSON object. Both sides name the
 field `trace_id` and the review `task_id` in every line about a review: the sales assistant's
 events start with `demand_review_`, the agent's with `demand_` (the worker's with
-`demand_worker_`). `tests/test_demand_interop.py` proves one trace id joins both sides' lines,
+`demand_worker_`). `tests/demand_agent/test_demand_interop.py` proves one trace id joins both sides' lines,
 and that no token is in any of them. The investigation's own lines use `trace`
 ([investigations.md](investigations.md) section 8); they are a different id.
 Logs Insights bills per GB of log data scanned; a one-day window over these four groups is small.
@@ -257,12 +257,12 @@ aws lambda invoke --function-name aref-dev-pipeline --cli-binary-format raw-in-b
 
 A 502 from the agent's address with `PermissionError` in `/aws/lambda/aref-<env>-demand` means
 the image's files are not readable by the function's user. `infra/package_pipeline_source.py`
-sets the mode (`READABLE`); `tests/test_demand_infra.py` checks it.
+sets the mode (`READABLE`); `tests/demand_agent/test_demand_infra.py` checks it.
 
 **One winner when many sign at once, on the real table.** With AWS credentials:
 
 ```bash
-DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/test_demand_store.py -k eight_signers
+DEMAND_TEST_TABLE=aref-dev-demand-tasks pytest tests/demand_agent/test_demand_store.py -k eight_signers
 ```
 
 It writes under random names, counts against its own "day", and deletes its rows.

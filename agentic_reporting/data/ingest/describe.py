@@ -32,7 +32,7 @@ page was not enough; position is part of a number's meaning. A second attack on 
 rewritten rule found seven more: a dropped decimal ("2,294" for "2,294.99"), a lost minus sign,
 fullwidth digits that no pattern saw, a number under the wrong column of a row with an empty
 cell, and a bare number confirmed by the same digits elsewhere on the page.
-``tests/test_ingest_describe.py`` keeps every one of those cases.
+``tests/data/test_ingest_describe.py`` keeps every one of those cases.
 
 The same holds for a picture. A caption that states a number (a chart's values, a price on a
 photo) is confirmed only when a second look at the picture saw every one of those numbers: the

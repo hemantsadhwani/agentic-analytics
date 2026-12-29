@@ -42,7 +42,7 @@ flowchart LR
 ## Try it
 ```
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
-pytest -q tests/test_schema_graph.py
+pytest -q tests/agents/sales_chat/test_schema_graph.py
 ```
 
 ## In short

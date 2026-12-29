@@ -119,7 +119,7 @@ Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
 - A table read from pixels is confirmed row by row: a row that fails starts its own chunk, so one
   wrong digit quarantines its rows, not the whole table.
 - Two adversarial test rounds (16 Dec 2026) found 15 wrong confirmations in earlier versions;
-  all are now ordinary tests in `tests/test_ingest_describe.py`.
+  all are now ordinary tests in `tests/data/test_ingest_describe.py`.
 
 ### What a failure leaves behind
 - `check` writes its result into the version's work folder. Only `index` publishes it to

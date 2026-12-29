@@ -2,7 +2,7 @@
 
 Decision: [ADR-0033](../adr/0033-ontology-measured-with-and-without.md).
 Script: [`eval/ontology_ablation.py`](../../eval/ontology_ablation.py) (offline test:
-`tests/test_ontology_ablation.py`). Raw results, prompts included:
+`tests/eval/test_ontology_ablation.py`). Raw results, prompts included:
 [`eval/results/ontology_ablation_2026-12-10.json`](../../eval/results/ontology_ablation_2026-12-10.json).
 
 ## The command

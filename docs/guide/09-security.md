@@ -38,7 +38,7 @@ On the web, people sign in (Cognito), and the service checks every token itself.
 ## Try it
 
 ```
-pytest -q tests/test_spec.py tests/test_data.py
+pytest -q tests/agents/report/test_spec.py tests/data/test_data.py
 ```
 
 ## Common mistakes

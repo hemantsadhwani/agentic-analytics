@@ -44,7 +44,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_deploy_pipeline.py      # the guard, the image release, the role policy, the workflows
+pytest -q tests/infra/test_deploy_pipeline.py      # the guard, the image release, the role policy, the workflows
 terraform -chdir=infra/modules/app test      # dev unchanged, prod runs dev's image (mock AWS)
 ```
 The real setup is in `docs/runbooks/prod_and_deploys.md`.

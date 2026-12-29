@@ -42,7 +42,7 @@ flowchart LR
 ## Try it
 ```
 python infra/build_chat_lambda.py --no-index      # offline: builds the zip, no AWS call
-pytest -q tests/test_cloud_dev.py                 # the cloud parts, tested offline
+pytest -q tests/infra/test_cloud_dev.py                 # the cloud parts, tested offline
 ```
 The real deploy is in `docs/runbooks/dev_deploy.md`.
 
@@ -164,7 +164,7 @@ tag: `<commit>-<first 10 of the source content hash>` (`infra/package_pipeline_s
   (`forecasting/client.py`, `SigV4`, `FORECAST_MCP_AUTH=iam`); its role may call
   `lambda:InvokeFunctionUrl` (only for the IAM-auth URL) and `lambda:InvokeFunction` on that
   one function.
-- Offline proof (`tests/test_cloud_dev.py`): the real `mcp.Client` → a mock HTTP transport →
+- Offline proof (`tests/infra/test_cloud_dev.py`): the real `mcp.Client` → a mock HTTP transport →
   the Lambda's `handle`. `list_tools` and `call_tool` give the same answer as in-process, and
   every request carries an `AWS4-HMAC-SHA256 ... /ap-south-1/lambda/aws4_request` signature.
 - Cost of the option: one forecast question opens 3 MCP sessions (list tools, store meta,
@@ -184,7 +184,7 @@ tag: `<commit>-<first 10 of the source content hash>` (`infra/package_pipeline_s
 - **The client.** The `sagemaker-mlflow` plugin (0.7.0, pure Python, needs `boto3>=1.34` and
   `mlflow-skinny>=2.8`) registers the `arn` scheme: it turns
   `arn:aws:sagemaker:ap-south-1:<acct>:mlflow-app/<id>` into `https://mlflow.sagemaker.ap-south-1.app.aws`
-  and signs each request with SigV4. Checked offline with MLflow 3.18 (`tests/test_cloud_dev.py`).
+  and signs each request with SigV4. Checked offline with MLflow 3.18 (`tests/infra/test_cloud_dev.py`).
   In its default mode, artifacts go straight to S3 with the caller's own credentials.
 - **Versions.** The App runs MLflow 3.16 (AWS's version table); the pipeline pins MLflow 3.18.
   The plugin accepts both. A client newer than its server is the first thing to suspect if a

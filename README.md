@@ -320,7 +320,7 @@ retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The 
 | Golden reports passed by it | 6 of 6 (2 report types x 3 runs), every section right first time | same |
 | Cost per golden test report (the two 4-section test reports on the synthetic samples) | about $0.0006 ($0.000583) at Bedrock list price | same |
 | Cost of one real monthly review on dev (AdventureWorks, 7 sections, 52 numbers checked, 10 model calls) | $0.0036, one run on 5 Dec 2026 | [dev runbook, Evidence (Part E, step 38)](docs/runbooks/dev_deploy.md) |
-| Corrupted numbers the checker rejects | 46 of 46 beyond the 0.5% tolerance | `tests/test_check_mutation.py` |
+| Corrupted numbers the checker rejects | 46 of 46 beyond the 0.5% tolerance | `tests/core/test_check_mutation.py` |
 | Chat golden questions, Gemma 3 12B x 3 runs (15 Nov 2026 set) | right behaviour 66/66 (answer, ask back, refuse); SQL results correct 48/48 | `eval/results/chat_bench_gemma-3-12b_2026-11-15.json` |
 | Chat golden questions on Gemma, 5 Dec 2026 (34 questions, 1 run) | right behaviour 34/34 (answer, ask back, refuse); SQL results correct 27/27; about $0.0002 per answered question | `eval/results/chat_eval_gemma-3-12b_2026-12-05.json` |
 | Cost per answered question | about $0.00024 (Gemma); DeepSeek V3.2 also 48/48 at about $0.0015 | same as above, and `chat_bench_deepseek-v3.2_2026-11-15.json` |

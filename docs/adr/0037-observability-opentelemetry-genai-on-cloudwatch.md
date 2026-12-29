@@ -112,7 +112,7 @@ Yes. No server, no container, no database of ours. Spans and metrics ride on log
 `release-13ecfc0` was promoted on 17 Dec 2026 ("Promote to prod" run 11). Prod's health reports traces on the `log` route and metrics in namespace `Aref`. The Operations page (`/ops`) loads with no console error: 16 answers in the first hour, 0 errors. All seven `aref-prod-*` alarms exist and are OK.
 
 ## Not proved yet
-- Both agents' spans as one trace **on Lambda**: proved in one process by `tests/test_demand_tracing.py` and `tests/test_demand_interop.py`. It needs a review asked and signed by two people on dev, which was not done on 17 Dec.
+- Both agents' spans as one trace **on Lambda**: proved in one process by `tests/demand_agent/test_demand_tracing.py` and `tests/demand_agent/test_demand_interop.py`. It needs a review asked and signed by two people on dev, which was not done on 17 Dec.
 - The `otlp` route from a function: the functions' roles may not call the trace address. It is useful only with Transaction Search, which was not switched on.
 - The service-level targets. They will be set from a week of measured numbers, not chosen. Terraform's AWS provider has no Application Signals SLO resource, so the two promises become burn-rate alarms on our own metrics.
 
@@ -122,4 +122,4 @@ Yes. No server, no container, no database of ours. Spans and metrics ride on log
 - If CloudWatch's GenAI view proved too thin for day-to-day use, the `log` route already makes the trace readable with one log query.
 
 ## Files
-`agentic_reporting/core/tracing.py` (the spans and the header), `trace_export.py` (the two routes), `metrics.py` (the four numbers), `progress.py` (the two seams), `core/demand_review/client.py` and `demand_agent/door.py`, `lambda_front.py`, `worker.py` (one trace across both agents), `infra/modules/app/observability.tf` and `alarms.tf`, `.github/workflows/scan.yml`, `infra/load_test.py`. Tests: `tests/test_tracing.py`, `test_investigate_tracing.py`, `test_demand_tracing.py`, `test_metrics.py`, `test_load_test.py`.
+`agentic_reporting/core/tracing.py` (the spans and the header), `trace_export.py` (the two routes), `metrics.py` (the four numbers), `progress.py` (the two seams), `core/demand_review/client.py` and `demand_agent/door.py`, `lambda_front.py`, `worker.py` (one trace across both agents), `infra/modules/app/observability.tf` and `alarms.tf`, `.github/workflows/scan.yml`, `infra/load_test.py`. Tests: `tests/core/test_tracing.py`, `test_investigate_tracing.py`, `test_demand_tracing.py`, `test_metrics.py`, `test_load_test.py`.

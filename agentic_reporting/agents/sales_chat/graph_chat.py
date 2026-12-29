@@ -13,7 +13,7 @@ Neptune (``graphdb.NeptuneBackend``).
 how many / list, it names a kind of thing from the entity spec ("resellers", "subcategories",
 "countries"), and it asks how things relate ("in", "roll up to", "belong to", "located in",
 "of business type"). The golden graph questions all match; the golden document questions none
-(``tests/test_graph_chat.py``). A question the graph route refuses falls through to the
+(``tests/agents/sales_chat/test_graph_chat.py``). A question the graph route refuses falls through to the
 documents route, so a wrong guess here costs one model call, not a wrong answer.
 
 **How it is answered.** ``text_to_cypher.ask``: the names in the question are resolved in code;

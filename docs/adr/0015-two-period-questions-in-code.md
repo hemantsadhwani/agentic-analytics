@@ -45,7 +45,7 @@ flowchart LR
 ```
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     "What was the profit on Mountain Bikes this quarter vs last year?"
-pytest -q tests/test_compare.py tests/test_spine.py
+pytest -q tests/agents/sales_chat/test_compare.py tests/agents/sales_chat/test_spine.py
 ```
 
 ## In short
@@ -180,7 +180,7 @@ audit line records the relation, the second range and the sha256 of the second S
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     "What was the profit on Mountain Bikes this quarter vs last year?"
 python -m eval.chat_eval --fake
-pytest -q tests/test_compare.py tests/test_spine.py
+pytest -q tests/agents/sales_chat/test_compare.py tests/agents/sales_chat/test_spine.py
 ```
 
 </details>

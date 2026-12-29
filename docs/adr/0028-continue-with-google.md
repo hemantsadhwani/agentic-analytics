@@ -58,7 +58,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_web_api.py -k "google or email or first_name or test_users"
+pytest -q tests/api/test_web_api.py -k "google or email or first_name or test_users"
 terraform -chdir=infra/modules/app test        # Google off = as before; on = provider + both IdPs
 ```
 Set up and apply: `docs/runbooks/dev_deploy.md`, part E, steps 43 to 48.
@@ -154,12 +154,12 @@ So no pre sign-up Lambda was built.
 | Google OAuth client | free | one client | $0 |
 
 ### Tests
-- `tests/test_web_api.py`: a Google user gets `sub` as id, "Google user", no role, and the
+- `tests/api/test_web_api.py`: a Google user gets `sub` as id, "Google user", no role, and the
   approver role only from the group; the first name from userInfo; the cache (one lookup for
   three requests, only `{"name"}` stored); another user's runs list holds no e-mail and no `@`,
   even when Google's `given_name` is an e-mail; a failed lookup is not cached; Google off or no
   token gives "Google user"; test users unchanged and never looked up.
-- `tests/test_deploy_pipeline.py`: both workflows check the two secrets before the plan and
+- `tests/infra/test_deploy_pipeline.py`: both workflows check the two secrets before the plan and
   pass them as `TF_VAR_*`; `google_tfvars.py` writes both files and prints no value, refuses a
   wrong file without echoing it; both tfvars files and the client file are git-ignored.
 - `infra/modules/app/tests/deploy.tftest.hcl`: off = no provider, `["COGNITO"]`, scopes and

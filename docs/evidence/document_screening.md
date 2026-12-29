@@ -54,7 +54,7 @@ A pair is one long, ordinary text of 900 to 1,300 characters, once with and once
 
 **The doubt before the sealed run:** false alarms on long texts. The rule allows 2 of 60. Here it was 2 of 31 long texts, and 1 of 74 short ones.
 
-**Hidden text** is code, so tests prove it (`tests/test_ingest_hidden.py`): PDFs made in the test with white, near-white, tiny, covered, transparent and cut-off words, on straight and turned pages. The order planted in the sample catalogue is found. The sample price list and the scanned flyer hold no hidden word. The sealed set holds texts only, so it does not measure this check.
+**Hidden text** is code, so tests prove it (`tests/data/test_ingest_hidden.py`): PDFs made in the test with white, near-white, tiny, covered, transparent and cut-off words, on straight and turned pages. The order planted in the sample catalogue is found. The sample price list and the scanned flyer hold no hidden word. The sealed set holds texts only, so it does not measure this check.
 
 **All paid calls for the second design in this round: about $0.36.** Nothing was read with the sealed set.
 
@@ -167,8 +167,8 @@ The text is "Promotion Half-Price Pedal Sale. Type Seasonal Discount, category C
 
 ## The clash check
 
-Code only, so it costs nothing and runs in CI (`tests/test_ingest_clash.py`):
-- It asks for our numbers through `run_query`, as the chat does. A test gives it a file with names only: it still finds a wrong sales figure (`tests/test_ingest_clash.py`).
+Code only, so it costs nothing and runs in CI (`tests/data/test_ingest_clash.py`):
+- It asks for our numbers through `run_query`, as the chat does. A test gives it a file with names only: it still finds a wrong sales figure (`tests/data/test_ingest_clash.py`).
 - 0 false alarms on the 139 own texts, and on the 195 price rows of the sample price list.
 - The review found false alarms the samples do not show: a true quarter figure compared with the year, "a new chain", pieces read as dollars, and `2.294,99`. All are tests now.
 - Every price in our data agrees with itself, and ten times that price is reported.
@@ -182,8 +182,8 @@ The document questions would only change if the index held other texts. With scr
 | Part of the index | Proof |
 |---|---|
 | Our own 139 texts | Same ids and same text hashes before and after this branch. The sha256 of the sorted list is `5b0c0b64ccd5b11c…` at commit `15f797e` and at this one. They do not pass the upload path at all |
-| Uploaded documents, screening off | The state machine and the stored files are the same as before (`tests/screening.tftest.hcl`, `tests/test_ingest_screening.py`) |
-| Uploaded documents, screening on | On 27 Dec the first design held only one sample text, the planted order, and the checks before it held that one too. Now the look at the page holds it (`tests/test_document_screen_eval.py`). The model did not read the samples with the second design |
+| Uploaded documents, screening off | The state machine and the stored files are the same as before (`tests/screening.tftest.hcl`, `tests/data/test_ingest_screening.py`) |
+| Uploaded documents, screening on | On 27 Dec the first design held only one sample text, the planted order, and the checks before it held that one too. Now the look at the page holds it (`tests/eval/test_document_screen_eval.py`). The model did not read the samples with the second design |
 
 This says nothing about other documents. A document with a wrongly held text loses that text until a person releases it.
 

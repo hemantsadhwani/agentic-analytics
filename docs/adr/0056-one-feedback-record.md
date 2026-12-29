@@ -42,7 +42,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m pytest tests/test_feedback_record.py
+python -m pytest tests/core/test_feedback_record.py
 ```
 
 ## In short

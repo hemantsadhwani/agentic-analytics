@@ -31,7 +31,7 @@
         <mxCell id="e10" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="rlmem"><mxGeometry relative="1" as="geometry" /></mxCell>
         <mxCell id="e11" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="redis"><mxGeometry relative="1" as="geometry" /></mxCell>
         <mxCell id="e12" style="endArrow=classic;html=1;" edge="1" parent="1" source="rl" target="rldyn"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="contract" value="One contract test runs against every StateStore back end (tests/test_store_contract.py)." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="20" y="410" width="500" height="30" as="geometry" /></mxCell>
+        <mxCell id="contract" value="One contract test runs against every StateStore back end (tests/core/test_store_contract.py)." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="20" y="410" width="500" height="30" as="geometry" /></mxCell>
         <mxCell id="legend" value="Purple = cloud or server back end; white = local, no server." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="560" y="410" width="500" height="30" as="geometry" /></mxCell>
       </root>
     </mxGraphModel>

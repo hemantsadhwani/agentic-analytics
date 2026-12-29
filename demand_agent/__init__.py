@@ -10,5 +10,5 @@ This package may import ``forecasting`` (its own domain) and five shared platfor
 set-up: both agents emit standard OpenTelemetry spans, ADR-0037; and the JSON line writer, so
 that log and span lines from parallel threads never merge). It imports
 nothing else from the sales assistant, and the sales assistant imports nothing from here:
-``tests/test_demand_boundary.py`` holds both lines.
+``tests/demand_agent/test_demand_boundary.py`` holds both lines.
 """

@@ -42,8 +42,8 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_doc_index_contract.py                          # the stand-in in memory
-TEST_VECTOR_BUCKET=<a test bucket> pytest -q tests/test_doc_index_contract.py     # the real service too
+pytest -q tests/data/test_doc_index_contract.py                          # the stand-in in memory
+TEST_VECTOR_BUCKET=<a test bucket> pytest -q tests/data/test_doc_index_contract.py     # the real service too
 python infra/document_index.py show --env dev                       # what each part holds
 ```
 

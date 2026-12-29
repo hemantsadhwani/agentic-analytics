@@ -167,13 +167,13 @@ after it. A one-channel metric keeps its own last date.
   bot refuses with the double-counting message. "How much did we sell" has no metric word
   left and is not understood. Neither answers the wrong metric silently.
 * Graph and ontology counts moved: 5 metrics added, 4 ambiguity groups became 1. The Neo4j
-  plan is now 1,623 nodes and 3,101 relationships (`tests/test_graphdb.py`).
+  plan is now 1,623 nodes and 3,101 relationships (`tests/data/test_graphdb.py`).
 
 ### How to run it
 ```
 python -m samples.load_adventureworks --views-only     # once, on a database built earlier
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in Canada last month?"
-pytest -q tests/test_spine.py tests/test_spine_real.py
+pytest -q tests/agents/sales_chat/test_spine.py tests/agents/sales_chat/test_spine_real.py
 ```
 
 </details>

@@ -4,7 +4,7 @@ The SDK ships no DynamoDB task store, so this is ours. ``ReviewStore`` is the SD
 ``TaskStore`` (the front door's request handler reads and writes through it) and also the
 worker's and the door's plain synchronous store. It holds the rules; a ``Table`` holds the
 items. Two tables: ``DynamoTable`` (the cloud) and ``SqliteTable`` (local mode). The same
-contract tests run against both (``tests/test_demand_store.py``; DynamoDB through ``moto``).
+contract tests run against both (``tests/demand_agent/test_demand_store.py``; DynamoDB through ``moto``).
 
 **Items** (one table, ``pk``/``sk`` strings, ``ttl`` in epoch seconds):
 

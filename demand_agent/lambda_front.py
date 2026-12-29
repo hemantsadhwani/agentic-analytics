@@ -21,7 +21,7 @@ no work left in the background.
 AWS sets; a ``Host`` header sent by the caller is replaced by it.
 
 Light on purpose: this module and everything it imports load no pandas, no forecasting model
-code, no warehouse download and no model provider (``tests/test_demand_boundary.py``).
+code, no warehouse download and no model provider (``tests/demand_agent/test_demand_boundary.py``).
 """
 
 from __future__ import annotations

@@ -84,7 +84,7 @@ owned by its starter, a scheduled run would have no owner, and an approver could
   `{"decision", "by": user.user_id, "roles", "note"}`. The note is cut to 500 characters.
 - **Why before:** LangGraph keeps the first answer given to a paused run. We tested a node
   that raised on a bad answer: every later answer replayed the same bad answer and failed.
-  So a refusal must never reach the graph. `tests/test_report_users.py` proves a refused user
+  So a refusal must never reach the graph. `tests/agents/report/test_report_users.py` proves a refused user
   leaves the run paused, and an approver can still decide it.
 - **Backstop in the gate** (`graph.read_answer`): an answer without a valid user id or without
   the `approver` role is recorded as `rejected`, never published. It fails closed, it does not
@@ -163,6 +163,6 @@ all threads" instead of open threads. Run against real DynamoDB on 5 Dec 2026 (A
 runs paused, one approved, one rejected).
 
 ### Tests
-`tests/test_report_users.py`, `tests/test_cli.py`, `tests/test_graph.py`.
+`tests/agents/report/test_report_users.py`, `tests/agents/report/test_cli.py`, `tests/agents/report/test_graph.py`.
 
 </details>

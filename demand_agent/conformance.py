@@ -23,7 +23,7 @@ There the kit's messages are not forecast review requests, so the skill refuses 
 errors, reading, listing, cancel, the wire format) and names what the kit cannot reach.
 
 It refuses to run inside AWS Lambda, and no Lambda handler imports it
-(``tests/test_demand_boundary.py``).
+(``tests/demand_agent/test_demand_boundary.py``).
 """
 
 from __future__ import annotations

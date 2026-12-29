@@ -20,18 +20,18 @@ dependencies = [
 [project.optional-dependencies]
 llm = ["boto3>=1.43.64"]
 # moto fakes DynamoDB and S3 in-process, fakeredis fakes Redis: the store tests run offline
-# (tests/test_store_contract.py, test_blobs.py, test_ratelimit.py; ADR-0020).
+# (tests/core/test_store_contract.py, test_blobs.py, test_ratelimit.py; ADR-0020).
 dev = ["pytest>=8", "ruff>=0.5", "moto[dynamodb,s3]>=5.1,<6", "fakeredis>=2.26,<3",
-       "httpx>=0.27,<1"]   # httpx: FastAPI's TestClient (tests/test_service.py)
+       "httpx>=0.27,<1"]   # httpx: FastAPI's TestClient (tests/api/test_service.py)
 # The ontology layer (agentic_reporting/data/ontology.py, ADR-0007): OWL/SKOS/SHACL/SPARQL. Optional; the SQL
-# route never imports it, the graph route does (graphdb.py), and tests/test_ontology.py skips without it.
+# route never imports it, the graph route does (graphdb.py), and tests/data/test_ontology.py skips without it.
 ontology = ["rdflib>=7.1,<8", "pyshacl>=0.30,<1"]
 # The graph database (agentic_reporting/data/graphdb.py + text_to_cypher.py, ADR-0007 step 5): the official
-# Neo4j driver on top of the ontology layer. Optional; tests/test_graphdb.py skips without it, and its
+# Neo4j driver on top of the ontology layer. Optional; tests/data/test_graphdb.py skips without it, and its
 # server tests skip unless NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD are set.
 graphdb = ["neo4j>=5.28,<7", "boto3>=1.44.19", "agentic-reporting[ontology]"]
 # Tracing (agentic_reporting/core/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
-# no LANGFUSE_* keys nothing is sent, and tests/test_tracing.py skips without the SDK.
+# no LANGFUSE_* keys nothing is sent, and tests/core/test_tracing.py skips without the SDK.
 observe = ["opentelemetry-sdk>=1.46,<2"]
 # Demand forecasting (forecasting/): the pipeline that trains, backtests and writes the forecast
 # store. Heavy, and needed only where the pipeline runs (a laptop, CI, the scheduled job).
@@ -91,6 +91,21 @@ demand_agent = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".",
+              "tests",
+              "tests/agents/sales_chat",
+              "tests/agents/report",
+              "tests/agents/investigation",
+              "tests/agents/action",
+              "tests/workflows/tower",
+              "tests/core",
+              "tests/data",
+              "tests/api",
+              "tests/demand_agent",
+              "tests/forecasting",
+              "tests/sales_pipeline",
+              "tests/finetuning",
+              "tests/eval",
+              "tests/infra"]
 
 # Lint settings live in ruff.toml: the house standard (ADR-0039).

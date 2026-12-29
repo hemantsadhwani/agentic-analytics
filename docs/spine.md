@@ -31,7 +31,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_spine_real.py
+pytest -q tests/agents/sales_chat/test_spine_real.py
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
 ```
 
@@ -71,7 +71,7 @@ Words used here:
 
 | Definition | Lives in | Chat | Forecasting | Reports |
 |---|---|---|---|---|
-| Metrics (expression, grain, owner, synonyms, `unit`) | `specs/metrics.yaml` `metrics:` | yes: schema linking picks one; the SQL writer must use its expression | the panel's total units are tested equal to `total_units` (`tests/test_spine_real.py`); the panel SQL does not read the file | yes, through `{{ metric: <name> }}` (ADR-0017). Monthly review: headline (total_sales, gross_margin_pct, total_orders), territories (total_sales), categories and top models (total_sales, gross_margin_pct). Quarterly review: headline, trend, categories, territories. Own arithmetic, on purpose: monthly decisions (rules need unrounded sums per channel), monthly trend and the headline's internet share (per-channel splits), and every "vs prior / vs last year" change (computed from the governed values) |
+| Metrics (expression, grain, owner, synonyms, `unit`) | `specs/metrics.yaml` `metrics:` | yes: schema linking picks one; the SQL writer must use its expression | the panel's total units are tested equal to `total_units` (`tests/agents/sales_chat/test_spine_real.py`); the panel SQL does not read the file | yes, through `{{ metric: <name> }}` (ADR-0017). Monthly review: headline (total_sales, gross_margin_pct, total_orders), territories (total_sales), categories and top models (total_sales, gross_margin_pct). Quarterly review: headline, trend, categories, territories. Own arithmetic, on purpose: monthly decisions (rules need unrounded sums per channel), monthly trend and the headline's internet share (per-channel splits), and every "vs prior / vs last year" change (computed from the governed values) |
 | Default meaning of a plain word ("sales" = company total) | `specs/metrics.yaml` synonyms (longest phrase wins, words in order) | yes | no | no: a report names its metric |
 | Ambiguous words (a bare "margin") | `specs/metrics.yaml` `ambiguous:` | yes: asks back | no | no: a report names its metric |
 | Dataset: the `FactSales` view and its declared joins | the view: `samples/load_adventureworks.py`; its joins: `specs/metrics.yaml` `datasets:` | yes: the view is a table in the schema graph; its joins are declared | yes: `forecasting/sql/demand_monthly.sql` reads the view (the joins are written in that SQL) | yes: every query of both report skills reads `FactSales`; joins to dimensions are written in the SQL |

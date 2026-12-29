@@ -61,7 +61,7 @@ Why DynamoDB, not Redis, on AWS:
 ## Try it
 ```
 pip install -e ".[dev]"                                   # moto + fakeredis: the offline contract
-pytest -q tests/test_store_contract.py tests/test_blobs.py tests/test_ratelimit.py -rs
+pytest -q tests/core/test_store_contract.py tests/core/test_blobs.py tests/core/test_ratelimit.py -rs
 ```
 
 ## In short
@@ -278,12 +278,12 @@ Redis stays as an optional adapter, tested by the same contract, but not deploye
 ### How to run it
 ```
 pip install -e ".[dev]"                                   # moto + fakeredis: the offline contract
-pytest -q tests/test_store_contract.py tests/test_blobs.py tests/test_ratelimit.py -rs
+pytest -q tests/core/test_store_contract.py tests/core/test_blobs.py tests/core/test_ratelimit.py -rs
 
 pip install -e ".[dev,postgres,redis]"                    # against real servers
 TEST_POSTGRES_URL=postgresql://user:pw@localhost:5432/throwaway \
 TEST_REDIS_URL=redis://localhost:6379/0 \
-pytest -q tests/test_store_contract.py tests/test_ratelimit.py -rs
+pytest -q tests/core/test_store_contract.py tests/core/test_ratelimit.py -rs
 
 python -c "from agentic_reporting.core.store import open_store; s = open_store('memory://'); \
 s.put('u:asha', 'note', 'k1', {'text': 'hi'}); print(s.query('u:asha', 'note'))"

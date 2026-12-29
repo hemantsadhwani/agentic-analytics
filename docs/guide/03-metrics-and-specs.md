@@ -31,7 +31,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_spec.py
+pytest -q tests/agents/report/test_spec.py
 python -m agentic_reporting.agents.report.skills list
 ```
 
@@ -165,7 +165,7 @@ produced a report.
 
 **Where.** `specs/*.yaml`, `agentic_reporting/data/spec.py`.
 
-**Proof.** `tests/test_spec.py` (bad keys and unsafe SQL are rejected).
+**Proof.** `tests/agents/report/test_spec.py` (bad keys and unsafe SQL are rejected).
 
 ### Decision: the golden set and the spec are one contract
 

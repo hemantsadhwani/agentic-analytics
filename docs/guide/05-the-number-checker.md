@@ -31,7 +31,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_check.py tests/test_check_probes.py tests/test_check_mutation.py
+pytest -q tests/core/test_check.py tests/core/test_check_probes.py tests/core/test_check_mutation.py
 ```
 
 ## Common mistakes
@@ -89,7 +89,7 @@ People, and models, do not write `111850.2`. They write:
 
 Each row of that table was once a bug: either a real number that escaped checking, or a
 correct number wrongly rejected. We found them by attacking our own checker on purpose, then
-pinned each case as a test (`tests/test_check_probes.py`).
+pinned each case as a test (`tests/core/test_check_probes.py`).
 
 ### Decision: how close is close enough?
 
@@ -136,7 +136,7 @@ within the tolerance by design and are counted as equivalent.
 This is how you test a safety check: not only "does it pass good text?" but "does it fail every
 kind of bad text?".
 
-**Where.** `tests/test_check_mutation.py`, `tests/test_check_probes.py`, `tests/test_check.py`.
+**Where.** `tests/core/test_check_mutation.py`, `tests/core/test_check_probes.py`, `tests/core/test_check.py`.
 
 ### What it does not catch (say this before anyone asks)
 

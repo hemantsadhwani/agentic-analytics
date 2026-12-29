@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 python -m agentic_reporting.data.ontology --db samples/adventureworks.sqlite
-pytest -q tests/test_ontology.py
+pytest -q tests/data/test_ontology.py
 ```
 
 ## In short
@@ -115,8 +115,8 @@ validation in CI.
 | Hierarchy in the graph: `value_of`, `belongs_to` (product → subcategory → category, state → region) | `values.py` `add_to_graph` | `tests/` |
 | Documents linked to rows: chunks carry entity tags; a named product or subcategory filters retrieval | `documents.py`, `doc_index.py` | recall@5 14/14, RAG 19/19 |
 | Governed vocabulary with synonyms and owners, reviewed in git | `specs/*.yaml` | ADR-0006 |
-| The same graph in W3C standards: OWL classes, SKOS concepts, SHACL shapes, SPARQL roll-ups (below) | `ontology.py`, `ontology/*.ttl` | `tests/test_ontology.py` |
-| The same graph in Neo4j: a labelled property graph loaded from the RDF, Cypher roll-ups, governed text-to-Cypher (step 5) | `graphdb.py`, `text_to_cypher.py` | `tests/test_graphdb.py`, `eval/cypher_eval.py` |
+| The same graph in W3C standards: OWL classes, SKOS concepts, SHACL shapes, SPARQL roll-ups (below) | `ontology.py`, `ontology/*.ttl` | `tests/data/test_ontology.py` |
+| The same graph in Neo4j: a labelled property graph loaded from the RDF, Cypher roll-ups, governed text-to-Cypher (step 5) | `graphdb.py`, `text_to_cypher.py` | `tests/data/test_graphdb.py`, `eval/cypher_eval.py` |
 
 Entities come from the warehouse's master data, not from LLM extraction: that data already exists
 and is exact. Category words are deliberately not used as filters (measured 16 Nov, see
@@ -127,7 +127,7 @@ and is exact. Category words are deliberately not used as filters (measured 16 N
 Problem 6, and interoperability with other teams' data, need the graph expressed in standards.
 Each step is built, tested and measured against the success measures above before any claim of it
 appears outside this repo. Code: `agentic_reporting/data/ontology.py` (optional extra `[ontology]`:
-rdflib, pyshacl); tests: `tests/test_ontology.py`; CI job `ontology`.
+rdflib, pyshacl); tests: `tests/data/test_ontology.py`; CI job `ontology`.
 
 | # | Step | Status | What exists, and the gap |
 |---|---|---|---|
@@ -164,7 +164,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
 - `python -m agentic_reporting.data.ontology` writes the three `.ttl` files from the specs. `--check`
   fails when they are stale. `--db samples/adventureworks.sqlite` also builds the instance graph
   and validates it with SHACL (13,323 triples with the TBox; conforms; about 17 s).
-- `tests/test_ontology.py`: 110 tests, all passing with AdventureWorks loaded. 12 skip without
+- `tests/data/test_ontology.py`: 110 tests, all passing with AdventureWorks loaded. 12 skip without
   it; the whole file skips without the extra. 71 are mutation tests, one per SHACL constraint.
   7 SPARQL-against-SQL tests run on two databases each (14); 2 more check SPARQL name resolution
   against the value index, 1 checks metric words against the schema linker. 5 bad specs are refused.
@@ -189,7 +189,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
   `IN_PRODUCT_CATEGORY` 37, `IN_SALES_TERRITORY_COUNTRY` 11, `NARROWER` 8,
   `IN_SALES_TERRITORY_GROUP` 7, `DERIVES_FROM` 2. `skos:broader` (540 links) is not stored twice:
   each one is a hierarchy edge.
-- `tests/test_graphdb.py`: 90 tests. With Neo4j and AdventureWorks, 86 pass and 4 skip by design
+- `tests/data/test_graphdb.py`: 90 tests. With Neo4j and AdventureWorks, 86 pass and 4 skip by design
   (cases that need AdventureWorks, on the fixture run). Without a server, 41 offline tests still
   run (schema, plan-vs-RDF counts, the guard: 26 refusals and 6 accepted reads, the repair loop);
   without the extra, the file skips. Each of the 10 SPARQL-vs-SQL tests has a Cypher-vs-SQL twin,

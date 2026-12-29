@@ -12,7 +12,7 @@ order, BEFORE it touches the graph:
 
 Why before: LangGraph keeps the first answer given to a paused thread. A refused answer that
 reached the graph would stick to the thread for good, and no later answer could fix it.
-``tests/test_report_users.py`` proves a refusal leaves the thread paused and still decidable.
+``tests/agents/report/test_report_users.py`` proves a refusal leaves the thread paused and still decidable.
 
 ``decided_by`` is ``user.user_id``. It never comes from an environment variable.
 

@@ -64,7 +64,7 @@ One choice is still open. A past case shows the exact words of the question to e
 
 ## Try it
 ```
-pytest -q tests/test_long_crash.py tests/test_long_cases.py
+pytest -q tests/agents/investigation/test_long_crash.py tests/agents/investigation/test_long_cases.py
 python -m eval.long_investigation_eval --fake
 ```
 
@@ -123,14 +123,14 @@ python -m eval.long_investigation_eval --fake
 
 | Claim | How it was tested |
 |---|---|
-| A worker is stopped halfway and the job still finishes | Two jobs make 61 writes in their steps. The worker was stopped before each one and after each one, once per run: 122 runs. Every run ended with the same stored records, files, cases and dollars (`tests/test_long_crash.py`) |
+| A worker is stopped halfway and the job still finishes | Two jobs make 61 writes in their steps. The worker was stopped before each one and after each one, once per run: 122 runs. Every run ended with the same stored records, files, cases and dollars (`tests/agents/investigation/test_long_crash.py`) |
 | A lost reply, a step that comes twice, a step that comes late | The same comparison for every step (same file), and once on the DynamoDB and S3 code with a mock of AWS (`moto`) |
 | A step is stopped four times, or on its last try too; two attempts of one step are alive at once | Each of the seven steps, by a kill and by a time-out: the last try ends in the same records, or the job ends in order. Two live attempts give one result (same file) |
-| New data changes nothing in a running job | The next version of the sales, with every reseller sale doubled, goes live before each kind of step: the answer stays word for word the same, and the next job gives the new numbers. The same with a new worker, an hour and new data at every step (`tests/test_long_ends.py`) |
+| New data changes nothing in a running job | The next version of the sales, with every reseller sale doubled, goes live before each kind of step: the answer stays word for word the same, and the next job gives the new numbers. The same with a new worker, an hour and new data at every step (`tests/agents/investigation/test_long_ends.py`) |
 | An answer is not lost | A sign-in service or a search index that is down (same file) |
-| Nobody reads more than their sources allow | A document that is gone, a right that is lost, a past case whose test failed (`tests/test_long_readers.py`) |
-| A person without access never sees a past case | Find, use in an answer, show, open by id, and a right lost after the case was kept or in the middle of a job (`tests/test_long_cases.py`) |
-| Off means off | No route, no change of the environment, no resource, and the service loads no module of it. Two things stay. One rule deletes old files. "Forget everything" looks for the person's long jobs and past cases: it deletes the cases and leaves its mark only when there is one of either, and stores nothing else (`tests/test_long_ends.py`, `tests/test_long_routes.py`, `infra/modules/app/tests/long_investigation.tftest.hcl`) |
+| Nobody reads more than their sources allow | A document that is gone, a right that is lost, a past case whose test failed (`tests/agents/investigation/test_long_readers.py`) |
+| A person without access never sees a past case | Find, use in an answer, show, open by id, and a right lost after the case was kept or in the middle of a job (`tests/agents/investigation/test_long_cases.py`) |
+| Off means off | No route, no change of the environment, no resource, and the service loads no module of it. Two things stay. One rule deletes old files. "Forget everything" looks for the person's long jobs and past cases: it deletes the cases and leaves its mark only when there is one of either, and stores nothing else (`tests/agents/investigation/test_long_ends.py`, `tests/agents/investigation/test_long_routes.py`, `infra/modules/app/tests/long_investigation.tftest.hcl`) |
 
 **Measured with real models** (28 Dec 2026, DeepSeek V3.2 and Titan embeddings on Amazon Bedrock, whole jobs on a laptop, stores in memory, no forecast store). 13 development questions, one run of the version described here: `eval/results/long_investigation_eval_no_approval_2026-12-28.json`. One worker was stopped in every job.
 

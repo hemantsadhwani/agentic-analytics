@@ -22,7 +22,7 @@ the steps, the fusion and the access rules are in ``doc_search``.
 * **Any thread.** The AWS client may be shared. The searches of one question run at the same time.
 
 ``client`` is boto3's ``s3vectors``, or ``vectors_memory.MemoryVectors``: the same calls in memory, for
-tests and for the offline demo. One contract test runs on both (``tests/test_doc_index_contract.py``).
+tests and for the offline demo. One contract test runs on both (``tests/data/test_doc_index_contract.py``).
 """
 
 from __future__ import annotations

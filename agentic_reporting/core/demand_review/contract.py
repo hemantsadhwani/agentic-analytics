@@ -1,9 +1,9 @@
 """The sales assistant's own copy of the demand-planning agent's contract (ADR-0036).
 
 Two agents, two owners, two packages. The sales assistant never imports ``demand_agent``
-(``tests/test_demand_boundary.py``), so it keeps its own copy of the four typed parts that
+(``tests/demand_agent/test_demand_boundary.py``), so it keeps its own copy of the four typed parts that
 cross the A2A boundary: ``ReviewRequest`` (we send it), ``PlannerDecision`` (we send it),
-``ReviewVerdict`` and ``Refusal`` (we read them). ``tests/test_demand_review_contract.py``
+``ReviewVerdict`` and ``Refusal`` (we read them). ``tests/demand_agent/test_demand_review_contract.py``
 imports both copies and fails if any pair's JSON schema differs, so a change on one side
 cannot slip through unseen.
 

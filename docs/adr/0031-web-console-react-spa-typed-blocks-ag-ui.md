@@ -142,7 +142,7 @@ periods) or grouped `bars` (up to six periods), plus `kpis` and `share`; before,
 alone. Bars of one measure are drawn largest first. On the page, charts, axes and tiles use a
 short form (102.3M, display rounding only); the tooltip and "Show table" keep every digit. The
 six series colours are a fixed order checked by the dataviz palette validator in light and dark.
-A period that ends after the data does (`data_as_of`) is partial: the "latest" tile skips it, compares the last two whole periods and names the partial one (2014 holds only January). `tests/test_blocks.py` recomputes every `kpis` total and `share` percentage.
+A period that ends after the data does (`data_as_of`) is partial: the "latest" tile skips it, compares the last two whole periods and names the partial one (2014 holds only January). `tests/agents/sales_chat/test_blocks.py` recomputes every `kpis` total and `share` percentage.
 
 **AG-UI events used.** `RUN_STARTED`; `STEP_STARTED` and `STEP_FINISHED` for route, retrieve,
 query, check; `STATE_SNAPSHOT` carrying the blocks, sent only after the checker passes;

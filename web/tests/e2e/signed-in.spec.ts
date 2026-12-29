@@ -81,7 +81,7 @@ test.describe("signed in (token seeded in sessionStorage, API mocked)", () => {
 
 // The report frame (ADR-0031): /report-frame.html, framed by URL with sandbox="allow-scripts",
 // served with its own CSP; the app page keeps script-src 'self'. The report HTML is a real
-// render_html.py page (tests/e2e/fixtures/report.html, made from tests/test_render_html.py's state).
+// render_html.py page (tests/e2e/fixtures/report.html, made from tests/agents/report/test_render_html.py's state).
 const REPORT_HTML = readFileSync(path.resolve(import.meta.dirname, "fixtures/report.html"), "utf-8");
 
 test.describe("the report frame", () => {

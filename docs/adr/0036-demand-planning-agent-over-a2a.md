@@ -83,7 +83,7 @@ The first build passed its own checks. Reading it against the SDK's source found
 - **A daily cap of 0 let one review in on DynamoDB.** The condition treated "no counter yet" as room. Now a cap of 0 is refused before the write.
 - **Two reviews opened in the same instant could collide on the day counter.** DynamoDB reports that as a conflict, not as a failed condition. Now the write is tried again a few times.
 
-One more seam was found by joining the two sides in one test (`tests/test_demand_interop.py`): the two agents named the trace id differently in their logs. Both now write `trace_id` and `task_id`.
+One more seam was found by joining the two sides in one test (`tests/demand_agent/test_demand_interop.py`): the two agents named the trace id differently in their logs. Both now write `trace_id` and `task_id`.
 
 ## Why not another way
 | Other way | Why we did not pick it |
@@ -125,8 +125,8 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
    - Our server stack with the kit's own test behaviours: **133 passed, 0 failed**, 130 skipped. By requirement: MUST 60 passed, 0 failed; SHOULD 9 passed, 0 failed; MAY 3 passed. The skips are gRPC, streaming and push notifications, which the card says the agent does not offer.
    - The real skill behind a fixed identity: **99 passed, 10 failed**, 154 skipped. All ten failures are one thing: the kit asks for a text, file or data artifact, or a direct message, by its own message ids. A forecast-review skill refuses those requests, by design.
    - The kit found one true fault on the way: our typed parts used snake_case keys. The wire is camelCase now.
-2. **A client we did not write.** The official SDK's own client reads the card, picks a binding and opens, reads and signs a review, in both bindings (`tests/test_demand_sdk_client.py`).
-3. **The two sides joined.** The sales assistant's routes and its plain-HTTP client against the agent's real Lambda entry, the SDK, the store and the real worker, in one process (`tests/test_demand_interop.py`): one review from the question to the signature, the late refusals, the duplicate pointer, a stalled review.
+2. **A client we did not write.** The official SDK's own client reads the card, picks a binding and opens, reads and signs a review, in both bindings (`tests/demand_agent/test_demand_sdk_client.py`).
+3. **The two sides joined.** The sales assistant's routes and its plain-HTTP client against the agent's real Lambda entry, the SDK, the store and the real worker, in one process (`tests/demand_agent/test_demand_interop.py`): one review from the question to the signature, the late refusals, the duplicate pointer, a stalled review.
 4. **The contract set** (`eval/demand_agent_eval.py`), 232 cases through the real app, on a copy of the production store with the real note model: **232 right, 0 wrong outcome, 0 wrong number, 0 leaked.** 180 are every series-month in the store (14 accepted, 166 refused by the agent's own data), 34 are door rules, 7 sign-off rules, 8 malformed requests, 2 duplicates, 1 cap.
 5. **Real runs.** 14 accepted reviews: 7 watch, 6 raise at the next review, 1 keep. Every note was the model's and passed the code check on the first try. One review takes about 24 seconds on a laptop (median 23.9 s, 95th percentile 24.8 s) and costs about $0.0001 for the note. The front door answers in about 20 ms.
 6. **The note model was picked by a run.** Gemma 3 12B and DeepSeek V3.2 each wrote all 14 notes. With the first prompt Gemma's were true but hard to read, and DeepSeek wrote "within the band" about a miss outside it. We fixed the prompt and added a code rule. Then both wrote 14 of 14 on the first try, equally clear. Gemma costs about nine times less, so it is the default.

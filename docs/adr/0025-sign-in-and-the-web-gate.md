@@ -45,7 +45,7 @@ flowchart LR
 
 ## Try it
 ```
-pytest -q tests/test_web_api.py          # sign-in claims, isolation, the report gate, offline
+pytest -q tests/api/test_web_api.py          # sign-in claims, isolation, the report gate, offline
 ```
 The real deploy is part E of `docs/runbooks/dev_deploy.md`. On AWS (5 Dec 2026), 19 of 19
 live checks passed with real tokens: isolation, the approver role, the four-eyes rule and a
@@ -175,7 +175,7 @@ The React console replaced it (ADR-0031). The code was removed on 29 Dec 2026; t
 - "You asked before" suggestions are off in the cloud (`embedder=None`): they would add an embedding call per question.
 
 ### Tests
-`tests/test_web_api.py` (40 tests): claim shapes, 401 for no token or an ID token, the origin
+`tests/api/test_web_api.py` (40 tests): claim shapes, 401 for no token or an ID token, the origin
 secret, routing before the public `/ask`, chat isolation through the handler, a forged
 `user` field, memory per user, the full report flow with a stub invoker (403 for no role,
 403 four-eyes, publish by another approver, audit names the token's users), caps, a failed

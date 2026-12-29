@@ -26,7 +26,7 @@ SQL files may use two directives. Any other ``{{ ... }}`` is an error; new ones 
 * ``{{ metric: total_sales }}`` pastes a governed metric's SQL expression from
   ``specs/metrics.yaml``, in brackets. The report and the chatbot then read one definition.
   The expression names its table in full (``FactSales.SalesAmount``), so the query must read
-  that table without an alias; ``tests/test_skill_lint.py`` runs every query to prove it.
+  that table without an alias; ``tests/agents/report/test_skill_lint.py`` runs every query to prove it.
 
 The version hashes every file in the skill folder, each ``_shared`` file it includes, and the
 expression of each metric it uses (not the rest of ``metrics.yaml``).

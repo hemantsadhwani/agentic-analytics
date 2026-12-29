@@ -36,7 +36,7 @@ flowchart LR
 
 ```
 python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
-pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
+pytest -q tests/agents/report/test_spec.py tests/agents/report/test_graph.py tests/agents/sales_chat/test_schema_graph.py
 ```
 
 ## New words
@@ -245,7 +245,7 @@ copy of the typed parts, and a test proves it equals the agent's.
 
 **The boundary in code.** Nothing under `agentic_reporting/` imports `demand_agent`, and
 `demand_agent` imports only `tokens`, `identity` and `providers` from it
-(`tests/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
+(`tests/demand_agent/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
 ### Screening a document before it is stored (ADR-0048)
 
@@ -295,19 +295,19 @@ flowchart LR
 
 | Property | Enforced by | Proven by |
 |---|---|---|
-| Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/test_spec.py` |
-| SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/test_spec.py`, `tests/test_data.py` |
-| No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/test_check.py`, `tests/test_graph.py`, `eval/report_eval.py` |
-| Human publish gate | `gate_node` → `interrupt()` | `tests/test_graph.py`, `tests/test_cli.py` |
-| Audit row | `audit.py`, written in `publish` and `reject` | `tests/test_graph.py` |
-| Version hash | `spec.spec_version` in state, footer and audit | `tests/test_spec.py`, `tests/test_graph.py` |
+| Template as code | `specs/*.yaml`, Pydantic `extra="forbid"` | `tests/agents/report/test_spec.py` |
+| SQL contract per section | `validate_sql` + `mode=ro` + `query_only` | `tests/agents/report/test_spec.py`, `tests/data/test_data.py` |
+| No free-text numbers | `check.py`, one repair, `[unverified]` in `render.py` | `tests/core/test_check.py`, `tests/agents/report/test_graph.py`, `eval/report_eval.py` |
+| Human publish gate | `gate_node` → `interrupt()` | `tests/agents/report/test_graph.py`, `tests/agents/report/test_cli.py` |
+| Audit row | `audit.py`, written in `publish` and `reject` | `tests/agents/report/test_graph.py` |
+| Version hash | `spec.spec_version` in state, footer and audit | `tests/agents/report/test_spec.py`, `tests/agents/report/test_graph.py` |
 | Golden-report gate | `eval/report_eval.py` + `eval/datasets/golden/*.json` | CI job `eval` |
-| Costed | `budget.py`, provider `cost_usd`, footer + audit | `tests/test_graph.py::test_budget_stops_drafting_and_says_so` |
-| Provider-agnostic | `core/providers/router.py` | `tests/test_router.py` |
-| Private mode | `LLM_PROVIDER=ollama`, stdlib HTTP | `tests/test_private_mode.py` |
-| Crash-safe | one section per step, `durability="sync"`, `--resume` | `tests/test_cli.py::test_crash_then_resume_completes_without_redrafting` |
-| Schema linking without an LLM | `schema_graph.link` (lexical + shortest join path) | `tests/test_schema_graph.py`, `eval/schema_linking_eval.py` (CI job `eval`) |
-| Model sees only the linked subset | `LinkResult.subset()` → `sql_writer.user_message` | `tests/test_schema_graph.py::test_prompt_carries_only_the_linked_subset` |
-| Text-to-SQL cannot write or reach outside the link | `validate_sql` + `mode=ro` + `query_only` + `query.only_tables` authorizer | `tests/test_schema_graph.py`, schema eval `control/unsafe` |
+| Costed | `budget.py`, provider `cost_usd`, footer + audit | `tests/agents/report/test_graph.py::test_budget_stops_drafting_and_says_so` |
+| Provider-agnostic | `core/providers/router.py` | `tests/core/test_router.py` |
+| Private mode | `LLM_PROVIDER=ollama`, stdlib HTTP | `tests/agents/report/test_private_mode.py` |
+| Crash-safe | one section per step, `durability="sync"`, `--resume` | `tests/agents/report/test_cli.py::test_crash_then_resume_completes_without_redrafting` |
+| Schema linking without an LLM | `schema_graph.link` (lexical + shortest join path) | `tests/agents/sales_chat/test_schema_graph.py`, `eval/schema_linking_eval.py` (CI job `eval`) |
+| Model sees only the linked subset | `LinkResult.subset()` → `sql_writer.user_message` | `tests/agents/sales_chat/test_schema_graph.py::test_prompt_carries_only_the_linked_subset` |
+| Text-to-SQL cannot write or reach outside the link | `validate_sql` + `mode=ro` + `query_only` + `query.only_tables` authorizer | `tests/agents/sales_chat/test_schema_graph.py`, schema eval `control/unsafe` |
 
 </details>

@@ -30,7 +30,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_router.py tests/test_private_mode.py tests/test_converse_provider.py
+pytest -q tests/core/test_router.py tests/agents/report/test_private_mode.py tests/core/test_converse_provider.py
 ```
 
 ## Common mistakes

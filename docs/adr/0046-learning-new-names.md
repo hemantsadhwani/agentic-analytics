@@ -368,7 +368,7 @@ After the run: five misses or more would come by this chance about one time in 6
 | **TTC figure**, false | "TTC" and "figure" were both unknown and stand together, so they became one phrase (`words.unknown_phrases`). Seven of seven people meant total sales, and the model agreed. "Tax" is on the list of other measures, and code reads the model's translation against it (`routing._judge_english`). But "all taxes included", which is what the letters TTC say, passes: the plural "taxes" is not found. The result file does not keep the translation, so nobody can say that this is what happened | A gap in the design: nobody asks about the parts of a phrase one by one. **And a fault in the code**, the missed plural |
 | **fixies**, false | Seven of seven people meant Road Bikes, and the model agreed. No list has the word | The limit of the design: two yeses, both wrong. The model is told what people meant, and that slang it does not know is fine when they agree (`proposer.SYSTEM`) |
 
-**Two faults, both fixed on 28 Dec 2026 after the run** (`tests/test_learning_second_proof.py`):
+**Two faults, both fixed on 28 Dec 2026 after the run** (`tests/data/test_learning_second_proof.py`):
 
 - **A word with a digit was never saved.** The rule was meant for long numbers only. For "B2B" the fix alone is not enough (see the table).
 - **A listed word was not found in a plural that ends in "es".** "Taxes" passed the list that holds "tax". The fix makes the loop stricter, never softer.

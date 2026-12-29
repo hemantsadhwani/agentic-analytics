@@ -42,7 +42,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m pytest tests/test_tickets_contract.py
+python -m pytest tests/agents/action/test_tickets_contract.py
 ```
 The shapes of the two tools, and how a replay's ticket is marked.
 

@@ -401,7 +401,7 @@ flowchart LR
 | 7. Smoke test, then the release | A failed smoke test makes no release; dev keeps the new page; prod is untouched. |
 
 In the window between steps 2 and 5 the old page runs under the new strict CSP. It loads only its
-own CSS and scripts (`tests/test_web_deploy.py::test_the_old_page_files_are_csp_clean`), so it
+own CSS and scripts (`tests/infra/test_web_deploy.py::test_the_old_page_files_are_csp_clean`), so it
 works, except its report preview: a `srcdoc` frame inherits the page's CSP, which blocks the
 report's inline style and script.
 
@@ -413,7 +413,7 @@ report's inline style and script.
     statement names every response headers policy in the account. On 8 Dec 2026 the account had
     no custom one (`aws cloudfront list-response-headers-policies --type custom`: none).
     ```bash
-    $PY -m pytest -q tests/test_deploy_pipeline.py
+    $PY -m pytest -q tests/infra/test_deploy_pipeline.py
     $TF -chdir=infra/bootstrap plan -out=boot.tfplan
     $TF -chdir=infra/bootstrap apply boot.tfplan
     ```

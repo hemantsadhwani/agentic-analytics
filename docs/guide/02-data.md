@@ -32,7 +32,7 @@ flowchart LR
 
 ```
 python samples/load_adventureworks.py
-pytest -q tests/test_data.py
+pytest -q tests/data/test_data.py
 ```
 
 ## Common mistakes

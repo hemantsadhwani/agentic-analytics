@@ -187,7 +187,7 @@ them. The scan for that list stays red until a fixed release is pinned. That is 
 What we know about our exposure:
 
 - The library is there only because `langgraph-sdk` and `langsmith` require it.
-- Our own code never imports it (`tests/test_orjson_guard.py`).
+- Our own code never imports it (`tests/infra/test_orjson_guard.py`).
 - Each flaw needs data to reach `orjson.loads` or `orjson.dumps`. The whole offline suite ran
   with every call counted: 2,530 tests, 0 calls. The callers inside LangGraph are its remote
   client and its Valkey and SQLite stores, which this product does not use.

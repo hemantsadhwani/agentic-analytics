@@ -16,7 +16,7 @@ TF=terraform          # 1.11+
 deletes files under `reports/long/` after 90 days.
 
 **No new permission is needed.** The right to ask the user pool for a person's groups (`AskWhoAPersonIs`) was
-applied on 28 Dec 2026 with the workload boundary. `tests/test_long_infra.py` compares every right this
+applied on 28 Dec 2026 with the workload boundary. `tests/agents/investigation/test_long_infra.py` compares every right this
 feature asks for with the boundary.
 
 **1. Make the empty index of the past cases.** It lives in the same S3 Vectors bucket as the documents.

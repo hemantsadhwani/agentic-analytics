@@ -96,8 +96,8 @@ That is a human decision, and in a regulated or board-facing setting it must be 
   approve; in Kubernetes the effective control is who holds `pods/exec`.
 * One report per spec per day: a second approved run on the same day overwrites the file
   (the audit keeps both rows, with different threads).
-* Tests: `tests/test_graph.py` (pause, approve → file + one row, reject → no file + one
-  row, idempotent insert), `tests/test_cli.py` (crash → `--resume` completes without
+* Tests: `tests/agents/report/test_graph.py` (pause, approve → file + one row, reject → no file + one
+  row, idempotent insert), `tests/agents/report/test_cli.py` (crash → `--resume` completes without
   re-drafting finished sections).
 
 </details>

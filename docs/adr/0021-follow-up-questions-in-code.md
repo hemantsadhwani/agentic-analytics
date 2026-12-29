@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 python -m eval.chat_threads_eval
-pytest -q tests/test_followup.py tests/test_session.py
+pytest -q tests/agents/sales_chat/test_followup.py tests/agents/sales_chat/test_session.py
 ```
 
 ## In short

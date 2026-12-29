@@ -142,7 +142,7 @@ hash-chained audit log (`.agentic_reporting/chat_audit.jsonl`).
   accuracy at about a sixth of the cost, because the repair turn is deterministic and cheap.
 * A prompt variant (the metric as a ready "select" item) was measured and lost (at least 10
   of 48 wrong, against none); it was reverted. Prompt wording is changed only when the benchmark says so.
-* Unit tests on a tiny AdventureWorks-shaped database: `tests/test_chat.py`.
+* Unit tests on a tiny AdventureWorks-shaped database: `tests/agents/sales_chat/test_chat.py`.
 
 ### Consequences
 * The linker is lexical. It understands the words of the warehouse (table, column, metric

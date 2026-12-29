@@ -12,7 +12,7 @@ Neither side puts the other's text into a model prompt, and neither trusts the o
 Everything here is plain Pydantic, with ``extra="forbid"``: an unknown field is an error, not a
 surprise. On the wire the keys are camelCase (``to_wire`` / ``from_wire`` at the end of this
 file); the models keep Python's names. ``agentic_reporting`` does not import this package
-(``tests/test_demand_boundary.py``);
+(``tests/demand_agent/test_demand_boundary.py``);
 it keeps its own copy of these shapes and a contract test proves the two agree.
 
 **The task, state by state** (A2A names; the spec's ``TASK_STATE_`` prefix is left out here):

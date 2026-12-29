@@ -35,7 +35,7 @@ flowchart LR
 ## Try it
 
 ```
-pytest -q tests/test_cloud_dev.py
+pytest -q tests/infra/test_cloud_dev.py
 python -m agentic_reporting.api.demo_api --serve
 ```
 

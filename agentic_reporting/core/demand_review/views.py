@@ -15,7 +15,7 @@ signed (``sign_off.by``). Code keeps both beside the view (``Who``) and turns th
 booleans for the person looking: ``requested_by_you`` and ``sign_off.by_you``.
 
 **Nothing here feeds a model.** The note and the status text are display strings; no prompt is
-built from them anywhere in the sales assistant (``tests/test_demand_review_routes.py``).
+built from them anywhere in the sales assistant (``tests/demand_agent/test_demand_review_routes.py``).
 """
 
 from __future__ import annotations

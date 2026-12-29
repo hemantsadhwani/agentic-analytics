@@ -3,7 +3,7 @@
 For tests, the offline evals and the fake provider. It is a stand-in, not a store: nothing is saved,
 and every search compares every row. It refuses what the real service refuses (an empty list in the
 metadata, a zero query vector), so a test cannot pass on something AWS would reject.
-``tests/test_doc_index_contract.py`` runs the same tests on this and on the real service.
+``tests/data/test_doc_index_contract.py`` runs the same tests on this and on the real service.
 """
 
 from __future__ import annotations

@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 make forecast                                   # writes forecasting/out/forecast_store.sqlite
-pytest -q tests/test_forecast_report.py
+pytest -q tests/agents/report/test_forecast_report.py
 ```
 
 ## In short
@@ -141,7 +141,7 @@ make forecast                                   # writes forecasting/out/forecas
 python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake \
     [--forecast-store forecasting/out/forecast_store.sqlite]
 python -m eval.report_eval --fake               # includes the forecast_outlook golden
-pytest -q tests/test_forecast_report.py
+pytest -q tests/agents/report/test_forecast_report.py
 ```
 
 </details>

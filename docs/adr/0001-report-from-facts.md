@@ -44,7 +44,7 @@ flowchart LR
 ## Try it
 ```
 python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
-pytest -q tests/test_spec.py tests/test_data.py
+pytest -q tests/agents/report/test_spec.py tests/data/test_data.py
 ```
 
 ## In short
@@ -103,6 +103,6 @@ Results are capped at 200 rows; a truncated result is flagged to the model.
   graph checkpoint after every section (`graph.py`).
 * A cross-section narrative ("revenue fell because the West region shrank") can only use
   numbers its own query returns. Sections cannot depend on each other yet.
-* Tests: `tests/test_spec.py`, `tests/test_data.py`.
+* Tests: `tests/agents/report/test_spec.py`, `tests/data/test_data.py`.
 
 </details>

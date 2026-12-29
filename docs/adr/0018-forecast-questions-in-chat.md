@@ -42,7 +42,7 @@ flowchart LR
 ## Try it
 ```
 python -m eval.forecast_chat_eval          # golden questions over the fixture store, controls
-pytest -q tests/test_forecast_chat.py
+pytest -q tests/agents/sales_chat/test_forecast_chat.py
 ```
 
 ## In short
@@ -225,7 +225,7 @@ pip install -e ".[mcp]"
 python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     --forecast-store forecasting/out/forecast_store.sqlite "What demand do we expect for Bikes next quarter?"
 python -m eval.forecast_chat_eval          # golden questions over the fixture store, controls
-pytest -q tests/test_forecast_chat.py
+pytest -q tests/agents/sales_chat/test_forecast_chat.py
 ```
 
 </details>

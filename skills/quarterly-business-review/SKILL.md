@@ -55,7 +55,7 @@ the governed values. Rankings ("fastest growth") are SQL labels in a `note` colu
 - No SQL comments (`--`); the SQL guard refuses them. Write notes here.
 - Never put a number rule in a prompt, and never ask the model to rank.
 - After a change: `python -m agentic_reporting.agents.report.skills show quarterly-business-review`,
-  `pytest -q tests/test_skill_lint.py`, `python -m eval.report_eval --fake`, one line in
+  `pytest -q tests/agents/report/test_skill_lint.py`, `python -m eval.report_eval --fake`, one line in
   `CHANGELOG.md`.
 
 ## Known limits

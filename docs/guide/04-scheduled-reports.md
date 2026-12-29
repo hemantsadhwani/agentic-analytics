@@ -36,7 +36,7 @@ flowchart LR
 ```
 python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake
 python -m agentic_reporting.agents.report.run --resume --thread <thread> --decision approve --role approver
-pytest -q tests/test_graph.py tests/test_cli.py
+pytest -q tests/agents/report/test_graph.py tests/agents/report/test_cli.py
 ```
 
 ## Common mistakes
@@ -139,7 +139,7 @@ is tried up to three times by a retry policy before the step gives up.
 **In an enterprise.** The checkpoint store is Postgres (LangGraph has a Postgres saver), so any
 worker can resume any run.
 
-**Proof.** `tests/test_cli.py::test_crash_then_resume_completes_without_redrafting`.
+**Proof.** `tests/agents/report/test_cli.py::test_crash_then_resume_completes_without_redrafting`.
 
 ### Decision: repair once, then mark, never loop
 
@@ -174,8 +174,8 @@ This is **human-in-the-loop**. A `--no-gate` switch exists for tests and CI only
 person who started a run from approving it (ADR-0024). **Honest gap:** on the command
 line, `--user` and `--role` are claimed, not verified. Sign-in comes later.
 
-**Proof.** `tests/test_graph.py` (pause; approve writes a file and one row; reject writes no file),
-`tests/test_report_users.py` (role, four-eyes, refusals change nothing).
+**Proof.** `tests/agents/report/test_graph.py` (pause; approve writes a file and one row; reject writes no file),
+`tests/agents/report/test_report_users.py` (role, four-eyes, refusals change nothing).
 
 ### Decision: every decision leaves an audit row
 
@@ -197,7 +197,7 @@ When it runs out, the remaining sections are marked "not drafted" and the run st
 the person, who sees exactly what was skipped. That is bounded autonomy for money.
 
 **Where.** `agentic_reporting/core/budget.py`. **Proof.**
-`tests/test_graph.py::test_budget_stops_drafting_and_says_so`.
+`tests/agents/report/test_graph.py::test_budget_stops_drafting_and_says_so`.
 
 </details>
 
