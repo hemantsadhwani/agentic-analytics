@@ -97,8 +97,8 @@ locals {
   # The agent card is then "<url>/.well-known/agent-card.json".
   demand_url = local.demand_on ? trimsuffix(aws_lambda_function_url.demand[0].function_url, "/") : ""
 
-  # Added to the chat environment in api.tf (local.chat_env), so the service, AG-UI and zip chat
-  # functions all get it. Off (no pipeline image or no sign-in): DEMAND_ENABLED=0 only.
+  # Added to the chat environment in api.tf (local.chat_env), so the service and AG-UI
+  # functions both get it. Off (no pipeline image or no sign-in): DEMAND_ENABLED=0 only.
   #
   # The client secret comes from secrets.tf: its ARN in Secrets Manager, or the value itself.
   chat_demand_env = local.demand_on ? merge(local.demand_secret_env, {
@@ -112,11 +112,11 @@ locals {
   # The two HTTP routes the sales assistant serves for reviews (the service's own handlers).
   # Public: the list and one review, read-only. Signed in: ask for one, list and read your own,
   # and a demand planner's decision. Same integration as every other /api route.
-  demand_public_routes = local.demand_on ? toset([
+  demand_public_routes = local.demand_on && local.service_on ? toset([
     "GET /api/reviews",
     "GET /api/reviews/{id}",
   ]) : toset([])
-  demand_signed_in_routes = local.demand_on ? toset([
+  demand_signed_in_routes = local.demand_on && local.service_on ? toset([
     "POST /api/me/reviews",
     "GET /api/me/reviews",
     "GET /api/me/reviews/{id}",
@@ -400,7 +400,7 @@ resource "aws_apigatewayv2_route" "demand_public" {
   for_each  = local.demand_public_routes
   api_id    = aws_apigatewayv2_api.api.id
   route_key = each.value
-  target    = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target    = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
 }
 
 # The JWT authorizer runs first, as for the other /api/me/ routes (web.tf).
@@ -408,7 +408,7 @@ resource "aws_apigatewayv2_route" "demand_signed_in" {
   for_each           = local.demand_signed_in_routes
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.value
-  target             = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target             = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.jwt[0].id
 }

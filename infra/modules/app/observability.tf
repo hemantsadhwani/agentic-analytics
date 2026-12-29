@@ -22,7 +22,7 @@
 # Cost: an alarm bills about $0.10 a month per metric it reads, whatever the traffic.
 
 locals {
-  # Merged into the chat environment (api.tf: the zip chat, service and AG-UI functions), the
+  # Merged into the chat environment (api.tf: the service and AG-UI functions), the
   # report function (web.tf) and the demand front door and worker (demand.tf). The values come
   # from var.name, var.trace_export and var.metrics_namespace (variables_observability.tf).
   observability_env = merge(
@@ -31,14 +31,13 @@ locals {
     var.metrics_namespace != "" ? { AR_METRICS_NAMESPACE = var.metrics_namespace } : {},
   )
 
-  # What chat_errors (alarms.tf) reads once the service function serves /api (ADR-0029). Empty
-  # while the zip chat function still does: the alarm then watches that function alone.
-  api_error_metrics = local.service_on ? [
+  # What chat_errors (alarms.tf) reads: the service function behind /api (ADR-0029) and the HTTP API.
+  api_error_metrics = [
     { id = "fn_errors", namespace = "AWS/Lambda", metric = "Errors",
-    dimensions = tomap({ FunctionName = aws_lambda_function.service[0].function_name }) },
+    dimensions = tomap({ FunctionName = local.service_name }) },
     { id = "api_5xx", namespace = "AWS/ApiGateway", metric = "5xx",
     dimensions = tomap({ ApiId = aws_apigatewayv2_api.api.id }) },
-  ] : []
+  ]
 }
 
 # The AG-UI stream (agui.tf): a function error, or a 5xx its function URL returned (a timeout,
@@ -212,5 +211,5 @@ resource "aws_apigatewayv2_route" "ops" {
   for_each  = local.service_on ? toset(["GET /api/ops", "GET /api/ops/trace/{key}"]) : toset([])
   api_id    = aws_apigatewayv2_api.api.id
   route_key = each.value
-  target    = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target    = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
 }

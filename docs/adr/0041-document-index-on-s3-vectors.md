@@ -3,6 +3,8 @@
 **Status:** chosen 23 Dec 2026. Replaces [0040](0040-document-index-on-postgres-with-pgvector.md).
 Built and tested on the real service. On dev and prod: not yet.
 
+> The first chat function, `aref-<env>-chat` (a zip), is named below. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 **In one line:** Amazon S3 Vectors holds the document search: one shared index, no server, and almost no cost while nobody asks.
 
 ## The problem

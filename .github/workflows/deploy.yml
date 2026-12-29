@@ -17,8 +17,8 @@ name: deploy
 #              s3://aref-dev-artifacts-<account>/releases/<sha7>/
 #
 # The service image's first deploy: its repository does not exist until dev's apply makes it, so
-# that run builds no service image (find --missing-ok) and /api stays on the zip function; the
-# next push builds the image and moves /api to it.
+# that run builds no service image (find --missing-ok) and there is no /api yet; the
+# next push builds the image and makes the routes.
 #
 # No AWS keys anywhere. GitHub signs a short-lived OIDC token; AWS trusts it for this repository
 # only, for branch main (build, dev) or the environment prod (promote, destroy), and hands out

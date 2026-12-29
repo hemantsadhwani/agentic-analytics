@@ -133,7 +133,7 @@ run "the_secret_leaves_the_environment" {
     secrets_manager_enabled = true
   }
   assert {
-    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+    condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
       !contains(keys(f.environment[0].variables), "DEMAND_CLIENT_SECRET")
     && f.environment[0].variables["DEMAND_CLIENT_SECRET_ID"] == aws_secretsmanager_secret.sales_assistant[0].arn])
     error_message = "the functions carry the secret's ARN, never the secret"

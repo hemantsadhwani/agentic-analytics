@@ -291,7 +291,7 @@ run "ingest_on_dev" {
   assert {
     condition = (one([for s in jsondecode(aws_iam_role_policy.ingest[0].policy).Statement : s.Resource if s.Sid == "WriteTheDocumentIndex"]) == ["arn:aws:s3vectors:ap-south-1:111122223333:bucket/aref-dev-vectors-111122223333/index/*"]
       && aws_lambda_function.ingest[0].environment[0].variables["DOC_INDEX_BUCKET"] == "aref-dev-vectors-111122223333"
-    && aws_lambda_function.chat.environment[0].variables["DOC_INDEX_BUCKET"] == "aref-dev-vectors-111122223333")
+    && local.chat_env["DOC_INDEX_BUCKET"] == "aref-dev-vectors-111122223333")
     error_message = "the upload pipeline writes the index the chat searches, and no other"
   }
   # No grant in this file is a wildcard action, and no S3 grant is on every resource.

@@ -1,5 +1,7 @@
 # 26. How does one build reach dev, then prod, from GitHub?
 
+> The first chat function, `aref-<env>-chat` (a zip), is named below. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 **In one line:** Each push to `main` builds the product once, deploys it to dev and keeps it as a release; a person promotes a release to prod by hand.
 
 ## The problem

@@ -1,6 +1,6 @@
-# The chat API: API Gateway HTTP API (throttled) -> one Lambda (zip, arm64, Python 3.12).
+# The chat API: API Gateway HTTP API (throttled) -> the agent service function (service.tf).
 # Least privilege: the function may invoke the chat model, its backup and the embedding model, update one
-# DynamoDB table, read the forecast store from the artifacts bucket, and write its own logs.
+# DynamoDB table and read the forecast store from the artifacts bucket. Its log right is in service.tf.
 
 resource "random_password" "origin" {
   length  = 40
@@ -27,11 +27,6 @@ resource "aws_dynamodb_table" "budget" {
       kms_key_arn = local.own_key_arn
     }
   }
-}
-
-resource "aws_cloudwatch_log_group" "chat" {
-  name              = "/aws/lambda/${local.name}-chat"
-  retention_in_days = var.log_retention_days
 }
 
 data "aws_iam_policy_document" "lambda_assume" {
@@ -80,11 +75,6 @@ data "aws_iam_policy_document" "chat" {
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.artifacts.arn]
   }
-  statement {
-    sid       = "Logs"
-    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["${aws_cloudwatch_log_group.chat.arn}:*"]
-  }
 }
 
 resource "aws_iam_role_policy" "chat" {
@@ -93,7 +83,7 @@ resource "aws_iam_role_policy" "chat" {
   policy = data.aws_iam_policy_document.chat.json
 }
 
-# The chat environment: the zip function here and the service image (service.tf) get the same.
+# The chat environment: the service function (service.tf) and the AG-UI function (agui.tf) get the same.
 locals {
   chat_env = merge({
     DEMO_ENABLED           = tostring(var.api_enabled) # the kill switch (name kept from demo_api)
@@ -123,48 +113,35 @@ locals {
   # and the sales assistant's client id and secret (sensitive); long_investigation.tf: empty unless on
 }
 
-resource "aws_lambda_function" "chat" {
-  function_name                  = "${local.name}-chat"
-  role                           = aws_iam_role.chat.arn
-  runtime                        = "python3.12"
-  architectures                  = ["arm64"]
-  handler                        = "agentic_reporting.cloud_api.lambda_handler"
-  filename                       = var.chat_lambda_zip
-  source_code_hash               = filebase64sha256(var.chat_lambda_zip)
-  memory_size                    = var.chat_memory_mb
-  timeout                        = 29 # API Gateway's own limit is 30 s
-  reserved_concurrent_executions = var.lambda_concurrency
-  ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the forecast store
-  environment {
-    variables = local.chat_env
-  }
-  depends_on = [aws_cloudwatch_log_group.chat, aws_iam_role_policy.chat, aws_iam_role_policy.chat_docs_index]
-}
-
 resource "aws_apigatewayv2_api" "api" {
   name          = "${local.name}-api"
   protocol_type = "HTTP"
 }
 
+# A new environment has no service image on its first apply (service.tf), so it has no /api yet: the
+# integration and every route come with the image.
 resource "aws_apigatewayv2_integration" "chat" {
+  count                  = local.service_on ? 1 : 0
   api_id                 = aws_apigatewayv2_api.api.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = local.api_function_invoke_arn # the service image once it exists (service.tf)
+  integration_uri        = aws_lambda_function.service[0].invoke_arn
   payload_format_version = "2.0"
   timeout_milliseconds   = 29000
   depends_on             = [aws_lambda_permission.service_api] # API Gateway may call it before it is used
 }
 
 resource "aws_apigatewayv2_route" "ask" {
+  count     = local.service_on ? 1 : 0
   api_id    = aws_apigatewayv2_api.api.id
   route_key = "POST /api/ask"
-  target    = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target    = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
 }
 
 resource "aws_apigatewayv2_route" "health" {
+  count     = local.service_on ? 1 : 0
   api_id    = aws_apigatewayv2_api.api.id
   route_key = "GET /api/health"
-  target    = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target    = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
 }
 
 resource "aws_apigatewayv2_stage" "default" {
@@ -175,12 +152,4 @@ resource "aws_apigatewayv2_stage" "default" {
     throttling_rate_limit  = local.size.api_rate
     throttling_burst_limit = local.size.api_burst
   }
-}
-
-resource "aws_lambda_permission" "api" {
-  statement_id  = "AllowApiGateway"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.chat.function_name
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.api.execution_arn}/*/*"
 }

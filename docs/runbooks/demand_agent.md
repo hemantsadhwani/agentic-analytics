@@ -51,7 +51,7 @@ curl -s "$($TF -chdir=infra/envs/<env> output -raw demand_agent_card_url)"
 
 The switch is the Terraform variable `demand_enabled` (default `true`) in
 `infra/envs/dev/variables.tf` and `infra/envs/prod/variables.tf`. Terraform turns it into
-`DEMAND_ENABLED` = `"1"` or `"0"` on the service, AG-UI and zip chat functions (they share
+`DEMAND_ENABLED` = `"1"` or `"0"` on the service and AG-UI functions (they share
 `local.chat_env`, `api.tf`). Off means the sales assistant hides reviews and calls nothing.
 
 It is an environment change only: the functions update in place, and no resource is created or
@@ -185,7 +185,7 @@ The sales assistant's client secret is made by Cognito (`generate_secret = true`
 places, both encrypted at rest:
 
 - the Terraform state (S3, encrypted; only the deploy role and an admin read it);
-- the environment of the service, AG-UI and zip chat functions (`DEMAND_CLIENT_SECRET`), marked
+- the environment of the service and AG-UI functions (`DEMAND_CLIENT_SECRET`), marked
   `sensitive` in Terraform so no plan or output prints it.
 
 With `secrets_manager_enabled = true` the second place changes: the functions carry only the ARN of a

@@ -89,7 +89,7 @@ run "off_by_default_creates_nothing" {
 run "off_changes_no_environment_and_no_page_setting" {
   command = apply
   assert {
-    condition = length([for name in keys(aws_lambda_function.chat.environment[0].variables) : name
+    condition = length([for name in keys(local.chat_env) : name
     if startswith(name, "LONG_") || contains(["AUTH_USER_POOL_ID", "SALES_DATA_READERS"], name)]) == 0
     error_message = "off, the chat functions' environment holds nothing of this feature"
   }
@@ -118,7 +118,7 @@ run "it_needs_the_service_image" {
   assert {
     condition = (length(aws_lambda_function.long) == 0 && length(aws_sfn_state_machine.long) == 0
     && length(aws_apigatewayv2_route.long) == 0 && !can(jsondecode(aws_s3_object.site_config.content).long_investigations))
-    error_message = "the zip chat function has no such routes: nothing is created and the page shows nothing"
+    error_message = "without the service image there is no /api: nothing is created and the page shows nothing"
   }
 }
 
@@ -133,7 +133,7 @@ run "on" {
   assert {
     condition = (aws_lambda_function.long[0].function_name == "aref-dev-long" && aws_sfn_state_machine.long[0].name == "aref-dev-long"
       && aws_lambda_function.long[0].handler == "agentic_reporting.long_investigation.handler.handler"
-      && aws_lambda_function.long[0].filename == aws_lambda_function.chat.filename
+      && aws_lambda_function.long[0].filename == var.chat_lambda_zip
       && aws_lambda_function.long[0].timeout == 300
     && aws_sfn_state_machine.long[0].type == "STANDARD")
     error_message = "the chat's own package with the step handler, and a Standard state machine"
@@ -151,10 +151,10 @@ run "on" {
     error_message = "the definition file is filled with this environment's numbers"
   }
   assert {
-    condition = (aws_lambda_function.chat.environment[0].variables["LONG_INVESTIGATIONS"] == "1"
-      && aws_lambda_function.chat.environment[0].variables["LONG_STATE_MACHINE_ARN"] == aws_sfn_state_machine.long[0].arn
+    condition = (local.chat_env["LONG_INVESTIGATIONS"] == "1"
+      && local.chat_env["LONG_STATE_MACHINE_ARN"] == aws_sfn_state_machine.long[0].arn
       && alltrue([for name in ["LONG_INVESTIGATIONS", "AUTH_USER_POOL_ID", "SALES_DATA_READERS", "STATE_TABLE", "BLOB_STORE", "BUDGET_TABLE", "DOC_INDEX_BUCKET", "EMBEDDER"] :
-    aws_lambda_function.chat.environment[0].variables[name] == aws_lambda_function.long[0].environment[0].variables[name]]))
+    local.chat_env[name] == aws_lambda_function.long[0].environment[0].variables[name]]))
     error_message = "the API and the steps read the same store, files, books, index, pool and readers"
   }
   assert {

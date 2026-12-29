@@ -11,7 +11,7 @@
 
 locals {
   web_prefix = "reports" # every page the web gate writes: s3://<artifacts>/reports/...
-  web_routes = local.auth_on ? toset([
+  web_routes = local.auth_on && local.service_on ? toset([
     "POST /api/me/ask",
     "GET /api/me/threads",
     "GET /api/me/threads/{id}",
@@ -173,7 +173,7 @@ resource "aws_iam_role_policy" "report" {
   policy = data.aws_iam_policy_document.report[0].json
 }
 
-# Same zip as the chat Lambda; another handler. Runs one report to the gate, then stops.
+# The Lambda zip (infra/build_chat_lambda.py) with its own handler. Runs one report to the gate, then stops.
 resource "aws_lambda_function" "report" {
   count            = local.auth_on ? 1 : 0
   function_name    = "${local.name}-report"
@@ -261,7 +261,7 @@ resource "aws_apigatewayv2_route" "web" {
   for_each           = local.web_routes
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.value
-  target             = "integrations/${aws_apigatewayv2_integration.chat.id}"
+  target             = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.jwt[0].id
 }

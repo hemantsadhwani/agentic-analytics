@@ -6,9 +6,9 @@ ap-south-1. Never the default profile, never the default VPC (both are the tradi
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 TF=terraform          # 1.9+; on Hemant's Windows: C:/Users/Hemant/tools/terraform-1.17.3/terraform.exe
-DEV="-var auth_issuer=$(aws lambda get-function-configuration --function-name aref-dev-chat \
+DEV="-var auth_issuer=$(aws lambda get-function-configuration --function-name aref-dev-service \
        --query Environment.Variables.AUTH_ISSUER --output text) \
-     -var auth_client_id=$(aws lambda get-function-configuration --function-name aref-dev-chat \
+     -var auth_client_id=$(aws lambda get-function-configuration --function-name aref-dev-service \
        --query Environment.Variables.AUTH_CLIENT_ID --output text)"
 
 # 1. Network, ALB, CloudFront, ECR, CodeBuild. No task yet (image_tag empty).

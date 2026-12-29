@@ -132,7 +132,7 @@ Without it, Git Bash turns the name into a Windows path.
 
 10. **Read the chat logs.** There is one JSON line per question.
     ```bash
-    MSYS_NO_PATHCONV=1 aws logs tail /aws/lambda/aref-dev-chat --since 30m --format short
+    MSYS_NO_PATHCONV=1 aws logs tail /aws/lambda/aref-dev-service --since 30m --format short
     ```
     You should see `{"event": "forecast_store", "status": "downloaded", ...}` once. Then you
     should see one `{"event": "ask", "status": ..., "route": ..., "cost_usd": ...}` per question.

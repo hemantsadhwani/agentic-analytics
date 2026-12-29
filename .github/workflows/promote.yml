@@ -125,8 +125,8 @@ jobs:
           # The page (ADR-0031). A release made before it has no web.zip: its own Terraform writes
           # the old infra/site files, as it always did.
           WEB_WANT=$(python -c "import json; print(json.load(open('release.json')).get('web_sha256', ''))")
-          # The agent service image (ADR-0029). A release made before it names none: prod's API
-          # then stays on the zip function (service_image_uri "").
+          # The agent service image (ADR-0029). A release made before it names none, and
+          # brings its own Terraform (service_image_uri "").
           SVC_WANT=$(python -c "import json; print(json.load(open('release.json')).get('service_image_uri', ''))")
           if [ -n "$SVC_WANT" ]; then
             python infra/image_promote.py resolve --repository "$DEV_SERVICE_REPOSITORY" --tag "$RELEASE" | tee service.txt
