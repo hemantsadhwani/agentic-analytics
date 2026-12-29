@@ -55,7 +55,8 @@ from agentic_reporting.core.demand_review.errors import (
     NotAvailable,
 )
 from agentic_reporting.core.demand_review.views import Link
-from agentic_reporting.core.store import AddOptions, service_store
+from agentic_reporting.core.store import open_from_env
+from agentic_reporting.core.store.base import AddOptions
 
 if TYPE_CHECKING:
     from agentic_reporting.core.demand_review.client import DemandAgent
@@ -373,7 +374,7 @@ def from_env() -> Reviews | None:
             app = AppClient(e["DEMAND_TOKEN_URL"].strip(), e["DEMAND_CLIENT_ID"].strip(),
                             secret, e["DEMAND_RESOURCE"].strip())
             tokens = ClientCredentials(app, http)
-            _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), service_store())
+            _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), open_from_env())
         return _REVIEWS
 
 

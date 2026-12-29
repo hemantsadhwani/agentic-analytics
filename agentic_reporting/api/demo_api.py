@@ -42,7 +42,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.core import jsonlines
+from agentic_reporting.core import jsonlines, switches
 from agentic_reporting.core.day_budget import DynamoBudget, MemoryBudget, budget_from_env
 from agentic_reporting.core.providers.model_names import public_reading, shown_name
 
@@ -250,7 +250,7 @@ def lambda_setup() -> DemoSetup:
     if src_idx.exists() and not (tmp / idx_name).exists():
         shutil.copy2(src_idx, tmp / idx_name)
     return DemoSetup(db, os.environ.get("LLM_PROVIDER", "bedrock-converse"), embedder, budget_from_env(),
-                     enabled=os.environ.get("DEMO_ENABLED", "false").lower() == "true")
+                     enabled=switches.product_is_on())
 
 
 def _fetch_names(key: str, path: Path) -> None:

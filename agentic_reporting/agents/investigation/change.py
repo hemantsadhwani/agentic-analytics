@@ -86,7 +86,8 @@ def _filters(change: Change) -> list[ScopeFilter]:
     category, _, region = change.series.partition("|")
     named = [("product category", CATEGORY, "" if change.series == ALL_SERIES else category),
              ("sales territory region", REGION, region), ("channel", SOURCE, change.source)]
-    return [ScopeFilter(column=column, label=label, values=[value]) for label, column, value in named if value]
+    return [ScopeFilter(column=column, label=label, values=[value])
+            for label, column, value in named if value]
 
 
 def _periods(month: str) -> PeriodPair:

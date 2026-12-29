@@ -104,8 +104,8 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
         api_key_security_scheme=APIKeySecurityScheme(
             location="header", name=USER_TOKEN_HEADER,
             description=("The signed-in person's access token, as a Bearer value. Needed to open "
-                         "a review for a person and to sign one; a signer must be a demand planner and not the "
-                         "person who asked."))))
+                         "a review for a person and to sign one; a signer must be a demand planner "
+                         "and not the person who asked."))))
     card.security_requirements.append(SecurityRequirement(schemes={
         AGENT_SCHEME: StringList(list=list(person_scopes)), USER_SCHEME: StringList()}))
     card.security_requirements.append(SecurityRequirement(schemes={      # or: the tower asks, no person
