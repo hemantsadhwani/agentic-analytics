@@ -1,0 +1,9 @@
+{
+ "about": "What the release gate asks the report agent: one monthly review on the made-up sales data; each section is one case.",
+ "questions": [
+  {"eval": "report_eval", "case": "summary"},
+  {"eval": "report_eval", "case": "revenue_by_region"},
+  {"eval": "report_eval", "case": "top_products"},
+  {"eval": "report_eval", "case": "month_on_month"}
+ ]
+}
