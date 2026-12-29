@@ -39,7 +39,7 @@ flowchart TD
 
 ## What it cannot do yet
 - **The planner's own round is hardly tested.** It runs when no part stands out, about 4% of the changes in the sample data, and no question set covers those yet. On held-out harder questions code first got 21 of 21 and a planner on every question 15 of 21. [The numbers and their limits](../evidence/multi_agent_value.md).
-- **The long investigation is on in dev, not on prod** ([ADR-0049](0049-long-investigations-and-past-cases.md)). It is the one job that needs a loop with its own stop rules, and code holds those rules.
+- **The long investigation is new on prod** (since 29 Dec 2026, [ADR-0049](0049-long-investigations-and-past-cases.md)), and one job is on record there. It is the one job that needs a loop with its own stop rules, and code holds those rules.
 - **The demand agent runs on Lambda.** Hosting it on AgentCore Runtime is a planned trial: not run yet.
 
 ## Try it

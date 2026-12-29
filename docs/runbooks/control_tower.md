@@ -3,8 +3,8 @@
 How to switch the tower on, prepare a demo, look at a case that failed, and switch it off. Profile `agentic`,
 ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today (29 Dec 2026):** the switch is on for dev and off for prod. It is on dev since today, as release-2b7adfa
-([what was seen](first_deploy_of_the_tower.md#record)). The owner's steps for the first deploy: [first_deploy_of_the_tower.md](first_deploy_of_the_tower.md).
+**State today (29 Dec 2026):** the switch is on for dev and for prod, on both since today. What was seen:
+[on dev](first_deploy_of_the_tower.md#record), [on prod](prod_and_deploys.md#record-the-move-of-29-dec-2026). The owner's steps for the first deploy: [first_deploy_of_the_tower.md](first_deploy_of_the_tower.md).
 How a case moves through the code: [start here](../guide/start_here.md).
 
 ```bash

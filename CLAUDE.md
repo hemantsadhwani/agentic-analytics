@@ -4,11 +4,11 @@ Public repo, and the ONLY home of this product (6 Dec 2026). It is the **Sales C
 sales, explains what changed and proposes the next step; a person approves. Around it: a sales chat, reports, forecasts and
 investigations. A model writes the words; a deterministic checker owns every number. Never build it in a second copy.
 
-**State on 29 Dec 2026.** Live: chat, reports, forecasts, investigations, the demand agent. **On dev since 29 Dec 2026
-(release-ce5c13a), nothing of it on prod:** the control tower, the action agent, the tickets server, the feedback file, the improvement team.
-Four replays ran on real models there: about $0.002 of model cost a case, under a minute from the button to "Needs a person", and tickets opened in Jira
-after an approver's yes. **Not run yet:** the improvement team and its planted-fault proof
-([what was seen](docs/runbooks/first_deploy_of_the_tower.md#record), [plan and record](docs/plans/2026-12-29-sales-control-tower.md)).
+**State on 29 Dec 2026.** Live on prod: chat, reports, forecasts, investigations, the demand agent. **Since 29 Dec 2026 (release-103e845) also:**
+the control tower, the action agent, the tickets server with Jira, the feedback record, versions and the release gate, long investigations, and the sales
+pipeline with its warehouse ([what was done and measured](docs/runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)). Dev runs the same release
+([what was seen there](docs/runbooks/first_deploy_of_the_tower.md#record)). **Off on prod:** the improvement team. Its AWS half is on dev only. **Not run yet:** that team
+and its planted-fault proof ([plan and record](docs/plans/2026-12-29-sales-control-tower.md)). The nightly feedback file has not been seen written yet.
 
 **Deployed only from this repo by GitHub Actions** (role `aref-deploy` trusts this repo's
 `main` and environment `prod`): prod https://d3qg87rr4x62it.cloudfront.net,
@@ -70,7 +70,7 @@ tower's step role may open a ticket (`TICKETS_WRITERS`). Owners and limits: `spe
 
 **Investigations** (ADR-0035). `gate.py` (code) > every split measured by code (`code_first.py`) > four specialists at once > `checker.py` (code) > at most one more
 round > `writer.py`. The planner model plans only when no part stands out (`rules.yaml` `planner`, `INVESTIGATE_PLANNER`). Switches: `INVESTIGATE_ENABLED`, `PLANNER_MODEL`.
-The long form (`agents/investigation/long/`, ADR-0049) is a Step Functions job: on in dev, off on prod.
+The long form (`agents/investigation/long/`, ADR-0049) is a Step Functions job: on dev since 28 Dec 2026, live on prod since 29 Dec 2026.
 
 **The demand agent** (ADR-0036). Two Lambdas on the forecast job's image. Two tokens on a person's request; the tower asks as itself with the scope
 `review.request.tower`. "Keep" and "watch" end by themselves; "re-evaluate" waits for a demand planner, never the asker. `contracts.py` is frozen (version 1).
@@ -86,7 +86,7 @@ off; its sealed set is spent, so a change of its question needs a new set. A cha
 needs a PERSON's release (`eval/own_texts.py`): never give it yourself, never re-run until it passes.
 
 **Sales data** (ADR-0047, ADR-0050). `specs/sales_tables.yaml` is the contract, read by the code AND by Terraform; after a change:
-`python -m sales_pipeline contract --write`. Models write SQLite's SQL; `data/postgres_sql.py` translates it for Aurora DSQL. On in dev, off on prod.
+`python -m sales_pipeline contract --write`. Models write SQLite's SQL; `data/postgres_sql.py` translates it for Aurora DSQL. On dev since 28 Dec 2026, live on prod since 29 Dec 2026.
 
 **Tracing** (ADR-0037). OpenTelemetry with its GenAI names, as log lines (`AR_TRACE_EXPORT=log`) or to CloudWatch (`otlp`); `AR_TRACING=off` wins. No text in spans
 unless `AR_TRACE_CONTENT=1`. `jsonlines.py` is the ONE writer of log lines. `/ops` shows the last 24 hours, with no text and no user id.

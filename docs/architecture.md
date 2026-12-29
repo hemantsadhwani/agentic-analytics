@@ -10,8 +10,8 @@ The chatbot links a question to tables and metrics in code. Then a model writes 
 The tables in "More detail" show where each rule is enforced.
 
 **State on 29 Dec 2026:** reports, chat, investigations and the demand agent are live. The control tower and the action
-agent are on dev since 29 Dec 2026, not on prod ([what was seen](runbooks/first_deploy_of_the_tower.md#record)). The improvement team's AWS half is on
-dev too, and has never run.
+agent are live on prod since 29 Dec 2026 ([what was done and measured](runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)). The improvement team's AWS half is on
+dev only, and has never run.
 
 ## Picture
 
@@ -205,7 +205,7 @@ inside one request, and never waits for a person. So it has no checkpointer
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
 kept 90 days; `agents/investigation/record.py`).
 
-### Long investigations: the same team as a job (ADR-0049, on in dev, not on prod)
+### Long investigations: the same team as a job (ADR-0049, live on prod since 29 Dec 2026)
 
 The quick route above lives in one request. When it stops at a limit, the page offers to continue. The long one is a job on AWS Step Functions, and each
 step is one short call of the function `aref-<env>-long`:
@@ -272,7 +272,7 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports from its `core/` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` and `prompts`
 (`tests/demand_agent/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
-### The Sales Control Tower (ADR-0053, on dev since 29 Dec 2026, not on prod)
+### The Sales Control Tower (ADR-0053, live on prod since 29 Dec 2026)
 
 One case is two short runs of one AWS Step Functions state machine. Nothing waits inside AWS between them.
 
@@ -344,7 +344,7 @@ flowchart LR
 | `data/schema_graph/` | Schema graph from SQLite metadata + `specs/metrics.yaml`; deterministic `link()`; JSON dump. |
 | `agents/sales_chat/sql_writer.py` | `write_sql` (one structured call over the linked subset, guarded) and `execute` (read-only, linked tables only). |
 | `agents/sales_chat/ask.py` | CLI: question → linked subset → SQL → rows. |
-| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). On dev since 28 Dec 2026, off on prod. With the warehouse on (ADR-0050) the site reads its published version from Aurora DSQL. |
+| `sales_pipeline/` (its own package) | Sales files → raw → silver → gold, a balance check, one pointer to the live version (ADR-0047). On dev since 28 Dec 2026, live on prod since 29 Dec 2026. With the warehouse on, as it is in both (ADR-0050), the site reads its published version from Aurora DSQL. |
 
 ### Properties and where each one is enforced
 

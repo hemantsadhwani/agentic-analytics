@@ -3,7 +3,7 @@
 How to switch long investigations on, watch one, stop a stuck one, delete a past case, and switch it
 all off. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today:** switched on in dev on 28 Dec 2026. Not on prod.
+**State today:** switched on in dev on 28 Dec 2026, and on prod on 29 Dec 2026 ([the record](prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
@@ -12,7 +12,7 @@ TF=terraform          # 1.11+
 
 ## 1. Switch it on
 
-`long_investigations_enabled` is `true` in dev and `false` in prod. Off, one thing exists: a rule on the artifacts bucket that
+`long_investigations_enabled` is `true` in dev. In prod its default is `false`, and a GitHub variable sets it to `true` since 29 Dec 2026. Off, one thing exists: a rule on the artifacts bucket that
 deletes files under `reports/long/` after 90 days.
 
 **No new permission is needed.** The right to ask the user pool for a person's groups (`AskWhoAPersonIs`) was

@@ -3,8 +3,9 @@
 The owner's steps, in order: first dev, then the improvement team's GitHub half, then the right that a promote to
 prod needs. Each step has its command and what to expect.
 
-**State today (29 Dec 2026):** the tower is on dev, first as release-2b7adfa and since the evening as release-ce5c13a, and
-cases have run there on real models. What was seen is in the [record](#record) at the end. Nothing of it is on prod. Not run
+**State today (29 Dec 2026):** the tower is on dev, first as release-2b7adfa and now as release-103e845, and cases have run
+there on real models. What was seen is in the [record](#record) at the end. The same release is live on prod since today
+([the record of that move](prod_and_deploys.md#record-the-move-of-29-dec-2026)). Not run
 yet: the improvement team and its planted-fault proof. The counts below come from Terraform plans on a computer, against a
 stand-in for AWS.
 
@@ -42,6 +43,7 @@ settings and code, and feedback files are deleted after 90 days.
 **On prod nothing of the tower exists until its switches are on.** They are GitHub variables, and unset means off
 ([prod_and_deploys.md](prod_and_deploys.md), part H). The release still brings the new pages and
 the 14 routes. They then say that the tower is switched off. The nightly feedback file is not behind a switch.
+The tower's switches are on since 29 Dec 2026; the improvement team's is not.
 
 **Cost when idle:** about $0.50 a month for the alarms, and $0.40 for the Jira secret. The models of dev stop at the
 product's daily budget, $0.20 for everybody together.
@@ -94,8 +96,8 @@ product's daily budget, $0.20 for everybody together.
 6. **Finish the improvement team's GitHub half.** [improvement_team.md](improvement_team.md), section 2, steps 3 and 4:
    the repository variable `AWS_IMPROVE_ROLE_ARN`, and the setting that lets Actions create pull requests.
 
-7. **Before the first promote: give the deploy role the release gate's right.** The gate asks real models 36
-   questions, and the role may not call the product's two text models yet. This is the only change to the bootstrap.
+7. **Before the first promote: give the deploy role the release gate's right.** Done on 29 Dec 2026. The gate asks
+   real models 36 questions. Without this step the role may not call the product's two text models. This is the only change to the bootstrap.
    ```bash
    $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
    $TF -chdir=infra/bootstrap apply bootstrap.tfplan
@@ -104,7 +106,7 @@ product's daily budget, $0.20 for everybody together.
    `aref-deploy`. If the plan names more, read it before you apply.
    Without this step the promote stops at the gate, before anything in prod changes.
 
-8. **Promote, when the owner says so.** It takes two promotes of the same release, with GitHub variables set before each:
+8. **Promote, when the owner says so.** Done on 29 Dec 2026. It takes two promotes of the same release, with GitHub variables set before each:
    [prod_and_deploys.md](prod_and_deploys.md), part H. The first gate asks every
    agent, because prod's release has no record to compare with. It stops at $0.10.
 
@@ -128,7 +130,6 @@ product's daily budget, $0.20 for everybody together.
 | 5. June 2013 on dev, with the new words | 29 Dec 2026 | One replay opened 5 cases within 10 seconds. The biggest: all products, forecast 11,505 units, sold 9,662, 16.02% under. It waited for a person 57 seconds after the press: investigation 7 seconds, the forecast team's agent about 30. Four tickets were drafted and each sentence about a part was checked against its case: all true. One case closed with no ticket, because nothing stood out. The page sent 68 requests in 87 seconds and none was refused. An approval with an edit opened its ticket in Jira in 5 seconds. A rejection with the new reason "A fact is wrong" was kept. A reload and a ticket's link both showed the signed-in person's cases. The models cost $0.0017 to $0.0042 for one case, about $0.013 for the run. |
 | The release gate, by hand, against dev's release | 29 Dec 2026 | release-ce5c13a on the real models, for $0.012. Sales chat 12 of 12, investigation 7 of 7, demand agent 6 of 6, report 4 of 4. Action 6 of 7, under its pass mark of 0.90, so the gate **refused** the release. In that case the model wrote two opening sentences where one was allowed, twice; code's own text was used, and the ticket was right. On all 21 action cases the model passed 17. The prompt said "at most 1"; it now says "exactly one short sentence", and the model passed 21 of 21, in two runs. |
 | The release gate again, and the new prompt on dev | 29 Dec 2026 | release-d6859a0, the release with the reworded prompt. On dev a June 2013 replay drafted four tickets: each opening was one sentence with the right units, and each sentence by code was true. The gate, by hand on the real models: action 7 of 7, demand agent 6 of 6, investigation 7 of 7, report 4 of 4, sales chat 12 of 12. **Passed**, for $0.0011: 36 of 42 replies were read back from the first run. The warm-up link was pressed once: 22 seconds to the first waiting case and 49 seconds for all five, with the forecast team's verdicts of that day reused. |
-| What the gate still needs before a promote | 29 Dec 2026 | The first try stopped before any model call: `DOC_INDEX_BUCKET is not set`. The gate's document questions read dev's document index. **Changed since:** the promote workflow now names that index. The deploy role needs no new right for it: each deploy to dev fills and searches the same index with the same embeddings model, and a test compares the role's policies with what the gate does. **The owner still applies** step 7, the right to ask the two text models. Offline, all questions passed with only the packages that the workflow installs. The gate has not run inside a promote yet. |
+| What the gate still needs before a promote | 29 Dec 2026 | The first try stopped before any model call: `DOC_INDEX_BUCKET is not set`. The gate's document questions read dev's document index. **Changed since:** the promote workflow now names that index. The deploy role needs no new right for it: each deploy to dev fills and searches the same index with the same embeddings model, and a test compares the role's policies with what the gate does. Step 7, the right to ask the two text models, was applied later the same day. Offline, all questions passed with only the packages that the workflow installs. |
 | Not run yet | | The improvement team and its planted-fault proof. The nightly feedback file has not been seen to run. |
-| 7. Bootstrap plan line | | |
-| 8. Gate scores and cost | | |
+| 7 and 8. The gate's right, and the promote to prod | 29 Dec 2026 | release-103e845, live on prod. Plan lines, gate and checks are in [the record of the move](prod_and_deploys.md#record-the-move-of-29-dec-2026). |

@@ -131,7 +131,7 @@ that topic; prod mails the address in the repository variable `PROD_ALARM_EMAIL`
 | `aref-<env>-ingest-failed` | A run of the document pipeline failed ([runbook](ingestion.md)) |
 | `aref-<env>-sales-failed`, `aref-<env>-sales-timed-out` | A run of the sales pipeline needs a person ([runbook](sales_pipeline.md)) |
 | `aref-<env>-long-failed` | A long investigation failed ([runbook](long_investigations.md)) |
-| `aref-<env>-tower-failed` | A run of the control tower failed after its retries ([runbook](control_tower.md)); on dev since 29 Dec 2026, not on prod |
+| `aref-<env>-tower-failed` | A run of the control tower failed after its retries ([runbook](control_tower.md)); on dev and on prod since 29 Dec 2026 |
 | `aref-<env>-improve-failed`, `aref-<env>-improve-timed-out` | A run of the improvement team did not end ([runbook](improvement_team.md)); on dev since 29 Dec 2026, not on prod |
 | `aref-<env>-guardrail-skipped` | A Bedrock guardrail check failed and the answer went on without it. Look for `guardrail_skipped` lines |
 

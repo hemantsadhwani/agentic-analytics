@@ -1,6 +1,6 @@
 # 47. How does sales data become a number we can trust, and trace?
 
-**Status:** chosen 27 Dec 2026. On dev since 28 Dec 2026. Off on prod.
+**Status:** chosen 27 Dec 2026. On dev since 28 Dec 2026. Live on prod since 29 Dec 2026 ([the record](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 **In one line:** Keep the original, clean it once, count that nothing was lost, then switch.
 
@@ -38,7 +38,7 @@ flowchart LR
 | Spark on Glue | Made for data that does not fit one computer. Ours is 210,049 rows; a whole run takes 6 seconds on a laptop |
 
 ## What it cannot do yet
-- It has run on dev only, and only on the sample company's files.
+- It has run only on the sample company's files, on dev and on prod.
 - There is one source system. A second one, with its own product codes, needs a table that maps codes to ids.
 - A file that is late waits quietly: the old version stays, but no alarm rings.
 - **An approved sender is only a folder name.** Whoever may write to `incoming/` can write to every sender's folder. What

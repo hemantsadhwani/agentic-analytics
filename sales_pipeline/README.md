@@ -1,7 +1,7 @@
 # The sales data pipeline
 
-Sales files go in, and agreed tables come out ([ADR-0047](../docs/adr/0047-sales-data-pipeline.md)). No model is called anywhere here. On in dev since 28 Dec 2026,
-off on prod. A good run is also what starts the control tower's look at the newest month (on dev since 29 Dec 2026, not on prod).
+Sales files go in, and agreed tables come out ([ADR-0047](../docs/adr/0047-sales-data-pipeline.md)). No model is called anywhere here. On dev since 28 Dec 2026,
+live on prod since 29 Dec 2026. A good run is also what starts the control tower's look at the newest month.
 
 Three layers:
 - **Raw:** the exact copy of each file.

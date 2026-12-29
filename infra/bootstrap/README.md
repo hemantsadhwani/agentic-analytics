@@ -15,7 +15,7 @@ CI cannot make its own rights. So a person applies this small stack by hand, onc
 | File | What the deploy role may do with it |
 |---|---|
 | `deploy_policy.json.tftpl` | make and change `aref-dev-*` and `aref-prod-*` resources |
-| `release_gate_policy.json.tftpl` | ask two text models before a promote. **Not applied yet**. The gate's document questions need no line here: `deploy_policy` and `document_index_policy` allow them |
+| `release_gate_policy.json.tftpl` | ask two text models before a promote. Applied on 29 Dec 2026. The gate's document questions need no line here: `deploy_policy` and `document_index_policy` allow them |
 | `document_index_policy.json.tftpl`, `guardrail_policy.json.tftpl`, `malware_scan_policy.json.tftpl`, `sales_policy.json.tftpl`, `secrets_policy.json.tftpl`, `warehouse_policy.json.tftpl` | one more part of the product each |
 | `variables.tf`, `outputs.tf`, `versions.tf` | settings, results, versions |
 

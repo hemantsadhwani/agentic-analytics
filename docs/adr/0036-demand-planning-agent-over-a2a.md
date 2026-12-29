@@ -4,7 +4,7 @@
 
 **Amended 17 Dec 2026** (section "What changed on 17 Dec 2026"): the agent completes a review itself when its verdict asks for nothing, a planner signs only a verdict that asks for a model review, and a month can be reviewed again.
 
-**Amended 29 Dec 2026** (last section): the control tower may ask for a review without a person. On dev since 29 Dec 2026, not on prod. It was seen working there ([the record](../runbooks/first_deploy_of_the_tower.md#record)).
+**Amended 29 Dec 2026** (last section): the control tower may ask for a review without a person. On dev and live on prod since 29 Dec 2026. It was seen working on both ([dev](../runbooks/first_deploy_of_the_tower.md#record), [prod](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 **In one line:** The sales assistant can now ask a second, separately deployed agent to review a forecast. The two exchange typed parts over the A2A protocol, each trusts only its own data, and the second agent's own person signs a result that asks people to act.
 
@@ -235,4 +235,4 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 
 **What it cannot do.** The tower uses the sales assistant's own client, because the door trusts one client id. So the scope says which kind of request it is. It does not prove which of our functions sent it.
 
-**Where it is.** The door: `demand_agent/door.py`. The caller: `agentic_reporting/core/demand_review/tower.py`. The agent card lists the scope as a second way to sign in for the review skill. The scope is in `infra/modules/app/demand.tf`. Tested offline over the real A2A messages (`tests/demand_agent/test_demand_tower.py`), and seen working on dev on 29 Dec 2026 ([the record](../runbooks/first_deploy_of_the_tower.md#record)).
+**Where it is.** The door: `demand_agent/door.py`. The caller: `agentic_reporting/core/demand_review/tower.py`. The agent card lists the scope as a second way to sign in for the review skill. The scope is in `infra/modules/app/demand.tf`. Tested offline over the real A2A messages (`tests/demand_agent/test_demand_tower.py`), and seen working on 29 Dec 2026, on dev ([the record](../runbooks/first_deploy_of_the_tower.md#record)) and on prod ([the record](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).

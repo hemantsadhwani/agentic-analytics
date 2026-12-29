@@ -1,6 +1,6 @@
 # 50. Where does the live site read its sales and forecast numbers?
 
-**Status:** chosen 28 Dec 2026. Loaded into Aurora DSQL on dev and compared there the same day. Off on prod.
+**Status:** chosen 28 Dec 2026. Loaded into Aurora DSQL on dev and compared there the same day. Live on prod since 29 Dec 2026, after the same comparison there ([the record](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 **In one line:** The numbers live in one shared database; the app keeps only the names, and code translates its SQL.
 

@@ -506,7 +506,7 @@ report's inline style and script.
 
 ## Part G: the right the release gate needs (ADR-0057)
 
-Not applied yet (29 Dec 2026). Until it is, a promote of a release whose agents changed stops at the gate, before
+Applied on 29 Dec 2026. Without it, a promote of a release whose agents changed stops at the gate, before
 anything in prod changes.
 
 40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
@@ -525,6 +525,8 @@ anything in prod changes.
 GitHub repository variables decide what prod switches on (**Settings → Secrets and variables → Actions → Variables**).
 The workflow hands them to Terraform. So the release that dev tested stays as it is, and **a switch is a promote of the same
 release**. Set the variables first, then press **Run workflow**: a run reads them when it starts.
+
+Both moves were made on 29 Dec 2026. What they showed is in [the record](#record-the-move-of-29-dec-2026) at the end of this part.
 
 **Why two moves.** With `read`, the app opens a file of the sales database when it starts. An empty database has no such file,
 and prod would be down. So the first move makes the database, a person fills it, and the second move reads it.
@@ -601,6 +603,41 @@ deletes them, and the guard stops it. Promote a newer release, or go back from `
 export TF_VAR_sales_pipeline_enabled=true TF_VAR_sales_warehouse=read TF_VAR_long_investigations_enabled=true \
   TF_VAR_control_tower_enabled=true TF_VAR_tickets_enabled=true TF_VAR_jira_secret_name=aref-prod-jira
 ```
+
+### Record: the move of 29 Dec 2026
+
+One release, release-103e845, promoted twice. Dev runs the same release. All of it was seen on 29 Dec 2026.
+
+| Step | What was seen |
+|---|---|
+| 40. The release gate's right | Applied: 2 added, 0 changed, 0 destroyed |
+| 41. First promote (run #17): `PROD_SALES_PIPELINE=true`, `PROD_SALES_WAREHOUSE=load` | The gate ran inside a promote for the first time and passed: 41 recorded replies read back, 1 asked. Plan: `84 to add, 17 to change, 0 to destroy`. The warehouse step answered `{"status": "granted"}`. Smoke test green |
+| 42 and 43. The 14 sample files, and one run of the sales pipeline | Ended in `Done` in about 25 seconds: 14 files landed, 29 tables changed |
+| 44. The comparison, on prod's database | 704 stored statements: 604 same; 11 same, rows in another order; 2 same but for a half cent; 55 refused today too; 32 refused only by the warehouse; **0 different**. `FactSales`: 121,253 rows (60,398 internet, 60,855 reseller), $109,809,274.20, the same as dev |
+| 45. Before the second move | The index of past cases was there. The Jira check said `Jira reachable, project SCT found` |
+| 46. Second promote (run #18): the variables of the second move, `PROD_IMPROVEMENT` unset | The gate passed: no agent had changed. Plan: `40 to add, 10 to change, 0 to destroy`. Smoke test green |
+| 47. The forecast pipeline, once | 48.4 seconds. Champion `auto_arima`: WAPE (the error as a share of sales) 25.6%, against the baseline's 31.5% |
+
+**The checks on prod after the second promote**
+
+| Check | What was seen |
+|---|---|
+| The 13 example questions of the Ask page | Each gave the same status, table and code-written text as dev |
+| The 3 example investigations | Answered in 9.5, 10.3 and 4.6 seconds. Models: $0.0020, $0.0019 and $0.0014. No task failed |
+| One replay of June 2013, started by a signed-in approver | 5 cases within 10 seconds of the press. The first needed a person within about 30 seconds, three within about 70. One, "Components in France", closed as "No action needed" |
+| Its case "All products sold 16% under forecast in June 2013" | Forecast 11,505 units, sold 9,662, 16.02% under. Investigation 7.7 seconds. Demand agent 32.2 seconds, verdict "Watch this series". The ticket was approved with an edit (reason "Wording") and opened in Jira in 5.5 seconds, with `[Replay]` in its title and the labels `case-<id>` and `replay`. Models: $0.00158 |
+| How that case ran, on its page | It names the investigation skill, the demand agent's note and the ticket prompt, each with its hash, and release-103e845. Quality counted the edit |
+| One demand review, asked by a signed-in person | Completed by the agent, verdict "watch" |
+| One long investigation: "Why did Bikes sales in Europe fall in June 2012?" | Done in under 90 seconds: 2 rounds, 2 model calls, $0.0014 of its $0.05 limit. Its past case was kept |
+| The pages | A chat with the follow-up "and France?", Approvals (the audit trail shows the decision), Agents, Quality (all five agents 100% for this release) and Operations (0 errors) read right |
+| Alarms, logs, runs | All 14 `aref-prod-*` alarms OK. No error line in any prod function's log. No failed Step Functions run |
+
+**Not done, or not seen yet**
+
+- The improvement team is off on prod (`PROD_IMPROVEMENT` unset) and has never run anywhere. Its planted-fault proof has not run.
+- No report run was started on prod that day. The Reports page was only read.
+- The nightly feedback file has not been seen written on prod yet.
+- That a role other than the tower's cannot open a ticket was not tested on AWS, only offline.
 
 ## What could fail on the first run (most likely first)
 
