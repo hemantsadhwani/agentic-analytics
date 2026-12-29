@@ -1,6 +1,6 @@
 # 55. What may the agents do outside the product?
 
-**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). Not deployed yet, and not run on real models. Tested against a small Jira of our own, not yet against the real one.
+**Status:** Decided and built on 29 Dec 2026 (`agentic_reporting/agents/action/`). On dev since 29 Dec 2026, not on prod. Real models drafted tickets there, and an approver's yes opened tickets in the real Jira ([what was seen](../runbooks/first_deploy_of_the_tower.md#record)).
 
 **Changed on 29 Dec 2026, after the first run on real models (on dev).** The model writes less than this page first said. It writes the title and the opening. Code writes the sentence about the part and the ask.
 - **What was seen:** five tickets were read. Four said something untrue, and every number in them was one of the facts. An example: "The Reseller split fell by 245 units, more than the whole change." The part fell by 229 of 245 units.
@@ -44,8 +44,8 @@ flowchart LR
 | Only Jira | The product would not run without an outside account |
 
 ## What it cannot do yet
-- **No ticket has been opened in the real Jira yet.** How often a real model's draft passes the check is not measured.
-- The role check on the tool was tested offline only. AWS has not run it yet.
+- How often a real model's draft passes the check is not measured.
+- On dev the tower's own role opened tickets. That the tool refuses every other role was tested offline only.
 - The chat service may write to the whole state table, and the built-in tickets are in it. So the check guards Jira and the tool, not that table.
 - The rules find a person's name only after a title or a greeting ("Dr. Miller", "Dear Jane"). Code cannot tell a bare name from a product.
 - Jira's status is polled. Jira does not call us when a ticket is closed.

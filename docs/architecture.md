@@ -9,8 +9,9 @@ A report runs fixed steps and pauses for an approver.
 The chatbot links a question to tables and metrics in code. Then a model writes one query, and code guards it.
 The tables in "More detail" show where each rule is enforced.
 
-**State on 29 Dec 2026:** reports, chat, investigations and the demand agent are live. The control tower, the action
-agent and the improvement team are built, not deployed yet.
+**State on 29 Dec 2026:** reports, chat, investigations and the demand agent are live. The control tower and the action
+agent are on dev since 29 Dec 2026, not on prod ([what was seen](runbooks/first_deploy_of_the_tower.md#record)). The improvement team's AWS half is on
+dev too, and has never run.
 
 ## Picture
 
@@ -271,7 +272,7 @@ copy of the typed parts, and a test proves it equals the agent's.
 `demand_agent` imports from its `core/` only `tokens`, `identity`, `providers`, `tracing`, `jsonlines` and `prompts`
 (`tests/demand_agent/test_demand_boundary.py`). Nothing the agent says enters a prompt on the sales side.
 
-### The Sales Control Tower (ADR-0053, built, not deployed yet)
+### The Sales Control Tower (ADR-0053, on dev since 29 Dec 2026, not on prod)
 
 One case is two short runs of one AWS Step Functions state machine. Nothing waits inside AWS between them.
 

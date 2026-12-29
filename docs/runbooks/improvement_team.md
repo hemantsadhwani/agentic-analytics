@@ -3,8 +3,8 @@
 How to switch the team on, start a run, turn its diagnoses into a pull request, and stop it. Profile `agentic`,
 ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today (29 Dec 2026):** built, not deployed. The switch is on for dev and off for prod. Its proof on real
-models has not run, so no command on this page that needs AWS has been run.
+**State today (29 Dec 2026):** the AWS half is on dev since today and has never run. The GitHub half still needs
+section 2. The switch is off for prod. The proof on real models has not run.
 What the team does and why: [its README](../../agentic_reporting/agents/improvement/README.md) and
 [ADR-0058](../adr/0058-the-improvement-team.md).
 

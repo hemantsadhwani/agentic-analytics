@@ -1,6 +1,6 @@
 # 57. Which prompt gave this answer?
 
-**Status:** Decided and built 29 Dec 2026. Not deployed yet. The release gate has not run on the real models yet.
+**Status:** Decided and built 29 Dec 2026. On dev since 29 Dec 2026, not on prod. The release gate has not run on the real models yet.
 
 **In one line:** Every prompt is a file with a hash, every agent has one page of facts, every release has a record, and no release reaches prod before the real models passed a fixed set of questions.
 

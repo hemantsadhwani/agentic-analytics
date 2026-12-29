@@ -5,7 +5,7 @@
 It presses the replay button for every month of ``datasets/golden/tower_cases.json`` in ``TowerWorld``: the
 watcher, the store, the state machine's own definition, the investigation's code, the demand agent and the
 action agent are real; the models are scripted. So it proves the workflow, not a model.
-A real run needs a deployed tower, and has not been made: real seconds are not measured.
+Real seconds and dollars were seen on dev: docs/runbooks/first_deploy_of_the_tower.md, "Record".
 
 Every month runs twice. The second time each step's worker is killed once after its work was done and
 before AWS heard of it. The cases, their ends and the dollars must be the same.

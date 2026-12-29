@@ -1,6 +1,6 @@
 # 54. How do the agents talk to each other?
 
-**Status:** Decided 29 Dec 2026. Typed state, MCP (to the forecast store) and A2A run in the product today. The tower's use of all three, the tickets server and the files for the improvement team are built, not deployed yet, and not run on real models.
+**Status:** Decided 29 Dec 2026. Typed state, MCP (to the forecast store) and A2A run in the product today. The tower's use of all three and the tickets server are on dev since 29 Dec 2026, not on prod. Cases ran there on real models ([what was seen](../runbooks/first_deploy_of_the_tower.md#record)). The nightly file for the improvement team is on dev too; its export has not been seen to run.
 
 **In one line:** Typed state inside a team, MCP to a tool, A2A only to another team's agent, and files for the improvement team.
 
@@ -38,7 +38,7 @@ flowchart LR
 | A live connection to the improvement team | What reads users' traces must not be able to call the product |
 
 ## What it cannot do yet
-- **The tower asks as itself.** No person is signed in when a case opens, so its request carries a scope of its own ([ADR-0036](0036-demand-planning-agent-over-a2a.md), amended). Tested offline, not deployed yet.
+- **The tower asks as itself.** No person is signed in when a case opens, so its request carries a scope of its own ([ADR-0036](0036-demand-planning-agent-over-a2a.md), amended). It works on dev and is not on prod.
 - Both teams run in one AWS account. The border between them is sign-in, not the account.
 
 ## Try it

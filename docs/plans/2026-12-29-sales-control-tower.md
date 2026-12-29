@@ -2,7 +2,7 @@
 
 **Size:** risky (a new workflow, a first action outside the product, a new right between two agents, every file path)
 **Date:** 2026-12-29
-**Status:** approved by the owner on 29 Dec 2026. **Built the same day. Not deployed yet, and not run on real models.** The [record](#record) at the end says what was proven, and what was not.
+**Status:** approved by the owner on 29 Dec 2026. **Built the same day. On dev since 29 Dec 2026, not on prod.** Cases ran there on real models ([what was seen](../runbooks/first_deploy_of_the_tower.md#record)). The [record](#record) at the end says what was proven, and what was not.
 
 ## Goal
 The product watches sales by itself, explains each miss, proposes one next step and waits for a person. Every decision becomes feedback, and failures become tests and fixes.
@@ -199,16 +199,16 @@ As of 29 Dec 2026.
 
 | Part | State | Decision page |
 |---|---|---|
-| Watch, case, two runs, live board, replay button | built, tested offline | [0053](../adr/0053-sales-control-tower.md) |
-| The tower asks the demand agent over A2A | built, tested offline | [0054](../adr/0054-how-the-agents-talk.md) |
-| Action agent, rules, approvals, tickets server, Jira | built, tested offline against a small Jira of our own; not against the real one | [0055](../adr/0055-one-action-behind-an-approval.md) |
-| Feedback record and nightly file | built, tested offline | [0056](../adr/0056-one-feedback-record.md) |
-| Prompt files, `agent.yaml`, release record, release gate | built; the gate has not asked the real models yet | [0057](../adr/0057-prompts-agents-and-releases-have-versions.md) |
-| Improvement team | built; its proof on real models has not run | [0058](../adr/0058-the-improvement-team.md) |
-| Screens | built; browser tests run on prepared page data, not on a deployed site | - |
+| Watch, case, two runs, live board, replay button | on dev; replays ran on real models | [0053](../adr/0053-sales-control-tower.md) |
+| The tower asks the demand agent over A2A | on dev; seen working | [0054](../adr/0054-how-the-agents-talk.md) |
+| Action agent, rules, approvals, tickets server, Jira | on dev; tickets were opened in the real Jira after an approver's yes | [0055](../adr/0055-one-action-behind-an-approval.md) |
+| Feedback record and nightly file | on dev; the nightly export has not been seen to run | [0056](../adr/0056-one-feedback-record.md) |
+| Prompt files, `agent.yaml`, release record, release gate | the first three are on dev; the gate has not asked the real models yet | [0057](../adr/0057-prompts-agents-and-releases-have-versions.md) |
+| Improvement team | its AWS half is on dev and has never run; its GitHub half needs the owner's steps; its proof on real models has not run | [0058](../adr/0058-the-improvement-team.md) |
+| Screens | on dev; browser tests run on prepared page data, not on a deployed site | - |
 | Folders and lean code | done; no product file is over 600 lines. The product has about 60,000 lines of Python, 55,804 before the build | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
 
-- **Nothing is deployed.** The owner's steps for dev: [the first deploy](../runbooks/first_deploy_of_the_tower.md).
-- **Not measured:** the seconds and the dollars of a case, and how often a real model's ticket text passes its check.
+- **Nothing of it is on prod.** The owner's steps: [the first deploy](../runbooks/first_deploy_of_the_tower.md). The seconds and the dollars of a case on dev are in [its record](../runbooks/first_deploy_of_the_tower.md#record).
+- **Not measured:** anything on prod, and how often a real model's ticket text passes its check.
 - **One thing changed while building:** the plan had one run that waits for a person. It became two short runs, and the reason is in part 2.
 - **Proof, offline and free:** `python -m eval.tower_eval --fake`, `python -m eval.action_eval --fake`, `python -m eval.release_gate --fake`, `python -m eval.improvement_proof --fake` and `pytest -q`.

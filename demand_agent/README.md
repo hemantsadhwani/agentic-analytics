@@ -4,7 +4,7 @@ A second agent that owns forecasting. It is deployed on its own, with its own da
 it over **A2A**, the open protocol for giving another agent a job
 ([ADR-0036](../docs/adr/0036-demand-planning-agent-over-a2a.md)). It does one thing: review one forecast for one month.
 
-Live on prod since 16 Dec 2026. The request from the control tower, without a person, is built and not deployed yet.
+Live on prod since 16 Dec 2026. The request from the control tower, without a person, is on dev since 29 Dec 2026, not on prod.
 
 ## Start reading here
 1. `worker.py`: one review, from the agent's own data to a verdict.

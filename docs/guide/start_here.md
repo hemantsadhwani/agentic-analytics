@@ -5,8 +5,9 @@
 This page follows one case file by file, in the order the code runs. The case is from the sample data:
 in June 2013 the forecast for all products was 11,505 units, and 9,662 were sold.
 
-**State on 29 Dec 2026:** built, not deployed yet. Not run on real models. The figures of the case are from the
-sample data. The seconds and the dollars of a case are not measured.
+**State:** on dev since 29 Dec 2026, not on prod. Cases of July and September 2013 ran there on real
+models: [the seconds, the dollars and the ticket](../runbooks/first_deploy_of_the_tower.md#record). The June case on this page has
+not run on dev. Its figures are from the sample data.
 
 ## The way of a case
 

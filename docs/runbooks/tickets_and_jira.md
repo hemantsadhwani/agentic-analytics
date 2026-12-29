@@ -3,8 +3,8 @@
 How to turn Jira on and off, change its token, act when Jira is down, and find a ticket from a case and
 back. Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`; every name starts with `aref-<env>`.
 
-**State today (29 Dec 2026):** built, not deployed. The [first deploy](first_deploy_of_the_tower.md) switches it on in dev, with Jira. It is
-off on prod. It was tested against a small Jira of our own; section 2 is the first test on the real one.
+**State today (29 Dec 2026):** on dev since today, with Jira; off on prod. Tickets were opened in the real Jira from there,
+each after an approver's yes ([what was seen](first_deploy_of_the_tower.md#record)).
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 PYTHONIOENCODING=utf-8 MSYS_NO_PATHCONV=1

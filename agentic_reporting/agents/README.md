@@ -12,7 +12,7 @@ Each has one folder, and the folder holds all of it.
 | [`improvement/`](improvement/README.md) | Turns recorded failures into a test and a proposed fix | every Monday, or by hand |
 | [`../../demand_agent/`](../../demand_agent/README.md) | Reviews a forecast. Another team's agent, deployed on its own | the page or the control tower asks over A2A |
 
-`action/` and `improvement/` are built and not deployed yet (29 Dec 2026).
+`action/` is on dev since 29 Dec 2026, not on prod. The AWS half of `improvement/` is on dev too, and has never run.
 
 ## What every folder has
 | File or folder | What it is |
