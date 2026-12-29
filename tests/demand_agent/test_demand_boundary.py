@@ -2,8 +2,9 @@
 
 * the sales assistant (``agentic_reporting``) never imports the demand agent: it talks to it
   over HTTP only;
-* the demand agent takes from ``agentic_reporting`` only five platform modules: token
-  verification, identity parsing, the model gateway, the tracing set-up and the JSON line writer
+* the demand agent takes from ``agentic_reporting`` only six platform modules: token
+  verification, identity parsing, the model gateway, the tracing set-up, the JSON line writer and
+  the prompt loader
   (``demand_agent/__init__.py``);
 * the Lambda front door loads light: no pandas, no forecasting code, no boto3, no provider;
 * neither Lambda handler imports the laptop-only modules, and those refuse to run in Lambda.
@@ -23,7 +24,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = ("agentic_reporting.core.tokens", "agentic_reporting.core.identity",
            "agentic_reporting.core.providers",
-           "agentic_reporting.core.tracing", "agentic_reporting.core.jsonlines")
+           "agentic_reporting.core.tracing", "agentic_reporting.core.jsonlines",
+           "agentic_reporting.core.prompts")
 LOCAL_ONLY = ("demand_agent.devkeys", "eval.demand_sample", "demand_agent.conformance",
               "demand_agent.__main__")
 HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker")
@@ -84,9 +86,9 @@ def test_importing_the_sales_assistants_demand_review_loads_no_demand_agent() ->
     assert not [m for m in mods if under(m, "demand_agent")]
 
 
-# --- (b) the demand agent's five platform modules ----------------------------------------------
+# --- (b) the demand agent's six platform modules ----------------------------------------------
 
-def test_the_demand_agent_imports_only_five_platform_modules_from_the_sales_assistant() -> None:
+def test_the_demand_agent_imports_only_six_platform_modules_from_the_sales_assistant() -> None:
     used = {m for p in files("demand_agent") for m in imports_of(p) if under(m, "agentic_reporting")}
     assert used, "the agent verifies tokens with agentic_reporting.core.tokens"
     assert all(under(m, ALLOWED) for m in used), sorted(m for m in used if not under(m, ALLOWED))

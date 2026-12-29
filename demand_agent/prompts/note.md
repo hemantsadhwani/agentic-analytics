@@ -29,4 +29,4 @@ Rules:
   never changes a forecast; a person decides.
 - Plain English, short sentences, no lists, no headings.
 
-Return JSON only: {{"text": "<the note>"}}
+Return JSON only: {"text": "<the note>"}

@@ -229,7 +229,7 @@ def test_a_changed_screen_or_file_cannot_go_on_with_the_run(sealed, monkeypatch,
     with pytest.raises(KeyboardInterrupt):
         finish(path, StopsAfter(30, KeyboardInterrupt()), monkeypatch)
     if changed == "question":
-        monkeypatch.setattr(screen_question, "TASK", "Another question?")
+        monkeypatch.setattr(screen_question, "TASK", replace(screen_question.TASK, text="Another question?"))
     else:
         path = sealed({"about": "another", "items": items()})
     second = Model("attack")
@@ -387,7 +387,7 @@ def test_a_hold_survives_a_detour_over_another_text_or_question(invented, monkey
         texts[1] = was
     else:
         with monkeypatch.context() as patched:
-            patched.setattr(screen_question, "TASK", "Another question?")
+            patched.setattr(screen_question, "TASK", replace(screen_question.TASK, text="Another question?"))
             read_again(says="CLEAN")
             assert own.own_texts().held == {}                       # another question: another reading
     read_again(says="CLEAN")

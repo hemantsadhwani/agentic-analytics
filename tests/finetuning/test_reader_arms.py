@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import pytest
@@ -113,6 +114,16 @@ def test_reader_prompt_matches_the_ontology():
     """The product's READER_PROMPT is the names prompt the tuned reader is trained on."""
     from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
     assert arms.ctx_prompt("any question", arms.full_system()) == READER_PROMPT
+
+
+@pytest.mark.parametrize(("name", "sha256"), [
+    ("READER_PROMPT", "7a1af579a533a7dac50b836d4e30247c456760ab6349a79b88bde21a23fad4bd"),
+    ("SYSTEM_PROMPT", "8f0637de6d7ba00b7f4473d933a64149082b378462cae7cb13c68cb8e7af9be4"),
+])
+def test_the_prompt_the_reader_was_trained_on_is_pinned_byte_for_byte(name, sha256):
+    """A changed byte means the tuned reader gets words it was never trained on: train again first."""
+    from agentic_reporting.agents.sales_chat import read_request
+    assert hashlib.sha256(getattr(read_request, name).encode("utf-8")).hexdigest() == sha256
 
 
 def test_reword_checks_keep_the_meaning():

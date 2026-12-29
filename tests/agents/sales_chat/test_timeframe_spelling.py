@@ -39,8 +39,8 @@ def test_a_word_close_to_two_time_words_is_left_alone():
 
 
 def test_the_writer_is_told_when_code_compares_two_periods():
-    from agentic_reporting.agents.sales_chat.sql_writer import SYSTEM_PROMPT
+    from agentic_reporting.agents.sales_chat.sql_writer import SQL_PROMPT
     from agentic_reporting.data.schema_graph import LinkResult
     assert "compare_periods" not in LinkResult("q").subset()
     assert LinkResult("q", compare_periods=True).subset()["compare_periods"] is True
-    assert "compare_periods" in SYSTEM_PROMPT and "GROUP BY" in SYSTEM_PROMPT
+    assert "compare_periods" in SQL_PROMPT.text and "GROUP BY" in SQL_PROMPT.text

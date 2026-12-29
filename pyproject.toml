@@ -86,7 +86,8 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
             "finetuning", "finetuning.reader", "demand_agent", "sales_pipeline"]
 
 [tool.setuptools.package-data]
-# The demand agent's note prompt is read from the package at run time (demand_agent/note.py).
+# Each agent's prompts are read from the package when it starts (agentic_reporting/core/prompts.py).
+agentic_reporting = ["agents/*/prompts/*.md"]
 demand_agent = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
