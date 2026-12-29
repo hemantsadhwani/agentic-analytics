@@ -54,6 +54,7 @@ class _ReadReply(BaseModel):
 
 
 def _usage(vision: Vision, version: str, replies: list[VisionReply]) -> Usage:
+    """What these replies cost together, under the model and the prompt version."""
     return Usage(model=vision.model, prompt_version=version, calls=len(replies),
                  input_tokens=sum(r.input_tokens for r in replies),
                  output_tokens=sum(r.output_tokens for r in replies),

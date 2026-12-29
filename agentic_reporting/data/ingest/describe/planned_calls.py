@@ -17,13 +17,13 @@ from agentic_reporting.data.ingest.describe.cache import (
 )
 from agentic_reporting.data.ingest.describe.readers import (
     Readers,
-    _check_second,
-    _claim,
-    _look_setup,
-    _needs,
-    _second_setup,
+    caption_claim,
+    check_second_reader,
+    reads_needed,
+    second_look_setup,
+    second_read_setup,
 )
-from agentic_reporting.data.ingest.describe.same_numbers import _has_numbers
+from agentic_reporting.data.ingest.describe.same_numbers import has_numbers
 from agentic_reporting.data.ingest.describe.vision import Vision
 from agentic_reporting.data.ingest.model import Caption, Element, ParseResult, Usage, sha256
 from agentic_reporting.data.ingest.pdfpages import render_page
@@ -36,11 +36,11 @@ def plan(parsed: ParseResult, vision: Vision, cache: Cache,
     cached. Items: ``read`` (a scanned page), ``caption`` (a picture; its warm also takes the
     second look when the caption states a number) and ``look`` (only the second look: a
     parser's caption with a number, or our cached caption with a number and no look yet)."""
-    _check_second(vision, second)
+    check_second_reader(vision, second)
     items: list[dict[str, Any]] = []
     seen: set[str] = set()
     for page in parsed.doc.pages:
-        needs = _needs(page)
+        needs = reads_needed(page)
         if needs == "read twice":
             items += [{"what": "read", "page": page.number, "second": False},
                       {"what": "read", "page": page.number, "second": True}]
@@ -59,8 +59,8 @@ def _picture_items(e: Element, png: bytes | None, readers: Readers,
                    cache: Cache) -> list[dict[str, Any]]:
     """The calls one picture still needs: a caption, a second look, or nothing."""
     if e.text:
-        if _has_numbers(e.text) and png is not None:
-            looker, look_at = _look_setup(readers.vision, readers.second, png, True)
+        if has_numbers(e.text) and png is not None:
+            looker, look_at = second_look_setup(readers.vision, readers.second, png, True)
             if cache.get(caption_key(sha256(look_at), looker.model)) is None:
                 return [{"what": "look", "image": e.image, "by_parser": True}]
         return []
@@ -68,8 +68,8 @@ def _picture_items(e: Element, png: bytes | None, readers: Readers,
     if hit is None:
         return [{"what": "caption", "image": e.image}]
     cap = Caption.model_validate_json(hit)
-    if _has_numbers(_claim(cap)) and png is not None:
-        looker, look_at = _look_setup(readers.vision, readers.second, png, False)
+    if has_numbers(caption_claim(cap)) and png is not None:
+        looker, look_at = second_look_setup(readers.vision, readers.second, png, False)
         if cache.get(caption_key(sha256(look_at), looker.model)) is None:
             return [{"what": "look", "image": e.image, "by_parser": False}]
     return []
@@ -92,7 +92,7 @@ class _Warming:
 
     def look(self, png: bytes, by_parser: bool) -> None:
         """The second look at a picture whose caption states a number."""
-        looker, look_at = _look_setup(self.readers.vision, self.readers.second, png, by_parser)
+        looker, look_at = second_look_setup(self.readers.vision, self.readers.second, png, by_parser)
         other, usage, was_cached = cached_caption(looker, look_at, self.cache)
         self.paid(usage, was_cached)
         if other is None:
@@ -105,13 +105,13 @@ class _Warming:
         self.paid(usage, was_cached)
         if cap is None:
             self.failed.append(caption_key(sha256(png), vision.model))
-        elif _has_numbers(_claim(cap)):
+        elif has_numbers(caption_claim(cap)):
             self.look(png, False)
 
     def read(self, pdf: bytes, number: int, second_read: bool) -> None:
         """One read of a scanned page: the first, or the second set-up's."""
         vision, second = self.readers.vision, self.readers.second
-        reader, page_png = (_second_setup(vision, second, pdf, number) if second_read
+        reader, page_png = (second_read_setup(vision, second, pdf, number) if second_read
                             else (vision, render_page(pdf, number)))
         read, was_cached = cached_read(reader, page_png, number, self.cache)
         self.paid(read.usage, was_cached)
@@ -123,7 +123,7 @@ def warm(item: dict[str, Any], pdf: bytes, png: bytes | None, readers: Readers,
          cache: Cache) -> dict[str, Any]:
     """Make one planned item's calls and leave the results in the cache. Returns what they cost
     now and the cache keys of calls that failed (``describe`` is then told not to ask again)."""
-    _check_second(readers.vision, readers.second)
+    check_second_reader(readers.vision, readers.second)
     warming = _Warming(readers, cache)
     if item["what"] in ("caption", "look"):
         if png is None:

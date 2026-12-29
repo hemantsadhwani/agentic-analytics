@@ -15,6 +15,7 @@ from agentic_reporting.data.ingest.pdfpages import for_model
 
 @dataclass
 class VisionReply:
+    """One reply of the model, with its tokens, cost and time."""
     text: str
     input_tokens: int = 0
     output_tokens: int = 0
@@ -23,6 +24,7 @@ class VisionReply:
 
 
 class Vision(Protocol):
+    """Anything that answers a prompt about one picture."""
     model: str
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> VisionReply: ...
@@ -42,6 +44,7 @@ class BedrockVision:
 
     @property
     def client(self) -> Any:
+        """The Bedrock client, made on first use."""
         if self._client is None:
             from agentic_reporting.core.aws_clients import bedrock_runtime
             try:
@@ -51,6 +54,7 @@ class BedrockVision:
         return self._client
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> VisionReply:
+        """One call; ``Throttled`` when the service says to slow down."""
         t0 = time.perf_counter()
         data, fmt = for_model(image_png)          # the cache key stays the PNG's own hash
         try:
@@ -88,6 +92,7 @@ class FakeVision:
         self.calls: list[tuple[str, str]] = []            # (what, picture hash)
 
     def ask(self, image_png: bytes, prompt: str, *, system: str, max_tokens: int) -> VisionReply:
+        """The reply from the table, or the plain default."""
         digest = sha256(image_png)
         if prompt == READ_PROMPT:
             self.calls.append(("read", digest))

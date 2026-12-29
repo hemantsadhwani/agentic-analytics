@@ -1,6 +1,26 @@
 """The confirm rule: which parts of a page does a second source hold too?
 
-The second source is the page's own text layer, or another read of the same pixels.
+A part is a heading, a paragraph or one table row. A part without any digit makes no
+numeric claim and is confirmed. A part with a digit needs the second source, which is ONE
+of:
+
+* ``text``: the page's own text layer, the letters stored in a born-digital PDF. It is exact,
+  and it is free. The part is confirmed when its words and whole numbers, in its own order,
+  are found as ONE unbroken run in the text layer, in a place no other part has used. The
+  rows of one table must be found in table order. A misread digit, a dropped decimal or
+  minus sign, a number moved to another row and a misread word beside a number all break
+  the run. A row with a number AND an empty cell is not confirmed: the layer has no columns,
+  so it cannot say which column the number stands in. (A group row, one cell only, has no
+  such doubt.) A bare number is looked for last, in what the labelled parts left over, and
+  only as a whole line of the layer.
+* ``second``: another read of the same pixels (a scanned page has no text layer). Both reads
+  can be wrong, so the two must line up exactly: tables are paired in order, rows by
+  position (or by a unique first cell when the row counts differ), and a row is confirmed
+  when every CELL holds the same numbers as its twin, signs and decimals included. Headings
+  and paragraphs are paired in order and must hold the same numbers. When the two reads do
+  not line up (another number of tables, of paragraphs, of cells in a row), nothing with a
+  number in the part that does not line up is confirmed: doubt goes to a person, never into
+  the index.
 """
 
 from __future__ import annotations
@@ -9,18 +29,18 @@ from collections import Counter
 from typing import Any
 
 from agentic_reporting.data.ingest.describe.same_numbers import (
-    _cells_agree,
-    _has_numbers,
-    _is_number,
-    _key,
-    _odd_digits,
-    _same_numbers,
-    _tokens,
+    cell_key,
+    cells_agree,
+    has_numbers,
+    has_odd_digits,
+    is_number_token,
+    same_numbers,
+    words_and_numbers,
 )
 from agentic_reporting.data.ingest.model import Element
 
 
-class _Layer:
+class TextLayer:
     """A page's own text as a run of tokens. A part is found when its tokens appear there as ONE
     unbroken run that no other part has used: every match takes its place in the layer, so one
     printed number cannot confirm two parts."""
@@ -30,7 +50,7 @@ class _Layer:
         self.line_starts: set[int] = set()
         self.line_ends: set[int] = set()
         for line in text.splitlines():
-            found = _tokens(line)
+            found = words_and_numbers(line)
             if found:
                 self.line_starts.add(len(self.tokens))
                 self.tokens += found
@@ -43,8 +63,8 @@ class _Layer:
     def take(self, part: str, start: int = 0, *, whole_line: bool = False) -> int | None:
         """Find ``part`` at or after ``start``; mark it used; return where it ends, else None.
         ``whole_line``: the part must be a full line of the layer, nothing before or after."""
-        want = _tokens(part)
-        if not want or _odd_digits(part):
+        want = words_and_numbers(part)
+        if not want or has_odd_digits(part):
             return None
         n = len(want)
         for i in self.at.get(want[0], []):
@@ -61,7 +81,7 @@ def _labelled(part: str) -> bool:
     """The part has a word beside its numbers. A bare number ("2025", a row that is only "38")
     has nothing to anchor it: it is looked for last, in what the labelled parts left, and it
     must be a whole line of the layer ("2025" is not confirmed by "valid to 2025")."""
-    return any(not _is_number(t) for t in _tokens(part))
+    return any(not is_number_token(t) for t in words_and_numbers(part))
 
 
 def _pair_rows(a: Element, b: Element) -> list[tuple[list[str], list[str] | None]]:
@@ -71,37 +91,15 @@ def _pair_rows(a: Element, b: Element) -> list[tuple[list[str], list[str] | None
     when that cell is unique in both tables; a row with no clear partner gets None."""
     if len(a.rows) == len(b.rows):
         return list(zip(a.rows, b.rows, strict=True))
-    firsts = Counter(_key(r[0]) for r in b.rows if r)
-    mine = Counter(_key(r[0]) for r in a.rows if r)
-    by_first = {_key(r[0]): r for r in b.rows if r and firsts[_key(r[0])] == 1}
-    return [(r, by_first.get(_key(r[0])) if r and mine[_key(r[0])] == 1 else None) for r in a.rows]
+    firsts = Counter(cell_key(r[0]) for r in b.rows if r)
+    mine = Counter(cell_key(r[0]) for r in a.rows if r)
+    by_first = {cell_key(r[0]): r for r in b.rows if r and firsts[cell_key(r[0])] == 1}
+    return [(r, by_first.get(cell_key(r[0])) if r and mine[cell_key(r[0])] == 1 else None) for r in a.rows]
 
 
 def confirm(first: list[Element], second: list[Element] | None = None, *,
             text: str | None = None) -> tuple[list[Element], set[int]]:
     """Which parts of ``first`` (one page, as one reader gave it) does a second source confirm?
-
-    A part is a heading, a paragraph or one table row. A part without any digit makes no
-    numeric claim and is confirmed. A part with a digit needs the second source, which is ONE
-    of:
-
-    * ``text``: the page's own text layer, the letters stored in a born-digital PDF. It is exact,
-      and it is free. The part is confirmed when its words and whole numbers, in its own order,
-      are found as ONE unbroken run in the text layer, in a place no other part has used. The
-      rows of one table must be found in table order. A misread digit, a dropped decimal or
-      minus sign, a number moved to another row and a misread word beside a number all break
-      the run. A row with a number AND an empty cell is not confirmed: the layer has no columns,
-      so it cannot say which column the number stands in. (A group row, one cell only, has no
-      such doubt.) A bare number is looked for last, in what the labelled parts left over, and
-      only as a whole line of the layer.
-    * ``second``: another read of the same pixels (a scanned page has no text layer). Both reads
-      can be wrong, so the two must line up exactly: tables are paired in order, rows by
-      position (or by a unique first cell when the row counts differ), and a row is confirmed
-      when every CELL holds the same numbers as its twin, signs and decimals included. Headings
-      and paragraphs are paired in order and must hold the same numbers. When the two reads do
-      not line up (another number of tables, of paragraphs, of cells in a row), nothing with a
-      number in the part that does not line up is confirmed: doubt goes to a person, never into
-      the index.
 
     Returns the page's elements and the indexes of the confirmed ones. A table whose rows are
     not all confirmed is SPLIT in two elements, confirmed rows first, so one bad digit
@@ -110,7 +108,7 @@ def confirm(first: list[Element], second: list[Element] | None = None, *,
     """
     if (second is None) == (text is None):
         raise ValueError("confirm needs exactly one second source: another read, or the text layer")
-    verdicts = (_against_layer(first, _Layer(text)) if text is not None
+    verdicts = (_against_layer(first, TextLayer(text)) if text is not None
                 else _against_read(first, second or []))
     out: list[Element] = []
     confirmed: set[int] = set()
@@ -123,26 +121,34 @@ def confirm(first: list[Element], second: list[Element] | None = None, *,
             if verdict:
                 confirmed.add(len(out) - 1)
             continue
-        head_ok, rows_ok = verdict
-        # A doubtful title or header travels with every row that holds a number.
-        keep = [ok and (head_ok or not _has_numbers(" ".join(r)))
-                for r, ok in zip(e.rows, rows_ok, strict=True)]
-        good = [r for r, ok in zip(e.rows, keep, strict=True) if ok]
-        bad = [r for r, ok in zip(e.rows, keep, strict=True) if not ok]
+        good, bad = _split_rows(e, *verdict)
         if good or not bad:
             out.append(e.model_copy(update={"rows": good}))
-            if head_ok:
+            if verdict[0]:                         # the title and header are confirmed too
                 confirmed.add(len(out) - 1)
         if bad:
             out.append(e.model_copy(update={"rows": bad, "continued": e.continued or bool(good)}))
     return out, confirmed
 
 
-def _row_text(row: list[str]) -> str:
+def _split_rows(table: Element, head_ok: bool, rows_ok: list[bool]
+                ) -> tuple[list[list[str]], list[list[str]]]:
+    """The table's confirmed rows, then the others. A doubtful title or header travels with every
+    row that holds a number."""
+    good: list[list[str]] = []
+    bad: list[list[str]] = []
+    for row, ok in zip(table.rows, rows_ok, strict=True):
+        keep = ok and (head_ok or not has_numbers(" ".join(row)))
+        (good if keep else bad).append(row)
+    return good, bad
+
+
+def row_text(row: list[str]) -> str:
+    """A row as one line, its empty cells left out."""
     return " ".join(c for c in row if c.strip())
 
 
-def _against_layer(first: list[Element], layer: _Layer) -> list[Any]:
+def _against_layer(first: list[Element], layer: TextLayer) -> list[Any]:
     """One verdict per element: a bool, or for a table ``(head_ok, [row_ok, ...])``.
 
     Two passes. Parts with a word beside their numbers take their place in the layer first, in
@@ -165,10 +171,10 @@ def _against_layer(first: list[Element], layer: _Layer) -> list[Any]:
     return verdicts
 
 
-def _words_against_layer(e: Element, n: int, layer: _Layer,
+def _words_against_layer(e: Element, n: int, layer: TextLayer,
                          later: list[tuple[int, int | None, str]]) -> bool | None:
     """A heading's or paragraph's verdict; None when it is a bare number, left for ``later``."""
-    if not _has_numbers(e.text):
+    if not has_numbers(e.text):
         return True
     if _labelled(e.text):
         return layer.take(e.text) is not None
@@ -176,18 +182,18 @@ def _words_against_layer(e: Element, n: int, layer: _Layer,
     return None
 
 
-def _table_against_layer(e: Element, n: int, layer: _Layer,
+def _table_against_layer(e: Element, n: int, layer: TextLayer,
                          later: list[tuple[int, int | None, str]]) -> tuple[bool, list[bool]]:
     """A table's verdict: its title and header, then each row in table order. A bare-number row
     is False for now and left for ``later``."""
-    head = [h for h in [e.text, *e.header] if _has_numbers(h)]
+    head = [h for h in [e.text, *e.header] if has_numbers(h)]
     head_ok = all(layer.take(h) is not None for h in head)
     rows_ok: list[bool] = []
     cursor = 0
     for i, row in enumerate(e.rows):
-        part = _row_text(row)
+        part = row_text(row)
         filled = sum(1 for c in row if c.strip())
-        if not _has_numbers(part):
+        if not has_numbers(part):
             rows_ok.append(True)
         elif filled > 1 and filled < len(row):
             rows_ok.append(False)                      # a number, and a column in doubt
@@ -202,6 +208,7 @@ def _table_against_layer(e: Element, n: int, layer: _Layer,
 
 
 def _against_read(first: list[Element], second: list[Element]) -> list[Any]:
+    """One verdict per element, as ``_against_layer`` gives them, from another read of the page."""
     tables_a = [e for e in first if e.kind == "table"]
     tables_b = [e for e in second if e.kind == "table"]
     words_a = [e for e in first if e.kind not in ("table", "figure")]
@@ -217,16 +224,16 @@ def _against_read(first: list[Element], second: list[Element]) -> list[Any]:
             continue
         if e.kind != "table":
             twin = word_twin.get(id(e))
-            verdicts.append(not _has_numbers(e.text)
-                            or (twin is not None and _same_numbers(e.text, twin.text)))
+            verdicts.append(not has_numbers(e.text)
+                            or (twin is not None and same_numbers(e.text, twin.text)))
             continue
         other = table_twin.get(id(e))
         head = [e.text, *e.header]
-        head_ok = (not _has_numbers(" ".join(head))
-                   or (other is not None and _cells_agree(head, [other.text, *other.header])))
+        head_ok = (not has_numbers(" ".join(head))
+                   or (other is not None and cells_agree(head, [other.text, *other.header])))
         pairs = _pair_rows(e, other) if other is not None else [(r, None) for r in e.rows]
         verdicts.append((head_ok, [
-            not _has_numbers(" ".join(row))
-            or (twin_row is not None and _cells_agree(row, twin_row))
+            not has_numbers(" ".join(row))
+            or (twin_row is not None and cells_agree(row, twin_row))
             for row, twin_row in pairs]))
     return verdicts

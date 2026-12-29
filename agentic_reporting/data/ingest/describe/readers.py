@@ -21,7 +21,7 @@ def vendor(model: str) -> str:
 REGION_PREFIXES = {"us", "eu", "apac", "jp", "au", "in", "ca", "global", "us-gov"}
 
 
-def _check_second(vision: Vision, second: Vision | None) -> None:
+def check_second_reader(vision: Vision, second: Vision | None) -> None:
     """A second reader must be independent of the first. Measured 16 Dec 2026
     (``eval/results/vision_bench.json``, ``addendum_pairs``): two Gemma models confirmed a date
     that both misread the same way; no pair from two vendors confirmed a wrong row. So the
@@ -33,15 +33,15 @@ def _check_second(vision: Vision, second: Vision | None) -> None:
                          f"the first ({vision.model}): one family repeats its own misreads")
 
 
-def _second_setup(vision: Vision, second: Vision | None, pdf: bytes,
-                  number: int) -> tuple[Vision, bytes]:
+def second_read_setup(vision: Vision, second: Vision | None, pdf: bytes,
+                      number: int) -> tuple[Vision, bytes]:
     """Who makes the second read of a scanned page, and of which picture."""
     if second is not None:
         return second, render_page(pdf, number)
     return vision, render_page(pdf, number, PAGE_RENDER_SCALE * SECOND_READ_SCALE)
 
 
-def _needs(page: Any) -> str:
+def reads_needed(page: Any) -> str:
     """What ``describe`` does with a page: "read twice" (our parser found no letters),
     "second read" (a service read a scan), "text layer" (a service read a born-digital page),
     or "" (code read it: nothing to confirm)."""
@@ -53,8 +53,8 @@ def _needs(page: Any) -> str:
     return ""
 
 
-def _look_setup(vision: Vision, second: Vision | None, png: bytes,
-                by_parser: bool) -> tuple[Vision, bytes]:
+def second_look_setup(vision: Vision, second: Vision | None, png: bytes,
+                      by_parser: bool) -> tuple[Vision, bytes]:
     """Who takes the second look at a picture whose caption states a number, and at what.
     A parser's caption: our own model, on the pixels. Our model's caption: the second model on
     the same picture, or (no second model) the same model on an enlarged copy."""
@@ -65,7 +65,8 @@ def _look_setup(vision: Vision, second: Vision | None, png: bytes,
     return vision, enlarge(png, SECOND_READ_SCALE)
 
 
-def _claim(cap: Caption) -> str:
+def caption_claim(cap: Caption) -> str:
+    """Everything a caption states: its sentence and the words it read in the picture."""
     return f"{cap.caption} {cap.visible_text}"
 
 

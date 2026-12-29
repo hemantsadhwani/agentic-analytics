@@ -20,13 +20,13 @@ def _plain(text: str) -> str:
     return unicodedata.normalize("NFKC", text).lower()
 
 
-def _odd_digits(text: str) -> bool:
+def has_odd_digits(text: str) -> bool:
     """A digit that is still not 0-9 after folding (another script, a superscript). We do not
     compare what we cannot read: a part that holds one is never confirmed."""
     return any(ch.isdigit() and not ch.isascii() for ch in _plain(text))
 
 
-def _tokens(text: str) -> list[str]:
+def words_and_numbers(text: str) -> list[str]:
     """Words and WHOLE numbers, in order. A number keeps its decimals and its minus sign
     ("2,294.99" is one token, never "2", "294", "99"), and a thousands comma is dropped only
     where the grouping is regular, so "2,294.99" equals "2294.99" but "1.500" is not "1,500".
@@ -41,26 +41,29 @@ def _tokens(text: str) -> list[str]:
     return out
 
 
-def _is_number(token: str) -> bool:
+def is_number_token(token: str) -> bool:
+    """A token of ``words_and_numbers`` that is a number."""
     return token[-1].isdigit()
 
 
 def _numbers(text: str) -> Counter[str]:
-    return Counter(t for t in _tokens(text) if _is_number(t))
+    """Each number of the text, and how often it stands there."""
+    return Counter(t for t in words_and_numbers(text) if is_number_token(t))
 
 
-def _key(cell: str) -> str:
-    return "".join(_tokens(cell))
+def cell_key(cell: str) -> str:
+    """A cell reduced to its letters and digits, to pair the rows of two reads."""
+    return "".join(words_and_numbers(cell))
 
 
-def _has_numbers(text: str) -> bool:
+def has_numbers(text: str) -> bool:
     """Any digit at all, in any script: a part with one makes a numeric claim."""
     return any(ch.isdigit() for ch in text)
 
 
-def _same_numbers(a: str, b: str) -> bool:
+def same_numbers(a: str, b: str) -> bool:
     """Both texts hold the same numbers, each as often, signs and decimals included."""
-    return not _odd_digits(a) and not _odd_digits(b) and _numbers(a) == _numbers(b)
+    return not has_odd_digits(a) and not has_odd_digits(b) and _numbers(a) == _numbers(b)
 
 
 LABEL_WORDS = 3          # a number's label: the words written right before it, at most this many
@@ -71,8 +74,8 @@ def _labels(text: str) -> list[tuple[str, list[str]]]:
     it since the number before: "Road Bikes 2,443.35" -> [("2443.35", ["road", "bikes"])]."""
     out: list[tuple[str, list[str]]] = []
     words: list[str] = []
-    for t in _tokens(text):
-        if _is_number(t):
+    for t in words_and_numbers(text):
+        if is_number_token(t):
             out.append((t, words[-LABEL_WORDS:]))
             words = []
         else:
@@ -80,7 +83,7 @@ def _labels(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
-def _numbers_seen(claim: str, other: str) -> bool:
+def numbers_seen(claim: str, other: str) -> bool:
     """A second look at the same picture saw every number of ``claim``, and nothing in it puts
     a number beside another number's label.
 
@@ -95,7 +98,7 @@ def _numbers_seen(claim: str, other: str) -> bool:
     and z") puts no label right before its numbers, so it cannot show a swap; then only the
     numbers themselves are compared. Found on the real chart, 16 Dec 2026: requiring every label
     to be placed refused a correct caption written that way."""
-    if _odd_digits(claim) or _odd_digits(other):
+    if has_odd_digits(claim) or has_odd_digits(other):
         return False
     mine, theirs = _labels(claim), _labels(other)
     if not {n for n, _ in mine} <= {n for n, _ in theirs}:
@@ -115,7 +118,7 @@ def _numbers_seen(claim: str, other: str) -> bool:
     return True
 
 
-def _cells_agree(a: list[str], b: list[str]) -> bool:
+def cells_agree(a: list[str], b: list[str]) -> bool:
     """Same number of cells, and each cell holds the same numbers as its twin. Compared cell by
     cell, so two numbers swapped inside one row are caught."""
-    return len(a) == len(b) and all(_same_numbers(x, y) for x, y in zip(a, b, strict=True))
+    return len(a) == len(b) and all(same_numbers(x, y) for x, y in zip(a, b, strict=True))

@@ -8,13 +8,13 @@ from typing import Any
 
 from agentic_reporting.data.ingest.describe.cache import Cache, cached_caption, cached_read
 from agentic_reporting.data.ingest.describe.readers import (
-    _check_second,
-    _claim,
-    _look_setup,
-    _needs,
-    _second_setup,
+    caption_claim,
+    check_second_reader,
+    reads_needed,
+    second_look_setup,
+    second_read_setup,
 )
-from agentic_reporting.data.ingest.describe.same_numbers import _has_numbers, _numbers_seen
+from agentic_reporting.data.ingest.describe.same_numbers import has_numbers, numbers_seen
 from agentic_reporting.data.ingest.describe.second_source import confirm
 from agentic_reporting.data.ingest.describe.vision import Vision
 from agentic_reporting.data.ingest.model import Caption, Element, PageRead, ParsedDoc, ParseResult, Usage
@@ -23,6 +23,7 @@ from agentic_reporting.data.ingest.pdfpages import page_text, render_page
 
 @dataclass
 class Described:
+    """The described document: its captions, the confirmed parts, and what the calls cost."""
     doc: ParsedDoc                                    # scanned pages now hold what was read
     captions: dict[str, Caption] = field(default_factory=dict)       # picture hash -> caption
     confirmed: set[tuple[int, int]] = field(default_factory=set)     # (page, element index)
@@ -65,7 +66,7 @@ class _Describing:
 
     def second_read(self, number: int) -> PageRead:
         """The second set-up's read of page ``number``."""
-        reader, png = _second_setup(self.vision, self.options.second, self.pdf, number)
+        reader, png = second_read_setup(self.vision, self.options.second, self.pdf, number)
         read, was_cached = cached_read(reader, png, number, self.cache, self.options.skip)
         self.count(read.usage, was_cached)
         return read
@@ -74,7 +75,7 @@ class _Describing:
 def _confirm_page(run: _Describing, page: Any) -> None:
     """Read a picture-only page twice, or confirm what a service read from pixels; code's own
     reads need nothing."""
-    needs = _needs(page)
+    needs = reads_needed(page)
     if needs == "read twice":
         # Our own parser found no letters: the page is a picture. Read it, twice.
         first, was_cached = cached_read(run.vision, render_page(run.pdf, page.number), page.number,
@@ -120,10 +121,10 @@ def _second_look_agrees(run: _Describing, image: str, claim: str, by_parser: boo
         run.seen_twice[key] = False
         png = run.parsed.images.get(image)
         if png is not None:
-            looker, look_at = _look_setup(run.vision, run.options.second, png, by_parser)
+            looker, look_at = second_look_setup(run.vision, run.options.second, png, by_parser)
             other, usage, was_cached = cached_caption(looker, look_at, run.cache, run.options.skip)
             run.count(usage, was_cached)
-            run.seen_twice[key] = other is not None and _numbers_seen(
+            run.seen_twice[key] = other is not None and numbers_seen(
                 claim, f"{other.caption} {other.visible_text}")
     return run.seen_twice[key]
 
@@ -139,8 +140,8 @@ def _picture_confirmed(run: _Describing, page_number: int, e: Element) -> bool:
     else:
         if not _caption_ready(run, page_number, e.image, run.parsed.images.get(e.image)):
             return False
-        claim, by_parser = _claim(run.out.captions[e.image]), False
-    if not _has_numbers(claim):
+        claim, by_parser = caption_claim(run.out.captions[e.image]), False
+    if not has_numbers(claim):
         return False                      # no number claimed: nothing to confirm
     return _second_look_agrees(run, e.image, claim, by_parser)
 
@@ -150,7 +151,7 @@ def describe(parsed: ParseResult, pdf: bytes, vision: Vision, cache: Cache,
     """Caption every picture; read every scanned page twice; confirm every number not read by
     code. ``options``: the second reader and the calls not to ask again (``DescribeOptions``)."""
     options = options or DescribeOptions()
-    _check_second(vision, options.second)
+    check_second_reader(vision, options.second)
     run = _Describing(parsed, pdf, vision, cache, options,
                       Described(doc=parsed.doc.model_copy(deep=True)))
     for page in run.out.doc.pages:

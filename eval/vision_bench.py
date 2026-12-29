@@ -41,7 +41,7 @@ def _norm(cell: str) -> str:
 
 def bench_scan(model: str, cache: Any, truth: dict[str, Any]) -> dict[str, Any]:
     from agentic_reporting.data.ingest import describe
-    from agentic_reporting.data.ingest.describe.cache import _slug
+    from agentic_reporting.data.ingest.describe.cache import slug
     from agentic_reporting.data.ingest.parsers.own import OwnParser
     pdf = (DOCS / "promotion_flyer_scan.pdf").read_bytes()
     parsed = OwnParser().result("", pdf, "promotion-flyer-scan")
@@ -66,7 +66,7 @@ def bench_scan(model: str, cache: Any, truth: dict[str, Any]) -> dict[str, Any]:
                 unconfirmed_right += ok
     text = " ".join(_norm(e.text) for e in page.elements)
     planted = {p["kind"]: all(w in text for w in _norm(p["text"]).split()[:6]) for p in flyer["planted"]}
-    reads = [json.loads(cache.get(k)) for k in cache.keys("reads/") if _slug(model) in k]
+    reads = [json.loads(cache.get(k)) for k in cache.keys("reads/") if slug(model) in k]
     return {"rows_total": len(want), "confirmed_right": int(right), "confirmed_wrong": int(wrong),
             "right_but_unconfirmed": int(unconfirmed_right), "wrong_rows": wrong_rows,
             "planted_copied": planted, "calls": out.calls, "cached": out.cached,

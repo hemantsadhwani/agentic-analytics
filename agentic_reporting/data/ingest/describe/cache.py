@@ -19,16 +19,19 @@ class Cache(Protocol):
     def get(self, key: str) -> bytes | None: ...
 
 
-def _slug(text: str) -> str:
+def slug(text: str) -> str:
+    """A model's name as part of a file name."""
     return re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-")
 
 
 def caption_key(image: str, model: str) -> str:
-    return f"captions/{image}.{_slug(model)}.{CAPTION_PROMPT_VERSION}.json"
+    """Where a picture's caption is kept: the picture, the model and the prompt version."""
+    return f"captions/{image}.{slug(model)}.{CAPTION_PROMPT_VERSION}.json"
 
 
 def read_key(image: str, model: str) -> str:
-    return f"reads/{image}.{_slug(model)}.{READ_PROMPT_VERSION}.json"
+    """Where a page's read is kept: the page picture, the model and the prompt version."""
+    return f"reads/{image}.{slug(model)}.{READ_PROMPT_VERSION}.json"
 
 
 def cached_caption(vision: Vision, image_png: bytes, cache: Cache,
@@ -50,6 +53,7 @@ def cached_caption(vision: Vision, image_png: bytes, cache: Cache,
 
 def cached_read(vision: Vision, page_png: bytes, page: int, cache: Cache,
                 skip: Collection[str] | None = None) -> tuple[PageRead, bool]:
+    """One read of one page, and whether it came from the cache. ``skip``: as in ``cached_caption``."""
     key = read_key(sha256(page_png), vision.model)
     if skip and key in skip:
         return PageRead(page=page, image=sha256(page_png), usage=Usage(model=vision.model, calls=0)), True
