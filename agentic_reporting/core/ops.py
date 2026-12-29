@@ -133,6 +133,28 @@ def _newest(store: Any) -> list[tuple[str, dict[str, Any]]]:
     return sorted(items, key=lambda item: item[0], reverse=True)
 
 
+def _in_window(store: Any, now: float) -> list[dict[str, Any]]:
+    """The rows of the last ``WINDOW_HOURS``, newest first."""
+    since = _iso(now - WINDOW_HOURS * 3600)
+    return [_row(k, b) for k, b in _newest(store) if isinstance(b, dict) and str(b.get("at") or "") >= since]
+
+
+def numbers_by_agent(store: Any, *, now: float | None = None) -> dict[str, dict[str, Any]]:
+    """The last ``WINDOW_HOURS`` of each agent that answers questions, for the Agents page. An agent that
+    is not here writes no rows: nobody measures it. Empty without a store."""
+    if store is None:
+        return {}
+    rows = _in_window(store, time.time() if now is None else now)
+    return {agent: _numbers([row for row in rows if agent_of(row["route"]) == agent])
+            for agent in (CHAT_AGENT, *AGENT_OF_ROUTE.values())}
+
+
+def _numbers(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"runs": len(rows), "errors": sum(row["error"] for row in rows),
+            "p50_seconds": _pct([row["seconds"] for row in rows], 0.5),
+            "cost_usd": round(sum(row["cost_usd"] for row in rows), 6)}
+
+
 def summary(store: Any, *, now: float | None = None, cache: bool = True) -> dict[str, Any]:
     """The last ``WINDOW_HOURS`` of answers, for ``GET /api/ops``. Never raises: an unreadable
     store gives ``available: false`` and a reason."""
@@ -148,12 +170,10 @@ def summary(store: Any, *, now: float | None = None, cache: bool = True) -> dict
         out["reason"] = "No state store here."
         return out
     try:
-        items = _newest(store)
+        rows = _in_window(store, now)
     except Exception as e:  # noqa: BLE001
         out["reason"] = f"The store could not be read ({type(e).__name__})."
         return out
-    since = _iso(now - WINDOW_HOURS * 3600)
-    rows = [_row(k, b) for k, b in items if isinstance(b, dict) and str(b.get("at") or "") >= since]
     secs = [r["seconds"] for r in rows]
     routes: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
