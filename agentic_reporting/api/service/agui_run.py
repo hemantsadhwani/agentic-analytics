@@ -46,10 +46,12 @@ class ProgressRelay:
         self.loop, self.queue = loop, queue
 
     def on_stage(self, event: str, name: str) -> None:   # the core's thread, or a task's thread
+        """A stage started or finished."""
         self.loop.call_soon_threadsafe(self.queue.put_nowait,
                                        ("stage", event, name, progress.current_task()))
 
     def on_update(self, kind: str, data: dict[str, Any]) -> None:     # any thread of the run
+        """A task started or finished, or the investigation has new findings."""
         self.loop.call_soon_threadsafe(self.queue.put_nowait, ("update", kind, data))
 
 

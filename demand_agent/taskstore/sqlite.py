@@ -28,6 +28,7 @@ class SqliteTable:
         self.db.execute(_DDL)
 
     def read(self, task_id: str) -> Row | None:
+        """The stored task, or None when there is none or it has expired."""
         with self._lock:
             r = self.db.execute("SELECT body, state, ver, created, ctx, lock, ttl, updated FROM "
                                 "items WHERE pk = ? AND sk = 'task'", (f"task#{task_id}",)).fetchone()
@@ -120,12 +121,14 @@ class SqliteTable:
                                 "task_id = ?", (f"open#{old.lock}", old.task_id))
 
     def holder(self, kind: str, key: str) -> str | None:
+        """The task that holds a claim (``msg`` or ``open``), or None."""
         with self._lock:
             r = self.db.execute("SELECT task_id FROM items WHERE pk = ? AND sk = 'claim'",
                                 (f"{kind}#{key}",)).fetchone()
         return r[0] if r else None
 
     def index(self, now: float) -> list[Entry]:
+        """Every live line of the index, newest first."""
         with self._lock:
             rows = self.db.execute("SELECT sk, task_id, state, ctx, updated FROM items WHERE "
                                    "pk = 'index' AND ttl >= ? ORDER BY sk DESC", (now,)).fetchall()

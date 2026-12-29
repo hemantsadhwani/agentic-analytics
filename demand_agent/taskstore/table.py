@@ -65,7 +65,9 @@ class Takeover:
 
 
 class Table(Protocol):
-    """What ``ReviewStore`` asks of a database. Each write is one transaction, or nothing."""
+    """What ``ReviewStore`` asks of a database: read one task, create or write one (each in one
+    transaction, or not at all), say who holds a claim, and list the index, newest first."""
+
     def read(self, task_id: str) -> Row | None: ...
     def create(self, row: Row, ttl: int, claims: Claims | None, now: float,
                takeover: Takeover | None = None) -> None: ...

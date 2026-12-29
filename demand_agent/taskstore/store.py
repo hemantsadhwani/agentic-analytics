@@ -153,6 +153,7 @@ class ReviewStore(TaskStore):
 
     # the SDK's TaskStore
     async def save(self, task: Task, context: ServerCallContext | None = None) -> None:
+        """Store a new task, or move the stored one forward."""
         if self._row(task.id) is None:
             try:
                 self.create(task)
@@ -165,6 +166,7 @@ class ReviewStore(TaskStore):
             raise ConcurrentTaskModificationError(task.id)
 
     async def get(self, task_id: str, context: ServerCallContext | None = None) -> Task | None:
+        """The task as stored now, or None."""
         return self.load(task_id)
 
     async def list(self, params: ListTasksRequest,
@@ -193,4 +195,5 @@ class ReviewStore(TaskStore):
                                  next_page_token=token)
 
     async def delete(self, task_id: str, context: ServerCallContext | None = None) -> None:
+        """Always refused: a review is a record."""
         raise NotImplementedError("reviews are never deleted by a caller; they expire by TTL")

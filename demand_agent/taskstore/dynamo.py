@@ -66,6 +66,7 @@ class DynamoTable:
         return {"pk": _s(f"{kind}#{key}"), "sk": _s("claim")}
 
     def read(self, task_id: str) -> Row | None:
+        """The stored task, or None when there is none or it has expired."""
         item = self.client.get_item(TableName=self.table, Key=self._task_key(task_id),
                                     ConsistentRead=True).get("Item")
         if item is None or int(item["ttl"]["N"]) < time.time():
@@ -193,11 +194,13 @@ class DynamoTable:
             raise
 
     def holder(self, kind: str, key: str) -> str | None:
+        """The task that holds a claim (``msg`` or ``open``), or None."""
         item = self.client.get_item(TableName=self.table, Key=self._claim_key(kind, key),
                                     ConsistentRead=True).get("Item")
         return item["task_id"]["S"] if item else None
 
     def index(self, now: float) -> list[Entry]:
+        """Every live line of the index, newest first."""
         args: dict[str, Any] = {
             "TableName": self.table, "ConsistentRead": True, "ScanIndexForward": False,
             "KeyConditionExpression": "pk = :p", "ExpressionAttributeValues": {":p": _s("index")}}

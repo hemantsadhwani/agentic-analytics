@@ -20,10 +20,12 @@ def reply(code: int, body: Any) -> Response:
 
 
 def sse(event: str, data: dict[str, Any]) -> str:
+    """One server-sent event as text: its name, then its data as JSON."""
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
 def flush_traces() -> None:
+    """Send the trace now."""
     from agentic_reporting.core import tracing
     tracing.flush()      # Lambda freezes after the response; send spans first
 
