@@ -106,11 +106,15 @@ def build_card(base_url: str, token_url: str, resource: str) -> AgentCard:
             description=("The signed-in person's access token, as a Bearer value. Needed to open "
                          "a review for a person and to sign one; a signer must be a demand planner "
                          "and not the person who asked."))))
-    card.security_requirements.append(SecurityRequirement(schemes={
-        AGENT_SCHEME: StringList(list=list(person_scopes)), USER_SCHEME: StringList()}))
-    card.security_requirements.append(SecurityRequirement(schemes={      # or: the tower asks, no person
-        AGENT_SCHEME: StringList(list=list(tower_scopes))}))
+    card.security_requirements.extend(_ways_in(person_scopes, tower_scopes))
     return card
+
+
+def _ways_in(person_scopes: dict[str, str], tower_scopes: dict[str, str]) -> list[SecurityRequirement]:
+    """What a call must carry: both tokens for a person, or the agent's alone when the tower asks."""
+    for_a_person = {AGENT_SCHEME: StringList(list=list(person_scopes)), USER_SCHEME: StringList()}
+    for_the_tower = {AGENT_SCHEME: StringList(list=list(tower_scopes))}
+    return [SecurityRequirement(schemes=for_a_person), SecurityRequirement(schemes=for_the_tower)]
 
 
 def card_modifier(token_url: str, resource: str) -> Callable[[AgentCard], Awaitable[AgentCard]]:
