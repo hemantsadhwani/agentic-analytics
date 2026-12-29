@@ -49,9 +49,16 @@
       "id": "n-1",
       "at": "2026-12-28T09:30:00Z",
       "agent": "action",
-      "summary": "The ticket now names the region first.",
-      "pull_request": "https://github.com/hemantsadhwani/agentic-analytics/pulls"
+      "found": "No rule says that the ticket must name the region.",
+      "file": "agentic_reporting/agents/action/prompts/ticket.md",
+      "failing_test": "A ticket about one region must name it.",
+      "fix": "The prompt now asks for the region in the title.",
+      "pull_request": "https://github.com/hemantsadhwani/agentic-analytics/pulls?q=is%3Apr+%22found-d-0123456789ab%22"
     }
   ],
-  "planted_faults": null
+  "planted_faults": null,
+  "without_planted_fault": [
+    "action",
+    "improvement"
+  ]
 }

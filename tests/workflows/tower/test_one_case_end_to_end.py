@@ -27,9 +27,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 from agentic_reporting.agents.action import desk as action_desk  # noqa: E402
 from agentic_reporting.agents.action import jira_client  # noqa: E402
 from agentic_reporting.agents.action.ticket_items import POLL_KIND  # noqa: E402
+from agentic_reporting.agents.improvement.collect import collect  # noqa: E402
 from agentic_reporting.api import cloud_api  # noqa: E402
 from agentic_reporting.core import feedback, prompts, quality  # noqa: E402
 from agentic_reporting.core import store as state_store  # noqa: E402
+from agentic_reporting.core.blobs import LocalBlobs  # noqa: E402
+from agentic_reporting.core.feedback_export import export_day  # noqa: E402
 from agentic_reporting.core.feedback_record import Feedback  # noqa: E402
 from agentic_reporting.workflows.tower import desk as tower_desk  # noqa: E402
 from agentic_reporting.workflows.tower import handler, replays  # noqa: E402
@@ -168,6 +171,16 @@ def test_an_edited_yes_opens_one_ticket_in_jira_and_counts_as_feedback(tower: To
     assert (signal.release, signal.trace_id) == (RELEASE, waiting["trace_id"])
     counted = tower.get("/api/quality", SESSION)["feedback"]
     assert [week["count"] for week in counted if week["signal"] == "edit"] == [1]
+
+
+def test_the_improvement_team_finds_the_edit_in_the_nightly_file(tower: Tower, tmp_path: Path) -> None:
+    waiting = tower.case(tower.replay(tower.approver)[0]["id"], tower.approver)
+    tower.post(f"/api/tower/cases/{waiting['id']}/decision", tower.approver, edited(waiting))
+    today, bucket = datetime.now(UTC).date(), LocalBlobs(tmp_path / "artifacts")
+    export_day(tower.state, bucket, today)
+    failures = collect(bucket, today).failures
+    assert [(found.agent, found.signal, found.trace_id) for found in failures] == [
+        ("action", "edit", waiting["trace_id"])]
 
 
 def test_how_a_jira_ticket_ended_comes_back_as_feedback(tower: Tower, jira: FakeJira) -> None:

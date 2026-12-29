@@ -91,13 +91,20 @@
       },
       "AgentCards": {
         "additionalProperties": false,
-        "description": "Every agent of the release that is running.",
+        "description": "Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls\nwhose trace does not say which agent, prompt and release made them.",
         "properties": {
           "agents": {
             "items": {
               "$ref": "#/components/schemas/AgentCard"
             },
             "title": "Agents",
+            "type": "array"
+          },
+          "calls_without_stamp": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Calls Without Stamp",
             "type": "array"
           },
           "release": {
@@ -107,7 +114,8 @@
         },
         "required": [
           "release",
-          "agents"
+          "agents",
+          "calls_without_stamp"
         ],
         "title": "AgentCards",
         "type": "object"
@@ -1867,7 +1875,7 @@
       },
       "ImprovementNote": {
         "additionalProperties": false,
-        "description": "One change that the improvement team proposed, and the pull request that holds it.",
+        "description": "One change that the improvement team proposed: what was wrong, the test that failed because of it,\nand the fix. ``pull_request`` is a search that finds its pull request, or None.",
         "properties": {
           "agent": {
             "title": "Agent",
@@ -1878,24 +1886,67 @@
             "title": "At",
             "type": "string"
           },
+          "failing_test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Test"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "found": {
+            "title": "Found",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
           },
           "pull_request": {
-            "title": "Pull Request",
-            "type": "string"
-          },
-          "summary": {
-            "title": "Summary",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Request"
           }
         },
         "required": [
           "id",
           "at",
           "agent",
-          "summary",
+          "found",
+          "file",
+          "failing_test",
+          "fix",
           "pull_request"
         ],
         "title": "ImprovementNote",
@@ -1903,12 +1954,20 @@
       },
       "Limits": {
         "additionalProperties": false,
-        "description": "The most that one run may take.",
+        "description": "The most that one run may take. ``cost_usd`` is \"none\" when no code stops a run at a number of\ndollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies.",
         "properties": {
           "cost_usd": {
-            "exclusiveMinimum": 0,
-            "title": "Cost Usd",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "const": "none",
+                "type": "string"
+              }
+            ],
+            "title": "Cost Usd"
           },
           "seconds": {
             "exclusiveMinimum": 0,
@@ -2537,7 +2596,7 @@
       },
       "Quality": {
         "additionalProperties": false,
-        "description": "The Quality page. ``planted_faults`` is None while the proof has not run.",
+        "description": "The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the\nagents of ``without_planted_fault``, so the proof says nothing about them.",
         "properties": {
           "feedback": {
             "items": {
@@ -2569,13 +2628,21 @@
             },
             "title": "Scores",
             "type": "array"
+          },
+          "without_planted_fault": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Planted Fault",
+            "type": "array"
           }
         },
         "required": [
           "scores",
           "feedback",
           "notes",
-          "planted_faults"
+          "planted_faults",
+          "without_planted_fault"
         ],
         "title": "Quality",
         "type": "object"

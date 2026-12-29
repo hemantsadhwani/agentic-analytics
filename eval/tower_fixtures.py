@@ -18,7 +18,9 @@ from typing import Any
 from pydantic import BaseModel
 
 from agentic_reporting.core import quality_views as quality
+from agentic_reporting.core.agent_cards import CALLS_WITHOUT_STAMP
 from agentic_reporting.core.agent_manifest import AgentManifest
+from agentic_reporting.core.quality import PULL_REQUESTS, WITHOUT_PLANTED_FAULT
 from agentic_reporting.workflows.tower import views
 from agentic_reporting.workflows.tower.board import SPECIALIST_LABELS, STEP_LABELS
 from agentic_reporting.workflows.tower.records import (
@@ -228,7 +230,7 @@ def manifest(name: str, job: str, pattern: list[str], talks_to: Mapping[str, str
         name=name, job=job, owner="Demand planning" if name == "demand_agent" else "Sales control tower",
         pattern=pattern, models=[{"id": "google.gemma-3-12b-it", "used_for": "the words"}],
         prompts=["writer"], tools=[{"name": tool, "access": access} for tool, access in tools.items()],
-        limits={"steps": 14, "cost_usd": 0.02, "seconds": 75.0},
+        limits={"steps": 14, "cost_usd": 0.02 if name == "investigation" else "none", "seconds": 75.0},
         eval={"set": f"agentic_reporting/agents/{name}/evals/cases.json", "pass_mark": 0.9},
         talks_to=[{"who": who, "how": how} for who, how in talks_to.items()])
 
@@ -246,7 +248,8 @@ def agent_cards() -> quality.AgentCards:
     return quality.AgentCards(release=RELEASE, agents=[
         quality.AgentCard(manifest=investigation, prompt_hashes={"writer": "9f2c41d07a3b"}, numbers=ran),
         quality.AgentCard(manifest=demand, prompt_hashes={"writer": "51be0c77d2e9"}, numbers=reviewed),
-        quality.AgentCard(manifest=action, prompt_hashes={"writer": "c08d6a1f4e52"}, numbers=None)])
+        quality.AgentCard(manifest=action, prompt_hashes={"writer": "c08d6a1f4e52"}, numbers=None)],
+        calls_without_stamp=CALLS_WITHOUT_STAMP)
 
 
 def quality_page() -> quality.Quality:
@@ -261,9 +264,13 @@ def quality_page() -> quality.Quality:
                                           ("2026-12-28", "thumb_down", 2), ("2026-12-21", "thumb_up", 6))]
     note = quality.ImprovementNote(
         id="n-1", at=NOW - timedelta(days=1), agent="action",
-        summary="The ticket now names the region first.",
-        pull_request="https://github.com/hemantsadhwani/agentic-analytics/pulls")
-    return quality.Quality(scores=scores, feedback=counts, notes=[note], planted_faults=None)
+        found="No rule says that the ticket must name the region.",
+        file="agentic_reporting/agents/action/prompts/ticket.md",
+        failing_test="A ticket about one region must name it.",
+        fix="The prompt now asks for the region in the title.",
+        pull_request=PULL_REQUESTS.format(test="found-d-0123456789ab"))
+    return quality.Quality(scores=scores, feedback=counts, notes=[note], planted_faults=None,
+                           without_planted_fault=WITHOUT_PLANTED_FAULT)
 
 
 # --- the files --------------------------------------------------------------------------------------

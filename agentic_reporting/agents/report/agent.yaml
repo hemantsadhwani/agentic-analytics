@@ -14,7 +14,7 @@ tools:
   - {name: get_forecast, access: read}
 limits:
   steps: 27         # 20 model calls (REPORT_MAX_LLM_CALLS) and the rows of the monthly review's 7 sections
-  cost_usd: 0.05    # REPORT_MAX_USD
+  cost_usd: 0.05    # REPORT_MAX_USD; code asks before each section and drafts nothing more at the limit (core/budget.py)
   seconds: 300      # the report function's timeout (report_timeout_s)
 eval:
   set: eval/datasets/golden/sales_mbr.json      # run by eval/report_eval.py, with ops_weekly.json and each skill's golden.json

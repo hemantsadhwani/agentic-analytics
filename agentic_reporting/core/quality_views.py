@@ -39,9 +39,11 @@ class AgentCard(_View):
 
 
 class AgentCards(_View):
-    """Every agent of the release that is running."""
+    """Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls
+    whose trace does not say which agent, prompt and release made them."""
     release: str
     agents: list[AgentCard]
+    calls_without_stamp: list[str]
 
 
 # --- GET /api/quality -------------------------------------------------------------------------------
@@ -63,12 +65,16 @@ class WeekCount(_View):
 
 
 class ImprovementNote(_View):
-    """One change that the improvement team proposed, and the pull request that holds it."""
+    """One change that the improvement team proposed: what was wrong, the test that failed because of it,
+    and the fix. ``pull_request`` is a search that finds its pull request, or None."""
     id: str
     at: AwareDatetime
     agent: str
-    summary: str
-    pull_request: str
+    found: str
+    file: str | None
+    failing_test: str | None
+    fix: str | None
+    pull_request: str | None
 
 
 class PlantedFaults(_View):
@@ -81,11 +87,13 @@ class PlantedFaults(_View):
 
 
 class Quality(_View):
-    """The Quality page. ``planted_faults`` is None while the proof has not run."""
+    """The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the
+    agents of ``without_planted_fault``, so the proof says nothing about them."""
     scores: list[AgentScore]
     feedback: list[WeekCount]
     notes: list[ImprovementNote]
     planted_faults: PlantedFaults | None
+    without_planted_fault: list[str]
 
 
 # --- POST /api/feedback -----------------------------------------------------------------------------

@@ -3,8 +3,9 @@
     found = collect(blobs, last_day, days=7)
     found.failures, found.unreadable
 
-A file is ``feedback/YYYY-MM-DD.jsonl``: one ``Feedback`` record on each line. The Operations records
-give the trace of a failure (``trace_of``): the steps, times and errors, never a question or an answer.
+A file is ``feedback/YYYY-MM-DD.jsonl``, written by ``core/feedback_export.py``: one ``Feedback`` record on a
+line. The Operations records give the trace of a failure (``trace_of``): the steps, times and errors, never a
+question or an answer.
 """
 
 from __future__ import annotations
@@ -15,10 +16,10 @@ from typing import Any
 
 from agentic_reporting.core import ops
 from agentic_reporting.core.blobs import BlobStore
+from agentic_reporting.core.feedback_export import FOLDER
 from agentic_reporting.core.feedback_record import Feedback, from_json_line
 from agentic_reporting.core.store.base import shard_owner
 
-FOLDER = "feedback"
 DAYS = 7
 FAILURES = frozenset({"reject", "edit", "thumb_down", "correction", "check_failed", "repair_used",
                       "limit_hit"})

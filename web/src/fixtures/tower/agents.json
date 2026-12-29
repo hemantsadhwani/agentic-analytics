@@ -76,7 +76,7 @@
         "tools": [],
         "limits": {
           "steps": 14,
-          "cost_usd": 0.02,
+          "cost_usd": "none",
           "seconds": 75.0
         },
         "eval": {
@@ -122,7 +122,7 @@
         ],
         "limits": {
           "steps": 14,
-          "cost_usd": 0.02,
+          "cost_usd": "none",
           "seconds": 75.0
         },
         "eval": {
@@ -142,5 +142,10 @@
       },
       "numbers": null
     }
+  ],
+  "calls_without_stamp": [
+    "Reading pictures and scanned pages when a document comes in.",
+    "Screening a new document for orders to a model.",
+    "Turning text into numbers for the search by meaning."
   ]
 }

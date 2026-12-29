@@ -420,14 +420,16 @@ def test_read_side_imports_only_read_side_modules() -> None:
 
 
 def test_the_zip_and_the_image_hold_every_agents_card(tmp_path: Path) -> None:
-    """The demand agent's code is deployed on its own; without its agent.yaml its card would be missing."""
+    """The demand agent's code is deployed on its own. Without its agent.yaml its card would be missing, and
+    without its prompts the improvement team could not diagnose it."""
     from agentic_reporting.core.agent_manifest import load_manifest
     path = ROOT / "infra" / "build_chat_lambda.py"
     spec = importlib.util.spec_from_file_location("build_chat_lambda", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    mod.copy_manifests(tmp_path)
-    assert [file.name for file in (tmp_path / "demand_agent").iterdir()] == ["agent.yaml"]
+    mod.copy_separate_agents(tmp_path)
+    packed = {file.name for file in (tmp_path / "demand_agent").rglob("*") if file.is_file()}
+    assert packed == {"agent.yaml", "note.md"}
     assert load_manifest(tmp_path / "demand_agent").name == "demand_agent"
 
 

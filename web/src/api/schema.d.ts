@@ -735,11 +735,14 @@ export interface components {
         };
         /**
          * AgentCards
-         * @description Every agent of the release that is running.
+         * @description Every agent of the release that is running. ``calls_without_stamp`` names, in words, the model calls
+         *     whose trace does not say which agent, prompt and release made them.
          */
         AgentCards: {
             /** Agents */
             agents: components["schemas"]["AgentCard"][];
+            /** Calls Without Stamp */
+            calls_without_stamp: string[];
             /** Release */
             release: string;
         };
@@ -1447,7 +1450,8 @@ export interface components {
         };
         /**
          * ImprovementNote
-         * @description One change that the improvement team proposed, and the pull request that holds it.
+         * @description One change that the improvement team proposed: what was wrong, the test that failed because of it,
+         *     and the fix. ``pull_request`` is a search that finds its pull request, or None.
          */
         ImprovementNote: {
             /** Agent */
@@ -1457,20 +1461,27 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Failing Test */
+            failing_test: string | null;
+            /** File */
+            file: string | null;
+            /** Fix */
+            fix: string | null;
+            /** Found */
+            found: string;
             /** Id */
             id: string;
             /** Pull Request */
-            pull_request: string;
-            /** Summary */
-            summary: string;
+            pull_request: string | null;
         };
         /**
          * Limits
-         * @description The most that one run may take.
+         * @description The most that one run may take. ``cost_usd`` is "none" when no code stops a run at a number of
+         *     dollars: a manifest shows no limit that nothing keeps. A comment in the file then says what applies.
          */
         Limits: {
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | "none";
             /** Seconds */
             seconds: number;
             /** Steps */
@@ -1765,7 +1776,8 @@ export interface components {
         };
         /**
          * Quality
-         * @description The Quality page. ``planted_faults`` is None while the proof has not run.
+         * @description The Quality page. ``planted_faults`` is None while the proof has not run. No fault is planted in the
+         *     agents of ``without_planted_fault``, so the proof says nothing about them.
          */
         Quality: {
             /** Feedback */
@@ -1775,6 +1787,8 @@ export interface components {
             planted_faults: components["schemas"]["PlantedFaults"] | null;
             /** Scores */
             scores: components["schemas"]["AgentScore"][];
+            /** Without Planted Fault */
+            without_planted_fault: string[];
         };
         /**
          * ReasoningMessage

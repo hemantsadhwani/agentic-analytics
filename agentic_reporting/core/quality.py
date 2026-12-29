@@ -2,7 +2,9 @@
 
 * The scores are one file in the artifacts bucket. The release gate adds to it (``eval/release_gate.py``).
 * The feedback counts come from the state table (``feedback.week_counts``).
-* The notes and the planted faults are the improvement team's ``results.json``, which is in the package.
+* The notes and the planted faults are the improvement team's ``results.json``, which is in the package
+  (``agents/improvement/note.py``). A note is written before its pull request exists, so the link is a search
+  for the new test's id: the text of the pull request names it.
 
 What has not been measured is empty or None, never 0.
 """
@@ -11,19 +13,19 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any
 
-from agentic_reporting.core import feedback, prompts
+from agentic_reporting.agents.improvement.note import NotRun, ProofResult, read_results
+from agentic_reporting.agents.improvement.records import Note
+from agentic_reporting.core import feedback
 from agentic_reporting.core.blobs import open_blobs
 from agentic_reporting.core.kept import Kept
 from agentic_reporting.core.quality_views import AgentScore, ImprovementNote, PlantedFaults, Quality
 
 SCORE_HISTORY = "releases/score_history.json"
 KEEP_SECONDS = 60.0
-IMPROVEMENT = "improvement"
-RESULTS = "results.json"
-NOT_RUN = "not run yet"
-PULL_REQUESTS = "https://github.com/hemantsadhwani/agentic-analytics/pulls"
+PULL_REQUESTS = "https://github.com/hemantsadhwani/agentic-analytics/pulls?q=is%3Apr+%22{test}%22"
+# The agents that eval/datasets/improvement/faults.yaml plants nothing in; a test compares the two.
+WITHOUT_PLANTED_FAULT = ["action", "improvement"]
 
 
 def view() -> Quality:
@@ -32,9 +34,9 @@ def view() -> Quality:
 
 
 def _build() -> Quality:
-    results = _improvement_results()
-    return Quality(scores=_scores(), feedback=feedback.week_counts(), notes=_notes(results["notes"]),
-                   planted_faults=_planted_faults(results["proof"]))
+    results = read_results()
+    return Quality(scores=_scores(), feedback=feedback.week_counts(), notes=_notes(results.notes),
+                   planted_faults=_planted_faults(results.proof), without_planted_fault=WITHOUT_PLANTED_FAULT)
 
 
 def _scores() -> list[AgentScore]:
@@ -44,25 +46,24 @@ def _scores() -> list[AgentScore]:
     return [AgentScore.model_validate(row) for row in json.loads(data or "[]")]
 
 
-def _improvement_results() -> dict[str, Any]:
-    path = prompts.agent_folder(IMPROVEMENT) / RESULTS
-    if not path.is_file():
-        return {"notes": [], "proof": {"state": NOT_RUN}}
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _notes(notes: list[dict[str, Any]]) -> list[ImprovementNote]:
+def _notes(notes: list[Note]) -> list[ImprovementNote]:
     """The changes that were proposed. A dropped one opened no pull request."""
-    proposed = [note["diagnosis"] for note in notes if note["outcome"] == "proposed"]
-    return [ImprovementNote(id=found["id"], at=found["at"], agent=found["group"]["agent"],
-                            summary=found["description"], pull_request=PULL_REQUESTS) for found in proposed]
+    return [_shown(note) for note in notes if note.outcome == "proposed"]
 
 
-def _planted_faults(proof: dict[str, Any]) -> PlantedFaults | None:
-    if proof["state"] == NOT_RUN:
+def _shown(note: Note) -> ImprovementNote:
+    found, test, fix = note.diagnosis, note.test, note.fix
+    return ImprovementNote(id=found.id, at=found.at, agent=found.group.agent, found=found.description,
+                           file=found.file, failing_test=test.why if test else None,
+                           fix=fix.why if fix else None,
+                           pull_request=PULL_REQUESTS.format(test=test.case.id) if test else None)
+
+
+def _planted_faults(proof: NotRun | ProofResult) -> PlantedFaults | None:
+    if isinstance(proof, NotRun):
         return None
-    return PlantedFaults(planted=proof["faults"], found=proof["found"], fixed=proof["fixed"],
-                         bad_fixes_let_through=proof["bad_fixes"], ran_at=proof["at"])
+    return PlantedFaults(planted=proof.faults, found=proof.found, fixed=proof.fixed,
+                         bad_fixes_let_through=proof.bad_fixes, ran_at=proof.at)
 
 
 _VIEW = Kept(_build, KEEP_SECONDS)

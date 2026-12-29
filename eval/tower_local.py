@@ -150,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
             without_aws(sample(DB), keys, settings(Path(folder))):
         api = web_service(keys)
         add_page(api, keys, address)
-        print(f"The control tower is at {address}\nAn approver's token, for curl:\n{approver_token(keys)}", flush=True)
+        print(f"The control tower is at {address}\nAn approver's token, for curl:", flush=True)
+        print(approver_token(keys), flush=True)
         uvicorn.run(api, host="127.0.0.1", port=port, log_level="warning")
     return 0
 

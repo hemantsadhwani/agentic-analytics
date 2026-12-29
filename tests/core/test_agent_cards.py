@@ -43,6 +43,11 @@ def test_a_day_without_questions_is_nought_runs_and_no_time() -> None:
     assert chat is not None and (chat.runs, chat.p50_seconds) == (0, None)
 
 
+def test_the_page_says_which_model_calls_carry_no_stamp() -> None:
+    said = " ".join(agent_cards.cards().calls_without_stamp)
+    assert "pictures" in said and "Screening" in said
+
+
 def test_the_page_is_built_once_a_minute_at_most(monkeypatch: pytest.MonkeyPatch) -> None:
     first = agent_cards.cards()
     ops.record(store_from_env(), {"route": "sql"}, seconds=1.0)

@@ -93,6 +93,11 @@ run "the_export_runs_nightly_with_two_rights" {
     r.id == "expire-feedback" && r.filter[0].prefix == "feedback/" && r.expiration[0].days == 90])
     error_message = "a feedback file is deleted when the signals in the table are"
   }
+  assert {
+    condition = anytrue([for r in aws_s3_bucket_lifecycle_configuration.artifacts.rule :
+    r.id == "expire-improvement" && r.filter[0].prefix == "improvement/" && r.expiration[0].days == 90])
+    error_message = "what the improvement team made from those files is deleted as late"
+  }
 }
 
 run "without_sign_in_there_is_no_state_table_and_no_export" {

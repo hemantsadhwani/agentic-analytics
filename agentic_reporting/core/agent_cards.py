@@ -16,6 +16,13 @@ from agentic_reporting.core.quality_views import AgentCard, AgentCards, AgentNum
 from agentic_reporting.core.release_record import RECORD, current_release
 from agentic_reporting.core.store import store_from_env
 
+# These calls do not go through ``providers.get_provider``, where a call gets its span and its stamp, and the
+# functions that make them have no tracing (infra/modules/app/ingest.tf).
+CALLS_WITHOUT_STAMP = [
+    "Reading pictures and scanned pages when a document comes in.",
+    "Screening a new document for orders to a model.",
+    "Turning text into numbers for the search by meaning."]
+
 
 def cards() -> AgentCards:
     """A card for every agent of the running release."""
@@ -28,7 +35,8 @@ def _build() -> AgentCards:
     numbers = {agent: AgentNumbers.model_validate(row) for agent, row in found.items()}
     return AgentCards(release=current_release(), agents=[
         AgentCard(manifest=manifest, prompt_hashes=record[manifest.name]["prompts"],
-                  numbers=numbers.get(manifest.name)) for manifest in all_manifests()])
+                  numbers=numbers.get(manifest.name)) for manifest in all_manifests()],
+        calls_without_stamp=CALLS_WITHOUT_STAMP)
 
 
 _CARDS = Kept(_build, ops.CACHE_SECONDS)
