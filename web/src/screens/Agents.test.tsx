@@ -14,10 +14,23 @@ describe("Agents", () => {
     expect(card).toHaveTextContent("Parallel workflow. The checks do not need each other, so they run at the same time.");
     expect(card).toHaveTextContent("forecast_vs_actualreads");
     expect(card).toHaveTextContent("Demand agent, over A2A");
-    expect(card).toHaveTextContent("writer 9f2c41d07a3b");
+    expect(card).toHaveTextContent("PromptsNoneSkillsinvestigate-a-change 71df984613ec");
     expect(card).toHaveTextContent("14 steps, $0.02, 75 seconds");
     expect(card).toHaveTextContent("Runs: 12Errors: 0Median time: 24 sModel cost: $0.0412");
     expect(within(card).getByRole("link", { name: "See the answers of Investigation" })).toHaveAttribute("href", "/ops?agent=investigation");
+  });
+
+  it("says of an agent without a dollar limit what applies, and names its prompt and its test of today", async () => {
+    openScreen("/agents", { "/api/agents": agents, "/api/quality": quality });
+    const card = await cardOf("Demand agent");
+    expect(card).toHaveTextContent("14 steps, 75 secondsDollars: none for one run. A daily limit applies instead.");
+    expect(card).toHaveTextContent(`note ${agents.agents[1]!.prompt_hashes.note}`);
+    expect(card).toHaveTextContent("Runs: 5Errors: 1");
+  });
+
+  it("names the model calls whose trace has no stamp", async () => {
+    openScreen("/agents", { "/api/agents": agents, "/api/quality": quality });
+    for (const call of agents.calls_without_stamp) expect(await screen.findByText(call)).toBeInTheDocument();
   });
 
   it("marks the one tool that writes", async () => {

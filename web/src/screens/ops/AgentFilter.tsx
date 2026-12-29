@@ -3,6 +3,7 @@ import type { PromptCalls } from "./types";
 
 /** One agent's prompts in one answer, with the version it ran. */
 export function PromptsUsed({ calls }: { calls: PromptCalls[] }) {
+  if (!calls.length) return <span className="text-muted-foreground">none</span>;
   return (
     <ul>
       {calls.map(({ prompt, hash }) => (

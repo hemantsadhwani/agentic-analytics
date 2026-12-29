@@ -73,6 +73,29 @@ async function startOnASmallScreen(page: Page): Promise<TowerCase> {
 }
 const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
+test("a long name leaves the header on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await installMocks(page, { signedIn: { approver: true, name: "Bartholomew-Alexander" } });
+  await page.goto("/");
+  await expect(page.getByText("Bartholomew-Alexander")).toBeVisible();
+  expect(await page.locator("header").first().evaluate((header) => header.clientHeight)).toBeLessThan(80);
+});
+
+test("on a narrow window, where the header is taller, the case's title stays under it", async ({ page }) => {
+  await installMocks(page, { signedIn: { approver: true } });
+  const tower = new TowerCase();
+  tower.appeared = 5;
+  tower.at("wait_for_person");
+  await tower.install(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Run tonight's close" }).click();
+  await expect(page.getByRole("button", { name: "Approve" })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1000); // the smooth scroll has ended
+  const [title, header] = await Promise.all([page.getByRole("heading", { level: 2, name: whole.title }).boundingBox(), page.locator("header").first().boundingBox()]);
+  expect(title!.y).toBeGreaterThanOrEqual(header!.height);
+});
+
 test("the view follows the work, and keeps still after a person has scrolled", async ({ page }) => {
   const tower = await startOnASmallScreen(page);
   tower.at("wait_for_person");

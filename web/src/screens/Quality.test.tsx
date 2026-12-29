@@ -22,10 +22,25 @@ describe("Quality", () => {
     expect(feedback).toHaveTextContent("Week of 28 Dec 2026Approved: 3Approved with changes: 1Thumb down: 2Week of 21 Dec 2026Thumb up: 6");
   });
 
-  it("links each improvement note to its pull request", async () => {
+  it("shows of each change what was found, the failing test, the fix and the way to its pull request", async () => {
     open();
     const note = quality.notes[0]!;
-    expect(await screen.findByRole("link", { name: `Pull request: the failing test and the fix, for: ${note.summary}` })).toHaveAttribute("href", note.pull_request);
+    const changes = await screen.findByRole("region", { name: "What feedback changed" });
+    expect(changes).toHaveTextContent(`Found${note.found}Failing test${note.failing_test}Fix${note.fix}In ${note.file}`);
+    expect(within(changes).getByRole("link", { name: `Find its pull request, for: ${note.found} (new tab)` })).toHaveAttribute("href", note.pull_request);
+  });
+
+  it("shows a finding that has no test, fix or pull request yet", async () => {
+    const found = "The ticket is too long.";
+    open({ notes: [{ ...quality.notes[0]!, found, file: null, failing_test: null, fix: null, pull_request: null }] });
+    const changes = await screen.findByRole("region", { name: "What feedback changed" });
+    expect(changes).toHaveTextContent(`Found${found}No pull request yet.`);
+    expect(within(changes).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("names the agents that the proof says nothing about", async () => {
+    open();
+    expect(await screen.findByText("No fault is planted in these agents, so the proof says nothing about them: Action, Improvement.")).toBeInTheDocument();
   });
 
   it("shows the pass marks of the planted faults before the proof has run", async () => {

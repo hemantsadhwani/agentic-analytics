@@ -14,6 +14,7 @@ import { cn } from "@agentic/console-kit/cn";
 import { utcTime } from "@/components/time";
 import { agentName } from "@/words";
 import { AgentFilter, PromptsUsed } from "./ops/AgentFilter";
+import { agentsOf } from "./ops/agents";
 import type { OpsRow, OpsView } from "./ops/types";
 import { useOps, useOpsTrace } from "./ops/useOps";
 
@@ -24,6 +25,9 @@ const ROUTE_NAME: Record<string, string> = {
   graph: "Graph",
   investigate: "Investigation",
   review: "Forecast review",
+  case_investigate: "Case investigation",
+  case_review: "Case forecast review",
+  case_propose: "Case ticket draft",
 };
 const routeName = (r: string) => ROUTE_NAME[r] ?? r;
 const secs = (v: number | null) => (v === null ? "–" : `${formatNumber(v)} s`);
@@ -76,7 +80,7 @@ type RowsProps = { id: string; title: string; all: OpsRow[]; agent: string; pick
 /** One list of answers. With an agent picked: only the answers it worked on, and its prompts in each. */
 function Rows({ id, title, all, agent, picked, onPick }: RowsProps) {
   const callsOf = (r: OpsRow) => r.calls_by_prompt.filter((calls) => calls.agent === agent);
-  const rows = agent ? all.filter((r) => callsOf(r).length) : all;
+  const rows = agent ? all.filter((r) => agentsOf(r).includes(agent)) : all;
   return (
     <section aria-labelledby={id} className="min-w-0 space-y-2">
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
@@ -168,8 +172,7 @@ export function Ops() {
   const [params, setParams] = useSearchParams();
   const agent = params.get("agent") ?? "";
   const v = ops.data;
-  const stamps = v ? [...v.slowest, ...v.recent].flatMap((row) => row.calls_by_prompt) : [];
-  const agents = [...new Set(stamps.map((calls) => calls.agent))].sort();
+  const agents = [...new Set(v ? [...v.slowest, ...v.recent].flatMap(agentsOf) : [])].sort();
 
   function pickAgent(name: string) {
     setPicked(null);
@@ -184,7 +187,7 @@ export function Ops() {
           Operations · live from this deployment
         </h1>
         <p className="max-w-3xl text-ink2">
-          Every question writes one OpenTelemetry trace. These are the last {v?.window_hours ?? 24} hours: counts, time and model cost. No question
+          Every question leaves a trace, and so does each step of a case that an agent worked on (OpenTelemetry). These are the last {v?.window_hours ?? 24} hours: counts, time and model cost. No question
           text, no user ids.
         </p>
         {v?.updated_at ? (

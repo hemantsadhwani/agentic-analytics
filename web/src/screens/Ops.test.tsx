@@ -30,11 +30,19 @@ function use(routes: Parameters<typeof mockFetch>[0]) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Operations page", () => {
+  it("names the steps of a case in plain words", async () => {
+    const routes = ["case_investigate", "case_review", "case_propose"].map((route) => ({ ...opsBody.by_route[0]!, route }));
+    use({ "/api/ops": () => json({ ...opsBody, by_route: routes }) });
+    mount();
+    const table = within(await screen.findByRole("table", { name: "By route" }));
+    for (const name of ["Case investigation", "Case forecast review", "Case ticket draft"]) expect(table.getByText(name)).toBeInTheDocument();
+  });
+
   it("the header, the tiles, the route table and the two lists from /api/ops", async () => {
     use({ "/api/ops": () => json(opsBody) });
     mount();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Operations · live from this deployment");
-    expect(screen.getByText(/Every question writes one OpenTelemetry trace\. These are the last 24 hours/)).toBeInTheDocument();
+    expect(screen.getByText(/^Every question leaves a trace, and so does each step of a case.*These are the last 24 hours/)).toBeInTheDocument();
     const tiles = await screen.findByRole("region", { name: "Totals" });
     for (const [label, value] of [["Answers", "42"], ["Errors", "1"], ["Median time (p50)", "2.6 s"], ["Slow answers (p95)", "11.2 s"], ["Model cost", "$0.0391"], ["Model calls", "97"]] as const) {
       expect(within(tiles).getByText(label).previousElementSibling).toHaveTextContent(value);

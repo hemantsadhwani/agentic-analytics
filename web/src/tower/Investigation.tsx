@@ -83,13 +83,14 @@ export function Investigation({ one, board }: { one: Case; board: Board | null }
   const stage = stageOf(one, board, "investigate");
   const lanes = specialists(board);
   if (stage.state === "unused") return null;
+  const over = stage.state !== "active" && stage.state !== "idle";
   const thumbs = one.finding && one.closed_as ? <Thumbs key={one.id} subject={{ kind: "case", id: one.id }} /> : null;
   return (
     <Section title="Agents investigate" who={["agents"]} {...stage} current={currentStep(one, board) === "investigate"} result={resultOf(one, stage.row?.found)} foot={thumbs}>
       {lanes.length ? (
         <>
           <ul aria-label="The specialist agents" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {lanes.map((row) => <Lane key={row.specialist} row={row} state={laneOf(row, !!one.closed_as)} />)}
+            {lanes.map((row) => <Lane key={row.specialist} row={row} state={laneOf(row, over)} />)}
           </ul>
           <CodeCheck state={checkState(one, board)} />
         </>

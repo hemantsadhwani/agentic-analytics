@@ -22,6 +22,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
         await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        // The cards fade in; a half-faded text has too little contrast for a moment.
+        await page.locator(".board-in").evaluateAll((cards) => Promise.all(cards.flatMap((card) => card.getAnimations().map((fade) => fade.finished))));
         const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(found.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
         expect(await cspViolations(page)).toEqual([]);

@@ -23,6 +23,13 @@ describe("the agent filter on Operations", () => {
     expect(await recent()).toHaveLength(3);
   });
 
+  it("counts a step of a case for its agent, also when the step called no model", async () => {
+    const step = { ...opsBody.recent[0]!, key: "case-1", route: "case_investigate", calls_by_prompt: [] };
+    openScreen("/ops?agent=investigation", { "/api/ops": { ...opsBody, slowest: [], recent: [step] } });
+    const [only] = await recent();
+    expect(only).toHaveTextContent(/Case investigation.*none$/);
+  });
+
   it("opens with the agent of the address, also when it has no answer here", async () => {
     openScreen("/ops?agent=report", { "/api/ops": opsWithAgents });
     expect(await screen.findByLabelText("Agent")).toHaveDisplayValue("Report");

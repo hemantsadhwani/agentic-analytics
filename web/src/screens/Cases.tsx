@@ -12,7 +12,7 @@ type Filter = Record<string, { text: string; keeps: (one: CaseSummary) => boolea
 
 const STATES: Filter = {
   all: { text: "All", keeps: () => true },
-  waiting: { text: "Waiting for a person", keeps: (one) => one.status === "wait_for_person" },
+  waiting: { text: "Waiting for a person", keeps: (one) => one.status === "wait_for_person" && !one.yes_kept },
   running: { text: "Running", keeps: (one) => !atRest(one) },
   closed: { text: "Closed", keeps: (one) => one.status === "close" },
 };

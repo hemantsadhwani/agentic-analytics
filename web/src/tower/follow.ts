@@ -30,13 +30,20 @@ export function targetOf({ stops, top, bottom, alsoBottom }: Places, screenHeigh
   return showing(alsoBottom) ?? showing(bottom) ?? Math.min(bottom - screenHeight, top);
 }
 
+/** How much of the top the sticky header covers. It takes more than one line on a narrow window. */
+function headerHeight(): number {
+  const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+  return Math.max(padding, header + 7);
+}
+
 /** Scrolls to the step at work inside `root`, unless it and the heading are on screen already and nothing above
  *  them is cut in half. */
 function bringIntoView(root: HTMLElement, behavior: ScrollBehavior) {
   const step = root.querySelector("[data-current=true]")?.getBoundingClientRect();
   if (!step) return;
   const end = root.querySelector("[data-also=true]")?.getBoundingClientRect().bottom ?? step.bottom;
-  const underHeader = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const underHeader = headerHeight();
   const place = (top: number) => top + window.scrollY - underHeader;
   const stops = [...document.querySelectorAll("[data-stop]")].map((stop) => place(stop.getBoundingClientRect().top));
   const seen = root.getBoundingClientRect().top >= underHeader && end <= window.innerHeight;

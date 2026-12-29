@@ -81,7 +81,7 @@ export function Layout() {
       {a.status === "in" ? (
         <span className="flex items-center gap-2 text-sm text-ink2" title={`Signed in as ${a.name}${a.approver ? " (approver)" : ""}`}>
           <Avatar name={a.name} />
-          <span>{a.name}</span>
+          <span className="max-w-16 truncate">{a.name}</span>
           {a.approver ? <span className="rounded-full bg-wash-good px-2 text-xs font-semibold text-good">Approver</span> : null}
         </span>
       ) : null}

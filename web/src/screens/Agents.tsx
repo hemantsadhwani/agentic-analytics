@@ -22,6 +22,7 @@ export function Agents() {
             <ul className="grid items-start gap-4 lg:grid-cols-2">
               {all.agents.map((card) => <AgentCard key={card.manifest.name} card={card} lastScore={lastScore(quality, card.manifest.name)} />)}
             </ul>
+            <WithoutStamp calls={all.calls_without_stamp} />
           </section>
         )}
       </Loaded>
@@ -55,6 +56,17 @@ function WaysToTalk() {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** The model calls whose trace does not say which agent, prompt and release made them. */
+function WithoutStamp({ calls }: { calls: string[] }) {
+  if (!calls.length) return null;
+  return (
+    <div className="text-sm text-muted-foreground">
+      <p>A trace names the agent, the prompt and the release behind each model call. These calls are not traced that way yet:</p>
+      <ul className="list-disc pl-5">{calls.map((call) => <li key={call}>{call}</li>)}</ul>
+    </div>
   );
 }
 

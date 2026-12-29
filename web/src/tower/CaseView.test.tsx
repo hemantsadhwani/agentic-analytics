@@ -3,8 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Case } from "@/api/tower";
-import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
-import { boardAt, boardWithFailed, caseAt, notAsked } from "@/fixtures/towerPath";
+import { boardsByStep, casesByStep, otherBoards, otherCases } from "@/fixtures/tower";
+import { boardAt, caseAt, withFourAsked } from "@/fixtures/towerPath";
 import { visit } from "@/test/app";
 import { serve } from "./testkit";
 
@@ -17,25 +17,25 @@ const step = (name: string | RegExp) => screen.findByRole("region", { name });
 
 describe("the live board", () => {
   it("shows four agents, those at work and those that have reported", async () => {
-    serve(caseAt(whole, "investigate"), boardAt(board, "investigate", ["sales", "documents"]));
+    serve(caseAt(whole, "investigate"), boardAt(withFourAsked(board), "investigate", ["sales", "documents"]));
     visit(address);
     const lanes = within(await screen.findByRole("list", { name: "The specialist agents" })).getAllByRole("listitem");
     expect(lanes.map((lane) => [lane.dataset.specialist, lane.dataset.state])).toEqual([
       ["sales", "active"], ["forecast", "done"], ["documents", "active"], ["relationships", "done"],
     ]);
-    expect(lanes[1]).toHaveTextContent("Sales were below the forecast range.");
+    expect(lanes[1]).toHaveTextContent("Forecast for all products in June 2013: 11,505; actual 9,662: outside the 80% band.");
     expect(lanes[1]).toHaveTextContent("3.1 s");
     expect(lanes[0]).toHaveTextContent("Working");
   });
 
   it("says of a specialist that was not needed that it was not asked", async () => {
     const one = caseAt(whole, "investigate");
-    const service = serve(one, notAsked(boardAt(board, "investigate", ["sales"]), "relationships"));
+    const service = serve(one, boardAt(board, "investigate", ["sales"]));
     visit(address);
     const lane = async () => within(await screen.findByRole("list", { name: "The specialist agents" })).getAllByRole("listitem")[3];
     expect(await lane()).toHaveTextContent("Not asked yet");
     service.answers[`GET /api/tower/cases/${whole.id}`] = whole;
-    service.answers[`GET /api/tower/cases/${whole.id}/board`] = notAsked(board, "relationships");
+    service.answers[`GET /api/tower/cases/${whole.id}/board`] = board;
     await userEvent.click(await screen.findByRole("button", { name: "Show: Agents investigate" }, { timeout: 3000 }));
     expect(await lane()).toHaveTextContent("Was not asked this time.");
     expect(await lane()).toHaveTextContent("Not needed");
@@ -82,7 +82,7 @@ describe("folding", () => {
     await step("Propose one ticket");
     expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
     const investigation = await step("Agents investigate");
-    expect(investigation).toHaveTextContent("The Reseller channel fell by 5,937 units, more than the whole change.");
+    expect(investigation).toHaveTextContent("All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).");
     expect(screen.queryByRole("list", { name: "The specialist agents" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show: Agents investigate" }));
     expect(screen.getByRole("list", { name: "The specialist agents" })).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe("folding", () => {
   it("shows the whole finding while the forecast team's agent works", async () => {
     serve(caseAt(whole, "review"), boardAt(board, "review"));
     visit(address);
-    expect(await step("Agents investigate")).toHaveTextContent(/Units sold fell from 14,973.*The Reseller channel fell/);
+    expect(await step("Agents investigate")).toHaveTextContent(/units sold fell from 14,973.*By channel: Reseller -5,937/);
   });
 });
 
@@ -121,7 +121,7 @@ describe("the hand-off", () => {
 
   it("is not there for missing data", async () => {
     const gap = otherCases.live_data_gap;
-    serve(gap, { ...board, case_id: gap.id, rows: board.rows.filter((row) => row.step !== "review") });
+    serve(gap, otherBoards.live_data_gap);
     visit(`/cases/${gap.id}`);
     expect(await step("Propose one ticket")).toHaveTextContent("Data team");
     expect(screen.queryByRole("heading", { name: "Forecast team's agent" })).not.toBeInTheDocument();
@@ -158,9 +158,8 @@ describe("the endings", () => {
 
   it("a case that a daily limit stopped shows the service's sentence and no empty step", async () => {
     const limit = "Your replays for today are used up. They start again at 00:00 UTC.";
-    const start = boardWithFailed(board, "open", limit);
-    const one = closed({ closed_as: "failed", finding: null, review: null, action: null, rules: [] });
-    serve(one, { ...start, rows: start.rows.filter((row) => row.step === "open" || row.step === "close") });
+    const rows = boardAt(board, "close").rows.filter((row) => row.step === "open" || row.step === "close");
+    serve(closed({ closed_as: "stopped_by_limit", finding: null, review: null, action: null, rules: [] }), { ...board, status: "close", rows: rows.map((row) => (row.step === "open" ? { ...row, found: limit } : row)) });
     visit(address);
     expect(await screen.findByText(`${limit} So the agents did not start.`, { selector: "[role=status]" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Agents investigate" })).not.toBeInTheDocument();
@@ -178,7 +177,7 @@ describe("the endings", () => {
 
   it("a rejected ticket shows the person's reason", async () => {
     const one = otherCases.rejected;
-    serve(one, { ...boardAt(board, "close"), case_id: one.id });
+    serve(one, otherBoards.rejected);
     visit(`/cases/${one.id}`);
     expect(await screen.findByText(/Reason: wrong emphasis/)).toBeInTheDocument();
   });
@@ -186,10 +185,10 @@ describe("the endings", () => {
 
 describe("the ticket's draft", () => {
   it("says calmly when code wrote the text, because the model's draft failed its check", async () => {
-    const why = "The model's draft was not used: it gave no usable reply. Code wrote this text from the facts.";
-    serve({ ...whole, action: { ...whole.action!, draft_refused: why } }, board);
-    visit(address);
-    expect(await screen.findByText(why)).toBeInTheDocument();
+    const one = otherCases.draft_refused;
+    serve(one, otherBoards.draft_refused);
+    visit(`/cases/${one.id}`);
+    expect(await screen.findByText("The model's draft was not used: it gave no usable reply. Code wrote this text from the facts.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -210,7 +209,7 @@ describe("how the case ran", () => {
     serve(whole, board);
     visit(address);
     const facts = await step("How this case ran");
-    await waitFor(() => expect(facts).toHaveTextContent("Investigationwriter @ 9f2c41d07a3b"));
+    await waitFor(() => expect(facts).toHaveTextContent("Investigationskill investigate-a-change @ 71df984613ec"));
     expect(facts).toHaveTextContent(`Actionticket @ ${whole.action!.prompt_hash}, ${whole.action!.model}`);
     expect(within(facts).getByRole("link", { name: "The investigation agent in Operations" })).toHaveAttribute("href", "/ops?agent=investigation");
     expect(facts).toHaveTextContent("release-abc1234");
@@ -222,6 +221,6 @@ describe("how the case ran", () => {
     visit(address);
     const facts = await step("How this case ran");
     await waitFor(() => expect(facts).toHaveTextContent("prompt version not shown"));
-    expect(facts).not.toHaveTextContent("9f2c41d07a3b");
+    expect(facts).not.toHaveTextContent("71df984613ec");
   });
 });
