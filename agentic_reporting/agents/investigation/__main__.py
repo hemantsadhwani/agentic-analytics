@@ -27,7 +27,7 @@ from agentic_reporting.data.schema_graph import ROOT
 
 def build(args: argparse.Namespace) -> tuple[Any, Any, Any]:
     from agentic_reporting.agents.investigation.investigator import Investigator, planner_provider
-    from agentic_reporting.agents.sales_chat.chat import (
+    from agentic_reporting.agents.sales_chat.chat.wiring import (
         default_forecast_store,
         documents_for,
         forecasts_for,
