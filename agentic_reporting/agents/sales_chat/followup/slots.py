@@ -12,7 +12,7 @@ from agentic_reporting.agents.sales_chat.forecast_chat import NEXT_RE
 from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two
 from agentic_reporting.data.schema_graph import STOP, link, stem, tokens
 
-_WORD = re.compile(r"[a-z0-9]+")
+WORD_RE = re.compile(r"[a-z0-9]+")
 _PROBE = date(2000, 1, 1)      # time phrases are found by their words; the dates do not matter
 
 
@@ -39,7 +39,7 @@ def words_at(text: str) -> list[tuple[str, int, int]] | None:
     low = text.lower()
     if len(low) != len(text):
         return None
-    return [(m.group(0), m.start(), m.end()) for m in _WORD.finditer(low)]
+    return [(m.group(0), m.start(), m.end()) for m in WORD_RE.finditer(low)]
 
 
 def parse(text: str, g: Any, idx: Any, metric: str | None = None) -> Slots | None:
@@ -71,7 +71,8 @@ def parse(text: str, g: Any, idx: Any, metric: str | None = None) -> Slots | Non
     return s
 
 
-def _overlaps(a: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
+def overlaps(a: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
+    """True if the span ``a`` shares a character with one of ``spans``."""
     return any(a[0] < e and s < a[1] for s, e in spans)
 
 
@@ -83,7 +84,7 @@ def locate_stems(text: str, stems: list[str], avoid: list[tuple[int, int]]) -> t
     n = len(stems)
     hits = [(content[i][1], content[i + n - 1][2]) for i in range(len(content) - n + 1)
             if n and [c[0] for c in content[i:i + n]] == stems]
-    hits = [h for h in hits if not _overlaps(h, avoid)]
+    hits = [h for h in hits if not overlaps(h, avoid)]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -93,7 +94,7 @@ def locate_words(text: str, words: list[str], avoid: list[tuple[int, int]]) -> t
     n = len(words)
     hits = [(ws[i][1], ws[i + n - 1][2]) for i in range(len(ws) - n + 1)
             if n and [w for w, _, _ in ws[i:i + n]] == words]
-    hits = [h for h in hits if not _overlaps(h, avoid)]
+    hits = [h for h in hits if not overlaps(h, avoid)]
     return hits[0] if len(hits) == 1 else None
 
 

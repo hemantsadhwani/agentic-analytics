@@ -31,6 +31,7 @@ class FollowUp:
 
 def expected_key(values: list[tuple[str, str]], kind: str | None, time: str | None,
                  metric: str | None, ambiguous: str | None) -> tuple[Any, ...]:
+    """The slots a rewrite must hold, in the form ``Slots.key`` gives them."""
     return (sorted(values), kind, time, metric, ambiguous)
 
 
@@ -41,6 +42,7 @@ def recheck(new: str, g: Any, idx: Any, want: tuple[Any, ...], metric: str | Non
 
 
 def cannot(message: str, prev: str) -> FollowUp:
+    """Rule 2d: nothing is carried over, and the bot asks for the full question."""
     ans = ChatAnswer("clarify", message, CANNOT, options=[
         {"label": f"edit your last question: {prev}", "rephrase": prev}])
     return FollowUp(message, rule="cannot", clarify=ans,
@@ -82,8 +84,7 @@ def _carry_over(msg: _Message, last: dict[str, Any], g: Any, idx: Any) -> Follow
     if msg.is_slot_shaped:
         new = change_slots(prev, ps, msg.text, ms)
         if new and recheck(new, g, idx, _want_slots(ps, ms), choice):
-            return FollowUp(new, metric=choice, rule="slot", note=_said(
-                "Carried over your last question", prev, ms, msg.text))
+            return FollowUp(new, metric=choice, rule="slot", note=_said(prev, ms))
         return None
     if msg.metric_span and (ps.metric or ps.ambiguous):
         new = change_metric(prev, ps, msg.text, msg.metric_span)
@@ -131,7 +132,8 @@ def _want_slots(ps: Slots, ms: Slots) -> tuple[Any, ...]:
     return expected_key(want, kind, time, ps.metric, ps.ambiguous)
 
 
-def _said(lead: str, prev: str, ms: Slots, message: str) -> str:
+def _said(prev: str, ms: Slots) -> str:
+    """One sentence for the user: the last question, and what the message changed in it."""
     parts = [f"{m.label} {m.value}" for m in ms.values] + (
         [f"the period '{ms.time}'"] if ms.time else [])
-    return f'{lead} ("{prev}") with {" and ".join(parts)} from your message.'
+    return f'Carried over your last question ("{prev}") with {" and ".join(parts)} from your message.'

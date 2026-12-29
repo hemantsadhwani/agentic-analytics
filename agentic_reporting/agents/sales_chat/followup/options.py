@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.followup.slots import _WORD
+from agentic_reporting.agents.sales_chat.followup.slots import WORD_RE
 from agentic_reporting.data.schema_graph import stem, tokens
 
 # Words a slot-change follow-up may hold besides its value or time phrase. "not", "except",
@@ -23,6 +23,7 @@ _ORDINAL_RE = re.compile(r"^(?:the\s+)?(" + "|".join(_ORDINALS) + r")(?:\s+(?:on
 
 
 def option_words(o: dict[str, Any], g: Any) -> set[str]:
+    """The word stems that can name this option: its label, and its metric's name and synonyms."""
     words = set(tokens(o["label"]))
     if "usd" in words:
         words.add("dollar")
@@ -35,7 +36,7 @@ def option_words(o: dict[str, Any], g: Any) -> set[str]:
 
 def pick_option(message: str, options: list[dict[str, Any]], g: Any) -> int | None:
     """Rule 2a: the index of the option the message picks, or None."""
-    s = " ".join(_WORD.findall(message.lower()))
+    s = " ".join(WORD_RE.findall(message.lower()))
     if not s or not options:
         return None
     n = None
@@ -45,7 +46,7 @@ def pick_option(message: str, options: list[dict[str, Any]], g: Any) -> int | No
         n = _ORDINALS[m.group(1)]
     if n is not None:
         return n - 1 if 1 <= n <= len(options) else None
-    labels = [" ".join(_WORD.findall(o["label"].lower())) for o in options]
+    labels = [" ".join(WORD_RE.findall(o["label"].lower())) for o in options]
     if labels.count(s) == 1:
         return labels.index(s)
     said = set(tokens(s)) - {stem(w) for w in FILLER}

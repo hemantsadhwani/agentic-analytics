@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from agentic_reporting.agents.sales_chat.followup.options import FILLER
 from agentic_reporting.agents.sales_chat.followup.slots import (
     Slots,
-    _overlaps,
     add_before_end,
     locate_stems,
     locate_words,
+    overlaps,
     words_at,
 )
 from agentic_reporting.agents.sales_chat.timeframe import MONTHS
@@ -24,8 +24,8 @@ CUE_RE = re.compile(r"^\W*(?:and|also|then|now|instead|plus|what\s+about|how\s+a
 def leftover(message: str, ms: Slots, skip: tuple[int, int] | None = None) -> list[str]:
     """The message's words that are not its value, its time phrase or ``skip``."""
     ws = words_at(message) or []
-    out = [w for w, s, e in ws if not _overlaps((s, e), ms.spans)
-           and not (skip and _overlaps((s, e), [skip]))]
+    out = [w for w, s, e in ws if not overlaps((s, e), ms.spans)
+           and not (skip and overlaps((s, e), [skip]))]
     if ms.time:                       # take the time words out once, in order
         tw = ms.time.split()
         for i in range(len(out) - len(tw) + 1):
@@ -35,6 +35,7 @@ def leftover(message: str, ms: Slots, skip: tuple[int, int] | None = None) -> li
 
 
 def slot_shaped(message: str, ms: Slots) -> bool:
+    """True for a 2b follow-up: a value or a time phrase, no metric, and only filler words besides."""
     return (ms.metric is None and ms.ambiguous is None and bool(ms.values or ms.time)
             and set(leftover(message, ms)) <= FILLER)
 
