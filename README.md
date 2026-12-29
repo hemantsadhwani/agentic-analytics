@@ -313,7 +313,7 @@ python -m finetuning.section_writer.train_job --data .finetune/data/train.jsonl 
 | Folder | What is there |
 |---|---|
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
-| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0052; not every number is used) |
+| [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0059; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
@@ -453,7 +453,14 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0049 long investigations and past cases](docs/adr/0049-long-investigations-and-past-cases.md) ·
 [0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md) ·
 [0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md) ·
-[0052 AWS Context drafts things and links, not metrics (tried)](docs/adr/0052-aws-context-drafts-things-not-metrics.md)
+[0052 AWS Context drafts things and links, not metrics (tried)](docs/adr/0052-aws-context-drafts-things-not-metrics.md) ·
+[0053 the Sales Control Tower: the data starts the work (not built yet)](docs/adr/0053-sales-control-tower.md) ·
+[0054 how the agents talk (not built yet)](docs/adr/0054-how-the-agents-talk.md) ·
+[0055 one action behind an approval (not built yet)](docs/adr/0055-one-action-behind-an-approval.md) ·
+[0056 one feedback record (not built yet)](docs/adr/0056-one-feedback-record.md) ·
+[0057 prompts, agents and releases have versions (not built yet)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
+[0058 the improvement team (not built yet)](docs/adr/0058-the-improvement-team.md) ·
+[0059 one folder for each agent, and lean code (not built yet)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).

@@ -439,3 +439,12 @@ The tenth word, "absatz", never came to the person: the drafting model pointed t
 **Cost.** Off: $0. On and idle: $0.40 a month, for the secret with the key. A run: a few cents of model calls, plus five short function calls.
 
 </details>
+
+## Replaced by 0058 (29 Dec 2026)
+
+The improvement team of [ADR-0058](0058-the-improvement-team.md) replaces this loop. That team is decided and not built yet. This loop stays off.
+
+- **Why.** Four proof runs and no pass. The loop could repair one kind of failure only: a word the product does not know.
+- **What stays true.** Every number on this page, and the results in `eval/results/learning_proof*.json`.
+- **What is kept from it.** The code that notices when a person corrects the chat. It becomes one signal of the feedback record ([ADR-0056](0056-one-feedback-record.md)).
+- **What goes.** The rest of the loop's code, by the delete rule of [ADR-0059](0059-one-folder-per-agent-and-lean-code.md). The commit that deletes it adds the last commit that held the code to this page.
