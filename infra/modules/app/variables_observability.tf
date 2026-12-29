@@ -1,6 +1,16 @@
 # Observability settings (ADR-0037): what the functions do with traces and metrics. They reach
 # the code only as the environment observability.tf builds (local.observability_env).
 
+variable "release" {
+  description = "The release these functions run, release-<sha7>: on every model call's span (ADR-0057). \"\": no name, the spans say \"local\"."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^(release-[0-9a-f]{7})?$", var.release))
+    error_message = "release is \"\" or release-<7 hex digits>."
+  }
+}
+
 variable "trace_export" {
   description = "Where spans go. \"log\": one JSON line per span on stdout, so into the function's own log group (no new permission). \"otlp\": an OTLP endpoint (needs a permission this release does not grant). \"off\": no tracing."
   type        = string

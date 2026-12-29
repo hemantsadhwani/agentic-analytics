@@ -1,6 +1,6 @@
 # 57. Which prompt gave this answer?
 
-**Status:** Decided 29 Dec 2026, not built yet.
+**Status:** Decided 29 Dec 2026. Prompt files, `agent.yaml`, stamps, release record and recorded replies are built, not deployed yet. The release gate is not built yet.
 
 **In one line:** Every prompt is a file with a hash, every agent has one page of facts, every release has a record, and no release reaches prod before the real models passed a fixed set of questions.
 
@@ -36,13 +36,15 @@ flowchart LR
 | Real models on every push | It costs money each time and would fail on a slow reply |
 
 ## What it cannot do yet
-- **None of it is built.** The gate has not run, and its pass marks are not set.
+- **The gate is not built yet.** Each `agent.yaml` has a pass mark of 1.0, the rule of today's eval scripts. No mark is set for the gate.
+- The release record holds no eval scores yet.
+- Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.
 - 30 questions catch a broken prompt, not a small loss of quality.
 - A recorded reply shows what the model said then. The gate must ask it again when a prompt or a model changes.
 
 ## Try it
-Nothing to run yet. The checks that exist today:
 ```
+python -m agentic_reporting.core.release_record --check
 python -m eval.chat_eval --fake
 ```
 

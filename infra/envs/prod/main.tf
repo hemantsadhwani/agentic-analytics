@@ -53,6 +53,7 @@ module "app" {
   google_client_id     = var.google_client_id # "Continue with Google" (ADR-0028)
   google_client_secret = var.google_client_secret
 
+  release                   = var.release # on every model call's span (ADR-0057)
   pipeline_build_enabled    = false
   pipeline_image_uri        = var.pipeline_image_uri
   service_image_uri         = var.service_image_uri # the agent service image dev ran (ADR-0029)

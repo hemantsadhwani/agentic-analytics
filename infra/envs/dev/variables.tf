@@ -99,3 +99,9 @@ variable "long_investigations_enabled" {
   type        = bool
   default     = true
 }
+
+variable "release" {
+  description = "The release this environment runs, release-<sha7> (deploy.yml passes it); on every model call's span (ADR-0057)."
+  type        = string
+  default     = ""
+}

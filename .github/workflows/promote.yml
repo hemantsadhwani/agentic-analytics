@@ -86,6 +86,7 @@ jobs:
       contents: read
     env:
       RELEASE: ${{ inputs.release }}
+      TF_VAR_release: ${{ inputs.release }} # on every model call's span (ADR-0057); an older release ignores it
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
     steps:

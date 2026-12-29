@@ -6,7 +6,9 @@ are read as text."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -469,6 +471,29 @@ def test_the_sender_list_reaches_every_plan_from_a_secret(name: str, env: str) -
     assert len(plans) == 2
     want = f"${{{{ secrets.INGEST_APPROVED_SENDERS_{env} }}}}"
     assert all(step["env"]["TF_VAR_ingest_approved_senders"] == want for step in plans)
+
+
+def test_the_release_name_reaches_every_plan() -> None:
+    """ADR-0057: AR_RELEASE, on every model call's span, is the release that is deployed."""
+    deploy = [step["run"] for step in load("deploy.yml")["jobs"]["dev"]["steps"]
+              if "plan -out=" in str(step.get("run", ""))]
+    assert len(deploy) == 2
+    assert all('-var "release=release-${GITHUB_SHA::7}"' in run for run in deploy)
+    assert load("promote.yml")["jobs"]["prod"]["env"]["TF_VAR_release"] == "${{ inputs.release }}"
+
+
+def test_release_json_holds_the_release_record(tmp_path: Path) -> None:
+    """The release step's own script, run here: the record's keys next to what the deploy knows."""
+    steps = load("deploy.yml")["jobs"]["dev"]["steps"]
+    run = next(step for step in steps if step.get("id") == "release")["run"]
+    script = run.split("<<'EOF'\n")[1].split("\nEOF")[0]
+    done = subprocess.run([sys.executable, "-c", script, "release-abc1234", "img", "zip", "svc", "web"],
+                          cwd=ROOT, capture_output=True, text=True, check=True,
+                          env={**os.environ, "GITHUB_SHA": "abc1234def", "GITHUB_RUN_ID": "7"})
+    release = json.loads(done.stdout)
+    assert release["release"] == "release-abc1234" and release["commit"] == "abc1234def"
+    assert release["image_uri"] == "img" and release["zip_sha256"] == "zip"
+    assert "sales_chat" in release["agents"] and release["specs"]
 
 
 def test_document_screening_is_off_in_both_environments() -> None:

@@ -55,6 +55,7 @@ module "app" {
   google_client_id     = var.google_client_id # "Continue with Google" (ADR-0028)
   google_client_secret = var.google_client_secret
 
+  release                   = var.release # on every model call's span (ADR-0057)
   pipeline_image_tag        = var.pipeline_image_tag
   service_image_tag         = var.service_image_tag # the agent service image (ADR-0029); "" = the zip
   agui_origin_host          = var.agui_origin_host  # the AG-UI stream's URL host, from this stack's output (ADR-0031)

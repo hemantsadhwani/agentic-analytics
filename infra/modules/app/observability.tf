@@ -24,9 +24,10 @@
 locals {
   # Merged into the chat environment (api.tf: the zip chat, service and AG-UI functions), the
   # report function (web.tf) and the demand front door and worker (demand.tf). The values come
-  # from var.name, var.trace_export and var.metrics_namespace (variables_observability.tf).
+  # from var.name, var.release, var.trace_export and var.metrics_namespace (variables_observability.tf).
   observability_env = merge(
     { AR_ENV = local.name },
+    var.release != "" ? { AR_RELEASE = var.release } : {},
     var.trace_export != "off" ? { AR_TRACE_EXPORT = var.trace_export } : {},
     var.metrics_namespace != "" ? { AR_METRICS_NAMESPACE = var.metrics_namespace } : {},
   )

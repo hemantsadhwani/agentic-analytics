@@ -159,3 +159,9 @@ variable "long_investigations_enabled" {
   type        = bool
   default     = false
 }
+
+variable "release" {
+  description = "The release this environment runs, release-<sha7> (promote.yml sets TF_VAR_release); on every model call's span (ADR-0057)."
+  type        = string
+  default     = ""
+}
