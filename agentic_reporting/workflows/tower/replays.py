@@ -47,7 +47,8 @@ class Replays:
 
     def start(self, owner: str, month: str | None, *, keeps_turn: bool = False) -> ReplayStarted:
         """Start one replay that belongs to ``owner``. No month: the one after their last.
-        ``keeps_turn``: the next press gets the same month again (the warm-up). ``NotNow`` when there is nothing to open, ``LimitReached`` when a cap is used up."""
+        ``keeps_turn``: the next press gets the same month again (the warm-up). ``NotNow`` when there is
+        nothing to open, ``LimitReached`` when a cap is used up."""
         chosen = self._chosen(owner, month)
         caps.check_on(self.paused)
         caps.check_rate(self.limiter, owner)

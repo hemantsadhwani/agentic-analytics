@@ -6,6 +6,7 @@ the shape. This desk keeps the owner rule: a case ``Caller.may_see`` refuses is 
 **One decision for each case.** The audit row is written first, create-only. Whoever writes it first has
 decided, and everybody after that gets the decision that is there. Then the case is saved, the feedback
 is recorded and the second run starts. A crash in between is finished when the decision is sent again.
+A yes whose ticket could not be opened is kept: any approver may send the same yes again.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from agentic_reporting.core.store import ORG, StateStore, open_from_env
 from agentic_reporting.workflows.tower import store as cases
 from agentic_reporting.workflows.tower.caller import Caller
 from agentic_reporting.workflows.tower.records import Case, Decision, Outcome
-from agentic_reporting.workflows.tower.views import Approvals, Audit, AuditRow, WaitingAction
+from agentic_reporting.workflows.tower.views import Approvals, Audit, AuditRow, waiting_action
 
 DECIDED = "This case is already decided."
 NOT_WAITING = "This case does not wait for a person."
@@ -85,7 +86,8 @@ def _settle(case: Case, wanted: CaseRow) -> Case:
             raise NotNow(NOT_WAITING)
         first = audit_log.record_case(_state(), case.owner, wanted)
     case = _carry_out(case, first)
-    if not first.says_the_same(wanted):
+    may_repeat = first.by == wanted.by or case.yes_kept
+    if not (may_repeat and first.says_the_same(wanted)):
         raise NotNow(DECIDED)
     return case
 
@@ -105,7 +107,7 @@ def _carry_out(case: Case, row: CaseRow) -> Case:
 
 def _still_without_ticket(case: Case) -> bool:
     """A yes that opened no ticket for a while: Jira was down, or the run died. It needs a person again."""
-    return case.said_yes and case.status != "close" and _now() - case.decision.at > RUN_AGAIN_AFTER
+    return case.yes_kept and _now() - case.decision.at > RUN_AGAIN_AFTER
 
 
 def _decided(case: Case, row: CaseRow) -> Case:
@@ -129,9 +131,7 @@ def approvals(caller: Caller) -> Approvals:
     seen = [case for owner in _owners(caller) for case in cases.cases_of(_state(), owner)]
     waiting = [case for case in seen if _waits_for_a_decision(case) or _still_without_ticket(case)]
     return Approvals(actions=[
-        WaitingAction(case_id=case.id, title=case.title, action=case.action, rules=case.rules,
-                      replay=case.replay, opened_at=case.opened_at, closes_at=case.closes_at,
-                      you_may_decide=caller.may_decide(case))
+        waiting_action(case, you_may_decide=caller.may_decide(case))
         for case in sorted(waiting, key=lambda case: case.opened_at)])
 
 

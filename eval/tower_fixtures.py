@@ -201,13 +201,6 @@ def board_of(case: Case) -> views.Board:
 
 # --- approvals and audit ----------------------------------------------------------------------------
 
-def waiting_action(case: Case) -> views.WaitingAction:
-    """A case that waits, as the Approvals page lists it."""
-    return views.WaitingAction(case_id=case.id, title=case.title, action=case.action, rules=case.rules,
-                               replay=case.replay, opened_at=case.opened_at, closes_at=case.closes_at,
-                               you_may_decide=True)
-
-
 def audit_rows(cases: Mapping[str, Case]) -> list[views.AuditRow]:
     """The decisions about ``cases``, and one about a report."""
     rows = [views.AuditRow(at=case.decision.at, who="Asha", decision=case.decision.decision,
@@ -290,7 +283,7 @@ def build() -> dict[str, Any]:
         "cases_by_step": steps,
         "other_cases": other_cases(),
         "boards_by_step": {step: board_of(case) for step, case in steps.items()},
-        "approvals": views.Approvals(actions=[waiting_action(case) for case in waiting]),
+        "approvals": views.Approvals(actions=[views.waiting_action(case, True) for case in waiting]),
         "audit": views.Audit(rows=audit_rows(everything)),
         "agents": agent_cards(),
         "quality": quality_page(),

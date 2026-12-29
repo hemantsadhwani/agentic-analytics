@@ -52,6 +52,7 @@
         }
       ],
       "replay": false,
+      "yes_kept": false,
       "opened_at": "2026-12-28T23:30:00Z",
       "closes_at": "2027-01-27T23:30:00Z",
       "you_may_decide": true
@@ -118,6 +119,7 @@
         }
       ],
       "replay": true,
+      "yes_kept": false,
       "opened_at": "2026-12-29T09:24:00Z",
       "closes_at": "2027-01-05T09:24:00Z",
       "you_may_decide": true

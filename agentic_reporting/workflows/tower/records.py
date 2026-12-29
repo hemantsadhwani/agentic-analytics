@@ -234,6 +234,11 @@ class Case(Record):
         """True when an approver said yes to the ticket, as drafted or with an edit."""
         return self.decision is not None and self.decision.decision != "reject"
 
+    @property
+    def yes_kept(self) -> bool:
+        """True after a person's yes while no ticket is open yet: opening the ticket closes the case."""
+        return self.said_yes and self.status != "close"
+
     @model_validator(mode="after")
     def _agrees_with_itself(self) -> Case:
         for problem, found in {**self._owner_problems(), **self._ending_problems()}.items():

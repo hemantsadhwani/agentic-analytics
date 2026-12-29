@@ -13,7 +13,7 @@ from agentic_reporting.core.store.memory import MemoryStore
 from agentic_reporting.workflows.tower import desk, store
 from agentic_reporting.workflows.tower.board import Result, Worklog
 from agentic_reporting.workflows.tower.caller import Caller
-from agentic_reporting.workflows.tower.records import ORG, Case, Replay, open_case
+from agentic_reporting.workflows.tower.records import ORG, Case, Decision, Replay, open_case
 from agentic_reporting.workflows.tower.sighting import RangeMiss
 from agentic_reporting.workflows.tower.views import ReplayStarted
 
@@ -65,6 +65,17 @@ def test_the_tiles_count_what_the_caller_may_see(state: MemoryStore) -> None:
     tiles = desk.summary(ASHA)
     assert (tiles.open_cases, tiles.approvals_waiting, tiles.agents_at_work) == (2, 1, 1)
     assert tiles.cost_today_usd == 0.01
+
+
+def test_a_kept_yes_no_longer_waits_for_a_person(state: MemoryStore) -> None:
+    waiting = put(state, "u:asha", "wait_for_person")
+    yes = Decision(decision="approve", by="u:asha", at=NOW)
+    (before,) = desk.list_cases(ASHA, None).cases
+    store.save(state, waiting.changed(decision=yes))
+    (after,) = desk.list_cases(ASHA, None).cases
+    assert (before.yes_kept, after.yes_kept) == (False, True)
+    tiles = desk.summary(ASHA)
+    assert (tiles.open_cases, tiles.approvals_waiting) == (1, 0)
 
 
 def test_the_page_of_a_case_asks_the_action_desk_how_the_ticket_is(state: MemoryStore,

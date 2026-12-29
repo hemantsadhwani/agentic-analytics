@@ -102,9 +102,9 @@ class CaseRow:
         return "outcome" if self.decision == "outcome" else "decision"
 
     def says_the_same(self, other: CaseRow) -> bool:
-        """True when both are the same decision by the same person, whenever they were made."""
-        return (self.by, self.decision, self.reason, self.edited_title, self.edited_body) == (
-            other.by, other.decision, other.reason, other.edited_title, other.edited_body)
+        """True when both are the same decision in the same words, whoever made them and when."""
+        return (self.decision, self.reason, self.edited_title, self.edited_body) == (
+            other.decision, other.reason, other.edited_title, other.edited_body)
 
 
 def record_case(store: StateStore, owner: str, row: CaseRow) -> CaseRow:

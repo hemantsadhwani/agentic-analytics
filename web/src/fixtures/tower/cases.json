@@ -8,6 +8,7 @@
       "month": "2013-06",
       "status": "open",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:29:00Z",
       "closes_at": "2027-01-05T09:29:00Z"
@@ -20,6 +21,7 @@
       "month": "2013-06",
       "status": "investigate",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:28:00Z",
       "closes_at": "2027-01-05T09:28:00Z"
@@ -32,6 +34,7 @@
       "month": "2013-06",
       "status": "review",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:27:00Z",
       "closes_at": "2027-01-05T09:27:00Z"
@@ -44,6 +47,7 @@
       "month": "2013-06",
       "status": "propose",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:26:00Z",
       "closes_at": "2027-01-05T09:26:00Z"
@@ -56,6 +60,7 @@
       "month": "2013-06",
       "status": "rules",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:25:00Z",
       "closes_at": "2027-01-05T09:25:00Z"
@@ -68,6 +73,7 @@
       "month": "2013-06",
       "status": "wait_for_person",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "r-june-1",
       "opened_at": "2026-12-29T09:24:00Z",
       "closes_at": "2027-01-05T09:24:00Z"
@@ -80,6 +86,7 @@
       "month": "2013-07",
       "status": "act",
       "closed_as": null,
+      "yes_kept": true,
       "replay_run": "r-july-1",
       "opened_at": "2026-12-29T07:30:00Z",
       "closes_at": "2027-01-05T07:30:00Z"
@@ -92,6 +99,7 @@
       "month": "2013-07",
       "status": "close",
       "closed_as": "no_action",
+      "yes_kept": false,
       "replay_run": "r-july-1",
       "opened_at": "2026-12-29T07:29:00Z",
       "closes_at": "2027-01-05T07:29:00Z"
@@ -104,6 +112,7 @@
       "month": "2013-09",
       "status": "close",
       "closed_as": "ticket_opened",
+      "yes_kept": false,
       "replay_run": "r-september-1",
       "opened_at": "2026-12-29T04:30:00Z",
       "closes_at": "2027-01-05T04:30:00Z"
@@ -116,6 +125,7 @@
       "month": "2013-09",
       "status": "close",
       "closed_as": "rejected",
+      "yes_kept": false,
       "replay_run": "r-september-1",
       "opened_at": "2026-12-29T04:29:00Z",
       "closes_at": "2027-01-05T04:29:00Z"
@@ -128,6 +138,7 @@
       "month": "2013-11",
       "status": "wait_for_person",
       "closed_as": null,
+      "yes_kept": false,
       "replay_run": "",
       "opened_at": "2026-12-28T23:30:00Z",
       "closes_at": "2027-01-27T23:30:00Z"

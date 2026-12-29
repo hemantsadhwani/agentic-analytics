@@ -134,9 +134,28 @@ def test_a_yes_sent_again_later_tries_the_second_run_again(office: Office, waiti
     desk.decide(APPROVER, waiting.id, yes())
     assert desk.approvals(APPROVER).actions == []
     office.wait(minutes=3)                         # Jira was down: the case still has no ticket
-    assert [action.case_id for action in desk.approvals(APPROVER).actions] == [waiting.id]
+    assert [(line.case_id, line.yes_kept) for line in desk.approvals(APPROVER).actions] == [(waiting.id, True)]
     desk.decide(APPROVER, waiting.id, yes())
     assert office.started == [waiting.id] * 2
+
+
+def test_a_kept_yes_may_be_sent_again_by_another_approver(office: Office, waiting: Case) -> None:
+    kept = desk.decide(APPROVER, waiting.id, yes(edited_title="Better words"))
+    office.wait(minutes=3)                         # Jira was down: the case still has no ticket
+    assert desk.decide(OTHER_APPROVER, waiting.id, yes(RAVI, edited_title="Better words")) == kept
+    assert office.started == [waiting.id] * 2
+    (row,) = desk.audit(APPROVER).rows
+    assert (row.who, row.decision, len(office.feedback)) == ("Asha", "edit", 1)
+    with pytest.raises(NotNow, match="already decided"):
+        desk.decide(OTHER_APPROVER, waiting.id, yes(RAVI, edited_title="Other words"))
+
+
+def test_after_the_ticket_is_open_a_yes_of_somebody_else_comes_too_late(office: Office,
+                                                                        waiting: Case) -> None:
+    case = desk.decide(APPROVER, waiting.id, yes())
+    office.keep(act(case, TicketOpening(TicketItems(office.state))))
+    with pytest.raises(NotNow, match="already decided"):
+        desk.decide(OTHER_APPROVER, waiting.id, yes(RAVI))
 
 
 def test_a_case_that_does_not_wait_cannot_be_decided(office: Office) -> None:
@@ -171,7 +190,7 @@ def test_approvals_lists_what_waits_and_who_may_decide(office: Office, waiting: 
     office.keep(case_at("wait_for_person", replay_of=RAVI))
     (mine,) = desk.approvals(APPROVER).actions
     assert (mine.case_id, mine.you_may_decide, mine.replay) == (waiting.id, True, False)
-    assert mine.action.body == BODY
+    assert mine.action.body == BODY and not mine.yes_kept
     assert [action.you_may_decide for action in desk.approvals(READER).actions] == [False, False]
 
 
