@@ -1,5 +1,15 @@
 {
  "agents": {
+  "action": {
+   "models": [
+    "google.gemma-3-12b-it",
+    "deepseek.v3.2"
+   ],
+   "prompts": {
+    "ticket": "2c02dac8aa6d"
+   },
+   "skills": {}
+  },
   "demand_agent": {
    "models": [
     "google.gemma-3-12b-it"
@@ -74,5 +84,5 @@
    "skills": {}
   }
  },
- "specs": "e3f5b3e70e5b"
+ "specs": "a2af950ff89f"
 }
