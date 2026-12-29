@@ -45,13 +45,20 @@ def test_a_draft_that_fails_twice_gives_codes_own_words_and_says_so() -> None:
     case, writer = draft(WRONG, WRONG)
     assert len(writer.calls) == 2
     assert case.action.body.startswith("The forecast for June 2013 was 200 units, and 164 were sold.")
-    assert "23%" in case.action.draft_refused
+    assert case.action.draft_refused == ("The model's draft was not used: the number 23% is not one of the "
+                                         "facts. Code wrote this text from the facts.")
     assert problems(case.action.title, case.action.body, case, case.action.facts) == []
 
 
 def test_a_reply_that_is_no_draft_gives_codes_own_words() -> None:
     case, _ = draft("not json", "still not json")
-    assert case.action.title == TITLE and "no usable draft" in case.action.draft_refused
+    assert case.action.title == TITLE and "it gave no usable reply. Code wrote" in case.action.draft_refused
+
+
+def test_a_long_list_of_problems_still_makes_a_whole_sentence() -> None:
+    body = " ".join(f"It was {number}% under." for number in range(31, 90))
+    said = draft(*[TicketDraft(title=TITLE, body=body)] * 2)[0].action.draft_refused
+    assert len(said) <= 300 and said.endswith(" and more. Code wrote this text from the facts.")
 
 
 def test_a_broken_line_to_the_model_goes_up_so_the_step_runs_again() -> None:

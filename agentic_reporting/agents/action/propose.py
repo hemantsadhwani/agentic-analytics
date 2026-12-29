@@ -5,13 +5,15 @@
               +-------+   once, with the problems quoted
 
 A draft that still fails after that one repair is not used: code writes the ticket from the facts
-(``facts.template``), and ``ProposedAction.draft_refused`` says why. A model that is not there, or that
-gives no usable reply, ends the same way. A network error goes up: the step runs again.
+(``facts.template``), and ``ProposedAction.draft_refused`` says so in plain words. A model that is not
+there, or that gives no usable reply, ends the same way. A network error goes up: the step runs again.
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import textwrap
 from dataclasses import dataclass
 from functools import cache
 from typing import Any, TypedDict
@@ -40,7 +42,10 @@ MAX_TOKENS = 400
 MOST_DRAFTS = 2                         # the first one and one repair
 FACTS_MARKER = "FACTS:"
 REPAIR_MARKER = "REPAIR:"
-REFUSED_CHARS = 300
+NOT_USED = "The model's draft was not used: {why}. Code wrote this text from the facts."
+NO_REPLY = "it gave no usable reply"
+WHY_CHARS = 200                         # what fits into ``ProposedAction.draft_refused``
+log = logging.getLogger(__name__)
 
 
 class TicketDraft(BaseModel):
@@ -99,8 +104,8 @@ def _draft(state: State, config: RunnableConfig) -> State:
             reply = job.writer.complete(system=system, max_tokens=MAX_TOKENS, schema=TicketDraft,
                                         messages=[{"role": "user", "content": _message(job, state)}])
     except (ValueError, ProviderUnavailable) as error:          # no usable reply: the template is used
-        return {"draft": None, "drafts": MOST_DRAFTS,
-                "problems": [f"the model gave no usable draft ({type(error).__name__})"]}
+        log.warning("ticket draft: no usable reply: %s", type(error).__name__)
+        return {"draft": None, "drafts": MOST_DRAFTS, "problems": [NO_REPLY]}
     return {"draft": reply.parsed, "model": reply.model, "drafts": made}
 
 
@@ -126,8 +131,10 @@ def _next(state: State) -> str:
 
 def _action(job: Job, end: State) -> ProposedAction:
     """The proposed ticket: the model's words when they passed, else code's own."""
-    refused = "; ".join(end["problems"])[:REFUSED_CHARS]
-    if refused:
+    refused = ""
+    if end["problems"]:
+        why = textwrap.shorten("; ".join(end["problems"]), WHY_CHARS, placeholder=" and more")
+        refused = NOT_USED.format(why=why)
         title, body = template(job.case, job.choice)
     else:
         title, body = end["draft"].title, end["draft"].body
