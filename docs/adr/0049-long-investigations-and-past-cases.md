@@ -1,6 +1,6 @@
 # 49. How does an investigation run for longer than one request, and remember what it found?
 
-**Status:** built and tested offline, 28 Dec 2026. Made simpler the same day, after the owner's review: no approval, and new data never stops a job. On in dev since that evening, off on prod.
+**Status:** built and tested offline, 28 Dec 2026. Made simpler the same day, after the owner's review: no approval, and new data never stops a job. On dev since that evening, live on prod since 29 Dec 2026 ([the record](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 **In one line:** A "why did it change?" question that needs more time than one request runs as a job of short steps on AWS Step Functions, on its own copy of the data, and what it found becomes a hint for the next question, never a fact.
 
@@ -46,7 +46,7 @@ flowchart LR
 | Put past answers in the model's prompt | An old number could be read as today's, and old text could carry an order. |
 
 ## What it cannot do yet
-- **It has not run on AWS.** The tests run the deployed definition in a small local interpreter, which is not the real service.
+- **Few jobs have run on AWS.** The record names two on dev and one on prod. The tests run the deployed definition in a small local interpreter, which is not the real service.
 - **A release that changes what a metric means still stops a job.** So does one that changes the promotions or data notes an agent may cite. They are in the code, not in the data.
 - **An old version of the sales numbers goes when three newer ones are there.** A job that is still at work then loses its numbers. With one load a day that is after three days, and a job may run for one.
 - **It starts again, it does not take over.** The long investigation asks the same question from the beginning. The quick one's findings are not handed over.

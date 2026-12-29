@@ -1,7 +1,7 @@
 # Long investigations
 
 The same team as one folder up, as a job on AWS Step Functions. It goes on for more rounds, and a stopped worker loses nothing
-that was kept ([ADR-0049](../../../../docs/adr/0049-long-investigations-and-past-cases.md)). On in dev, off on prod.
+that was kept ([ADR-0049](../../../../docs/adr/0049-long-investigations-and-past-cases.md)). On dev since 28 Dec 2026, live on prod since 29 Dec 2026.
 
 ## Start reading here
 1. `steps.py`: what every step asks first, and which one runs.

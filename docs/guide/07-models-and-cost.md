@@ -167,8 +167,8 @@ metric definitions, the data, the eval results. In an enterprise a **release man
 all of them together (image digest, model ID, prompt hash, spec hash, eval scores), so a past
 answer can be reproduced and a bad release rolled back. Here, the spec hash and model are in
 every audit row and report footer. A full **release record** holds the images, and for each agent its models and the hashes of its
-prompts, skills and specs. A gate adds the scores ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)). The record is **on
-dev since 29 Dec 2026, not on prod**. The gate ran twice on the real models, by hand: it refused one release and passed the next. It has not run inside a promote yet.
+prompts, skills and specs. A gate adds the scores ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)). The record is **live
+on prod since 29 Dec 2026**. The gate first ran twice on the real models by hand: it refused one release and passed the next. Since that day it runs inside each promote ([the record](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)).
 
 </details>
 

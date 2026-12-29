@@ -36,4 +36,4 @@ Many parts have a switch. Off, the file creates nothing. Two differ: `demand_ena
 | `moved.tf`, `versions.tf`, `variables*.tf`, `outputs*.tf` | Renames, versions, settings, results | |
 | `tests/` | Tests against a stand-in for AWS: `terraform test`, offline | |
 
-The control tower, the tickets server, the improvement team and the feedback file are on dev since 29 Dec 2026, not on prod.
+The control tower, the tickets server and the feedback file are on dev and live on prod since 29 Dec 2026. The improvement team is on dev only.

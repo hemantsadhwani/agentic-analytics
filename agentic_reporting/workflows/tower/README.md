@@ -4,8 +4,8 @@ Code watches sales against the forecast range. Each real change opens a **case**
 propose one ticket, and a person decides ([ADR-0053](../../../docs/adr/0053-sales-control-tower.md)).
 One case followed through all the files: [start here](../../../docs/guide/start_here.md).
 
-**State:** on dev since 29 Dec 2026, not on prod. Cases ran there on real models:
-[the seconds, the dollars and the ticket](../../../docs/runbooks/first_deploy_of_the_tower.md#record). Nothing is measured on prod.
+**State:** on dev and live on prod since 29 Dec 2026. The seconds, the dollars and the tickets of real cases:
+[on dev](../../../docs/runbooks/first_deploy_of_the_tower.md#record), [on prod](../../../docs/runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026).
 
 ## Start reading here
 1. `records.py`: what a case is, and how it may move.

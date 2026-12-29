@@ -1,8 +1,9 @@
 # Runbook: the sales data pipeline (ADR-0047)
 
 How to switch it on, send a file, read the result, and what to do when a run stops. On dev since
-28 Dec 2026, off on prod.
-Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`. The live site does not read these tables.
+28 Dec 2026, live on prod since 29 Dec 2026 ([the record](prod_and_deploys.md#record-the-move-of-29-dec-2026)).
+Profile `agentic`, ap-south-1. `<env>` is `dev` or `prod`. The live site does not read the Glue tables: it reads the copy in
+Aurora DSQL (last section).
 
 ```bash
 export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
@@ -10,7 +11,7 @@ export AWS_PROFILE=agentic AWS_REGION=ap-south-1 MSYS_NO_PATHCONV=1
 
 ## 1. Before switching on: the owner applies
 
-The deploy role may not touch Glue or Athena today. One new managed policy lets it, and only for this product's names:
+Applied: the pipeline runs on dev and on prod. Without it the deploy role may not touch Glue or Athena. One managed policy lets it, and only for this product's names:
 
 - `infra/bootstrap/sales_policy.json.tftpl`: make, change and delete the databases `aref_dev_sales_*` and
   `aref_prod_sales_*`, their tables, and the workgroups `aref-dev-sales` and `aref-prod-sales`. No right to run a query.
@@ -162,7 +163,7 @@ Terraform refuses to delete a bucket with files. The deploy's plan guard stops a
 
 ## The warehouse: the site reads Aurora DSQL (ADR-0050)
 
-On dev since 28 Dec 2026. The same steps for prod, one stage at a time. There the switches are the GitHub variables
+On dev since 28 Dec 2026, on prod since 29 Dec 2026, both at `read`. The same steps for prod, one stage at a time. There the switches are the GitHub variables
 `PROD_SALES_PIPELINE` and `PROD_SALES_WAREHOUSE`, and "deploy" means a promote of the same release:
 [prod_and_deploys.md](prod_and_deploys.md), part H, has the order.
 

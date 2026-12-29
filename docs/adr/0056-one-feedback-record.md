@@ -1,6 +1,6 @@
 # 56. Where does feedback go?
 
-**Status:** Decided and built 29 Dec 2026. On dev since 29 Dec 2026, not on prod. An approver's edit and a ticket's outcome were given there on real cases ([what was seen](../runbooks/first_deploy_of_the_tower.md#record)). The nightly file's export has not been seen to run. Code: `agentic_reporting/core/feedback.py` and `feedback_export.py`.
+**Status:** Decided and built 29 Dec 2026. On dev and live on prod since 29 Dec 2026. An approver's edit was given on real cases on both, and a ticket's outcome on dev ([dev](../runbooks/first_deploy_of_the_tower.md#record), [prod](../runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)). The nightly file's export has not been seen to run. Code: `agentic_reporting/core/feedback.py` and `feedback_export.py`.
 
 **In one line:** Every signal, from a person or from code, becomes the same small record, and one file a night holds them all.
 

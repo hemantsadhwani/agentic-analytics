@@ -24,7 +24,8 @@ flowchart LR
 
 | | State on 29 Dec 2026 |
 |---|---|
-| The control tower: watcher, cases, action agent, approvals, improvement team | **On dev since 29 Dec 2026, not on prod.** Cases ran there on real models ([what was seen](docs/runbooks/first_deploy_of_the_tower.md#record)). The improvement team has not run yet ([plan and record](docs/plans/2026-12-29-sales-control-tower.md)) |
+| The control tower: watcher, cases, action agent, approvals, tickets | **Live on prod since 29 Dec 2026**, on the same site ([what was done and measured](docs/runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)) |
+| The improvement team | Its AWS half is on dev only, off on prod, and has never run ([plan and record](docs/plans/2026-12-29-sales-control-tower.md)) |
 | Chat, reports, forecasts, investigations, the demand agent | **Live:** https://d3qg87rr4x62it.cloudfront.net (production, on AWS in Mumbai) · dev: https://d1u48d0s5pms0q.cloudfront.net |
 
 New here? [**Follow one case, file by file**](docs/guide/start_here.md).
@@ -47,7 +48,7 @@ python -m eval.action_eval --fake       # 21 ticket drafts, each checked by code
 A **replay** is a past month of the sample data, run again. The models here are scripted, so this shows the workflow
 and says nothing about a model's writing.
 
-**What is live today.** Open the [live site](https://d3qg87rr4x62it.cloudfront.net) and type one of these:
+**What is live today.** Open the **Ask** page of the [live site](https://d3qg87rr4x62it.cloudfront.net/ask) and type one of these:
 
 | Type this | It answers |
 |---|---|
@@ -109,9 +110,9 @@ test proves no other network connection is tried.
 
 | Part | In one sentence | Why it is built this way |
 |---|---|---|
-| Sales Control Tower (on dev since 29 Dec 2026, not on prod) | New sales data, or a replay of a past month, starts it. A miss opens a case; agents explain it, the demand agent reviews the forecast, one ticket is drafted, and an approver decides. A live board shows each step. | [ADR-0053](docs/adr/0053-sales-control-tower.md), [0054](docs/adr/0054-how-the-agents-talk.md), [0055](docs/adr/0055-one-action-behind-an-approval.md), [runbook](docs/runbooks/control_tower.md) |
-| Feedback and improvement (on dev since 29 Dec 2026, not on prod) | Every yes, no, edit, thumb and failed check becomes one small record. A second team of agents turns failures into a failing test and a changed prompt or spec, as a pull request. That team has never run, and neither has its proof on real models. | [ADR-0056](docs/adr/0056-one-feedback-record.md), [0058](docs/adr/0058-the-improvement-team.md), [runbook](docs/runbooks/improvement_team.md) |
-| Versions (on dev since 29 Dec 2026, not on prod) | Prompts are files. Each agent has an `agent.yaml`. A release record holds the hash of every prompt, and a gate asks 36 fixed questions of the real models before prod. By hand it refused one release and passed the next; it has not run inside a promote yet. | [ADR-0057](docs/adr/0057-prompts-agents-and-releases-have-versions.md) |
+| Sales Control Tower (live on prod since 29 Dec 2026) | New sales data, or a replay of a past month, starts it. A miss opens a case; agents explain it, the demand agent reviews the forecast, one ticket is drafted, and an approver decides. A live board shows each step. | [ADR-0053](docs/adr/0053-sales-control-tower.md), [0054](docs/adr/0054-how-the-agents-talk.md), [0055](docs/adr/0055-one-action-behind-an-approval.md), [runbook](docs/runbooks/control_tower.md) |
+| Feedback (live on prod since 29 Dec 2026) and improvement (on dev only) | Every yes, no, edit, thumb and failed check becomes one small record. A second team of agents turns failures into a failing test and a changed prompt or spec, as a pull request. That team has never run, and neither has its proof on real models. | [ADR-0056](docs/adr/0056-one-feedback-record.md), [0058](docs/adr/0058-the-improvement-team.md), [runbook](docs/runbooks/improvement_team.md) |
+| Versions (live on prod since 29 Dec 2026) | Prompts are files. Each agent has an `agent.yaml`. A release record holds the hash of every prompt, and a gate asks 36 fixed questions of the real models before prod. By hand it refused one release and passed the next. Since 29 Dec 2026 it runs inside each promote. | [ADR-0057](docs/adr/0057-prompts-agents-and-releases-have-versions.md) |
 | Reports | A report is drafted from read-only SQL, code checks every number in it, and a person approves it before it is published. | [ADR-0001](docs/adr/0001-report-from-facts.md), [0002](docs/adr/0002-deterministic-number-checker.md), [0017](docs/adr/0017-reports-as-skills.md) |
 | Chat | You ask in plain English; code turns the question into one safe, read-only query and checks the numbers in the answer. | [ADR-0006](docs/adr/0006-governed-analytics-chatbot.md), [0015](docs/adr/0015-two-period-questions-in-code.md), [0021](docs/adr/0021-follow-up-questions-in-code.md) |
 | Knowledge graph | A question about how names relate ("which resellers in Ontario are a Value Added Reseller?") is answered by one read-only Cypher query over the knowledge graph in Amazon Neptune. The graph runs as a graph session: when nobody asks, it costs only its storage. | [ADR-0007](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md), [0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) |
@@ -121,10 +122,10 @@ test proves no other network connection is tried.
 | Cost control | Daily budgets, per-person limits, a cap on each report run, and a kill switch stop the model bill from running away. | [ADR-0023](docs/adr/0023-dev-on-aws-from-the-first-session.md), [guide page 7](docs/guide/07-models-and-cost.md) |
 | Investigations | "Why did it change?" between two periods: code measures every split, four specialist agents gather the evidence, and a planner steps in when no part stands out; then a code checker and a checked writer. It says what changed, where, and what was recorded at the same time; it never states a cause. | [ADR-0035](docs/adr/0035-multi-agent-investigations.md), [the playbook](skills/investigate-a-change/SKILL.md), [measured](docs/evidence/multi_agent_value.md) |
 | A second agent over A2A | When an investigation finds sales outside the forecast band, the sales assistant can ask the demand-planning agent to review that forecast. That agent is deployed on its own, re-tests its models, decides by code, and its own planner signs. | [ADR-0036](docs/adr/0036-demand-planning-agent-over-a2a.md), [measured](docs/evidence/a2a_demand_agent.md), [runbook](docs/runbooks/demand_agent.md) |
-| Long investigations (on in dev since 28 Dec 2026, not on prod) | A "why did it change?" question runs as a job on AWS Step Functions: rounds of looking up possible causes, a stop rule in code, a checked answer. A stopped worker loses nothing that was kept, and new sales data in the middle changes nothing. What it found becomes a hint that the next question looks at first; only readers of its data can find it. | [ADR-0049](docs/adr/0049-long-investigations-and-past-cases.md), [runbook](docs/runbooks/long_investigations.md) |
+| Long investigations (live on prod since 29 Dec 2026) | A "why did it change?" question runs as a job on AWS Step Functions: rounds of looking up possible causes, a stop rule in code, a checked answer. A stopped worker loses nothing that was kept, and new sales data in the middle changes nothing. What it found becomes a hint that the next question looks at first; only readers of its data can find it. | [ADR-0049](docs/adr/0049-long-investigations-and-past-cases.md), [runbook](docs/runbooks/long_investigations.md) |
 | Observability | Every answer carries its own trace: each agent, tool, check and model call, with tokens, cost and time, in OpenTelemetry's GenAI names. Traces go to CloudWatch; a public Operations page (`/ops`) lists recent answers and opens any trace. A CloudWatch dashboard and alarms watch errors and spend. | [ADR-0037](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md), [runbook](docs/runbooks/observability.md) |
 | Uploaded documents | A PDF dropped in the documents bucket starts a serverless pipeline (EventBridge, Step Functions). It reads text, tables, charts and scanned pages, checks every number read from a picture against a second source, and adds the chunks to the chat's document index; a delete takes them out. | [ADR-0038](docs/adr/0038-document-ingestion-pipeline.md), [measured](docs/evidence/ingestion.md), [runbook](docs/runbooks/ingestion.md) |
-| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. The site can then read the published version from Aurora DSQL, with no copy of the sales in the app. On dev since 28 Dec 2026; prod still reads its packed file. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [ADR-0050](docs/adr/0050-sales-numbers-in-aurora-dsql.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
+| Sales data pipeline | Sales files go through raw, silver and gold: an exact copy, clean rows, agreed tables. Each run counts rows and money again, and nothing goes live if they do not match. Any number leads back to its raw row. The site reads the published version from Aurora DSQL. On dev since 28 Dec 2026, live on prod since 29 Dec 2026. | [ADR-0047](docs/adr/0047-sales-data-pipeline.md), [ADR-0050](docs/adr/0050-sales-numbers-in-aurora-dsql.md), [the tables](docs/data/sales_tables.md), [runbook](docs/runbooks/sales_pipeline.md) |
 | Document screening (second design **passed its sealed test**; off, not deployed) | Before an uploaded text is stored, the sender must be on a list and the file must pass a virus scan. A model then reads every text and says if it gives orders to the assistant; long texts are judged in overlapping parts, and a "hold" is asked again. Code finds words that the page hides. Only a person releases a held text. A price that disagrees with our data holds the whole document. On 28 Dec 2026 it let in 0 of 60 unseen attacks (limit 6) and held 1 of 60 harmless texts (limit 2). The first design had failed its own test: 3 of 60 in, 4 of 40 harmless held (limit 1). | [ADR-0048](docs/adr/0048-screen-documents-before-they-are-stored.md), [the numbers](docs/evidence/document_screening.md), [runbook](docs/runbooks/document_screening.md) |
 | Red-teaming and guardrails | 137 attacks of eight kinds (orders hidden in questions, documents, PDFs and agent messages; tool misuse; another user's data) go through the real entry points. Code guards (under 1 ms) stop them first; Amazon Bedrock Guardrails sit behind the code; CI fails a release when an attack that is not a recorded gap gets through. | [ADR-0034](docs/adr/0034-red-team-and-guardrails.md), [evidence](docs/evidence/redteam.md), [compliance](docs/compliance.md) |
 
@@ -257,8 +258,9 @@ Terraform builds all of it from `infra/modules/app` and `infra/envs/dev`. Nothin
 nobody asks, so an idle day costs about nothing.
 
 The control tower adds four Lambda functions (the tower's steps, the tickets server, the improvement team, the nightly
-feedback file) and two Step Functions state machines. They are on dev since 29 Dec 2026, not on prod:
-[the first deploy](docs/runbooks/first_deploy_of_the_tower.md) lists what it adds.
+feedback file) and two Step Functions state machines. They are on dev and live on prod since 29 Dec 2026, except the
+improvement team's function and state machine, which are on dev only.
+[The first deploy](docs/runbooks/first_deploy_of_the_tower.md) lists what the tower adds.
 
 <details>
 <summary>The cloud in more detail</summary>
@@ -331,9 +333,9 @@ retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The 
 
 ## What it cannot do yet
 
-- **The control tower is on dev only.** There the models cost about $0.0016 for one case, and an investigation took 5 to 9 seconds ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). Nothing of it is measured on prod.
-- The improvement team has never run, and neither has its proof on real models. So nothing is claimed for it.
-- The release gate ran twice on the real models, by hand: it refused one release, the prompt was changed, and it passed the next ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). It has not run inside a promote.
+- **Little of the control tower is measured on prod.** One replay of a past month was followed there, on 29 Dec 2026 ([the record](docs/runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)). More was seen [on dev](docs/runbooks/first_deploy_of_the_tower.md#record).
+- The improvement team has never run, and neither has its proof on real models. It is off on prod. So nothing is claimed for it.
+- The release gate has refused a release only by hand ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). Inside a promote it has run on one release, and passed it.
 - The document search is on Amazon S3 Vectors ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
@@ -469,11 +471,11 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0050 sales numbers in Aurora DSQL](docs/adr/0050-sales-numbers-in-aurora-dsql.md) ·
 [0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md) ·
 [0052 AWS Context drafts things and links, not metrics (tried)](docs/adr/0052-aws-context-drafts-things-not-metrics.md) ·
-[0053 the Sales Control Tower: the data starts the work (on dev, not on prod)](docs/adr/0053-sales-control-tower.md) ·
-[0054 how the agents talk (on dev, not on prod)](docs/adr/0054-how-the-agents-talk.md) ·
-[0055 one action behind an approval (on dev, not on prod)](docs/adr/0055-one-action-behind-an-approval.md) ·
-[0056 one feedback record (on dev, not on prod)](docs/adr/0056-one-feedback-record.md) ·
-[0057 prompts, agents and releases have versions (on dev, not on prod; its gate ran by hand, not yet in a promote)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
+[0053 the Sales Control Tower: the data starts the work (live on prod)](docs/adr/0053-sales-control-tower.md) ·
+[0054 how the agents talk (live on prod)](docs/adr/0054-how-the-agents-talk.md) ·
+[0055 one action behind an approval (live on prod)](docs/adr/0055-one-action-behind-an-approval.md) ·
+[0056 one feedback record (live on prod)](docs/adr/0056-one-feedback-record.md) ·
+[0057 prompts, agents and releases have versions (live on prod; its gate runs in each promote)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
 [0058 the improvement team (its AWS half is on dev and has never run; its proof has not run)](docs/adr/0058-the-improvement-team.md) ·
 [0059 one folder for each agent, and lean code (done; no product file over 600 lines)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
 
