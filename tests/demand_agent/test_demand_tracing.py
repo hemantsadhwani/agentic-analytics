@@ -21,7 +21,7 @@ pytest.importorskip("pandas")
 pytest.importorskip("opentelemetry.sdk")
 
 import httpx  # noqa: E402
-from demand_wire import AGENT_URL, FunctionUrl  # noqa: E402
+from eval.demand_wire import AGENT_URL, FunctionUrl  # noqa: E402
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E402
     InMemorySpanExporter,
 )

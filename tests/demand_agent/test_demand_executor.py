@@ -30,7 +30,7 @@ pytest.importorskip("jwt")
 httpx = pytest.importorskip("httpx")
 
 from a2a.types import TaskState, TaskStatus  # noqa: E402
-from demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
+from eval.demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from test_demand_review_fake import VERDICT  # noqa: E402
 
 from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402

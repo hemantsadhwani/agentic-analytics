@@ -32,7 +32,7 @@ pytest.importorskip("jwt")
 pytest.importorskip("pandas")
 
 import httpx  # noqa: E402
-from demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
+from eval.demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from agentic_reporting.api import service  # noqa: E402
