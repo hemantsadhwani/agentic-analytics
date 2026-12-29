@@ -44,6 +44,7 @@ class Neo4jBackend:
         return (GraphTimeout if re.search(r"(?i)time[ds]? ?out|terminated", text) else GraphError)(text, code)
 
     def write(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        """Run a query that may write; its rows."""
         from neo4j.exceptions import Neo4jError
 
         try:
@@ -53,6 +54,7 @@ class Neo4jBackend:
         return [dict(r) for r in records]
 
     def read(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        """Run a read-only query with the time limit; its rows."""
         from neo4j import Query, RoutingControl
         from neo4j.exceptions import Neo4jError
 
@@ -84,6 +86,7 @@ class Neo4jBackend:
             raise self._error(e) from e
 
     def merge_node(self, ns: str) -> str:
+        """The clause that finds or creates a node by its key."""
         return f"MERGE (n:{ns} {{iri: r.iri}})"
 
     def node(self, ns: str, var: str, ref: str) -> str:
@@ -101,10 +104,12 @@ class Neo4jBackend:
                        f"FOR (n:{label}) ON (n.{prop})")
 
     def drop_schema(self, ns: str) -> None:
+        """Drop the namespace's constraint."""
         for name in constraint_names(ns):
             self.write(f"DROP CONSTRAINT {name} IF EXISTS")
 
     def close(self) -> None:
+        """Close the driver's connections."""
         self.driver.close()
 
 
@@ -155,9 +160,11 @@ class NeptuneBackend:
         raise GraphError("unreachable")       # pragma: no cover
 
     def write(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        """Run a query that may write; its rows."""
         return self._run(query, params)
 
     def read(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        """Run a query with the time limit; its rows."""
         return self._run(query, params, QUERY_TIMEOUT_S)
 
     def read_rows(self, query: str, row_cap: int, timeout_s: float) -> tuple[list[str], list[list[Any]]]:
@@ -167,6 +174,7 @@ class NeptuneBackend:
         return keys, [[r.get(k) for k in keys] for r in rows[:row_cap + 1]]
 
     def merge_node(self, ns: str) -> str:
+        """The clause that finds or creates a node by its id."""
         return f"MERGE (n:{ns} {{`~id`: r.id}})"
 
     def node(self, ns: str, var: str, ref: str) -> str:
@@ -230,8 +238,10 @@ def as_backend(x: Any, database: str | None = None) -> GraphBackend:
 
 
 def _db(cfg_db: str | None) -> str:
+    """The Neo4j database: the one given, else ``NEO4J_DATABASE``, else ``neo4j``."""
     return cfg_db or os.environ.get("NEO4J_DATABASE", "neo4j")
 
 
 def constraint_names(ns: str) -> list[str]:
+    """The names of a namespace's uniqueness constraints in Neo4j."""
     return [f"{ns.lower()}_iri_unique"]

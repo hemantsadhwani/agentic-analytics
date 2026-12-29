@@ -19,23 +19,28 @@ from agentic_reporting.data.values import DEFAULT_ENTITIES
 
 @dataclass
 class Node:
+    """One node: its labels, most specific first, and its properties."""
     labels: tuple[str, ...]
     props: dict[str, Any]
 
 
 @dataclass
 class LPG:
+    """A labelled property graph: nodes by address, and typed relationships."""
     nodes: dict[str, Node]                          # iri → node
     rels: set[tuple[str, str, str]]                 # (type, from iri, to iri)
 
     def node_counts(self) -> Counter:
+        """How many nodes carry each label."""
         return Counter(lab for n in self.nodes.values() for lab in n.labels)
 
     def rel_counts(self) -> Counter:
+        """How many relationships of each type."""
         return Counter(t for t, _, _ in self.rels)
 
 
 def _str(x: Any) -> str | None:
+    """An RDF value as plain text; None stays None."""
     return None if x is None else str(x)
 
 

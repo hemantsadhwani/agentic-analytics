@@ -23,5 +23,6 @@ def rel_type(local: str) -> str:
 
 
 def local(iri: Any) -> str:
+    """The last part of an address: ``…ontology#Product`` → ``Product``."""
     s = str(iri)
     return s.split("#")[-1] if "#" in s else s.rsplit("/", 1)[-1]

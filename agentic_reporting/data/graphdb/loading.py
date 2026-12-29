@@ -18,6 +18,7 @@ def _ref(ns: str, iri: str) -> dict[str, str]:
 
 
 def _batches(rows: list[Any]) -> Any:
+    """The rows in pieces of ``BATCH``: one write each."""
     for i in range(0, len(rows), BATCH):
         yield rows[i:i + BATCH]
 

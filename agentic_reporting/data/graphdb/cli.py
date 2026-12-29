@@ -13,6 +13,7 @@ from agentic_reporting.data.graphdb.queries import CypherKG
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command; 1 when the database differs from the plan, 2 when no server is named."""
     ap = argparse.ArgumentParser(description="Load one database's knowledge graph into the graph "
                                              "database (NEPTUNE_GRAPH_ID, or NEO4J_URI/USER/PASSWORD) "
                                              "and check parity.")

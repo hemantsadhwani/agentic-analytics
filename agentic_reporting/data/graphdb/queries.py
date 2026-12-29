@@ -29,6 +29,7 @@ class CypherKG:
         self.schema = schema or build_schema()
 
     def rows(self, query: str, **params: Any) -> list[dict[str, Any]]:
+        """Run one read-only query."""
         return self.backend.read(query, **params)
 
     def _label(self, cls: str) -> str:
@@ -49,6 +50,7 @@ class CypherKG:
         return {r["v"] for r in self.rows(q, name=ancestor)}
 
     def count_by_parent(self, cls: str, prop: str) -> dict[str, int]:
+        """How many values of ``cls`` each parent has, over the relationship ``prop``."""
         q = (f"MATCH (x:{self._label(cls)})-[:{self._type(prop)}]->(p:{self.ns}) "
              f"RETURN p.name AS parent, count(DISTINCT x) AS n")
         return {r["parent"]: r["n"] for r in self.rows(q)}
@@ -67,6 +69,7 @@ class CypherKG:
         return {(r["c"], r["v"]) for r in self.rows(q, key=" ".join(norm(phrase)))}
 
     def ambiguous_names(self) -> set[str]:
+        """Match keys that are a value of two or more columns ("canada": a region and a country)."""
         q = (f"MATCH (x:BusinessEntity:{self.ns}) WHERE x.matchKey IS NOT NULL "
              f"WITH x.matchKey AS k, count(DISTINCT x.column) AS c WHERE c > 1 RETURN k")
         return {r["k"] for r in self.rows(q)}
