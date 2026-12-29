@@ -38,8 +38,7 @@ agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn,
                        the Fargate stack (own VPC 10.40/16, local state): applied, evidenced, DESTROYED 7 Dec 2026
                        (docs/evidence/service_on_ecs.md). LIVE: dev /api = aref-dev-service (image Lambda, service.tf) since
                        b2e180c; prod /api = aref-prod-service, same digest, since release-b2e180c was promoted (7 Dec 2026);
-                       the old zip functions aref-{dev,prod}-chat left the Terraform on 29 Dec 2026 (they go from AWS
-                       only when a person applies that plan by hand: docs/runbooks/prod_and_deploys.md, step 29).
+                       the zip functions aref-{dev,prod}-chat are kept.
                        Local runs need a venv with mcp>=2.3: the shared .venv-win pins mcp<2 for yantra, so use
                        ../.venv-ar (made 7 Dec 2026)
 agentic_reporting/providers/   Provider protocol + fake, bedrock-converse, ollama; openai_compat = the self-hosted reader

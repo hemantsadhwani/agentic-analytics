@@ -15,11 +15,21 @@ resource "aws_sns_topic_subscription" "email" {
 }
 
 # The /api alarm. Its name is its identity (a new name would replace it): kept as created.
-# It adds the service function's errors and the HTTP API's 5xx (local.api_error_metrics,
-# observability.tf) with metric math.
+# Once the service function serves /api (ADR-0029), the zip chat function gets no traffic, so
+# the alarm reads the service function's errors plus the HTTP API's 5xx (local.api_error_metrics,
+# observability.tf) with metric math; before that, the zip function's errors, as it always did.
+# Either way it is an in-place update: only alarm_name forces a new alarm.
 resource "aws_cloudwatch_metric_alarm" "chat_errors" {
-  alarm_name          = "${local.name}-chat-errors"
-  alarm_description   = "The /api function ${local.service_name} failed (an exception or a timeout), or the HTTP API answered 5xx, at least once in 5 minutes."
+  alarm_name = "${local.name}-chat-errors"
+  alarm_description = (local.service_on
+    ? "The /api function ${aws_lambda_function.service[0].function_name} failed (an exception or a timeout), or the HTTP API answered 5xx, at least once in 5 minutes."
+  : "The chat Lambda failed (an exception or a timeout) at least once in 5 minutes.")
+  # one metric (the zip function) or metric math (the service function and the API): never both
+  namespace           = local.service_on ? null : "AWS/Lambda"
+  metric_name         = local.service_on ? null : "Errors"
+  dimensions          = local.service_on ? null : { FunctionName = aws_lambda_function.chat.function_name }
+  statistic           = local.service_on ? null : "Sum"
+  period              = local.service_on ? null : 300
   evaluation_periods  = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
@@ -40,11 +50,14 @@ resource "aws_cloudwatch_metric_alarm" "chat_errors" {
       }
     }
   }
-  metric_query {
-    id          = "failures"
-    expression  = "fn_errors + api_5xx" # metric math counts a missing point as 0
-    label       = "Service function errors + HTTP API 5xx"
-    return_data = true
+  dynamic "metric_query" {
+    for_each = local.service_on ? ["failures"] : []
+    content {
+      id          = metric_query.value
+      expression  = "fn_errors + api_5xx" # metric math counts a missing point as 0
+      label       = "Service function errors + HTTP API 5xx"
+      return_data = true
+    }
   }
 }
 

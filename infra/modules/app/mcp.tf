@@ -1,5 +1,5 @@
 # Optional (var.mcp_lambda_enabled): the forecast MCP server as its own Lambda behind a function
-# URL with IAM auth (forecasting/mcp_lambda.py, ADR-0023). The Lambda zip (infra/build_chat_lambda.py) with its own handler.
+# URL with IAM auth (forecasting/mcp_lambda.py, ADR-0023). Same zip as the chat Lambda.
 # When on, the chat Lambda calls the forecast tools over HTTP, signed with its own role,
 # instead of in-process (FORECAST_MCP_URL + FORECAST_MCP_AUTH=iam, merged into its environment).
 

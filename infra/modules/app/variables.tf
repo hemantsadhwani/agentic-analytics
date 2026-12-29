@@ -10,7 +10,7 @@ variable "name" {
 }
 
 variable "chat_lambda_zip" {
-  description = "Path of the Lambda zip built by infra/build_chat_lambda.py: the report, long investigation and MCP functions run it."
+  description = "Path of the chat Lambda zip built by infra/build_chat_lambda.py."
   type        = string
 }
 

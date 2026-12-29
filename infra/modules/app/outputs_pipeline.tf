@@ -43,8 +43,8 @@ output "service_codebuild_project" {
 }
 
 output "api_function" {
-  description = "The function behind /api (ADR-0029); \"\" until the service image exists."
-  value       = local.service_on ? aws_lambda_function.service[0].function_name : ""
+  description = "The function behind /api: the service image (ADR-0029) once set, else the zip chat function."
+  value       = local.service_on ? aws_lambda_function.service[0].function_name : aws_lambda_function.chat.function_name
 }
 
 output "service_image" {

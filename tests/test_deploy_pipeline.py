@@ -223,7 +223,7 @@ class NoRepoECR(StubECR):
 def test_find_missing_ok_says_nothing_to_build_before_the_repository_exists(
         capsys: pytest.CaptureFixture) -> None:
     """ADR-0029: the first deploy makes the service repository; that run builds no image and
-    leaves the environment without an API (an empty tag), instead of failing the deploy."""
+    leaves the API on the zip function (an empty tag), instead of failing the deploy."""
     assert image_promote.main(["find", "--missing-ok", "--repository", "aref-dev-service",
                                "--tag", "abc1234-0123456789"], ecr=NoRepoECR()) == 0
     out = capsys.readouterr().out.splitlines()

@@ -1,7 +1,7 @@
-# The agent service on Lambda (ADR-0029): the FastAPI image behind every /api route.
+# The agent service on Lambda (ADR-0029): the FastAPI image, beside the zip chat Lambda.
 #
 #   CodeBuild (ARM) -- builds infra/service/Dockerfile from build/service_source.zip --> ECR
-#   API Gateway integration "chat" --> the service function
+#   API Gateway integration "chat" --> the service function (when it exists), else the zip one
 #
 # One image, made once in dev, run by dev and by prod (pinned by digest), like the pipeline image.
 # The same image runs on ECS Fargate (infra/service_evidence). On Lambda, the Lambda Web Adapter
@@ -9,7 +9,10 @@
 #
 # Chicken and egg, as with the pipeline: the function needs an image, the image needs the
 # repository and the build project. So the function exists only when service_image_tag (dev) or
-# service_image_uri (prod) is set; until then the environment has no /api route.
+# service_image_uri (prod) is set; until then the API keeps calling the zip function.
+#
+# The zip chat function is kept, not deleted: switching back is one variable, and a deploy never
+# deletes (infra/plan_guard.py). Both functions wear the same role: the same rights, no more.
 
 locals {
   service_build = var.pipeline_build_enabled # dev builds both images; prod builds neither
@@ -23,7 +26,8 @@ locals {
   service_shared_repo_arn = (length(local.service_shared_parts) == 3
     ? "arn:aws:ecr:${local.service_shared_parts[1]}:${local.service_shared_parts[0]}:repository/${local.service_shared_parts[2]}"
   : "")
-  service_name = "${local.name}-service" # the function API Gateway calls for every /api route
+  # The function API Gateway calls for every /api route.
+  api_function_invoke_arn = local.service_on ? aws_lambda_function.service[0].invoke_arn : aws_lambda_function.chat.invoke_arn
 }
 
 # --- ECR and CodeBuild (dev only) -------------------------------------------------------------
@@ -112,7 +116,7 @@ resource "aws_codebuild_project" "service_image" {
 # --- the service function --------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "service" {
   count             = local.service_on ? 1 : 0
-  name              = "/aws/lambda/${local.service_name}"
+  name              = "/aws/lambda/${local.name}-service"
   retention_in_days = var.log_retention_days
 }
 
@@ -127,10 +131,11 @@ resource "aws_iam_role_policy" "service_logs" {
   })
 }
 
-# Its role and its environment are in api.tf. The image's own ENV sets the adapter (port 8080, readiness on /healthz).
+# Same role, same settings and same environment as the zip chat function (api.tf); only the
+# package differs. The image's own ENV sets the adapter (port 8080, readiness on /healthz).
 resource "aws_lambda_function" "service" {
   count                          = local.service_on ? 1 : 0
-  function_name                  = local.service_name
+  function_name                  = "${local.name}-service"
   role                           = aws_iam_role.chat.arn
   package_type                   = "Image"
   image_uri                      = local.service_image

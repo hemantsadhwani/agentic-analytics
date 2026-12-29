@@ -13,8 +13,16 @@ output "artifacts_bucket" {
 }
 
 output "forecast_store_uri" {
-  description = "Where the chat reads the forecast store."
+  description = "Where the chat Lambda reads the forecast store."
   value       = "s3://${aws_s3_bucket.artifacts.id}/${local.forecast_key}"
+}
+
+output "chat_function" {
+  value = aws_lambda_function.chat.function_name
+}
+
+output "chat_log_group" {
+  value = aws_cloudwatch_log_group.chat.name
 }
 
 output "budget_table" {

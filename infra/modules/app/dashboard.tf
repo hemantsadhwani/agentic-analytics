@@ -16,7 +16,7 @@
 locals {
   # The functions this environment runs, by role, in the order the dashboard shows them.
   dash_functions = concat(
-    [local.service_name],
+    local.service_on ? [aws_lambda_function.service[0].function_name] : [aws_lambda_function.chat.function_name],
     local.agui_on ? [aws_lambda_function.agui[0].function_name] : [],
     local.demand_on ? [aws_lambda_function.demand[0].function_name, aws_lambda_function.demand_worker[0].function_name] : [],
     length(aws_lambda_function.report) > 0 ? [aws_lambda_function.report[0].function_name] : [],
@@ -25,7 +25,7 @@ locals {
 
   # The log groups that hold the answer lines (event "answer_metrics", metrics.py).
   dash_answer_logs = concat(
-    ["/aws/lambda/${local.service_name}"],
+    local.service_on ? ["/aws/lambda/${aws_lambda_function.service[0].function_name}"] : ["/aws/lambda/${aws_lambda_function.chat.function_name}"],
     local.agui_on ? ["/aws/lambda/${aws_lambda_function.agui[0].function_name}"] : [],
   )
 

@@ -71,7 +71,7 @@ variable "service_image_uri" {
   description = <<-EOT
     The agent service image dev built and ran (ADR-0029), by digest:
     <account>.dkr.ecr.ap-south-1.amazonaws.com/aref-dev-service@sha256:<64 hex>.
-    "" (default): no /api. A release made before the service image brings its own Terraform.
+    "" (default): the API keeps the zip chat function (a release made before the service image).
   EOT
   type        = string
   default     = ""

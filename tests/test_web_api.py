@@ -194,6 +194,18 @@ def test_the_cloudfront_secret_is_checked_first(web, chat_app, monkeypatch):
                 headers={"x-origin-verify": "s3cret"})[0] == 200
 
 
+def test_signed_in_paths_are_routed_before_the_public_ask(web, chat_app, monkeypatch):
+    from agentic_reporting import cloud_api
+    assert web_api.is_web_path("/api/me/ask") and web_api.is_web_path("/api/reports")
+    assert not web_api.is_web_path("/api/ask") and not web_api.is_web_path("/api/health")
+    monkeypatch.setattr(cloud_api, "_APP", chat_app)
+    monkeypatch.setattr(web_api, "_WEB", web)
+    r = cloud_api.lambda_handler(event("POST", "/api/me/ask", {"message": Q_CANADA}, who=None))
+    assert r["statusCode"] == 401                         # not the public /api/ask
+    r = cloud_api.lambda_handler(event("POST", "/api/me/ask", {"message": Q_CANADA}))
+    assert r["statusCode"] == 200 and json.loads(r["body"])["thread"]
+
+
 def test_bad_input_and_unknown_routes(web, chat_app):
     assert call(web, chat_app, "POST", "/api/me/ask", {"message": ""})[0] == 400
     assert call(web, chat_app, "POST", "/api/me/ask", {"message": "x" * 301})[0] == 400

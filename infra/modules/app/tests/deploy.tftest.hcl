@@ -89,7 +89,7 @@ run "defaults_keep_dev_as_it_was" {
     error_message = "dev runs its own repository's tag"
   }
   assert {
-    condition     = local.chat_env["RATE_LIMIT"] == "dynamodb://aref-dev-state"
+    condition     = aws_lambda_function.chat.environment[0].variables["RATE_LIMIT"] == "dynamodb://aref-dev-state"
     error_message = "the chat Lambda counts questions per minute in the state table, shared by every copy"
   }
   # ADR-0028: with no Google settings, sign-in is exactly as it was before
@@ -103,7 +103,7 @@ run "defaults_keep_dev_as_it_was" {
     error_message = "Google off: the app client keeps COGNITO only and the scopes openid email"
   }
   assert {
-    condition = (!contains(keys(local.chat_env), "AUTH_USERINFO_URL")
+    condition = (!contains(keys(aws_lambda_function.chat.environment[0].variables), "AUTH_USERINFO_URL")
     && jsondecode(aws_s3_object.site_config.content).auth == { domain = "https://${aws_cognito_user_pool_domain.web[0].domain}.auth.ap-south-1.amazoncognito.com", client_id = aws_cognito_user_pool_client.web[0].id, scope = "openid email" })
     error_message = "Google off: no userInfo setting, and config.json is as it was (no google key)"
   }
@@ -136,7 +136,7 @@ run "google_sign_in_on" {
     error_message = "the app client offers both the test accounts and Google, and the profile scope"
   }
   assert {
-    condition     = local.chat_env["AUTH_USERINFO_URL"] == "${output.sign_in_domain}/oauth2/userInfo"
+    condition     = aws_lambda_function.chat.environment[0].variables["AUTH_USERINFO_URL"] == "${output.sign_in_domain}/oauth2/userInfo"
     error_message = "the chat Lambda reads a Google user's first name from Cognito's userInfo"
   }
   assert {
@@ -229,7 +229,7 @@ run "graph_route_off_by_default" {
     name = "aref-dev"
   }
   assert {
-    condition     = !contains(keys(local.chat_env), "NEPTUNE_GRAPH_ID")
+    condition     = !contains(keys(aws_lambda_function.chat.environment[0].variables), "NEPTUNE_GRAPH_ID")
     error_message = "without kg_graph_id the chat must not get a graph"
   }
   assert {
@@ -245,7 +245,7 @@ run "graph_route_reads_one_graph_only" {
     kg_graph_id = "g-abc123"
   }
   assert {
-    condition     = local.chat_env["NEPTUNE_GRAPH_ID"] == "g-abc123"
+    condition     = aws_lambda_function.chat.environment[0].variables["NEPTUNE_GRAPH_ID"] == "g-abc123"
     error_message = "the chat must be told the graph id"
   }
   assert {
@@ -259,7 +259,8 @@ run "graph_route_reads_one_graph_only" {
 }
 
 # ADR-0029: the agent service image. Dev gets its repository and build project at once; the API
-# has no route until an image tag is given, then calls the service function.
+# keeps calling the zip function until an image tag is given, then calls the service function.
+# The zip function is never removed by the switch.
 run "service_off_until_its_image_exists" {
   command = apply
   variables {
@@ -274,12 +275,12 @@ run "service_off_until_its_image_exists" {
     error_message = "no service function without an image"
   }
   assert {
-    condition     = length(aws_apigatewayv2_integration.chat) == 0 && length(aws_apigatewayv2_route.ask) == 0 && length(aws_apigatewayv2_route.web) == 0
-    error_message = "without an image there is no /api route"
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.chat.invoke_arn
+    error_message = "without an image the API calls the zip chat function"
   }
   assert {
-    condition     = output.service_image == "" && output.api_function == ""
-    error_message = "outputs say that nothing serves the API"
+    condition     = output.service_image == "" && output.api_function == "aref-dev-chat"
+    error_message = "outputs say the zip function serves the API"
   }
 }
 
@@ -294,7 +295,7 @@ run "dev_switches_the_api_to_the_service_image" {
     values = { invoke_arn = "arn:aws:apigateway:ap-south-1:lambda:path/2015-03-31/functions/arn:aws:lambda:ap-south-1:111122223333:function:aref-dev-service/invocations" }
   }
   assert {
-    condition     = aws_apigatewayv2_integration.chat[0].integration_uri == aws_lambda_function.service[0].invoke_arn
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.service[0].invoke_arn
     error_message = "the API calls the service function"
   }
   assert {
@@ -302,12 +303,16 @@ run "dev_switches_the_api_to_the_service_image" {
     error_message = "the service function runs this repository's tag"
   }
   assert {
-    condition     = aws_lambda_function.service[0].environment[0].variables == tomap(local.chat_env)
-    error_message = "the service gets exactly the chat environment"
+    condition     = aws_lambda_function.service[0].environment[0].variables == aws_lambda_function.chat.environment[0].variables
+    error_message = "the service gets exactly the zip function's environment"
   }
   assert {
-    condition     = aws_lambda_function.service[0].role == aws_iam_role.chat.arn && aws_lambda_function.service[0].timeout == 29
-    error_message = "the chat role, and the 29 s limit"
+    condition     = aws_lambda_function.service[0].role == aws_lambda_function.chat.role && aws_lambda_function.service[0].timeout == 29
+    error_message = "same role (same rights), same 29 s limit"
+  }
+  assert {
+    condition     = aws_lambda_function.chat.function_name == "aref-dev-chat"
+    error_message = "the zip function stays: switching back is one variable"
   }
   assert {
     condition     = output.api_function == "aref-dev-service"
@@ -519,7 +524,7 @@ run "agui_streams_from_the_service_image_before_api" {
     error_message = "capped at 5 streams at once (reserved, not provisioned), 120 s per stream"
   }
   assert {
-    condition     = aws_apigatewayv2_integration.chat[0].integration_uri == aws_lambda_function.service[0].invoke_arn
+    condition     = aws_apigatewayv2_integration.chat.integration_uri == aws_lambda_function.service[0].invoke_arn
     error_message = "API Gateway still calls the service function"
   }
   assert {
@@ -579,7 +584,7 @@ run "investigate_on_by_default_on_every_chat_function" {
     service_image_tag = "abc1234-feedbeef00"
   }
   assert {
-    condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
     f.environment[0].variables["INVESTIGATE_ENABLED"] == "1" && f.environment[0].variables["PLANNER_MODEL"] == "deepseek.v3.2"])
     error_message = "the chat, service and AG-UI functions all carry INVESTIGATE_ENABLED=1 and PLANNER_MODEL"
   }
@@ -608,7 +613,7 @@ run "investigate_planner_mode_can_go_back" {
     planner_mode = "always"
   }
   assert {
-    condition     = local.chat_env["INVESTIGATE_PLANNER"] == "always"
+    condition     = aws_lambda_function.chat.environment[0].variables["INVESTIGATE_PLANNER"] == "always"
     error_message = "planner_mode reaches the functions as INVESTIGATE_PLANNER"
   }
 }
@@ -629,7 +634,7 @@ run "investigate_kill_switch" {
     investigate_enabled = false
   }
   assert {
-    condition     = local.chat_env["INVESTIGATE_ENABLED"] == "0"
+    condition     = aws_lambda_function.chat.environment[0].variables["INVESTIGATE_ENABLED"] == "0"
     error_message = "the kill switch sets INVESTIGATE_ENABLED=0"
   }
   assert {
@@ -751,7 +756,7 @@ run "demand_agent_on_dev" {
     error_message = "the demand-planner group"
   }
   assert {
-    condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0]] :
       f.environment[0].variables["DEMAND_ENABLED"] == "1"
       && f.environment[0].variables["DEMAND_AGENT_URL"] == "https://mockurlid0123.lambda-url.ap-south-1.on.aws"
       && f.environment[0].variables["DEMAND_TOKEN_URL"] == "${output.sign_in_domain}/oauth2/token"
@@ -762,14 +767,14 @@ run "demand_agent_on_dev" {
   }
   assert {
     condition = (toset(keys(aws_apigatewayv2_route.demand_public)) == toset(["GET /api/reviews", "GET /api/reviews/{id}"])
-    && alltrue([for r in aws_apigatewayv2_route.demand_public : r.authorization_type != "JWT" && r.authorizer_id == null && r.target == "integrations/${aws_apigatewayv2_integration.chat[0].id}"]))
+    && alltrue([for r in aws_apigatewayv2_route.demand_public : r.authorization_type != "JWT" && r.authorizer_id == null && r.target == "integrations/${aws_apigatewayv2_integration.chat.id}"]))
     error_message = "two public review routes on the same integration, no authorizer"
   }
   assert {
     condition = (toset(keys(aws_apigatewayv2_route.demand_signed_in)) == toset(["POST /api/me/reviews", "GET /api/me/reviews",
       "GET /api/me/reviews/{id}", "POST /api/me/reviews/{id}/decision"])
       && alltrue([for r in aws_apigatewayv2_route.demand_signed_in : r.authorization_type == "JWT" && r.authorizer_id == aws_apigatewayv2_authorizer.jwt[0].id
-    && r.target == "integrations/${aws_apigatewayv2_integration.chat[0].id}"]))
+    && r.target == "integrations/${aws_apigatewayv2_integration.chat.id}"]))
     error_message = "four signed-in review routes behind the JWT authorizer"
   }
   assert {
@@ -784,12 +789,11 @@ run "demand_agent_on_dev" {
 run "demand_kill_switch_changes_the_environment_only" {
   command = plan
   variables {
-    name              = "aref-dev"
-    service_image_tag = "abc1234-feedbeef00"
-    demand_enabled    = false
+    name           = "aref-dev"
+    demand_enabled = false
   }
   assert {
-    condition     = local.chat_env["DEMAND_ENABLED"] == "0" && !output.demand_enabled
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !output.demand_enabled
     error_message = "the kill switch sets DEMAND_ENABLED=0"
   }
   assert {
@@ -808,7 +812,7 @@ run "demand_agent_needs_sign_in" {
     auth_enabled = false
   }
   assert {
-    condition     = local.chat_env["DEMAND_ENABLED"] == "0" && !contains(keys(local.chat_env), "DEMAND_AGENT_URL")
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !contains(keys(aws_lambda_function.chat.environment[0].variables), "DEMAND_AGENT_URL")
     error_message = "no sign-in: DEMAND_ENABLED=0 and nothing else"
   }
   assert {
@@ -830,7 +834,7 @@ run "demand_agent_needs_the_pipeline_image" {
     error_message = "no image: no demand resource"
   }
   assert {
-    condition     = local.chat_env["DEMAND_ENABLED"] == "0" && !contains(keys(local.chat_env), "DEMAND_CLIENT_SECRET")
+    condition     = aws_lambda_function.chat.environment[0].variables["DEMAND_ENABLED"] == "0" && !contains(keys(aws_lambda_function.chat.environment[0].variables), "DEMAND_CLIENT_SECRET")
     error_message = "no image: DEMAND_ENABLED=0"
   }
 }
@@ -881,7 +885,7 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
     mcp_lambda_enabled = true
   }
   assert {
-    condition = alltrue([for f in [aws_lambda_function.service[0], aws_lambda_function.agui[0],
+    condition = alltrue([for f in [aws_lambda_function.chat, aws_lambda_function.service[0], aws_lambda_function.agui[0],
       aws_lambda_function.report[0], aws_lambda_function.demand[0], aws_lambda_function.demand_worker[0]] :
       f.environment[0].variables["AR_TRACE_EXPORT"] == "log" && f.environment[0].variables["AR_ENV"] == "aref-dev"
     && f.environment[0].variables["AR_METRICS_NAMESPACE"] == "Aref"])
@@ -967,15 +971,17 @@ run "observability_on_every_function_that_answers_and_every_entry_point_alarmed"
   }
 }
 
-run "chat_errors_is_the_same_before_the_service_exists" {
+run "chat_errors_watches_the_zip_function_until_the_service_exists" {
   command = plan
   variables {
     name = "aref-dev"
   }
   assert {
     condition = (aws_cloudwatch_metric_alarm.chat_errors.alarm_name == "aref-dev-chat-errors"
-    && length(aws_cloudwatch_metric_alarm.chat_errors.metric_query) == 3)
-    error_message = "one alarm for /api from the first apply; a function that does not exist yet has no errors"
+      && aws_cloudwatch_metric_alarm.chat_errors.namespace == "AWS/Lambda" && aws_cloudwatch_metric_alarm.chat_errors.metric_name == "Errors"
+      && aws_cloudwatch_metric_alarm.chat_errors.dimensions == tomap({ FunctionName = "aref-dev-chat" })
+    && length(aws_cloudwatch_metric_alarm.chat_errors.metric_query) == 0)
+    error_message = "without the service function the /api alarm reads the zip chat function, as it always did"
   }
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.stream_errors) == 0
@@ -991,9 +997,9 @@ run "trace_export_off_and_no_metrics" {
     metrics_namespace = ""
   }
   assert {
-    condition = (local.chat_env["AR_ENV"] == "aref-prod"
-      && !contains(keys(local.chat_env), "AR_TRACE_EXPORT")
-    && !contains(keys(local.chat_env), "AR_METRICS_NAMESPACE"))
+    condition = (aws_lambda_function.chat.environment[0].variables["AR_ENV"] == "aref-prod"
+      && !contains(keys(aws_lambda_function.chat.environment[0].variables), "AR_TRACE_EXPORT")
+    && !contains(keys(aws_lambda_function.chat.environment[0].variables), "AR_METRICS_NAMESPACE"))
     error_message = "off: no AR_TRACE_EXPORT and no metrics namespace; AR_ENV stays"
   }
   assert {
@@ -1040,7 +1046,7 @@ run "dashboard_reads_every_function_the_alarms_and_the_slowest_answers" {
   assert {
     condition = toset([for m in jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets[3].properties.metrics : m[3]]) == toset([
     "aref-dev-service", "aref-dev-agui", "aref-dev-demand", "aref-dev-demand-worker", "aref-dev-report", "aref-dev-pipeline"])
-    error_message = "every function of the environment that runs: the service, the stream, both demand functions, report, pipeline"
+    error_message = "every function of the environment that runs: the service (not the old zip chat), the stream, both demand functions, report, pipeline"
   }
   assert {
     condition = alltrue([for m in slice(jsondecode(aws_cloudwatch_dashboard.overview[0].dashboard_body).widgets, 0, 3) :

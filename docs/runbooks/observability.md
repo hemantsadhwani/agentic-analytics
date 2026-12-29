@@ -25,7 +25,7 @@ spans and metrics are log lines, every function could already write its own log,
 Operations page reads the state table the service already uses. The page shows numbers and step
 names only: never a question, an answer, a user id or an error's message.
 
-The functions that make spans and metrics: `aref-<env>-service`, `-agui`, `-report`,
+The functions that make spans and metrics: `aref-<env>-service`, `-agui`, `-chat`, `-report`,
 `-demand` and `-demand-worker`. The pipeline and MCP functions make none.
 
 ## 2. Is it on?
@@ -175,8 +175,8 @@ It checks the two pinned package lists the images are built from with `pip-audit
 console's packages with `npm audit`. It is not part of the deploy: a red scan means "read the
 advisory and bump the pin", never "the site is down".
 
-**What it does not cover.** The Lambda zip (the report, long investigation and MCP functions) has no
-pinned list: its packages are resolved when it is built.
+**What it does not cover.** The zip function `aref-<env>-chat` has no pinned list: its packages
+are resolved when it is built. It serves no traffic since the agent service took over `/api`.
 
 **Open finding, 16 Dec 2026 (the scan's first run).** `orjson` 3.13.0 in the service image has
 four advisories, published 8 to 10 Dec 2026: PYSEC-2026-4403 (a key mix-up in `loads`), 4405

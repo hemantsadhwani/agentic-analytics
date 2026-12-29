@@ -5,9 +5,9 @@
 #
 # Where they run. Only the two AG-UI routes ask the core for one (service.py sets the internal
 # "investigate" flag there; the buffered routes and the raw Lambda handlers drop it). The AG-UI
-# function (agui.tf) serves those routes; the service function (service.tf)
-# runs the same chat core with the same environment (local.chat_env), so both
-# get the values and the role (aws_iam_role.chat, shared) gets the model. A function that
+# function (agui.tf) serves those routes; the service function (service.tf) and the zip chat
+# function (api.tf) run the same chat core with the same environment (local.chat_env), so all
+# three get the values and the role (aws_iam_role.chat, shared) gets the model. A function that
 # never receives the flag never investigates, whatever its environment says.
 #
 # The kill switch: var.investigate_enabled = false sets INVESTIGATE_ENABLED=0 and the core answers

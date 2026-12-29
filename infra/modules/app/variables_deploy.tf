@@ -55,7 +55,7 @@ variable "ecr_keep_tag_prefix" {
 variable "service_image_tag" {
   description = <<-EOT
     Dev: the tag of the agent service image (ADR-0029) in this environment's own repository, as
-    deploy.yml built it. Set, the API calls the service function; "" (default): no /api yet.
+    deploy.yml built it. Set, the API calls the service function; "" (default): the zip chat function.
   EOT
   type        = string
   default     = ""

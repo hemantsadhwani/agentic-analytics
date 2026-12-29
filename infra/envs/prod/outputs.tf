@@ -3,6 +3,7 @@ output "distribution_id" { value = module.app.distribution_id }
 output "api_endpoint" { value = module.app.api_endpoint }
 output "artifacts_bucket" { value = module.app.artifacts_bucket }
 output "forecast_store_uri" { value = module.app.forecast_store_uri }
+output "chat_function" { value = module.app.chat_function }
 output "report_function" { value = module.app.report_function }
 output "pipeline_function" { value = module.app.pipeline_function }
 output "pipeline_image" { value = module.app.pipeline_image }

@@ -329,7 +329,7 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
 
 29. **Prove it was the same build.**
     ```bash
-    for e in dev prod; do aws lambda get-function --function-name aref-$e-report --query Configuration.CodeSha256 --output text; done
+    for e in dev prod; do aws lambda get-function --function-name aref-$e-chat --query Configuration.CodeSha256 --output text; done
     for e in dev prod; do aws lambda get-function --function-name aref-$e-pipeline --query Code.ResolvedImageUri --output text; done
     ```
     You should see the same `CodeSha256` twice, and the same `@sha256:` digest twice. Copy both
@@ -341,12 +341,6 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     The same `@sha256:` digest twice, and the smoke test's `served by: the agent service image`.
     **Rollback** is the same as step 27 with an older release name; the guard still refuses
     anything that would delete a resource. Cost: $0.
-
-    **Once per environment: the first deploy without the old chat function `aref-<env>-chat`.** The guard
-    stops it, because three resources go. Its last line must say `3 resource(s)`: the function, its API
-    Gateway permission and its log group (old logs are lost; no traffic since 7 Dec 2026). Then a person
-    runs the workflow's own `plan` command from that commit with the admin profile, checks that the plan
-    deletes these three and nothing else, and applies it. Dev first, then prod. Not run yet.
 
 ## Part E: pause or delete prod
 

@@ -39,7 +39,7 @@
  "agentic_reporting/text_to_cypher.py": 526,
  "agentic_reporting/timeframe.py": 449,
  "agentic_reporting/tracing.py": 568,
- "agentic_reporting/web_api.py": 563,
+ "agentic_reporting/web_api.py": 569,
  "demand_agent/executor.py::ReviewExecutor.open": 51,
  "demand_agent/taskstore.py": 679,
  "demand_agent/taskstore.py::DynamoTable.create": 78,

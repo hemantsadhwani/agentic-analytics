@@ -1,7 +1,5 @@
 # 23. Why is there a dev copy on AWS from the start?
 
-> The first chat function, `aref-<env>-chat` (a zip), is named below. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
-
 **In one line:** Every change ends running in a small, cheap copy on AWS, built from code in this repo, that we can delete at any time.
 
 ## The problem

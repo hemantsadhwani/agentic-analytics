@@ -57,7 +57,7 @@ variable "sales_data_readers" {
 }
 
 locals {
-  # Without the service image there is no /api, so the page would find nothing.
+  # The zip chat function has no such routes: without the service image the page would find nothing.
   long_on       = var.long_investigations_enabled && local.auth_on && local.service_on
   long_name     = "${local.name}-long"
   long_timeout  = 300       # seconds of one step; long.yaml stops the models at 240
@@ -154,7 +154,7 @@ resource "aws_iam_role_policy" "long_shared" {
   policy = data.aws_iam_policy_document.long_shared.json
 }
 
-# Same zip as the report Lambda; another handler. One call is one step of one job.
+# Same zip as the chat and the report Lambda; another handler. One call is one step of one job.
 resource "aws_lambda_function" "long" {
   count            = local.long_on ? 1 : 0
   function_name    = local.long_name
@@ -261,7 +261,7 @@ resource "aws_apigatewayv2_route" "long" {
   for_each           = local.long_routes
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.value
-  target             = "integrations/${aws_apigatewayv2_integration.chat[0].id}"
+  target             = "integrations/${aws_apigatewayv2_integration.chat.id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.jwt[0].id
 }

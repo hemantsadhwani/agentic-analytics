@@ -66,8 +66,7 @@ Deployed by GitHub Actions, never by hand: commit `9ae649b` made the repository 
 and the build project `aref-dev-service-image` (the API stayed on the zip); commit `b2e180c` built
 the image in CodeBuild (the build starts it and checks `/healthz` before it pushes), created the
 function `aref-dev-service` (`package_type = Image`, arm64, 1 GB, same role and environment as the
-zip function) and moved the API Gateway integration to it. The zip function was kept then. The code was
-removed on 29 Dec 2026; the last commit that held it is fbe6688.
+zip function) and moved the API Gateway integration to it. The zip function is kept.
 
 | Check | Result |
 |---|---|

@@ -1,7 +1,5 @@
 # 29. How is the agent served? FastAPI in one image, run on Lambda or ECS Fargate
 
-> The first chat function, `aref-<env>-chat` (a zip), is named below. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
-
 **In one line:** The agent is a FastAPI service in one Docker image; the same image runs on Lambda for spiky traffic and on ECS Fargate for steady traffic and long requests.
 
 ## The problem
