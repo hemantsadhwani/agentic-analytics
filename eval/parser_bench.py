@@ -233,23 +233,24 @@ def pair_rows(truth_rows: list[list[str]], parsed: list[dict[str, Any]]) -> dict
 
 def _unconfirmed_reason(p: dict[str, Any], pdf: bytes) -> str:
     """Why the describe layer did not confirm a row a service read right (best reading of its rule)."""
-    from agentic_reporting.data.ingest import describe
+    from agentic_reporting.data.ingest.describe.same_numbers import _has_numbers
+    from agentic_reporting.data.ingest.describe.second_source import _Layer, _row_text
     from agentic_reporting.data.ingest.pdfpages import page_text
     row = p["raw"]
     filled = sum(1 for c in row if str(c).strip())
-    if 1 < filled < len(row) and describe._has_numbers(" ".join(row)):
+    if 1 < filled < len(row) and _has_numbers(" ".join(row)):
         return "empty cell: a number whose column the text layer cannot place"
     e = p["elem"]
     text = page_text(pdf, p["page"])
-    head = [h for h in [e.text, *e.header] if describe._has_numbers(h)]
+    head = [h for h in [e.text, *e.header] if _has_numbers(h)]
     if head:
-        if all(describe._Layer(text).take(h) is not None for h in head):
+        if all(_Layer(text).take(h) is not None for h in head):
             return ("the table's title repeats text the layer holds once and another part "
                     "(the heading above) already used, so the title and every row with a number fail")
         return "the table's title or header holds a number not found in the text layer"
-    if describe._Layer(text).take(describe._row_text(row)) is not None:
+    if _Layer(text).take(_row_text(row)) is not None:
         return "found in the text layer, but not after the rows above it (table order)"
-    layer = describe._Layer(text)
+    layer = _Layer(text)
     if all(layer.take(c) is not None for c in row if str(c).strip()):
         return "every cell is in the text layer, but not as one unbroken run (text-layer order)"
     return "not found in the text layer"
