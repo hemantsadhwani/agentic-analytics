@@ -113,8 +113,8 @@ python infra/document_index.py show --env <env>              # how many chunks e
 On a laptop, against a folder instead of S3 (offline, $0 with the fake vision):
 
 ```bash
-python -m agentic_reporting.ingest samples/documents/*.pdf --vision fake --store .agentic_reporting/ingest
-python -m agentic_reporting.ingest --status --store .agentic_reporting/ingest
+python -m agentic_reporting.data.ingest samples/documents/*.pdf --vision fake --store .agentic_reporting/ingest
+python -m agentic_reporting.data.ingest --status --store .agentic_reporting/ingest
 ```
 
 ## 6. When a run fails

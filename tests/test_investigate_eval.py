@@ -23,7 +23,7 @@ def golden() -> dict:
 
 @pytest.fixture(scope="module")
 def words() -> list[str]:
-    from agentic_reporting.investigate.playbook import load
+    from agentic_reporting.agents.investigation.playbook import load
     return load().rules.cause_words
 
 
@@ -54,8 +54,8 @@ def test_hard_file_is_its_builders_output() -> None:
 
 
 def test_hard_cases_name_a_split_the_fixed_plan_never_runs(golden: dict) -> None:
-    from agentic_reporting.investigate.dims import catalogue
-    from agentic_reporting.investigate.playbook import load
+    from agentic_reporting.agents.investigation.dims import catalogue
+    from agentic_reporting.agents.investigation.playbook import load
     labels = {d.label: d.name for d in catalogue()}
     standard = set(load().agents.standard_cuts)
     hard = [c for c in golden.values() if c["split"].endswith("_hard")]
@@ -71,10 +71,10 @@ def test_hard_cases_name_a_split_the_fixed_plan_never_runs(golden: dict) -> None
 def test_hard_drivers_hide_from_the_standard_splits_but_not_from_their_own(golden: dict) -> None:
     """Why no rule on the standard splits can say "not located": one of their parts already
     holds the whole change. The driver's own split, run by the product's code, puts it first."""
-    from agentic_reporting.investigate.cuts import run_cut
-    from agentic_reporting.investigate.dims import allowed, catalogue, filters_in, scope
-    from agentic_reporting.investigate.plan import Period, Periods
-    from agentic_reporting.investigate.playbook import load
+    from agentic_reporting.agents.investigation.cuts import run_cut
+    from agentic_reporting.agents.investigation.dims import allowed, catalogue, filters_in, scope
+    from agentic_reporting.agents.investigation.plan import Period, Periods
+    from agentic_reporting.agents.investigation.playbook import load
     names = {d.label: d.name for d in catalogue()}
 
     def top(case: dict, cut: str) -> tuple[str, float]:
@@ -205,8 +205,8 @@ def test_a_percent_metric_supports_no_sums(golden: dict, words: list[str]) -> No
 def test_standard_only_refuses_planning_and_passes_the_writer() -> None:
     from pydantic import BaseModel, create_model
 
-    from agentic_reporting.investigate.tasks import Plan
-    from agentic_reporting.investigate.writer import Summary
+    from agentic_reporting.agents.investigation.tasks import Plan
+    from agentic_reporting.agents.investigation.writer import Summary
 
     class Inner:
         name, model = "inner", "m"

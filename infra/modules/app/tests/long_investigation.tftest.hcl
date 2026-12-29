@@ -132,7 +132,7 @@ run "on" {
   }
   assert {
     condition = (aws_lambda_function.long[0].function_name == "aref-dev-long" && aws_sfn_state_machine.long[0].name == "aref-dev-long"
-      && aws_lambda_function.long[0].handler == "agentic_reporting.long_investigation.handler.handler"
+      && aws_lambda_function.long[0].handler == "agentic_reporting.agents.investigation.long.handler.handler"
       && aws_lambda_function.long[0].filename == aws_lambda_function.chat.filename
       && aws_lambda_function.long[0].timeout == 300
     && aws_sfn_state_machine.long[0].type == "STANDARD")

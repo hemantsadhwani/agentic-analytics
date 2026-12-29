@@ -125,7 +125,7 @@ def test_a_review_reads_a_forecast_store_that_is_in_the_warehouse(built, pairs, 
     """The store file then holds no row, only the name of the schema (ADR-0050)."""
     from warehouse_helpers import empty_warehouse
 
-    from agentic_reporting.warehouse_write import Readers
+    from agentic_reporting.data.warehouse_write import Readers
     from forecasting.warehouse_store import publish
     path = tmp_path / "forecast_store.sqlite"
     path.write_bytes(built.store.read_bytes())

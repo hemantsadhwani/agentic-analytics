@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting import chat, guardrail
-from agentic_reporting.documents import Chunk
-from agentic_reporting.rag import FakeRagProvider, answer_from_documents
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.agents.sales_chat.rag import FakeRagProvider, answer_from_documents
+from agentic_reporting.core import guardrail
+from agentic_reporting.data.documents import Chunk
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 

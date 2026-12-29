@@ -32,7 +32,7 @@ flowchart LR
 
 ```
 pytest -q tests/test_spec.py
-python -m agentic_reporting.skills list
+python -m agentic_reporting.agents.report.skills list
 ```
 
 ## Common mistakes
@@ -100,7 +100,7 @@ other change, and git keeps the history: who changed "revenue", when, and why.
 **In an enterprise.** This is called a **semantic layer** or **metrics layer**: dbt Semantic
 Layer, Cube, LookML in Looker, or a metrics catalogue. Same idea, more tooling.
 
-**Where.** `specs/metrics.yaml`, loaded by `agentic_reporting/schema_graph.py`.
+**Where.** `specs/metrics.yaml`, loaded by `agentic_reporting/data/schema_graph.py`.
 
 ### Decision: a word with two meanings is listed, and the bot asks
 
@@ -150,7 +150,7 @@ section has exactly one read-only SQL query and one short instruction for the wr
 This is **specs as code**: new computation goes in the SQL, never in the prompt. A person
 reviews the SQL once. Every run after that computes exactly the same thing.
 
-**Validation.** The spec is checked before anything runs (`agentic_reporting/spec.py`):
+**Validation.** The spec is checked before anything runs (`agentic_reporting/data/spec.py`):
 
 * every key must be known (a typo like `promt:` is an error, not silently ignored);
 * the SQL must be one `SELECT` (or `WITH ... SELECT`), with no `;`, no comments, and none of
@@ -163,7 +163,7 @@ produced a report.
 **In an enterprise.** Specs live in a git repo with pull-request review and owners per spec
 (a CODEOWNERS file). The scheduler runs a tagged version, not whatever is on a laptop.
 
-**Where.** `specs/*.yaml`, `agentic_reporting/spec.py`.
+**Where.** `specs/*.yaml`, `agentic_reporting/data/spec.py`.
 
 **Proof.** `tests/test_spec.py` (bad keys and unsafe SQL are rejected).
 

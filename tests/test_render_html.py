@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agentic_reporting.data import facts_from
-from agentic_reporting.render_html import compact, full, nice_ticks, render_html
-from agentic_reporting.run import main
-from agentic_reporting.spec import ReportSpec, SectionSpec
+from agentic_reporting.agents.report.render_html import compact, full, nice_ticks, render_html
+from agentic_reporting.agents.report.run import main
+from agentic_reporting.data.query import facts_from
+from agentic_reporting.data.spec import ReportSpec, SectionSpec
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -122,7 +122,7 @@ def test_publish_writes_html_beside_markdown(tmp_path: Path, sales_db: Path) -> 
 
 
 def test_the_adventureworks_skill_is_valid() -> None:
-    from agentic_reporting.skills import load_skill
+    from agentic_reporting.agents.report.skills import load_skill
     spec = load_skill(ROOT / "skills" / "monthly-business-review").spec
     kinds = [s.kind for s in spec.sections]
     assert kinds[:2] == ["kpis", "decisions"] and sum(1 for s in spec.sections if s.chart) == 4
@@ -135,7 +135,7 @@ def test_the_adventureworks_skill_is_valid() -> None:
 
 def test_page_period_comes_from_the_headline_row():
     """A monthly report names its month; any other report may give a ``period`` label."""
-    from agentic_reporting.render_html import report_period
+    from agentic_reporting.agents.report.render_html import report_period
 
     def sections(columns, row, kind="kpis"):
         return [({"id": "h", "kind": kind}, None, {"columns": columns, "rows": [row]})]
@@ -147,7 +147,7 @@ def test_page_period_comes_from_the_headline_row():
 
 
 def test_tiles_name_the_periods_a_report_gives():
-    from agentic_reporting.render_html import tiles_html
+    from agentic_reporting.agents.report.render_html import tiles_html
 
     sec = {"tiles": [{"label": "Sales", "value": "sales", "format": "usd",
                       "vs_prior": "vs_prior", "vs_year": "vs_year", "change_format": "pct",

@@ -34,8 +34,8 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting.investigate import forecast_evidence
-from agentic_reporting.investigate.wire import WireInvestigation
+from agentic_reporting.agents.investigation import forecast_evidence
+from agentic_reporting.agents.investigation.wire import WireInvestigation
 
 pytest.importorskip("mcp")
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
@@ -77,7 +77,7 @@ def june_answer(store: str, *summaries: str):
 
 def june_record(store: str, *summaries: str):
     """The answer and its run record (the writer's attempts and what code dropped)."""
-    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.core.store.memory import MemoryStore
     state = MemoryStore()
     docs = documents(RoleFake(RagAnswer=[rag(), rag(), rag()]))
     a = ask(JUNE, investigator(june(*summaries), docs=docs, forecasts=store, store=state))
@@ -116,7 +116,7 @@ def test_a_summary_naming_the_80_percent_band_passes(june_store: str) -> None:
 
 
 def test_a_summary_naming_another_level_fails(june_store: str) -> None:
-    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.core.store.memory import MemoryStore
     store = MemoryStore()
     docs = documents(RoleFake(RagAnswer=[rag(), rag(), rag()]))
     a = ask(JUNE, investigator(june(WRONG_LEVEL, WRONG_LEVEL), docs=docs, forecasts=june_store,
@@ -129,7 +129,7 @@ def test_a_summary_naming_another_level_fails(june_store: str) -> None:
 
 def test_the_band_level_is_a_level_not_a_fall() -> None:
     """"fell outside the 80% band" is not a fall of 80%; "sales fell 80%" still is."""
-    from agentic_reporting.investigate.checker import band_level_problems
+    from agentic_reporting.agents.investigation.checker import band_level_problems
     facts = {"fc.level": 80.0}
     masked, problems = band_level_problems("Units fell outside the 80% band.", facts)
     assert problems == [] and "80" not in masked
@@ -178,7 +178,7 @@ def test_december_in_fallback_shows_the_gap_lead_the_channel_line_and_the_data_n
 
 
 def test_q1_in_fallback_shows_the_promotions(tmp_path) -> None:
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     bad = "Touring Bikes accounts for 99.0% of the rise."
     p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
                             ("documents", "What promotions ran?"))],
@@ -270,7 +270,7 @@ def test_december_with_a_store_gets_no_forecast_line() -> None:
 
 def test_q1_has_no_forecast_line(tmp_path) -> None:
     """Q1 is reseller sales: one channel, no forecast record, so nothing is added."""
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     text = "Bikes accounts for 68.8% of the rise."
     p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
                             ("forecast", "Was it expected?"),

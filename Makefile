@@ -47,12 +47,12 @@ eval: $(AW)
 
 # Offline, deterministic: drafts the sales MBR with the fake provider and PAUSES at the gate.
 demo: samples
-	$(PY) -m agentic_reporting.run --spec $(SPEC) --db $(DATA) --provider fake
+	$(PY) -m agentic_reporting.agents.report.run --spec $(SPEC) --db $(DATA) --provider fake
 
 # Offline: question -> schema graph -> linked subset -> SQL (fake writer) -> rows, read-only.
 # make demo-ask DATA=samples/ops.sqlite Q="Which team had the most incidents last month?"
 demo-ask: samples
-	$(PY) -m agentic_reporting.ask --db $(DATA) "$(Q)"
+	$(PY) -m agentic_reporting.agents.sales_chat.ask --db $(DATA) "$(Q)"
 
 # The analytics chatbot on AdventureWorks DW (downloads the pinned public sample once).
 # make demo-chat Q="What were internet sales of Mountain-200 Black, 38 in the Northwest in 2013?"
@@ -62,7 +62,7 @@ samples/adventureworks.sqlite:
 	$(PY) samples/load_adventureworks.py
 
 demo-chat: $(AW)
-	$(PY) -m agentic_reporting.chat --db $(AW) --provider $(PROVIDER) "$(Q)"
+	$(PY) -m agentic_reporting.agents.sales_chat.chat --db $(AW) --provider $(PROVIDER) "$(Q)"
 
 eval-chat: $(AW)
 	$(PY) -m eval.chat_eval --fake
@@ -76,11 +76,11 @@ eval-chat: $(AW)
 # the forecast store (run `make forecast` first); without one, that section says "Not drafted:
 # forecast unavailable" and the rest of the report is unchanged.
 demo-report: $(AW)
-	$(PY) -m agentic_reporting.run --skill monthly-business-review --provider $(PROVIDER)
+	$(PY) -m agentic_reporting.agents.report.run --skill monthly-business-review --provider $(PROVIDER)
 
 # The report skill catalog (frontmatter of every skills/*/SKILL.md).
 skills:
-	$(PY) -m agentic_reporting.skills list
+	$(PY) -m agentic_reporting.agents.report.skills list
 
 # Demand forecasts (ADR-0010 to 0013; needs pip install -e ".[forecast,mcp]"): panel, backtest, gate,
 # forecast, then one read-only store file that the report's forecast sections read over MCP. $0.
@@ -90,11 +90,11 @@ forecast: $(AW)
 # The ontology layer (ADR-0007; needs pip install -e ".[ontology]"): regenerate ontology/*.ttl from
 # specs/, and, when AdventureWorks is loaded, build its instance graph and validate it with SHACL.
 ontology:
-	$(PY) -m agentic_reporting.ontology $(if $(wildcard $(AW)),--db $(AW),)
+	$(PY) -m agentic_reporting.data.ontology $(if $(wildcard $(AW)),--db $(AW),)
 
 # Fails if ontology/*.ttl is stale (a spec changed and the files were not regenerated).
 ontology-check:
-	$(PY) -m agentic_reporting.ontology --check $(if $(wildcard $(AW)),--db $(AW),)
+	$(PY) -m agentic_reporting.data.ontology --check $(if $(wildcard $(AW)),--db $(AW),)
 	$(PY) -m pytest -q tests/test_ontology.py
 
 # The graph database (ADR-0007 step 5, ADR-0030; needs pip install -e ".[graphdb]"): Neptune when
@@ -102,10 +102,10 @@ ontology-check:
 # NEO4J_PASSWORD. Loads the AdventureWorks graph into :AgenticKG (idempotent) and checks the
 # database equals the plan, node by node and edge by edge.
 graphdb: $(AW)
-	$(PY) -m agentic_reporting.graphdb --db $(AW)
+	$(PY) -m agentic_reporting.data.graphdb --db $(AW)
 
 graphdb-check: $(AW)
-	$(PY) -m agentic_reporting.graphdb --db $(AW) --check
+	$(PY) -m agentic_reporting.data.graphdb --db $(AW) --check
 	$(PY) -m pytest -q tests/test_graphdb.py tests/test_graph_chat.py
 
 # Text-to-Cypher on the golden graph questions. Offline writer by default ($0); real models:
@@ -117,10 +117,10 @@ eval-cypher: $(AW)
 # make resume THREAD=sales_mbr-20260930T101500Z DECISION=approve   (or reject)
 resume:
 	@test -n "$(THREAD)" || (echo "usage: make resume THREAD=<thread> DECISION=approve|reject" && exit 2)
-	$(PY) -m agentic_reporting.run --resume --thread $(THREAD) $(if $(DECISION),--decision $(DECISION) --role approver,)
+	$(PY) -m agentic_reporting.agents.report.run --resume --thread $(THREAD) $(if $(DECISION),--decision $(DECISION) --role approver,)
 
 list:
-	$(PY) -m agentic_reporting.run --list
+	$(PY) -m agentic_reporting.agents.report.run --list
 
 # Local model, no cloud: needs `ollama serve` and the model pulled. Exits 0 with a hint if not.
 demo-private: samples
@@ -131,7 +131,7 @@ demo-private: samples
 		exit 0; \
 	fi; \
 	LLM_PROVIDER=ollama OLLAMA_HOST=$(OLLAMA_HOST) OLLAMA_MODEL=$(OLLAMA_MODEL) \
-		$(PY) -m agentic_reporting.run --spec $(SPEC) --db $(DATA) --provider ollama
+		$(PY) -m agentic_reporting.agents.report.run --spec $(SPEC) --db $(DATA) --provider ollama
 
 docker-build:
 	docker build -t $(IMAGE) .

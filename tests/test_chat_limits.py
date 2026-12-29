@@ -7,11 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 from session_helpers import Q_CANADA, book_sql, make_db, make_deps
 
-from agentic_reporting.chat_limits import Limits, check_limits
-from agentic_reporting.day_budget import MemoryBudget
-from agentic_reporting.identity import User
-from agentic_reporting.session import ask_as
-from agentic_reporting.store.base import ORG
+from agentic_reporting.agents.sales_chat.session import ask_as
+from agentic_reporting.core.chat_limits import Limits, check_limits
+from agentic_reporting.core.day_budget import MemoryBudget
+from agentic_reporting.core.identity import User
+from agentic_reporting.core.store.base import ORG
 
 
 def deps_with(tmp_path, usd=0.0, **limits):

@@ -45,10 +45,10 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.doc_index import DocIndex, Hit, Retrieval, SearchScope
-from agentic_reporting.providers.base import ProviderUnavailable
-from agentic_reporting.providers.pricing import UnknownPrice
-from agentic_reporting.schema_graph import tokens
+from agentic_reporting.core.providers.base import ProviderUnavailable
+from agentic_reporting.core.providers.pricing import UnknownPrice
+from agentic_reporting.data.doc_index import DocIndex, Hit, Retrieval, SearchScope
+from agentic_reporting.data.schema_graph import tokens
 
 QUESTION_MARKER = "QUESTION:"
 CANDIDATES_MARKER = "CANDIDATES_JSON:"

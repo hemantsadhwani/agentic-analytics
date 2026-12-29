@@ -1,4 +1,4 @@
-"""Tracing (agentic_reporting/tracing.py, ADR-0037), against the real OpenTelemetry SDK, offline.
+"""Tracing (agentic_reporting/core/tracing.py, ADR-0037), against the real OpenTelemetry SDK, offline.
 
 Spans go to the SDK's in-memory exporter, so these tests check what CloudWatch (or the log
 line) would receive without a server or a network call.
@@ -26,12 +26,12 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 from opentelemetry.trace import SpanKind, StatusCode  # noqa: E402
 from test_chat import NW_10, Q_NW, SCHEMA, Scripted  # noqa: E402
 
-from agentic_reporting import trace_export, tracing  # noqa: E402
-from agentic_reporting.chat import ask  # noqa: E402
-from agentic_reporting.providers import get_provider  # noqa: E402
-from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.run import main  # noqa: E402
-from agentic_reporting.spec import load_spec  # noqa: E402
+from agentic_reporting.agents.report.run import main  # noqa: E402
+from agentic_reporting.agents.sales_chat.chat import ask  # noqa: E402
+from agentic_reporting.core import trace_export, tracing  # noqa: E402
+from agentic_reporting.core.providers import get_provider  # noqa: E402
+from agentic_reporting.core.providers.fake import FactsFakeProvider  # noqa: E402
+from agentic_reporting.data.spec import load_spec  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SALES_SPEC = ROOT / "specs" / "sales_mbr.yaml"

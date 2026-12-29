@@ -2,7 +2,7 @@
 
 import pytest
 
-from agentic_reporting.timeframe import fix_spelling
+from agentic_reporting.agents.sales_chat.timeframe import fix_spelling
 
 
 @pytest.mark.parametrize(("asked", "read", "fixes"), [
@@ -39,8 +39,8 @@ def test_a_word_close_to_two_time_words_is_left_alone():
 
 
 def test_the_writer_is_told_when_code_compares_two_periods():
-    from agentic_reporting.schema_graph import LinkResult
-    from agentic_reporting.sql_writer import SYSTEM_PROMPT
+    from agentic_reporting.agents.sales_chat.sql_writer import SYSTEM_PROMPT
+    from agentic_reporting.data.schema_graph import LinkResult
     assert "compare_periods" not in LinkResult("q").subset()
     assert LinkResult("q", compare_periods=True).subset()["compare_periods"] is True
     assert "compare_periods" in SYSTEM_PROMPT and "GROUP BY" in SYSTEM_PROMPT

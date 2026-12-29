@@ -111,7 +111,7 @@ def test_pilot_sample_is_deterministic_and_keeps_the_status_mix():
 
 def test_reader_prompt_matches_the_ontology():
     """The product's READER_PROMPT is the names prompt the tuned reader is trained on."""
-    from agentic_reporting.read_request import READER_PROMPT
+    from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
     assert arms.ctx_prompt("any question", arms.full_system()) == READER_PROMPT
 
 

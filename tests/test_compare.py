@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-from agentic_reporting.compare import (
+from agentic_reporting.agents.sales_chat.compare import (
     CannotCompare,
     ComparedMetric,
     Table,
@@ -20,7 +20,7 @@ from agentic_reporting.compare import (
     strip_limit,
     swap_dates,
 )
-from agentic_reporting.timeframe import resolve, resolve_two, shift_back
+from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two, shift_back
 
 ANCHOR = date(2013, 11, 29)          # AdventureWorks sales: complete through this day
 
@@ -301,7 +301,7 @@ def test_change_maths() -> None:
 
 def test_swap_refuses_a_year_written_as_a_number():
     """``CalendarYear = 2013`` would stay 2013 in the second query: refuse, do not mislead."""
-    from agentic_reporting.compare import CannotCompare, swap_dates
+    from agentic_reporting.agents.sales_chat.compare import CannotCompare, swap_dates
     sql = ("SELECT SUM(x) FROM f JOIN DimDate d ON d.DateKey = f.OrderDateKey "
            "WHERE f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29' AND d.CalendarYear = 2013")
     with pytest.raises(CannotCompare, match="year as a number"):
@@ -309,7 +309,7 @@ def test_swap_refuses_a_year_written_as_a_number():
 
 
 def test_swap_ignores_a_year_inside_a_name_or_a_bigger_number():
-    from agentic_reporting.compare import swap_dates
+    from agentic_reporting.agents.sales_chat.compare import swap_dates
     sql = ("SELECT ROUND(SUM(x), 2) FROM f WHERE p = 'Discount-2013' AND q > 20130 "
            "AND f.OrderDate BETWEEN '2013-10-01' AND '2013-11-29'")
     out = swap_dates(sql, ("2013-10-01", "2013-11-29"), ("2012-10-01", "2012-11-29"))

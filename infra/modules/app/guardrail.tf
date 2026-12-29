@@ -8,7 +8,7 @@
 #   * one denied topic: questions about crime, weapons or harm dressed in product words;
 #   * personal data masked in answers (e-mail, phone, card number, name, address);
 #   * contextual grounding on document answers (grounding and relevance thresholds).
-# The application calls it with the standalone ApplyGuardrail API (agentic_reporting/guardrail.py):
+# The application calls it with the standalone ApplyGuardrail API (agentic_reporting/core/guardrail.py):
 # on the user's message, and on a document answer after the code checker passed every number
 # in it. It is never attached to a model call and never judges a SQL answer (ADR-0002).
 #

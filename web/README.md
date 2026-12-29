@@ -2,7 +2,7 @@
 
 A React 19 + TypeScript single-page app, built with Vite into static files for the site's S3
 bucket and CloudFront address. The service builds each answer as **typed blocks**
-(`agentic_reporting/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
+(`agentic_reporting/agents/sales_chat/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
 with its own components. It never computes a number and never renders HTML from the service.
 
 Live on dev since 9 Dec 2026 (commit `24cfecd`). `deploy.yml` builds it once into `web.zip`,
@@ -37,7 +37,7 @@ Against a real site, never by default:
 | Source | Dumped to | Generated |
 |---|---|---|
 | FastAPI `create_app(...).openapi()` | `openapi.json` | `src/api/schema.d.ts` (openapi-typescript) |
-| `python -m agentic_reporting.blocks --schema` | `blocks.schema.json` | `src/blocks/types.ts` (json-schema-to-typescript) |
+| `python -m agentic_reporting.agents.sales_chat.blocks --schema` | `blocks.schema.json` | `src/blocks/types.ts` (json-schema-to-typescript) |
 
 `npm run dump` uses `$PYTHON`, else `../../.venv-ar`, else `python` on PATH. `gen-blocks.mjs`
 changes the schema in one way only. Each block's `type` (its discriminator) is marked required.

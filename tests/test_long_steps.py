@@ -11,9 +11,9 @@ import pytest
 from investigate_helpers import AW, RoleFake, follow
 from long_helpers import NOW, SPREAD, World, remember_queries, steady
 
-from agentic_reporting.long_investigation import codec, rules
-from agentic_reporting.long_investigation.access import KEPT_SECONDS
-from agentic_reporting.long_investigation.records import iso
+from agentic_reporting.agents.investigation.long import codec, rules
+from agentic_reporting.agents.investigation.long.access import KEPT_SECONDS
+from agentic_reporting.agents.investigation.long.records import iso
 
 PERCENT = "Why did gross margin percent change in Q1 2013?"
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
@@ -91,7 +91,7 @@ def test_three_rounds_with_nothing_new_end_it_and_leave_no_past_case() -> None:
 
 
 def test_a_number_that_did_not_change_is_not_said_to_have_no_parts() -> None:
-    from agentic_reporting.long_investigation import judge
+    from agentic_reporting.agents.investigation.long import judge
 
     def why(additive: bool, change: float) -> str:
         return judge.why_no_part_leads(SimpleNamespace(scope=SimpleNamespace(additive=additive),
@@ -101,7 +101,7 @@ def test_a_number_that_did_not_change_is_not_said_to_have_no_parts() -> None:
 
 
 def test_a_part_that_is_small_or_moves_against_the_change_is_not_told_as_an_explanation() -> None:
-    from agentic_reporting.long_investigation import judge
+    from agentic_reporting.agents.investigation.long import judge
     world = World()
     job = world.start()
     world.run(job)
@@ -119,7 +119,8 @@ def test_a_part_that_is_small_or_moves_against_the_change_is_not_told_as_an_expl
 
 
 def test_no_split_is_measured_twice_in_all_the_rounds(monkeypatch: Any) -> None:
-    monkeypatch.setattr("agentic_reporting.long_investigation.judge.goal_reached", lambda run, found: False)
+    monkeypatch.setattr("agentic_reporting.agents.investigation.long.judge.goal_reached",
+                        lambda run, found: False)
     world = World(planner=steady(FollowUp=[follow()] * 20), limits=limits(stale_rounds=50, max_rounds=50))
     job = world.start(question=SPREAD)
     world.run(job)
@@ -243,7 +244,7 @@ def test_one_task_that_keeps_failing_does_not_fail_the_job() -> None:
 
 
 def test_an_answer_that_fails_its_checks_is_shown_to_nobody(monkeypatch: Any) -> None:
-    from agentic_reporting.long_investigation import answer
+    from agentic_reporting.agents.investigation.long import answer
     real = answer.writer.write
 
     def write(run: Any, found: Any) -> Any:
@@ -262,7 +263,7 @@ def test_an_answer_that_fails_its_checks_is_shown_to_nobody(monkeypatch: Any) ->
 
 def test_a_number_word_inside_a_quoted_note_is_not_a_figure() -> None:
     """The sample has a data note titled "... booked on one or two days a month"."""
-    from agentic_reporting.chat import documents_for
+    from agentic_reporting.agents.sales_chat.chat import documents_for
     planner = RoleFake()                                         # no summary: code writes the answer
     world = World(planner=planner, docs=documents_for(AW, "retrieve", planner, "fake"))
     job = world.start(question="Why did total sales fall in December 2013?")

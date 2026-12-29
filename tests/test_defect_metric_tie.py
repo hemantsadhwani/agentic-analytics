@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
-from agentic_reporting.schema_graph import link
+from agentic_reporting.agents.sales_chat.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
+from agentic_reporting.data.schema_graph import link
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")

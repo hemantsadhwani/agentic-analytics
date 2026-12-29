@@ -190,7 +190,7 @@ places, both encrypted at rest:
 
 With `secrets_manager_enabled = true` the second place changes: the functions carry only the ARN of a
 secret in AWS Secrets Manager (`DEMAND_CLIENT_SECRET_ID`) and read it when they first need it
-(`agentic_reporting/secret_store.py`, `infra/modules/app/secrets.tf`). CloudTrail then logs each read,
+(`agentic_reporting/core/secret_store.py`, `infra/modules/app/secrets.tf`). CloudTrail then logs each read,
 and it costs $0.40 a month. It is off by default, because the deploy role and the workload boundary
 need new rights first. To switch it on:
 

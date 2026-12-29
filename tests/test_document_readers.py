@@ -9,11 +9,11 @@ pytest.importorskip("moto")
 
 from test_web_api import ASHA, BEA, RAVI, aws, call, chat_app, web  # noqa: F401
 
-from agentic_reporting.doc_index import memory_index
-from agentic_reporting.documents import Chunk, Documents
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.identity import user_from_claims
-from agentic_reporting.rag import FakeRagProvider
+from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
+from agentic_reporting.core.identity import user_from_claims
+from agentic_reporting.data.doc_index import memory_index
+from agentic_reporting.data.documents import Chunk, Documents
+from agentic_reporting.data.embeddings import FakeEmbedder
 
 QUESTION = "How long is the zorbulax warranty?"
 SECRET = Chunk("doc:terms:p1", "doc", "Supplier terms, page 1", "The zorbulax warranty lasts 31 months.",

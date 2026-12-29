@@ -9,11 +9,11 @@ from typing import Any, get_args
 import pytest
 from pydantic import ValidationError
 
-from agentic_reporting.approval import REASON_CODES
-from agentic_reporting.check import check_section
-from agentic_reporting.demand_review import contract as demand_contract
-from agentic_reporting.identity import ORG
-from agentic_reporting.store.base import body_text, check_names
+from agentic_reporting.agents.report.approval import REASON_CODES
+from agentic_reporting.core.check import check_section
+from agentic_reporting.core.demand_review import contract as demand_contract
+from agentic_reporting.core.identity import ORG
+from agentic_reporting.core.store.base import body_text, check_names
 from agentic_reporting.workflows.tower import records
 from agentic_reporting.workflows.tower.records import (
     Case,

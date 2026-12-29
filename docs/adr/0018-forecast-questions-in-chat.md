@@ -90,7 +90,7 @@ but code resolves the filters and dates first and checks they are in the SQL.
 
 A slot is one argument of a tool, such as `category` or `horizon_months`.
 
-The route, in six steps (`agentic_reporting/forecast_chat.py`, hooked from `chat._ask`):
+The route, in six steps (`agentic_reporting/agents/sales_chat/forecast_chat.py`, hooked from `chat._ask`):
 
 1. **Is it a forecast question? (code, no model.)** A word list: forecast, predicted,
    projection, projected, expect(ed), outlook, backtest, or "next month / next
@@ -138,7 +138,7 @@ The route, in six steps (`agentic_reporting/forecast_chat.py`, hooked from `chat
    One repair turn names what is wrong. A second bad pick is refused, with the reasons.
 5. **Call the tool over MCP.** A status other than `ok` (`unknown_series`, `too_short`,
    `out_of_horizon`, ...) becomes a plain refusal. A missing store is `unavailable`.
-6. **Answer, checked.** The table goes through `data.table_result`, the same function SQL
+6. **Answer, checked.** The table goes through `query.table_result`, the same function SQL
    rows use, so its numbers become facts. One row: a template sentence, no model call. More
    rows: the model writes one or two sentences, checked by the number checker and a hedge
    rule for numbers about the future (a `p50` column): use "forecast", "expected" or
@@ -222,7 +222,7 @@ writer never gets its number into the answer.
 ### How to run it
 ```
 pip install -e ".[mcp]"
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite \
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     --forecast-store forecasting/out/forecast_store.sqlite "What demand do we expect for Bikes next quarter?"
 python -m eval.forecast_chat_eval          # golden questions over the fixture store, controls
 pytest -q tests/test_forecast_chat.py

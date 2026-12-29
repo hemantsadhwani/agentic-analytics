@@ -74,7 +74,7 @@ def write_subset(tag: str) -> tuple[Path, str, int]:
         raise RuntimeError(f"examples.jsonl train rows {len(rows)} != nova/train.jsonl lines {len(lines)}")
     keep = stratified_indices(rows, PILOT_SIZE) if tag == "pilot" else list(range(len(lines)))
     if tag == "rw":     # full set: reworded questions (reword.py) + the names prompt (READER_PROMPT)
-        from agentic_reporting.read_request import READER_PROMPT
+        from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
         rw = [json.loads(x) for x in (config.DATA_DIR / "reworded.jsonl").read_text(encoding="utf-8")
               .splitlines() if x.strip()]
         if [r["id"] for r in rw] != [r["id"] for r in rows]:

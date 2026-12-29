@@ -1,5 +1,5 @@
 // The two bodies the Operations page reads: GET /api/ops and GET /api/ops/trace/{key}
-// (agentic_reporting/ops.py). openapi.json declares the routes but not these 200 bodies, so
+// (agentic_reporting/core/ops.py). openapi.json declares the routes but not these 200 bodies, so
 // they are typed here by hand; when the service declares response models, `npm run gen` types
 // them and these can go. Read field by field (as src/api/views.ts does), never cast: a body
 // without the right shape is an error.

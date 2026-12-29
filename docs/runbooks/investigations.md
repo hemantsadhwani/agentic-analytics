@@ -93,12 +93,12 @@ set it today, so both use the default. To change it in one environment:
    (section 8).
 
 Locally, `PLANNER_MODEL=<id>` in the shell does the same for
-`python -m agentic_reporting.investigate ... --provider bedrock-converse`.
+`python -m agentic_reporting.agents.investigation ... --provider bedrock-converse`.
 
 ## 4. The caps
 
 The caps live in the playbook, `skills/investigate-a-change/rules.yaml` (`caps:`).
-`agentic_reporting/investigate/limits.py` reads them and lets an environment variable override each
+`agentic_reporting/agents/investigation/limits.py` reads them and lets an environment variable override each
 one:
 
 | Cap | What it bounds | Environment override | Default |
@@ -128,7 +128,7 @@ flight (`limits.py`).
 
 ## 5. What a "partial" answer means
 
-A run's status is `done` or `partial` (`investigate/graph.py`, `record_node`). It is `partial`
+A run's status is `done` or `partial` (`agents/investigation/graph.py`, `record_node`). It is `partial`
 when something did not finish:
 
 - a task ran past its time (`task_seconds`, or the time left before `writer_start_seconds`);
@@ -172,7 +172,7 @@ investigation starts the count again.
 
 ## 7. Read one run record
 
-Each run writes one item to the state table, `aref-<env>-state` (`investigate/record.py`):
+Each run writes one item to the state table, `aref-<env>-state` (`agents/investigation/record.py`):
 
 - `pk` = the owner: `org` on the public page, `u:<id>` when signed in;
 - `sk` = `investigation#<id>`; the id is `inv-<UTC time>-<8 hex>`, so the newest sorts last;

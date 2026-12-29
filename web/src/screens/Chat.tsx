@@ -102,7 +102,7 @@ function ChatPanels() {
 
   function onChoice(c: Choice) {
     // A question choice is asked as is; a metric choice is answered by its label, which the
-    // follow-up reader matches to the option (agentic_reporting/followup.py pick_option).
+    // follow-up reader matches to the option (agentic_reporting/agents/sales_chat/followup.py pick_option).
     void send(c.question ?? c.label);
   }
 

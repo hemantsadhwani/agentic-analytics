@@ -46,8 +46,9 @@ from test_agui import run_input, stream, types  # noqa: E402
 from test_service import ASHA_T, verifier, web  # noqa: E402,F401
 from test_web_api import aws  # noqa: E402,F401
 
-from agentic_reporting import progress, service  # noqa: E402
-from agentic_reporting.blocks import AnswerState  # noqa: E402
+from agentic_reporting.agents.sales_chat.blocks import AnswerState  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.core import progress  # noqa: E402
 
 SUB = {"SUBAGENT_STARTED", "SUBAGENT_FINISHED", "SUBAGENT_ERROR"}
 
@@ -317,7 +318,7 @@ class Late:
     enabled = True
 
     def ask(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        from agentic_reporting.investigate.limits import bounded
+        from agentic_reporting.agents.investigation.limits import bounded
         release = threading.Event()
 
         def slow() -> None:
@@ -379,7 +380,7 @@ def test_forwarded_props_cannot_switch_anything_else_on(api, scripted):
 
 
 def test_the_lambda_handler_strips_the_flag():
-    from agentic_reporting import demo_api
+    from agentic_reporting.api import demo_api
     seen: list[dict[str, Any]] = []
 
     class App:
@@ -428,8 +429,8 @@ def test_the_real_investigation_streams_end_to_end(tmp_path, verifier, monkeypat
     lines), through ``/api/agui`` opted in: the contract the two sides share, run for real."""
     from investigate_helpers import AW
 
-    from agentic_reporting import chat
-    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.api.demo_api import Demo, DemoSetup, MemoryBudget
     if not AW.exists():
         pytest.skip("needs samples/adventureworks.sqlite")
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)

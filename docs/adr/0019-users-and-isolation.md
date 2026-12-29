@@ -85,7 +85,7 @@ one user reads another's rows. We want a design where that mistake is hard to wr
 the owner first. No method reads across owners.**
 
 #### Who a user is
-`agentic_reporting/identity.py`:
+`agentic_reporting/core/identity.py`:
 
 * `User(user_id, roles, name)`, frozen. `user_id` is a stable id: in the cloud it will be the
   sign-in service's subject id. It is 1 to 128 characters from `A-Z a-z 0-9 . _ @ + -`,
@@ -169,8 +169,8 @@ them, with the role checks.
 ### How to run it
 ```
 pytest -q tests/test_identity.py tests/test_store_contract.py -k "isolated or org or bad_names"
-python -c "from agentic_reporting.identity import local_user, owner_of; u = local_user(); print(u, owner_of(u))"
-REPORT_USER=asha REPORT_ROLES=approver python -c "from agentic_reporting.identity import local_user; print(local_user())"
+python -c "from agentic_reporting.core.identity import local_user, owner_of; u = local_user(); print(u, owner_of(u))"
+REPORT_USER=asha REPORT_ROLES=approver python -c "from agentic_reporting.core.identity import local_user; print(local_user())"
 ```
 
 </details>

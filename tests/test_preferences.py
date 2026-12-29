@@ -8,10 +8,16 @@ from typing import Any
 import pytest
 from session_helpers import make_db
 
-from agentic_reporting import preferences
-from agentic_reporting.chat import knowledge
-from agentic_reporting.preferences import DefaultChoice, apply_default, parse_command, scope, set_default
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.sales_chat import preferences
+from agentic_reporting.agents.sales_chat.chat import knowledge
+from agentic_reporting.agents.sales_chat.preferences import (
+    DefaultChoice,
+    apply_default,
+    parse_command,
+    scope,
+    set_default,
+)
+from agentic_reporting.core.store.memory import MemoryStore
 
 A = "u:asha"
 AT = "2026-12-05T10:00:00+00:00"

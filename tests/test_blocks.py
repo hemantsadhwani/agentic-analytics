@@ -10,7 +10,8 @@ What is proved here:
   body's other ways to ask; documents give ``Sources``;
 * **no invented numbers**: over every golden question of every route (SQL, compare, documents,
   forecast, graph) answered offline, every number in every block is a number of the body;
-* every ``AnswerState`` validates, and ``python -m agentic_reporting.blocks --schema`` prints a
+* every ``AnswerState`` validates, and ``python -m agentic_reporting.agents.sales_chat.blocks --schema``
+  prints a
   valid JSON Schema (the web types are generated from it).
 """
 
@@ -25,7 +26,7 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.blocks import (
+from agentic_reporting.agents.sales_chat.blocks import (
     BASIS,
     MAX_BARS,
     AnswerState,
@@ -462,8 +463,8 @@ def _seen(states: list[AnswerState]) -> set[str]:
 
 
 def test_golden_sql_answers_invent_no_number(aw):
-    from agentic_reporting.chat import AskOptions, ask, get_providers
-    from agentic_reporting.demo_api import public
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, get_providers
+    from agentic_reporting.api.demo_api import public
     sql_p, ans_p = get_providers("fake", aw)
     states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p,
                                        options=AskOptions(metric=q.get("metric")))))
@@ -473,9 +474,9 @@ def test_golden_sql_answers_invent_no_number(aw):
 
 
 def test_golden_document_answers_invent_no_number(aw):
-    from agentic_reporting.chat import AskOptions, ask, documents_for, get_providers
-    from agentic_reporting.demo_api import public
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, documents_for, get_providers
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
+    from agentic_reporting.api.demo_api import public
     sql_p, ans_p = get_providers("fake", aw)
     docs = documents_for(aw, "retrieve", FakeRagProvider(), "fake")
     states = [assert_copied(public(ask(q["question"], aw, sql_p, ans_p, options=AskOptions(documents=docs))))
@@ -486,10 +487,10 @@ def test_golden_document_answers_invent_no_number(aw):
 def test_golden_forecast_answers_invent_no_number(aw, tmp_path):
     pytest.importorskip("mcp")
     pytest.importorskip("jsonschema")
-    from agentic_reporting.chat import AskOptions, ask
-    from agentic_reporting.demo_api import public
-    from agentic_reporting.forecast_chat import Forecasts
-    from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask
+    from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
+    from agentic_reporting.api.demo_api import public
+    from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeToolPicker
     from eval.fixture_store import build_store
     store = str(build_store(tmp_path / "fixture_store.sqlite"))
     states = []
@@ -506,10 +507,10 @@ def test_golden_graph_answers_invent_no_number(aw):
     pytest.importorskip("rdflib")
     from test_graph_chat import StubGraph
 
-    from agentic_reporting import graph_chat
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.demo_api import public
-    from agentic_reporting.providers.fake import FakeCypherProvider
+    from agentic_reporting.agents.sales_chat import graph_chat
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.api.demo_api import public
+    from agentic_reporting.core.providers.fake import FakeCypherProvider
     qs = [q for q in _golden("cypher_questions_adventureworks.json") if q["kind"] != "write"]
     writer = FakeCypherProvider({q["question"]: q["fake_cypher"] for q in qs})
     idx = knowledge(aw)[1]
@@ -529,7 +530,8 @@ def test_golden_graph_answers_invent_no_number(aw):
 
 def test_schema_cli_prints_a_valid_json_schema():
     jsonschema = pytest.importorskip("jsonschema")
-    out = subprocess.run([sys.executable, "-m", "agentic_reporting.blocks", "--schema"], cwd=ROOT,
+    out = subprocess.run([sys.executable, "-m", "agentic_reporting.agents.sales_chat.blocks", "--schema"],
+                         cwd=ROOT,
                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     schema = json.loads(out)
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -542,9 +544,9 @@ def test_schema_cli_prints_a_valid_json_schema():
 def test_a_sql_answer_code_wrote_after_the_model_failed_is_not_marked_failed(aw):
     """End to end on the SQL route: a writer that invents a number fails the check twice, code
     writes the text from the rows, and the page is told so (not "the number check failed")."""
-    from agentic_reporting.chat import ask, get_providers
-    from agentic_reporting.demo_api import public
-    from agentic_reporting.providers.fake import FABRICATED, FabricatingProvider
+    from agentic_reporting.agents.sales_chat.chat import ask, get_providers
+    from agentic_reporting.api.demo_api import public
+    from agentic_reporting.core.providers.fake import FABRICATED, FabricatingProvider
     sql_p, _ = get_providers("fake", aw)
     b = public(ask("Internet sales by sales territory group in Q3 2013", aw, sql_p,
                    FabricatingProvider()))
@@ -556,7 +558,7 @@ def test_a_sql_answer_code_wrote_after_the_model_failed_is_not_marked_failed(aw)
 
 
 def test_period_end():
-    from agentic_reporting.blocks import period_end
+    from agentic_reporting.agents.sales_chat.blocks import period_end
     assert period_end("2013") == "2013-12-31" and period_end("2012-02") == "2012-02-29"
     assert period_end("2013-Q3") == "2013-09-30" and period_end("2013-05-17") == "2013-05-17"
     assert period_end("Bikes") is None

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.draft import SectionDraft
-from agentic_reporting.providers import pricing
-from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+from agentic_reporting.agents.report.draft import SectionDraft
+from agentic_reporting.core.providers import pricing
+from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
 
 
 class _Err(Exception):
@@ -89,7 +89,7 @@ def test_pricing_fails_closed():
 def test_tool_schema_is_strict_flat_and_small():
     import json
 
-    from agentic_reporting.providers.converse_provider import tool_schema
+    from agentic_reporting.core.providers.converse_provider import tool_schema
     s = tool_schema(SectionDraft)
     assert s["required"] == ["text", "numbers_used"]          # was ["text"]: model skipped it
     item = s["properties"]["numbers_used"]["items"]

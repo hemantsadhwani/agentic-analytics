@@ -11,14 +11,14 @@ import pytest
 from investigate_helpers import AW, gate_for
 from long_helpers import DEFINITION, FALL, NOW, MemoryBlobs, spec
 
-from agentic_reporting.day_budget import DynamoBudget, MemoryBudget
-from agentic_reporting.forecast_chat import Forecasts
-from agentic_reporting.investigate.investigator import Investigator
-from agentic_reporting.long_investigation import codec, data, rules, states
-from agentic_reporting.long_investigation.access import CognitoDirectory, Person
-from agentic_reporting.long_investigation.ledger import Done, Ledger
-from agentic_reporting.long_investigation.records import CHOSEN, SAVED, Job, Records, iso, new_id, rank
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.investigation.investigator import Investigator
+from agentic_reporting.agents.investigation.long import codec, data, rules, states
+from agentic_reporting.agents.investigation.long.access import CognitoDirectory, Person
+from agentic_reporting.agents.investigation.long.ledger import Done, Ledger
+from agentic_reporting.agents.investigation.long.records import CHOSEN, SAVED, Job, Records, iso, new_id, rank
+from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
+from agentic_reporting.core.day_budget import DynamoBudget, MemoryBudget
+from agentic_reporting.core.store.memory import MemoryStore
 from eval import state_machine as sm
 
 needs_aw = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
@@ -339,8 +339,8 @@ def test_no_reader_named_means_nobody_and_not_set_means_everybody(monkeypatch: A
 def test_results_read_back_the_same() -> None:
     from investigate_helpers import RoleFake, make_run
 
-    from agentic_reporting.investigate import code_first
-    from agentic_reporting.investigate.graph import attempt
+    from agentic_reporting.agents.investigation import code_first
+    from agentic_reporting.agents.investigation.graph import attempt
     run = make_run(FALL, RoleFake())
     tasks, _, _ = code_first.round1(run)
     result = attempt(run, tasks[0])
@@ -352,7 +352,7 @@ def test_results_read_back_the_same() -> None:
 # --- the worker ------------------------------------------------------------------------------------
 
 def test_the_handler_logs_ids_and_raises_the_error_again(monkeypatch: Any, capsys: Any) -> None:
-    from agentic_reporting.long_investigation import handler
+    from agentic_reporting.agents.investigation.long import handler
     monkeypatch.setattr(handler, "_bench", lambda: None)
     monkeypatch.setattr(handler, "run_step", lambda bench, event: {"go": "on"})
     event = {"step": "check", "job": "long-1", "owner": "u:asha", "round": 2}

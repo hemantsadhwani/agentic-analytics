@@ -1,7 +1,7 @@
 # Governed metrics: the one agreed definition of each business number (synthetic samples
 # and the public AdventureWorks DW sample).
 #
-# The schema graph (agentic_reporting/schema_graph.py) loads a metric into a database's graph
+# The schema graph (agentic_reporting/data/schema_graph.py) loads a metric into a database's graph
 # only if its table and every column it derives from exist there, so one file serves both
 # sample databases. Schema linking finds a metric by its name or a synonym; the SQL writer
 # is told to use `expression` as written. Change a definition here, in review, never in a

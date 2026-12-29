@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agentic_reporting.investigate import checker, limits, playbook
-from agentic_reporting.investigate.playbook import PLAYBOOK, PlaybookError, load_from
+from agentic_reporting.agents.investigation import checker, limits, playbook
+from agentic_reporting.agents.investigation.playbook import PLAYBOOK, PlaybookError, load_from
 
 
 def copy(tmp_path: Path) -> Path:
@@ -39,7 +39,7 @@ def test_the_standard_plan_is_valid() -> None:
     assert agents[0] == "sales" and len(agents) <= pb.rules.caps.tasks_per_round
     for agent in set(agents):
         assert agents.count(agent) <= pb.rules.per_agent[agent]
-    from agentic_reporting.investigate.dims import catalogue
+    from agentic_reporting.agents.investigation.dims import catalogue
     assert set(pb.agents.standard_cuts) <= {d.name for d in catalogue()}
     assert all(t.agent != "forecast" for t in pb.agents.standard_follow_up)
 

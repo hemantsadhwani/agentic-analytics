@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from agentic_reporting.providers import LLMResponse
+from agentic_reporting.core.providers import LLMResponse
 from demand_agent import rules
 from demand_agent.note import Note, NoteFake, check_note, fake_note, sentences, write_note
 

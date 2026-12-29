@@ -116,7 +116,7 @@ run "ingest_on_dev" {
     condition = (aws_lambda_function.ingest[0].package_type == "Image"
       && aws_lambda_function.ingest[0].image_uri == aws_lambda_function.pipeline[0].image_uri
       && tolist(aws_lambda_function.ingest[0].architectures) == tolist(["arm64"])
-    && tolist(aws_lambda_function.ingest[0].image_config[0].command) == tolist(["agentic_reporting.ingest.handler.handler"]))
+    && tolist(aws_lambda_function.ingest[0].image_config[0].command) == tolist(["agentic_reporting.data.ingest.handler.handler"]))
     error_message = "the pipeline's own image on arm64, with the ingest handler as its command"
   }
   assert {

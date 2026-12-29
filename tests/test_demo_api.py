@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from test_chat import SCHEMA
 
-from agentic_reporting.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget, route
-from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+from agentic_reporting.api.demo_api import Demo, DemoSetup, DynamoBudget, MemoryBudget, route
+from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
 
 
 @pytest.fixture

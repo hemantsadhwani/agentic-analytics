@@ -16,8 +16,8 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
-from agentic_reporting.blobs import LocalBlobs, open_blobs
-from agentic_reporting.providers.base import LLMResponse, ToolChoice
+from agentic_reporting.core.blobs import LocalBlobs, open_blobs
+from agentic_reporting.core.providers.base import LLMResponse, ToolChoice
 
 Outcome = LLMResponse | ToolChoice | ValidationError
 DEFAULT_FOLDER = Path(".agentic_reporting") / "recorded_replies"      # git ignores it

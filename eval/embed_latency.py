@@ -44,7 +44,7 @@ class Timer:
     """Times embedding calls per model; a model that refused once is not called again."""
 
     def __init__(self, names: list[str]) -> None:
-        from agentic_reporting.embeddings import BedrockEmbedder
+        from agentic_reporting.data.embeddings import BedrockEmbedder
         self.embedders = {n: BedrockEmbedder(MODELS[n]) for n in names}
         self.errors: dict[str, str] = {}
 

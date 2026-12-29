@@ -30,7 +30,7 @@ import pytest
 
 jwt = pytest.importorskip("jwt")
 
-from agentic_reporting.demand_review.contract import from_wire, to_wire  # noqa: E402
+from agentic_reporting.core.demand_review.contract import from_wire, to_wire  # noqa: E402
 
 AGENT = "https://agent.example"
 REST = f"{AGENT}/a2a/rest"
@@ -333,7 +333,7 @@ class FakeAgent:
 
 def agent_for(fake: FakeAgent, clock: Any = time.time) -> Any:
     """A ``DemandAgent`` wired to the fake, with its own client-credentials cache."""
-    from agentic_reporting.demand_review.client import AppClient, ClientCredentials, DemandAgent
+    from agentic_reporting.core.demand_review.client import AppClient, ClientCredentials, DemandAgent
     http = httpx.Client(transport=fake.transport())
     tokens = ClientCredentials(AppClient(TOKEN_URL, CLIENT_ID, SECRET, RESOURCE), http, clock=clock)
     return DemandAgent(AGENT, tokens, http, clock=clock)
@@ -352,7 +352,7 @@ def test_the_fake_card_has_the_sdk_card_shape() -> None:
 def test_send_answers_a_task_and_get_answers_the_task_itself() -> None:
     fake = FakeAgent()
     agent = agent_for(fake)
-    from agentic_reporting.demand_review.contract import ReviewRequest
+    from agentic_reporting.core.demand_review.contract import ReviewRequest
     t = agent.send(ReviewRequest(series_id="total", period="2013-06", trace_id="t" * 12),
                    user_token("asha"))
     assert set(t) >= {"id", "contextId", "status", "history", "metadata"}
@@ -371,8 +371,8 @@ def test_send_answers_a_task_and_get_answers_the_task_itself() -> None:
 def test_a_message_to_a_finished_task_is_a_400_failed_precondition() -> None:
     fake = FakeAgent()
     agent = agent_for(fake)
-    from agentic_reporting.demand_review.contract import PlannerDecision, ReviewRequest
-    from agentic_reporting.demand_review.errors import AgentRefused
+    from agentic_reporting.core.demand_review.contract import PlannerDecision, ReviewRequest
+    from agentic_reporting.core.demand_review.errors import AgentRefused
     t = agent.send(ReviewRequest(series_id="total", period="2013-06", trace_id="t" * 12),
                    user_token("asha"))
     agent.get(t["id"])
@@ -388,7 +388,7 @@ def test_a_new_request_follows_the_agents_rules_for_the_older_review() -> None:
     """Running: a duplicate pointing to it. Waiting: replaced (CANCELED). Finished: stands aside."""
     fake = FakeAgent()
     agent = agent_for(fake)
-    from agentic_reporting.demand_review.contract import ReviewRequest
+    from agentic_reporting.core.demand_review.contract import ReviewRequest
 
     def ask() -> dict[str, Any]:
         return agent.send(ReviewRequest(series_id="total", period="2013-06", trace_id="t" * 12),

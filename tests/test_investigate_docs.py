@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.documents import load_chunks
+from agentic_reporting.data.documents import load_chunks
 
 ROOT = Path(__file__).resolve().parent.parent
 AW = ROOT / "samples" / "adventureworks.sqlite"

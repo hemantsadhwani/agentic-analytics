@@ -63,7 +63,7 @@ python -m finetuning.reader.gate g0 --results eval/results/reader_g0_2026-12-10.
 - Test questions: `eval/datasets/golden/chat_plain_dev_adventureworks.json` (60: 48 answer, 3 ask back, 9 refuse) and `chat_plain_final_adventureworks.json` (140 sealed: 112 / 7 / 21), sha256 `6dcd3b870181a9c9ff8bf0c779063d21d95c4b04785349168b3af1e6f3a9a94e`. Max word overlap with any generated question 0.67, median 0.42.
 
 ### Scoring (`finetuning/reader/arms.py`)
-- A reply is parsed by the product's `ReadRequest`. **Correct** = the same reading by meaning: same status; for answers the same metric, group-by, filters (column + phrase), rank and comparison, the time phrase resolved to the same dates by `agentic_reporting.timeframe.resolve`, and a grain that can give only one bucket counted as no grain. "Strict" (literal fields) is reported beside it.
+- A reply is parsed by the product's `ReadRequest`. **Correct** = the same reading by meaning: same status; for answers the same metric, group-by, filters (column + phrase), rank and comparison, the time phrase resolved to the same dates by `agentic_reporting.agents.sales_chat.timeframe.resolve`, and a grain that can give only one bucket counted as no grain. "Strict" (literal fields) is reported beside it.
 - **Wrong** = a different reading, or an answer where a refusal was due. **Abstain** = asked back or refused when it should have answered. **Invalid** = no parsable request.
 
 ### Gates (`finetuning/reader/gate.py`)
@@ -159,7 +159,7 @@ The rules were not changed after this run. The sealed set is now spent: any furt
 new sealed set, written fresh and run once.
 
 ### Product change before a fresh sealed set (10 Dec 2026)
-Two code checks were added to `reader.check_request` (`agentic_reporting/metric_words.py`), tested on dev only:
+Two code checks were added to `reader.check_request` (`agentic_reporting/agents/sales_chat/metric_words.py`), tested on dev only:
 the question's own words must name the chosen metric (channel and measure), and clear refusal words
 (averages, personal data, stock, write requests) block a reading. Like every check, they only refuse; a refused
 reading falls back to today's answer. The rewording pass uses the same word rule. On dev the tuned model kept
@@ -207,7 +207,7 @@ own fresh sealed set and a scale-to-zero host (for example Bedrock Custom Model 
 ### Shown on the page (22 Dec 2026)
 Two chips on the home page start the reader, the answer names it ("Amazon Nova Micro (fine-tuned)"), and its call is a
 model span in the answer's trace. Public responses never carry the deployment's AWS address
-(`agentic_reporting/providers/model_names.py`, `tests/test_reader_shown.py`); audit lines and CloudWatch spans keep it.
+(`agentic_reporting/core/providers/model_names.py`, `tests/test_reader_shown.py`); audit lines and CloudWatch spans keep it.
 The page and the privacy page no longer say everything runs in Mumbai, because this call goes to us-east-1.
 Read time on dev and prod, 41 traced calls to 22 Dec 2026: about 0.8 s typical, 3.1 s at most (a cold
 connection), no timeouts against the 4 s limit.

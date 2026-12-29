@@ -16,11 +16,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from agentic_reporting import chat
-from agentic_reporting.providers.base import LLMResponse
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.sql_guard import join_problems
-from agentic_reporting.sql_writer import SQLAnswer
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.agents.sales_chat.sql_guard import join_problems
+from agentic_reporting.agents.sales_chat.sql_writer import SQLAnswer
+from agentic_reporting.core.providers.base import LLMResponse
+from agentic_reporting.core.providers.fake import FactsFakeProvider
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")

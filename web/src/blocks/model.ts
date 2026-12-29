@@ -1,4 +1,4 @@
-// Friendly names for the GENERATED block types (types.ts, from agentic_reporting/blocks.py).
+// Friendly names for the GENERATED block types (types.ts, from agentic_reporting/agents/sales_chat/blocks.py).
 // Nothing here declares a field: change blocks.py and run `npm run gen`.
 import type { AnswerState as GenAnswerState, Series1 } from "./types";
 

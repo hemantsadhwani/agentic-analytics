@@ -93,7 +93,7 @@ def reprompt(line: str, system: str, user: str | None = None) -> str:
 def rw_lines(train_lines: list[str], val_lines: list[str]) -> tuple[list[str], list[str]]:
     """Run "rw": reworded questions (reworded.jsonl, same order and ids as the train rows) under
     the serving prompt READER_PROMPT; validation is the usual val file, re-prompted the same way."""
-    from agentic_reporting.read_request import READER_PROMPT
+    from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
     rows = [json.loads(x) for x in (config.DATA_DIR / "reworded.jsonl").read_text(
         encoding="utf-8").splitlines() if x.strip()]
     ids = [r["id"] for r in train_rows()]

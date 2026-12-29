@@ -23,14 +23,14 @@ llm = ["boto3>=1.43.64"]
 # (tests/test_store_contract.py, test_blobs.py, test_ratelimit.py; ADR-0020).
 dev = ["pytest>=8", "ruff>=0.5", "moto[dynamodb,s3]>=5.1,<6", "fakeredis>=2.26,<3",
        "httpx>=0.27,<1"]   # httpx: FastAPI's TestClient (tests/test_service.py)
-# The ontology layer (agentic_reporting/ontology.py, ADR-0007): OWL/SKOS/SHACL/SPARQL. Optional; the SQL
+# The ontology layer (agentic_reporting/data/ontology.py, ADR-0007): OWL/SKOS/SHACL/SPARQL. Optional; the SQL
 # route never imports it, the graph route does (graphdb.py), and tests/test_ontology.py skips without it.
 ontology = ["rdflib>=7.1,<8", "pyshacl>=0.30,<1"]
-# The graph database (agentic_reporting/graphdb.py + text_to_cypher.py, ADR-0007 step 5): the official
+# The graph database (agentic_reporting/data/graphdb.py + text_to_cypher.py, ADR-0007 step 5): the official
 # Neo4j driver on top of the ontology layer. Optional; tests/test_graphdb.py skips without it, and its
 # server tests skip unless NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD are set.
 graphdb = ["neo4j>=5.28,<7", "boto3>=1.44.19", "agentic-reporting[ontology]"]
-# Tracing (agentic_reporting/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
+# Tracing (agentic_reporting/core/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
 # no LANGFUSE_* keys nothing is sent, and tests/test_tracing.py skips without the SDK.
 observe = ["opentelemetry-sdk>=1.46,<2"]
 # Demand forecasting (forecasting/): the pipeline that trains, backtests and writes the forecast
@@ -42,25 +42,25 @@ forecast = ["pandas>=2.2,<3", "numpy>=2,<3", "statsforecast>=2.1,<3", "mlforecas
 # reads the store with sqlite3 and needs no machine-learning library.
 # jsonschema checks a model's tool arguments against the schema the server lists.
 mcp = ["mcp>=2.3,<3", "jsonschema>=4.20,<5"]
-# The cloud stores (agentic_reporting/store/dynamodb.py, blobs.py S3Blobs; ADR-0020). boto3 also
+# The cloud stores (agentic_reporting/core/store/dynamodb.py, blobs.py S3Blobs; ADR-0020). boto3 also
 # sits in [llm]; this extra is for a deployment that stores state but calls no model.
 aws = ["boto3>=1.43.64", "langgraph-checkpoint-aws>=1.3,<2"]
-# The Postgres store (agentic_reporting/store/postgres.py, ADR-0020): psycopg 3 with its bundled
+# The Postgres store (agentic_reporting/core/store/postgres.py, ADR-0020): psycopg 3 with its bundled
 # client library. The server needs pgvector; vectors are passed as text, so no pgvector package.
 postgres = ["psycopg[binary]>=3.2,<4"]
-# The Redis rate limiter (agentic_reporting/ratelimit.py, ADR-0020). EXPIRE NX needs Redis 7+.
+# The Redis rate limiter (agentic_reporting/core/ratelimit.py, ADR-0020). EXPIRE NX needs Redis 7+.
 redis = ["redis>=5,<9"]
-# The agent service (agentic_reporting/service.py, ADR-0029): FastAPI on uvicorn, one Docker image
+# The agent service (agentic_reporting/api/service.py, ADR-0029): FastAPI on uvicorn, one Docker image
 # for Lambda (via the Lambda Web Adapter) and ECS Fargate. PyJWT[crypto] verifies Cognito access
 # tokens inside the service, so the image is safe with or without a gateway in front.
 # ag-ui-protocol: the AG-UI event types and SSE encoder for /api/agui (ADR-0031); pure Python.
-# httpx: the service's A2A client of the demand-planning agent (demand_review/client.py, ADR-0036).
+# httpx: the service's A2A client of the demand-planning agent (core/demand_review/client.py, ADR-0036).
 api = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "pyjwt[crypto]>=2.9,<3",
        "ag-ui-protocol>=1.0,<2", "httpx>=0.27,<1"]
 # The demand-planning agent's A2A front door (demand_agent/, ADR-0036): the official A2A SDK with
 # its FastAPI routes. Only that agent uses it; the sales assistant calls it with plain HTTP.
 a2a = ["a2a-sdk[fastapi]>=1.4,<2", "pyjwt[crypto]>=2.9,<3"]
-# Document ingestion (agentic_reporting/ingest/, ADR-0038): pdfplumber reads a PDF's text and tables,
+# Document ingestion (agentic_reporting/data/ingest/, ADR-0038): pdfplumber reads a PDF's text and tables,
 # pypdfium2 renders pages and pictures, Pillow crops them; reportlab only writes the three sample
 # PDFs (samples/make_documents.py). Not in [all] yet: install it by name, `pip install -e ".[dev,ingest]"`.
 ingest = ["pdfplumber>=0.11,<1", "pypdfium2>=5,<6", "pillow>=10", "reportlab>=4,<6", "boto3>=1.43.64"]
@@ -72,15 +72,18 @@ warehouse = ["sqlglot>=30,<31", "psycopg[binary]>=3.2,<4", "certifi", "boto3>=1.
 all = ["agentic-reporting[llm,dev,ontology,graphdb,observe,forecast,mcp,aws,postgres,redis,api,a2a,sales,warehouse]"]
 
 [project.scripts]
-agentic-reporting = "agentic_reporting.run:main"
+agentic-reporting = "agentic_reporting.agents.report.run:main"
 
 [tool.setuptools]
-packages = ["agentic_reporting", "agentic_reporting.providers", "agentic_reporting.store",
-            "agentic_reporting.investigate", "agentic_reporting.demand_review",
-            "agentic_reporting.long_investigation",
-            "agentic_reporting.ingest", "agentic_reporting.ingest.parsers", "agentic_reporting.routes",
-            "forecasting", "finetuning",
-            "finetuning.reader", "demand_agent", "sales_pipeline"]
+packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.agents.action",
+            "agentic_reporting.agents.investigation", "agentic_reporting.agents.investigation.long",
+            "agentic_reporting.agents.report", "agentic_reporting.agents.sales_chat",
+            "agentic_reporting.api", "agentic_reporting.api.routes", "agentic_reporting.core",
+            "agentic_reporting.core.demand_review", "agentic_reporting.core.providers",
+            "agentic_reporting.core.store", "agentic_reporting.data",
+            "agentic_reporting.data.ingest", "agentic_reporting.data.ingest.parsers",
+            "agentic_reporting.workflows", "agentic_reporting.workflows.tower", "forecasting",
+            "finetuning", "finetuning.reader", "demand_agent", "sales_pipeline"]
 
 [tool.setuptools.package-data]
 # The demand agent's note prompt is read from the package at run time (demand_agent/note.py).

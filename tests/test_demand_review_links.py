@@ -1,4 +1,4 @@
-"""The sales assistant's own record of each review (agentic_reporting/demand_review/links.py).
+"""The sales assistant's own record of each review (agentic_reporting/core/demand_review/links.py).
 
 Lookup by series and month; a finished review served with no call to the agent; an open one
 read again at most every 2 seconds; 90 days; no token of any kind in a record.
@@ -10,10 +10,10 @@ import json
 
 from test_demand_review_fake import PLANNER, FakeAgent, agent_for, user_token
 
-from agentic_reporting.demand_review import ReviewAsk, Reviews
-from agentic_reporting.demand_review.links import AT_KIND, KIND, TTL_DAYS
-from agentic_reporting.demand_review.views import Viewer
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.core.demand_review import ReviewAsk, Reviews
+from agentic_reporting.core.demand_review.links import AT_KIND, KIND, TTL_DAYS
+from agentic_reporting.core.demand_review.views import Viewer
+from agentic_reporting.core.store.memory import MemoryStore
 
 
 class Clock:

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.documents import Chunk
-from agentic_reporting.ingest import workspace as ws
-from agentic_reporting.ingest.model import Quarantined
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.ingest import workspace as ws
+from agentic_reporting.data.ingest.model import Quarantined
 
 
 @pytest.fixture

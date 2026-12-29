@@ -12,10 +12,10 @@ import re
 import pytest
 from investigate_helpers import AW, DEC, RoleFake, make_run
 
-from agentic_reporting.investigate import agents, checker, writer
-from agentic_reporting.investigate.cuts import CutOptions, run_cut
-from agentic_reporting.investigate.plan import Within
-from agentic_reporting.investigate.tasks import Task
+from agentic_reporting.agents.investigation import agents, checker, writer
+from agentic_reporting.agents.investigation.cuts import CutOptions, run_cut
+from agentic_reporting.agents.investigation.plan import Within
+from agentic_reporting.agents.investigation.tasks import Task
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -55,7 +55,7 @@ def test_a_percent_metric_sums_nothing_in_any_line() -> None:
 
 
 def test_a_distinct_count_that_does_not_add_up_writes_no_member_line() -> None:
-    from agentic_reporting.investigate import dims
+    from agentic_reporting.agents.investigation import dims
     run = make_run(DEC, RoleFake())
     run.scope = dims.scope(AW, "total_orders")          # one order can be in several categories
     found = _found(run, ("product_category", None))

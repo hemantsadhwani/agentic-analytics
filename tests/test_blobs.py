@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from agentic_reporting.blobs import LocalBlobs, S3Blobs, check_key, open_blobs
+from agentic_reporting.core.blobs import LocalBlobs, S3Blobs, check_key, open_blobs
 
 
 @pytest.fixture

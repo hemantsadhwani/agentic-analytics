@@ -52,9 +52,9 @@ DB = ROOT / "samples" / "adventureworks.sqlite"
 
 
 def run_one(q: dict[str, Any], store: str, picker: Any = None, writer: Any = None) -> Any:
-    from agentic_reporting.chat import AskOptions, ask
-    from agentic_reporting.forecast_chat import Forecasts
-    from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask
+    from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
+    from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeToolPicker
     fc = None if "store" in q and q["store"] is None else Forecasts(store, picker or FakeToolPicker())
     return ask(q["question"], DB, None, writer or FactsFakeProvider(), options=AskOptions(forecasts=fc))
 
@@ -72,7 +72,7 @@ def record(q: dict[str, Any], a: Any, why: list[str]) -> dict[str, Any]:
 
 
 def real_provider(name: str, model: str | None) -> Any:
-    from agentic_reporting.providers.router import get_provider
+    from agentic_reporting.core.providers.router import get_provider
     return get_provider(name, model)
 
 
@@ -81,8 +81,8 @@ def numbers_ok(text: str, tool: str, rows: list[list[Any]],
     """Numbers in ``text`` that are not a cell of ``rows``. Dates, text cells, the tool's
     column names (``coverage_80_pct``) and the text values of the arguments sent (code's
     resolved values, e.g. the month ``2013-12`` explained) are names, not claims."""
-    from agentic_reporting.check import scan
-    from agentic_reporting.data import table_result
+    from agentic_reporting.core.check import scan
+    from agentic_reporting.data.query import table_result
     from forecasting.contracts import COLUMNS
     t = table_result(COLUMNS[tool], rows)
     names = [v for r in rows for v in r if isinstance(v, str)]
@@ -115,7 +115,7 @@ def score(q: dict[str, Any], a: Any) -> list[str]:
 
 
 def controls(golden: list[dict[str, Any]], store: str) -> tuple[list[str], list[str]]:
-    from agentic_reporting.providers import fake
+    from agentic_reporting.core.providers import fake
     fails, lines = [], []
     answered = [q for q in golden if q["expected_status"] == "answered"]
     for picker in (fake.DropsValuePicker(), fake.InventsValuePicker(), fake.UnknownToolPicker(),

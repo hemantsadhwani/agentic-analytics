@@ -17,10 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from agentic_reporting.store import ORG, AddOptions, PutOptions, open_store
-from agentic_reporting.store.base import check_names
-from agentic_reporting.store.memory import MemoryStore
-from agentic_reporting.store.sqlite import SqliteStore
+from agentic_reporting.core.store import ORG, AddOptions, PutOptions, open_store
+from agentic_reporting.core.store.base import check_names
+from agentic_reporting.core.store.memory import MemoryStore
+from agentic_reporting.core.store.sqlite import SqliteStore
 
 BACKENDS = ["memory", "sqlite", "dynamodb", "postgres"]
 
@@ -70,13 +70,13 @@ def store(request, tmp_path, clock):
     elif name == "dynamodb" and os.environ.get("TEST_DYNAMODB_TABLE"):
         # A real table, made and deleted by whoever runs this (docs/runbooks). Each test uses
         # fresh owners, so tests do not see each other's items.
-        from agentic_reporting.store.dynamodb import DynamoStore
+        from agentic_reporting.core.store.dynamodb import DynamoStore
         yield DynamoStore(os.environ["TEST_DYNAMODB_TABLE"], clock=clock)
     elif name == "dynamodb":
         request.getfixturevalue("dynamo_env")
         import boto3
 
-        from agentic_reporting.store.dynamodb import TTL_ATTRIBUTE, DynamoStore, table_definition
+        from agentic_reporting.core.store.dynamodb import TTL_ATTRIBUTE, DynamoStore, table_definition
         client = boto3.client("dynamodb", region_name="us-east-1")
         client.create_table(**table_definition("state"))
         client.update_time_to_live(TableName="state", TimeToLiveSpecification={
@@ -87,7 +87,7 @@ def store(request, tmp_path, clock):
         if not url:
             pytest.skip("TEST_POSTGRES_URL not set: no Postgres server to test against")
         pytest.importorskip("psycopg", reason="psycopg not installed (pip install -e '.[postgres]')")
-        from agentic_reporting.store.postgres import PostgresStore
+        from agentic_reporting.core.store.postgres import PostgresStore
         s = PostgresStore(url, clock=clock)
         s.setup()
         yield s
@@ -312,7 +312,7 @@ def test_add_bad_amounts_refused(store, owners):
 
 def test_add_is_atomic_under_threads(store, owners):
     """8 threads x 25 adds of 1 with limit 50: exactly 50 succeed, the counter ends at 50."""
-    from agentic_reporting.store.dynamodb import DynamoStore
+    from agentic_reporting.core.store.dynamodb import DynamoStore
     if isinstance(store, DynamoStore) and not os.environ.get("TEST_DYNAMODB_TABLE"):
         # Tried: moto lets 51 or more through, because moto does not serialise concurrent
         # conditional writes. Real DynamoDB does (one conditional UpdateItem is atomic): this
@@ -396,8 +396,8 @@ def test_check_names_accepts_the_good_ones():
 # --- open_store ---------------------------------------------------------------------------
 
 def test_open_store_urls(tmp_path, monkeypatch):
-    from agentic_reporting.store.dynamodb import DynamoStore
-    from agentic_reporting.store.postgres import PostgresStore
+    from agentic_reporting.core.store.dynamodb import DynamoStore
+    from agentic_reporting.core.store.postgres import PostgresStore
     monkeypatch.delenv("STATE_STORE", raising=False)
     assert isinstance(open_store("memory://"), MemoryStore)
     s = open_store(f"sqlite:///{(tmp_path / 'x' / 's.sqlite').as_posix()}")
@@ -424,7 +424,7 @@ def test_default_path_imports_no_cloud_library(tmp_path):
     """Opening the default store must not import boto3 or psycopg (fresh interpreter)."""
     import subprocess
     import sys
-    code = ("import sys; from agentic_reporting.store import open_store; open_store(); "
+    code = ("import sys; from agentic_reporting.core.store import open_store; open_store(); "
             "print(sorted(m for m in ('boto3', 'botocore', 'psycopg') if m in sys.modules))")
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     env.pop("STATE_STORE", None)

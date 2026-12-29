@@ -1,6 +1,6 @@
 """The note: at most three sentences for the demand planner, written by a model and checked by code.
 
-The same pattern as the investigation's summary (``agentic_reporting/investigate/writer.py``),
+The same pattern as the investigation's summary (``agentic_reporting/agents/investigation/writer.py``),
 in small:
 
 1. one model call. The prompt (``prompts/note.md``) gets ONLY the facts code computed, as
@@ -14,7 +14,7 @@ in small:
    joined (``note_source="code"``). A review never waits on a model.
 
 Model calls, tokens and cost are counted from each response (``LLMResponse.cost_usd`` is the
-provider's own estimate from the repo's price table, ``agentic_reporting/providers/pricing.py``).
+provider's own estimate from the repo's price table, ``agentic_reporting/core/providers/pricing.py``).
 
 ``NoteFake`` is the offline model of local mode, the tests and ``--fake`` evals: it writes a
 correct note from the facts, so the model path and the check run with no network and $0.
@@ -30,7 +30,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentic_reporting.providers import LLMResponse
+from agentic_reporting.core.providers import LLMResponse
 from demand_agent import rules
 from demand_agent.events import short_error
 

@@ -348,7 +348,7 @@ What changed is in ADR-0036, section "What changed on 17 Dec 2026". This section
 - **Speed and cost.** Median 24.6 s per accepted review on a laptop (95th percentile 26.2 s), 14 model calls, $0.0014 in all.
 - **Race on the real table.** Two takeovers of one waiting review at the same instant, on `aref-dev-demand-tasks`: exactly one winner (`tests/test_demand_store.py`, `DEMAND_TEST_TABLE`). The test's items were deleted.
 - **Both agents locally, the real page, the real note model.** June 2013 total: watch, completed by the agent in 38 s; "Run again" opened a new one (32 s) and the old one stayed completed. Components, June 2013: raise at the next model review, waiting in 34 s; "Run again" replaced it (27 s), the old one ended canceled with the replacement text. The asker saw "Only a demand planner can sign this review"; the planner saw Approve and Decline, signed, and the page showed the signature. No console error, no error line in either agent's log. The eight standing guardrail probes gave the answers they must.
-- **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `demand_review/links.py` (`keep_pointer`) before the push; `tests/test_demand_review_routes.py` keeps it fixed.
+- **What the tests found.** A "Run again" that the agent refused (a full day) pointed our record of the month at the refusal, so the page lost the review that still waited, and a later plain ask would have replaced it. Fixed in `core/demand_review/links.py` (`keep_pointer`) before the push; `tests/test_demand_review_routes.py` keeps it fixed.
 
 ## 12. Two endings on dev and prod (17 Dec 2026)
 

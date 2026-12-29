@@ -32,11 +32,11 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 )
 from opentelemetry.trace import StatusCode  # noqa: E402
 
-from agentic_reporting import tracing  # noqa: E402
-from agentic_reporting.investigate import agents  # noqa: E402
-from agentic_reporting.investigate.tasks import Result  # noqa: E402
-from agentic_reporting.investigate.wire import WireInvestigation  # noqa: E402
-from agentic_reporting.store.memory import MemoryStore  # noqa: E402
+from agentic_reporting.agents.investigation import agents  # noqa: E402
+from agentic_reporting.agents.investigation.tasks import Result  # noqa: E402
+from agentic_reporting.agents.investigation.wire import WireInvestigation  # noqa: E402
+from agentic_reporting.core import tracing  # noqa: E402
+from agentic_reporting.core.store.memory import MemoryStore  # noqa: E402
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

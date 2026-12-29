@@ -115,7 +115,7 @@ And every item belongs to one owner (ADR-0019).
 **One small state interface, `StateStore`, with four back ends. Files go to a separate
 `BlobStore`; rate limits to a separate `RateLimiter`.** Each store has one clear job.
 
-#### The interface (`agentic_reporting/store/base.py`)
+#### The interface (`agentic_reporting/core/store/base.py`)
 ```python
 put(owner, kind, key, body, options=PutOptions(create_only=False, expires_at=None)) -> bool
 get(owner, kind, key) -> dict | None
@@ -160,10 +160,10 @@ end and be faked on the others.
 
 | Store | Job | URL |
 |---|---|---|
-| SQLite (`store/sqlite.py`) | the local default: one file, no server, standard library | `sqlite:///.agentic_reporting/state.sqlite` |
-| Memory (`store/memory.py`) | tests and one-process demos | `memory://` |
-| DynamoDB (`store/dynamodb.py`) | state in the cloud: pay per request, nothing to run, costs nothing when idle | `dynamodb://<table>` |
-| Postgres + pgvector (`store/postgres.py`) | the same state on a real database engine, on a laptop or in CI, plus similarity search in SQL | `postgresql://...` |
+| SQLite (`core/store/sqlite.py`) | the local default: one file, no server, standard library | `sqlite:///.agentic_reporting/state.sqlite` |
+| Memory (`core/store/memory.py`) | tests and one-process demos | `memory://` |
+| DynamoDB (`core/store/dynamodb.py`) | state in the cloud: pay per request, nothing to run, costs nothing when idle | `dynamodb://<table>` |
+| Postgres + pgvector (`core/store/postgres.py`) | the same state on a real database engine, on a laptop or in CI, plus similarity search in SQL | `postgresql://...` |
 | S3 (`blobs.py`, `S3Blobs`) | files: published reports, previews | `s3://<bucket>/<prefix>` |
 | local folder (`blobs.py`, `LocalBlobs`) | files, locally | `file:///<folder>` |
 | DynamoDB (`ratelimit.py`, `DynamoRateLimiter`) | the rate limit on AWS, in the state table, shared by every copy of the app | `dynamodb://<table>` |
@@ -285,7 +285,7 @@ TEST_POSTGRES_URL=postgresql://user:pw@localhost:5432/throwaway \
 TEST_REDIS_URL=redis://localhost:6379/0 \
 pytest -q tests/test_store_contract.py tests/test_ratelimit.py -rs
 
-python -c "from agentic_reporting.store import open_store; s = open_store('memory://'); \
+python -c "from agentic_reporting.core.store import open_store; s = open_store('memory://'); \
 s.put('u:asha', 'note', 'k1', {'text': 'hi'}); print(s.query('u:asha', 'note'))"
 ```
 The Postgres URL must name a throwaway database with pgvector available; the tests create

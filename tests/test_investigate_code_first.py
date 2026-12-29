@@ -1,4 +1,4 @@
-"""Code first, the planner only when needed (``investigate/code_first.py``, ADR-0035): code
+"""Code first, the planner only when needed (``agents/investigation/code_first.py``, ADR-0035): code
 measures every split, shows those where one part stands out, and asks the planner for round 2
 only when none does. Offline: scripted providers, AdventureWorks."""
 
@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 from investigate_helpers import AW, Q1, RoleFake, ask, follow, investigator, make_run, summary
 
-from agentic_reporting.investigate import code_first
-from agentic_reporting.investigate.plan import Cut, Member, Within
-from agentic_reporting.investigate.playbook import load
-from agentic_reporting.investigate.wire import WireInvestigation
+from agentic_reporting.agents.investigation import code_first
+from agentic_reporting.agents.investigation.plan import Cut, Member, Within
+from agentic_reporting.agents.investigation.playbook import load
+from agentic_reporting.agents.investigation.wire import WireInvestigation
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

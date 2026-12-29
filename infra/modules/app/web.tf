@@ -23,7 +23,7 @@ locals {
   ]) : toset([])
   # Added to the chat Lambda's environment in api.tf; an empty map when off (no change at all).
   # AUTH_USERINFO_URL only with Google on: Cognito's userInfo, for a Google user's first name
-  # (agentic_reporting/names.py). It needs no IAM right: the user's own token is the key.
+  # (agentic_reporting/core/names.py). It needs no IAM right: the user's own token is the key.
   chat_web_env = local.auth_on ? merge({
     STATE_TABLE          = aws_dynamodb_table.state[0].name
     RATE_LIMIT           = "dynamodb://${aws_dynamodb_table.state[0].name}" # questions per minute, one count for all copies
@@ -45,7 +45,7 @@ locals {
 
 # --- state on AWS ------------------------------------------------------------------------------
 
-# The state store (agentic_reporting/store/dynamodb.py, table_definition): every user's
+# The state store (agentic_reporting/core/store/dynamodb.py, table_definition): every user's
 # threads, memory and limits, and the shared report records. pk = owner, sk = kind#key.
 resource "aws_dynamodb_table" "state" {
   count        = local.auth_on ? 1 : 0
@@ -75,7 +75,7 @@ resource "aws_dynamodb_table" "state" {
   }
 }
 
-# Paused report runs (agentic_reporting/checkpoint.py, table_definition): LangGraph's
+# Paused report runs (agentic_reporting/agents/report/checkpoint.py, table_definition): LangGraph's
 # DynamoDBSaver. The shape is the package's: PK and SK, both strings, and ttl: a run that waits
 # 90 days for its approver is deleted (checkpoint.py, KEEP_DAYS).
 resource "aws_dynamodb_table" "checkpoints" {
@@ -180,7 +180,7 @@ resource "aws_lambda_function" "report" {
   role             = aws_iam_role.report[0].arn
   runtime          = "python3.12"
   architectures    = ["arm64"]
-  handler          = "agentic_reporting.web_api.report_worker"
+  handler          = "agentic_reporting.api.web_api.report_worker"
   filename         = var.chat_lambda_zip
   source_code_hash = filebase64sha256(var.chat_lambda_zip)
   memory_size      = 1024

@@ -24,7 +24,7 @@ flowchart LR
 ```
 
 ## How it works here
-- The steps are a LangGraph graph in `agentic_reporting/graph.py`.
+- The steps are a LangGraph graph in `agentic_reporting/agents/report/graph.py`.
 - The model replies in a fixed JSON shape, naming the source of each number.
 - The run saves its state after every step, so a crash can resume.
 - Only a user with the `approver` role may approve or reject.
@@ -34,8 +34,8 @@ flowchart LR
 ## Try it
 
 ```
-python -m agentic_reporting.run --skill monthly-business-review --provider fake
-python -m agentic_reporting.run --resume --thread <thread> --decision approve --role approver
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake
+python -m agentic_reporting.agents.report.run --resume --thread <thread> --decision approve --role approver
 pytest -q tests/test_graph.py tests/test_cli.py
 ```
 
@@ -83,7 +83,7 @@ flowchart LR
     G -->|reject| X[audit row only]
 ```
 
-The steps are wired as a **LangGraph** graph (`agentic_reporting/graph.py`). LangGraph is a
+The steps are wired as a **LangGraph** graph (`agentic_reporting/agents/report/graph.py`). LangGraph is a
 library for workflows that call models. Each box is a **node**; the arrows are **edges**.
 
 ### Step by step
@@ -122,7 +122,7 @@ the facts change.
 JSON. If a model cannot do that, the schema goes in the prompt and the reply is validated, with
 one repair round-trip. (Chapter 7.)
 
-**Where.** `agentic_reporting/draft.py`, `providers/converse_provider.py`.
+**Where.** `agentic_reporting/agents/report/draft.py`, `core/providers/converse_provider.py`.
 
 ### Decision: one section per step, saved after each step
 
@@ -164,7 +164,7 @@ unsupported numbers and any "this number's row or column is not named in its sen
 warnings. They approve or reject, from another process or another day:
 
 ```
-python -m agentic_reporting.run --resume --thread <thread> --decision approve --role approver
+python -m agentic_reporting.agents.report.run --resume --thread <thread> --decision approve --role approver
 ```
 
 This is **human-in-the-loop**. A `--no-gate` switch exists for tests and CI only.
@@ -188,7 +188,7 @@ a step replayed after a crash cannot write a second row. The row goes to the sta
 **In an enterprise.** An append-only table that the application cannot update or delete
 (database permissions), or a ledger database, shipped to the central log store.
 
-**Where.** `agentic_reporting/audit.py`.
+**Where.** `agentic_reporting/core/audit.py`.
 
 ### Decision: a budget the run cannot exceed
 
@@ -196,7 +196,7 @@ a step replayed after a crash cannot write a second row. The row goes to the sta
 When it runs out, the remaining sections are marked "not drafted" and the run still goes to
 the person, who sees exactly what was skipped. That is bounded autonomy for money.
 
-**Where.** `agentic_reporting/budget.py`. **Proof.**
+**Where.** `agentic_reporting/core/budget.py`. **Proof.**
 `tests/test_graph.py::test_budget_stops_drafting_and_says_so`.
 
 </details>

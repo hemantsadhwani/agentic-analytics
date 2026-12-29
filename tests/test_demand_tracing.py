@@ -28,7 +28,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 from opentelemetry.trace import SpanKind  # noqa: E402
 from test_demand_interop import ASHA, DB, RAVI, SIGNED, World, ask, decide, read  # noqa: E402
 
-from agentic_reporting import tracing  # noqa: E402
+from agentic_reporting.core import tracing  # noqa: E402
 from demand_agent import lambda_front, worker  # noqa: E402
 from demand_agent.app import Deps  # noqa: E402
 

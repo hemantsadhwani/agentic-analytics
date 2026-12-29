@@ -11,7 +11,7 @@
 #
 #   Route -> Door (asks every 10 s, ten minutes at most) -> Land -> ... -> Check -> Index
 #
-# Check then asks DeepSeek V3.2 one question about every text (agentic_reporting/doc_screen.py), looks
+# Check then asks DeepSeek V3.2 one question about every text (agentic_reporting/data/ingest/doc_screen.py), looks
 # for hidden text by code, and compares stated prices and sales with ours. The guardrail of
 # guardrail.tf has no part in it, so the function gets no right to use it (ADR-0048, second design).
 #

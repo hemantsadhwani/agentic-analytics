@@ -1,6 +1,6 @@
 # Entity columns: the ONLY columns whose distinct values the value index may read.
 #
-# The value index (agentic_reporting/values.py) turns "Mountain-200 Black, 38" or "Northwest"
+# The value index (agentic_reporting/data/values.py) turns "Mountain-200 Black, 38" or "Northwest"
 # in a question into an exact filter (DimProduct.EnglishProductName = 'Mountain-200 Black, 38').
 # It reads distinct values of these columns, and nothing else: no measures, no keys, and no
 # customer columns (the loader keeps no customer names, emails, phones or addresses anyway).
@@ -11,7 +11,7 @@
 #
 # A column is used only if it exists in the database, so one file serves every sample.
 #
-# The ontology (agentic_reporting/ontology.py, ADR-0007) is generated from this file too; the
+# The ontology (agentic_reporting/data/ontology.py, ADR-0007) is generated from this file too; the
 # value index reads only `column` and `label`. Ontology keys:
 #
 #   class      the OWL class of the column's values (ar:<class>); listed under `classes:`

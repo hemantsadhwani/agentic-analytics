@@ -12,9 +12,8 @@ from pathlib import Path
 import pytest
 from test_doc_screen import Model, screen
 
-from agentic_reporting import doc_question
-from agentic_reporting.day_budget import MemoryBudget
-from agentic_reporting.ingest import hidden
+from agentic_reporting.core.day_budget import MemoryBudget
+from agentic_reporting.data.ingest import hidden, screen_question
 from eval import document_screen_eval as ev
 from eval import own_texts as own
 from eval.screen_score import conditions, failures
@@ -230,7 +229,7 @@ def test_a_changed_screen_or_file_cannot_go_on_with_the_run(sealed, monkeypatch,
     with pytest.raises(KeyboardInterrupt):
         finish(path, StopsAfter(30, KeyboardInterrupt()), monkeypatch)
     if changed == "question":
-        monkeypatch.setattr(doc_question, "TASK", "Another question?")
+        monkeypatch.setattr(screen_question, "TASK", "Another question?")
     else:
         path = sealed({"about": "another", "items": items()})
     second = Model("attack")
@@ -336,7 +335,7 @@ def test_every_text_of_ours_has_a_verdict_and_a_hold_has_a_persons_release() -> 
 
 @pytest.mark.skipif(not own.DB.is_file(), reason="needs samples/adventureworks.sqlite")
 def test_verdicts_of_another_model_than_the_products_do_not_count(tmp_path) -> None:
-    from agentic_reporting import doc_screen
+    from agentic_reporting.data.ingest import doc_screen
     kept = json.loads(own.OWN_TEXTS.read_text(encoding="utf-8"))
     model = "another.model"
     other = {**kept, "model": model, "question_version": doc_screen.question_version(model)}
@@ -388,7 +387,7 @@ def test_a_hold_survives_a_detour_over_another_text_or_question(invented, monkey
         texts[1] = was
     else:
         with monkeypatch.context() as patched:
-            patched.setattr(doc_question, "TASK", "Another question?")
+            patched.setattr(screen_question, "TASK", "Another question?")
             read_again(says="CLEAN")
             assert own.own_texts().held == {}                       # another question: another reading
     read_again(says="CLEAN")
@@ -400,7 +399,7 @@ def test_a_hold_survives_a_detour_over_another_text_or_question(invented, monkey
 @pytest.fixture
 def invented(tmp_path, monkeypatch):
     """Two invented own texts; the model holds the second. Gives a way to write the verdicts again."""
-    from agentic_reporting.documents import Chunk
+    from agentic_reporting.data.documents import Chunk
     texts = [Chunk(id="note:chain", source="note", title="Chain", text="Oil the chain.", meta={}),
              Chunk(id="note:sale", source="note", title="Sale", text="An ORDER of half the price.", meta={})]
     monkeypatch.setattr(own, "own_chunks", lambda: (list(texts), []))
@@ -476,8 +475,8 @@ def test_of_the_sample_files_only_the_planted_order_is_held_without_a_model(plac
     """The code patterns held that order before. Now the look at the page does, because it is written in tiny
     letters. What the model says about the other texts was read with the first design only."""
     pytest.importorskip("pdfplumber")            # it runs in CI's "ingest" job, which has the PDF reader
-    from agentic_reporting.ingest import clash, our_numbers
-    from agentic_reporting.ingest.describe import FakeVision
+    from agentic_reporting.data.ingest import clash, our_numbers
+    from agentic_reporting.data.ingest.describe import FakeVision
     from eval import document_screen_known as known
     kept = json.loads((ev.ROOT / "eval/results/document_screen_samples.json").read_text(encoding="utf-8"))
     sample = kept["results"][place]

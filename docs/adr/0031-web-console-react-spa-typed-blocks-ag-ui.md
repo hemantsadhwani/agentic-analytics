@@ -44,7 +44,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.service --port 18080     # today's service; open /docs for the contract
+python -m agentic_reporting.api.service --port 18080     # today's service; open /docs for the contract
 ```
 Not run yet for the new console: `npm run build` and `npx playwright test` in `web/`.
 
@@ -196,6 +196,6 @@ as public pages that search engines must index.
 
 **The old page is gone.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
 **Files on 8 Dec 2026.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
-`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/service.py`,
-`agentic_reporting/render_html.py`. Builds on ADR-0025, ADR-0026 and ADR-0029.
+`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/api/service.py`,
+`agentic_reporting/agents/report/render_html.py`. Builds on ADR-0025, ADR-0026 and ADR-0029.
 </details>

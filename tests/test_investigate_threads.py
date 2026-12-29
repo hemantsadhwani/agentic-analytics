@@ -14,12 +14,12 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting import chat
-from agentic_reporting.doc_index import memory_index
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import BedrockEmbedder, FakeEmbedder
-from agentic_reporting.providers import pricing
-from agentic_reporting.rag import FakeRagProvider
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
+from agentic_reporting.core.providers import pricing
+from agentic_reporting.data.doc_index import memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import BedrockEmbedder, FakeEmbedder
 
 TITAN = "amazon.titan-embed-text-v2:0"
 CHUNKS = [Chunk(f"product:{i}", "product", f"Product model M-{i} (Road Bikes, Bikes)", text)
@@ -101,8 +101,8 @@ AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite
 
 @pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
 def test_warm_fills_the_lazy_caches_once() -> None:
-    from agentic_reporting import graph_chat, understood
-    from agentic_reporting.investigate.warm import warm
+    from agentic_reporting.agents.investigation.warm import warm
+    from agentic_reporting.agents.sales_chat import graph_chat, understood
 
     class Provider:
         built = 0

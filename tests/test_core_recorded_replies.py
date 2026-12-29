@@ -6,12 +6,12 @@ import pytest
 from pydantic import BaseModel, ValidationError, field_validator
 from test_converse_provider import Stub, reply
 
-from agentic_reporting.blobs import LocalBlobs, S3Blobs
+from agentic_reporting.core.blobs import LocalBlobs, S3Blobs
+from agentic_reporting.core.providers import pricing
+from agentic_reporting.core.providers.base import Provider, ToolChoice, pick_tool
+from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
+from agentic_reporting.core.providers.testing import FakeProvider
 from agentic_reporting.core.recorded_replies import NotRecorded, RecordedReplies, open_recordings
-from agentic_reporting.providers import pricing
-from agentic_reporting.providers.base import Provider, ToolChoice, pick_tool
-from agentic_reporting.providers.converse_provider import BedrockConverseProvider
-from agentic_reporting.providers.testing import FakeProvider
 
 GEMMA = "google.gemma-3-12b-it"
 TOOLS = [{"name": "get_forecast", "description": "One forecast.", "input_schema": {"type": "object"}}]

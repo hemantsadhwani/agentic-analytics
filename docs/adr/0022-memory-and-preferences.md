@@ -63,8 +63,8 @@ python -m eval.chat_threads_eval
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Code:** `agentic_reporting/memory.py` (saved terms), `agentic_reporting/preferences.py`
-(default scope), `agentic_reporting/session.py` (commands, "you asked before", "forget
+**Code:** `agentic_reporting/agents/sales_chat/memory.py` (saved terms), `agentic_reporting/agents/sales_chat/preferences.py`
+(default scope), `agentic_reporting/agents/sales_chat/session.py` (commands, "you asked before", "forget
 everything").
 
 **Commands** (regexes, no model; tested in `test_commands_are_parsed_by_regex`):

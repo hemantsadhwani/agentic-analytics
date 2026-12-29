@@ -78,7 +78,7 @@ of the runbook). What was measured is in the Evidence table at the end.
 | Page | private S3 bucket, read only by CloudFront (origin access control) | `aref-dev-site-<account>` |
 | One address | CloudFront: `/*` to the page, `/api/*` to the API, with a secret header | |
 | API | API Gateway HTTP API, 2 requests/s, burst 5 | `aref-dev-api` |
-| Chat | Lambda, zip, arm64, Python 3.12, 1024 MB, 29 s, handler `agentic_reporting.cloud_api.lambda_handler` | `aref-dev-chat` |
+| Chat | Lambda, zip, arm64, Python 3.12, 1024 MB, 29 s, handler `agentic_reporting.api.cloud_api.lambda_handler` | `aref-dev-chat` |
 | Model | `google.gemma-3-12b-it` through the Converse API (`bedrock-converse`); Titan Text Embeddings V2 | |
 | Budget | DynamoDB, on demand: 300 questions or $1 per UTC day | `aref-dev-budget` |
 | Artifacts | private, versioned, encrypted, HTTPS only; prefixes `data/`, `forecast/`, `build/`; old versions deleted after 30 days | `aref-dev-artifacts-<account>` |

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from agentic_reporting.spec import UnsafeSQL, load_spec, spec_version, validate_sql
+from agentic_reporting.data.spec import UnsafeSQL, load_spec, spec_version, validate_sql
 from conftest import OPS_SPEC, SALES_SPEC
 
 

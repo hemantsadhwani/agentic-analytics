@@ -39,7 +39,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.ontology --db samples/adventureworks.sqlite
+python -m agentic_reporting.data.ontology --db samples/adventureworks.sqlite
 pytest -q tests/test_ontology.py
 ```
 
@@ -126,7 +126,7 @@ and is exact. Category words are deliberately not used as filters (measured 16 N
 
 Problem 6, and interoperability with other teams' data, need the graph expressed in standards.
 Each step is built, tested and measured against the success measures above before any claim of it
-appears outside this repo. Code: `agentic_reporting/ontology.py` (optional extra `[ontology]`:
+appears outside this repo. Code: `agentic_reporting/data/ontology.py` (optional extra `[ontology]`:
 rdflib, pyshacl); tests: `tests/test_ontology.py`; CI job `ontology`.
 
 | # | Step | Status | What exists, and the gap |
@@ -161,7 +161,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
 
 ### Build note, 19 Nov 2026
 
-- `python -m agentic_reporting.ontology` writes the three `.ttl` files from the specs. `--check`
+- `python -m agentic_reporting.data.ontology` writes the three `.ttl` files from the specs. `--check`
   fails when they are stale. `--db samples/adventureworks.sqlite` also builds the instance graph
   and validates it with SHACL (13,323 triples with the TBox; conforms; about 17 s).
 - `tests/test_ontology.py`: 110 tests, all passing with AdventureWorks loaded. 12 skip without
@@ -182,7 +182,7 @@ chunks, 354 `mentions` links. `make ontology` rebuilds it.
   http 7474), auth on. The connection comes only from `NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD`;
   no password is in the repo. CI job `graphdb` runs `neo4j:5` as a service container, with a
   password made per run.
-- `python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite` loads, then checks the
+- `python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite` loads, then checks the
   database against the plan (about 4 to 6 s). Running it again deletes nothing and changes nothing.
 - Relationships per type on AdventureWorks: `LOCATED_IN` 701, `HAS_BUSINESS_TYPE` 701, `HAS_COLOUR`
   504, `IN_PRODUCT_SUBCATEGORY` 414, `MENTIONS` 354, `HAS_MODEL` 295, `IN_SALES_TERRITORY_REGION` 71,

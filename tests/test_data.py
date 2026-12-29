@@ -7,8 +7,8 @@ import sqlite3
 
 import pytest
 
-from agentic_reporting.data import connect_ro, run_query
-from agentic_reporting.spec import UnsafeSQL
+from agentic_reporting.data.query import connect_ro, run_query
+from agentic_reporting.data.spec import UnsafeSQL
 
 
 def _sha(p) -> str:

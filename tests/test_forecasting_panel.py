@@ -5,7 +5,7 @@ from __future__ import annotations
 import forecasting_synth
 import pytest
 
-from agentic_reporting.spec import validate_sql
+from agentic_reporting.data.spec import validate_sql
 from forecasting import checks
 from forecasting.panel import SQL_PATH, build_panel, data_hash, load_panel, read_monthly, series_catalog
 

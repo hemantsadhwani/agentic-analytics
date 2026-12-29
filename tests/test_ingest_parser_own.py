@@ -18,10 +18,10 @@ import pytest
 pytest.importorskip("pdfplumber")
 pytest.importorskip("pypdfium2")
 
-from agentic_reporting.ingest import parsers  # noqa: E402
-from agentic_reporting.ingest.model import Element, ParseResult  # noqa: E402
-from agentic_reporting.ingest.parsers import ParseFailed  # noqa: E402
-from agentic_reporting.ingest.parsers.own import OwnParser  # noqa: E402
+from agentic_reporting.data.ingest import parsers  # noqa: E402
+from agentic_reporting.data.ingest.model import Element, ParseResult  # noqa: E402
+from agentic_reporting.data.ingest.parsers import ParseFailed  # noqa: E402
+from agentic_reporting.data.ingest.parsers.own import OwnParser  # noqa: E402
 
 DOCS = Path(__file__).resolve().parent.parent / "samples" / "documents"
 TRUTH = json.loads((DOCS / "truth.json").read_text(encoding="utf-8"))["documents"]
@@ -291,7 +291,7 @@ def test_blank_page_is_an_empty_digital_page():
 # ---------------------------------------------------------------------------------- with the chunker
 
 def test_chunker_writes_price_rows_with_their_columns_and_drops_the_footer(parsed):
-    from agentic_reporting.ingest.chunker import chunk
+    from agentic_reporting.data.ingest.chunker import chunk
     truth = TRUTH["price-list"]
     chunks = chunk(parsed["price-list"].doc, {}, title="Price list")
     row = truth["tables"][1]["groups"][0]["rows"][0]           # Road-250 Black, 44 (page 1)

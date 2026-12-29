@@ -11,11 +11,12 @@ import sqlite3
 import networkx as nx
 import pytest
 
-from agentic_reporting import ask, data
-from agentic_reporting.providers import FakeProvider
-from agentic_reporting.providers.fake import FakeSQLProvider
-from agentic_reporting.schema_graph import build_schema_graph, link, to_json, write_json
-from agentic_reporting.sql_writer import SQLAnswer, SQLRefused, execute, write_sql
+from agentic_reporting.agents.sales_chat import ask
+from agentic_reporting.agents.sales_chat.sql_writer import SQLAnswer, SQLRefused, execute, write_sql
+from agentic_reporting.core.providers import FakeProvider
+from agentic_reporting.core.providers.fake import FakeSQLProvider
+from agentic_reporting.data import query
+from agentic_reporting.data.schema_graph import build_schema_graph, link, to_json, write_json
 from eval.schema_linking_eval import results_match
 
 REGION_Q = "Which region had the highest net revenue last month?"
@@ -74,7 +75,7 @@ def test_ops_join_is_inferred_from_shared_id_column(ops_graph):
 
 
 def test_build_reads_metadata_only_never_a_data_row(sales_db, monkeypatch):
-    real = data.connect_ro
+    real = query.connect_ro
     reads: list[str] = []
 
     def spying_connect(path):
@@ -90,7 +91,7 @@ def test_build_reads_metadata_only_never_a_data_row(sales_db, monkeypatch):
         conn.set_authorizer(auth)
         return conn
 
-    monkeypatch.setattr("agentic_reporting.schema_graph.connect_ro", spying_connect)
+    monkeypatch.setattr("agentic_reporting.data.schema_graph.connect_ro", spying_connect)
     g = build_schema_graph(sales_db)
     assert len(_kind(g, "table")) == 3
     assert reads and all(t.startswith("sqlite_") for t in reads)
@@ -190,14 +191,14 @@ def test_nothing_linked_means_no_model_call(sales_graph):
 
 def test_execution_goes_through_the_read_only_path(sales_db, sales_graph, monkeypatch):
     opened = []
-    real = data.connect_ro
+    real = query.connect_ro
 
     def spy(path):
         conn = real(path)
         opened.append(conn)
         return conn
 
-    monkeypatch.setattr(data, "connect_ro", spy)
+    monkeypatch.setattr(query, "connect_ro", spy)
     lr = link(REGION_Q, sales_graph)
     result = execute(sales_db, write_sql(REGION_Q, lr, FakeSQLProvider()), lr)
     assert result.rows == [["North", 33661.95]]
@@ -223,7 +224,7 @@ def test_row_cap_applies(sales_db, sales_graph):
     lr = link("List orders by region", sales_graph)
     big = FakeProvider([SQLAnswer(sql="SELECT order_id, region FROM orders", uses_metrics=[])])
     result = execute(sales_db, write_sql("List orders by region", lr, big), lr)
-    assert len(result.rows) == data.ROW_CAP and result.truncated
+    assert len(result.rows) == query.ROW_CAP and result.truncated
 
 
 # --- CLI and eval helper -----------------------------------------------------------------

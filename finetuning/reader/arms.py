@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.read_request import SYSTEM_PROMPT, ReadRequest
+from agentic_reporting.agents.sales_chat.read_request import SYSTEM_PROMPT, ReadRequest
 from finetuning.reader import config
 
 BENCH = config.ROOT / "infra" / "finetune_evidence" / "bench_prompts.json"
@@ -185,7 +185,7 @@ def _time_key(phrase: str | None) -> tuple[str, str] | str | None:
     if not phrase or not phrase.strip():
         return None
 
-    from agentic_reporting.timeframe import resolve
+    from agentic_reporting.agents.sales_chat.timeframe import resolve
     tr = resolve(phrase, config.ANCHOR)
     return (tr.start, tr.end) if tr else None
 

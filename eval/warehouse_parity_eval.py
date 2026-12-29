@@ -26,7 +26,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.data import QueryResult, is_number, run_query
+from agentic_reporting.data.query import QueryResult, is_number, run_query
 from eval.sales_gold_eval import gold_run
 from sales_pipeline.contract import load_contract
 from sales_pipeline.storage import FolderStore

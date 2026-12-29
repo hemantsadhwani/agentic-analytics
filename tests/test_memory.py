@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 from session_helpers import make_db
 
-from agentic_reporting import memory
-from agentic_reporting.chat import knowledge
-from agentic_reporting.memory import Command, apply_terms, parse_command, save_term
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.sales_chat import memory
+from agentic_reporting.agents.sales_chat.chat import knowledge
+from agentic_reporting.agents.sales_chat.memory import Command, apply_terms, parse_command, save_term
+from agentic_reporting.core.store.memory import MemoryStore
 
 A = "u:asha"
 AT = "2026-12-05T10:00:00+00:00"

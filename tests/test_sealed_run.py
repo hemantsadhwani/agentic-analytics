@@ -15,7 +15,7 @@ import pytest
 from test_doc_screen import Model, screen
 from test_document_screen_eval import StopsAfter, finish, item, items, run, sealed
 
-from agentic_reporting.doc_screen import DocumentScreen
+from agentic_reporting.data.ingest.doc_screen import DocumentScreen
 from eval import document_screen_eval as ev
 from eval import own_texts as own
 from eval import sealed_run

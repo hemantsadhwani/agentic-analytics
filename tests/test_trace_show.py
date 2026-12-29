@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "infra"))
 
 import trace_show  # noqa: E402
 
-from agentic_reporting import trace_export, tracing  # noqa: E402
+from agentic_reporting.core import trace_export, tracing  # noqa: E402
 
 
 @pytest.fixture

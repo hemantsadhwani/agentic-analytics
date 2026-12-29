@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.ingest import chunker
-from agentic_reporting.ingest.chunker import MAX_TEXT_CHARS, Stamps, chunk, furniture
-from agentic_reporting.ingest.model import EVERYONE, SOURCE, Caption, Element, Page, ParsedDoc, Usage
+from agentic_reporting.data.ingest import chunker
+from agentic_reporting.data.ingest.chunker import MAX_TEXT_CHARS, Stamps, chunk, furniture
+from agentic_reporting.data.ingest.model import EVERYONE, SOURCE, Caption, Element, Page, ParsedDoc, Usage
 
 HEADER = ["Product", "Number", "Colour", "Size", "List price", "Dealer price"]
 

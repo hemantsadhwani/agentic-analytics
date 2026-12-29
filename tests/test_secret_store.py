@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from agentic_reporting import demand_review, secret_store
+from agentic_reporting.core import demand_review, secret_store
 
 NAME = "DEMAND_CLIENT_SECRET"
 

@@ -140,7 +140,7 @@ jobs:
       - run: python -m eval.long_investigation_eval --fake
       - name: AdventureWorks monthly report (report skill) builds offline, every number traced
         run: |
-          python -m agentic_reporting.run --skill monthly-business-review --provider fake --no-gate \
+          python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake --no-gate \
             --out /tmp/aw --checkpoint-db /tmp/aw/cp.sqlite | tee /tmp/aw.log
           grep -q "0 unverified" /tmp/aw.log
           test -f /tmp/aw/reports/monthly-business-review/*.html
@@ -228,7 +228,7 @@ jobs:
       - run: python samples/load_adventureworks.py
       - name: ontology/*.ttl match the specs; the AdventureWorks graph conforms to the shapes
         run: >
-          python -m agentic_reporting.ontology --check --db samples/adventureworks.sqlite
+          python -m agentic_reporting.data.ontology --check --db samples/adventureworks.sqlite
           --instances /tmp/kg/adventureworks.ttl
       - run: pytest -q tests/test_ontology.py
 
@@ -267,7 +267,7 @@ jobs:
         run: |
           python - <<'EOF'
           import time
-          from agentic_reporting.graphdb import connect
+          from agentic_reporting.data.graphdb import connect
           for i in range(60):
               try:
                   connect().close(); print("neo4j up after", i * 2, "s"); break
@@ -277,7 +277,7 @@ jobs:
               raise SystemExit("neo4j did not start")
           EOF
       - name: load AdventureWorks into Neo4j; the database equals the plan
-        run: python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
+        run: python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite
       - run: pytest -q tests/test_graphdb.py tests/test_graph_chat.py
       - name: text-to-Cypher golden questions (offline writer) and its negative controls
         run: python -m eval.cypher_eval --fake
@@ -452,4 +452,4 @@ jobs:
       - name: the ingestion eval's harness and hard gates, offline (fake numbers say nothing about a model)
         run: python -m eval.ingest_eval --fake --split all --arms baseline,rewrite,rerank --out /tmp/ingest_eval.json
       - name: the pipeline image's entry point loads
-        run: python -c "from agentic_reporting.ingest.handler import handler; print(handler({'check':'imports'}))"
+        run: python -c "from agentic_reporting.data.ingest.handler import handler; print(handler({'check':'imports'}))"

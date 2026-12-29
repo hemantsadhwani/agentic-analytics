@@ -75,7 +75,7 @@ Nothing to run yet. The size of today's code is in [the code map](../CODEMAP.md)
 **Counted on 29 Dec 2026, on `main`:**
 - 387 modules, 80,039 lines and 4,612 functions in the whole repo (`docs/CODEMAP.md`).
 - 83 modules directly in `agentic_reporting/`.
-- Product files over 600 lines: `chat.py` 1,350, `blocks.py` 1,075, `schema_graph.py` 999, `ingest/describe.py` 987, `ontology.py` 912, `forecast_chat.py` 852, `graphdb.py` 808, `service.py` 718, `render_html.py` 701, `demand_agent/taskstore.py` 678, `investigate/agents.py` 635, `investigate/planner.py` 628, `graph.py` 627.
+- Product files over 600 lines: `chat.py` 1,350, `blocks.py` 1,075, `schema_graph.py` 999, `data/ingest/describe.py` 987, `ontology.py` 912, `forecast_chat.py` 852, `graphdb.py` 808, `service.py` 718, `render_html.py` 701, `demand_agent/taskstore.py` 678, `agents/investigation/agents.py` 635, `agents/investigation/planner.py` 628, `graph.py` 627.
 - The same small helper in several files: `_words`, `_iso` and `_now` in 4 each; `new_id`, `_pct`, `_round` and `_month` in 3 each.
 
 **What stays from ADR-0039.** Its limits for new code hold: 400 lines for a module, 50 for a function. The 600 is the new ceiling for the old files. The list of exceptions in `ruff.toml` may only get shorter.

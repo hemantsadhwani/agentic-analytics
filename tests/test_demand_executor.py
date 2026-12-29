@@ -33,7 +33,7 @@ from a2a.types import TaskState, TaskStatus  # noqa: E402
 from demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from test_demand_review_fake import VERDICT  # noqa: E402
 
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 from demand_agent.app import Deps  # noqa: E402
 from demand_agent.contracts import ReviewVerdict  # noqa: E402
 from demand_agent.devkeys import DevKeys  # noqa: E402

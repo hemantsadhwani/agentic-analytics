@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting import graph_chat
-from agentic_reporting.graph_chat import answer_text, class_words, is_graph_question
+from agentic_reporting.agents.sales_chat import graph_chat
+from agentic_reporting.agents.sales_chat.graph_chat import answer_text, class_words, is_graph_question
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "eval" / "datasets" / "golden"
@@ -89,12 +89,12 @@ def aw_idx():
     pytest.importorskip("rdflib")
     if not AW.is_file():
         pytest.skip("samples/adventureworks.sqlite not built (python samples/load_adventureworks.py)")
-    from agentic_reporting.chat import knowledge
+    from agentic_reporting.agents.sales_chat.chat import knowledge
     return knowledge(AW)[1]
 
 
 def _fake_writer(extra: dict[str, str] | None = None):
-    from agentic_reporting.providers.fake import FakeCypherProvider
+    from agentic_reporting.core.providers.fake import FakeCypherProvider
     return FakeCypherProvider({**{q["question"]: q["fake_cypher"] for q in GRAPH_QS}, **(extra or {})})
 
 
@@ -131,7 +131,7 @@ def test_refused_by_both_is_refused_and_never_run(aw_idx) -> None:
 
 
 def test_a_server_error_is_a_refusal_not_a_crash(aw_idx) -> None:
-    from agentic_reporting.graphdb import GraphError
+    from agentic_reporting.data.graphdb import GraphError
 
     stub = StubGraph([], [], fail=GraphError("UnprocessableException: out of memory"))
     a = graph_chat.graph_answer(Q, aw_idx, graph_chat.Graph(stub, _fake_writer()), AW)
@@ -148,8 +148,8 @@ def test_a_slow_first_query_says_the_graph_was_waking(aw_idx, monkeypatch) -> No
 def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeypatch) -> None:
     """chat.ask: a graph question with a graph configured → the graph route; refused there → the
     documents route; no graph configured → the documents route, as before."""
-    from agentic_reporting import chat
-    from agentic_reporting.providers.fake import FakeSQLProvider
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.core.providers.fake import FakeSQLProvider
 
     seen: list[str] = []
     monkeypatch.setattr(chat, "_documents_answer",
@@ -169,8 +169,8 @@ def test_chat_routes_graph_questions_and_falls_back_to_documents(aw_idx, monkeyp
 
 def test_the_cloud_app_builds_the_graph_route_from_the_environment(monkeypatch) -> None:
     pytest.importorskip("rdflib")          # graphdb builds its schema from the ontology
-    from agentic_reporting.cloud_api import CloudApp
-    from agentic_reporting.graphdb import NeptuneBackend
+    from agentic_reporting.api.cloud_api import CloudApp
+    from agentic_reporting.data.graphdb import NeptuneBackend
 
     app = CloudApp.__new__(CloudApp)
     app._kg, app.sql_p = None, object()

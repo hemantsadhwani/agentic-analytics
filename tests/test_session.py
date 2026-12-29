@@ -15,10 +15,8 @@ from typing import Any
 import pytest
 from session_helpers import BOOK, Q_CANADA, book_sql, make_db, make_deps, rows_of
 
-from agentic_reporting import chat, memory, session
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.identity import User
-from agentic_reporting.session import (
+from agentic_reporting.agents.sales_chat import chat, memory, session
+from agentic_reporting.agents.sales_chat.session import (
     NO_THREAD,
     Limits,
     ask_as,
@@ -27,7 +25,9 @@ from agentic_reporting.session import (
     threads,
     turn_key,
 )
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.core.identity import User
+from agentic_reporting.core.store.memory import MemoryStore
+from agentic_reporting.data.embeddings import FakeEmbedder
 
 ASHA, RAVI = User("asha"), User("ravi")
 BIKE = "Mountain-200 Black, 38"
@@ -282,7 +282,7 @@ def test_no_embedder_no_history(db: Path) -> None:
 def test_cli_with_a_user_goes_through_the_session(db: Path, tmp_path: Path,
                                                   capsys: pytest.CaptureFixture[str],
                                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting.providers.fake import question_key
+    from agentic_reporting.core.providers.fake import question_key
     book = {question_key(q): (s, ["internet_sales"]) for q, s in BOOK.items()}
     monkeypatch.setattr(chat, "golden_sql", lambda d: book)
     state = f"sqlite:///{(tmp_path / 'state.sqlite').as_posix()}"
@@ -310,7 +310,7 @@ def test_cli_with_a_user_goes_through_the_session(db: Path, tmp_path: Path,
 
 def test_cli_without_a_user_is_stateless(db: Path, capsys: pytest.CaptureFixture[str],
                                          monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting.providers.fake import question_key
+    from agentic_reporting.core.providers.fake import question_key
     monkeypatch.delenv("REPORT_USER", raising=False)
     book = {question_key(q): (s, ["internet_sales"]) for q, s in BOOK.items()}
     monkeypatch.setattr(chat, "golden_sql", lambda d: book)

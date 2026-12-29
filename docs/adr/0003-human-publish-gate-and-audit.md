@@ -38,8 +38,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite
-python -m agentic_reporting.run --resume --thread <t> --decision approve --role approver
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite
+python -m agentic_reporting.agents.report.run --resume --thread <t> --decision approve --role approver
 ```
 
 ## In short

@@ -42,14 +42,14 @@ pytest.importorskip("pyshacl")
 from rdflib import OWL, RDF, RDFS, SKOS  # noqa: E402
 from test_ontology import MINI  # noqa: E402
 
-from agentic_reporting import graphdb  # noqa: E402
-from agentic_reporting import ontology as onto  # noqa: E402
-from agentic_reporting import text_to_cypher as t2c  # noqa: E402
-from agentic_reporting.documents import slug  # noqa: E402
-from agentic_reporting.providers.base import LLMResponse  # noqa: E402
-from agentic_reporting.providers.fake import FakeCypherProvider  # noqa: E402
-from agentic_reporting.schema_graph import build_schema_graph, link  # noqa: E402
-from agentic_reporting.values import build_value_index  # noqa: E402
+from agentic_reporting.agents.sales_chat import text_to_cypher as t2c  # noqa: E402
+from agentic_reporting.core.providers.base import LLMResponse  # noqa: E402
+from agentic_reporting.core.providers.fake import FakeCypherProvider  # noqa: E402
+from agentic_reporting.data import graphdb  # noqa: E402
+from agentic_reporting.data import ontology as onto  # noqa: E402
+from agentic_reporting.data.documents import slug  # noqa: E402
+from agentic_reporting.data.schema_graph import build_schema_graph, link  # noqa: E402
+from agentic_reporting.data.values import build_value_index  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AW = ROOT / "samples" / "adventureworks.sqlite"

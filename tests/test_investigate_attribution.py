@@ -28,8 +28,8 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting.investigate import checker, writer
-from agentic_reporting.investigate.wire import WireInvestigation
+from agentic_reporting.agents.investigation import checker, writer
+from agentic_reporting.agents.investigation.wire import WireInvestigation
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -49,9 +49,9 @@ def dec(*summaries: str) -> RoleFake:
 
 def dec_lines():
     """The December run's writer lines, as the writer builds them, with no model call."""
-    from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import run_cut
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation import agents
+    from agentic_reporting.agents.investigation.cuts import run_cut
+    from agentic_reporting.agents.investigation.tasks import Task
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
     run.board.add([t])
@@ -128,9 +128,9 @@ def test_a_phrase_after_the_right_part_in_another_tense_passes() -> None:
 
 
 def test_the_codes_own_lines_still_pass() -> None:
-    from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import CutOptions, run_cut
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation import agents
+    from agentic_reporting.agents.investigation.cuts import CutOptions, run_cut
+    from agentic_reporting.agents.investigation.tasks import Task
     run, ln = dec_lines()
     for line in ln.lines:
         assert checker.attribution_problems(line, ln, writer._years(run, ln),
@@ -138,7 +138,7 @@ def test_the_codes_own_lines_still_pass() -> None:
     # a drill-down's "moved the other way inside X" and the promotion-type line
     t = Task(id="t2", agent="sales", ask="Inside Reseller?")
     run.board.add([t])
-    from agentic_reporting.investigate.plan import Within
+    from agentic_reporting.agents.investigation.plan import Within
     found = [agents.cut_finding(run, t, run_cut(run.scope, name, run.periods, run.db,
                                                 CutOptions(within=Within(dimension="channel",
                                                                          member="Reseller"))))
@@ -196,7 +196,7 @@ def test_end_to_end_two_wrong_summaries_give_the_code_lines() -> None:
 def test_the_q1_real_summary_passes(tmp_path) -> None:
     """The saved real Q1 summary (chip 2): a drill-down mover, a part that moved the other way,
     two promotions with their dates."""
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     text = ("Reseller sales rose by 3,008,385, with Touring Bikes accounting for 2,146,858 of the "
             "change while Road Bikes moved the other way. At the same time, the Touring-3000 "
             "Promotion and Touring-1000 Promotion ran from 2012-12-28 to 2013-03-29.")
@@ -215,10 +215,10 @@ def test_the_q1_real_summary_passes(tmp_path) -> None:
 
 def _dec_with_drill():
     """December's lines with Reseller split by product category inside it."""
-    from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import CutOptions, run_cut
-    from agentic_reporting.investigate.plan import Within
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation import agents
+    from agentic_reporting.agents.investigation.cuts import CutOptions, run_cut
+    from agentic_reporting.agents.investigation.plan import Within
+    from agentic_reporting.agents.investigation.tasks import Task
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
     run.board.add([t])
@@ -268,10 +268,10 @@ def test_a_sentence_that_mixes_the_bases_fails() -> None:
 
 def test_inside_a_mover_against_the_total_the_shares_are_of_its_own_change() -> None:
     """Internet rose while the total fell: inside Internet the shares are of Internet's rise."""
-    from agentic_reporting.investigate import agents
-    from agentic_reporting.investigate.cuts import CutOptions, run_cut
-    from agentic_reporting.investigate.plan import Within
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation import agents
+    from agentic_reporting.agents.investigation.cuts import CutOptions, run_cut
+    from agentic_reporting.agents.investigation.plan import Within
+    from agentic_reporting.agents.investigation.tasks import Task
     run = make_run(DEC, dec())
     t = Task(id="t1", agent="sales", ask="Which parts?")
     cut = run_cut(run.scope, "product_category", run.periods, run.db,
@@ -301,7 +301,7 @@ def test_a_sentence_that_only_repeats_the_headline_is_dropped() -> None:
 
 
 def test_a_percent_headline_repeat_is_dropped_and_all_dropped_means_code_lines() -> None:
-    from agentic_reporting.investigate.lines import Lines
+    from agentic_reporting.agents.investigation.lines import Lines
     run = make_run("Why did gross margin percent change in Q1 2013?", dec())
     ln = Lines(run.scope)
     writer.headline(run, ln)

@@ -63,7 +63,7 @@ helps for style and tone. For numbers it has two problems:
 * It may give a different verdict on the same text tomorrow.
 
 A check that decides whether a number reaches a board must be **deterministic**: same input,
-same answer, every time, and explainable line by line. So `agentic_reporting/check.py` is
+same answer, every time, and explainable line by line. So `agentic_reporting/core/check.py` is
 regular expressions and arithmetic. No model is involved, ever. That rule is written in the
 repo's instructions.
 

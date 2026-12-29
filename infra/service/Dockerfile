@@ -58,5 +58,5 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
 # --proxy-headers: trust X-Forwarded-* from the load balancer or the adapter.
 # --timeout-keep-alive 75: longer than the load balancer's 60 s idle timeout, so the balancer
 # always closes first (otherwise it can reuse a connection uvicorn just closed: a 502).
-CMD ["uvicorn", "agentic_reporting.service:app", "--host", "0.0.0.0", "--port", "8080", \
+CMD ["uvicorn", "agentic_reporting.api.service:app", "--host", "0.0.0.0", "--port", "8080", \
      "--proxy-headers", "--forwarded-allow-ips", "*", "--timeout-keep-alive", "75", "--no-server-header"]

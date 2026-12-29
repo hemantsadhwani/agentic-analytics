@@ -71,7 +71,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.ingest samples/documents/*.pdf --vision fake      # $0, offline
+python -m agentic_reporting.data.ingest samples/documents/*.pdf --vision fake      # $0, offline
 python -m eval.ingest_eval --fake                                             # the harness, $0
 python -m eval.parser_bench                                                   # the parser choice, $0
 ```
@@ -93,10 +93,10 @@ python -m eval.parser_bench                                                   # 
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 ### Files
-`agentic_reporting/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
+`agentic_reporting/data/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
 `bda.py`, one `ParseResult` shape), `describe.py` (captions, scan reads, the confirm rule),
 `chunker.py`, `checks.py`, `indexer.py`, `workspace.py` (the store and its keys), `steps.py`,
-`handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/doc_index.py`.
+`handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/data/doc_index.py`.
 Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,
 `eval/vision_bench.py`, `eval/ingest_eval.py`; the sealed questions:
 `eval/datasets/golden/ingest_questions_adventureworks.json`.

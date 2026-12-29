@@ -17,17 +17,17 @@ import pytest
 
 pytest.importorskip("mcp")
 
-from agentic_reporting.chat import AskOptions, ask, main, render  # noqa: E402
-from agentic_reporting.forecast_chat import (  # noqa: E402
+from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, main, render  # noqa: E402
+from agentic_reporting.agents.sales_chat.forecast_chat import (  # noqa: E402
     Forecasts,
     check_pick,
     hedge_problems,
     is_forecast_question,
     time_slots,
 )
-from agentic_reporting.providers import fake  # noqa: E402
-from agentic_reporting.providers.base import LLMResponse, ToolPick, pick_tool  # noqa: E402
-from agentic_reporting.providers.converse_provider import (  # noqa: E402
+from agentic_reporting.core.providers import fake  # noqa: E402
+from agentic_reporting.core.providers.base import LLMResponse, ToolPick, pick_tool  # noqa: E402
+from agentic_reporting.core.providers.converse_provider import (  # noqa: E402
     BedrockConverseProvider,
     input_schema,
 )
@@ -354,7 +354,7 @@ class Replays(fake.FakeToolPicker):
 @pytest.fixture
 def mcp_calls(monkeypatch) -> list[tuple[str, dict[str, Any]]]:
     """Every tool call the route sends over MCP, as (name, arguments)."""
-    from agentic_reporting import forecast_chat
+    from agentic_reporting.agents.sales_chat import forecast_chat
     sent: list[tuple[str, dict[str, Any]]] = []
     real = forecast_chat.call
 
@@ -439,7 +439,7 @@ def test_time_words_code_did_not_turn_into_months_keep_the_models_period(db, fst
 
 
 def test_drop_unasked_is_pure_and_narrow() -> None:
-    from agentic_reporting.forecast_chat import drop_unasked
+    from agentic_reporting.agents.sales_chat.forecast_chat import drop_unasked
     args = {"level": "category", "category": "Bikes", "horizon_months": 1, "territory": "All"}
     assert drop_unasked("get_forecast", args, TOOLS, BIKES) == (
         {"level": "category", "category": "Bikes", "horizon_months": 1}, {"territory": "All"})
@@ -477,7 +477,7 @@ BIKES_ONLY = {"level": "category", "category": "Bikes", "series_id": "Bikes"}
 
 
 def offered(rest: str, resolved: dict[str, Any], tools: list[dict[str, Any]] = TOOLS) -> list[str]:
-    from agentic_reporting.forecast_chat import offered_tools
+    from agentic_reporting.agents.sales_chat.forecast_chat import offered_tools
     return [t["name"] for t in offered_tools(rest, tools, resolved)]
 
 
@@ -497,7 +497,7 @@ def test_intent_words_offer_only_the_tool_that_answers_them(rest, resolved, name
 
 
 def test_no_intent_word_offers_exactly_what_fits_as_before() -> None:
-    from agentic_reporting.forecast_chat import fitting_tools
+    from agentic_reporting.agents.sales_chat.forecast_chat import fitting_tools
     for rest, resolved in [("What is the forecast for  next month?", BIKES),
                            # "how well" with months ahead asks for the forecast, not its accuracy
                            ("How well do we expect  to sell next quarter?",
@@ -544,7 +544,7 @@ def test_an_inferred_level_is_not_sent_to_a_listing(db, fstore, mcp_calls) -> No
     """ "How accurate is the forecast?" names no series. Code infers level 'total' to pick a
     series; backtest_report's level defaults to null (all levels), so the inferred level is
     dropped: the answer covers every level, as the question asked (Gemma's live pick)."""
-    from agentic_reporting.forecast_chat import drop_unasked
+    from agentic_reporting.agents.sales_chat.forecast_chat import drop_unasked
     assert drop_unasked("backtest_report", {"level": "total"}, TOOLS, TOTAL) == (
         {}, {"level": "total"})
     assert drop_unasked("get_forecast", {"level": "total"}, TOOLS, TOTAL) == (
@@ -559,8 +559,8 @@ def test_an_inferred_level_is_not_sent_to_a_listing(db, fstore, mcp_calls) -> No
 def test_a_fabricated_number_never_reaches_the_answer(db, fstore, monkeypatch) -> None:
     """Only a table the chat does not know goes to the model writer (a sixth server tool);
     its invented number fails the check twice and code writes the text instead."""
-    from agentic_reporting.blocks import Summary, Working, blocks_from_answer
-    from agentic_reporting.demo_api import public
+    from agentic_reporting.agents.sales_chat.blocks import Summary, Working, blocks_from_answer
+    from agentic_reporting.api.demo_api import public
     add_sixth_tool(monkeypatch)
     a = chat("How many series does the forecast have?", db, fstore, picker=PicksSixth(),
              answer=fake.FabricatingProvider())
@@ -603,7 +603,7 @@ def test_each_tools_sentence_ties_every_number_to_its_meaning(db, fstore, q, tex
 
 def test_a_long_table_names_the_first_items_and_points_to_the_table() -> None:
     """No count of what was left out: a count would be a number no row holds."""
-    from agentic_reporting.forecast_chat import drivers_sentence
+    from agentic_reporting.agents.sales_chat.forecast_chat import drivers_sentence
     rows = [[f"d{i}", 10 - i, "up"] for i in range(8)]
     text = drivers_sentence(["driver", "contribution_units", "direction"], rows,
                             {"series_id": "total", "period": "2013-12"})
@@ -639,8 +639,8 @@ class Counts(fake.FabricatingProvider):
 def test_months_are_never_alternatives_each_number_has_its_month(db, fstore, q, text) -> None:
     """Live on 8 Dec 2026 Gemma wrote "projected to be 17180, 19408, or 22914" for a quarter.
     Code now writes these: each p50 with its month, no model call, no number not in a row."""
-    from agentic_reporting.check import scan
-    from agentic_reporting.data import table_result
+    from agentic_reporting.core.check import scan
+    from agentic_reporting.data.query import table_result
     writer = Counts()
     a = chat(q, db, fstore, answer=writer)
     assert a.status == "answered" and a.answer_mode == "template" and writer.n == 0
@@ -660,9 +660,9 @@ class WillProvider(fake.FactsFakeProvider):
 def test_the_hedge_rule_repairs_a_forecast_stated_as_fact() -> None:
     """Every p50-by-month table is now written by code; the hedge rule still guards a model
     sentence over any other table with a p50 column (a tool the chat has not seen yet)."""
-    from agentic_reporting.chat import ChatAnswer
-    from agentic_reporting.data import table_result
-    from agentic_reporting.forecast_chat import write_answer
+    from agentic_reporting.agents.sales_chat.chat import ChatAnswer
+    from agentic_reporting.agents.sales_chat.forecast_chat import write_answer
+    from agentic_reporting.data.query import table_result
     prov = WillProvider()
     ans = ChatAnswer("answered", "What demand do we expect?", "", route="forecast")
     result = table_result(["series_id", "p50"], [["Accessories", 900], ["Bikes", 570]])
@@ -826,7 +826,7 @@ def test_cli_exit_codes(db: Path, fstore: str, capsys) -> None:
 
 def test_demand_alone_is_a_question_about_the_past() -> None:
     """ "Demand" with no forecast word and no future time phrase goes to the SQL route."""
-    from agentic_reporting.forecast_chat import is_forecast_question
+    from agentic_reporting.agents.sales_chat.forecast_chat import is_forecast_question
 
     assert not is_forecast_question("What was demand for Bikes last month?")
     assert is_forecast_question("What demand do we expect for Bikes next quarter?")
@@ -835,7 +835,7 @@ def test_demand_alone_is_a_question_about_the_past() -> None:
 def test_only_tools_that_fit_the_question_are_offered():
     """Live on AWS (5 Dec 2026) Gemma chose forecast_vs_actual for a 'next quarter' question.
     A tool that cannot take the period asked for is not offered; none fitting = all offered."""
-    from agentic_reporting.forecast_chat import fitting_tools
+    from agentic_reporting.agents.sales_chat.forecast_chat import fitting_tools
 
     def tool(name, props, required=()):
         return {"name": name, "input_schema": {"properties": {p: {} for p in props},
@@ -852,7 +852,7 @@ def test_only_tools_that_fit_the_question_are_offered():
 
 def test_a_flat_middle_forecast_is_said_in_words() -> None:
     """Bikes in Germany: 256, 256, 256 looked like a fault on the chart (9 Dec 2026)."""
-    from agentic_reporting.forecast_chat import months_sentence
+    from agentic_reporting.agents.sales_chat.forecast_chat import months_sentence
     cols = ["series_id", "category", "territory", "period", "p10", "p50", "p90"]
     flat = [["Bikes|Germany", "Bikes", "Germany", m, 160, 256, 505]
             for m in ("2013-12", "2014-01", "2014-02")]

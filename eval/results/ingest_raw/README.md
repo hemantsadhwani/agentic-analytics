@@ -11,5 +11,5 @@ documents in `samples/documents/`, captured once on 16 Dec 2026 from ap-south-1 
   and generative fields on, Markdown text format.
 
 The AWS account id is replaced by `000000000000`. Nothing else was edited. The adapters in
-`agentic_reporting/ingest/parsers/` are tested against these files, and `eval/parser_bench.py`
+`agentic_reporting/data/ingest/parsers/` are tested against these files, and `eval/parser_bench.py`
 scores them against `samples/documents/truth.json` without paying for the calls again.

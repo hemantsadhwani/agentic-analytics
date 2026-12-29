@@ -9,10 +9,10 @@ import pytest
 
 pytest.importorskip("boto3")
 
-from agentic_reporting.aws_clients import bedrock_runtime
-from agentic_reporting.embeddings import BedrockEmbedder
-from agentic_reporting.guardrail import READ_SECONDS, BedrockGuardrail
-from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+from agentic_reporting.core.aws_clients import bedrock_runtime
+from agentic_reporting.core.guardrail import READ_SECONDS, BedrockGuardrail
+from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
+from agentic_reporting.data.embeddings import BedrockEmbedder
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +44,7 @@ def test_the_guardrail_has_its_own_short_limit(monkeypatch):
 
 def test_a_service_that_never_answers_lets_the_answer_through(monkeypatch):
     """A real socket that accepts the call and stays silent: the guardrail gives up and says so."""
-    monkeypatch.setattr("agentic_reporting.guardrail.READ_SECONDS", 0.3)
+    monkeypatch.setattr("agentic_reporting.core.guardrail.READ_SECONDS", 0.3)
     with socket.create_server(("127.0.0.1", 0)) as silent:
         monkeypatch.setenv("AWS_ENDPOINT_URL_BEDROCK_RUNTIME", f"http://127.0.0.1:{silent.getsockname()[1]}")
         started = time.perf_counter()

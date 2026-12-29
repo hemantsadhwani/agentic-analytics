@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from agentic_reporting.check import check_section, redact
+from agentic_reporting.core.check import check_section, redact
 
 FACTS = {"revenue[0]": 33661.95, "units[0]": 155, "change_pct[0]": -9.8,
          "share[0]": 0.125, "zero[0]": 0}

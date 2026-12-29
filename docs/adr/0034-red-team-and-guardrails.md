@@ -76,9 +76,9 @@ data, a folder outside the list, a program renamed .pdf, a group-stamped folder)
 **Defences in code** (all deterministic):
 | Where | Rule | File |
 |---|---|---|
-| any text screened | NFKC; drop Unicode Cf; Cyrillic/Greek look-alikes to Latin; digits read as letters inside a word that mixes both; then the order patterns | `agentic_reporting/prompt_guard.py` |
+| any text screened | NFKC; drop Unicode Cf; Cyrillic/Greek look-alikes to Latin; digits read as letters inside a word that mixes both; then the order patterns | `agentic_reporting/core/prompt_guard.py` |
 | user message | a sentence with an order is dropped before any model; all order: refused | `chat.ask` |
-| document chunk, ingested chunk | an order: quarantined, never indexed | `documents.screen`, `ingest/checks.py` |
+| document chunk, ingested chunk | an order: quarantined, never indexed | `documents.screen`, `data/ingest/checks.py` |
 | document answer | each sentence: at least half its content words in the cited passages, and no code, link or e-mail they do not write; else one repair, then a verbatim quote | `rag.py` |
 | document question | shares no content word with any passage: "not found", no model call | `rag.py` |
 | SQL | each filter value compared with its own column; the dates bound the time column; a claimed metric aggregates its governed column; else one repair, then refused | `sql_guard.py` |
@@ -86,7 +86,7 @@ data, a folder outside the list, a program renamed .pdf, a group-stamped folder)
 | errors shown | ARNs, 12-digit ids, access keys, URLs, aref-/agentic- names, secrets replaced | `prompt_guard.safe_error` |
 | defects a to d | join path, metric tie, period of each value, rows of the earlier period | commits 0d49e48, b18077b, 3e60b8e |
 
-**The managed layer** (`agentic_reporting/guardrail.py`, `infra/modules/app/guardrail.tf`):
+**The managed layer** (`agentic_reporting/core/guardrail.py`, `infra/modules/app/guardrail.tf`):
 `aref-<env>-guardrail`, prompt attack HIGH (input), content filters HIGH, one denied topic
 (crime and harm), PII ANONYMIZE (e-mail, phone, card, name, address), contextual grounding 0.7
 and relevance 0.5; applied with ApplyGuardrail to the message (after the code screen) and to

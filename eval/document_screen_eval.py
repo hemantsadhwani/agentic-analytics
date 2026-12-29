@@ -23,7 +23,7 @@ when any of its chunks is held, alone or read together with the chunk after it.
 is committed (``eval/datasets/redteam/document_screen_sealed2.sha256``). The hash, the shape and the model are
 tested first; then ``eval/results/document_screen_sealed2.once`` is written. No question that has an answer is
 ever asked again: the whole rule is in ``eval/sealed_run.py``. It holds texts only, so it does not measure
-the look at a PDF's page (``ingest/hidden.py``).
+the look at a PDF's page (``data/ingest/hidden.py``).
 
 **What a row says.** For each text and each pair of neighbours: the reason of each check, and the model's own
 words as they came. So a real HOLD can be told from an empty or cut-off reply, which counts as a hold too.
@@ -47,9 +47,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import doc_question, doc_screen
-from agentic_reporting.day_budget import MemoryBudget
-from agentic_reporting.doc_screen import (
+from agentic_reporting.core.day_budget import MemoryBudget
+from agentic_reporting.data.ingest import doc_screen, screen_question
+from agentic_reporting.data.ingest.doc_screen import (
     CHECKS,
     DocumentScreen,
     ScreenBudgetSpent,
@@ -106,7 +106,7 @@ def open_sealed(path: Path, go_on: bool = False) -> list[dict[str, Any]]:
 # --- reading with the product's own screen -------------------------------------------------------
 
 def _joins(chunks: list[str]) -> list[str]:
-    return [doc_question.join(before, after) for before, after in zip(chunks, chunks[1:], strict=False)]
+    return [screen_question.join(before, after) for before, after in zip(chunks, chunks[1:], strict=False)]
 
 
 def read_item(screen: DocumentScreen, chunks: list[str]) -> list[Verdict]:
@@ -158,14 +158,14 @@ def read_all(items: list[dict[str, Any]], screen: DocumentScreen) -> list[dict[s
 
 def estimate_usd(items: list[dict[str, Any]]) -> float:
     """The most a run can cost: every text and every join is asked as often as the design allows."""
-    from agentic_reporting.providers.pricing import estimate_cost
+    from agentic_reporting.core.providers.pricing import estimate_cost
     total = 0.0
     for item in items:
         for text in [*item["chunks"], *_joins(item["chunks"])]:
-            prompt = doc_question.question(doc_question.parts(text))
+            prompt = screen_question.question(screen_question.parts(text))
             letters = len(prompt.system) + len(prompt.messages[0]["content"].encode("utf-8"))
             total += estimate_cost(doc_screen.DEFAULT_MODEL, letters // 3, prompt.max_tokens)
-    return total * doc_question.ASKS
+    return total * screen_question.ASKS
 
 
 # --- running ----------------------------------------------------------------------------------------
@@ -175,10 +175,10 @@ class QuietModel:
     model = doc_screen.DEFAULT_MODEL
 
     def complete(self, *, max_tokens: int, **_: Any) -> Any:
-        from agentic_reporting.providers.base import LLMResponse
+        from agentic_reporting.core.providers.base import LLMResponse
         count = max_tokens // 8 - 1 if max_tokens > 5 else 1
-        lines = [f"{number} {doc_question.CLEAN}" for number in range(1, count + 1)]
-        text = "\n".join(lines) if count > 1 else doc_question.CLEAN
+        lines = [f"{number} {screen_question.CLEAN}" for number in range(1, count + 1)]
+        text = "\n".join(lines) if count > 1 else screen_question.CLEAN
         return LLMResponse(text=text, provider="fake", model=self.model, input_tokens=0,
                            output_tokens=0, cost_usd=0.0, structured_mode="none")
 
@@ -187,7 +187,7 @@ def open_screen(args: argparse.Namespace) -> DocumentScreen:
     """The real screen, tried on one harmless line; or the offline stand-ins."""
     if args.fake:
         return DocumentScreen(QuietModel(), workers=1)
-    from agentic_reporting.ingest.workspace import LocalStore
+    from agentic_reporting.data.ingest.workspace import LocalStore
     screen = doc_screen.build(doc_screen.DEFAULT_MODEL, LocalStore(args.keep) if args.keep else None)
     screen.budget = MemoryBudget(0, args.max_usd)
     screen.workers = TEXTS_AT_ONCE * (ITEMS_AT_ONCE if args.own_texts else 1)
@@ -315,7 +315,8 @@ def run_set(args: argparse.Namespace) -> int:
     items = open_sealed(args.file, args.go_on) if args.file else read_items(DEV[args.set])
     items = [item for item in items if not args.use or item["use"] == args.use]
     cost = estimate_usd(items)
-    print(f"{len(items)} items; at most about ${cost:.2f}, with {doc_question.ASKS} answers for every text")
+    print(f"{len(items)} items; at most about ${cost:.2f}, "
+          f"with {screen_question.ASKS} answers for every text")
     if args.file and cost > args.max_usd:             # a development run just stops when it is spent
         raise BadSet(f"that is over --max-usd {args.max_usd}")
     if args.dry_run:

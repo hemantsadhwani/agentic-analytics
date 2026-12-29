@@ -14,7 +14,8 @@ ap-south-1. The bootstrap's local state is `infra/bootstrap/terraform.tfstate` (
 ## Layout
 
 ```
-agentic_reporting/     the package (spec, data, draft, check, graph, render (+ render_html: one self-contained page,
+agentic_reporting/     the package: agents/ (one folder for each agent), core/ (what they share), data/ (reading data),
+                       api/ (the HTTP edge). Inside them (spec, query, draft, check, graph, render (+ render_html: one self-contained page,
                        tiles/decisions/SVG charts drawn from query rows), audit, run;
                        schema_graph + sql_writer + ask = question → linked schema subset → SQL → read-only result;
                        chat = the chatbot: values (entity index, specs/entities.yaml) + timeframe (dates anchored
@@ -29,8 +30,8 @@ agentic_reporting/     the package (spec, data, draft, check, graph, render (+ r
                        vectors_memory = the stand-in for tests, offline evals and the fake provider only;
                        infra/document_index.py makes and fills it before every plan (Terraform AWS 5 cannot);
                        contract test on both: TEST_VECTOR_BUCKET=<a test bucket>. Regions: ADR-0042
-agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
-                       error shape, OpenAPI at /docs); create_app only joins the routers in agentic_reporting/routes/
+agentic_reporting/api/service.py   the agent service (ADR-0029): FastAPI on uvicorn, the HTTP edge only (typed requests, one
+                       error shape, OpenAPI at /docs); create_app only joins the routers in agentic_reporting/api/routes/
                        (ops, chat, me, reviews: top-level route functions; shared parts on app.state.edge); wraps demo_api.Demo / cloud_api.CloudApp / web_api.Web unchanged;
                        tokens.py verifies Cognito access tokens IN the service (RS256, JWKS); chat core on one thread
                        per process (SQLite handles); /api/ask/stream = SSE progress, never tokens. One image
@@ -41,12 +42,12 @@ agentic_reporting/service.py   the agent service (ADR-0029): FastAPI on uvicorn,
                        the zip functions aref-{dev,prod}-chat are kept.
                        Local runs need a venv with mcp>=2.3: the shared .venv-win pins mcp<2 for yantra, so use
                        ../.venv-ar (made 7 Dec 2026)
-agentic_reporting/providers/   Provider protocol + fake, bedrock-converse, ollama; openai_compat = the self-hosted reader
+agentic_reporting/core/providers/   Provider protocol + fake, bedrock-converse, ollama; openai_compat = the self-hosted reader
 specs/                 report templates (YAML): sales_mbr, ops_weekly; metrics.yaml = governed metric definitions
 skills/                reports as skills (ADR-0017): monthly-business-review, quarterly-business-review;
                        investigate-a-change/ = the investigation PLAYBOOK (ADR-0035; no report.yaml): SKILL.md,
                        CHANGELOG.md, rules.yaml (caps, cause words, data-gap share), agents.yaml (agent catalogue,
-                       standard plan, cuts and follow-up), prompts/; read and validated by investigate/playbook.py (once
+                       standard plan, cuts and follow-up), prompts/; read and validated by agents/investigation/playbook.py (once
                        per process, cached). Only prompts/ (and the cause words, into the writer prompt) reach a model
 forecasting/           demand forecasting (ADR-0010..0013, 0018): data checks, backtest, promotion gate, MLflow,
                        batch store read by the MCP server; the chat picks MCP tools, code checks the pick
@@ -54,7 +55,7 @@ finetuning/            fine-tuning, map in finetuning/README.md: reader/ = the q
                        generate.py builds data/reader/ deterministically, $0, every label checked by the product's own
                        parsers); train_job.py + nova.py = the Nova training request it uses; data/ (big files git-ignored,
                        manifest committed); models/ = model cards only, weights in S3
-agentic_reporting/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
+agentic_reporting/core/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
 infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app + envs/dev + envs/prod (Terraform),
                        plan_guard.py, image_promote.py, smoke.py (--site: page, headers, old addresses, AG-UI stream),
                        site_upload.py (web.zip: pack once, upload assets -> root files -> index.html, never delete),
@@ -76,7 +77,7 @@ sales_pipeline/        sales data through raw, silver, gold (ADR-0047; extra [sa
                        contract or metrics.yaml makes a new version. Proof: `python -m eval.sales_gold_eval` (27 golden
                        questions, every cell). Runbook docs/runbooks/sales_pipeline.md
 warehouse              numbers in Aurora DSQL (ADR-0050): sales_warehouse = off | load | read. Dev reads it since 28 Dec 2026, prod off. Models keep
-                       writing SQLite's SQL; agentic_reporting/postgres_sql.py translates it inside data.run_query, after SQLite
+                       writing SQLite's SQL; agentic_reporting/data/postgres_sql.py translates it inside query.run_query, after SQLite
                        checked it on the names file (no sales rows). Writers: sales_pipeline/warehouse_load.py and
                        forecasting/warehouse_store.py. Tests need TEST_POSTGRES_URL. Proof: `python -m eval.warehouse_parity_eval`
 samples/               SYNTHETIC data generators (seeded); *.sqlite are git-ignored;
@@ -101,14 +102,14 @@ docs/                  architecture.md, adr/0001-0006 (0005 = schema graph: the 
                        graph + the ontology layer: OWL/SKOS/SHACL/SPARQL built, Neo4j + Cypher built; 0008 = agents on
                        Kubernetes (EKS), models serverless on Bedrock, no GPU, AgentCore/ECS rejected, scheduling in-cluster,
                        Postgres checkpoints: DECIDED 26 Nov, not deployed); data/ = AdventureWorks
-agentic_reporting/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (public chat, signed-in chat, reports;
+agentic_reporting/core/day_budget.py   ADR-0044, step 1: the ONE dollar cap a day (public chat, signed-in chat, reports;
                        table aref-<env>-budget; caps set in infra/envs/*/main.tf). chat_limits = questions per person and
-                       together. report_run = the report Lambda's work. providers/backup.py = the backup model
+                       together. report_run = the report Lambda's work. core/providers/backup.py = the backup model
                        (BACKUP_MODEL; one try each; line model_backup + alarm). answer_cache.py = kept SQL answers, OFF
                        (ANSWER_CACHE unset). secret_store.py = a secret by value or from Secrets Manager. Terraform:
                        capacity.tf (demo | full; full is designed, never applied), backup.tf, secrets.tf.
                        Threads and paused runs are deleted 90 days after their last use
-agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Functions job, and past cases (S3 Vectors).
+agentic_reporting/agents/investigation/long/   ADR-0049: a "why" question as a Step Functions job, and past cases (S3 Vectors).
                        ON in dev, OFF in prod (Terraform long_investigations_enabled); needs no new permission, only
                        the case index first (docs/runbooks/long_investigations.md). Starts under a quick one that hit
                        a limit (web ContinueLong.tsx); nobody approves an answer. data.py = the job's own copy of the
@@ -117,15 +118,15 @@ agentic_reporting/long_investigation/   ADR-0049: a "why" question as a Step Fun
                        cases.py = where a change sat, never a figure. Limits: skills/investigate-a-change/long.yaml.
                        eval/state_machine.py runs the deployed definition file in tests/test_long_*.py;
                        eval/long_investigation_eval.py --fake runs in CI. Off (switches.py), the service loads none of its
-                       modules and no langgraph (tests/test_long_routes.py); on, create_app loads routes/long.py, which
+                       modules and no langgraph (tests/test_long_routes.py); on, create_app loads api/routes/long.py, which
                        loads it. "Forget everything" loads forget.py alone, also while off
-agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
+agentic_reporting/core/tracing.py   tracing with OpenTelemetry and its GenAI names (extra [observe] = opentelemetry-sdk;
                        ADR-0037, replaces Langfuse / ADR-0009). Off unless AR_TRACE_EXPORT = log (one JSON line per
                        span on stdout) or otlp (CloudWatch's OTLP address, SigV4, JSON; trace_export.py holds both
                        routes); AR_TRACING=off wins. Spans come from two existing seams: progress.stage (every chat
                        step; tools = execute_tool <name>, checks = guardrail) and progress.task (each agent's task =
                        invoke_agent <agent>), plus get_provider() wrapping every model call (chat <model>, tokens,
-                       aref.cost_usd). One trace across both agents: demand_review/client.py sends `traceparent`,
+                       aref.cost_usd). One trace across both agents: core/demand_review/client.py sends `traceparent`,
                        demand_agent/door.py takes it only after sign-in, lambda_front.worker_event hands the door's
                        span to the worker. No thread, no collector; flush() at the end of each request. No text in
                        spans unless AR_TRACE_CONTENT=1. Our own tracer provider, never the global one. Fails open.
@@ -142,27 +143,27 @@ agentic_reporting/tracing.py   tracing with OpenTelemetry and its GenAI names (e
                        permission). jsonlines.py = the ONE writer of JSON log lines (one write under one lock:
                        print() let parallel agents glue two lines into one event). dashboard.tf = CloudWatch
                        dashboard <env>-overview (deploy role may manage aref-dev-*/aref-prod-* dashboards)
-ontology/              GENERATED from specs/ by agentic_reporting/ontology.py (extra [ontology]: rdflib, pyshacl):
+ontology/              GENERATED from specs/ by agentic_reporting/data/ontology.py (extra [ontology]: rdflib, pyshacl):
                        OWL classes, SKOS vocabulary, SHACL shapes. Never edit by hand: change specs/entities.yaml
                        or metrics.yaml, run `make ontology`; `make ontology-check` and CI job `ontology` fail on drift
-agentic_reporting/graphdb.py   the graph in a graph DB (ADR-0030; extra [graphdb]: neo4j driver + boto3 + [ontology]):
+agentic_reporting/data/graphdb.py   the graph in a graph DB (ADR-0030; extra [graphdb]: neo4j driver + boto3 + [ontology]):
                        RDF → labelled property graph, labels/types from the OWL TBox, loaded under a namespace label
                        (default :AgenticKG), idempotent; diff() = parity node by node and edge by edge; CypherKG = the
                        Cypher twins of the SPARQL helpers. Two backends, ONE Cypher dialect (Neptune's subset: no list
                        properties (a|b text), static labels, no constraint DDL, nodes found by ~id = <ns>/<iri>):
                        NeptuneBackend = DEPLOYED (Neptune Analytics graph session, env NEPTUNE_GRAPH_ID, IAM-signed,
                        retries "resubmit"); Neo4jBackend = CI test engine only. AdventureWorks: 1,644 nodes, 3,117 rels (dev and prod, 16 Dec 2026; 1,623 and 3,101 before the promotion and data-note chunks)
-agentic_reporting/graph_chat.py   the graph route in chat (ADR-0030): is_graph_question (code rule from entity labels +
+agentic_reporting/agents/sales_chat/graph_chat.py   the graph route in chat (ADR-0030): is_graph_question (code rule from entity labels +
                        relation words; all golden graph Qs yes, all document Qs no) → text_to_cypher with the SQL model,
                        DeepSeek V3.2 fallback once on refusal → answer = template over rows; refused → documents route.
                        cloud_api builds it when NEPTUNE_GRAPH_ID is set; health reports knowledge_graph
 infra/neptune_graph.py   ensure/show/delete the graph session by name (aref-dev-kg g-6rf99icqi5, aref-prod-kg): Terraform's
                        provider cannot create graph sessions (7 Dec 2026), so this script owns it and Terraform gets
                        var.kg_graph_id (infra/modules/app/graph.tf: chat role = ReadDataViaQuery + StartGraph on one graph)
-agentic_reporting/text_to_cypher.py   governed text-to-Cypher: guard (no writes/CALL/apoc, known labels and
+agentic_reporting/agents/sales_chat/text_to_cypher.py   governed text-to-Cypher: guard (no writes/CALL/apoc, known labels and
                        types, typed hops, bounded paths, only resolved names) + namespace scoping + read transaction,
                        timeout, row cap; eval/cypher_eval.py = 24 golden graph questions, answers from SQL
-agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
+agentic_reporting/agents/investigation/   "why did it change" investigations (ADR-0035): gate.py (code: why-word + governed
                        metric + two periods) → measure (investigator.prepare, completeness, cuts) → code_first.py (code
                        measures EVERY split, shows the standard ones + those where a part stands out; the planner plans
                        round 2 only when none does; mode in rules.yaml `planner`, INVESTIGATE_PLANNER, Terraform
@@ -174,7 +175,7 @@ agentic_reporting/investigate/   "why did it change" investigations (ADR-0035): 
                        is the trace) → checker.py (code) → at most one follow-up round → writer.py (code lines + a
                        checked summary, no cause words) → record.py (state store, kind `investigation`, 90 days;
                        log events investigate_*). limits.py = caps + env overrides + the Meter; wire.py = the stream's
-                       typed state; `python -m agentic_reporting.investigate "<q>"` runs one by hand.
+                       typed state; `python -m agentic_reporting.agents.investigation "<q>"` runs one by hand.
                        Switches: INVESTIGATE_ENABLED (Terraform var investigate_enabled, default true; the kill switch)
                        and PLANNER_MODEL (Terraform var planner_model, default deepseek.v3.2), infra/modules/app/investigate.tf;
                        /api/health reports `investigate` {enabled, planner_model, caps}; runbook docs/runbooks/investigations.md
@@ -209,10 +210,10 @@ demand_agent/          the demand-planning agent (ADR-0036): a SECOND agent, dep
                        A review takes about 25 s warm and 45 s cold on dev since release-873ad38 (16 Dec 2026; was 60 and
                        137); on prod since 17 Dec 2026, release-13ecfc0 (docs/evidence/a2a_demand_agent.md, section 10)
                        It stays on Lambda: AgentCore Runtime was tried and its code removed (ADR-0051)
-agentic_reporting/corrections.py   finds "no, I meant ..." and what it names; all that is left of the learning loop
+agentic_reporting/agents/sales_chat/corrections.py   finds "no, I meant ..." and what it names; all that is left of the learning loop
                        (ADR-0046, removed 29 Dec 2026: its proofs failed). No caller yet. Never say that the product learns
                        from its users. chat_audit.py = the chat's hash-chained log
-agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
+agentic_reporting/data/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF in the uploads bucket starts a Step
                        Functions run, one Lambda step per layer (handler.py, steps.py): land (folder -> readers from
                        specs/documents.yaml, source `doc`; size/page/picture caps) -> parse (parsers/: own.py = the CHOSEN
                        choice, pdfplumber + pdfium; textract.py, bda.py = tested adapters) -> describe (describe.py: captions
@@ -220,7 +221,7 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        layer, or a second read by ANOTHER VENDOR's model; confirm() is the rule) -> chunk and stamp
                        (chunker.py) -> check (checks.py: injection, PII, unconfirmed numbers -> quarantine/) -> index
                        (indexer.py: the document's own part of the shared S3 Vectors index, ADR-0041; the chat sees it from
-                       the next question). `python -m agentic_reporting.ingest <pdf>` runs it on a laptop (--vision fake = $0).
+                       the next question). `python -m agentic_reporting.data.ingest <pdf>` runs it on a laptop (--vision fake = $0).
                        Terraform infra/modules/app/ingest.tf (ingest_enabled; true in envs/dev and envs/prod since the
                        owner applied the bootstrap lines on 17 Dec 2026). LIVE ON PROD since 17 Dec 2026 (release-13ecfc0;
                        prod's first run: price list, 17 s, 81 chunks, chat cited it; dev since 452f630). The chat does NOT use the
@@ -231,19 +232,19 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        NOT deployed; PASSED its sealed test (sealed2, 28 Dec 2026: 0 of 60 in, 1 of 60 held; spent). The first design
                        (code patterns + guardrail + model) FAILED its own on 28 Dec 2026: 3 of 60 in, 4 of 40 harmless held.
                        The next change of the question or its rules needs a new sealed set. Parts:
-                       ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py + doc_question.py =
+                       data/ingest/door.py = approved sender (S3's own event) + GuardDuty verdict; doc_screen.py + screen_question.py =
                        one question to DeepSeek V3.2 (long texts in overlapping parts, a hold asked again, 2 of 3 decide);
-                       ingest/hidden.py = words a page does not show, by code; either one holds, FAIL CLOSED. The guardrail is
-                       not in this path, and checks.py's patterns hold a text only while screening is off; ingest/clash.py = prices and sales
-                       against our data, code only, through run_query (our_numbers.py); ingest/decisions.py = a person's release, reject (a text is named
+                       data/ingest/hidden.py = words a page does not show, by code; either one holds, FAIL CLOSED. The guardrail is
+                       not in this path, and checks.py's patterns hold a text only while screening is off; data/ingest/clash.py = prices and sales
+                       against our data, code only, through run_query (our_numbers.py); data/ingest/decisions.py = a person's release, reject (a text is named
                        id@sha256), removal.py + blocked.py = take-out and unblock (only NAMED texts), shown.py =
                        the words a person must read, versions.py = put-back, publishing.py = the live
-                       copy. A change in how a text is read -> raise doc_question.RULES, or old verdicts stay valid.
+                       copy. A change in how a text is read -> raise screen_question.RULES, or old verdicts stay valid.
                        Change one of our own texts -> it needs a verdict in specs/screened_texts.json (CI job `redteam`);
                        a held one needs a PERSON's release (eval/own_texts.py): never give it yourself, never re-run
                        until it passes. A version with no text to show never replaces a live one (NothingToPublish).
                        Eval eval/document_screen_eval.py; the sealed set runs ONCE (rule: eval/sealed_run.py). Runbook docs/runbooks/document_screening.md
-agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
+agentic_reporting/core/demand_review/   the CALLER's side (ADR-0036): client.py = plain HTTP+JSON over httpx, the card pinned
                        to one host, two tokens (Cognito client credentials with ONE scope per call + the signed-in
                        person's access token in X-User-Authorization); views.py = a task as the page sees it; links.py
                        = our record of each review (state table); contract.py = our own copy of the typed parts (a
@@ -255,7 +256,7 @@ agentic_reporting/demand_review/   the CALLER's side (ADR-0036): client.py = pla
                        Runbook docs/runbooks/demand_agent.md
 ```
 
-agentic_reporting/prompt_guard.py   code guards against prompt attacks (ADR-0034): normalise (NFKC, Cf dropped,
+agentic_reporting/core/prompt_guard.py   code guards against prompt attacks (ADR-0034): normalise (NFKC, Cf dropped,
                        look-alikes, digits for letters) then order patterns; strip_orders on the user's message;
                        ungrounded/relevant on document answers (words only; numbers stay with check.py);
                        safe_error on error text. sql_guard.py also holds each filter, date and measure to its
@@ -297,7 +298,7 @@ unless a real call is intended. No `LLM_PROVIDER` = the offline `fake` provider.
 * Generated SQL (ask.py) runs only over the tables the schema graph linked (SQLite authorizer); the
   fake SQL writer is hand-written SQL for the golden questions, so the offline eval proves the
   pipeline, not a model's SQL accuracy. Say so.
-* Keep `check.py` deterministic. No LLM in the checker, ever (the same for `investigate/checker.py`).
+* Keep `check.py` deterministic. No LLM in the checker, ever (the same for `agents/investigation/checker.py`).
 * An investigation starts only from the two AG-UI routes (`/api/agui`, `/api/me/agui`): only they set
   the internal `"investigate": True`; every other route and handler drops it.
 * The two agents share no code path: nothing under `agentic_reporting/` imports `demand_agent`, and `demand_agent`

@@ -28,10 +28,11 @@ moto = pytest.importorskip("moto", reason="moto not installed (pip install -e '.
 from session_helpers import Q_CANADA, book_sql, make_db  # noqa: E402
 from test_skills import make_skill  # noqa: E402
 
-from agentic_reporting import audit, web_api  # noqa: E402
-from agentic_reporting.identity import NotSignedIn, groups_from_claim, user_from_claims  # noqa: E402
-from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.session import NO_THREAD  # noqa: E402
+from agentic_reporting.agents.sales_chat.session import NO_THREAD  # noqa: E402
+from agentic_reporting.api import web_api  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.identity import NotSignedIn, groups_from_claim, user_from_claims  # noqa: E402
+from agentic_reporting.core.providers.fake import FactsFakeProvider  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ISSUER = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_TEST"
@@ -113,7 +114,7 @@ def aws(monkeypatch):
     with moto.mock_aws():
         import boto3
 
-        from agentic_reporting.store.dynamodb import table_definition
+        from agentic_reporting.core.store.dynamodb import table_definition
         boto3.client("dynamodb").create_table(**table_definition("state"))
         boto3.client("s3").create_bucket(Bucket="arts")
         yield
@@ -122,9 +123,9 @@ def aws(monkeypatch):
 @pytest.fixture
 def chat_app(tmp_path, monkeypatch):
     """The cloud chat app, offline: the fake SQL writer that knows the session questions."""
-    from agentic_reporting import chat
-    from agentic_reporting.cloud_api import CloudApp
-    from agentic_reporting.demo_api import DemoSetup, MemoryBudget
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.api.cloud_api import CloudApp
+    from agentic_reporting.api.demo_api import DemoSetup, MemoryBudget
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
     app = CloudApp(DemoSetup(make_db(tmp_path), "fake", "fake", MemoryBudget(100, 1.0)))
     app.sql_p, app.ans_p = book_sql(), FactsFakeProvider()
@@ -148,8 +149,8 @@ def make_web(tmp_path: Path, checkpointer: Any = None, *, invoke: Any = None, us
              runs_per_user: int = 3, runs_per_day: int = 20) -> web_api.Web:
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from agentic_reporting.blobs import S3Blobs
-    from agentic_reporting.store.dynamodb import DynamoStore
+    from agentic_reporting.core.blobs import S3Blobs
+    from agentic_reporting.core.store.dynamodb import DynamoStore
     skills = tmp_path / "skills"
     if not (skills / "tiny-report").is_dir():
         make_skill(skills)
@@ -195,7 +196,7 @@ def test_the_cloudfront_secret_is_checked_first(web, chat_app, monkeypatch):
 
 
 def test_signed_in_paths_are_routed_before_the_public_ask(web, chat_app, monkeypatch):
-    from agentic_reporting import cloud_api
+    from agentic_reporting.api import cloud_api
     assert web_api.is_web_path("/api/me/ask") and web_api.is_web_path("/api/reports")
     assert not web_api.is_web_path("/api/ask") and not web_api.is_web_path("/api/health")
     monkeypatch.setattr(cloud_api, "_APP", chat_app)
@@ -363,7 +364,7 @@ def test_web_from_env_needs_all_three_settings(monkeypatch):
 def test_web_from_env_shares_the_rate_limit_in_dynamodb(aws, monkeypatch):
     """RATE_LIMIT=dynamodb://<state table> (what Terraform sets): one count for every copy."""
     pytest.importorskip("langgraph_checkpoint_aws")
-    from agentic_reporting.ratelimit import DynamoRateLimiter, MemoryRateLimiter
+    from agentic_reporting.core.ratelimit import DynamoRateLimiter, MemoryRateLimiter
     monkeypatch.setenv("STATE_TABLE", "state")
     monkeypatch.setenv("CHECKPOINT_TABLE", "cp")
     monkeypatch.setenv("BLOB_STORE", "s3://arts/reports")
@@ -388,7 +389,7 @@ def test_the_gate_survives_between_two_lambdas_on_dynamodb(tmp_path, aws, chat_a
     pytest.importorskip("langgraph_checkpoint_aws")
     import boto3
 
-    from agentic_reporting.checkpoint import checkpointer_for, table_definition
+    from agentic_reporting.agents.report.checkpoint import checkpointer_for, table_definition
     boto3.client("dynamodb").create_table(**table_definition("cp"))
     worker = make_web(tmp_path, checkpointer_for("dynamodb://cp"))
     chat = make_web(tmp_path, checkpointer_for("dynamodb://cp"))
@@ -430,9 +431,9 @@ def _table_block(tf: str, name: str) -> str:
 
 
 def test_terraform_tables_match_the_python_table_definitions():
-    from agentic_reporting.checkpoint import table_definition as cp_table
-    from agentic_reporting.store.dynamodb import TTL_ATTRIBUTE
-    from agentic_reporting.store.dynamodb import table_definition as state_table
+    from agentic_reporting.agents.report.checkpoint import table_definition as cp_table
+    from agentic_reporting.core.store.dynamodb import TTL_ATTRIBUTE
+    from agentic_reporting.core.store.dynamodb import table_definition as state_table
     tf = (ROOT / "infra" / "modules" / "app" / "web.tf").read_text(encoding="utf-8")
     for name, want in (("state", state_table("x")), ("checkpoints", cp_table("x"))):
         block = _table_block(tf, name)
@@ -447,8 +448,8 @@ def test_terraform_tables_match_the_python_table_definitions():
 
 def test_a_decision_may_carry_an_edit_and_it_is_recorded(web, chat_app, sales_db):
     """ADR-0027: the decision body may carry edits; ``approval.decide`` checks them."""
-    from agentic_reporting import reviews
-    from agentic_reporting.graph import config
+    from agentic_reporting.agents.report import reviews
+    from agentic_reporting.agents.report.graph import config
     t = run_to_gate(web, chat_app, sales_db)
     region, revenue = web.graph().get_state(config(t)).values["queries"]["by_region"]["rows"][0][:2]
     edit = {"by_region": {"text": f"{region} led with revenue of {revenue}.", "reason": "too_long"}}
@@ -466,8 +467,8 @@ def test_a_decision_may_carry_an_edit_and_it_is_recorded(web, chat_app, sales_db
 
 # --- Google sign-in (ADR-0028): a first name, never an e-mail, no role --------------------------
 
-from agentic_reporting import names  # noqa: E402
-from agentic_reporting.identity import GOOGLE_NAME, is_google  # noqa: E402
+from agentic_reporting.core import names  # noqa: E402
+from agentic_reporting.core.identity import GOOGLE_NAME, is_google  # noqa: E402
 
 PRIYA_SUB = "51e3bd2a-0004-7000-a000-000000000004"
 PRIYA = claims(PRIYA_SUB, "google_109876543210987654321", scope="openid email profile")

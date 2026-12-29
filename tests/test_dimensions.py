@@ -21,23 +21,23 @@ import pytest
 from pydantic import ValidationError
 from test_chat import Scripted
 
-from agentic_reporting.chat import ask, with_separators
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.schema_graph import (
-    DEFAULT_METRICS,
-    Dimension,
-    build_schema_graph,
-    link,
-    load_dimensions,
-)
-from agentic_reporting.sql_writer import (
+from agentic_reporting.agents.sales_chat.chat import ask, with_separators
+from agentic_reporting.agents.sales_chat.sql_writer import (
     add_time_grain,
     drop_unasked_limit,
     metric_expressions,
     missing_requirements,
     user_message,
 )
-from agentic_reporting.timeframe import time_grain
+from agentic_reporting.agents.sales_chat.timeframe import time_grain
+from agentic_reporting.core.providers.fake import FactsFakeProvider
+from agentic_reporting.data.schema_graph import (
+    DEFAULT_METRICS,
+    Dimension,
+    build_schema_graph,
+    link,
+    load_dimensions,
+)
 
 SCHEMA = """
 CREATE TABLE DimProductCategory (ProductCategoryKey INTEGER PRIMARY KEY,

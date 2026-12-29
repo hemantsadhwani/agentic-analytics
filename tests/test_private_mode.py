@@ -14,11 +14,11 @@ import pytest
 
 pytest.importorskip("langgraph")
 
-from agentic_reporting import audit  # noqa: E402
-from agentic_reporting.providers.fake import payload_from, prose  # noqa: E402
-from agentic_reporting.providers.ollama_provider import OllamaProvider  # noqa: E402
-from agentic_reporting.run import main  # noqa: E402
-from agentic_reporting.store import open_store  # noqa: E402
+from agentic_reporting.agents.report.run import main  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.providers.fake import payload_from, prose  # noqa: E402
+from agentic_reporting.core.providers.ollama_provider import OllamaProvider  # noqa: E402
+from agentic_reporting.core.store import open_store  # noqa: E402
 from conftest import OPS_SPEC  # noqa: E402
 
 

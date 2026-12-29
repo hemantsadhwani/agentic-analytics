@@ -79,7 +79,7 @@ def test_generator_never_sees_them() -> None:
 
 @pytest.mark.skipif(not DB.exists(), reason="samples/adventureworks.sqlite not built")
 def test_reference_sql_still_gives_expected() -> None:
-    from agentic_reporting.data import run_query
+    from agentic_reporting.data.query import run_query
 
     for r in _rows(DEV) + _rows(FINAL) + _rows(FINAL2):
         if r["status"] != "answer":
@@ -92,7 +92,7 @@ def test_reference_sql_still_gives_expected() -> None:
 @pytest.mark.skipif(not DB.exists(), reason="samples/adventureworks.sqlite not built")
 def test_final2_labels_pass_the_checks() -> None:
     """Every final2 label passes the generator's own checks, and its dates equal timeframe's."""
-    from agentic_reporting.timeframe import resolve, resolve_two
+    from agentic_reporting.agents.sales_chat.timeframe import resolve, resolve_two
     from eval.datasets.golden.make_chat_plain import ANCHORS
     from finetuning.reader import vocab
     from finetuning.reader.verify import check

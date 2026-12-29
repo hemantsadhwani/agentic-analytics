@@ -43,8 +43,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting import jsonlines
-from agentic_reporting.warehouse_write import Readers
+from agentic_reporting.core import jsonlines
+from agentic_reporting.data.warehouse_write import Readers
 from forecasting.remote_store import MISSING, error_code
 
 # Upload order matters: the store is LAST (see the module docstring).
@@ -126,7 +126,7 @@ def publish_store(store_file: Path, run_id: str) -> None:
 # the sales pipeline runs this image too. On 28 Dec 2026 its first load found no driver here.
 CHECK_IMPORTS = ("forecasting.pipeline", "forecasting.registry", "statsforecast",
                  "statsforecast.models", "lightgbm", "mlforecast",
-                 "psycopg", "certifi", "agentic_reporting.postgres_sql")
+                 "psycopg", "certifi", "agentic_reporting.data.postgres_sql")
 
 
 def check_imports() -> dict[str, Any]:

@@ -36,8 +36,9 @@ from session_helpers import Q_CANADA  # noqa: E402
 from test_service import ASHA_T, RAVI_T, client, me, token, verifier, web  # noqa: E402,F401
 from test_web_api import ISSUER, aws, chat_app  # noqa: E402,F401
 
-from agentic_reporting import progress, service  # noqa: E402
-from agentic_reporting.blocks import AnswerState  # noqa: E402
+from agentic_reporting.agents.sales_chat.blocks import AnswerState  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.core import progress  # noqa: E402
 
 STEP_EVENTS = {"STEP_STARTED", "STEP_FINISHED"}
 
@@ -170,7 +171,7 @@ def test_stages_wrap_the_calls_they_name():
     """The model call that writes the SQL happens INSIDE write_sql; the rows are read inside
     run_sql; the checker reads the words inside check. A golden question on AdventureWorks whose
     answer the model writes (several rows), so every stage of the SQL route runs."""
-    from agentic_reporting import chat
+    from agentic_reporting.agents.sales_chat import chat
     aw = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
     if not aw.is_file():
         pytest.skip("samples/adventureworks.sqlite not built (python samples/load_adventureworks.py)")

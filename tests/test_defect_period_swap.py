@@ -14,11 +14,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from agentic_reporting import chat
-from agentic_reporting.draft import SectionDraft
-from agentic_reporting.period_check import PeriodComparison, period_names, period_problems
-from agentic_reporting.providers.base import LLMResponse
-from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+from agentic_reporting.agents.report.draft import SectionDraft
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.agents.sales_chat.period_check import PeriodComparison, period_names, period_problems
+from agentic_reporting.core.providers.base import LLMResponse
+from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 needs_db = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")

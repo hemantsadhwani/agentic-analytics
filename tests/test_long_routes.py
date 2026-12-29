@@ -21,10 +21,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 from investigate_helpers import AW  # noqa: E402
 from long_helpers import FALL, ROOT, World, remember_queries  # noqa: E402
 
-from agentic_reporting import service  # noqa: E402
-from agentic_reporting.chat import get_providers  # noqa: E402
-from agentic_reporting.ratelimit import MemoryRateLimiter  # noqa: E402
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.agents.sales_chat.chat import get_providers  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.core.ratelimit import MemoryRateLimiter  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -86,24 +86,24 @@ def test_off_the_service_is_the_service_without_the_feature(monkeypatch: Any, va
 def test_off_the_service_loads_nothing_of_the_feature(value: str | None, loaded: bool) -> None:
     """A cold start must not pay for what is off. In its own process: here everything is loaded."""
     code = ("import sys\n"
-            "from agentic_reporting import service, web_api\n"
+            "from agentic_reporting.api import service, web_api\n"
             "service.create_app(get_app=lambda: None, get_web=lambda: None, verifier=None)\n"
             "web = web_api.Web(web_api.WebStores(None, None, None), lambda payload: None)\n"
             "assert web.desk() is None or len(sys.argv) > 1\n"
             "print(*[m for m in sys.modules if m.startswith(('langgraph',"
-            " 'agentic_reporting.long_investigation', 'agentic_reporting.routes.long'))])\n")
+            " 'agentic_reporting.agents.investigation.long', 'agentic_reporting.api.routes.long'))])\n")
     if loaded:                                          # the desk itself needs AWS settings: only the service
         code = code.replace("assert web.desk() is None or len(sys.argv) > 1\n", "")
     env = {key: held for key, held in os.environ.items() if key != "LONG_INVESTIGATIONS"}
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=ROOT,
                           env=env | ({"LONG_INVESTIGATIONS": value} if value else {}))
     names = done.stdout.split()
-    assert ("agentic_reporting.long_investigation.desk" in names) is loaded
+    assert ("agentic_reporting.agents.investigation.long.desk" in names) is loaded
     assert loaded or names == []
 
 
 def test_off_the_web_gate_has_no_desk_and_the_chat_no_cases(monkeypatch: Any) -> None:
-    from agentic_reporting.web_api import Web, WebStores
+    from agentic_reporting.api.web_api import Web, WebStores
     monkeypatch.delenv("LONG_INVESTIGATIONS", raising=False)
     web = Web(WebStores(World().raw_store, None, None), lambda payload: None)
     app = SimpleNamespace(db=AW, sql_p=None, ans_p=None, docs=None, current_forecasts=lambda: None)
@@ -170,8 +170,8 @@ def test_a_bad_question_a_paused_product_and_too_many_tries(on: Any, monkeypatch
 
 
 def test_a_desk_that_cannot_be_built_does_not_stop_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting.long_investigation import wiring
-    from agentic_reporting.web_api import Web, WebStores
+    from agentic_reporting.agents.investigation.long import wiring
+    from agentic_reporting.api.web_api import Web, WebStores
 
     def broken(_web: Any) -> Any:
         raise RuntimeError("a setting is missing")

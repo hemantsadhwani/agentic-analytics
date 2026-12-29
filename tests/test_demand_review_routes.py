@@ -25,10 +25,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from test_demand_review_fake import PLANNER, SECRET, FakeAgent, agent_for, card  # noqa: E402
 
-from agentic_reporting import service  # noqa: E402
-from agentic_reporting.demand_review import Reviews  # noqa: E402
-from agentic_reporting.store.memory import MemoryStore  # noqa: E402
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.core.demand_review import Reviews  # noqa: E402
+from agentic_reporting.core.store.memory import MemoryStore  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 
 ISSUER, CLIENT = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_TEST", "webclient"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -68,7 +68,7 @@ class NoCore:
 @pytest.fixture(autouse=True)
 def no_provider(monkeypatch):
     """No model on these routes: building a provider fails the test."""
-    from agentic_reporting.providers import router
+    from agentic_reporting.core.providers import router
 
     def boom(*a: Any, **k: Any) -> Any:
         raise AssertionError("a provider was built on a review route")
@@ -262,7 +262,7 @@ def posts(fake: FakeAgent) -> int:
 def opened_today(store: MemoryStore, clock: Clock, sub: str = ASHA) -> int:
     from datetime import UTC, datetime
 
-    from agentic_reporting.demand_review import COUNT_KIND
+    from agentic_reporting.core.demand_review import COUNT_KIND
     day = datetime.fromtimestamp(clock(), UTC).strftime("%Y-%m-%d")
     got = store.get(f"u:{sub}", COUNT_KIND, day)
     return int(got["opened"]) if got else 0
@@ -367,7 +367,7 @@ def test_a_duplicate_refusal_is_followed_to_the_existing_review(world) -> None:
     c, fake, _, _, _ = world
     from test_demand_review_fake import user_token
 
-    from agentic_reporting.demand_review.contract import ReviewRequest
+    from agentic_reporting.core.demand_review.contract import ReviewRequest
     other = agent_for(fake).send(ReviewRequest(series_id="Bikes", period="2013-10",
                                                trace_id="elsewhere01"), user_token("someone"))
     r = open_(c, series="Bikes", period="2013-10")

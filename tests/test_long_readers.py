@@ -10,13 +10,13 @@ import pytest
 from investigate_helpers import AW, RoleFake
 from long_helpers import FALL, NOW, World, remember_queries
 
-from agentic_reporting.chat import documents_for
-from agentic_reporting.investigate import agents
-from agentic_reporting.long_investigation import answer, data
-from agentic_reporting.long_investigation.access import KEPT_SECONDS
-from agentic_reporting.long_investigation.cases import Case, Place
-from agentic_reporting.long_investigation.choose import PAST_NOTE
-from agentic_reporting.long_investigation.records import iso
+from agentic_reporting.agents.investigation import agents
+from agentic_reporting.agents.investigation.long import answer, data
+from agentic_reporting.agents.investigation.long.access import KEPT_SECONDS
+from agentic_reporting.agents.investigation.long.cases import Case, Place
+from agentic_reporting.agents.investigation.long.choose import PAST_NOTE
+from agentic_reporting.agents.investigation.long.records import iso
+from agentic_reporting.agents.sales_chat.chat import documents_for
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

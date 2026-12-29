@@ -42,7 +42,7 @@ flowchart LR
 ```
 python -m eval.rag_eval --fake
 pytest -q tests/test_rag.py
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "Which road frame is the lightest?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "Which road frame is the lightest?"
 python -m eval.rag_eval --modes retrieve --index-bucket <bucket>     # real models, the deployed index (read only)
 ```
 
@@ -73,7 +73,7 @@ Chapter 12 gave the general decisions. This chapter applies them to agentic-anal
 real numbers that drive each choice.
 
 > **Status (16 Nov 2026): built and measured over the product descriptions.** The code is
-> `agentic_reporting/documents.py`, `embeddings.py`, `doc_index.py` and `rag.py`; the chatbot
+> `agentic_reporting/data/documents.py`, `embeddings.py`, `doc_index.py` and `rag.py`; the chatbot
 > routes to it in `chat.py`. Tests: `tests/test_rag.py`. Benchmark:
 > `eval/results/rag_bench_gemma-3-12b_titan_2026-11-16.json`. **Not built yet:** the archive of
 > published reports as a second source, and questions that need SQL and documents together.

@@ -86,7 +86,7 @@ Options considered:
 
 ### Decision
 **A section has exactly one of `sql` or `source`.** `source` is
-`{tool: forecast.<tool_name>, args: {...}}` (`agentic_reporting/spec.py`). The tool name
+`{tool: forecast.<tool_name>, args: {...}}` (`agentic_reporting/data/spec.py`). The tool name
 must be one of `forecasting.contracts.TOOLS`, and `args` must pass that tool's input model.
 Both are checked when the spec loads, with the section id in the error, so a typo fails
 before any run. `forecasting` is imported only when a spec has a source, so a SQL-only spec
@@ -94,7 +94,7 @@ loads on an install without it (a test blocks the import and proves this).
 
 * **Tool rows become facts.** A new graph node, `fetch`, runs after `query_all`. For each
   section with a source it calls `forecasting.client.call_tool` (in-process MCP). The table
-  goes through `data.table_result`, the same function SQL rows go through, so a forecast
+  goes through `query.table_result`, the same function SQL rows go through, so a forecast
   number becomes a fact `p50[0]` exactly as a query number becomes `revenue[0]`. Period
   strings such as `2014-01` add their years to the allowed dates, as SQL month columns do.
 * **The checker is unchanged.** No tolerance change, no special case. A made-up forecast
@@ -138,7 +138,7 @@ Where the store is: `--forecast-store`, else `FORECAST_STORE`, else the client's
 ### How to run it
 ```
 make forecast                                   # writes forecasting/out/forecast_store.sqlite
-python -m agentic_reporting.run --skill monthly-business-review --provider fake \
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake \
     [--forecast-store forecasting/out/forecast_store.sqlite]
 python -m eval.report_eval --fake               # includes the forecast_outlook golden
 pytest -q tests/test_forecast_report.py

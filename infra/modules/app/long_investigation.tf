@@ -161,7 +161,7 @@ resource "aws_lambda_function" "long" {
   role             = aws_iam_role.long[0].arn
   runtime          = "python3.12"
   architectures    = ["arm64"]
-  handler          = "agentic_reporting.long_investigation.handler.handler"
+  handler          = "agentic_reporting.agents.investigation.long.handler.handler"
   filename         = var.chat_lambda_zip
   source_code_hash = filebase64sha256(var.chat_lambda_zip)
   memory_size      = var.long_memory_mb

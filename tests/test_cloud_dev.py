@@ -362,13 +362,13 @@ class FixedStore:
 
 
 def app(db: Path, tmp_path: Path, store: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    from agentic_reporting import chat
-    from agentic_reporting.cloud_api import CloudApp
+    from agentic_reporting.agents.sales_chat import chat
+    from agentic_reporting.api.cloud_api import CloudApp
     # this small warehouse has no product descriptions: the documents route is off here
     monkeypatch.setattr(chat, "documents_for", lambda *a, **k: None)
-    from agentic_reporting.demo_api import DemoSetup, MemoryBudget
+    from agentic_reporting.api.demo_api import DemoSetup, MemoryBudget
     a = CloudApp(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0)), store=store)
-    from agentic_reporting.providers.fake import FakeToolPicker
+    from agentic_reporting.core.providers.fake import FakeToolPicker
     a.sql_p = FakeToolPicker()        # the offline picker; Bedrock picks natively in the cloud
     return a
 
@@ -380,7 +380,7 @@ def event(method: str, path: str, body: dict | None = None) -> dict:
 
 def test_cloud_api_answers_a_forecast_from_the_store(db: Path, tmp_path: Path, fstore: str,
                                                      monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting import cloud_api
+    from agentic_reporting.api import cloud_api
     monkeypatch.delenv("ORIGIN_SECRET", raising=False)
     monkeypatch.setattr(cloud_api, "_APP", app(db, tmp_path, FixedStore(fstore), monkeypatch))
     r = cloud_api.lambda_handler(event("POST", "/api/ask",
@@ -394,8 +394,8 @@ def test_cloud_api_answers_a_forecast_from_the_store(db: Path, tmp_path: Path, f
 
 def test_cloud_api_without_a_store_says_unavailable(db: Path, tmp_path: Path,
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting import cloud_api
-    from agentic_reporting.forecast_chat import NOT_SET_UP
+    from agentic_reporting.agents.sales_chat.forecast_chat import NOT_SET_UP
+    from agentic_reporting.api import cloud_api
     monkeypatch.delenv("ORIGIN_SECRET", raising=False)
     monkeypatch.setattr(cloud_api, "_APP", app(db, tmp_path, FixedStore(None), monkeypatch))
     a = json.loads(cloud_api.lambda_handler(event(

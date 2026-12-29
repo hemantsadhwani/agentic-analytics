@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.skills import (
+from agentic_reporting.agents.report.skills import (
     SkillCard,
     load_skill,
     playbook_folders,
@@ -149,7 +149,7 @@ def test_a_playbook_is_never_listed_as_a_report() -> None:
 
 @pytest.mark.parametrize("skill", PLAYBOOKS, ids=lambda p: p.name)
 def test_playbook_has_every_file_and_loads(skill: Path) -> None:
-    from agentic_reporting.investigate.playbook import load_from
+    from agentic_reporting.agents.investigation.playbook import load_from
     missing = [f for f in PLAYBOOK_NEEDED if not (skill / f).is_file()]
     assert not missing, f"{skill.name} is missing {missing}"
     card = read_card(skill / "SKILL.md")

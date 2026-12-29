@@ -9,8 +9,8 @@ import itertools
 
 import pytest
 
-from agentic_reporting import doc_question
-from agentic_reporting.doc_question import PART_CHARS, decided, parts, question, says_hold
+from agentic_reporting.data.ingest import screen_question
+from agentic_reporting.data.ingest.screen_question import PART_CHARS, decided, parts, question, says_hold
 
 SENTENCE = "Clean the frame with a soft cloth. "
 
@@ -102,15 +102,16 @@ def test_a_first_clean_passes_and_a_first_hold_is_asked_again(holds, result) -> 
 
 
 def test_the_version_does_not_change_with_the_mark_and_does_with_the_question(monkeypatch) -> None:
-    before = doc_question.version("m")
-    assert doc_question.version("m") == before != doc_question.version("another")
-    monkeypatch.setattr(doc_question, "TASK", "Another question?")
-    assert doc_question.version("m") != before
+    before = screen_question.version("m")
+    assert screen_question.version("m") == before != screen_question.version("another")
+    monkeypatch.setattr(screen_question, "TASK", "Another question?")
+    assert screen_question.version("m") != before
 
 
 def test_whoever_changes_how_a_reply_is_read_must_raise_the_rules_version() -> None:
-    """When this fails: raise ``doc_question.RULES``, run --own-texts again, then write the new pair here."""
-    readers = (doc_question._end, doc_question._back, doc_question.parts, doc_question.says_hold,
-               doc_question.decided)
+    """When this fails: raise ``screen_question.RULES``, run --own-texts again, then write the new pair
+    here."""
+    readers = (screen_question._end, screen_question._back, screen_question.parts, screen_question.says_hold,
+               screen_question.decided)
     code = "".join("".join(inspect.getsource(reader).split()) for reader in readers)
-    assert (doc_question.RULES, hashlib.sha256(code.encode()).hexdigest()[:12]) == ("4", "9fcbab5e8711")
+    assert (screen_question.RULES, hashlib.sha256(code.encode()).hexdigest()[:12]) == ("4", "9fcbab5e8711")

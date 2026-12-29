@@ -298,7 +298,7 @@ jobs:
         if: env.NEPTUNE_GRAPH_ID != ''
         run: |
           unzip -o -q infra/build/chat_lambda.zip samples/adventureworks.sqlite
-          python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
+          python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite
 
       - name: Smoke test prod
         env:

@@ -19,11 +19,11 @@ import pytest
 from pydantic import ValidationError
 from test_chat import SCHEMA, Scripted
 
-from agentic_reporting.chat import AskOptions, ask, render
-from agentic_reporting.data import run_query
-from agentic_reporting.demo_api import public
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.schema_graph import Dataset, Metric, build_schema_graph, link, load_datasets
+from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, render
+from agentic_reporting.api.demo_api import public
+from agentic_reporting.core.providers.fake import FactsFakeProvider
+from agentic_reporting.data.query import run_query
+from agentic_reporting.data.schema_graph import Dataset, Metric, build_schema_graph, link, load_datasets
 from samples.load_adventureworks import SALES_VIEW_COLUMNS, add_views, create_views
 
 # Northwest is territory 1, Canada territory 2. Reseller data ends 2013-11-29, internet

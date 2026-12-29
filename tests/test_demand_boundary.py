@@ -21,8 +21,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED = ("agentic_reporting.tokens", "agentic_reporting.identity", "agentic_reporting.providers",
-           "agentic_reporting.tracing", "agentic_reporting.jsonlines")
+ALLOWED = ("agentic_reporting.core.tokens", "agentic_reporting.core.identity",
+           "agentic_reporting.core.providers",
+           "agentic_reporting.core.tracing", "agentic_reporting.core.jsonlines")
 LOCAL_ONLY = ("demand_agent.devkeys", "eval.demand_sample", "demand_agent.conformance",
               "demand_agent.__main__")
 HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker")
@@ -79,7 +80,7 @@ def test_the_sales_assistant_never_imports_the_demand_agent() -> None:
 
 def test_importing_the_sales_assistants_demand_review_loads_no_demand_agent() -> None:
     pytest.importorskip("httpx")
-    mods = loaded_after("import agentic_reporting.demand_review")
+    mods = loaded_after("import agentic_reporting.core.demand_review")
     assert not [m for m in mods if under(m, "demand_agent")]
 
 
@@ -87,14 +88,14 @@ def test_importing_the_sales_assistants_demand_review_loads_no_demand_agent() ->
 
 def test_the_demand_agent_imports_only_five_platform_modules_from_the_sales_assistant() -> None:
     used = {m for p in files("demand_agent") for m in imports_of(p) if under(m, "agentic_reporting")}
-    assert used, "the agent verifies tokens with agentic_reporting.tokens"
+    assert used, "the agent verifies tokens with agentic_reporting.core.tokens"
     assert all(under(m, ALLOWED) for m in used), sorted(m for m in used if not under(m, ALLOWED))
 
 
 # --- (c) the front door loads light ------------------------------------------------------------
 
 HEAVY = ("pandas", "numpy", "statsforecast", "sklearn", "boto3", "botocore", "mlflow",
-         "agentic_reporting.providers", "anthropic", "openai", "forecasting")
+         "agentic_reporting.core.providers", "anthropic", "openai", "forecasting")
 
 
 def test_the_lambda_front_door_loads_no_heavy_or_model_code() -> None:

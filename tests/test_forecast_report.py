@@ -19,16 +19,16 @@ from pydantic import ValidationError
 
 pytest.importorskip("mcp")          # the forecast client talks MCP, in-process
 
-from agentic_reporting.check import check_section  # noqa: E402
-from agentic_reporting.forecast_source import fetch_section  # noqa: E402
-from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
-from agentic_reporting.providers.fake import (  # noqa: E402
+from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
+from agentic_reporting.agents.report.render_html import chart_html  # noqa: E402
+from agentic_reporting.core.check import check_section  # noqa: E402
+from agentic_reporting.core.providers.fake import (  # noqa: E402
     FABRICATED,
     FabricatingProvider,
     FactsFakeProvider,
 )
-from agentic_reporting.render_html import chart_html  # noqa: E402
-from agentic_reporting.spec import SectionSpec, load_spec  # noqa: E402
+from agentic_reporting.data.forecast_source import fetch_section  # noqa: E402
+from agentic_reporting.data.spec import SectionSpec, load_spec  # noqa: E402
 from conftest import SALES_SPEC  # noqa: E402
 from eval.fixture_store import build_store  # noqa: E402
 

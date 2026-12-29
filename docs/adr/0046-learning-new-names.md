@@ -2,7 +2,7 @@
 
 > **Removed.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688. The numbers below stay, and so do
 > the result files in `eval/results/` and the word lists in `eval/datasets/learning/`. One part lives on: the detector of
-> "no, I meant ..." (`agentic_reporting/corrections.py`).
+> "no, I meant ..." (`agentic_reporting/agents/sales_chat/corrections.py`).
 
 **Status: a person now says yes to every word (way A, chosen by the owner on 28 Dec 2026).** Built, switched off, not in use. The two proofs of the older design failed. The third proof, of this design, **failed too**: no false word went live, but only 15 of 30 true words were learned, and 24 were needed. After three repairs a fourth run **ended without a result** at its spending cap, and it could not have passed either.
 

@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 from session_helpers import make_db, needs_aw
 
-from agentic_reporting import followup
-from agentic_reporting.chat import knowledge
-from agentic_reporting.followup import CANNOT, rewrite
+from agentic_reporting.agents.sales_chat import followup
+from agentic_reporting.agents.sales_chat.chat import knowledge
+from agentic_reporting.agents.sales_chat.followup import CANNOT, rewrite
 
 MARGIN_OPTIONS = [{"label": "Total gross margin (USD)", "metric": "total_gross_margin"},
                   {"label": "Gross margin (% of sales)", "metric": "gross_margin_pct"}]

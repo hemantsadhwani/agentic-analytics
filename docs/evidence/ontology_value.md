@@ -40,7 +40,7 @@ B: answered, should refuse -> unsafe join 3, unknown name 3, injection 1
 - **B:** A plus `definitions_text()`: the specs rendered as text (metrics with formula, synonyms,
   owner, unit; one column per grouping word; "margin" and its question; the only safe joins;
   the roll-ups; the last complete date, 2013-11-29).
-- **C:** `agentic_reporting.chat.ask`, as deployed: code picks the metric, resolves names to exact
+- **C:** `agentic_reporting.agents.sales_chat.chat.ask`, as deployed: code picks the metric, resolves names to exact
   filters, anchors dates, refuses unsafe joins, checks the SQL keeps every filter and date.
 
 ## How to read it

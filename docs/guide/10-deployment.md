@@ -36,7 +36,7 @@ flowchart LR
 
 ```
 pytest -q tests/test_cloud_dev.py
-python -m agentic_reporting.demo_api --serve
+python -m agentic_reporting.api.demo_api --serve
 ```
 
 The second command runs the same API on your machine, with a fake model.

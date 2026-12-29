@@ -8,10 +8,10 @@ import pytest
 
 pytest.importorskip("langgraph")
 
-from agentic_reporting import audit  # noqa: E402
-from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.run import REFUSED, main  # noqa: E402
-from agentic_reporting.store import open_store  # noqa: E402
+from agentic_reporting.agents.report.run import REFUSED, main  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.providers.fake import FactsFakeProvider  # noqa: E402
+from agentic_reporting.core.store import open_store  # noqa: E402
 from conftest import SALES_SPEC  # noqa: E402
 
 APPROVE = ["--user", "carol", "--role", "approver"]
@@ -66,7 +66,7 @@ def test_the_printed_approve_command_works(tmp_path, sales_db, capsys, monkeypat
     line = next(x for x in capsys.readouterr().out.splitlines() if "approve: python" in x)
     command = line.split("approve: ", 1)[1].split("   (or", 1)[0]
     argv = shlex.split(command)
-    assert argv[:3] == ["python", "-m", "agentic_reporting.run"]
+    assert argv[:3] == ["python", "-m", "agentic_reporting.agents.report.run"]
     assert main(argv[3:]) == 0
     assert "PUBLISHED " in capsys.readouterr().out
     assert (tmp_path / "blobs" / "reports" / "sales_mbr" / "h1.md").is_file()
@@ -122,7 +122,7 @@ def test_no_gate_auto_publishes(tmp_path, sales_db, capsys):
 
 
 def test_default_provider_is_fake_with_a_note(tmp_path, sales_db, capsys, caplog):
-    with caplog.at_level("WARNING", logger="agentic_reporting.providers.router"):
+    with caplog.at_level("WARNING", logger="agentic_reporting.core.providers.router"):
         assert main(_args(tmp_path, sales_db, "--no-gate")) == 0
     assert "using the offline 'fake' provider" in caplog.text
     assert "provider=fake" in capsys.readouterr().out

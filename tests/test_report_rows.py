@@ -21,9 +21,11 @@ pytest.importorskip("moto")
 import test_web_api as t  # noqa: E402
 from test_web_api import ASHA_SUB, BEA, BEA_SUB, RAVI, aws, call, chat_app, run_to_gate, web  # noqa: E402, F401
 
-from agentic_reporting import audit, report_rows, web_api  # noqa: E402
-from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.store.base import ORG  # noqa: E402
+from agentic_reporting.agents.report import report_rows  # noqa: E402
+from agentic_reporting.api import web_api  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.providers.fake import FactsFakeProvider  # noqa: E402
+from agentic_reporting.core.store.base import ORG  # noqa: E402
 
 
 class FailsOnce:
@@ -109,7 +111,7 @@ def test_a_failed_run_is_counted_for_the_alarm(web, chat_app, sales_db, monkeypa
     monkeypatch.setenv("AR_METRICS_NAMESPACE", "Aref")
     monkeypatch.setenv("AR_ENV", "aref-test")
     row = call(web, chat_app, "POST", "/api/reports/run", {"skill": "tiny-report"})[1]
-    monkeypatch.setattr("agentic_reporting.graph.write_preview", lambda *a: 1 / 0)
+    monkeypatch.setattr("agentic_reporting.agents.report.graph.write_preview", lambda *a: 1 / 0)
     done = web_api.run_report(row["thread"], web, db=sales_db, provider=FactsFakeProvider())
     assert done["status"] == "failed" and "ZeroDivisionError" in done["error"]
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if "ReportFailures" in line]

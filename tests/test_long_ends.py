@@ -12,10 +12,10 @@ import pytest
 from investigate_helpers import AW
 from long_helpers import FALL, World, remember_queries
 
-from agentic_reporting.long_investigation import data, steps
-from agentic_reporting.long_investigation.forget import MARK, everything
-from agentic_reporting.long_investigation.records import AT_THE_END, SAVED, rank
-from agentic_reporting.session import forget_everything
+from agentic_reporting.agents.investigation.long import data, steps
+from agentic_reporting.agents.investigation.long.forget import MARK, everything
+from agentic_reporting.agents.investigation.long.records import AT_THE_END, SAVED, rank
+from agentic_reporting.agents.sales_chat.session import forget_everything
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

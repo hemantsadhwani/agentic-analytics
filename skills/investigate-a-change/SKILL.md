@@ -11,13 +11,13 @@ audience: anyone who asks the chat assistant
 
 This file is for people and for the skill catalog. **It never reaches a model.**
 This is a *playbook* skill, not a report skill: it has no `report.yaml`, no SQL and no golden
-report. The code in `agentic_reporting/investigate/` runs it (ADR-0035).
+report. The code in `agentic_reporting/agents/investigation/` runs it (ADR-0035).
 
 ## When it applies
 
 A chat question that asks why a governed metric changed, with a period:
 "Why did total sales fall in December 2013?", "What drove reseller sales in Q1 2013?".
-A code rule decides (`investigate/gate.py`), no model:
+A code rule decides (`agents/investigation/gate.py`), no model:
 
 - a why-phrase ("why", "what caused", "what drove", "what explains", "reason for", "how come")
   and a governed metric;

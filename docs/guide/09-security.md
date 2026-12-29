@@ -77,9 +77,9 @@ Every query, from a report spec or from the chatbot's model, passes four locks:
 | Lock | What it stops | Where |
 |---|---|---|
 | SQL text check | anything but one `SELECT`; `;`, comments, and words like `DROP`, `ATTACH`, `PRAGMA` | `spec.validate_sql` |
-| Read-only connection | the database file is opened in read-only mode, so SQLite refuses writes | `data.connect_ro` |
-| Read-only setting | `PRAGMA query_only = ON` on the connection | `data.connect_ro` |
-| Table allow-list | the chatbot's query may read only the tables the linker chose; anything else fails before it runs | `data.only_tables` |
+| Read-only connection | the database file is opened in read-only mode, so SQLite refuses writes | `query.connect_ro` |
+| Read-only setting | `PRAGMA query_only = ON` on the connection | `query.connect_ro` |
+| Table allow-list | the chatbot's query may read only the tables the linker chose; anything else fails before it runs | `query.only_tables` |
 
 **In an enterprise.** A database role with `SELECT` only, on a read replica, plus
 **row-level security** (RLS): the database itself filters rows by the user's region or
@@ -146,14 +146,14 @@ very little.
 ### Layer 4. Everything is recorded
 
 * Reports: one audit row per publish or reject, with model, cost and spec version.
-* Chatbot, on the command line only (`python -m agentic_reporting.chat`, with or without
+* Chatbot, on the command line only (`python -m agentic_reporting.agents.sales_chat.chat`, with or without
   `--user`; on by default): one line per question in a local file, each holding the SHA-256
   fingerprint of the previous line (a **hash chain**). Editing or deleting an old line breaks
   the chain, so tampering shows.
 * Chatbot in the cloud: no hash chain. The public page prints one JSON log line per question
   (`demo_api.py`); the signed-in chat sets no audit file (`web_api.py`).
 * Investigations: one run record per run in the state table (plan, tasks, findings, checks,
-  model calls and cost), kept 90 days (`investigate/record.py`).
+  model calls and cost), kept 90 days (`agents/investigation/record.py`).
 
 **In an enterprise.** Logs go to a central, append-only store with retention rules, alerts on
 unusual use, and access reviews.

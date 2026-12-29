@@ -128,7 +128,7 @@ resource "aws_lambda_function" "chat" {
   role                           = aws_iam_role.chat.arn
   runtime                        = "python3.12"
   architectures                  = ["arm64"]
-  handler                        = "agentic_reporting.cloud_api.lambda_handler"
+  handler                        = "agentic_reporting.api.cloud_api.lambda_handler"
   filename                       = var.chat_lambda_zip
   source_code_hash               = filebase64sha256(var.chat_lambda_zip)
   memory_size                    = var.chat_memory_mb

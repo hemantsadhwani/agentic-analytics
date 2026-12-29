@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from agentic_reporting import jsonlines
+from agentic_reporting.core import jsonlines
 
 ROOT = Path(__file__).resolve().parent.parent
 

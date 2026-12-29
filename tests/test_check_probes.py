@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.check import RowText, check_section, row_labels
+from agentic_reporting.core.check import RowText, check_section, row_labels
 
 # Facts shaped like the sales summary: this month (row 0) and the prior month (row 1).
 COLUMNS = ["month", "revenue", "orders", "change_pct"]

@@ -15,8 +15,7 @@ pytest.importorskip("langgraph")
 
 from langgraph.types import Command  # noqa: E402
 
-from agentic_reporting import audit  # noqa: E402
-from agentic_reporting.approval import (  # noqa: E402
+from agentic_reporting.agents.report.approval import (  # noqa: E402
     SCHEDULER,
     GateAnswer,
     NotAllowed,
@@ -25,9 +24,8 @@ from agentic_reporting.approval import (  # noqa: E402
     decide,
     is_paused,
 )
-from agentic_reporting.blobs import LocalBlobs, S3Blobs  # noqa: E402
-from agentic_reporting.checkpoint import checkpointer_for, table_definition  # noqa: E402
-from agentic_reporting.graph import (  # noqa: E402
+from agentic_reporting.agents.report.checkpoint import checkpointer_for, table_definition  # noqa: E402
+from agentic_reporting.agents.report.graph import (  # noqa: E402
     ReportRequest,
     build_graph,
     config,
@@ -35,10 +33,12 @@ from agentic_reporting.graph import (  # noqa: E402
     publish_node,
     write_preview,
 )
-from agentic_reporting.identity import User  # noqa: E402
-from agentic_reporting.providers.fake import FactsFakeProvider  # noqa: E402
-from agentic_reporting.store import PutOptions, open_store  # noqa: E402
-from agentic_reporting.store.memory import MemoryStore  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.blobs import LocalBlobs, S3Blobs  # noqa: E402
+from agentic_reporting.core.identity import User  # noqa: E402
+from agentic_reporting.core.providers.fake import FactsFakeProvider  # noqa: E402
+from agentic_reporting.core.store import PutOptions, open_store  # noqa: E402
+from agentic_reporting.core.store.memory import MemoryStore  # noqa: E402
 from conftest import SALES_SPEC  # noqa: E402
 
 ALICE = User("alice", roles={"approver"})
@@ -166,8 +166,8 @@ def any_store(request, tmp_path):
     request.getfixturevalue("aws")
     import boto3
 
-    from agentic_reporting.store.dynamodb import DynamoStore
-    from agentic_reporting.store.dynamodb import table_definition as state_table
+    from agentic_reporting.core.store.dynamodb import DynamoStore
+    from agentic_reporting.core.store.dynamodb import table_definition as state_table
     boto3.client("dynamodb").create_table(**state_table("state"))
     return DynamoStore("state")
 
@@ -213,8 +213,8 @@ def test_a_replayed_publish_writes_no_second_row(tmp_path, sales_db):
 def test_a_full_run_on_dynamodb_state(tmp_path, sales_db, aws):
     import boto3
 
-    from agentic_reporting.store.dynamodb import DynamoStore
-    from agentic_reporting.store.dynamodb import table_definition as state_table
+    from agentic_reporting.core.store.dynamodb import DynamoStore
+    from agentic_reporting.core.store.dynamodb import table_definition as state_table
     boto3.client("dynamodb").create_table(**state_table("state"))
     graph, store, _ = _paused_run(tmp_path, sales_db, store=DynamoStore("state"))
     decide(graph, "t", ALICE, GateAnswer("approve"))
@@ -312,7 +312,7 @@ def test_dynamodb_checkpoint_resumes_after_a_crash(tmp_path, sales_db, checkpoin
 
 def test_the_cli_on_a_dynamodb_checkpoint(tmp_path, sales_db, checkpoint_table, monkeypatch, capsys):
     """Start, refuse, approve and list, each a separate main() call, state in DynamoDB."""
-    from agentic_reporting.run import REFUSED, main
+    from agentic_reporting.agents.report.run import REFUSED, main
     monkeypatch.setenv("STATE_STORE", f"sqlite:///{tmp_path / 'state.sqlite'}")
     cp = ["--checkpoint-db", checkpoint_table, "--out", str(tmp_path / "out")]
     assert main(["--spec", str(SALES_SPEC), "--db", str(sales_db), "--thread", "k1",

@@ -59,7 +59,7 @@ if [ -n "${ADAPTERS:-}" ]; then
   done
   mkdir -p /opt/repo && tar -xzf "$W/reader_bundle.tgz" -C /opt/repo
   /opt/vllm/bin/python -c "import sys; sys.path.insert(0, '/opt/repo')
-from agentic_reporting.read_request import READER_PROMPT
+from agentic_reporting.agents.sales_chat.read_request import READER_PROMPT
 open('$W/reader_system.txt', 'w', encoding='utf-8').write(READER_PROMPT)"
 fi
 

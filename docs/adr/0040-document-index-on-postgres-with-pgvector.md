@@ -88,7 +88,7 @@ python -m eval.doc_index_bench --index-url $TEST_POSTGRES_URL
 <summary>Exact rules and numbers (open when you need them)</summary>
 
 ### Code
-`agentic_reporting/doc_search.py` (shared), `doc_index.py` (SQLite, `open_index`), `doc_index_pg.py` (Postgres).
+`agentic_reporting/data/doc_search.py` (shared), `doc_index.py` (SQLite, `open_index`), `doc_index_pg.py` (Postgres).
 Tests: `tests/test_doc_index_contract.py` (both stores), `tests/test_doc_index_pg.py`. CI: job `stores`.
 
 ### The table

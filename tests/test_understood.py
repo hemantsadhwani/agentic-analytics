@@ -8,9 +8,8 @@ from pathlib import Path
 import pytest
 from test_chat import NW_10, Q_NW, SCHEMA, Scripted  # the same tiny warehouse
 
-from agentic_reporting.chat import ask
-from agentic_reporting.schema_graph import build_schema_graph, link
-from agentic_reporting.understood import (
+from agentic_reporting.agents.sales_chat.chat import ask
+from agentic_reporting.agents.sales_chat.understood import (
     build_hierarchy,
     entity_line,
     metric_line,
@@ -18,7 +17,8 @@ from agentic_reporting.understood import (
     safe_hierarchy,
     understood,
 )
-from agentic_reporting.values import build_value_index
+from agentic_reporting.data.schema_graph import build_schema_graph, link
+from agentic_reporting.data.values import build_value_index
 
 # A subcategory table under the products, so a product model has a two-step roll-up.
 EXTRA = """
@@ -129,7 +129,7 @@ def test_a_read_as_note_becomes_a_line() -> None:
 
 
 def test_time_rules_are_said_in_plain_words() -> None:
-    from agentic_reporting.understood import _rule
+    from agentic_reporting.agents.sales_chat.understood import _rule
     assert _rule("the anchor's calendar quarter, up to the anchor") == (
         "the data's latest calendar quarter, up to the last date in the data")
     assert _rule("the calendar month before the anchor's") == (
@@ -140,6 +140,6 @@ def test_time_rules_are_said_in_plain_words() -> None:
 
 def test_own_words_name_each_word_once() -> None:
     """Dev showed "sales sales" for "sales of Mountain-200 by sales territory country" (9 Dec)."""
-    from agentic_reporting.understood import _own_words
+    from agentic_reporting.agents.sales_chat.understood import _own_words
     q = "What were sales of Mountain-200 by sales territory country in 2013?"
     assert _own_words(q, "total sales") == "sales"

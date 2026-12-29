@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from agentic_reporting import jsonlines
+from agentic_reporting.core import jsonlines
 from sales_pipeline.steps import ENDS, NEXT, STEPS, Settings, State
 
 

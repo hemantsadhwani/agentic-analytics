@@ -1,4 +1,4 @@
-"""Forecast evidence (agentic_reporting/investigate/forecast_evidence.py) on the fixture store.
+"""Forecast evidence (agentic_reporting/agents/investigation/forecast_evidence.py) on the fixture store.
 
 The fixture store (eval/fixture_store.py) is typed in: its backtest has the total and
 the two categories in 2013-01, 2013-10 and 2013-11 (Bikes 2013-10 is outside its band), and
@@ -14,9 +14,9 @@ import pytest
 
 pytest.importorskip("mcp")
 
-from agentic_reporting.investigate import completeness, cuts, dims  # noqa: E402
-from agentic_reporting.investigate import forecast_evidence as fe  # noqa: E402
-from agentic_reporting.investigate.plan import Completeness, Period, Periods, ScopeFilter  # noqa: E402
+from agentic_reporting.agents.investigation import completeness, cuts, dims  # noqa: E402
+from agentic_reporting.agents.investigation import forecast_evidence as fe  # noqa: E402
+from agentic_reporting.agents.investigation.plan import Completeness, Period, Periods, ScopeFilter  # noqa: E402
 from eval.fixture_store import build_store  # noqa: E402
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
@@ -71,7 +71,7 @@ def test_a_sales_question_gets_unit_evidence_and_says_so(store: str) -> None:
 def test_not_comparable_when_a_source_stops_inside_the_period(store: str) -> None:
     s = dims.scope(AW, "total_sales")
     comp = completeness.check(s, NOV, DEC, AW)
-    from agentic_reporting.investigate.graph import gaps
+    from agentic_reporting.agents.investigation.graph import gaps
     ev = fe.expected(s, Periods(a=NOV, b=DEC), AW, store, fe.EvidenceOptions(
         comp, gaps=gaps(s, type("PP", (), {"a": NOV, "b": DEC})(), AW)))
     assert ev.status == "not_comparable" and ev.tool == "get_forecast"

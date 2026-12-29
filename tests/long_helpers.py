@@ -21,24 +21,24 @@ from typing import Any
 
 from investigate_helpers import AW, RoleFake, summary
 
-from agentic_reporting import data
-from agentic_reporting.chat import get_providers
-from agentic_reporting.chat_limits import Limits
-from agentic_reporting.day_budget import MemoryBudget
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.identity import User
-from agentic_reporting.investigate.investigator import Investigator
-from agentic_reporting.long_investigation import cases as past
-from agentic_reporting.long_investigation import desk as desks
-from agentic_reporting.long_investigation import rules, steps
-from agentic_reporting.long_investigation.access import StaticDirectory
-from agentic_reporting.long_investigation.bench import Bench
-from agentic_reporting.long_investigation.ledger import Ledger
-from agentic_reporting.long_investigation.question import Reader
-from agentic_reporting.long_investigation.records import Job, Records
-from agentic_reporting.long_investigation.states import StepFunctions
-from agentic_reporting.store.memory import MemoryStore
-from agentic_reporting.vectors_memory import MemoryVectors
+from agentic_reporting.agents.investigation.investigator import Investigator
+from agentic_reporting.agents.investigation.long import cases as past
+from agentic_reporting.agents.investigation.long import desk as desks
+from agentic_reporting.agents.investigation.long import rules, steps
+from agentic_reporting.agents.investigation.long.access import StaticDirectory
+from agentic_reporting.agents.investigation.long.bench import Bench
+from agentic_reporting.agents.investigation.long.ledger import Ledger
+from agentic_reporting.agents.investigation.long.question import Reader
+from agentic_reporting.agents.investigation.long.records import Job, Records
+from agentic_reporting.agents.investigation.long.states import StepFunctions
+from agentic_reporting.agents.sales_chat.chat import get_providers
+from agentic_reporting.core.chat_limits import Limits
+from agentic_reporting.core.day_budget import MemoryBudget
+from agentic_reporting.core.identity import User
+from agentic_reporting.core.store.memory import MemoryStore
+from agentic_reporting.data import query as data
+from agentic_reporting.data.embeddings import FakeEmbedder
+from agentic_reporting.data.vectors_memory import MemoryVectors
 from eval.state_machine import StateMachine, definition
 
 ROOT = Path(__file__).resolve().parent.parent

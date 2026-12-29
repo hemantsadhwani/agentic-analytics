@@ -6,8 +6,8 @@ from collections import Counter
 
 import pytest
 
-from agentic_reporting.documents import Chunk
-from agentic_reporting.ingest.checks import (
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.ingest.checks import (
     check,
     find_injection,
     find_pii,
@@ -223,8 +223,8 @@ def test_model_read_chunk_quarantined_unless_confirmed():
 
 
 def test_chunk_from_the_chunker_passes(tmp_path):
-    from agentic_reporting.ingest.chunker import chunk
-    from agentic_reporting.ingest.model import Element, Page, ParsedDoc
+    from agentic_reporting.data.ingest.chunker import chunk
+    from agentic_reporting.data.ingest.model import Element, Page, ParsedDoc
 
     row = ["Mountain-200 Black, 42", "BK-M68B-42", "Black", "42", "2,294.99", "1,376.99"]
     header = ["Product", "Number", "Colour", "Size", "List price", "Dealer price"]

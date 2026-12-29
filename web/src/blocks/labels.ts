@@ -21,7 +21,7 @@ export const ROUTE: Record<string, string> = {
   investigate: "an investigation: a plan, several agents at the same time, every finding checked by code",
 };
 
-/** Stage names from agentic_reporting/progress.py, as the step list shows them. */
+/** Stage names from agentic_reporting/core/progress.py, as the step list shows them. */
 export const STEP: Record<string, string> = {
   guardrail: "Screening the text with Bedrock Guardrails",
   answer_cache: "Looking for an answer given before",
@@ -42,7 +42,7 @@ export const STEP: Record<string, string> = {
   run_cypher: "Running the graph query",
   write_answer: "Writing the answer",
   check: "Checking every number",
-  // investigations (agentic_reporting/investigate). Their SQL is compiled by code, never written
+  // investigations (agentic_reporting/agents/investigation). Their SQL is compiled by code, never written
   // by a model, so they report "measure" and "run_cut", not write_sql / run_sql.
   measure: "Measuring the change in both periods (queries compiled by code)",
   plan: "Planning which agents to ask",
@@ -79,7 +79,7 @@ export function modelLabel(spanName: string): string {
   return id;
 }
 
-/** The four agents of an investigation (investigate/wire.py AGENT_LABEL). */
+/** The four agents of an investigation (agents/investigation/wire.py AGENT_LABEL). */
 export const AGENT: Record<string, string> = {
   sales: "Sales analyst",
   forecast: "Forecast check",

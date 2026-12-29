@@ -16,10 +16,10 @@ from test_reader_wiring import (
     needs_db,
 )
 
-from agentic_reporting import trace_view, tracing
-from agentic_reporting.providers.fallback import FallbackReader
-from agentic_reporting.providers.model_names import shown_name
-from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+from agentic_reporting.core import trace_view, tracing
+from agentic_reporting.core.providers.fallback import FallbackReader
+from agentic_reporting.core.providers.model_names import shown_name
+from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
 
 ARN = "arn:aws:bedrock:us-east-1:123456789012:custom-model-deployment/abc123"
 SHOWN = "Amazon Nova Micro (fine-tuned)"
@@ -56,7 +56,7 @@ def test_the_base_model_named_in_the_environment_is_shown(monkeypatch: pytest.Mo
 
 @needs_db
 def test_the_public_answer_names_the_model_and_never_its_address() -> None:
-    from agentic_reporting.demo_api import public
+    from agentic_reporting.api.demo_api import public
     answer = _ask(TAKINGS, _deployed_reader())
     assert answer.status == "answered", answer.text
     out = public(answer)
@@ -70,7 +70,7 @@ def test_the_readers_call_is_in_the_answers_trace_under_its_name() -> None:
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting.trace_export import line
+    from agentic_reporting.core.trace_export import line
     exporter = InMemorySpanExporter()
     tracing.set_exporter(exporter)
     try:
@@ -91,7 +91,7 @@ def test_a_second_try_is_a_second_call_in_the_trace() -> None:
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting.trace_export import line
+    from agentic_reporting.core.trace_export import line
     exporter = InMemorySpanExporter()
     tracing.set_exporter(exporter)
     try:
@@ -109,7 +109,7 @@ def test_the_configured_reader_is_traced_when_tracing_is_on() -> None:
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting.reader import reader_from_env
+    from agentic_reporting.agents.sales_chat.reader import reader_from_env
     tracing.set_exporter(InMemorySpanExporter())
     try:
         reader = reader_from_env({"READER_MODEL_ID": "fake"})

@@ -1,4 +1,4 @@
-"""The A2A client (agentic_reporting/demand_review/client.py) against the fake agent, offline.
+"""The A2A client (agentic_reporting/core/demand_review/client.py) against the fake agent, offline.
 
 Proved here: the card pin (wrong host, missing skill, missing interface, another version: the
 feature is unavailable and nothing else is called); the client-token cache (one request per
@@ -25,9 +25,9 @@ from test_demand_review_fake import (
     user_token,
 )
 
-from agentic_reporting.demand_review.client import AppClient, ClientCredentials, DemandAgent
-from agentic_reporting.demand_review.contract import PlannerDecision, ReviewRequest, to_wire
-from agentic_reporting.demand_review.errors import AgentNotFound, AgentRefused, AgentUnavailable
+from agentic_reporting.core.demand_review.client import AppClient, ClientCredentials, DemandAgent
+from agentic_reporting.core.demand_review.contract import PlannerDecision, ReviewRequest, to_wire
+from agentic_reporting.core.demand_review.errors import AgentNotFound, AgentRefused, AgentUnavailable
 
 
 class Clock:

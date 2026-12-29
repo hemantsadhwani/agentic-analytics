@@ -12,7 +12,7 @@
 #        |                                -> check -> index; a delete -> remove; any failure -> fail
 #        |  lambda:InvokeFunction, one step per call
 #        v
-#   aref-<env>-ingest    the pipeline image with its own command (agentic_reporting.ingest.handler)
+#   aref-<env>-ingest    the pipeline image with its own command (agentic_reporting.data.ingest.handler)
 #        |  writes every layer's files under s3://<artifacts bucket>/docs/
 #        v
 #   the document index in S3 Vectors (doc_index.tf): the document's own part of it, which the chat searches
@@ -144,7 +144,7 @@ locals {
   : ["arn:aws:bedrock:${local.region}::foundation-model/${m}"]])
 
   # --- the state machine's parts ---
-  # The function raises named errors (agentic_reporting/ingest/handler.py); Step Functions
+  # The function raises named errors (agentic_reporting/data/ingest/handler.py); Step Functions
   # matches the exception's class name. Order matters: the first retrier that names the error
   # wins, and States.ALL must come last.
   ingest_retry = [
@@ -411,7 +411,7 @@ resource "aws_lambda_function" "ingest" {
   package_type  = "Image"
   image_uri     = local.pipeline_image        # the pipeline's image: same tag in dev, same digest in prod
   architectures = [var.pipeline_architecture] # it must match the image
-  image_config { command = ["agentic_reporting.ingest.handler.handler"] }
+  image_config { command = ["agentic_reporting.data.ingest.handler.handler"] }
   memory_size = var.ingest_memory_mb
   timeout     = var.ingest_timeout_seconds
   ephemeral_storage { size = 1024 } # /tmp: the warehouse copy, the PDF, page pictures

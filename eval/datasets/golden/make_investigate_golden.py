@@ -10,7 +10,7 @@ The questions were drafted by Claude (Fable) on 15 Dec 2026 and are to be review
 **Reference numbers come from this file's own SQL**, written for the eval: straight SQL on the
 governed metric's table (``FactSales``, ``FactInternetSales`` or ``FactResellerSales``) and the
 dimension tables, with the governed formula read from ``specs/metrics.yaml``. Nothing here
-calls ``agentic_reporting.investigate`` (the code under test). Per answerable case it stores:
+calls ``agentic_reporting.agents.investigation`` (the code under test). Per answerable case it stores:
 the totals in both periods, the change and percent; per source (channel) the first and last
 order date and every data gap in either period; the like-for-like total over the sources
 complete in both periods (when a gap is material); for each ``must_name`` member its values,

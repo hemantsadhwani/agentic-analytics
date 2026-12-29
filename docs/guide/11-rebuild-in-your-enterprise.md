@@ -78,7 +78,7 @@ containers. Not built: another warehouse, checkpoints in Postgres, a semantic-la
 
 | Here | In an enterprise | Why the design survives the swap |
 |---|---|---|
-| SQLite sample warehouse | Snowflake, Redshift, BigQuery, Databricks, Postgres | **Not built, and the largest piece of work.** The ideas carry over; the code is SQLite's today: the prompt asks for SQLite SQL (`sql_writer.py`), weeks use `strftime` (`timeframe.py`), and the table allow-list is SQLite's authorizer (`data.py`). It needs one warehouse interface, the SQL dialect of the engine, and roles and grants in place of the authorizer |
+| SQLite sample warehouse | Snowflake, Redshift, BigQuery, Databricks, Postgres | **Not built, and the largest piece of work.** The ideas carry over; the code is SQLite's today: the prompt asks for SQLite SQL (`sql_writer.py`), weeks use `strftime` (`timeframe.py`), and the table allow-list is SQLite's authorizer (`data/query.py`). It needs one warehouse interface, the SQL dialect of the engine, and roles and grants in place of the authorizer |
 | `specs/metrics.yaml` | your semantic layer (dbt, Cube, LookML) | the linker needs names, expressions, synonyms, owners: export them |
 | `specs/entities.yaml` value index | a value index refreshed with each data load | same lookup, bigger; keep the "listed columns only" rule |
 | report specs in git | the same, with owners per spec and pull-request review | already code |

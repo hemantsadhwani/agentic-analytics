@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from session_helpers import AW, needs_aw
 
-from agentic_reporting import chat
-from agentic_reporting.corrections import corrected_to, is_correction
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.agents.sales_chat.corrections import corrected_to, is_correction
 
 SALES = "metric:total_sales"
 GERMANY = "value:DimSalesTerritory.SalesTerritoryRegion=Germany"

@@ -99,7 +99,7 @@ class Env:
 
     def __init__(self, store: Path, db: Path, provider: Any, retest: Any = None,
                  label: str = "") -> None:
-        from agentic_reporting.tokens import TokenVerifier
+        from agentic_reporting.core.tokens import TokenVerifier
         from demand_agent.devkeys import DevKeys
         from demand_agent.door import Signin
 
@@ -773,7 +773,7 @@ def fake_setup(store: Path | None, db: Path) -> Setup:
 
 def real_note_model(provider: str, model: str) -> Any:
     """The real note model, made only when a review asks for it."""
-    from agentic_reporting.providers import get_provider
+    from agentic_reporting.core.providers import get_provider
     return get_provider(provider, model)
 
 

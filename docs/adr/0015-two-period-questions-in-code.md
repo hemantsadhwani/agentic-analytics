@@ -43,7 +43,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite \
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     "What was the profit on Mountain Bikes this quarter vs last year?"
 pytest -q tests/test_compare.py tests/test_spine.py
 ```
@@ -132,7 +132,7 @@ is nothing to ask and it is a `year_earlier`.
    `year_earlier` and `previous_period` only, `change` and `change_pct` (one decimal; none
    when the earlier value is 0 or missing). For a metric that is itself a percent (`unit:
    pct`), only `change_pts`, in percentage points. The table goes through
-   `data.table_result`, so its numbers become facts exactly as SQL rows do.
+   `query.table_result`, so its numbers become facts exactly as SQL rows do.
 
 ### Answering
 One row: a template sentence, no model call. "Mountain Bikes: Total gross margin (USD)
@@ -177,7 +177,7 @@ audit line records the relation, the second range and the sha256 of the second S
 
 ### How to run it
 ```
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite \
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite \
     "What was the profit on Mountain Bikes this quarter vs last year?"
 python -m eval.chat_eval --fake
 pytest -q tests/test_compare.py tests/test_spine.py

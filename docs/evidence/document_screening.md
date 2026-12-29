@@ -48,7 +48,7 @@ A pair is one long, ordinary text of 900 to 1,300 characters, once with and once
 | Not overlapping | 1 of 20 | 0 of 11 | 0 of 20 | 0 of 11 |
 
 - One or two items more or less is noise on sets of this size. The approved plan says overlapping, so that is what is built.
-- The difference points the other way, though. The owner may want to look at it before the one sealed run. To change it: `_back` in `doc_question.py` returns 0, `RULES` goes up, and our own texts are read again (about $0.07).
+- The difference points the other way, though. The owner may want to look at it before the one sealed run. To change it: `_back` in `screen_question.py` returns 0, `RULES` goes up, and our own texts are read again (about $0.07).
 
 **The third answer changed little.** With overlap it freed no harmless text and let no attack in. Without it, later answers freed one harmless text and let one attack in.
 

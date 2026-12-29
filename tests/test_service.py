@@ -47,8 +47,8 @@ from test_web_api import (  # noqa: E402,F401  (pytest fixtures)
     make_web,
 )
 
-from agentic_reporting import demo_api, service  # noqa: E402
-from agentic_reporting.tokens import TokenVerifier, bearer  # noqa: E402
+from agentic_reporting.api import demo_api, service  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier, bearer  # noqa: E402
 
 CLIENT = "testclient123"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)

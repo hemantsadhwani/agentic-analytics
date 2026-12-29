@@ -35,8 +35,8 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting.investigate import agents, planner, playbook
-from agentic_reporting.investigate.wire import WireInvestigation
+from agentic_reporting.agents.investigation import agents, planner, playbook
+from agentic_reporting.agents.investigation.wire import WireInvestigation
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

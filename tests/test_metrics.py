@@ -1,4 +1,4 @@
-"""The answer metrics line (agentic_reporting/metrics.py, ADR-0037): CloudWatch's Embedded
+"""The answer metrics line (agentic_reporting/core/metrics.py, ADR-0037): CloudWatch's Embedded
 Metric Format, one line per answer, off unless the namespace is set."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from agentic_reporting import metrics
+from agentic_reporting.core import metrics
 
 
 def lines(capsys) -> list[dict]:
@@ -68,7 +68,7 @@ def test_the_public_ask_writes_its_metrics_line(monkeypatch, capsys, tmp_path) -
         pytest.skip("needs samples/adventureworks.sqlite")
     monkeypatch.setenv("AR_METRICS_NAMESPACE", "Aref")
     monkeypatch.setenv("AR_ENV", "aref-test")
-    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
+    from agentic_reporting.api.demo_api import Demo, DemoSetup, MemoryBudget
     demo = Demo(DemoSetup(db, "fake", "fake", MemoryBudget(10, 1.0)))
     code, body = demo.ask({"question": "Sales by month, 2013"})
     assert code == 200
@@ -82,7 +82,7 @@ def test_the_line_names_the_trace_of_its_answer_and_never_an_older_one(monkeypat
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting import tracing
+    from agentic_reporting.core import tracing
     monkeypatch.setenv("AR_METRICS_NAMESPACE", "Aref")
     exporter = InMemorySpanExporter()
     tracing.set_exporter(exporter)

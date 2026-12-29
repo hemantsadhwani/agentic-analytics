@@ -7,7 +7,7 @@ from typing import Any, get_args
 
 import pytest
 
-from agentic_reporting.approval import REASON_CODES
+from agentic_reporting.agents.report.approval import REASON_CODES
 from agentic_reporting.core.feedback_record import REASONS, Feedback, Signal, from_json_line
 from agentic_reporting.workflows.tower import records
 

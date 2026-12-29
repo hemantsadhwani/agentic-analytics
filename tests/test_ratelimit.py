@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-from agentic_reporting.ratelimit import (
+from agentic_reporting.core.ratelimit import (
     DynamoRateLimiter,
     MemoryRateLimiter,
     RedisRateLimiter,
@@ -179,7 +179,7 @@ def test_dynamo_counter_lives_beside_the_state_store(monkeypatch, clock, owner):
     with moto.mock_aws():
         import boto3
 
-        from agentic_reporting.store.dynamodb import DynamoStore, table_definition
+        from agentic_reporting.core.store.dynamodb import DynamoStore, table_definition
         boto3.client("dynamodb").create_table(**table_definition("state"))
         store = DynamoStore("state", clock=clock)
         store.put(owner, "chat", "1800000000", {"note": "a store item"})    # a look-alike key

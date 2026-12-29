@@ -32,16 +32,16 @@ pytest.importorskip("pyshacl")
 
 from rdflib import RDF, RDFS, SH, SKOS, BNode, Literal, URIRef  # noqa: E402
 
-from agentic_reporting import ontology as onto  # noqa: E402
-from agentic_reporting.documents import slug  # noqa: E402
-from agentic_reporting.schema_graph import (  # noqa: E402
+from agentic_reporting.data import ontology as onto  # noqa: E402
+from agentic_reporting.data.documents import slug  # noqa: E402
+from agentic_reporting.data.schema_graph import (  # noqa: E402
     Metric,
     build_schema_graph,
     link,
     load_ambiguous,
     load_metrics,
 )
-from agentic_reporting.values import add_to_graph, build_value_index, load_entities  # noqa: E402
+from agentic_reporting.data.values import add_to_graph, build_value_index, load_entities  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AW = ROOT / "samples" / "adventureworks.sqlite"
@@ -132,7 +132,7 @@ def col1(path: Path, query: str, *args) -> set[str]:
 # --- generation: one source of truth -------------------------------------------------------
 
 def test_committed_ttl_files_match_the_specs() -> None:
-    assert onto.stale() == [], "run: python -m agentic_reporting.ontology"
+    assert onto.stale() == [], "run: python -m agentic_reporting.data.ontology"
 
 
 def test_committed_files_have_no_blank_nodes() -> None:

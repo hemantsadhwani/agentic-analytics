@@ -6,7 +6,7 @@ exception's text. So the rules live here, in an ASGI middleware in front of the 
 and a refusal is real HTTP:
 
 * ``401`` (with ``WWW-Authenticate: Bearer``): no agent token, or one that is not valid
-  (signature, issuer, expiry, ``token_use``, ``client_id``: ``agentic_reporting.tokens``);
+  (signature, issuer, expiry, ``token_use``, ``client_id``: ``agentic_reporting.core.tokens``);
 * ``403 {"error": ..., "message": ...}``: ``missing_scope``, ``no_user`` (the person's token is
   missing or not valid), ``not_a_planner``, ``four_eyes`` (the signer asked for the review);
 * ``404``: a path this agent does not serve; ``400``: a body it cannot read or an operation it
@@ -39,9 +39,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-import agentic_reporting.tracing as tracing
-from agentic_reporting.identity import NotSignedIn, groups_from_claim
-from agentic_reporting.tokens import TokenVerifier, bearer
+import agentic_reporting.core.tracing as tracing
+from agentic_reporting.core.identity import NotSignedIn, groups_from_claim
+from agentic_reporting.core.tokens import TokenVerifier, bearer
 from demand_agent.card import BASE_URL
 from demand_agent.contracts import (
     PLANNER_GROUP,

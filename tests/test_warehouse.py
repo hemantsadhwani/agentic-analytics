@@ -10,11 +10,11 @@ import pytest
 import sales_helpers as company
 from warehouse_helpers import empty_warehouse
 
-from agentic_reporting import warehouse, warehouse_write
-from agentic_reporting.data import run_query
-from agentic_reporting.long_investigation import choose
-from agentic_reporting.schema_graph import build_schema_graph
-from agentic_reporting.warehouse_write import Readers
+from agentic_reporting.agents.investigation.long import choose
+from agentic_reporting.data import warehouse, warehouse_write
+from agentic_reporting.data.query import run_query
+from agentic_reporting.data.schema_graph import build_schema_graph
+from agentic_reporting.data.warehouse_write import Readers
 from sales_pipeline import publish
 from sales_pipeline.run import run
 from sales_pipeline.steps import Settings
@@ -119,7 +119,8 @@ def test_a_table_outside_the_question_is_refused_before_anything_runs(shop, monk
 
 def test_a_line_for_reading_refuses_to_write(shop, monkeypatch):
     with pytest.raises(sqlite3.DatabaseError, match="read-only transaction"):
-        monkeypatch.setattr("agentic_reporting.postgres_sql.to_postgres", lambda *_: "CREATE TABLE t (a int)")
+        monkeypatch.setattr("agentic_reporting.data.postgres_sql.to_postgres",
+                            lambda *_: "CREATE TABLE t (a int)")
         run_query(shop[1], "SELECT COUNT(*) FROM FactSales")
 
 

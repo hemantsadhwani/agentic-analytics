@@ -26,13 +26,13 @@ flowchart LR
 - A plain word like "sales" has one default meaning: the company total.
 - Names users type, like "Mountain Bikes", are listed in `specs/entities.yaml`.
 - `FactSales` is one view that puts both sales channels in one shape.
-- Time words become exact dates in `agentic_reporting/timeframe.py`.
+- Time words become exact dates in `agentic_reporting/agents/sales_chat/timeframe.py`.
 
 ## Try it
 
 ```
 pytest -q tests/test_spine_real.py
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What was the profit on Mountain Bikes this quarter vs last year?"
 ```
 
 ## New words
@@ -78,8 +78,8 @@ Words used here:
 | Complete-through rule (combined data stops at the earliest channel's last date) | `specs/metrics.yaml` `complete_by:`; code in `chat.last_dates` | yes: the anchor, and a plain-words assumption | its own month-level version: `forecasting/panel.py` `last_common_month` (the last month every channel reported) | yes: `skills/_shared/sql/_complete_through.sql`, one SQL block both skills include; then each skill's own `_period.sql` (monthly: the month of that date; quarterly: the latest complete calendar quarter) |
 | Entities (which columns hold names) | `specs/entities.yaml` `entities:` | yes: the value index turns names into exact filters | no | no |
 | Hierarchies (product → subcategory → category; region → country → group) | `specs/entities.yaml` `broader:`, read from the warehouse's foreign keys | yes: joins along the schema graph; "Mountain Bikes" filters the subcategory | category × territory region, written as joins in the panel SQL | joins written in each section's SQL (product → subcategory → category; territory region) |
-| Time rules, one period ("last 10 days", "Q3 2013", "this quarter") | `agentic_reporting/timeframe.py` `resolve` | yes | no (monthly periods in `forecasting/config.py`) | no: each skill's `_period.sql` |
-| Time rules, two periods ("vs last year", "and 2012") | `agentic_reporting/timeframe.py` `resolve_two`; arithmetic in `agentic_reporting/compare.py` | yes (ADR-0015) | no | no: each section computes "vs prior" and "vs a year ago" in SQL |
+| Time rules, one period ("last 10 days", "Q3 2013", "this quarter") | `agentic_reporting/agents/sales_chat/timeframe.py` `resolve` | yes | no (monthly periods in `forecasting/config.py`) | no: each skill's `_period.sql` |
+| Time rules, two periods ("vs last year", "and 2012") | `agentic_reporting/agents/sales_chat/timeframe.py` `resolve_two`; arithmetic in `agentic_reporting/agents/sales_chat/compare.py` | yes (ADR-0015) | no | no: each section computes "vs prior" and "vs a year ago" in SQL |
 
 The OWL, SKOS and SHACL files in `ontology/` are generated from the two spec files and checked
 in CI (ADR-0007). Nothing on the product path reads them.

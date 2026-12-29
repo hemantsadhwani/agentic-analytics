@@ -13,7 +13,7 @@ from forecast_fixtures import EXPLANATIONS, FORECASTS, RUN, build_store
 from forecast_fixtures import rows as fixture_rows
 from warehouse_helpers import empty_warehouse
 
-from agentic_reporting.warehouse_write import Readers
+from agentic_reporting.data.warehouse_write import Readers
 from forecasting import contracts, store, tools
 from forecasting.contracts import (
     BacktestReportIn,

@@ -294,8 +294,8 @@ class Two:
 def test_the_same_on_the_real_store_interface(ids: Any, monkeypatch: Any) -> None:
     """DynamoDB and S3 (``moto``): real number types, real item sizes, real conditional writes."""
     boto3, moto = pytest.importorskip("boto3"), pytest.importorskip("moto")
-    from agentic_reporting.blobs import open_blobs
-    from agentic_reporting.store.dynamodb import DynamoStore, table_definition
+    from agentic_reporting.core.blobs import open_blobs
+    from agentic_reporting.core.store.dynamodb import DynamoStore, table_definition
     for name, value in (("AWS_DEFAULT_REGION", "ap-south-1"), ("AWS_ACCESS_KEY_ID", "test"),
                         ("AWS_SECRET_ACCESS_KEY", "test")):
         monkeypatch.setenv(name, value)

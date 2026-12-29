@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.read_request import ReadRequest
+from agentic_reporting.agents.sales_chat.read_request import ReadRequest
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
@@ -39,8 +39,8 @@ def _readings() -> list[dict]:
 
 
 def _matcher_link(question: str, metric: str | None):
-    from agentic_reporting.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.sales_chat.chat import _TOP_N_RE, _time_words, _without_spans, knowledge
+    from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(DB)
     matches = idx.match(question)
     rest = _without_spans(question, [(m.start, m.end) for m in matches])
@@ -58,8 +58,8 @@ def test_fixture_covers_every_answered_golden_question() -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_compiler_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.chat import Asked, Warehouse, _answer_sql
-    from agentic_reporting.providers.fake import FactsFakeProvider
+    from agentic_reporting.agents.sales_chat.chat import Asked, Warehouse, _answer_sql
+    from agentic_reporting.core.providers.fake import FactsFakeProvider
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
     g, idx, lr, matches, rest = _matcher_link(q["question"], q.get("metric"))
@@ -75,9 +75,9 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
 
 @pytest.mark.parametrize("reading", _readings(), ids=lambda r: r["question"][:48])
 def test_reader_path_matches_golden_rows(reading: dict) -> None:
-    from agentic_reporting.chat import Warehouse, _reader_answer, knowledge
-    from agentic_reporting.providers.fake import FactsFakeProvider
-    from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    from agentic_reporting.agents.sales_chat.chat import Warehouse, _reader_answer, knowledge
+    from agentic_reporting.core.providers.fake import FactsFakeProvider
+    from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
     g, idx = knowledge(DB)
@@ -100,8 +100,8 @@ def test_reader_path_matches_golden_rows(reading: dict) -> None:
 
 
 def test_compiled_sql_is_held_to_the_writer_rules() -> None:
-    from agentic_reporting.sql_compile import compile_sql, compile_written
-    from agentic_reporting.sql_writer import SQLRefused
+    from agentic_reporting.agents.sales_chat.sql_compile import compile_sql, compile_written
+    from agentic_reporting.agents.sales_chat.sql_writer import SQLRefused
     q = "Top 5 products by internet sales in 2013"
     g, idx, lr, matches, rest = _matcher_link(q, None)
     lr.dimensions = [{"phrase": "product", "column": "DimProduct.EnglishProductName",

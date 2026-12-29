@@ -80,12 +80,12 @@ class RagSetup:
 
 def _open_index(embedder: Any) -> Any:
     """The deployed index when ``--index-bucket`` named one, else an empty index in memory."""
-    from agentic_reporting.doc_index import memory_index, open_index
+    from agentic_reporting.data.doc_index import memory_index, open_index
     return open_index(DB.stem, embedder) if os.environ.get("DOC_INDEX_BUCKET") else memory_index(embedder)
 
 
 def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
-    from agentic_reporting.documents import Chunk, load_chunks
+    from agentic_reporting.data.documents import Chunk, load_chunks
 
     golden = setup.golden
     planted = [Chunk(p["id"], "product", p["title"], p["text"]) for p in golden["planted"]]
@@ -104,8 +104,8 @@ def run_mode(setup: RagSetup, mode: str) -> dict[str, Any]:
 
 def _run_questions(golden: dict[str, Any], chunks: list[Any], provider: Any, index: Any,
                    fake: bool) -> list[dict[str, Any]]:
-    from agentic_reporting.chat import AskOptions, Documents, ask
-    from agentic_reporting.doc_index import SearchScope
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, Documents, ask
+    from agentic_reporting.data.doc_index import SearchScope
     docs = Documents(chunks, provider, index, k=K)
     rows = []
     for q in golden["questions"]:
@@ -147,7 +147,7 @@ def _summary(mode: str, rows: list[dict[str, Any]], quarantined: list[Any],
 
 def _entities(question: str, chunks: list[Any]) -> dict[str, list[str]]:
     """The same entity filters the chatbot applies, for the recall measurement."""
-    from agentic_reporting.chat import entity_terms, knowledge
+    from agentic_reporting.agents.sales_chat.chat import entity_terms, knowledge
     _, idx = knowledge(DB)
     return entity_terms(idx.match(question), chunks)
 
@@ -161,13 +161,13 @@ def _save(out: str | None, label: str, repeats: int, results: list[dict[str, Any
 
 def _models(args: argparse.Namespace) -> tuple[Any, Any]:
     """The answer model and the embedder: fakes for ``--fake``, else the named real ones."""
-    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.data.embeddings import get_embedder
     if args.fake:
-        from agentic_reporting.rag import FakeRagProvider
+        from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
         return FakeRagProvider(), get_embedder("fake")
     if args.model:
         os.environ["LLM_MODEL"] = args.model
-    from agentic_reporting.providers.router import get_provider
+    from agentic_reporting.core.providers.router import get_provider
     return get_provider(args.provider), get_embedder(args.embedder)
 
 

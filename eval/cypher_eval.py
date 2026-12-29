@@ -88,7 +88,7 @@ class _Transform:
         self.name, self.model = inner.name, inner.model + "+control"
 
     def complete(self, **kw: Any) -> Any:
-        from agentic_reporting.text_to_cypher import CypherAnswer
+        from agentic_reporting.agents.sales_chat.text_to_cypher import CypherAnswer
 
         resp = self.inner.complete(**kw)
         a = CypherAnswer(cypher=self.fn(resp.parsed.cypher), rationale="control")
@@ -97,9 +97,9 @@ class _Transform:
 
 def run(provider: Any, fallback: Any | None, questions: list[dict[str, Any]], ctx: dict[str, Any],
         verbose: bool = True) -> dict[str, Any]:
-    from agentic_reporting import text_to_cypher as t2c
-    from agentic_reporting.graphdb import GraphError
-    from agentic_reporting.providers.base import ProviderUnavailable
+    from agentic_reporting.agents.sales_chat import text_to_cypher as t2c
+    from agentic_reporting.core.providers.base import ProviderUnavailable
+    from agentic_reporting.data.graphdb import GraphError
 
     rows_out, cost = [], 0.0
     target = t2c.GraphTarget(ctx["backend"], ctx["schema"], ctx["ns"])
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=None, help="write the result JSON here")
     args = ap.parse_args(argv)
 
-    from agentic_reporting import graphdb
+    from agentic_reporting.data import graphdb
     if graphdb.env_backend() is None:
         print("cypher eval needs a graph database: set NEPTUNE_GRAPH_ID, or NEO4J_URI, NEO4J_USER "
               "and NEO4J_PASSWORD")
@@ -196,11 +196,11 @@ def main(argv: list[str] | None = None) -> int:
     if not db.is_file():
         print(f"{db} not found: python samples/load_adventureworks.py")
         return 2
-    from agentic_reporting import ontology as onto
-    from agentic_reporting.providers.fake import FakeCypherProvider
-    from agentic_reporting.providers.router import get_provider
-    from agentic_reporting.schema_graph import build_schema_graph
-    from agentic_reporting.values import build_value_index
+    from agentic_reporting.core.providers.fake import FakeCypherProvider
+    from agentic_reporting.core.providers.router import get_provider
+    from agentic_reporting.data import ontology as onto
+    from agentic_reporting.data.schema_graph import build_schema_graph
+    from agentic_reporting.data.values import build_value_index
 
     ns = args.ns or graphdb.DEFAULT_NS
     questions = load_golden()

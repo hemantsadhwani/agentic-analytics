@@ -42,8 +42,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --user ravi
-python -m agentic_reporting.run --resume --thread <thread> --decision approve --user asha --role approver
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --user ravi
+python -m agentic_reporting.agents.report.run --resume --thread <thread> --decision approve --user asha --role approver
 ```
 
 ## In short
@@ -75,7 +75,7 @@ python -m agentic_reporting.run --resume --thread <thread> --decision approve --
 A report is shared because the team reads it and a schedule may start it. If each run were
 owned by its starter, a scheduled run would have no owner, and an approver could not see it.
 
-### The one door: `agentic_reporting/approval.py`
+### The one door: `agentic_reporting/agents/report/approval.py`
 - `decide(graph, thread, user, decision, note="", *, four_eyes=None)` checks, in order: the
   thread exists and is paused at the gate (else `NotPaused`); `"approver" in user.roles` (else
   `NotAllowed`, a `PermissionError`); with four-eyes on, `decision == "approve"` and
@@ -102,11 +102,11 @@ owned by its starter, a scheduled run would have no owner, and an approver could
 - The user is `started_by` on a new run and the decider on `--resume --decision`.
 - A refusal prints `REFUSED thread=<t>: <reason>. Nothing was published or recorded.` and
   exits **3**. A bad `--user` exits 2.
-- The printed hint is `approve: python -m agentic_reporting.run --resume --thread <t> --decision
+- The printed hint is `approve: python -m agentic_reporting.agents.report.run --resume --thread <t> --decision
   approve --role approver [--checkpoint-db <path>]`. A test runs it exactly as printed.
 - `--note "..."` adds a note to the audit row.
 
-### The audit log on the state store: `agentic_reporting/audit.py`
+### The audit log on the state store: `agentic_reporting/core/audit.py`
 - Owner `org`, kind `audit`, key = thread id, written with `create_only=True`. A replay
   writes no second row, on every back end. Tested on memory, SQLite and DynamoDB (moto).
 - Rows gain `started_by` and `note`. `created_at` is the gate's `decided_at`, saved in the

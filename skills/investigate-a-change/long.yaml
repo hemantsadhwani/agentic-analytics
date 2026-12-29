@@ -1,4 +1,4 @@
-# The limits of ONE long investigation (agentic_reporting/long_investigation, ADR-0049).
+# The limits of ONE long investigation (agentic_reporting/agents/investigation/long, ADR-0049).
 # Read by code only; nothing here reaches a model. The quick investigation never reads this file:
 # its limits are in rules.yaml.
 usd: 0.05                 # model dollars of the whole job; then the answer is written from what was found

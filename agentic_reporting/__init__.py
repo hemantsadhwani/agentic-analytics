@@ -7,7 +7,8 @@ query. A human approves at a LangGraph ``interrupt()`` before anything is publis
 (``python -m eval.report_eval --fake``). The same pipeline runs against a local Ollama
 model with no other network access (``tests/test_private_mode.py``).
 
-Entry point: ``python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite``.
+Entry point:
+``python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite``.
 """
 
 __version__ = "0.1.0"

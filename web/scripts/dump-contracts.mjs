@@ -1,6 +1,6 @@
 // Dump the two contracts from the Python service into web/:
 //   openapi.json        the REST contract (FastAPI's app.openapi())
-//   blocks.schema.json  the typed-block contract (python -m agentic_reporting.blocks --schema)
+//   blocks.schema.json  the typed-block contract (python -m agentic_reporting.agents.sales_chat.blocks --schema)
 // Python: $PYTHON, else the repo's ../.venv-ar, else `python` on PATH.
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const env = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", ANTHRO
 
 const OPENAPI = [
   "import json, sys",
-  "from agentic_reporting.service import create_app",
+  "from agentic_reporting.api.service import create_app",
   "app = create_app(get_app=lambda: None, get_web=lambda: None, verifier=None)",
   "sys.stdout.write(json.dumps(app.openapi(), indent=2, sort_keys=True))",
 ].join("\n");
@@ -27,7 +27,7 @@ function run(args) {
 
 export function dump(outDir = web) {
   const api = JSON.parse(run(["-c", OPENAPI]));
-  const blocks = JSON.parse(run(["-m", "agentic_reporting.blocks", "--schema"]));
+  const blocks = JSON.parse(run(["-m", "agentic_reporting.agents.sales_chat.blocks", "--schema"]));
   writeFileSync(path.join(outDir, "openapi.json"), JSON.stringify(api, null, 2) + "\n");
   writeFileSync(path.join(outDir, "blocks.schema.json"), JSON.stringify(blocks, null, 2) + "\n");
   return { python };

@@ -69,6 +69,6 @@ python -m eval.chat_eval --fake
 
 **A prompt change matters: one measured case.** The first prompt of the demand agent's note gave 14 of 14 notes that passed the code check. One of them still said that a miss was "within the 80% band", with true numbers. Only reading the notes showed it. The prompt and the check were both changed ([evidence](../evidence/a2a_demand_agent.md), section 6). So the gate needs questions that come from failures, not only more questions.
 
-**Prices for a million tokens**, in and out, Mumbai (`agentic_reporting/providers/pricing.py`): Gemma 3 12B $0.11 and $0.34; Gemma 3 4B $0.05 and $0.09; DeepSeek V3.2 $0.74 and $2.22.
+**Prices for a million tokens**, in and out, Mumbai (`agentic_reporting/core/providers/pricing.py`): Gemma 3 12B $0.11 and $0.34; Gemma 3 4B $0.05 and $0.09; DeepSeek V3.2 $0.74 and $2.22.
 
 </details>

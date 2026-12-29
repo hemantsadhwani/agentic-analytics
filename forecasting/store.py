@@ -28,8 +28,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.data import connect_ro
-from agentic_reporting.warehouse import schema_of
+from agentic_reporting.data.query import connect_ro
+from agentic_reporting.data.warehouse import schema_of
 from forecasting.warehouse_store import StoreReader
 
 DEFAULT_STORE = "forecasting/out/forecast_store.sqlite"

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.read_request import Filter, Rank, ReadRequest
+from agentic_reporting.agents.sales_chat.read_request import Filter, Rank, ReadRequest
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
@@ -26,14 +26,14 @@ BOTTOM_READ = ReadRequest(status="answer", metric="internet_sales", time="2013",
 
 
 def _reader(known: dict[str, ReadRequest] | None = None, invalid: set[str] | None = None):
-    from agentic_reporting.providers.fallback import FallbackReader
-    from agentic_reporting.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    from agentic_reporting.core.providers.fallback import FallbackReader
+    from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
     return FallbackReader(PlainJSONReader(FakeReaderProvider(known, invalid)), 5.0)
 
 
 def _ask(q: str, reader: Any = None, **kw: Any):
-    from agentic_reporting.chat import AskOptions, ask, golden_sql
-    from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
+    from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, golden_sql
+    from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider
     return ask(q, DB, FakeSQLProvider(extra=golden_sql(DB)), FactsFakeProvider(),
                options=AskOptions(reader=reader, **kw))
 
@@ -65,8 +65,8 @@ def test_bottom_n_compiles_to_an_ascending_limit() -> None:
 @needs_db
 @pytest.mark.parametrize("reader_kind", ["none", "invalid", "raises", "slow", "refuses"])
 def test_a_failing_reader_gives_todays_answer(reader_kind: str) -> None:
-    from agentic_reporting.providers.fallback import FallbackReader
-    from agentic_reporting.reader import Reading
+    from agentic_reporting.agents.sales_chat.reader import Reading
+    from agentic_reporting.core.providers.fallback import FallbackReader
     today = _ask(TAKINGS)
 
     class Raises:
@@ -121,8 +121,8 @@ def test_a_value_read_in_the_wrong_column_moves_to_its_only_column() -> None:
     (REGION, "atlantis"),                                      # no value at all
 ])
 def test_a_column_is_never_guessed(column: str, phrase: str) -> None:
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.reader import settle_columns
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.agents.sales_chat.reader import settle_columns
     request = _pacific_read(column, phrase)
     assert settle_columns(request, knowledge(DB)[1]) == request
 
@@ -137,7 +137,7 @@ def test_a_column_is_never_guessed(column: str, phrase: str) -> None:
     ("Online orders by state in 2012", None),
 ])
 def test_the_questions_words_give_the_ranking_direction(question: str, direction: str | None) -> None:
-    from agentic_reporting.metric_words import ranking_direction
+    from agentic_reporting.agents.sales_chat.metric_words import ranking_direction
     assert ranking_direction(question) == direction
 
 
@@ -183,7 +183,7 @@ class ScriptedProvider:
         self.replies, self.seconds, self.calls = list(replies), seconds, 0
 
     def complete(self, **request: Any) -> Any:
-        from agentic_reporting.providers.base import LLMResponse
+        from agentic_reporting.core.providers.base import LLMResponse
         time.sleep(self.seconds)
         text = self.replies[self.calls]
         self.calls += 1
@@ -192,8 +192,8 @@ class ScriptedProvider:
 
 
 def _scripted_reader(provider: ScriptedProvider, timeout_s: float = 5.0) -> Any:
-    from agentic_reporting.providers.fallback import FallbackReader
-    from agentic_reporting.providers.plain_json import PlainJSONReader
+    from agentic_reporting.core.providers.fallback import FallbackReader
+    from agentic_reporting.core.providers.plain_json import PlainJSONReader
     return FallbackReader(PlainJSONReader(provider), timeout_s)
 
 
@@ -253,8 +253,8 @@ def test_a_reading_that_drops_a_value_fails_the_check() -> None:
     ({"group_by": ["DimProduct.ProductKey"]}, "key"),
 ])
 def test_each_check_refuses_a_wrong_reading(change: dict, problem: str) -> None:
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.reader import check_request
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.agents.sales_chat.reader import check_request
     g, idx = knowledge(DB)
     bad = ReadRequest.model_validate({**TAKINGS_READ.model_dump(), **{
         k: [f.model_dump() if isinstance(f, Filter) else f for f in v] if isinstance(v, list)
@@ -283,8 +283,8 @@ def test_the_reader_is_not_asked_when_the_matcher_understands() -> None:
 
 @needs_db
 def test_a_metric_tie_asks_the_reader_and_keeps_the_matcher_on_failure() -> None:
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.data.schema_graph import link
     # Two metric words, neither inside a column's name: a real tie. ("Profit by sales
     # territory country" was the old example; code reads that one itself since ADR-0034.)
     q = "Profit on sales by country in 2013"
@@ -310,9 +310,9 @@ def test_the_reading_is_in_the_audit_line(tmp_path: Path) -> None:
 # --- configuration and providers ----------------------------------------------------------------
 
 def test_reader_from_env() -> None:
-    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
-    from agentic_reporting.providers.openai_compat_provider import OpenAICompatProvider
-    from agentic_reporting.reader import reader_from_env
+    from agentic_reporting.agents.sales_chat.reader import reader_from_env
+    from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
+    from agentic_reporting.core.providers.openai_compat_provider import OpenAICompatProvider
     assert reader_from_env({}) is None and reader_from_env({"READER_MODEL_ID": " "}) is None
     arn = "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/abc123"
     r = reader_from_env({"READER_MODEL_ID": arn, "READER_TIMEOUT_S": "2"})
@@ -325,13 +325,13 @@ def test_reader_from_env() -> None:
 
 
 def test_a_custom_deployment_is_priced_as_nova_micro() -> None:
-    from agentic_reporting.providers import pricing
+    from agentic_reporting.core.providers import pricing
     arn = "arn:aws:bedrock:us-east-1:224348101366:custom-model-deployment/abc123"
     assert pricing.estimate_cost(arn, 1_000_000, 1_000_000) == pytest.approx(0.175)
 
 
 def test_converse_records_calls_and_latency() -> None:
-    from agentic_reporting.providers.converse_provider import BedrockConverseProvider
+    from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
 
     class Client:
         def converse(self, **kw: Any) -> dict:
@@ -344,7 +344,7 @@ def test_converse_records_calls_and_latency() -> None:
 
 
 def test_openai_compat_provider_request_and_reply(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting.providers.openai_compat_provider import OpenAICompatProvider
+    from agentic_reporting.core.providers.openai_compat_provider import OpenAICompatProvider
     sent: dict[str, Any] = {}
 
     def post(self: Any, payload: dict) -> dict:

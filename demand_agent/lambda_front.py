@@ -33,7 +33,7 @@ from urllib.parse import unquote
 
 import anyio
 
-import agentic_reporting.tracing as tracing
+import agentic_reporting.core.tracing as tracing
 from demand_agent.app import Deps, build_app
 from demand_agent.config import Settings
 from demand_agent.door import CARD_PATH, MAX_BODY, Signin, route_of
@@ -69,7 +69,7 @@ def lambda_dispatch(function_name: str, client: Any = None) -> Any:
 def cloud_deps() -> Deps:
     global _DEPS
     if _DEPS is None:
-        from agentic_reporting.tokens import TokenVerifier
+        from agentic_reporting.core.tokens import TokenVerifier
 
         s = Settings.from_env()
         _DEPS = Deps(store=ReviewStore(DynamoTable(s.table)),

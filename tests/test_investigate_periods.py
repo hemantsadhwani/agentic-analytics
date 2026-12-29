@@ -1,4 +1,4 @@
-"""Investigation periods (agentic_reporting/investigate/periods.py): the two periods, by code.
+"""Investigation periods (agentic_reporting/agents/investigation/periods.py): the two periods, by code.
 
 Most rules are checked with a fixed anchor (2013-11-29, AdventureWorks' last complete date),
 so they need no database; the last test goes through ``resolve`` on AdventureWorks.
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.investigate.periods import resolve, resolve_at
-from agentic_reporting.investigate.plan import AskBack, PeriodPair
+from agentic_reporting.agents.investigation.periods import resolve, resolve_at
+from agentic_reporting.agents.investigation.plan import AskBack, PeriodPair
 
 ANCHOR = date(2013, 11, 29)
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"

@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 from typing import Any, Protocol
 
-from agentic_reporting.blobs import LocalBlobs, S3Blobs, check_key
+from agentic_reporting.core.blobs import LocalBlobs, S3Blobs, check_key
 
 BYTES = "application/octet-stream"
 _FOLDER_LOCK = threading.RLock()

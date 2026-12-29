@@ -66,7 +66,7 @@ pytest -q tests/test_router.py tests/test_private_mode.py tests/test_converse_pr
 model, or legal says data may not leave the country. Every call site must be rewritten.
 
 **What we do.** Every model call goes through one small interface, the **provider**
-(`agentic_reporting/providers/`). The rest of the code calls `provider.complete(...)` and gets
+(`agentic_reporting/core/providers/`). The rest of the code calls `provider.complete(...)` and gets
 back text, the parsed JSON, token counts and cost. Providers today:
 
 | Provider | What it talks to | Used for |
@@ -149,7 +149,7 @@ The model must return JSON in a fixed shape (chapter 4). The Converse provider u
 **What goes wrong otherwise.** A new model with no price row is costed at $0. A spending cap of
 $1 can then never trigger.
 
-**What we do.** Prices live in `providers/pricing.py`, taken from the AWS Price List API for
+**What we do.** Prices live in `core/providers/pricing.py`, taken from the AWS Price List API for
 Mumbai. A model without a price row is refused **before** any call. Costs are list-price
 estimates from the token counts the provider returns.
 

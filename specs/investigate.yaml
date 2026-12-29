@@ -1,4 +1,4 @@
-# Cuts: the ways a "why did it change" investigation may split a metric (agentic_reporting/investigate).
+# Cuts: the ways a "why did it change" investigation may split a metric (agentic_reporting/agents/investigation).
 #
 # One explicit list: a name, the label shown to people, and the ONE column it groups by. Code
 # compiles the SQL for a cut; a model may only pick a name from this list. A cut is offered for

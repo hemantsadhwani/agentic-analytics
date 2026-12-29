@@ -25,17 +25,17 @@ pytest.importorskip("pypdfium2")
 
 from PIL import Image  # noqa: E402
 
-from agentic_reporting.ingest import parsers  # noqa: E402
-from agentic_reporting.ingest.model import Element, ParseResult, sha256  # noqa: E402
-from agentic_reporting.ingest.parsers import ParseFailed, Source  # noqa: E402
-from agentic_reporting.ingest.parsers.bda import BdaParser, BdaProject  # noqa: E402
-from agentic_reporting.ingest.parsers.textract import (  # noqa: E402
+from agentic_reporting.data.ingest import parsers  # noqa: E402
+from agentic_reporting.data.ingest.model import Element, ParseResult, sha256  # noqa: E402
+from agentic_reporting.data.ingest.parsers import ParseFailed, Source  # noqa: E402
+from agentic_reporting.data.ingest.parsers.bda import BdaParser, BdaProject  # noqa: E402
+from agentic_reporting.data.ingest.parsers.textract import (  # noqa: E402
     Draft,
     TextractParser,
     decide_continued,
     request_token,
 )
-from agentic_reporting.ingest.pdfpages import page_count  # noqa: E402
+from agentic_reporting.data.ingest.pdfpages import page_count  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "eval" / "results" / "ingest_raw"

@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex, Retrieval, SearchScope, memory_index
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import FakeEmbedder
+from agentic_reporting.data.doc_index import DocIndex, Retrieval, SearchScope, memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import FakeEmbedder
 
 MODEL = "DimProduct.ModelName"
 SUB = "DimProductSubcategory.EnglishProductSubcategoryName"

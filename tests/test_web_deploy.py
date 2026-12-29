@@ -345,7 +345,8 @@ def test_read_agui_sees_steps_arrive_before_the_end_over_real_http(monkeypatch: 
     and the service; CloudFront and the function URL are proved only by dev's smoke test."""
     uvicorn = pytest.importorskip("uvicorn")
     pytest.importorskip("ag_ui")
-    from agentic_reporting import progress, service
+    from agentic_reporting.api import service
+    from agentic_reporting.core import progress
 
     class SlowCore:
         def ask(self, payload: dict) -> tuple[int, dict]:

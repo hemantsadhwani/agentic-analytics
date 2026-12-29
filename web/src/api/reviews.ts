@@ -1,6 +1,6 @@
 // Forecast reviews by the demand-planning agent (ADR-0036): the four calls the Investigate page
 // makes, over the typed client. The types come from openapi.json (`npm run gen`); the service
-// builds every field by code (agentic_reporting/demand_review/views.py). A body that does not
+// builds every field by code (agentic_reporting/core/demand_review/views.py). A body that does not
 // have the envelope's shape is treated as an error, never drawn half.
 import type { components } from "./schema";
 import { api } from "./client";

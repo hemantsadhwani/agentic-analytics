@@ -93,7 +93,7 @@ Options considered:
   stays open.
 
 ### Decision
-**Langfuse, behind one module (`agentic_reporting/tracing.py`), off unless configured.**
+**Langfuse, behind one module (`agentic_reporting/core/tracing.py`), off unless configured.**
 
 * **One choke point.** `providers.get_provider()` wraps the provider, so every model call in
   every path (report, chat, eval) is a Langfuse *generation*: model, input/output tokens,

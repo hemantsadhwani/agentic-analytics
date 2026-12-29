@@ -79,7 +79,7 @@ nowhere outside the building. The pipeline should not change shape across those 
 and the "nowhere" option has to be demonstrable, not asserted.
 
 ### Decision
-Every model call goes through one `Provider` protocol (`agentic_reporting/providers/`):
+Every model call goes through one `Provider` protocol (`agentic_reporting/core/providers/`):
 `complete(system, messages, max_tokens, schema) -> LLMResponse`, with structured output
 validated against a Pydantic schema and one repair round-trip. Implementations:
 

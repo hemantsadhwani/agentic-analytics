@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from agentic_reporting.day_budget import DynamoBudget, MemoryBudget
+from agentic_reporting.core.day_budget import DynamoBudget, MemoryBudget
 
 
 @pytest.fixture(params=["memory", "dynamodb"])

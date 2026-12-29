@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.documents import Chunk, load_chunks
-from agentic_reporting.ingest import clash
-from agentic_reporting.ingest.our_numbers import load
+from agentic_reporting.data.documents import Chunk, load_chunks
+from agentic_reporting.data.ingest import clash
+from agentic_reporting.data.ingest.our_numbers import load
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
@@ -122,8 +122,8 @@ def test_another_currency_in_the_same_row_or_sentence_does(text: str) -> None:
 
 def in_document(*headings: str, table: str = "Bikes") -> list:
     """One wrong price in a table of a real chunked document: its title, then the headings above the table."""
-    from agentic_reporting.ingest.chunker import chunk
-    from agentic_reporting.ingest.model import Element, Page, ParsedDoc
+    from agentic_reporting.data.ingest.chunker import chunk
+    from agentic_reporting.data.ingest.model import Element, Page, ParsedDoc
     above = [Element(kind="heading", page=2, text=text, level=n) for n, text in enumerate(headings, 1)]
     rows = Element(kind="table", page=2, text=table, header=["Number", "List price"],
                    rows=[["BK-M68B-38", "1.00"]])
@@ -210,8 +210,8 @@ def test_sales_are_compared_when_the_file_holds_only_names(tmp_path, monkeypatch
     """Since ADR-0050 the pipeline may open a names file: no sales row, and a schema of the warehouse. The
     check must read the numbers from there. Read from the file it would find no sale and never speak."""
     pytest.importorskip("sqlglot")
-    from agentic_reporting import warehouse
-    from agentic_reporting.postgres_sql import to_postgres
+    from agentic_reporting.data import warehouse
+    from agentic_reporting.data.postgres_sql import to_postgres
     names, asked = names_file(tmp_path), []
 
     def read_rows(sql: str, target: warehouse.Target) -> list:

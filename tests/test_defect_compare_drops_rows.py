@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting import chat
-from agentic_reporting.data import run_query
-from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+from agentic_reporting.data.query import run_query
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")

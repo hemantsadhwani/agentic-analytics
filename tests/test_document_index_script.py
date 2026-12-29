@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import CATALOGUE, SETTINGS, DocIndex, memory_index
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.ingest.workspace import LocalStore, chunks_key, put_chunks
+from agentic_reporting.data.doc_index import CATALOGUE, SETTINGS, DocIndex, memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import FakeEmbedder
+from agentic_reporting.data.ingest.workspace import LocalStore, chunks_key, put_chunks
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "infra"))

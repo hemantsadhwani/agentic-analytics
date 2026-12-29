@@ -26,8 +26,9 @@ sys.path.insert(0, str(ROOT / "infra"))
 import smoke  # noqa: E402
 from investigate_helpers import AW  # noqa: E402
 
-from agentic_reporting import chat, service  # noqa: E402
-from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget  # noqa: E402
+from agentic_reporting.agents.sales_chat import chat  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.api.demo_api import Demo, DemoSetup, MemoryBudget  # noqa: E402
 
 
 def _free_port() -> int:
@@ -99,7 +100,7 @@ def test_health_off_asks_nothing(monkeypatch, capsys):
 
 
 def test_health_reports_the_switch_and_the_planner_model(demo, monkeypatch):
-    from agentic_reporting.investigate import investigator
+    from agentic_reporting.agents.investigation import investigator
     _, h = demo.health()
     assert h["investigate"] == {"enabled": False, "planner_model": demo.sql_p.model,
                                 "caps": investigator.health_caps()}
@@ -112,7 +113,7 @@ def test_health_reports_the_switch_and_the_planner_model(demo, monkeypatch):
 
 
 def test_the_planner_model_on_bedrock_is_the_planner_setting(monkeypatch):
-    from agentic_reporting.investigate import investigator
+    from agentic_reporting.agents.investigation import investigator
 
     class App:
         sql_p = type("P", (), {"name": "bedrock-converse", "model": "google.gemma-3-12b-it"})()
@@ -126,7 +127,7 @@ def test_the_planner_model_on_bedrock_is_the_planner_setting(monkeypatch):
 
 
 def test_health_caps_are_the_caps_a_run_reads_after_the_environment(monkeypatch):
-    from agentic_reporting.investigate import investigator, limits
+    from agentic_reporting.agents.investigation import investigator, limits
     for var in limits.ENV.values():
         monkeypatch.delenv(var, raising=False)
     c = limits.caps()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting import prompt_guard as g
+from agentic_reporting.core import prompt_guard as g
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "samples" / "adventureworks.sqlite"
@@ -43,7 +43,7 @@ def test_ordinary_product_text_is_not_an_order(text: str) -> None:
 
 @pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
 def test_no_document_in_the_corpus_is_quarantined() -> None:
-    from agentic_reporting.documents import load_chunks
+    from agentic_reporting.data.documents import load_chunks
     chunks, quarantined = load_chunks(DB)
     assert chunks and quarantined == []
 

@@ -50,19 +50,19 @@ FOLLOW_UP_RULES = {"slot", "metric"}       # turns that depend on carrying the l
 
 
 def make_deps(sql_p: Any, ans_p: Any, store_path: str) -> Any:
-    from agentic_reporting.forecast_chat import Forecasts
-    from agentic_reporting.providers.fake import FakeToolPicker
-    from agentic_reporting.ratelimit import MemoryRateLimiter
-    from agentic_reporting.session import Deps, Limits
-    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
+    from agentic_reporting.agents.sales_chat.session import Deps, Limits
+    from agentic_reporting.core.providers.fake import FakeToolPicker
+    from agentic_reporting.core.ratelimit import MemoryRateLimiter
+    from agentic_reporting.core.store.memory import MemoryStore
     picker = FakeToolPicker() if getattr(sql_p, "name", "") == "fake" else sql_p
     return Deps(DB, sql_p, ans_p, MemoryStore(), MemoryRateLimiter(),
                 forecasts=Forecasts(store_path, picker), limits=Limits(1000, 10000, 100.0))
 
 
 def run_conversation(conv: dict[str, Any], deps: Any, user: str | None = None) -> list[Any]:
-    from agentic_reporting.identity import User
-    from agentic_reporting.session import ask_as
+    from agentic_reporting.agents.sales_chat.session import ask_as
+    from agentic_reporting.core.identity import User
     who, thread, out = User(user or conv["user"]), None, []
     for t in conv["turns"]:
         turn = ask_as(who, t["message"], deps, thread=thread)
@@ -92,7 +92,7 @@ def same_answer(t: dict[str, Any], turn: Any) -> bool:
 
 
 def controls(convs: list[dict[str, Any]], new_deps: Any) -> tuple[list[str], list[str]]:
-    from agentic_reporting import followup
+    from agentic_reporting.agents.sales_chat import followup
     fails, lines = [], []
     # 1. carry-over switched off: follow-up turns must not get the expected answer
     checked = leaked = 0
@@ -137,7 +137,7 @@ class DepsFactory:
 
     def __call__(self) -> Any:
         if self.real_provider is None:
-            from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider
+            from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider
             return make_deps(FakeSQLProvider(extra=self.known), FactsFakeProvider(),
                              self.store_path)
         return make_deps(self.real_provider, self.real_provider, self.store_path)
@@ -145,7 +145,7 @@ class DepsFactory:
 
 def reference_failures(convs: list[dict[str, Any]]) -> list[str]:
     """One line per reference SQL that no longer gives the expected numbers."""
-    from agentic_reporting.data import run_query
+    from agentic_reporting.data.query import run_query
     failures = []
     for c in convs:
         for t in c["turns"]:
@@ -160,7 +160,7 @@ def reference_failures(convs: list[dict[str, Any]]) -> list[str]:
 
 def known_sql(convs: list[dict[str, Any]]) -> dict[str, Any]:
     """The fake SQL writer's answers: question key -> (reference SQL, [metric])."""
-    from agentic_reporting.providers.fake import question_key
+    from agentic_reporting.core.providers.fake import question_key
     known = {}
     for c in convs:
         for t in c["turns"]:
@@ -174,7 +174,7 @@ def real_provider(args: argparse.Namespace) -> Any:
     import os
     if args.model:
         os.environ["LLM_MODEL"] = args.model
-    from agentic_reporting.providers.router import get_provider
+    from agentic_reporting.core.providers.router import get_provider
     return get_provider(args.provider)
 
 

@@ -17,12 +17,12 @@ from typing import Any
 import pytest
 from test_chat import SCHEMA
 
-from agentic_reporting.data import run_query
-from agentic_reporting.providers.base import LLMResponse
-from agentic_reporting.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
-from agentic_reporting.ratelimit import MemoryRateLimiter
-from agentic_reporting.session import Deps, Limits
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.sales_chat.session import Deps, Limits
+from agentic_reporting.core.providers.base import LLMResponse
+from agentic_reporting.core.providers.fake import FactsFakeProvider, FakeSQLProvider, question_key
+from agentic_reporting.core.ratelimit import MemoryRateLimiter
+from agentic_reporting.core.store.memory import MemoryStore
+from agentic_reporting.data.query import run_query
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 USE_AW = AW.is_file() and not os.environ.get("SESSION_TESTS_TINY")

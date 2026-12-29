@@ -1,4 +1,4 @@
-"""Investigation cuts (agentic_reporting/investigate/{dims,cuts,completeness}.py) on AdventureWorks.
+"""Investigation cuts (agentic_reporting/agents/investigation/{dims,cuts,completeness}.py) on AdventureWorks.
 
 The reference numbers were measured with direct SQL (spike, Dec 2026):
 
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting.investigate import completeness, cuts, dims
-from agentic_reporting.investigate.plan import Period, Periods, ScopeFilter, Within
+from agentic_reporting.agents.investigation import completeness, cuts, dims
+from agentic_reporting.agents.investigation.plan import Period, Periods, ScopeFilter, Within
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")

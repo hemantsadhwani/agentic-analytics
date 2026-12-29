@@ -20,8 +20,9 @@ from typing import Any
 import pytest
 from investigate_helpers import AW, DEC, JUNE
 
-from agentic_reporting import chat, demo_api
-from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
+from agentic_reporting.agents.sales_chat import chat
+from agentic_reporting.api import demo_api
+from agentic_reporting.api.demo_api import Demo, DemoSetup, MemoryBudget
 
 pytestmark = pytest.mark.skipif(not AW.exists(), reason="needs samples/adventureworks.sqlite")
 
@@ -112,7 +113,7 @@ def test_the_service_ask_request_drops_the_flag() -> None:
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from agentic_reporting.service import create_app
+    from agentic_reporting.api.service import create_app
     app = Recorder()
     with TestClient(create_app(get_app=lambda: app, get_web=lambda: None, verifier=None)) as c:
         for path in ("/api/ask", "/api/ask/stream"):
@@ -171,10 +172,10 @@ def signed_in(tmp_path: Path) -> tuple[Any, Any, Any]:
     pytest.importorskip("langgraph")
     from langgraph.checkpoint.memory import InMemorySaver
 
-    from agentic_reporting import web_api
-    from agentic_reporting.cloud_api import CloudApp
-    from agentic_reporting.identity import User
-    from agentic_reporting.store.memory import MemoryStore
+    from agentic_reporting.api import web_api
+    from agentic_reporting.api.cloud_api import CloudApp
+    from agentic_reporting.core.identity import User
+    from agentic_reporting.core.store.memory import MemoryStore
     app = CloudApp(DemoSetup(AW, "fake", "fake", MemoryBudget(100, 1.0)))
     web = web_api.Web(web_api.WebStores(MemoryStore(), InMemorySaver(), None), lambda p: None,
                       web_api.WebSettings(skills_root=tmp_path / "skills"))
@@ -182,7 +183,7 @@ def signed_in(tmp_path: Path) -> tuple[Any, Any, Any]:
 
 
 def test_the_signed_in_chat_needs_both_and_counts_per_user(tmp_path, monkeypatch) -> None:
-    from agentic_reporting.identity import owner_of
+    from agentic_reporting.core.identity import owner_of
     web, app, user = signed_in(tmp_path)
     code, out = web.ask(user, {"message": DEC, "investigate": True}, app)
     assert code == 200 and out["answer"]["route"] != "investigate"            # switch off
@@ -200,7 +201,7 @@ def test_the_signed_in_chat_needs_both_and_counts_per_user(tmp_path, monkeypatch
 
 def test_the_signed_in_handler_strips_the_flag(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("INVESTIGATE_ENABLED", "1")
-    from agentic_reporting import web_api
+    from agentic_reporting.api import web_api
     seen: list[dict] = []
 
     class Spy:
@@ -224,5 +225,5 @@ def test_the_signed_in_handler_strips_the_flag(tmp_path, monkeypatch) -> None:
 
 
 def _day(web: Any) -> str:
-    from agentic_reporting.web_api import _now_iso
+    from agentic_reporting.api.web_api import _now_iso
     return _now_iso(web.clock())[:10]

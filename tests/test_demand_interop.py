@@ -35,11 +35,11 @@ import httpx  # noqa: E402
 from demand_wire import AGENT_URL, Clock, FunctionUrl  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from agentic_reporting import service  # noqa: E402
-from agentic_reporting.demand_review import Reviews  # noqa: E402
-from agentic_reporting.demand_review.client import DemandAgent  # noqa: E402
-from agentic_reporting.store.memory import MemoryStore  # noqa: E402
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.core.demand_review import Reviews  # noqa: E402
+from agentic_reporting.core.demand_review.client import DemandAgent  # noqa: E402
+from agentic_reporting.core.store.memory import MemoryStore  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 from demand_agent.app import Deps  # noqa: E402
 from demand_agent.devkeys import DevKeys  # noqa: E402
 from demand_agent.door import Signin  # noqa: E402
@@ -207,7 +207,7 @@ def test_a_review_from_the_question_to_the_signature(w: World, capsys) -> None:
     stored = task["artifacts"][0]["parts"][0]["data"]
     assert stored["signOff"]["by"] == RAVI and stored["requestedBy"] == ASHA
     # What the page was shown is what the agent stored: same figures, the two user ids dropped.
-    from agentic_reporting.demand_review.contract import from_wire
+    from agentic_reporting.core.demand_review.contract import from_wire
     plain = from_wire(stored)
     assert {k: x for k, x in plain.items() if k not in ("sign_off", "requested_by")} == {
         k: x for k, x in v.items() if k != "sign_off"}

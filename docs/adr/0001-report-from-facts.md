@@ -43,7 +43,7 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
 pytest -q tests/test_spec.py tests/test_data.py
 ```
 
@@ -81,7 +81,7 @@ A report is a **spec** (`specs/*.yaml`): a title and a list of sections. Each se
 read-only `SELECT` plus a drafting instruction and a word limit. The spec is the template,
 kept in git, reviewed like code, and versioned by the sha256 of its bytes.
 
-For each section the pipeline runs the SQL (`data.py`), flattens every numeric cell into a
+For each section the pipeline runs the SQL (`data/query.py`), flattens every numeric cell into a
 fact keyed `<column>[<row>]`, and hands the model only that section's rows and facts
 (`draft.py`). The model returns prose plus the fact key of every number it used, validated
 against a Pydantic schema. The model never sees other sections' data, never sees the

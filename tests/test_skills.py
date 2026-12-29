@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agentic_reporting import audit
-from agentic_reporting.draft import SYSTEM_PROMPT
-from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
-from agentic_reporting.providers.fake import FABRICATED, FabricatingProvider, FactsFakeProvider
-from agentic_reporting.run import main
-from agentic_reporting.skill_checks import SkillChecks, has_word, skill_problems
-from agentic_reporting.skills import SkillError, catalog, load_skill, skill_version
-from agentic_reporting.skills import main as skills_cli
-from agentic_reporting.store import open_store
+from agentic_reporting.agents.report.draft import SYSTEM_PROMPT
+from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
+from agentic_reporting.agents.report.run import main
+from agentic_reporting.agents.report.skill_checks import SkillChecks, has_word, skill_problems
+from agentic_reporting.agents.report.skills import SkillError, catalog, load_skill, skill_version
+from agentic_reporting.agents.report.skills import main as skills_cli
+from agentic_reporting.core import audit
+from agentic_reporting.core.providers.fake import FABRICATED, FabricatingProvider, FactsFakeProvider
+from agentic_reporting.core.store import open_store
 from conftest import SALES_SPEC
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -207,7 +207,7 @@ class SaysGuaranteed(FactsFakeProvider):
     """Writes a forbidden word on the first draft only; the repair gets a clean answer."""
 
     def alter(self, text: str, messages: list[dict]) -> str:
-        from agentic_reporting.providers.fake import is_repair
+        from agentic_reporting.core.providers.fake import is_repair
         return text if is_repair(messages) else f"{text} Growth is guaranteed."
 
 
@@ -372,7 +372,7 @@ def test_the_metric_directive_pastes_the_governed_expression(tmp_path: Path, sal
 
 def test_version_follows_the_metrics_a_skill_uses_and_only_those(tmp_path: Path,
                                                                  monkeypatch) -> None:
-    from agentic_reporting import schema_graph
+    from agentic_reporting.data import schema_graph
     real = schema_graph.load_metrics()
     skill = make_skill(tmp_path, **{"sql__by_region.sql": METRIC_SQL})
     v1 = load_skill(skill).version

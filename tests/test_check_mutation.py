@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from agentic_reporting.check import check_section, scan
+from agentic_reporting.core.check import check_section, scan
 
 FACTS = {"revenue[0]": 111850.2, "orders[0]": 160, "change_pct[0]": -9.8,
          "aov[0]": 699.06, "north_revenue[0]": 41213.5, "returns[0]": 7}
@@ -97,7 +97,7 @@ def test_dropping_a_citation_is_caught():
 
 
 def test_redaction_never_lets_a_mutant_through():
-    from agentic_reporting.check import redact
+    from agentic_reporting.core.check import redact
     for _, text, true, mutated in mutants(TEXT):
         if equivalent(true, mutated):
             continue

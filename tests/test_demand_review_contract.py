@@ -1,7 +1,7 @@
 """The two copies of the A2A contract agree (ADR-0036).
 
 The sales assistant never imports ``demand_agent``; it keeps its own copy of the typed parts in
-``agentic_reporting/demand_review/contract.py``. This test may import both, and fails the
+``agentic_reporting/core/demand_review/contract.py``. This test may import both, and fails the
 moment one side changes a shape, a type, a limit or a docstring the other does not.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.demand_review import contract as ours
+from agentic_reporting.core.demand_review import contract as ours
 
 theirs = pytest.importorskip("demand_agent.contracts")
 

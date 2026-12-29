@@ -12,11 +12,11 @@ import pytest
 from investigate_helpers import AW, follow
 from long_helpers import FALL, NOW, SPREAD, World, remember_queries, steady
 
-from agentic_reporting.long_investigation.access import KEPT_SECONDS, may_read, narrowest
-from agentic_reporting.long_investigation.cases import Case, Place
-from agentic_reporting.long_investigation.choose import PAST_NOTE
-from agentic_reporting.long_investigation.desk import NotFound
-from agentic_reporting.long_investigation.records import iso
+from agentic_reporting.agents.investigation.long.access import KEPT_SECONDS, may_read, narrowest
+from agentic_reporting.agents.investigation.long.cases import Case, Place
+from agentic_reporting.agents.investigation.long.choose import PAST_NOTE
+from agentic_reporting.agents.investigation.long.desk import NotFound
+from agentic_reporting.agents.investigation.long.records import iso
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -259,7 +259,7 @@ def test_only_its_owner_deletes_a_case_and_then_it_is_gone() -> None:
 
 
 def test_forget_everything_deletes_the_persons_own_cases_only() -> None:
-    from agentic_reporting.session import forget_everything
+    from agentic_reporting.agents.sales_chat.session import forget_everything
     world = World()
     mine, other = world.finished("asha", FALL), world.finished("ben", FALL)
     text = forget_everything(world.raw_store, "u:asha", "", world.cases)
@@ -269,7 +269,7 @@ def test_forget_everything_deletes_the_persons_own_cases_only() -> None:
 
 
 def test_forget_everything_is_as_before_without_past_cases() -> None:
-    from agentic_reporting.session import forget_everything
+    from agentic_reporting.agents.sales_chat.session import forget_everything
     assert forget_everything(World().raw_store, "u:asha", "") == (
         "Done. Deleted 0 saved terms, your default scope, your past questions and 0 other threads. This "
         "thread stays until you start a new one. Your daily limits are not reset. Records of your "

@@ -28,11 +28,11 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting import progress
-from agentic_reporting.investigate import agents, checker, graph, writer
-from agentic_reporting.investigate.tasks import Result
-from agentic_reporting.investigate.wire import WireInvestigation
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.investigation import agents, checker, graph, writer
+from agentic_reporting.agents.investigation.tasks import Result
+from agentic_reporting.agents.investigation.wire import WireInvestigation
+from agentic_reporting.core import progress
+from agentic_reporting.core.store.memory import MemoryStore
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]
@@ -95,7 +95,7 @@ def test_december_end_to_end_leads_with_the_data_gap() -> None:
 
 
 def test_q1_story_touring_bikes_and_the_touring_promotions(tmp_path) -> None:
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     p = RoleFake(Plan=[plan(("sales", "Which products account for the rise?"),
                             ("documents", "What promotions ran?"))],
                  CutPicks=[cuts("product_category"), cuts("product_subcategory")],
@@ -202,7 +202,7 @@ def test_a_summary_with_a_cause_word_is_repaired_then_replaced_by_code() -> None
 
 
 def test_the_cause_word_rule() -> None:
-    from agentic_reporting.investigate import playbook
+    from agentic_reporting.agents.investigation import playbook
     words = playbook.load().rules.cause_words
     for bad in ("Sales fell because reseller data ends.", "The fall was driven by Reseller.",
                 "Due to the promotion, sales rose.", "The promotion led to the rise.",
@@ -249,7 +249,7 @@ def test_progress_updates_follow_the_contract() -> None:
 
 
 def test_no_updates_are_built_without_a_listener(monkeypatch) -> None:
-    from agentic_reporting.investigate import run as runmod
+    from agentic_reporting.agents.investigation import run as runmod
     built = []
     real = runmod.Board.wire
 
@@ -292,8 +292,8 @@ def test_gaps_are_computed_from_each_sources_dates() -> None:
 def test_data_notes_are_plain_one_per_gap_material_first() -> None:
     from investigate_helpers import gate_for
 
-    from agentic_reporting.investigate.lines import gap_notes
-    from agentic_reporting.investigate.run import Gap
+    from agentic_reporting.agents.investigation.lines import gap_notes
+    from agentic_reporting.agents.investigation.run import Gap
     pp = gate_for(DEC).periods
     got = gap_notes([Gap("Reseller", "a", 1, 30, last="2013-11-29"),
                      Gap("Reseller", "b", 31, 31, last="2013-11-29"),
@@ -311,7 +311,7 @@ def test_data_notes_are_plain_one_per_gap_material_first() -> None:
 def test_stops_names_the_source_and_where_its_data_stops() -> None:
     from investigate_helpers import gate_for
 
-    from agentic_reporting.investigate.lines import stops
+    from agentic_reporting.agents.investigation.lines import stops
     g = gate_for(DEC)
     assert stops(graph.gaps(g.scope, g.periods, AW), g.periods) == (
         "reseller data stops inside November 2013")
@@ -319,7 +319,7 @@ def test_stops_names_the_source_and_where_its_data_stops() -> None:
 
 
 def test_a_sign_after_a_direction_word_is_dropped() -> None:
-    from agentic_reporting.investigate.writer import plain_signs
+    from agentic_reporting.agents.investigation.writer import plain_signs
     assert (plain_signs("Total sales fell by -3,322,795 (-63.9%).")
             == "Total sales fell by 3,322,795 (-63.9%).")
     assert plain_signs("Sales rose by +3,008,385.") == "Sales rose by 3,008,385."
@@ -352,7 +352,7 @@ def test_stages_are_honest_one_per_unit_of_work() -> None:
 
 
 def test_a_state_equal_to_the_last_one_sent_is_not_sent_again() -> None:
-    from agentic_reporting.investigate.run import Board
+    from agentic_reporting.agents.investigation.run import Board
     sent: list[dict] = []
     b = Board("inv-1", DEC)
 
@@ -395,7 +395,7 @@ def test_an_investigation_sends_no_two_equal_states_in_a_row() -> None:
 
 
 def _graph_answer_stub(asked: list[str]) -> Any:
-    from agentic_reporting.chat import ChatAnswer
+    from agentic_reporting.agents.sales_chat.chat import ChatAnswer
 
     def stub(q: str, idx: Any, graph: Any, db: Any) -> Any:
         asked.append(q)
@@ -410,7 +410,7 @@ def test_round2_adds_the_playbook_minimum_and_says_who_added_it(monkeypatch) -> 
     """The follow-up model asked for nothing; with a knowledge graph, code adds the document
     search AND "what belongs to" the biggest mover the graph can expand (Bikes: Reseller, the
     biggest, is a channel), each marked on the plan."""
-    from agentic_reporting import graph_chat
+    from agentic_reporting.agents.sales_chat import graph_chat
     asked: list[str] = []
     monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
     docs_p = RoleFake(RagAnswer=[rag(RESELLER_NOTE), rag(RESELLER_NOTE)])
@@ -439,7 +439,7 @@ def test_round2_adds_no_relationships_task_without_a_graph_or_when_the_model_ask
 
 
 def test_the_model_asking_for_relationships_gets_no_second_one(monkeypatch) -> None:
-    from agentic_reporting import graph_chat
+    from agentic_reporting.agents.sales_chat import graph_chat
     asked: list[str] = []
     monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
     p = dec_planner(FollowUp=[follow(("relationships", "Bikes", "What is in Bikes?"))])
@@ -470,7 +470,7 @@ def _q1_planner(**over: Any) -> RoleFake:
 def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp_path) -> None:
     """The real Q1 story offline: Touring promotions ran, so code splits the biggest mover
     (Touring Bikes, from the drill-down inside Bikes) by promotion type, with no model call."""
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     p = _q1_planner()
     a = ask(Q1, investigator(p, docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
@@ -494,8 +494,8 @@ def test_a_promotion_at_the_same_time_is_tested_by_a_split_by_promotion_type(tmp
 
 def test_no_promotion_split_without_an_eligible_promotion_or_an_allowed_cut(monkeypatch,
                                                                           tmp_path) -> None:
-    from agentic_reporting.investigate import planner
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.investigation import planner
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     monkeypatch.setattr(planner, "promotions_eligible", lambda run: False)
     a = ask(Q1, investigator(_q1_planner(), docs=documents(FakeRagProvider(), indexed=True)))
     w = WireInvestigation.model_validate(a.investigation)
@@ -516,8 +516,8 @@ def test_june_has_no_promotion_so_no_split() -> None:
 def test_the_headline_is_code_written_with_plain_period_names() -> None:
     from investigate_helpers import make_run
 
-    from agentic_reporting.investigate.lines import Lines, plain_period
-    from agentic_reporting.investigate.plan import Period
+    from agentic_reporting.agents.investigation.lines import Lines, plain_period
+    from agentic_reporting.agents.investigation.plan import Period
     run = make_run(Q1, RoleFake())
     assert writer.headline(run, Lines(run.scope)) == (
         "Reseller sales rose from 7,534,276 in Q4 2012 to 10,542,661 in Q1 2013 "
@@ -586,8 +586,8 @@ def test_a_round2_ask_word_for_word_from_round1_is_repaired() -> None:
 def test_the_same_relationships_question_is_not_asked_twice(monkeypatch) -> None:
     from investigate_helpers import make_run
 
-    from agentic_reporting import graph_chat
-    from agentic_reporting.investigate.tasks import Task
+    from agentic_reporting.agents.investigation.tasks import Task
+    from agentic_reporting.agents.sales_chat import graph_chat
     asked: list[str] = []
     monkeypatch.setattr(graph_chat, "graph_answer", _graph_answer_stub(asked))
     run = make_run(Q1, RoleFake())

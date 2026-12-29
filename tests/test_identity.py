@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from agentic_reporting import identity
-from agentic_reporting.identity import ORG, ROLES, User, local_user, owner_of, valid_user_id
-from agentic_reporting.store.base import valid_owner
+from agentic_reporting.core import identity
+from agentic_reporting.core.identity import ORG, ROLES, User, local_user, owner_of, valid_user_id
+from agentic_reporting.core.store.base import valid_owner
 
 
 @pytest.fixture(autouse=True)

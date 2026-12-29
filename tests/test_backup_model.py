@@ -1,4 +1,4 @@
-"""The backup model (``providers/backup.py``), offline: stub Bedrock clients, real provider code."""
+"""The backup model (``core/providers/backup.py``), offline: stub Bedrock clients, real provider code."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import pytest
 from botocore.exceptions import ClientError, ConnectTimeoutError, ReadTimeoutError
 from test_converse_provider import GOOD, MSG, Stub, reply
 
-from agentic_reporting.draft import SectionDraft
-from agentic_reporting.providers.backup import BackupProvider
-from agentic_reporting.providers.base import pick_tool
-from agentic_reporting.providers.converse_provider import BedrockConverseProvider
-from agentic_reporting.providers.router import get_provider
+from agentic_reporting.agents.report.draft import SectionDraft
+from agentic_reporting.core.providers.backup import BackupProvider
+from agentic_reporting.core.providers.base import pick_tool
+from agentic_reporting.core.providers.converse_provider import BedrockConverseProvider
+from agentic_reporting.core.providers.router import get_provider
 
 MAIN, BACKUP = "google.gemma-3-12b-it", "deepseek.v3.2"
 TOOL = [{"name": "forecast", "description": "d", "input_schema": {"type": "object", "properties": {}}}]

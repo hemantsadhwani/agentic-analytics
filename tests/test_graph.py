@@ -6,16 +6,16 @@ import pytest
 
 pytest.importorskip("langgraph")
 
-from agentic_reporting import audit  # noqa: E402
-from agentic_reporting.approval import GateAnswer, decide  # noqa: E402
-from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
-from agentic_reporting.identity import User  # noqa: E402
-from agentic_reporting.providers.fake import (  # noqa: E402
+from agentic_reporting.agents.report.approval import GateAnswer, decide  # noqa: E402
+from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state  # noqa: E402
+from agentic_reporting.core import audit  # noqa: E402
+from agentic_reporting.core.identity import User  # noqa: E402
+from agentic_reporting.core.providers.fake import (  # noqa: E402
     FABRICATED,
     FabricatingProvider,
     FactsFakeProvider,
 )
-from agentic_reporting.store import open_store  # noqa: E402
+from agentic_reporting.core.store import open_store  # noqa: E402
 from conftest import OPS_SPEC, SALES_SPEC  # noqa: E402
 
 

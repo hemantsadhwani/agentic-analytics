@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import CATALOGUE, DocIndex, memory_index
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.ingest import indexer
-from agentic_reporting.ingest.model import Quarantined
-from agentic_reporting.ingest.workspace import (
+from agentic_reporting.data.doc_index import CATALOGUE, DocIndex, memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import FakeEmbedder
+from agentic_reporting.data.ingest import indexer
+from agentic_reporting.data.ingest.model import Quarantined
+from agentic_reporting.data.ingest.workspace import (
     LocalStore,
     chunks_key,
     put_chunks,

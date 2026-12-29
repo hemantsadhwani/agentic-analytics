@@ -1,4 +1,4 @@
-"""A remote task as the page sees it (agentic_reporting/demand_review/views.py), by code.
+"""A remote task as the page sees it (agentic_reporting/core/demand_review/views.py), by code.
 
 Every state; the viewer's flags (who asked, who may sign and why not); user ids never in the
 view; a malformed, oversized or off-topic part shown as "not understood", never guessed at;
@@ -13,7 +13,7 @@ import json
 import pytest
 from test_demand_review_fake import STATE, VERDICT, floats
 
-from agentic_reporting.demand_review.views import (
+from agentic_reporting.core.demand_review.views import (
     AgentInfo,
     Link,
     ReviewView,

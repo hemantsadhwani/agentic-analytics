@@ -48,7 +48,7 @@ company data is used.
 ### "Why did it change?" investigations
 
 A question such as "Why did total sales fall in December 2013?" needs several kinds of evidence
-at once. Code in `agentic_reporting/investigate/` runs it in six parts:
+at once. Code in `agentic_reporting/agents/investigation/` runs it in six parts:
 
 1. **Gate (code, no model).** A why-word, one governed metric and two periods start an
    investigation. A target question is refused; a word with two meanings is asked about.
@@ -76,7 +76,7 @@ the chat model.
 **Try it** on the console's **Investigate** page (`/investigate`) with one of these:
 "Why did total sales fall in December 2013?", "Why did reseller sales jump in Q1 2013?",
 "Why did total units fall in June 2013?". Offline, with no key:
-`python -m agentic_reporting.investigate "Why did total sales fall in December 2013?" --state off`
+`python -m agentic_reporting.agents.investigation "Why did total sales fall in December 2013?" --state off`
 (every model step then falls back to its code rule).
 Why it is built this way: [ADR-0035](docs/adr/0035-multi-agent-investigations.md). The playbook
 (agents, prompts, caps, forbidden words) is a skill: [skills/investigate-a-change/](skills/investigate-a-change/).
@@ -159,9 +159,9 @@ pip install -e ".[all]"
 make demo                                     # drafts a report, then PAUSES at the gate
 make resume THREAD=<thread> DECISION=approve  # approve as the approver role
 make list                                     # the audit log
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What were sales in 2013?"
-python -m agentic_reporting.skills list       # the report skills
-python -m agentic_reporting.run --skill monthly-business-review --provider fake
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in 2013?"
+python -m agentic_reporting.agents.report.skills list       # the report skills
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake
 make forecast                                 # the forecast job, on the sample warehouse
 pytest -q                                     # the tests
 ```
@@ -169,19 +169,19 @@ pytest -q                                     # the tests
 More commands:
 
 ```
-python -m agentic_reporting.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite \
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite \
     [--out FOLDER] [--checkpoint-db .agentic_reporting/checkpoints.sqlite] [--thread T] \
     [--user ID] [--role approver] \
     [--provider fake|bedrock-converse|ollama] [--max-usd X] [--max-llm-calls N] [--no-gate] \
     [--forecast-store forecasting/out/forecast_store.sqlite]
-python -m agentic_reporting.run --skill monthly-business-review [same options as --spec]
-python -m agentic_reporting.run --resume --thread T --decision approve|reject --role approver [--user ID] [--note "..."]
-python -m agentic_reporting.run --resume --thread T --drafts-out FOLDER   # then --edit SECTION FILE REASON with approve
-python -m agentic_reporting.run --resume --thread T        # continue a crashed run
-python -m agentic_reporting.run --list
-python -m agentic_reporting.ask --db samples/sales.sqlite "<question>"
-python -m agentic_reporting.chat --user asha --db samples/adventureworks.sqlite "<question>"
-python -m agentic_reporting.session threads --user asha    # also: show, memory, forget
+python -m agentic_reporting.agents.report.run --skill monthly-business-review [same options as --spec]
+python -m agentic_reporting.agents.report.run --resume --thread T --decision approve|reject --role approver [--user ID] [--note "..."]
+python -m agentic_reporting.agents.report.run --resume --thread T --drafts-out FOLDER   # then --edit SECTION FILE REASON with approve
+python -m agentic_reporting.agents.report.run --resume --thread T        # continue a crashed run
+python -m agentic_reporting.agents.report.run --list
+python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "<question>"
+python -m agentic_reporting.agents.sales_chat.chat --user asha --db samples/adventureworks.sqlite "<question>"
+python -m agentic_reporting.agents.sales_chat.session threads --user asha    # also: show, memory, forget
 python -m eval.report_eval --fake                          # golden reports
 python -m eval.chat_eval --fake                            # golden chat questions
 python -m eval.chat_threads_eval                           # follow-ups and memory
@@ -255,7 +255,7 @@ nobody asks, so an idle day costs about nothing.
   training run took 70.4 s and promoted ARIMA (error 25.6% against 31.5%); the MLflow App
   recorded the run and model version 1; 19 of 19 sign-in and approval checks passed with real
   tokens. Details: [the runbook's Evidence table](docs/runbooks/dev_deploy.md).
-- **The agent service (ADR-0029):** `agentic_reporting/service.py` is a FastAPI app on uvicorn in
+- **The agent service (ADR-0029):** `agentic_reporting/api/service.py` is a FastAPI app on uvicorn in
   one arm64 Docker image (`infra/service/Dockerfile`, Lambda Web Adapter inside). On 7 Dec 2026 it
   ran on ECS Fargate behind an ALB and CloudFront against dev's state: a question answered in 3.2 s
   for $0.00031, the event stream and the in-service token check worked, then the stack was
@@ -364,8 +364,8 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 | Folder | What is in it |
 |---|---|
 | `agentic_reporting/` | The product: report graph, checker, chat, sign-in claims, web API, stores |
-| `agentic_reporting/investigate/` | "Why did it change?" investigations: gate, measure, planner, the four agents, checker, writer, run record (ADR-0035) |
-| `demand_agent/` | The demand-planning agent: card, sign-in rules, task store, worker, verdict rules, note (ADR-0036). `agentic_reporting/demand_review/` is the caller's side |
+| `agentic_reporting/agents/investigation/` | "Why did it change?" investigations: gate, measure, planner, the four agents, checker, writer, run record (ADR-0035) |
+| `demand_agent/` | The demand-planning agent: card, sign-in rules, task store, worker, verdict rules, note (ADR-0036). `agentic_reporting/core/demand_review/` is the caller's side |
 | `skills/` | The report skills (monthly and quarterly business reviews) and the investigation playbook `investigate-a-change/` (agents, rules and caps, prompts) |
 | `specs/` | `metrics.yaml` (one meaning per business word), `documents.yaml` (the only text the document index may read), `data_notes/`, and two small test specs |
 | `web/` | The React console; the Investigate page is `web/src/screens/Investigate.tsx` with its run board in `web/src/screens/investigate/` |

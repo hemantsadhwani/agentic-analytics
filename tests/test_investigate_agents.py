@@ -1,4 +1,4 @@
-"""The four specialists (investigate/agents.py), one at a time, offline."""
+"""The four specialists (agents/investigation/agents.py), one at a time, offline."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ from investigate_helpers import (
     rag,
 )
 
-from agentic_reporting.investigate import agents
-from agentic_reporting.investigate.plan import Within
-from agentic_reporting.investigate.tasks import Task
+from agentic_reporting.agents.investigation import agents
+from agentic_reporting.agents.investigation.plan import Within
+from agentic_reporting.agents.investigation.tasks import Task
 
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
 
@@ -148,7 +148,7 @@ def test_documents_cite_what_the_model_cites_among_the_eligible() -> None:
 
 
 def test_documents_with_an_index_search_only_the_eligible(tmp_path) -> None:
-    from agentic_reporting.rag import FakeRagProvider
+    from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
     run = make_run(Q1, RoleFake(), docs=documents(FakeRagProvider(), indexed=True))
     res = agents.execute(run, task("documents", round=2, mover="Touring Bikes",
                                    terms=["Touring Bikes"]))
@@ -176,8 +176,8 @@ def test_a_documents_model_failure_lists_the_eligible_by_code() -> None:
 # --- relationships ---------------------------------------------------------------------------
 
 def test_relationships_ask_the_graph_route_a_code_built_question(monkeypatch) -> None:
-    from agentic_reporting import graph_chat
-    from agentic_reporting.chat import ChatAnswer
+    from agentic_reporting.agents.sales_chat import graph_chat
+    from agentic_reporting.agents.sales_chat.chat import ChatAnswer
     asked = []
 
     def fake_graph_answer(q: str, idx: Any, graph: Any, db: Any) -> ChatAnswer:

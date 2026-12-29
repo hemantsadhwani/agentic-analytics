@@ -45,7 +45,7 @@ flowchart LR
 
 ## Try it
 ```
-NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic python -m agentic_reporting.graphdb --db samples/adventureworks.sqlite
+NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic python -m agentic_reporting.data.graphdb --db samples/adventureworks.sqlite
 NEPTUNE_GRAPH_ID=g-... AWS_PROFILE=agentic pytest -q tests/test_graphdb.py tests/test_graph_chat.py
 ```
 
@@ -97,8 +97,8 @@ singular and plural); has a relation word (in, under, roll up to, belong to, loc
 of, of business type, come in, has, have). All 23 golden graph read questions match, none of the
 19 golden document questions.
 
-**Files.** `agentic_reporting/graphdb.py` (`NeptuneBackend`, `Neo4jBackend`),
-`agentic_reporting/text_to_cypher.py`, `agentic_reporting/graph_chat.py`, `infra/neptune_graph.py`,
+**Files.** `agentic_reporting/data/graphdb.py` (`NeptuneBackend`, `Neo4jBackend`),
+`agentic_reporting/agents/sales_chat/text_to_cypher.py`, `agentic_reporting/agents/sales_chat/graph_chat.py`, `infra/neptune_graph.py`,
 `infra/modules/app/graph.tf`, `tests/test_graph_chat.py`, `.github/workflows/deploy.yml` (ensure,
 load, parity, live graph tests), `promote.yml` (ensure, load, parity). Revisits ADR-0016.
 </details>

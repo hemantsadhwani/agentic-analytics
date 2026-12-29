@@ -64,8 +64,8 @@ pytest -q tests/test_followup.py tests/test_session.py
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Code:** `agentic_reporting/followup.py` (the rules), `agentic_reporting/session.py`
-(`ask_as`: one turn), small changes in `agentic_reporting/chat.py` (`audit_extra`, the
+**Code:** `agentic_reporting/agents/sales_chat/followup.py` (the rules), `agentic_reporting/agents/sales_chat/session.py`
+(`ask_as`: one turn), small changes in `agentic_reporting/agents/sales_chat/chat.py` (`audit_extra`, the
 `limited` status, the CLI flags).
 
 **The rules, tried in order** (`followup.rewrite`):

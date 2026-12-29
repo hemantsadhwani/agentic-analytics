@@ -26,10 +26,10 @@ from test_ingest_screening import (
     settings,
 )
 
-from agentic_reporting.documents import Chunk
-from agentic_reporting.ingest import decisions, handler, indexer, screening, steps
-from agentic_reporting.ingest.model import Rejected, sha256
-from agentic_reporting.ingest.workspace import get_json, put_chunks, put_json, record_key, work_key
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.ingest import decisions, handler, indexer, screening, steps
+from agentic_reporting.data.ingest.model import Rejected, sha256
+from agentic_reporting.data.ingest.workspace import get_json, put_chunks, put_json, record_key, work_key
 
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
 __all__ = ["settings"]                       # the fixture, shared with test_ingest_screening
@@ -110,7 +110,7 @@ def test_a_clash_in_a_held_text_is_shown_with_the_others(settings) -> None:
 
 
 def test_a_document_release_does_not_accept_a_later_clash(settings, monkeypatch) -> None:
-    from agentic_reporting.ingest import clash
+    from agentic_reporting.data.ingest import clash
     ingest(settings, BETTER, CLASH, POISON)
     person(settings, "release", document=True, sha=newest(settings))
     real = clash.find_clashes

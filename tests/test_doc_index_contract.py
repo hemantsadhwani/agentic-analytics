@@ -16,11 +16,11 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import CATALOGUE, SETTINGS, DocIndex, index_name, open_index
-from agentic_reporting.doc_search import Found, Retrieval, SearchScope
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.vectors_memory import MemoryVectors
+from agentic_reporting.data.doc_index import CATALOGUE, SETTINGS, DocIndex, index_name, open_index
+from agentic_reporting.data.doc_search import Found, Retrieval, SearchScope
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import FakeEmbedder
+from agentic_reporting.data.vectors_memory import MemoryVectors
 
 MODEL = "DimProduct.ModelName"
 QUESTION = "cable lock keys"
@@ -71,7 +71,7 @@ class OnAws:
     """The real service: an index is made when a test first opens it, and deleted after the test."""
 
     def __init__(self, bucket: str) -> None:
-        from agentic_reporting.aws_clients import s3_vectors
+        from agentic_reporting.core.aws_clients import s3_vectors
         self.bucket, self.aws, self.made = bucket, s3_vectors(), set()
 
     def client(self, name: str, dim: int) -> Any:
@@ -357,7 +357,7 @@ def test_a_real_embedder_without_a_bucket_is_refused(monkeypatch: pytest.MonkeyP
 
 
 def test_a_wrong_filter_still_shows_no_restricted_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting import doc_index
+    from agentic_reporting.data import doc_index
     index = open_index("aw", FakeEmbedder())
     index.sync(LOCKS)
     everything = {"source": {"$in": ["product"]}}

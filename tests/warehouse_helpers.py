@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 
-from agentic_reporting import warehouse
+from agentic_reporting.data import warehouse
 
 
 @contextmanager

@@ -12,14 +12,14 @@ from typing import Any
 import pytest
 from test_chat import NW_10, Q_NW, SCHEMA, Scripted  # noqa: F401  (same tiny warehouse)
 
-from agentic_reporting.chat import AskOptions, Documents, ask
-from agentic_reporting.doc_index import DocIndex, SearchScope, memory_index, rrf
-from agentic_reporting.doc_search import query_words
-from agentic_reporting.documents import Chunk, load_chunks, screen
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.providers.base import LLMResponse
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.rag import FakeRagProvider, RagAnswer, answer_from_documents
+from agentic_reporting.agents.sales_chat.chat import AskOptions, Documents, ask
+from agentic_reporting.agents.sales_chat.rag import FakeRagProvider, RagAnswer, answer_from_documents
+from agentic_reporting.core.providers.base import LLMResponse
+from agentic_reporting.core.providers.fake import FactsFakeProvider
+from agentic_reporting.data.doc_index import DocIndex, SearchScope, memory_index, rrf
+from agentic_reporting.data.doc_search import query_words
+from agentic_reporting.data.documents import Chunk, load_chunks, screen
+from agentic_reporting.data.embeddings import FakeEmbedder
 
 MODEL = "DimProduct.ModelName"
 SUB = "DimProductSubcategory.EnglishProductSubcategoryName"

@@ -7,10 +7,10 @@ import shutil
 import pytest
 from session_helpers import Q_CANADA, book_sql, make_db, make_deps
 
-from agentic_reporting import answer_cache, chat
-from agentic_reporting.identity import User
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.session import ask_as
+from agentic_reporting.agents.sales_chat import answer_cache, chat
+from agentic_reporting.agents.sales_chat.session import ask_as
+from agentic_reporting.core.identity import User
+from agentic_reporting.core.providers.fake import FactsFakeProvider
 
 fakeredis = pytest.importorskip("fakeredis")
 

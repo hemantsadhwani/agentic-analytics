@@ -46,7 +46,7 @@ def _clean_env(monkeypatch):
                 "REPORT_USER", "REPORT_ROLES", "REPORT_FOUR_EYES",
                 "STATE_STORE", "BLOB_STORE"):
         monkeypatch.delenv(var, raising=False)
-    from agentic_reporting import tracing
+    from agentic_reporting.core import tracing
     tracing.reset()     # a developer's own trace settings must never make a test send spans
     yield
     tracing.reset()

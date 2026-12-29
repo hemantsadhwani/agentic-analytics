@@ -105,7 +105,7 @@ tampered token. The list is in the folded part.
 - Defence in depth: the Lambda also checks `iss` and `client_id` against `AUTH_ISSUER` and `AUTH_CLIENT_ID`.
 - The CloudFront secret header is still checked first, on every route.
 
-### The routes (`agentic_reporting/web_api.py`, served by the chat Lambda)
+### The routes (`agentic_reporting/api/web_api.py`, served by the chat Lambda)
 | Route | What it does | Errors |
 |---|---|---|
 | `POST /api/me/ask` `{message, thread?}` | `session.ask_as`; returns the answer, thread, turn, `read_as`, rewrites | 400 bad input, 503 kill switch |

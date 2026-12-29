@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from agentic_reporting import metrics, ops, trace_view, tracing
-from agentic_reporting.blocks import blocks_from_answer
-from agentic_reporting.store import open_store
-from agentic_reporting.store.base import shard_owner
+from agentic_reporting.agents.sales_chat.blocks import blocks_from_answer
+from agentic_reporting.core import metrics, ops, trace_view, tracing
+from agentic_reporting.core.store import open_store
+from agentic_reporting.core.store.base import shard_owner
 
 SECRET = "my secret question about Canada"
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
@@ -106,7 +106,7 @@ def test_the_collector_keeps_only_the_newest_traces():
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting.trace_export import Collector
+    from agentic_reporting.core.trace_export import Collector
     monkeypatch_max = Collector.MAX_TRACES
     Collector.MAX_TRACES = 2
     tracing.set_exporter(InMemorySpanExporter())
@@ -201,7 +201,7 @@ def test_the_public_ask_carries_its_trace_and_feeds_the_operations_view(monkeypa
     monkeypatch.setenv("AR_TRACE_CONTENT", "1")           # text in the spans: still never on the page
     monkeypatch.setenv("STATE_STORE", "memory://")
     tracing.reset()
-    from agentic_reporting.demo_api import Demo, DemoSetup, MemoryBudget
+    from agentic_reporting.api.demo_api import Demo, DemoSetup, MemoryBudget
     demo = Demo(DemoSetup(DB, "fake", "fake", MemoryBudget(10, 1.0)))
     try:
         code, body = demo.ask({"question": "Sales by month, 2013"})
@@ -222,7 +222,7 @@ def test_the_service_serves_both_routes_and_publishes_them():
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from agentic_reporting import service
+    from agentic_reporting.api import service
 
     class App:
         def ops(self):
@@ -245,7 +245,7 @@ def test_a_native_tool_pick_is_a_model_call_in_the_trace():
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from agentic_reporting.providers.base import ToolChoice, pick_tool
+    from agentic_reporting.core.providers.base import ToolChoice, pick_tool
 
     class Native:
         name, model = "bedrock-converse", "google.gemma-3-12b-it"

@@ -1,4 +1,4 @@
-# The backup model (agentic_reporting/providers/backup.py): when the chat model is busy, down or
+# The backup model (agentic_reporting/core/providers/backup.py): when the chat model is busy, down or
 # retired, the same call goes once to this one. For the chat (api, stream) and the report worker.
 #
 # Cost: nothing until it is used. DeepSeek V3.2 costs about seven times Gemma per report, and the

@@ -18,14 +18,14 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.chat import AskOptions, ask, template_answer
-from agentic_reporting.check import RowText, check_section
-from agentic_reporting.providers.base import LLMResponse
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.schema_graph import build_schema_graph, is_key, link, tokens
-from agentic_reporting.sql_writer import SQLAnswer
-from agentic_reporting.timeframe import resolve
-from agentic_reporting.values import add_to_graph, build_value_index
+from agentic_reporting.agents.sales_chat.chat import AskOptions, ask, template_answer
+from agentic_reporting.agents.sales_chat.sql_writer import SQLAnswer
+from agentic_reporting.agents.sales_chat.timeframe import resolve
+from agentic_reporting.core.check import RowText, check_section
+from agentic_reporting.core.providers.base import LLMResponse
+from agentic_reporting.core.providers.fake import FactsFakeProvider
+from agentic_reporting.data.schema_graph import build_schema_graph, is_key, link, tokens
+from agentic_reporting.data.values import add_to_graph, build_value_index
 
 SCHEMA = """
 CREATE TABLE DimSalesTerritory (SalesTerritoryKey INTEGER PRIMARY KEY, SalesTerritoryRegion TEXT,
@@ -192,7 +192,7 @@ def test_suggestions_and_hierarchy(aw: Path) -> None:
     # "the North region": a place slot, so only places are offered (dev showed "Shorts", 10 Dec)
     assert all(s["column"].startswith(("DimSalesTerritory.", "DimGeography."))
                for s in idx.suggest("north", kind="Territory"))
-    from agentic_reporting.chat import _slot_kind
+    from agentic_reporting.agents.sales_chat.chat import _slot_kind
     assert _slot_kind("Internet sales in the North region in 2013", "North") == "Territory"
     assert _slot_kind("Sales of north bikes", "north") is None
     assert g.has_edge("value:DimGeography.StateProvinceName=Ontario",
@@ -314,7 +314,7 @@ def test_series_answer_is_one_line_and_names_the_partial_months() -> None:
     """Dev showed twelve 'YYYY-MM: Total sales (USD) n.' sentences in a row (9 Dec 2026)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.chat import series_answer
+    from agentic_reporting.agents.sales_chat.chat import series_answer
     lr = SimpleNamespace(time_grain={"unit": "month", "alias": "month"}, metrics=["sales"],
                          metric_definitions={"sales": {"label": "Total sales (USD)"}},
                          data_as_of="2013-11-29")
@@ -333,7 +333,7 @@ def test_a_series_is_written_by_code_without_a_model_call() -> None:
     """The by-month chip took ~30 s: the model's series sentence failed the check (9 Dec 2026)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.chat import Asked, ChatAnswer, Periods, _model_answer
+    from agentic_reporting.agents.sales_chat.chat import Asked, ChatAnswer, Periods, _model_answer
 
     class NoCall:
         def complete(self, **kw: Any) -> LLMResponse:
@@ -353,7 +353,7 @@ def test_many_groups_get_one_line_from_code_and_rankings_keep_the_model() -> Non
     """Mountain-200 by country: the model listed six countries with every decimal (9 Dec 2026)."""
     from types import SimpleNamespace
 
-    from agentic_reporting.chat import group_answer
+    from agentic_reporting.agents.sales_chat.chat import group_answer
     lr = SimpleNamespace(time_grain=None, metrics=["sales"], rank=None,
                          metric_definitions={"sales": {"label": "Total sales (USD)"}},
                          dimensions=[{"label": "sales territory country"}],
@@ -371,7 +371,7 @@ def test_many_groups_get_one_line_from_code_and_rankings_keep_the_model() -> Non
 def test_code_sets_the_resolved_dates_in_one_between() -> None:
     """Gemma wrote calendar December for "last month", kept it after the repair, and the answer
     was refused 2 of 3 (10 Dec 2026). Code owns the dates."""
-    from agentic_reporting.sql_writer import set_time_range
+    from agentic_reporting.agents.sales_chat.sql_writer import set_time_range
     tr = {"column": "FactInternetSales.OrderDate", "start": "2014-01-01", "end": "2014-01-28"}
     sql = ("SELECT SUM(FactInternetSales.SalesAmount) FROM FactInternetSales WHERE "
            "FactInternetSales.OrderDate BETWEEN '2013-12-01' AND '2013-12-31'")

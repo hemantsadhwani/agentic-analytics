@@ -8,15 +8,16 @@ import json
 import pytest
 from langgraph.types import Command
 
-from agentic_reporting import audit, reviews
-from agentic_reporting.approval import REASON_CODES, GateAnswer, check_edits, decide, is_paused
-from agentic_reporting.blobs import LocalBlobs
-from agentic_reporting.graph import ReportRequest, build_graph, config, initial_state
-from agentic_reporting.identity import User
-from agentic_reporting.providers.fake import FactsFakeProvider
-from agentic_reporting.run import main as cli
-from agentic_reporting.store import open_store
-from agentic_reporting.store.memory import MemoryStore
+from agentic_reporting.agents.report import reviews
+from agentic_reporting.agents.report.approval import REASON_CODES, GateAnswer, check_edits, decide, is_paused
+from agentic_reporting.agents.report.graph import ReportRequest, build_graph, config, initial_state
+from agentic_reporting.agents.report.run import main as cli
+from agentic_reporting.core import audit
+from agentic_reporting.core.blobs import LocalBlobs
+from agentic_reporting.core.identity import User
+from agentic_reporting.core.providers.fake import FactsFakeProvider
+from agentic_reporting.core.store import open_store
+from agentic_reporting.core.store.memory import MemoryStore
 from conftest import SALES_SPEC
 
 ASHA = User("asha", roles={"approver"})

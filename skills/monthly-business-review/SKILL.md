@@ -53,7 +53,7 @@ the two channels are always compared fairly. Seven sections:
 
 ## How to change it safely
 
-1. Change one file. Run `python -m agentic_reporting.skills show monthly-business-review`
+1. Change one file. Run `python -m agentic_reporting.agents.report.skills show monthly-business-review`
    to see the resolved sections and the new version.
 2. Run `pytest -q tests/test_skill_lint.py tests/test_skills.py` and
    `python -m eval.report_eval --fake`.

@@ -40,7 +40,7 @@ flowchart LR
 ## Try it
 ```
 python -m samples.load_adventureworks --views-only     # once, on a database built earlier
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What were sales in Canada last month?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in Canada last month?"
 ```
 
 ## In short
@@ -172,7 +172,7 @@ after it. A one-channel metric keeps its own last date.
 ### How to run it
 ```
 python -m samples.load_adventureworks --views-only     # once, on a database built earlier
-python -m agentic_reporting.chat --db samples/adventureworks.sqlite "What were sales in Canada last month?"
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in Canada last month?"
 pytest -q tests/test_spine.py tests/test_spine_real.py
 ```
 

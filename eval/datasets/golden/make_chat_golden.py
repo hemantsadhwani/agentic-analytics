@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agentic_reporting.data import run_query
+from agentic_reporting.data.query import run_query
 
 ROOT = Path(__file__).resolve().parents[3]
 DB = ROOT / "samples" / "adventureworks.sqlite"

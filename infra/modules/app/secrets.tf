@@ -2,7 +2,7 @@
 #
 #   off (the default)  the functions carry the secret itself in their environment, as before
 #   on                 they carry only its ARN and read it when they first need it
-#                      (agentic_reporting/secret_store.py)
+#                      (agentic_reporting/core/secret_store.py)
 #
 # What on gives: whoever may read a function's settings no longer sees the secret, and CloudTrail
 # logs every read. What it does not give: the value is still in the Terraform state (encrypted S3),

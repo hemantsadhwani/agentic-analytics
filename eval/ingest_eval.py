@@ -65,9 +65,9 @@ class ReplayParser:
     the adapter runs for real, the service is not called again."""
 
     def __init__(self, service: str) -> None:
-        from agentic_reporting.ingest.parsers import Source
-        from agentic_reporting.ingest.parsers.bda import BdaParser, BdaProject
-        from agentic_reporting.ingest.parsers.textract import TextractParser
+        from agentic_reporting.data.ingest.parsers import Source
+        from agentic_reporting.data.ingest.parsers.bda import BdaParser, BdaProject
+        from agentic_reporting.data.ingest.parsers.textract import TextractParser
         self.service = service
         self.inner: Any = (TextractParser() if service == "textract" else BdaParser(BdaProject(
             "arn:aws:bedrock:ap-south-1:000000000000:data-automation-project/replay",
@@ -102,9 +102,9 @@ def pictures_by_heading(parsed: Any) -> dict[str, str]:
 
 def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     """Canned replies written from the truth file. It proves the plumbing; it sees nothing."""
-    from agentic_reporting.ingest.describe import SECOND_READ_SCALE, FakeVision
-    from agentic_reporting.ingest.model import sha256
-    from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, enlarge, render_page
+    from agentic_reporting.data.ingest.describe import SECOND_READ_SCALE, FakeVision
+    from agentic_reporting.data.ingest.model import sha256
+    from agentic_reporting.data.ingest.pdfpages import PAGE_RENDER_SCALE, enlarge, render_page
     flyer = truth["promotion-flyer-scan"]
     read = json.dumps({"elements": [
         {"kind": "heading", "level": 1, "text": "Adventure Works promotions"},
@@ -116,7 +116,7 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
     pdf = (DOCS / FILES["promotion-flyer-scan"]).read_bytes()
     reads = {sha256(render_page(pdf, 1)): read,
              sha256(render_page(pdf, 1, PAGE_RENDER_SCALE * SECOND_READ_SCALE)): read}
-    from agentic_reporting.ingest.parsers.own import OwnParser
+    from agentic_reporting.data.ingest.parsers.own import OwnParser
     cat = truth["product-catalogue"]
     parsed = OwnParser().result("", (DOCS / FILES["product-catalogue"]).read_bytes(), "product-catalogue")
     captions: dict[str, str] = {}
@@ -138,13 +138,13 @@ def fake_vision(truth: dict[str, Any], labels: dict[str, list[str]]) -> Any:
 def build_corpus(args: argparse.Namespace, work: Path, truth: dict[str, Any],
                  labels: dict[str, list[str]]) -> dict[str, Any]:
     """Run the three files through the pipeline, then build ONE index: own sources + uploads."""
-    from agentic_reporting.doc_index import memory_index
-    from agentic_reporting.documents import load_chunks
-    from agentic_reporting.embeddings import get_embedder
-    from agentic_reporting.ingest import indexer, steps
-    from agentic_reporting.ingest.describe import BedrockVision
-    from agentic_reporting.ingest.model import sha256
-    from agentic_reporting.ingest.workspace import (
+    from agentic_reporting.data.doc_index import memory_index
+    from agentic_reporting.data.documents import load_chunks
+    from agentic_reporting.data.embeddings import get_embedder
+    from agentic_reporting.data.ingest import indexer, steps
+    from agentic_reporting.data.ingest.describe import BedrockVision
+    from agentic_reporting.data.ingest.model import sha256
+    from agentic_reporting.data.ingest.workspace import (
         LocalStore,
         chunks_key,
         get_chunks,
@@ -240,9 +240,9 @@ def judge(q: dict[str, Any], found: bool, text: str) -> str:
 
 def providers(args: argparse.Namespace) -> Any:
     if args.fake:
-        from agentic_reporting.rag import FakeRagProvider
+        from agentic_reporting.agents.sales_chat.rag import FakeRagProvider
         return FakeRagProvider()
-    from agentic_reporting.providers.router import get_provider
+    from agentic_reporting.core.providers.router import get_provider
     return get_provider(args.provider, args.model)
 
 
@@ -285,7 +285,7 @@ class Bench:
 
 def run_arm(arm: str, bench: Bench, answer: bool) -> dict[str, Any]:
     """One arm over every question: its ranking (and answers), scored per split."""
-    from agentic_reporting.rag import answer_from_documents
+    from agentic_reporting.agents.sales_chat.rag import answer_from_documents
     from eval.retrieval_metrics import summarise
     questions, corpus, args, llm, spend = (bench.questions, bench.corpus, bench.args, bench.llm,
                                            bench.spend)

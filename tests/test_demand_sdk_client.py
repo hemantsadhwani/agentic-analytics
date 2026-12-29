@@ -34,7 +34,7 @@ from a2a.types import (  # noqa: E402
 from google.protobuf.json_format import MessageToDict  # noqa: E402
 from test_demand_review_fake import VERDICT  # noqa: E402
 
-from agentic_reporting.tokens import TokenVerifier  # noqa: E402
+from agentic_reporting.core.tokens import TokenVerifier  # noqa: E402
 from demand_agent.app import Deps, build_app  # noqa: E402
 from demand_agent.contracts import ReviewVerdict, to_wire  # noqa: E402
 from demand_agent.devkeys import DevKeys  # noqa: E402

@@ -10,13 +10,13 @@ from pathlib import Path
 import pytest
 from test_doc_screen import Model, screen
 
-from agentic_reporting.doc_index import memory_index
-from agentic_reporting.doc_screen import ScreenUnavailable
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import get_embedder
-from agentic_reporting.ingest import decisions, describe, handler, screening, steps
-from agentic_reporting.ingest.model import Rejected, sha256
-from agentic_reporting.ingest.workspace import (
+from agentic_reporting.data.doc_index import memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import get_embedder
+from agentic_reporting.data.ingest import decisions, describe, handler, screening, steps
+from agentic_reporting.data.ingest.doc_screen import ScreenUnavailable
+from agentic_reporting.data.ingest.model import Rejected, sha256
+from agentic_reporting.data.ingest.workspace import (
     LocalStore,
     get_chunks,
     get_json,
@@ -138,7 +138,7 @@ def test_the_code_patterns_hold_a_text_only_while_screening_is_off(settings) -> 
 
 
 def test_words_that_the_page_does_not_show_wait_for_a_person_whatever_they_say(settings, monkeypatch) -> None:
-    from agentic_reporting.ingest import hidden
+    from agentic_reporting.data.ingest import hidden
     monkeypatch.setattr(hidden, "read", lambda pdf: [hidden.Hidden(1, BETTER, BETTER, hidden.TINY)])
     ingest(settings, GOOD, BETTER)
     (waiting,) = person(settings, "held")["texts"]

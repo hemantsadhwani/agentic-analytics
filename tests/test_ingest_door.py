@@ -9,11 +9,11 @@ import pytest
 
 pytest.importorskip("pypdfium2")
 
-from agentic_reporting.doc_index import memory_index  # noqa: E402
-from agentic_reporting.embeddings import get_embedder  # noqa: E402
-from agentic_reporting.ingest import describe, door, handler, steps  # noqa: E402
-from agentic_reporting.ingest.model import Rejected, sha256  # noqa: E402
-from agentic_reporting.ingest.workspace import LocalStore, get_json, record_key  # noqa: E402
+from agentic_reporting.data.doc_index import memory_index  # noqa: E402
+from agentic_reporting.data.embeddings import get_embedder  # noqa: E402
+from agentic_reporting.data.ingest import describe, door, handler, steps  # noqa: E402
+from agentic_reporting.data.ingest.model import Rejected, sha256  # noqa: E402
+from agentic_reporting.data.ingest.workspace import LocalStore, get_json, record_key  # noqa: E402
 
 PDF = (Path(__file__).resolve().parent.parent / "samples" / "documents" / "price_list.pdf").read_bytes()
 KEY = "incoming/public/price list.pdf"
@@ -222,7 +222,7 @@ def test_a_refused_upload_is_found_by_the_name_of_the_document_or_the_file(world
 
 
 def test_a_file_that_was_taken_out_rings_the_alarm_when_it_comes_again(world) -> None:
-    from agentic_reporting.ingest.blocked import block
+    from agentic_reporting.data.ingest.blocked import block
     settings, _ = world
     send(settings)
     scan(settings)

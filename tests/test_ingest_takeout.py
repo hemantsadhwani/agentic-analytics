@@ -10,10 +10,10 @@ from test_doc_screen import Model, screen
 from test_ingest_decisions import during_publish, newer_run, upload_through_the_function
 from test_ingest_screening import BETTER, DB, DOC, GOOD, POISON, ingest, live, named, newest, person, settings
 
-from agentic_reporting.ingest import indexer, steps
-from agentic_reporting.ingest.blocked import text_key
-from agentic_reporting.ingest.model import Rejected
-from agentic_reporting.ingest.workspace import get_chunks, get_json, record_key, work_key
+from agentic_reporting.data.ingest import indexer, steps
+from agentic_reporting.data.ingest.blocked import text_key
+from agentic_reporting.data.ingest.model import Rejected
+from agentic_reporting.data.ingest.workspace import get_chunks, get_json, record_key, work_key
 
 pytestmark = pytest.mark.skipif(not DB.is_file(), reason="needs samples/adventureworks.sqlite")
 __all__ = ["settings"]                       # the fixture, shared with test_ingest_screening
@@ -79,7 +79,7 @@ def pdf_of(settings, sha: str) -> bytes:
     """Bytes that pass for the PDF with this hash: the blocked note is copied to a real PDF's hash."""
     from test_ingest_door import PDF
 
-    from agentic_reporting.ingest.model import sha256
+    from agentic_reporting.data.ingest.model import sha256
     settings.store.put(f"blocked/{sha256(PDF)}.json", settings.store.get(f"blocked/{sha}.json"), "")
     return PDF
 
@@ -325,6 +325,6 @@ def test_with_screening_off_a_second_try_gives_the_same_answer(settings) -> None
 
 def test_the_alarm_names_a_version_with_nothing_to_show_also_with_screening_off() -> None:
     from pathlib import Path
-    text = (Path(steps.__file__).parents[2] / "infra/modules/app/ingest.tf").read_text(encoding="utf-8")
+    text = (Path(steps.__file__).parents[3] / "infra/modules/app/ingest.tf").read_text(encoding="utf-8")
     said = re.search(r'alarm_description\s+= "(.*)"', text[text.index('"ingest_failed"'):]).group(1)
     assert "nothing of a new version may be shown" in re.sub(r"\$\{[^}]*\}", "", said)

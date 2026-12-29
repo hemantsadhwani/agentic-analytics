@@ -1,4 +1,4 @@
-"""The investigation gate (investigate/gate.py): code only. Which questions are investigated,
+"""The investigation gate (agents/investigation/gate.py): code only. Which questions are investigated,
 what scope they get, and which are answered with a question or a refusal instead."""
 
 from __future__ import annotations
@@ -6,14 +6,14 @@ from __future__ import annotations
 import pytest
 from investigate_helpers import AW, DEC, JUNE, Q1
 
-from agentic_reporting.investigate import gate
+from agentic_reporting.agents.investigation import gate
 
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")
 
 
 def decide(q: str, metric: str | None = None) -> gate.Gate:
-    from agentic_reporting.chat import _time_words, _without_spans, knowledge
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.sales_chat.chat import _time_words, _without_spans, knowledge
+    from agentic_reporting.data.schema_graph import link
     g, idx = knowledge(AW)
     m = idx.match(q)
     rest = _without_spans(q, [(x.start, x.end) for x in m])
@@ -94,8 +94,8 @@ def test_total_units_by_region_is_units_here_and_the_old_route_is_unchanged() ->
     g = decide(q)
     assert g.kind == "investigate" and g.scope.metric == "total_units"
     assert "sales_territory_region" in g.named_cuts
-    from agentic_reporting.chat import knowledge
-    from agentic_reporting.schema_graph import link
+    from agentic_reporting.agents.sales_chat.chat import knowledge
+    from agentic_reporting.data.schema_graph import link
     lr = link(q, knowledge(AW)[0])
     assert lr.metrics[0] == "total_units" and lr.metric_ties == []
 

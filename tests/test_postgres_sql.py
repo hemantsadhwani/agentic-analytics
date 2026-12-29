@@ -8,8 +8,8 @@ import pytest
 
 pytest.importorskip("sqlglot")
 
-from agentic_reporting.postgres_sql import CannotTranslate, to_postgres
-from agentic_reporting.warehouse import Target
+from agentic_reporting.data.postgres_sql import CannotTranslate, to_postgres
+from agentic_reporting.data.warehouse import Target
 
 COLUMNS = {"orderdate": "text", "salesamount": "real", "channel": "text", "productkey": "whole",
            "orderquantity": "whole", "unclear": None}

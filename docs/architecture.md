@@ -24,7 +24,7 @@ flowchart LR
 
 ## How it works here
 - `spec.py` and `skills.py` load a report; only one read-only SELECT per section.
-- `data.py` runs SQL read-only and caps results at 200 rows.
+- `data/query.py` runs SQL read-only and caps results at 200 rows.
 - `graph.py` wires the steps: queries, forecast fetch, drafts, checks, the approver's pause.
 - `check.py` checks every number, with no model.
 - `providers/` holds the model choices: fake, bedrock-converse, ollama.
@@ -35,7 +35,7 @@ flowchart LR
 ## Try it
 
 ```
-python -m agentic_reporting.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
+python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "Which region had the highest net revenue last month?"
 pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
 ```
 
@@ -111,12 +111,12 @@ pytest -q tests/test_spec.py tests/test_graph.py tests/test_schema_graph.py
                                guard: validate_sql (single SELECT, no writes)
                                       + uses_metrics ⊆ linked metrics ── fail ──► REFUSED
                                      │
-                               execute(): data.run_query
+                               execute(): query.run_query
                                  mode=ro + query_only + 200-row cap
                                  + SQLite authorizer: reads of linked tables only
                                      │
                                      ▼
-                               rows (printed by `python -m agentic_reporting.ask`)
+                               rows (printed by `python -m agentic_reporting.agents.sales_chat.ask`)
 ```
 
 ### "Why did it change?": the investigation route (ADR-0035)
@@ -144,7 +144,7 @@ flowchart LR
     W --> A[Answer + run record]
 ```
 
-In LangGraph terms (`investigate/graph.py`): `plan → work (one Send per task) → check →
+In LangGraph terms (`agents/investigation/graph.py`): `plan → work (one Send per task) → check →
 follow_up → work2 (one Send per task) → check2 → write → record`. A round with no tasks skips
 straight on. The tasks of one round run in parallel, up to 6 at once.
 
@@ -168,7 +168,7 @@ The planner, the cut picks, the second round and the summary use `PLANNER_MODEL`
 (default `deepseek.v3.2`) when the product runs on Bedrock Converse (`investigator.planner_provider`).
 
 **Where the caps live.** In the playbook, `skills/investigate-a-change/rules.yaml` (`caps:`).
-`investigate/limits.py` reads them and applies any environment override, and one `Meter` counts
+`agents/investigation/limits.py` reads them and applies any environment override, and one `Meter` counts
 model calls, tokens and cost across every thread of a run. It refuses a model call once the
 calls, the dollars or the time are used up. A task that is late or refused is marked as not
 finished, and the answer is `partial`.
@@ -178,7 +178,7 @@ gate and waits for an approver. An investigation does not: it lasts seconds,
 inside one request, and never waits for a person. So it has no checkpointer
 (`graph.build(checkpointer=None)`). Its durable trace is the run record: one item per run in the
 state store (owner `org` on the public page, `u:<id>` when signed in; kind `investigation`;
-kept 90 days; `investigate/record.py`).
+kept 90 days; `agents/investigation/record.py`).
 
 ### Long investigations: the same team as a job (ADR-0049, on in dev, not on prod)
 
@@ -195,7 +195,7 @@ page -- /api/me/long* --> chat service -- StartExecution --> state machine
 ```
 
 The steps reuse the parts of the quick route: `prepare`, `code_first`, the planner, the agents, the
-checker and the writer. What is new is around them, in `agentic_reporting/long_investigation/`:
+checker and the writer. What is new is around them, in `agentic_reporting/agents/investigation/long/`:
 
 - `data.py` gives each job its own copy of the two data files, so new data never disturbs it.
 - `steps.py` asks at every step: is the job wanted, and may this person read the data?
@@ -216,7 +216,7 @@ a company it belongs to another team. So it gets its own agent, and the two talk
 ```
 sales assistant (aref-<env>-service)                 demand-planning agent
   routes /api/reviews, /api/me/reviews      HTTPS      aref-<env>-demand         (front door, function URL)
-  demand_review/client.py  ───────────────────────►     door.py: two tokens, 401/403
+  core/demand_review/client.py  ───────────────────────►     door.py: two tokens, 401/403
   plain HTTP+JSON, two tokens                           executor.py: ONE write, then start the worker
                                                       aref-<env>-demand-worker  (up to 600 s)
   reads the task again (GetTask)  ◄──────────────       re-test models → verdict by code → note
@@ -240,7 +240,7 @@ left running in it would die. So the front door writes the task and hands it to 
 function; the caller reads the task again until it changes.
 
 **Why the caller is plain HTTP.** Four calls do not justify the SDK and its dependencies in the
-sales assistant. The protocol is the contract: `demand_review/contract.py` is the caller's own
+sales assistant. The protocol is the contract: `core/demand_review/contract.py` is the caller's own
 copy of the typed parts, and a test proves it equals the agent's.
 
 **The boundary in code.** Nothing under `agentic_reporting/` imports `demand_agent`, and
@@ -263,20 +263,20 @@ flowchart LR
 
 | Part | What it does | Model calls |
 |---|---|---|
-| `ingest/door.py` | Waits for two facts: who signed the upload (Amazon S3's own event) and GuardDuty's verdict | none |
-| `doc_screen.py`, `doc_question.py` | One question to DeepSeek V3.2. A long text is judged in overlapping parts. After a first "hold", two of three answers decide. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours, up to two more after a hold |
-| `ingest/hidden.py` | Finds words that the page does not show, on a drawing of the page, and invisible characters | none |
-| `ingest/clash.py` | Compares stated prices and sales with our data, read where the site reads it: the file or the warehouse | none |
-| `ingest/decisions.py` | Release or reject a text named by its hash | a release reads the text with its neighbours |
-| `ingest/removal.py`, `blocked.py` | Take a file out by its hash, block the texts a person names, unblock one | none, but the version that comes back is screened again |
-| `ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |
+| `data/ingest/door.py` | Waits for two facts: who signed the upload (Amazon S3's own event) and GuardDuty's verdict | none |
+| `doc_screen.py`, `screen_question.py` | One question to DeepSeek V3.2. A long text is judged in overlapping parts. After a first "hold", two of three answers decide. No reply, or the day's dollars spent, means the file fails and the last version stays | one per text, one per pair of neighbours, up to two more after a hold |
+| `data/ingest/hidden.py` | Finds words that the page does not show, on a drawing of the page, and invisible characters | none |
+| `data/ingest/clash.py` | Compares stated prices and sales with our data, read where the site reads it: the file or the warehouse | none |
+| `data/ingest/decisions.py` | Release or reject a text named by its hash | a release reads the text with its neighbours |
+| `data/ingest/removal.py`, `blocked.py` | Take a file out by its hash, block the texts a person names, unblock one | none, but the version that comes back is screened again |
+| `data/ingest/versions.py` | Put an earlier version back; keep the history of decisions | a put-back is screened again |
 
 ### Modules
 
 | Module | Role |
 |---|---|
 | `spec.py` | YAML spec → Pydantic model; refuses anything but one read-only SELECT; `spec_version` = sha256 of the file bytes. |
-| `data.py` | Runs a section's SQL read-only, caps rows at 200, flattens numeric cells into facts, collects years from date cells; optional table allow-list (SQLite authorizer). |
+| `data/query.py` | Runs a section's SQL read-only, caps rows at 200, flattens numeric cells into facts, collects years from date cells; optional table allow-list (SQLite authorizer). |
 | `draft.py` | One structured provider call per section; the prompt carries only that section's rows and facts. |
 | `check.py` | Deterministic number checker and `redact`. |
 | `graph.py` | The LangGraph `StateGraph`: nodes, routing, `interrupt()` gate, publish, audit writes. |
@@ -303,11 +303,11 @@ flowchart LR
 | Version hash | `spec.spec_version` in state, footer and audit | `tests/test_spec.py`, `tests/test_graph.py` |
 | Golden-report gate | `eval/report_eval.py` + `eval/datasets/golden/*.json` | CI job `eval` |
 | Costed | `budget.py`, provider `cost_usd`, footer + audit | `tests/test_graph.py::test_budget_stops_drafting_and_says_so` |
-| Provider-agnostic | `providers/router.py` | `tests/test_router.py` |
+| Provider-agnostic | `core/providers/router.py` | `tests/test_router.py` |
 | Private mode | `LLM_PROVIDER=ollama`, stdlib HTTP | `tests/test_private_mode.py` |
 | Crash-safe | one section per step, `durability="sync"`, `--resume` | `tests/test_cli.py::test_crash_then_resume_completes_without_redrafting` |
 | Schema linking without an LLM | `schema_graph.link` (lexical + shortest join path) | `tests/test_schema_graph.py`, `eval/schema_linking_eval.py` (CI job `eval`) |
 | Model sees only the linked subset | `LinkResult.subset()` → `sql_writer.user_message` | `tests/test_schema_graph.py::test_prompt_carries_only_the_linked_subset` |
-| Text-to-SQL cannot write or reach outside the link | `validate_sql` + `mode=ro` + `query_only` + `data.only_tables` authorizer | `tests/test_schema_graph.py`, schema eval `control/unsafe` |
+| Text-to-SQL cannot write or reach outside the link | `validate_sql` + `mode=ro` + `query_only` + `query.only_tables` authorizer | `tests/test_schema_graph.py`, schema eval `control/unsafe` |
 
 </details>

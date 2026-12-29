@@ -40,8 +40,8 @@ flowchart LR
 
 ## Try it
 ```
-python -m agentic_reporting.skills list
-python -m agentic_reporting.run --skill quarterly-business-review --provider fake
+python -m agentic_reporting.agents.report.skills list
+python -m agentic_reporting.agents.report.run --skill quarterly-business-review --provider fake
 pytest -q tests/test_skills.py tests/test_skill_lint.py
 ```
 
@@ -95,7 +95,7 @@ skills/monthly-business-review/
 ```
 
 ### The rules of the loader
-* **The loader returns the same `ReportSpec`** (`agentic_reporting/skills.py`). It reads
+* **The loader returns the same `ReportSpec`** (`agentic_reporting/agents/report/skills.py`). It reads
   `report.yaml`, swaps each file reference for the file's text, expands includes, and adds
   `prompts/style.md` after each section's prompt (one blank line between). The result goes
   through the same Pydantic model as a YAML spec, so the SQL guard (`validate_sql`),
@@ -121,7 +121,7 @@ skills/monthly-business-review/
   audit row; an edit to a metric the skill does not use leaves the version alone (tested).
   It takes the place of the spec's sha256: same state field, same report footer, same audit
   column. The footer says `skill <name>` instead of `spec <name>`.
-* **Running one:** `python -m agentic_reporting.run --skill monthly-business-review`. The
+* **Running one:** `python -m agentic_reporting.agents.report.run --skill monthly-business-review`. The
   small specs `sales_mbr.yaml`, `ops_weekly.yaml` and the eval's `forecast_outlook.yaml` stay
   plain YAML; they are test fixtures.
 
@@ -223,10 +223,10 @@ There is no `checks.py` and no Python inside a skill. Two reasons:
 
 ### How to run it
 ```
-python -m agentic_reporting.skills list
-python -m agentic_reporting.skills show monthly-business-review
-python -m agentic_reporting.skills show quarterly-business-review
-python -m agentic_reporting.run --skill monthly-business-review --provider fake \
+python -m agentic_reporting.agents.report.skills list
+python -m agentic_reporting.agents.report.skills show monthly-business-review
+python -m agentic_reporting.agents.report.skills show quarterly-business-review
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake \
     [--forecast-store forecasting/out/forecast_store.sqlite]
 pytest -q tests/test_skills.py tests/test_skill_lint.py
 python -m eval.report_eval --fake

@@ -14,8 +14,8 @@ import pandas as pd
 import pytest
 from forecasting_synth import build as build_synth
 
-from agentic_reporting.data import run_query
-from agentic_reporting.schema_graph import load_metrics
+from agentic_reporting.data.query import run_query
+from agentic_reporting.data.schema_graph import load_metrics
 from forecasting.panel import SQL_PATH, load_panel
 
 DB = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
@@ -94,7 +94,7 @@ def test_panel_units_equal_the_governed_total_units_metric() -> None:
 
 @needs_view
 def test_flagship_question_from_the_cli(capsys) -> None:
-    from agentic_reporting.chat import main
+    from agentic_reporting.agents.sales_chat.chat import main
     code = main(["--db", str(DB), "--audit", "", "--docs", "off",
                  "What was the profit on Mountain Bikes this quarter vs last year?"])
     out = capsys.readouterr().out

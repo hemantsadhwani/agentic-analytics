@@ -10,9 +10,9 @@ import pytest
 from investigate_helpers import AW
 from long_helpers import FALL, NOW, World, remember_queries
 
-from agentic_reporting.long_investigation.access import KEPT_SECONDS
-from agentic_reporting.long_investigation.desk import STALLED_SECONDS, NotFound, Refused
-from agentic_reporting.long_investigation.records import iso
+from agentic_reporting.agents.investigation.long.access import KEPT_SECONDS
+from agentic_reporting.agents.investigation.long.desk import STALLED_SECONDS, NotFound, Refused
+from agentic_reporting.agents.investigation.long.records import iso
 
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),
               pytest.mark.filterwarnings("ignore::UserWarning")]

@@ -20,11 +20,11 @@ import pytest
 pytest.importorskip("pypdfium2")
 pytest.importorskip("PIL")
 
-from agentic_reporting.blobs import LocalBlobs  # noqa: E402
-from agentic_reporting.ingest import describe as d  # noqa: E402
-from agentic_reporting.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
-from agentic_reporting.ingest.pdfpages import PAGE_RENDER_SCALE, render_page  # noqa: E402
-from agentic_reporting.providers import pricing  # noqa: E402
+from agentic_reporting.core.blobs import LocalBlobs  # noqa: E402
+from agentic_reporting.core.providers import pricing  # noqa: E402
+from agentic_reporting.data.ingest import describe as d  # noqa: E402
+from agentic_reporting.data.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
+from agentic_reporting.data.ingest.pdfpages import PAGE_RENDER_SCALE, render_page  # noqa: E402
 
 # --- element builders ----------------------------------------------------------------------
 
@@ -985,7 +985,7 @@ def test_a_large_scan_is_sent_as_jpeg_under_the_limit():
 
     from PIL import Image
 
-    from agentic_reporting.ingest.pdfpages import for_model
+    from agentic_reporting.data.ingest.pdfpages import for_model
     rnd = random.Random(7)
     img = Image.new("RGB", (2000, 2600))
     img.putdata([(rnd.randrange(256),) * 3 for _ in range(2000 * 2600)])

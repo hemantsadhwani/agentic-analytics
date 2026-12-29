@@ -15,8 +15,8 @@ import pytest
 from long_helpers import DEFINITION
 from test_document_index_script import Account
 
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.long_investigation import rules
+from agentic_reporting.agents.investigation.long import rules
+from agentic_reporting.data.embeddings import FakeEmbedder
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "infra"))
@@ -41,7 +41,7 @@ def test_terraform_fills_every_place_of_the_definition() -> None:
 
 
 def test_the_gateway_and_the_service_have_the_same_routes() -> None:
-    from agentic_reporting.routes import long
+    from agentic_reporting.api.routes import long
     served = {f"{method} {re.sub('{.*?}', '{id}', route.path)}" for route in long.router.routes
               for method in route.methods}
     block = TF.split("long_routes = ", 1)[1].split("])", 1)[0]
@@ -72,11 +72,11 @@ def test_the_boundary_allows_every_right_the_feature_asks_for() -> None:
 def test_an_operator_deletes_one_case_by_its_id(monkeypatch: Any, capsys: Any) -> None:
     from test_long_cases import a_case
 
-    from agentic_reporting.long_investigation import cases
-    from agentic_reporting.long_investigation.records import iso
-    from agentic_reporting.store import dynamodb
-    from agentic_reporting.store.memory import MemoryStore
-    from agentic_reporting.vectors_memory import MemoryVectors
+    from agentic_reporting.agents.investigation.long import cases
+    from agentic_reporting.agents.investigation.long.records import iso
+    from agentic_reporting.core.store import dynamodb
+    from agentic_reporting.core.store.memory import MemoryStore
+    from agentic_reporting.data.vectors_memory import MemoryVectors
     store, vectors, tables = MemoryStore(), MemoryVectors(), []
     index = cases.CaseIndex(vectors, "bucket", "cases-test", FakeEmbedder())
     monkeypatch.setattr(dynamodb, "DynamoStore", lambda table: tables.append(table) or store)
@@ -95,15 +95,15 @@ def test_an_operator_deletes_one_case_by_its_id(monkeypatch: Any, capsys: Any) -
 
 
 def test_the_script_makes_the_cases_index_once(monkeypatch: Any, capsys: Any) -> None:
-    from agentic_reporting import aws_clients
-    from agentic_reporting.long_investigation.cases import index_name
+    from agentic_reporting.agents.investigation.long.cases import index_name
+    from agentic_reporting.core import aws_clients
     aws = Account()
     aws.made.add("aref-dev-vectors-1")
     monkeypatch.setattr(aws_clients, "s3_vectors", lambda: aws)
     monkeypatch.setattr(document_index, "bucket_name", lambda env: f"aref-{env}-vectors-1")
     assert document_index.main(["cases", "--env", "dev"]) == 0
     assert document_index.main(["cases", "--env", "dev"]) == 0
-    from agentic_reporting.embeddings import get_embedder
+    from agentic_reporting.data.embeddings import get_embedder
     name = index_name("adventureworks", get_embedder("titan"))
     assert name.startswith("cases-adventureworks-")
     made = [(kind, call["indexName"], call["dimension"], call["distanceMetric"]) for kind, call in aws.calls]

@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 
-from agentic_reporting.doc_index import DocIndex, Hit, SearchScope, memory_index
-from agentic_reporting.documents import Chunk
-from agentic_reporting.embeddings import FakeEmbedder
-from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
-from agentic_reporting.providers.pricing import UnknownPrice
-from agentic_reporting.providers.testing import FakeProvider
+from agentic_reporting.core.providers.base import LLMResponse, ProviderUnavailable
+from agentic_reporting.core.providers.pricing import UnknownPrice
+from agentic_reporting.core.providers.testing import FakeProvider
+from agentic_reporting.data.doc_index import DocIndex, Hit, SearchScope, memory_index
+from agentic_reporting.data.documents import Chunk
+from agentic_reporting.data.embeddings import FakeEmbedder
 from eval.retrieval import (
     CANDIDATES_MARKER,
     BedrockReranker,

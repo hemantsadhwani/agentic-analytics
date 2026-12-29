@@ -1,10 +1,11 @@
-"""The reader's word checks (agentic_reporting/metric_words.py): they only ever refuse a reading."""
+"""The reader's word checks (agentic_reporting/agents/sales_chat/metric_words.py): they only ever refuse a
+reading."""
 
 from __future__ import annotations
 
 import pytest
 
-from agentic_reporting.metric_words import metric_words_ok, refusal_words
+from agentic_reporting.agents.sales_chat.metric_words import metric_words_ok, refusal_words
 
 
 @pytest.mark.parametrize(("question", "metric"), [

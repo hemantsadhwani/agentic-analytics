@@ -31,8 +31,8 @@ from investigate_helpers import (
     summary,
 )
 
-from agentic_reporting.blocks import Finding, blocks_from_answer, blocks_from_investigation
-from agentic_reporting.investigate.wire import WireFinding, WireInvestigation
+from agentic_reporting.agents.investigation.wire import WireFinding, WireInvestigation
+from agentic_reporting.agents.sales_chat.blocks import Finding, blocks_from_answer, blocks_from_investigation
 
 pytest.importorskip("mcp")
 pytestmark = [pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite"),

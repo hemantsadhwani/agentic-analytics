@@ -21,12 +21,12 @@ import pytest
 pytest.importorskip("pdfplumber")
 pytest.importorskip("pypdfium2")
 
-from agentic_reporting.doc_index import DocIndex, memory_index  # noqa: E402
-from agentic_reporting.embeddings import get_embedder  # noqa: E402
-from agentic_reporting.ingest import checks as ingest_checks  # noqa: E402
-from agentic_reporting.ingest import chunker, describe, handler, pdfpages, steps  # noqa: E402
-from agentic_reporting.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
-from agentic_reporting.ingest.workspace import (  # noqa: E402
+from agentic_reporting.data.doc_index import DocIndex, memory_index  # noqa: E402
+from agentic_reporting.data.embeddings import get_embedder  # noqa: E402
+from agentic_reporting.data.ingest import checks as ingest_checks  # noqa: E402
+from agentic_reporting.data.ingest import chunker, describe, handler, pdfpages, steps  # noqa: E402
+from agentic_reporting.data.ingest.model import Element, Page, ParsedDoc, ParseResult, sha256  # noqa: E402
+from agentic_reporting.data.ingest.workspace import (  # noqa: E402
     LocalStore,
     chunks_key,
     get_chunks,
@@ -624,7 +624,7 @@ def test_split_describe_equals_one_process_describe(tmp_path, templates, flyer_p
 
 def test_handler_check_imports():
     out = handler.handler({"check": "imports"})
-    assert out["ok"] is True and "agentic_reporting.ingest.steps" in out["modules"]
+    assert out["ok"] is True and "agentic_reporting.data.ingest.steps" in out["modules"]
 
 
 @pytest.mark.parametrize("event", [None, {}, {"step": "nope"}, {"step": "run"}])

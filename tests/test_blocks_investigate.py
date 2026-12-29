@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 from investigation_fixture import DATA_NOTES, Q_DEC, SUMMARY, answer_body, by_channel, wire
 
-from agentic_reporting.blocks import (
+from agentic_reporting.agents.sales_chat.blocks import (
     AnswerState,
     DataNotes,
     Finding,

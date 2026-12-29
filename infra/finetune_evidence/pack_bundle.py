@@ -16,8 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "infra" / "finetune_evidence" / "build" / "reader_bundle.tgz"
 FILES = [
     "agentic_reporting/__init__.py",       # docstring + version only (checked)
-    "agentic_reporting/read_request.py",   # pydantic
-    "agentic_reporting/timeframe.py",      # stdlib
+    "agentic_reporting/agents/__init__.py",                    # docstring only
+    "agentic_reporting/agents/sales_chat/__init__.py",         # docstring only
+    "agentic_reporting/agents/sales_chat/read_request.py",   # pydantic
+    "agentic_reporting/agents/sales_chat/timeframe.py",      # stdlib
     "finetuning/__init__.py",
     "finetuning/reader/__init__.py",
     "finetuning/reader/config.py",
