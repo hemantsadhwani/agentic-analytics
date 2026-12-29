@@ -1,0 +1,120 @@
+{
+  "actions": [
+    {
+      "case_id": "C-ee2879e040",
+      "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+      "action": {
+        "kind": "data_gap",
+        "owner": "data-team",
+        "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+        "body": "The other source, Internet, runs to the end of the month. Please load the missing days.",
+        "facts": [
+          {
+            "name": "last_day",
+            "value": "2013-11-29",
+            "unit": "text"
+          }
+        ]
+      },
+      "rules": [
+        {
+          "rule": "allowed_kind",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "allowed_owner",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "one_ticket_per_case",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "daily_cap",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "no_personal_data",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "safe_text",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "replay": false,
+      "opened_at": "2026-12-28T23:30:00Z",
+      "closes_at": "2027-01-27T23:30:00Z",
+      "you_may_decide": true
+    },
+    {
+      "case_id": "C-d9fb0fc2d7",
+      "title": "All products together sold 16% under forecast in June 2013",
+      "action": {
+        "kind": "sales_change",
+        "owner": "sales-manager/all-regions",
+        "title": "All products together sold 16% under forecast in June 2013",
+        "body": "The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed with these customers.",
+        "facts": [
+          {
+            "name": "forecast_units",
+            "value": 11505.0,
+            "unit": "units"
+          },
+          {
+            "name": "actual_units",
+            "value": 9662.0,
+            "unit": "units"
+          },
+          {
+            "name": "under_forecast_pct",
+            "value": 16.02,
+            "unit": "percent"
+          }
+        ]
+      },
+      "rules": [
+        {
+          "rule": "allowed_kind",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "allowed_owner",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "one_ticket_per_case",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "daily_cap",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "no_personal_data",
+          "passed": true,
+          "reason": ""
+        },
+        {
+          "rule": "safe_text",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "replay": true,
+      "opened_at": "2026-12-29T09:24:00Z",
+      "closes_at": "2027-01-05T09:24:00Z",
+      "you_may_decide": true
+    }
+  ]
+}

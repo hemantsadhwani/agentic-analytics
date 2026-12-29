@@ -1,0 +1,314 @@
+{
+  "no_action": {
+    "id": "C-1d8bfc97a0",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "total",
+    "month": "2013-07",
+    "status": "close",
+    "closed_as": "no_action",
+    "title": "All products together sold 10% under forecast in July 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 12236.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 11041.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 9.77,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Units sold fell from 14,973 in May 2013 to 9,662 in June 2013.",
+        "The Reseller channel fell by 5,937 units, more than the whole change."
+      ],
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 12236.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 11041.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 9.77,
+          "unit": "percent"
+        }
+      ],
+      "clear_part": {
+        "split": "channel",
+        "part": "Reseller",
+        "share_pct": 111.8
+      },
+      "region": ""
+    },
+    "review": {
+      "review_id": "review-1d8bfc97a0",
+      "verdict": "keep",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 12236.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 11041.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 9.77,
+          "unit": "percent"
+        }
+      ]
+    },
+    "action": null,
+    "rules": [],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0121",
+    "release": "release-abc1234",
+    "replay_run": "r-july-1",
+    "opened_at": "2026-12-29T07:29:00Z",
+    "closes_at": "2027-01-05T07:29:00Z"
+  },
+  "rejected": {
+    "id": "C-c863c454a9",
+    "owner": "u:asha",
+    "kind": "outside_range",
+    "series": "Components|Central",
+    "month": "2013-09",
+    "status": "close",
+    "closed_as": "rejected",
+    "title": "Components in the central US sold 66% under forecast in September 2013",
+    "facts": [
+      {
+        "name": "forecast_units",
+        "value": 164.0,
+        "unit": "units"
+      },
+      {
+        "name": "actual_units",
+        "value": 56.0,
+        "unit": "units"
+      },
+      {
+        "name": "under_forecast_pct",
+        "value": 65.85,
+        "unit": "percent"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Components in the central US sold 66% under forecast in September 2013.",
+        "The forecast was 164 units, and 56 were sold."
+      ],
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 164.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 56.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 65.85,
+          "unit": "percent"
+        }
+      ],
+      "clear_part": null,
+      "region": "Central"
+    },
+    "review": {
+      "review_id": "review-c863c454a9",
+      "verdict": "re_evaluate",
+      "asked_by": "system:tower",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 164.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 56.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 65.85,
+          "unit": "percent"
+        }
+      ]
+    },
+    "action": {
+      "kind": "model_review",
+      "owner": "demand-planning",
+      "title": "Components in the central US sold 66% under forecast in September 2013",
+      "body": "The forecast was 164 units, and 56 were sold. Please raise this series at the next model review.",
+      "facts": [
+        {
+          "name": "forecast_units",
+          "value": 164.0,
+          "unit": "units"
+        },
+        {
+          "name": "actual_units",
+          "value": 56.0,
+          "unit": "units"
+        },
+        {
+          "name": "under_forecast_pct",
+          "value": 65.85,
+          "unit": "percent"
+        }
+      ]
+    },
+    "rules": [
+      {
+        "rule": "allowed_kind",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "allowed_owner",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "one_ticket_per_case",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "daily_cap",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "no_personal_data",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "safe_text",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "decision": {
+      "decision": "reject",
+      "reason": "wrong_emphasis",
+      "by": "u:asha",
+      "at": "2026-12-29T04:34:00Z",
+      "edited_title": null,
+      "edited_body": null
+    },
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0301",
+    "release": "release-abc1234",
+    "replay_run": "r-september-1",
+    "opened_at": "2026-12-29T04:29:00Z",
+    "closes_at": "2027-01-05T04:29:00Z"
+  },
+  "live_data_gap": {
+    "id": "C-ee2879e040",
+    "owner": "org",
+    "kind": "data_gap",
+    "series": "Reseller",
+    "month": "2013-11",
+    "status": "wait_for_person",
+    "closed_as": null,
+    "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+    "facts": [
+      {
+        "name": "last_day",
+        "value": "2013-11-29",
+        "unit": "text"
+      }
+    ],
+    "finding": {
+      "sentences": [
+        "Reseller sales for November 2013 stop on 29 November.",
+        "The other source, Internet, runs to the end of the month."
+      ],
+      "facts": [],
+      "clear_part": null,
+      "region": ""
+    },
+    "review": null,
+    "action": {
+      "kind": "data_gap",
+      "owner": "data-team",
+      "title": "Reseller sales data for November 2013 stops on 29 November 2013",
+      "body": "The other source, Internet, runs to the end of the month. Please load the missing days.",
+      "facts": [
+        {
+          "name": "last_day",
+          "value": "2013-11-29",
+          "unit": "text"
+        }
+      ]
+    },
+    "rules": [
+      {
+        "rule": "allowed_kind",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "allowed_owner",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "one_ticket_per_case",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "daily_cap",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "no_personal_data",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "rule": "safe_text",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "decision": null,
+    "ticket": null,
+    "outcome": null,
+    "trace_id": "trace-0600",
+    "release": "release-abc1234",
+    "replay_run": "",
+    "opened_at": "2026-12-28T23:30:00Z",
+    "closes_at": "2027-01-27T23:30:00Z"
+  }
+}

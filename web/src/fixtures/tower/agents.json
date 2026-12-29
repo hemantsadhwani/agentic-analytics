@@ -1,0 +1,146 @@
+{
+  "release": "release-abc1234",
+  "agents": [
+    {
+      "manifest": {
+        "name": "investigation",
+        "job": "Explain why a number changed.",
+        "owner": "Sales control tower",
+        "pattern": [
+          "parallel workflow",
+          "plan-and-execute"
+        ],
+        "models": [
+          {
+            "id": "google.gemma-3-12b-it",
+            "used_for": "the words"
+          }
+        ],
+        "prompts": [
+          "writer"
+        ],
+        "tools": [
+          {
+            "name": "forecast_vs_actual",
+            "access": "read"
+          }
+        ],
+        "limits": {
+          "steps": 14,
+          "cost_usd": 0.02,
+          "seconds": 75.0
+        },
+        "eval": {
+          "set": "agentic_reporting/agents/investigation/evals/cases.json",
+          "pass_mark": 0.9
+        },
+        "talks_to": [
+          {
+            "who": "forecast store",
+            "how": "mcp"
+          },
+          {
+            "who": "demand_agent",
+            "how": "a2a"
+          }
+        ],
+        "skills": []
+      },
+      "prompt_hashes": {
+        "writer": "9f2c41d07a3b"
+      },
+      "numbers": {
+        "runs": 12,
+        "errors": 0,
+        "p50_seconds": 24.0,
+        "cost_usd": 0.0412
+      }
+    },
+    {
+      "manifest": {
+        "name": "demand_agent",
+        "job": "Review one forecast that missed.",
+        "owner": "Demand planning",
+        "pattern": [
+          "evaluator and repair"
+        ],
+        "models": [
+          {
+            "id": "google.gemma-3-12b-it",
+            "used_for": "the words"
+          }
+        ],
+        "prompts": [
+          "writer"
+        ],
+        "tools": [],
+        "limits": {
+          "steps": 14,
+          "cost_usd": 0.02,
+          "seconds": 75.0
+        },
+        "eval": {
+          "set": "agentic_reporting/agents/demand_agent/evals/cases.json",
+          "pass_mark": 0.9
+        },
+        "talks_to": [],
+        "skills": []
+      },
+      "prompt_hashes": {
+        "writer": "51be0c77d2e9"
+      },
+      "numbers": {
+        "runs": 5,
+        "errors": 1,
+        "p50_seconds": 25.1,
+        "cost_usd": 0.0005
+      }
+    },
+    {
+      "manifest": {
+        "name": "action",
+        "job": "Draft one ticket from the facts of a case.",
+        "owner": "Sales control tower",
+        "pattern": [
+          "prompt chain",
+          "evaluator and repair"
+        ],
+        "models": [
+          {
+            "id": "google.gemma-3-12b-it",
+            "used_for": "the words"
+          }
+        ],
+        "prompts": [
+          "writer"
+        ],
+        "tools": [
+          {
+            "name": "open_ticket",
+            "access": "write"
+          }
+        ],
+        "limits": {
+          "steps": 14,
+          "cost_usd": 0.02,
+          "seconds": 75.0
+        },
+        "eval": {
+          "set": "agentic_reporting/agents/action/evals/cases.json",
+          "pass_mark": 0.9
+        },
+        "talks_to": [
+          {
+            "who": "tickets",
+            "how": "mcp"
+          }
+        ],
+        "skills": []
+      },
+      "prompt_hashes": {
+        "writer": "c08d6a1f4e52"
+      },
+      "numbers": null
+    }
+  ]
+}
