@@ -422,7 +422,8 @@ def test_boundary_covers_what_the_live_roles_use() -> None:
 
     hcl = "\n".join(p.read_text(encoding="utf-8") for p in (INFRA / "modules" / "app").glob("*.tf"))
     used = set(re.findall(r'"((?:s3|dynamodb|logs|bedrock|lambda|ecr|sagemaker|events):[A-Za-z]+)"', hcl))
-    used -= {"lambda:FunctionUrlAuthType", "s3:prefix", "events:ManagedBy"}  # condition keys, not actions
+    used -= {"lambda:FunctionUrlAuthType", "lambda:InvokedViaFunctionUrl", "s3:prefix",
+             "events:ManagedBy"}                                             # condition keys, not actions
     missing = sorted(a for a in used if not covered(a))
     assert not missing, f"the boundary misses {missing}"
 
