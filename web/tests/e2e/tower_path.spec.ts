@@ -10,6 +10,7 @@ async function noSeriousProblem(page: Page) {
 }
 
 test("press the button, follow the board, approve with an edit, see the ticket", async ({ page }) => {
+  test.slow(); // the page looks at its own pace, a few seconds at a time
   await installMocks(page, { signedIn: { approver: true } });
   const tower = new TowerCase();
   await tower.install(page);
@@ -24,7 +25,7 @@ test("press the button, follow the board, approve with an edit, see the ticket",
   const cards = page.getByRole("list", { name: "Cases" }).getByRole("button");
   await expect(cards).toHaveCount(2);
   tower.appeared = 5;
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(5, { timeout: 10_000 }); // the list is read every five seconds
 
   tower.at("investigate", {}, ["sales", "forecast", "documents"]);
   await expect(openCase.getByText(/^3 agents are working at the same time/)).toBeVisible();
