@@ -1,0 +1,64 @@
+{
+ "agents": {
+  "demand_agent": {
+   "models": [
+    "google.gemma-3-12b-it"
+   ],
+   "prompts": {
+    "note": "1e9aaaa68f11"
+   },
+   "skills": {}
+  },
+  "investigation": {
+   "models": [
+    "deepseek.v3.2",
+    "google.gemma-3-12b-it",
+    "amazon.titan-embed-text-v2:0"
+   ],
+   "prompts": {},
+   "skills": {
+    "investigate-a-change": "3021fd77ba44"
+   }
+  },
+  "report": {
+   "models": [
+    "google.gemma-3-12b-it",
+    "deepseek.v3.2"
+   ],
+   "prompts": {
+    "draft": "5004fb52a051"
+   },
+   "skills": {
+    "_shared": "bd82aa73f2c6",
+    "monthly-business-review": "b02c81b3b919",
+    "quarterly-business-review": "fb16a3144368"
+   }
+  },
+  "sales_chat": {
+   "models": [
+    "google.gemma-3-12b-it",
+    "deepseek.v3.2",
+    "amazon.nova-micro-v1:0",
+    "apac.amazon.nova-lite-v1:0",
+    "amazon.titan-embed-text-v2:0"
+   ],
+   "prompts": {
+    "answer": "3bf86decccff",
+    "describe_caption": "60e9e972505a",
+    "describe_read": "fb13044c37c2",
+    "describe_system": "956c1fd97414",
+    "document_answer": "cb0ec8681c4e",
+    "forecast_answer": "a7487f2a5b7f",
+    "forecast_pick": "1930516bd959",
+    "read_request": "196e0c2161c5",
+    "screen_each_part": "97ebd86623fd",
+    "screen_one_word": "1f14fb4ceda2",
+    "screen_task": "a330da2246a8",
+    "sql_writer": "5510a30bf79a",
+    "text_to_cypher": "6698a22dec4b"
+   },
+   "skills": {}
+  }
+ },
+ "specs": "e3f5b3e70e5b"
+}

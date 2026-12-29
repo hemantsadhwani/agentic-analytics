@@ -4,7 +4,8 @@ name: ci
 #
 #   test (3.12, 3.13) ── pytest over the whole pipeline, private-mode test included,
 #                         tracing tested against the real OpenTelemetry SDK (in-memory exporter)
-#   eval               ── golden reports (one with a forecast section over the fixture store) and
+#   eval               ── the release record is current (every prompt, model, skill and spec by its hash);
+#                         golden reports (one with a forecast section over the fixture store) and
 #                         every report skill's golden (skills/*/golden.json, on AdventureWorks): every
 #                         section present, 0 unverified, fabrication caught, skill checks pass;
 #                         golden schema questions: linking + execution accuracy, unsafe SQL refused
@@ -91,6 +92,8 @@ jobs:
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       # [mcp]: the forecast goldens read the fixture forecast store over in-process MCP.
       - run: pip install -e ".[dev,mcp]"
+      - name: the release record names today's prompts, models, skills and specs (ADR-0057)
+        run: python -m agentic_reporting.core.release_record --check
       - run: python samples/load_adventureworks.py
       - run: python -m eval.report_eval --fake
       - run: python -m eval.schema_linking_eval --fake

@@ -87,8 +87,9 @@ packages = ["agentic_reporting", "agentic_reporting.agents", "agentic_reporting.
 
 [tool.setuptools.package-data]
 # Each agent's prompts are read from the package when it starts (agentic_reporting/core/prompts.py), and
-# its agent.yaml when somebody asks what it is (core/agent_manifest.py).
-agentic_reporting = ["agents/*/agent.yaml", "agents/*/prompts/*.md"]
+# its agent.yaml when somebody asks what it is (core/agent_manifest.py). release_record.json: which
+# prompts, models and skills this version holds (core/release_record.py).
+agentic_reporting = ["agents/*/agent.yaml", "agents/*/prompts/*.md", "release_record.json"]
 demand_agent = ["agent.yaml", "prompts/*.md"]
 
 [tool.pytest.ini_options]
