@@ -206,7 +206,7 @@ As of 29 Dec 2026.
 | Prompt files, `agent.yaml`, release record, release gate | built; the gate has not asked the real models yet | [0057](../adr/0057-prompts-agents-and-releases-have-versions.md) |
 | Improvement team | built; its proof on real models has not run | [0058](../adr/0058-the-improvement-team.md) |
 | Screens | built; browser tests run on prepared page data, not on a deployed site | - |
-| Folders and lean code | done; no product file is over 600 lines. The product has 59,924 lines of Python, 55,804 before the build | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
+| Folders and lean code | done; no product file is over 600 lines. The product has about 60,000 lines of Python, 55,804 before the build | [0059](../adr/0059-one-folder-per-agent-and-lean-code.md) |
 
 - **Nothing is deployed.** The owner's steps for dev: [the first deploy](../runbooks/first_deploy_of_the_tower.md).
 - **Not measured:** the seconds and the dollars of a case, and how often a real model's ticket text passes its check.

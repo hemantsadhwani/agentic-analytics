@@ -35,7 +35,7 @@ flowchart LR
 | Rewrite while moving | A review could not tell a move from a change |
 
 ## What it cannot do yet
-- **The product did not get smaller.** It had 55,804 lines of Python before the build and has 59,924 now. Old code went, and the control tower came in the same days: its three new folders hold 5,098 lines.
+- **The product did not get smaller.** It had 55,804 lines of Python before the build and has about 60,000 after it (exact counts below). Old code went, and the control tower came in the same days: its three new folders hold 5,098 lines.
 - Thirteen product files are still over 400 lines, the limit for new code. The longest is `api/web_api.py`, with 568.
 - One old function stays: `aref-<env>-chat`. Its removal deletes AWS resources, so a person must run that plan by hand.
 - A folder shows where code is. It does not make a hard function easy.
