@@ -31,14 +31,17 @@ def may_move(old: int, new: int) -> bool:
 
 
 def name(state: int) -> str:
+    """The state's own name, such as ``TASK_STATE_WORKING``."""
     return S.Name(state)
 
 
 def task_to_json(task: Task) -> str:
+    """The task as JSON text, in the wire's own shape."""
     return MessageToJson(task, indent=None)      # camelCase field names, as on the wire
 
 
 def task_from_json(text: str) -> Task:
+    """The task a JSON text holds."""
     return Parse(text, Task())
 
 

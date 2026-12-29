@@ -23,6 +23,7 @@ class Stale(Exception):
 
 @dataclass(frozen=True)
 class Row:
+    """One stored task: its JSON, its state, and the version a write must still find."""
     task_id: str
     body: str
     state: str
@@ -35,6 +36,7 @@ class Row:
 
 @dataclass(frozen=True)
 class Entry:
+    """One line of the index, for listing tasks newest first."""
     sk: str
     task_id: str
     state: str
@@ -63,6 +65,7 @@ class Takeover:
 
 
 class Table(Protocol):
+    """What ``ReviewStore`` asks of a database. Each write is one transaction, or nothing."""
     def read(self, task_id: str) -> Row | None: ...
     def create(self, row: Row, ttl: int, claims: Claims | None, now: float,
                takeover: Takeover | None = None) -> None: ...

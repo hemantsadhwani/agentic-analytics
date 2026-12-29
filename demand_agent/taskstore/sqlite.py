@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
 from typing import Any
 
 from demand_agent.taskstore.states import S, name
@@ -38,78 +40,84 @@ class SqliteTable:
                             (pk, sk)).fetchone()
         return r if r is not None and r[3] >= now else None
 
-    def create(self, row: Row, ttl: int, claims: Claims | None, now: float,
-               takeover: Takeover | None = None) -> None:
+    @contextlib.contextmanager
+    def _transaction(self) -> Iterator[None]:
+        """Everything inside happens together, or not at all."""
         with self._lock:
             self.db.execute("BEGIN IMMEDIATE")
             try:
-                if claims is not None:
-                    if (m := self._live(f"msg#{claims.message}", "claim", now)) is not None:
-                        raise Conflict("message", m[0])
-                    o = self._live(f"open#{claims.open}", "claim", now)
-                    if (o is not None and not o[1]
-                            and not (takeover is not None and o[0] == takeover.holder)):
-                        raise Conflict("open", o[0])
-                    d = self._live(f"day#{claims.day}", "count", now)
-                    if (d[2] if d else 0) >= claims.cap:
-                        raise Conflict("cap")
-                    self.db.execute("INSERT OR REPLACE INTO items (pk, sk, task_id, ttl) "
-                                    "VALUES (?, 'claim', ?, ?)",
-                                    (f"msg#{claims.message}", row.task_id, ttl))
-                    self.db.execute("INSERT OR REPLACE INTO items (pk, sk, task_id, closed, ttl) "
-                                    "VALUES (?, 'claim', ?, 0, ?)",
-                                    (f"open#{claims.open}", row.task_id, ttl))
-                    self.db.execute("INSERT OR REPLACE INTO items (pk, sk, n, ttl) VALUES "
-                                    "(?, 'count', ?, ?)", (f"day#{claims.day}",
-                                                           (d[2] if d else 0) + 1,
-                                                           int(now + DAY_TTL_DAYS * 86400)))
-                if self._live(f"task#{row.task_id}", "task", 0) is not None:
-                    raise Conflict("exists")
-                self.db.execute("INSERT INTO items (pk, sk, body, state, ver, created, updated, ctx,"
-                                " lock, ttl) VALUES (?, 'task', ?, ?, ?, ?, ?, ?, ?, ?)",
-                                (f"task#{row.task_id}", row.body, row.state, row.ver, row.created,
-                                 row.created, row.ctx, row.lock, ttl))
-                self.db.execute("INSERT INTO items (pk, sk, task_id, state, ctx, updated, ttl) "
-                                "VALUES ('index', ?, ?, ?, ?, ?, ?)",
-                                (f"{row.created}#{row.task_id}", row.task_id, row.state, row.ctx,
-                                 row.created, ttl))
-                old = takeover.old if takeover is not None and claims is not None else None
-                if old is not None and takeover is not None:
-                    canceled = name(S.TASK_STATE_CANCELED)
-                    cur = self.db.execute(
-                        "UPDATE items SET body = ?, state = ?, ver = ?, updated = ? "
-                        "WHERE pk = ? AND sk = 'task' AND ver = ?",
-                        (takeover.body, canceled, old.ver + 1, takeover.updated,
-                         f"task#{old.task_id}", old.ver))
-                    if cur.rowcount != 1:        # it changed: it holds the claim still
-                        raise Conflict("open", old.task_id)
-                    self.db.execute("UPDATE items SET state = ?, updated = ? WHERE pk = 'index' "
-                                    "AND sk = ?", (canceled, takeover.updated,
-                                                   f"{old.created}#{old.task_id}"))
+                yield
                 self.db.execute("COMMIT")
             except BaseException:
                 self.db.execute("ROLLBACK")
                 raise
 
+    def _claim(self, row: Row, ttl: int, claims: Claims, now: float, takeover: Takeover | None) -> None:
+        """Claim the message, the series and month, and a place in the day; ``Conflict`` if one is taken."""
+        message = self._live(f"msg#{claims.message}", "claim", now)
+        if message is not None:
+            raise Conflict("message", message[0])
+        review = self._live(f"open#{claims.open}", "claim", now)
+        if (review is not None and not review[1]
+                and not (takeover is not None and review[0] == takeover.holder)):
+            raise Conflict("open", review[0])
+        day = self._live(f"day#{claims.day}", "count", now)
+        accepted = day[2] if day else 0
+        if accepted >= claims.cap:
+            raise Conflict("cap")
+        self.db.execute("INSERT OR REPLACE INTO items (pk, sk, task_id, ttl) VALUES (?, 'claim', ?, ?)",
+                        (f"msg#{claims.message}", row.task_id, ttl))
+        self.db.execute("INSERT OR REPLACE INTO items (pk, sk, task_id, closed, ttl) "
+                        "VALUES (?, 'claim', ?, 0, ?)", (f"open#{claims.open}", row.task_id, ttl))
+        self.db.execute("INSERT OR REPLACE INTO items (pk, sk, n, ttl) VALUES (?, 'count', ?, ?)",
+                        (f"day#{claims.day}", accepted + 1, int(now + DAY_TTL_DAYS * 86400)))
+
+    def _insert(self, row: Row, ttl: int) -> None:
+        """The task itself, and its line in the index."""
+        self.db.execute("INSERT INTO items (pk, sk, body, state, ver, created, updated, ctx,"
+                        " lock, ttl) VALUES (?, 'task', ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (f"task#{row.task_id}", row.body, row.state, row.ver, row.created,
+                         row.created, row.ctx, row.lock, ttl))
+        self.db.execute("INSERT INTO items (pk, sk, task_id, state, ctx, updated, ttl) "
+                        "VALUES ('index', ?, ?, ?, ?, ?, ?)",
+                        (f"{row.created}#{row.task_id}", row.task_id, row.state, row.ctx,
+                         row.created, ttl))
+
+    def _update(self, old: Row, body: str, state: str, updated: str) -> bool:
+        """The next version of a stored task and its index line. False, and nothing written, when its
+        ``ver`` is no longer the one read."""
+        changed = self.db.execute("UPDATE items SET body = ?, state = ?, ver = ?, updated = ? "
+                                  "WHERE pk = ? AND sk = 'task' AND ver = ?",
+                                  (body, state, old.ver + 1, updated, f"task#{old.task_id}", old.ver))
+        if changed.rowcount != 1:
+            return False
+        self.db.execute("UPDATE items SET state = ?, updated = ? WHERE pk = 'index' AND sk = ?",
+                        (state, updated, f"{old.created}#{old.task_id}"))
+        return True
+
+    def create(self, row: Row, ttl: int, claims: Claims | None, now: float,
+               takeover: Takeover | None = None) -> None:
+        """Store a new task with everything it claims, in one transaction. Raises ``Conflict``."""
+        with self._transaction():
+            if claims is not None:
+                self._claim(row, ttl, claims, now, takeover)
+            if self._live(f"task#{row.task_id}", "task", 0) is not None:
+                raise Conflict("exists")
+            self._insert(row, ttl)
+            waiting = takeover.old if takeover is not None and claims is not None else None
+            if waiting is not None and takeover is not None:
+                canceled = name(S.TASK_STATE_CANCELED)
+                if not self._update(waiting, takeover.body, canceled, takeover.updated):
+                    raise Conflict("open", waiting.task_id)      # it changed: it holds the claim still
+
     def write(self, old: Row, body: str, state: str, updated: str, close_lock: bool) -> None:
-        with self._lock:
-            self.db.execute("BEGIN IMMEDIATE")
-            try:
-                cur = self.db.execute("UPDATE items SET body = ?, state = ?, ver = ?, updated = ? "
-                                      "WHERE pk = ? AND sk = 'task' AND ver = ?",
-                                      (body, state, old.ver + 1, updated, f"task#{old.task_id}",
-                                       old.ver))
-                if cur.rowcount != 1:
-                    raise Stale(old.task_id)
-                self.db.execute("UPDATE items SET state = ?, updated = ? WHERE pk = 'index' AND "
-                                "sk = ?", (state, updated, f"{old.created}#{old.task_id}"))
-                if close_lock and old.lock:
-                    self.db.execute("UPDATE items SET closed = 1 WHERE pk = ? AND sk = 'claim' AND "
-                                    "task_id = ?", (f"open#{old.lock}", old.task_id))
-                self.db.execute("COMMIT")
-            except BaseException:
-                self.db.execute("ROLLBACK")
-                raise
+        """Write the next version of a task, and close its open claim when it ends. Raises ``Stale``."""
+        with self._transaction():
+            if not self._update(old, body, state, updated):
+                raise Stale(old.task_id)
+            if close_lock and old.lock:
+                self.db.execute("UPDATE items SET closed = 1 WHERE pk = ? AND sk = 'claim' AND "
+                                "task_id = ?", (f"open#{old.lock}", old.task_id))
 
     def holder(self, kind: str, key: str) -> str | None:
         with self._lock:

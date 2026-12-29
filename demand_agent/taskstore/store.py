@@ -34,6 +34,15 @@ from demand_agent.taskstore.table import TTL_DAYS, Claims, Conflict, Row, Stale,
 DEFAULT_PAGE = 50
 
 
+def _end(task: Task, state: Any, text: str, at: float) -> None:
+    """Give a task its last status: the state, one sentence that says why, and the time."""
+    task.status.CopyFrom(TaskStatus(state=state))
+    task.status.message.CopyFrom(Message(
+        role=Role.ROLE_AGENT, message_id=str(uuid.uuid4()), task_id=task.id,
+        context_id=task.context_id, parts=[Part(text=text)]))
+    task.status.timestamp.FromDatetime(datetime.fromtimestamp(at, UTC))
+
+
 class ReviewStore(TaskStore):
     """The SDK's task store, and the synchronous store of the worker and the door."""
 
@@ -52,11 +61,7 @@ class ReviewStore(TaskStore):
         # conditional write as any other (if the worker wrote just now, this is refused).
         task = task_from_json(row.body)
         now = self.clock()
-        task.status.CopyFrom(TaskStatus(state=S.TASK_STATE_FAILED))
-        task.status.message.CopyFrom(Message(
-            role=Role.ROLE_AGENT, message_id=str(uuid.uuid4()), task_id=task.id,
-            context_id=task.context_id, parts=[Part(text=STALLED)]))
-        task.status.timestamp.FromDatetime(datetime.fromtimestamp(now, UTC))
+        _end(task, S.TASK_STATE_FAILED, STALLED, now)
         with contextlib.suppress(Stale):    # the worker wrote just now: its write stands
             self.table.write(row, task_to_json(task), name(S.TASK_STATE_FAILED), stamp(now),
                              close_lock=True)
@@ -64,6 +69,7 @@ class ReviewStore(TaskStore):
 
     # synchronous: the worker, the door, the executor's own writes
     def load(self, task_id: str) -> Task | None:
+        """The task as stored now, or None."""
         row = self._row(task_id)
         return task_from_json(row.body) if row else None
 
@@ -108,11 +114,7 @@ class ReviewStore(TaskStore):
         if held is None or held.state != WAITING or held.lock != claims.open:
             return Takeover(holder=held_id)
         gone = task_from_json(held.body)
-        gone.status.CopyFrom(TaskStatus(state=S.TASK_STATE_CANCELED))
-        gone.status.message.CopyFrom(Message(
-            role=Role.ROLE_AGENT, message_id=str(uuid.uuid4()), task_id=gone.id,
-            context_id=gone.context_id, parts=[Part(text=REPLACED)]))
-        gone.status.timestamp.FromDatetime(datetime.fromtimestamp(now, UTC))
+        _end(gone, S.TASK_STATE_CANCELED, REPLACED, now)
         gone.metadata.update({"replacedBy": new_id})
         return Takeover(holder=held_id, old=held, body=task_to_json(gone), updated=stamp(now))
 
@@ -146,6 +148,7 @@ class ReviewStore(TaskStore):
         return new
 
     def holder(self, kind: str, key: str) -> str | None:
+        """The task that holds a claim (``msg`` or ``open``), or None."""
         return self.table.holder(kind, key)
 
     # the SDK's TaskStore
