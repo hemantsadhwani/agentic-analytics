@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { json } from "@/agui/mock";
 import type { Case } from "@/api/tower";
-import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
-import { boardAfterYes, boardAt, boardWithFailed } from "@/fixtures/towerPath";
+import { boardsByStep, casesByStep, otherBoards, otherCases } from "@/fixtures/tower";
+import { boardAfterYes, boardAt } from "@/fixtures/towerPath";
 import { VISITOR, visit } from "@/test/app";
 import { serve } from "./testkit";
 
@@ -47,7 +47,7 @@ describe("who may decide", () => {
 
   it("a visitor may sign in for a live case", async () => {
     const live = otherCases.live_data_gap;
-    serve(live, { ...board, case_id: live.id });
+    serve(live, otherBoards.live_data_gap);
     visit(`/cases/${live.id}`, VISITOR);
     expect(await screen.findByText(/Sign in at the top of the page/)).toBeInTheDocument();
   });
@@ -145,9 +145,12 @@ describe("the decision", () => {
 
 describe("a yes whose ticket could not be opened", () => {
   const why = "The ticket could not be opened yet. The yes is kept: send it again in two minutes.";
-  const edit = { decision: "edit", reason: "wording", edited_title: "Reseller sales fell", edited_body: null } as const;
-  const stuck = (minutesAgo: number): Case => ({ ...waiting, status: "act", decision: { ...edit, by: "u:asha", at: new Date(Date.now() - minutesAgo * 60_000).toISOString() } });
-  const broken = boardWithFailed(boardAt(board, "act"), "act", why);
+  const kept = otherCases.yes_kept;
+  const broken = otherBoards.yes_kept;
+  const edit = { decision: "edit", reason: "wording", edited_title: "Components fell", edited_body: null } as const;
+  const stuck = (minutesAgo: number): Case => ({ ...kept, decision: { ...edit, by: "u:asha", at: new Date(Date.now() - minutesAgo * 60_000).toISOString() } });
+  const address = `/cases/${kept.id}`;
+  const DECIDE = `POST /api/tower/cases/${kept.id}/decision`;
 
   it("says so, and an approver sends the same yes again after two minutes", async () => {
     const service = serve(stuck(3), broken, { [DECIDE]: stuck(3) });
@@ -183,10 +186,10 @@ describe("a ticket of the built-in list", () => {
   const one: Case = { ...casesByStep.close, outcome: null };
 
   it("says why it is not in Jira when Jira's daily limit was reached", async () => {
-    const note = "Jira's limit of 5 tickets a day was reached, so the built-in store was used.";
-    serve({ ...one, ticket: { ...one.ticket!, note } }, boardsByStep.close);
-    visit(`/cases/${one.id}`);
-    expect(await screen.findByText(note)).toBeInTheDocument();
+    const noted = otherCases.ticket_note;
+    serve(noted, otherBoards.ticket_note);
+    visit(`/cases/${noted.id}`);
+    expect(await screen.findByText("Jira's limit of 20 tickets a day was reached, so the built-in store was used.")).toBeInTheDocument();
   });
 
   it("has no link to the page it is on, and an approver says how it ended", async () => {

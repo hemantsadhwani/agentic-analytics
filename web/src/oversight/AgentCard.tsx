@@ -1,9 +1,10 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Eye, PencilLine } from "lucide-react";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import type { AgentCard as Card } from "@/api/tower";
+import { FilePath } from "@/components/FilePath";
 import { agentName, percent, TALKS, WHY_PATTERN } from "@/words";
 
 type Manifest = Card["manifest"];
@@ -35,20 +36,27 @@ function Tools({ tools }: { tools: Manifest["tools"] }) {
   );
 }
 
-function Prompts({ card: { manifest, prompt_hashes } }: { card: Card }) {
-  const skills = manifest.skills ?? [];
+/** Files that a model reads, each with the hash of this release's text. */
+function Stamped({ names, hashes }: { names: string[]; hashes: Card["prompt_hashes"] }) {
+  if (!names.length) return NONE;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {names.map((name) => (
+        <li key={name}>
+          <code>{name}</code> <code className="text-xs text-muted-foreground">{hashes[name] ?? "no hash"}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What one run may take. Some agents have no dollar limit for a run: a limit for the day holds them. */
+function RunLimits({ limits: { steps, cost_usd, seconds } }: Pick<Manifest, "limits">) {
+  const dollars = cost_usd === "none" ? null : `${formatUsd(cost_usd)}, `;
   return (
     <>
-      {manifest.prompts.length ? (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {manifest.prompts.map((name) => (
-            <li key={name}>
-              <code>{name}</code> <code className="text-xs text-muted-foreground">{prompt_hashes[name] ?? "no hash"}</code>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {skills.length ? <p>In its skills: {skills.join(", ")}</p> : null}
+      <p>{formatNumber(steps)} steps, {dollars}{formatNumber(seconds)} seconds</p>
+      {dollars ? null : <p className="text-muted-foreground">Dollars: none for one run. A daily limit applies instead.</p>}
     </>
   );
 }
@@ -71,11 +79,6 @@ function LastDay({ card: { manifest, numbers } }: { card: Card }) {
       </Link>
     </>
   );
-}
-
-/** A file path that breaks after a slash, never inside a name. */
-function FilePath({ path }: { path: string }) {
-  return <code>{path.split("/").map((name, at) => <Fragment key={at}>{at ? <>/<wbr /></> : null}{name}</Fragment>)}</code>;
 }
 
 /** One agent: its job, how it works and why so, what it may use, how it is tested, and its last day.
@@ -108,18 +111,19 @@ export function AgentCard({ card, lastScore }: { card: Card; lastScore: string }
           </Fact>
           <Fact name="Last 24 hours"><LastDay card={card} /></Fact>
           <Fact name="Limits of a run">
-            {formatNumber(manifest.limits.steps)} steps, {formatUsd(manifest.limits.cost_usd)}, {formatNumber(manifest.limits.seconds)} seconds
+            <RunLimits limits={manifest.limits} />
           </Fact>
         </dl>
         <details className="border-t border-grid text-sm">
-          <summary className="cursor-pointer py-3 font-medium text-primary">Models and prompts</summary>
+          <summary className="cursor-pointer py-3 font-medium text-primary">Models, prompts and skills</summary>
           <dl>
             <Fact name="Models">
               <ul className="space-y-1">
                 {manifest.models.map(({ id, used_for }) => <li key={id}><code className="break-all">{id}</code>: {used_for}</li>)}
               </ul>
             </Fact>
-            <Fact name="Prompts"><Prompts card={card} /></Fact>
+            <Fact name="Prompts"><Stamped names={manifest.prompts} hashes={card.prompt_hashes} /></Fact>
+            <Fact name="Skills"><Stamped names={manifest.skills ?? []} hashes={card.skill_hashes} /></Fact>
           </dl>
         </details>
       </article>

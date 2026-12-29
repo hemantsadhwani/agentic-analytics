@@ -26,7 +26,7 @@ export function Quality() {
               {all.notes.length ? <ImprovementNotes notes={all.notes} /> : <Nothing>No change is proposed yet.</Nothing>}
             </Part>
             <Part id="faults-h" title="Planted faults" about="Can the improvement team be trusted? Faults are put in on purpose. The pass marks were written before the run.">
-              <PlantedFaults result={all.planted_faults} />
+              <PlantedFaults result={all.planted_faults} without={all.without_planted_fault} />
             </Part>
           </>
         )}

@@ -2,6 +2,7 @@ import { CircleCheck, CircleX } from "lucide-react";
 import { formatNumber } from "@agentic/console-kit/format";
 import type { Quality } from "@/api/tower";
 import { utcDate } from "@/components/time";
+import { agentName } from "@/words";
 
 type Result = NonNullable<Quality["planted_faults"]>;
 
@@ -23,7 +24,7 @@ function Reached({ yes }: { yes: boolean }) {
 }
 
 /** The proof of the improvement team: faults put in on purpose, against marks set before the run. */
-export function PlantedFaults({ result }: { result: Result | null }) {
+export function PlantedFaults({ result, without }: { result: Result | null; /** the agents with no planted fault */ without: string[] }) {
   return (
     <div className="space-y-3">
       <p className="text-sm">
@@ -41,6 +42,9 @@ export function PlantedFaults({ result }: { result: Result | null }) {
           </li>
         ))}
       </ul>
+      {without.length ? (
+        <p className="text-sm text-muted-foreground">No fault is planted in these agents, so the proof says nothing about them: {without.map(agentName).join(", ")}.</p>
+      ) : null}
     </div>
   );
 }

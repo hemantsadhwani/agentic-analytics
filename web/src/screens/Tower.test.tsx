@@ -23,8 +23,8 @@ const EMPTY: Record<string, unknown> = {
   "/api/tower/cases": { cases: [] },
   "/api/tower/approvals": { actions: [] },
   "/api/tower/audit": { rows: [] },
-  "/api/agents": { release: "local", agents: [] },
-  "/api/quality": { scores: [], feedback: [], notes: [], planted_faults: null },
+  "/api/agents": { release: "local", agents: [], calls_without_stamp: [] },
+  "/api/quality": { scores: [], feedback: [], notes: [], planted_faults: null, without_planted_fault: [] },
 };
 
 function serve(answer: (path: string) => Response | Promise<Response>) {

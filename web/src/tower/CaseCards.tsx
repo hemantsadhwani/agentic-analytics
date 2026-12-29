@@ -6,7 +6,7 @@ import type { Case, CaseSummary } from "@/api/tower";
 import { atRest } from "./useTower";
 import { monthName, statusOf } from "@/words";
 
-/** A line of the list. The list does not say whether a person has decided; only the open case knows. */
+/** A line of the list. The open case also knows its decision. */
 type Line = CaseSummary & { decision?: Case["decision"] };
 
 /** Where a case is, in a pill; a case at work also has a moving mark. */
@@ -14,7 +14,7 @@ export function CaseStatus({ one, className }: { one: Line; className?: string }
   const { text, tone } = statusOf(one);
   return (
     <StatusPill tone={tone} className={cn("gap-1 text-[13px] tracking-normal", className)}>
-      {atRest(one) ? null : <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
+      {atRest(one) || one.yes_kept ? null : <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
       {text}
     </StatusPill>
   );

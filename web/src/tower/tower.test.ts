@@ -1,7 +1,7 @@
 // The plain rules behind the case view: which part of the drawing is lit, when the check runs, the words.
 import { describe, expect, it } from "vitest";
-import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
-import { boardAfterYes, boardAt, boardWithFailed, caseAt, notAsked } from "@/fixtures/towerPath";
+import { boardsByStep, cases, casesByStep, otherBoards, otherCases } from "@/fixtures/tower";
+import { boardAfterYes, boardAt, boardWithFailed, caseAt, withFourAsked } from "@/fixtures/towerPath";
 import { monthName, ownerName, statusOf } from "@/words";
 import { mondayOf } from "./FeedbackLine";
 import { partStates } from "./parts";
@@ -12,10 +12,9 @@ import { atRest } from "./useTower";
 
 const waiting = casesByStep.wait_for_person;
 const board = boardsByStep.wait_for_person;
-const NOT_OPENED = "The ticket could not be opened yet. The yes is kept: send it again in two minutes.";
+const four = withFourAsked(board);
 /** An approver said yes, and the second run has not begun. */
 const decided = { ...waiting, decision: { decision: "approve" as const, reason: null, by: "u:asha", at: "2026-12-29T09:30:00Z", edited_title: null, edited_body: null } };
-const acting = { ...decided, status: "act" as const };
 const failed = { ...caseAt(waiting, "close"), closed_as: "failed" as const, finding: null, review: null, action: null, rules: [] };
 
 describe("the drawing", () => {
@@ -52,16 +51,17 @@ describe("the drawing", () => {
 
   it("is at the ticket from the yes on, and says when it could not be opened", () => {
     expect(partStates(decided, boardAfterYes(board))).toMatchObject({ action: "done", ticket: "now" });
-    expect(partStates(acting, boardWithFailed(boardAt(board, "act"), "act", NOT_OPENED))).toMatchObject({ action: "done", ticket: "failed" });
+    expect(partStates(otherCases.yes_kept, otherBoards.yes_kept)).toMatchObject({ action: "done", ticket: "failed" });
   });
 });
 
 describe("the code check", () => {
   const one = caseAt(waiting, "investigate");
   it("starts when no specialist works any more, also when one was not asked", () => {
-    expect(checkState(one, boardAt(board, "investigate", ["sales"]))).toBe("idle");
-    expect(checkState(one, boardAt(board, "investigate"))).toBe("active");
-    expect(checkState(one, notAsked(boardAt(board, "investigate"), "relationships"))).toBe("active");
+    for (const asked of [board, four]) {
+      expect(checkState(one, boardAt(asked, "investigate", ["sales"]))).toBe("idle");
+      expect(checkState(one, boardAt(asked, "investigate"))).toBe("active");
+    }
     expect(checkState(waiting, board)).toBe("done");
   });
   it("has nothing to check when the investigation failed", () => {
@@ -72,14 +72,22 @@ describe("the code check", () => {
 
 describe("a specialist", () => {
   it("that was not asked is not shown as done", () => {
-    const lanes = specialists(notAsked(board, "relationships")).map((row) => [row.specialist, laneOf(row, false)]);
-    expect(lanes).toEqual([["sales", "done"], ["forecast", "done"], ["documents", "done"], ["relationships", "unused"]]);
+    expect(specialists(board).map((row) => laneOf(row, true))).toEqual(["done", "done", "done", "unused"]);
+    expect(specialists(boardAt(board, "investigate")).map((row) => laneOf(row, false))).toEqual(["done", "done", "done", "idle"]);
+  });
+  it("of the relationships works and reports like the others when it is asked", () => {
+    expect(specialists(boardAt(four, "investigate", ["sales", "relationships"])).map((row) => laneOf(row, false))).toEqual(["active", "done", "done", "active"]);
+    expect(specialists(four).map((row) => laneOf(row, true))).toEqual(["done", "done", "done", "done"]);
+  });
+  it("that never reported does not work on after the investigation", () => {
+    const never = specialists(boardAt(four, "investigate", ["relationships"])).at(-1)!;
+    expect([laneOf(never, false), laneOf(never, true)]).toEqual(["active", "stopped"]);
   });
 });
 
 describe("after the approver's yes", () => {
   it("the page keeps looking until the ticket is open", () => {
-    expect([waiting, decided, acting, casesByStep.close].map(atRest)).toEqual([true, false, false, true]);
+    expect([waiting, decided, otherCases.yes_kept, casesByStep.close].map(atRest)).toEqual([true, false, false, true]);
   });
   it("the ticket step is at work, before the second run has begun", () => {
     expect(ticketStage(waiting, board).state).toBe("idle");
@@ -89,9 +97,9 @@ describe("after the approver's yes", () => {
     expect(nowSentence(decided, boardAfterYes(board))).toBe("The person said yes. The ticket tool is opening the ticket.");
   });
   it("a ticket that could not be opened is said, and the yes stays", () => {
-    const broken = boardWithFailed(boardAt(board, "act"), "act", NOT_OPENED);
-    expect(ticketStage(acting, broken)).toMatchObject({ state: "failed", row: { found: NOT_OPENED } });
-    expect(nowSentence(acting, broken)).toBe("The person said yes, but the ticket is not open yet.");
+    const [one, broken] = [otherCases.yes_kept, otherBoards.yes_kept];
+    expect(ticketStage(one, broken)).toMatchObject({ state: "failed", row: { found: "The ticket could not be opened yet. The yes is kept: send it again in two minutes." } });
+    expect(nowSentence(one, broken)).toBe("The person said yes, but the ticket is not open yet.");
   });
 });
 
@@ -150,12 +158,24 @@ describe("the words", () => {
   it("says how many agents work and who they are", () => {
     const now = (working: string[]) => nowSentence(caseAt(waiting, "investigate"), boardAt(board, "investigate", working));
     expect(now(["sales", "forecast", "documents"])).toBe("3 agents are working at the same time: Sales analyst, Forecast analyst and Document researcher.");
+    expect(nowSentence(caseAt(waiting, "investigate"), boardAt(four, "investigate", ["sales", "forecast", "documents", "relationships"])))
+      .toBe("4 agents are working at the same time: Sales analyst, Forecast analyst, Document researcher and Relationship analyst.");
     expect(now(["sales"])).toBe("One agent is still working: Sales analyst.");
     expect(now([])).toBe("The agents have reported. Code checks every number before the finding is shown.");
   });
   it("says which limit stopped a case before it began", () => {
     const limit = "Today's replays for visitors are used up. They start again at 00:00 UTC.";
-    expect(nowSentence(failed, boardWithFailed(board, "open", limit))).toBe(`${limit} So the agents did not start.`);
+    const start = { ...board, rows: board.rows.map((row) => (row.step === "open" ? { ...row, found: limit } : row)) };
+    const stopped = { ...failed, closed_as: "stopped_by_limit" as const };
+    expect(nowSentence(stopped, start)).toBe(`${limit} So the agents did not start.`);
+    expect(nowSentence(stopped, null)).toBe("A limit was reached, so the agents did not start. Nothing is broken.");
+    expect(partStates(stopped, start)).toMatchObject({ case: "done", investigate: "skipped", ticket: "skipped" });
+    expect(statusOf(stopped)).toEqual(expect.objectContaining({ text: "Stopped by a limit", tone: "neutral" }));
+  });
+  it("does not say of a kept yes that it needs a person", () => {
+    const kept = cases.cases.filter((one) => one.yes_kept);
+    expect(kept.map((one) => statusOf(one).text)).toEqual(["Approved, no ticket yet", "Approved, no ticket yet"]);
+    expect(statusOf({ ...kept[0]!, status: "wait_for_person" }).text).toBe("Approved, no ticket yet");
   });
   it("finds the Monday of a week, also from a Sunday", () => {
     expect(mondayOf(new Date("2026-12-29T10:00:00Z"))).toBe("2026-12-28");

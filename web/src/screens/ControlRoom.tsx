@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@agentic/console-kit/button";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { Tile } from "@agentic/console-kit/tile";
-import { getSummary, towerKeys, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Step, type Summary } from "@/api/tower";
+import { getSummary, towerKeys, type Board, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Step, type Summary } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
 import { CaseCards } from "@/tower/CaseCards";
@@ -15,6 +15,7 @@ import { Drawing } from "@/tower/Drawing";
 import { FeedbackLine } from "@/tower/FeedbackLine";
 import { partStates, watching } from "@/tower/parts";
 import { ReplayStart } from "@/tower/ReplayStart";
+import { brokenRow, saidYes } from "@/tower/stages";
 import { atRest, useBoard, useCase, useCases, useClock } from "@/tower/useTower";
 import { monthName } from "@/words";
 
@@ -84,7 +85,12 @@ function casesToShow({ cases }: CaseList, run: string): CaseSummary[] {
 }
 
 /** The cards with the open case as it is now: it is read more often than the list. */
-const upToDate = (cases: CaseSummary[], open: Case | null) => cases.map((one) => (one.id === open?.id ? { ...one, status: open.status, closed_as: open.closed_as ?? null, decision: open.decision } : one));
+function upToDate(cases: CaseSummary[], open: Case | null, board: Board | null) {
+  if (!open) return cases;
+  const yes_kept = saidYes(open) && brokenRow(board)?.step === "act"; // before that, the ticket tool is at work
+  const now = { status: open.status, closed_as: open.closed_as ?? null, decision: open.decision, yes_kept };
+  return cases.map((one) => (one.id === open.id ? { ...one, ...now } : one));
+}
 
 /** What stands in for the cards while the run has no case. */
 function noCaseYet(started: ReplayStarted | null, inTime: boolean): string {
@@ -107,7 +113,7 @@ function Heading({ run, started, cases }: { run: string; started: ReplayStarted 
 
 /** When the open case ended without a ticket and another one waits: the way to that one. */
 function NextCase({ open, cases, onOpen }: { open: Case | null; cases: CaseSummary[]; onOpen: (id: string) => void }) {
-  const next = cases.find((one) => one.status === "wait_for_person" && one.id !== open?.id);
+  const next = cases.find((one) => one.status === "wait_for_person" && !one.yes_kept && one.id !== open?.id);
   if (!open?.closed_as || open.ticket || !next) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2">
@@ -138,7 +144,7 @@ export function ControlRoom() {
   const boardQuery = useBoard(openId);
   const openCase = caseQuery.data?.ok ? caseQuery.data.body : null;
   const board = boardQuery.data?.ok ? boardQuery.data.body : null;
-  const cases = upToDate(listed, openCase);
+  const cases = upToDate(listed, openCase, board);
   useFreshNumbers(openCase?.status);
   return (
     <Page title="Control room" intro={<span className="block text-balance">{HEADLINE}</span>}>

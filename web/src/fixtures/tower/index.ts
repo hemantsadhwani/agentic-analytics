@@ -20,6 +20,7 @@ import boardsJson from "./boards_by_step.json";
 import casesJson from "./cases.json";
 import casesByStepJson from "./cases_by_step.json";
 import feedbackJson from "./feedback.json";
+import otherBoardsJson from "./other_boards.json";
 import otherCasesJson from "./other_cases.json";
 import qualityJson from "./quality.json";
 import replayJson from "./replay.json";
@@ -30,8 +31,11 @@ export const summary = summaryJson as Summary;
 export const cases = casesJson as CaseList;
 /** One case at every step. */
 export const casesByStep = casesByStepJson as unknown as Record<Step, Case>;
-/** Endings without a ticket, and a live case that waits for the data team. */
-export const otherCases = otherCasesJson as unknown as Record<"no_action" | "rejected" | "live_data_gap", Case>;
+export type Other = "no_action" | "rejected" | "live_data_gap" | "draft_refused" | "yes_kept" | "ticket_note";
+/** Endings without a ticket, a live case, a draft that code wrote, a kept yes, and a ticket with a note. */
+export const otherCases = otherCasesJson as unknown as Record<Other, Case>;
+/** The live board of each case in `otherCases`. */
+export const otherBoards = otherBoardsJson as unknown as Record<Other, Board>;
 /** The live board of each case in `casesByStep`. */
 export const boardsByStep = boardsJson as unknown as Record<Step, Board>;
 export const approvals = approvalsJson as unknown as Approvals;

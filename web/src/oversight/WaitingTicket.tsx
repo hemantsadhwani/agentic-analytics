@@ -18,19 +18,19 @@ function Rule({ result }: { result: RuleResult }) {
 }
 
 /** What the way to the case says: decide, read, or send a kept yes again. */
-function wayIn({ you_may_decide }: WaitingAction, yesKept: boolean): string {
+function wayIn({ you_may_decide, yes_kept }: WaitingAction): string {
   if (!you_may_decide) return "Read this case";
-  return yesKept ? "Send the yes again" : "Decide on this case";
+  return yes_kept ? "Send the yes again" : "Decide on this case";
 }
 
 /** One proposed ticket that waits: what it says, who gets it, the rules it passed, and until when.
- *  `yesKept`: a person said yes already, but the ticket could not be opened, so it needs a person again. */
-export function WaitingTicket({ waiting, yesKept }: { waiting: WaitingAction; yesKept: boolean }) {
-  const { action, case_id } = waiting;
+ *  `yes_kept`: a person said yes already, but the ticket could not be opened, so it needs a person again. */
+export function WaitingTicket({ waiting }: { waiting: WaitingAction }) {
+  const { action, case_id, yes_kept } = waiting;
   return (
     <li className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusPill tone="warn">{yesKept ? "Approved, but no ticket yet" : "Needs a person"}</StatusPill>
+        <StatusPill tone="warn">{yes_kept ? "Approved, no ticket yet" : "Needs a person"}</StatusPill>
         {waiting.replay ? <StatusPill tone="neutral">Replay</StatusPill> : null}
         <span className="text-sm text-muted-foreground">
           {TICKET_KIND[action.kind]} · ticket for {ownerName(action.owner)}
@@ -49,7 +49,7 @@ export function WaitingTicket({ waiting, yesKept }: { waiting: WaitingAction; ye
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button asChild variant={waiting.you_may_decide ? "default" : "outline"} className="min-h-11">
           <Link to={`/cases/${encodeURIComponent(case_id)}`}>
-            {wayIn(waiting, yesKept)}
+            {wayIn(waiting)}
             <span className="sr-only">: {action.title}</span>
             <ArrowRight aria-hidden />
           </Link>
@@ -57,7 +57,7 @@ export function WaitingTicket({ waiting, yesKept }: { waiting: WaitingAction; ye
         <p className="text-sm text-muted-foreground">
           {waiting.you_may_decide ? "" : "Only an approver can decide. "}
           Opened {utcDateTime(waiting.opened_at)}.{" "}
-          {yesKept ? "The ticket system did not answer. The yes is kept." : `Closes undecided on ${utcDate(waiting.closes_at)}.`}
+          {yes_kept ? "The ticket system did not answer. The yes is kept." : `Closes undecided on ${utcDate(waiting.closes_at)}.`}
         </p>
       </div>
     </li>

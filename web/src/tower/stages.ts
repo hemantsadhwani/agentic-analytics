@@ -56,8 +56,9 @@ export function currentStep(one: Case, board: Board | null): CaseStep {
 /** The specialists of the investigation, in the board's order. */
 export const specialists = (board: Board | null): BoardRow[] => board?.rows.filter((row) => row.step === "investigate" && row.specialist) ?? [];
 
-/** How far one specialist is. One that never started was not asked: the case did not need it. */
-export const laneOf = (row: BoardRow, closed: boolean): NodeState => (row.state === "done" && !row.started_at ? "unused" : nodeOf(row, closed));
+/** How far one specialist is. One that never started was not asked: the case did not need it. `over`: the
+ *  investigation has ended, so a specialist that never reported does not work any more. */
+export const laneOf = (row: BoardRow, over: boolean): NodeState => (row.state === "done" && !row.started_at ? "unused" : nodeOf(row, over));
 
 /** The code check has no row of its own. Code is at work when agents have reported and none is working. */
 export function checkState(one: Case, board: Board | null): NodeState {

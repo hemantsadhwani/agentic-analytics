@@ -15,11 +15,15 @@ const NOW: Record<Exclude<Step, "investigate">, string> = {
 
 /** What happens in the case now, or how it ended. */
 export function nowSentence(one: Case, board: Board | null): string {
-  const broken = brokenRow(board);
-  if (one.closed_as === "failed" && broken?.step === "open") return `${broken.found} So the agents did not start.`;
-  if (one.closed_as) return whyClosed(one.closed_as);
-  if (saidYes(one)) return broken?.step === "act" ? "The person said yes, but the ticket is not open yet." : NOW.act;
+  if (one.closed_as) return (one.closed_as === "stopped_by_limit" && whichLimit(board)) || whyClosed(one.closed_as);
+  if (saidYes(one)) return brokenRow(board)?.step === "act" ? "The person said yes, but the ticket is not open yet." : NOW.act;
   return one.status === "investigate" ? investigating(board) : NOW[one.status];
+}
+
+/** The service's own sentence about the limit, which it leaves in the case's first step. */
+function whichLimit(board: Board | null): string {
+  const limit = board?.rows.find((row) => row.step === "open")?.found;
+  return limit ? `${limit} So the agents did not start.` : "";
 }
 
 const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);

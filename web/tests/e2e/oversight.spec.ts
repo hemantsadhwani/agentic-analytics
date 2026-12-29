@@ -29,7 +29,7 @@ type State = {
 const APPROVER = { approver: true, name: "Asha" };
 const refused = { status: 429, body: { error: "limit", message: "Please wait a minute." } };
 const actions = tower("approvals").actions as object[];
-const nothingMeasured = { scores: [], feedback: [], notes: [], planted_faults: null };
+const nothingMeasured = { scores: [], feedback: [], notes: [], planted_faults: null, without_planted_fault: [] };
 const proofRan = { planted: 20, found: 15, fixed: 9, bad_fixes_let_through: 1, ran_at: "2026-12-30T09:00:00Z" };
 const press = (name: string) => async (page: Page) => page.getByRole("button", { name, exact: true }).click();
 
@@ -45,8 +45,8 @@ const STATES: State[] = [
     answers: { "/api/tower/approvals": "never", "/api/tower/audit": "never" } },
   { name: "approvals-signed-out", address: "/approvals", shows: /Sign in to see what waits/ },
   { name: "agents-filled", address: "/agents", shows: /97% in release-abc1234/ },
-  { name: "agents-one-open", address: "/agents", shows: "9f2c41d07a3b", act: async (page) => page.getByText("Models and prompts").first().click() },
-  { name: "agents-empty", address: "/agents", shows: "No agent is described yet.", answers: { "/api/agents": { body: { release: "local", agents: [] } } } },
+  { name: "agents-one-open", address: "/agents", shows: "71df984613ec", act: async (page) => page.getByText("Models, prompts and skills").first().click() },
+  { name: "agents-empty", address: "/agents", shows: "No agent is described yet.", answers: { "/api/agents": { body: { release: "local", agents: [], calls_without_stamp: [] } } } },
   { name: "agents-error", address: "/agents", shows: "Please wait a minute.", answers: { "/api/agents": refused } },
   { name: "agents-loading", address: "/agents", shows: "Loading the agents…", answers: { "/api/agents": "never" } },
   { name: "quality-filled", address: "/quality", shows: "The planted-fault proof has not run yet." },

@@ -11,7 +11,7 @@ const SLOW_MS = 15_000;
 
 /** A case rests when it waits for a person or is closed: then nothing changes by itself. After a yes it still
  *  stands at the wait until the second run begins, so it does not rest. */
-export const atRest = (one: { status: Step; decision?: Case["decision"] }): boolean => one.status === "close" || (one.status === "wait_for_person" && !one.decision);
+export const atRest = (one: { status: Step; decision?: Case["decision"]; yes_kept?: boolean }): boolean => one.status === "close" || (one.status === "wait_for_person" && !one.decision && !one.yes_kept);
 
 /** The same for a board: its row of the wait works for as long as nobody has decided. */
 const boardAtRest = (board: Board): boolean => board.status === "close" || board.rows.some((row) => row.step === "wait_for_person" && row.state === "running");

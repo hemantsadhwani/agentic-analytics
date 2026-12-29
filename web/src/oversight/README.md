@@ -18,10 +18,10 @@ The parts of three screens (Approvals, Agents, Quality), and the thumbs under an
 |---|---|
 | `WaitingTicket.tsx` | One proposed ticket that waits for a person, or a yes that opened no ticket yet |
 | `AuditTable.tsx` | Every decision: when, who, what and why |
-| `AgentCard.tsx` | One agent: its job, pattern, tools, test, last 24 hours, limits, models and prompts |
+| `AgentCard.tsx` | One agent: its job, pattern, tools, test, last 24 hours, limits, models, prompts and skills |
 | `ScoreTable.tsx` | Each agent's score in each release, against its pass mark |
 | `FeedbackWeeks.tsx` | How often each signal was given in each week |
-| `ImprovementNotes.tsx` | What the improvement team proposed, with the pull request |
+| `ImprovementNotes.tsx` | What the improvement team proposed: what it found, the failing test, the fix, the way to the pull request |
 | `PlantedFaults.tsx` | The proof of the improvement team, with the pass marks set before the run |
 | `Thumbs.tsx` | Thumb up or down. For an answer the id is its trace id, for a case the case id |
 

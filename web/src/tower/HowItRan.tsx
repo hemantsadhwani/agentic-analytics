@@ -7,10 +7,11 @@ import { agentName } from "@/words";
 
 const NOT_SHOWN = "prompt version not shown";
 
-/** An agent's prompts with their hashes, or the skill that holds them. */
+/** An agent's prompts and the skills that hold more of them, each with its hash. */
 function promptsOf(card: AgentCard | undefined): string {
-  const prompts = Object.entries(card?.prompt_hashes ?? {}).map(([name, hash]) => `${name} @ ${hash}`);
-  const skills = (card?.manifest.skills ?? []).map((name) => `skill ${name}`);
+  const stamped = (hashes: Record<string, string> = {}) => Object.entries(hashes).map(([name, hash]) => `${name} @ ${hash}`);
+  const prompts = stamped(card?.prompt_hashes);
+  const skills = stamped(card?.skill_hashes).map((skill) => `skill ${skill}`);
   return [...prompts, ...skills].join(", ") || NOT_SHOWN;
 }
 

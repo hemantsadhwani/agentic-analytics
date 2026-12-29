@@ -12,8 +12,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const whole = casesByStep.wait_for_person;
 const RUN = "POST /api/tower/replay";
-/** The run as the service lists it: all its cases have one opening time, and the biggest miss comes first. */
-const asListed = { cases: [...cases.cases].sort((one, other) => Number(other.id === whole.id) - Number(one.id === whole.id)) };
+/** The run's cases as the service lists them: all have one opening time, and the biggest miss comes first. */
+const ofTheRun = cases.cases.filter((one) => one.replay_run === replay.run_id);
 const cardTitles = () => within(screen.getByRole("list", { name: "Cases" })).getAllByRole("button").map((card) => card.textContent);
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 
@@ -33,16 +33,16 @@ describe("the control room", () => {
     visit("/", VISITOR);
     await press("Run tonight's close");
     expect(await screen.findByText(/^Code is comparing June 2013 with its forecast/)).toBeInTheDocument();
-    service.answers["GET /api/tower/cases"] = asListed;
+    service.answers["GET /api/tower/cases"] = cases;
     expect(await screen.findByRole("heading", { level: 2, name: whole.title }, { timeout: 3000 })).toBeInTheDocument();
-    expect(cardTitles()).toHaveLength(5);
+    expect(cardTitles()).toEqual(ofTheRun.map((one) => expect.stringContaining(one.title)));
     expect(cardTitles()[0]).toContain(whole.title);
     expect(screen.getByRole("img", { name: /The work is at Investigate now/ })).toBeInTheDocument();
     expect(service.sent.find(({ call }) => call === RUN)?.body).toEqual({});
   });
 
   it("moves the open case's card together with the case, also after the list was read", async () => {
-    const service = serve(whole, boardsByStep.wait_for_person, { "GET /api/tower/cases": asListed });
+    const service = serve(whole, boardsByStep.wait_for_person, { "GET /api/tower/cases": cases });
     visit(`/?run=${replay.run_id}`);
     await screen.findByRole("button", { name: "Approve" });
     expect(cardTitles()[0]).toContain("Needs a person");
@@ -58,7 +58,7 @@ describe("the control room", () => {
     const quiet = { ...cases.cases.find((one) => one.id === whole.id)!, id: "C-0000000000", title: "All products together sold 10% under forecast in June 2013", status: "close" as const, closed_as: "no_action" as const };
     const board = { ...boardAt(boardsByStep.wait_for_person, "close"), case_id: quiet.id };
     serve(whole, boardsByStep.wait_for_person, {
-      "GET /api/tower/cases": { cases: [quiet, ...asListed.cases] },
+      "GET /api/tower/cases": { cases: [quiet, ...cases.cases] },
       [`GET /api/tower/cases/${quiet.id}`]: { ...caseAt(whole, "close"), id: quiet.id, title: quiet.title, closed_as: "no_action", action: null, rules: [] },
       [`GET /api/tower/cases/${quiet.id}/board`]: board,
     });

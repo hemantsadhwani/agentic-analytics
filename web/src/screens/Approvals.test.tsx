@@ -1,15 +1,16 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Approvals } from "@/api/tower";
-import { approvals, audit } from "@/fixtures/tower";
+import { approvals, audit, casesByStep, otherCases } from "@/fixtures/tower";
 import { openScreen } from "@/test/app";
 
+const waitsAs = (id: string) => approvals.actions.find((one) => one.case_id === id)!;
 const open = (waiting: Approvals = approvals) => openScreen("/approvals", { "/api/tower/approvals": waiting, "/api/tower/audit": audit });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Approvals", () => {
   it("shows what waits: the ticket, who gets it, its rules, and the way to the decision", async () => {
-    open();
+    open({ actions: [waitsAs(otherCases.live_data_gap.id), waitsAs(casesByStep.wait_for_person.id)] });
     const waiting = await screen.findByRole("region", { name: "Waiting for a person" });
     const [gap, change] = (await within(waiting).findAllByRole("heading", { level: 3 })).map((title) => title.closest("li")!);
     expect(gap).toHaveTextContent("Missing data · ticket for Data team");
@@ -23,17 +24,16 @@ describe("Approvals", () => {
   });
 
   it("lets somebody who is no approver read, and says who decides", async () => {
-    open({ actions: approvals.actions.slice(0, 1).map((one) => ({ ...one, you_may_decide: false })) });
+    open({ actions: [{ ...waitsAs(otherCases.live_data_gap.id), you_may_decide: false }] });
     expect(await screen.findByText(/^Only an approver can decide\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read this case\s*: Reseller/ })).toBeInTheDocument();
     expect(screen.queryByText("Decide on this case")).not.toBeInTheDocument();
   });
 
   it("shows a yes that opened no ticket as what it is: approved, to be sent again", async () => {
-    const kept = approvals.actions[1]!;
-    const yes = { at: "2026-12-29T09:20:00Z", who: "Asha", decision: "edit", reason: "wording", about: "case", id: kept.case_id, title: kept.title };
-    openScreen("/approvals", { "/api/tower/approvals": { actions: [kept] }, "/api/tower/audit": { rows: [yes] } });
-    expect(await screen.findByText("Approved, but no ticket yet")).toBeInTheDocument();
+    const kept = waitsAs(otherCases.yes_kept.id);
+    open({ actions: [kept] });
+    expect(await screen.findByText("Approved, no ticket yet")).toBeInTheDocument();
     expect(screen.getByText(/The ticket system did not answer\. The yes is kept\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Send the yes again/ })).toHaveAttribute("href", `/cases/${kept.case_id}`);
   });
@@ -45,10 +45,11 @@ describe("Approvals", () => {
     expect(lines).toHaveLength(audit.rows.length);
     expect(lines[0]).toHaveTextContent(/29 Dec 2026, 09:00 UTC.*Asha.*Ticket closed.*The cause was confirmed/);
     expect(lines[1]).toHaveTextContent(/Approved.*No reason needed/);
-    expect(lines[3]).toHaveTextContent(/Rejected.*Wrong emphasis/);
-    expect(within(lines[3]!).getByRole("link")).toHaveAttribute("href", "/cases/C-c863c454a9");
-    expect(lines[4]).toHaveTextContent(/Ravi.*Monthly business review \(report\)/);
-    expect(within(lines[4]!).getByRole("link")).toHaveAttribute("href", "/reports/rep-1");
+    expect(lines[2]).toHaveTextContent(/Rejected.*Wrong emphasis/);
+    expect(within(lines[2]!).getByRole("link")).toHaveAttribute("href", `/cases/${otherCases.rejected.id}`);
+    const report = lines[audit.rows.findIndex((row) => row.about === "report")]!;
+    expect(report).toHaveTextContent(/Ravi.*Monthly business review \(report\)/);
+    expect(within(report).getByRole("link")).toHaveAttribute("href", "/reports/rep-1");
   });
 
   it("tells a visitor what is here and why sign-in is needed, and asks the service for nothing", async () => {

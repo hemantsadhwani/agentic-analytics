@@ -35,12 +35,18 @@ const ENDINGS: Record<Ending, Named & { why: string }> = {
   rejected: { text: "Rejected", tone: "neutral", why: "A person said no. Nothing was sent." },
   dismissed: { text: "Dismissed", tone: "neutral", why: "An approver closed the case: it is no real change." },
   not_decided: { text: "Not decided", tone: "neutral", why: "Nobody decided in time, or a newer replay took its place. Silence is never a yes." },
+  stopped_by_limit: { text: "Stopped by a limit", tone: "neutral", why: "A limit was reached, so the agents did not start. Nothing is broken." },
   failed: { text: "Failed", tone: "bad", why: "A step could not finish, so the case closed without a ticket." },
 };
 
-/** Where a case is, in two or three words with their tone. After a yes, it no longer needs a person. */
-export function statusOf(one: Pick<Case, "status" | "closed_as" | "decision">): Named {
+/** A yes that has opened no ticket yet. A list cannot say more: only the open case's board knows whether the
+ *  ticket tool is still at work. */
+const YES_KEPT: Named = { text: "Approved, no ticket yet", tone: "warn" };
+
+/** Where a case is, in a few words with their tone. After a yes, it no longer needs a person. */
+export function statusOf(one: Pick<Case, "status" | "closed_as" | "decision"> & { yes_kept?: boolean }): Named {
   if (one.closed_as) return ENDINGS[one.closed_as];
+  if (one.yes_kept) return YES_KEPT;
   return STEPS[one.status === "wait_for_person" && one.decision ? "act" : one.status];
 }
 

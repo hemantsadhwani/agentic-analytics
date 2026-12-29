@@ -5,19 +5,16 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Case, Step } from "../../src/api/tower";
 import { caseAt } from "../../src/fixtures/towerPath";
 import { installMocks, type MockOptions } from "./mock";
-import { JIRA, TowerCase, others, whole } from "./tower_case";
+import { JIRA, TowerCase, whole, type Shown } from "./tower_case";
 
 const OUT = path.resolve(import.meta.dirname, "../../screenshots/tower");
 const FINAL = path.resolve(import.meta.dirname, "../../screenshots/final");
 const APPROVER: MockOptions = { signedIn: { approver: true, name: "Asha" } };
-const YES: Case["decision"] = { decision: "approve", by: "u:asha", at: "2026-12-29T09:31:00Z" };
 const refusedRules = whole.rules?.map((rule) => (rule.rule === "daily_cap" ? { ...rule, passed: false, reason: "Today's 20 tickets are used up. They start again at 00:00 UTC." } : rule));
-const draftRefused = { ...whole.action!, draft_refused: "The model's draft was not used: it gave no usable reply. Code wrote this text from the facts." };
-const BUILTIN = { id: "T-d9fb0fc2d7", backend: "builtin" as const, url: `/cases/${whole.id}`, status: "open" as const, note: "Jira's limit of 5 tickets a day was reached, so the built-in store was used." };
 const NOTHING = { finding: null, review: null, action: null, rules: [] };
 const LIMIT = "Today's replays for visitors are used up. They start again at 00:00 UTC.";
 
-type Shot = { name: string; path?: string; as?: MockOptions; set?: (tower: TowerCase) => void; then?: (page: Page) => Promise<void> };
+type Shot = { name: string; path?: string; as?: MockOptions; /** one of the generated cases, at its own address */ shows?: Shown; set?: (tower: TowerCase) => void; then?: (page: Page) => Promise<void> };
 
 const press = (name: string) => (page: Page) => page.getByRole("button", { name }).click();
 const run = press("Run tonight's close");
@@ -31,21 +28,23 @@ const SHOTS: Shot[] = [
   { name: "01-visitor-first-look", as: {} },
   { name: "02-code-check", set: (t) => { t.appeared = 5; t.at("investigate"); }, then: run },
   { name: "03-reject", path: at, set: (t) => t.at("wait_for_person"), then: press("Reject") },
-  { name: "04-draft-refused", path: at, set: (t) => t.at("wait_for_person", { action: draftRefused }) },
+  { name: "04-draft-refused", shows: "draft_refused" },
   { name: "05-visitor-cannot-decide", as: {}, path: at, set: (t) => t.at("wait_for_person") },
   { name: "06-not-an-approver", as: { signedIn: { approver: false, name: "Ravi" } }, path: at, set: (t) => t.at("wait_for_person") },
   { name: "07-ticket-not-opened", path: at, set: (t) => t.ticketFailed(1) },
-  { name: "08-ticket-send-again", path: at, set: (t) => t.ticketFailed(3) },
-  { name: "09-ticket-built-in-because-jira-is-full", path: at, set: (t) => t.closed(closed({ closed_as: "ticket_opened", decision: YES, ticket: BUILTIN }), [...TO_THE_WAIT, "act"]) },
-  { name: "10-outcome", path: at, set: (t) => t.closed(closed({ closed_as: "ticket_opened", decision: YES, ticket: { ...JIRA, status: "closed" }, outcome: "cause_confirmed" }), [...TO_THE_WAIT, "act"]) },
+  { name: "08-ticket-send-again", shows: "yes_kept" },
+  { name: "09-ticket-built-in-because-jira-is-full", shows: "ticket_note" },
+  { name: "10-outcome", shows: "close" },
   { name: "11-refused-by-rules", path: at, set: (t) => t.closed(closed({ closed_as: "refused_by_rules", rules: refusedRules }), UP_TO_RULES) },
-  { name: "12-no-action", path: at, set: (t) => t.closed(others.no_action, UP_TO_RULES.slice(0, -1)) },
-  { name: "13-rejected", path: at, set: (t) => t.closed(others.rejected, TO_THE_WAIT) },
+  { name: "12-no-action", shows: "no_action" },
+  { name: "13-rejected", shows: "rejected" },
   { name: "14-not-decided", path: at, set: (t) => t.closed(closed({ closed_as: "not_decided" }), TO_THE_WAIT) },
   { name: "15-failed", path: at, set: (t) => t.closed(closed({ closed_as: "failed", ...NOTHING }), ["open", "investigate"], "This step failed.") },
-  { name: "16-daily-limit-stopped-a-case", path: at, set: (t) => t.closed(closed({ closed_as: "failed", ...NOTHING }), ["open"], LIMIT) },
-  { name: "17-missing-data-live", path: at, set: (t) => { t.at("wait_for_person"); t.one = others.live_data_gap; t.board = { ...t.board, case_id: t.one.id, rows: t.board.rows.filter((row) => row.step !== "review") }; } },
+  { name: "16-daily-limit-stopped-a-case", path: at, set: (t) => t.stoppedBy(LIMIT) },
+  { name: "17-missing-data-live", shows: "live_data_gap" },
   { name: "18-no-verdict", path: at, set: (t) => { t.at("wait_for_person", { review: null }); t.board = { ...t.board, rows: t.board.rows.map((row) => (row.step === "review" ? { ...row, found: "The demand agent did not answer, so the case goes on without its review." } : row)) }; } },
+  { name: "24-four-agents-at-work", set: (t) => { t.appeared = 5; t.asksAllFour(); t.at("investigate", {}, ["sales", "forecast", "documents", "relationships"]); }, then: run },
+  { name: "25-four-agents-reported", path: at, set: (t) => { t.asksAllFour(); t.at("wait_for_person"); }, then: press("Show: Agents investigate") },
   { name: "21-cases", path: "/cases", as: APPROVER },
 ];
 
@@ -71,7 +70,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         const tower = new TowerCase();
         if (shot.name !== "21-cases") await tower.install(page);
         shot.set?.(tower);
-        await page.goto(shot.path ?? "/");
+        if (shot.shows) tower.shows(shot.shows);
+        await page.goto(shot.shows ? `/cases/${tower.one.id}` : (shot.path ?? "/"));
         await shot.then?.(page);
         await expect(page.getByText(/^Loading/)).toHaveCount(0);
         await shoot(page, shot.name, colorScheme);
