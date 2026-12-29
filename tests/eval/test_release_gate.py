@@ -77,7 +77,7 @@ def test_a_changed_prompt_is_measured_and_every_other_score_is_kept(store: Local
     last_with_another_report_prompt(store)
     assert run_gate(store) == 0
     results = Releases(store).results(NEW)
-    assert set(results) == set(release_record.build_record()["agents"])
+    assert set(results) == set(agents_with_questions(release_record.build_record()["agents"]))
     assert {agent for agent, result in results.items() if result.measured_in == NEW} == {"report"}
     assert "to measure: report" in capsys.readouterr().out
 
@@ -114,7 +114,7 @@ def test_a_first_release_with_scores_measures_every_agent(
     monkeypatch.setattr(release_gate, "ask", lambda questions, _: asked.append(1) or {"q": []})
     put_release(store, NEW, release_record.build_record())
     assert run_gate(store) == 0
-    assert len(asked) == len(release_record.build_record()["agents"])
+    assert len(asked) == len(agents_with_questions(release_record.build_record()["agents"]))
 
 
 def test_a_kept_score_is_held_against_todays_pass_mark(store: LocalBlobs) -> None:
