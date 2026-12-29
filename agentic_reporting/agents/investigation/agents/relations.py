@@ -32,7 +32,7 @@ def relationships(run: Run, task: Task) -> Result:
     # names only, no numbers (no count either: the writer's number check would see an
     # unbound number); the table lists every name
     lines = [f"{task.mover} holds these {kind}: {', '.join(names[:12])}"
-             + (", and more (the table lists every one)" if len(names) > 12 else "") + "."]
+             + (", and more (the table lists every one)" if len(names) > 12 else "") + "."] if names else []
     w = WireFinding(task_id=task.id, agent="relationships", title=f"What belongs to {task.mover}",
                     status="ok" if names else "nothing", lines=lines,
                     table=WireTable(columns=list(ans.columns), rows=[list(r) for r in ans.rows]),

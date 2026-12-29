@@ -196,6 +196,17 @@ def test_relationships_ask_the_graph_route_a_code_built_question(monkeypatch) ->
         "Touring Bikes holds these product models: Touring-1000, Touring-2000, Touring-3000."]
 
 
+def test_relationships_that_list_no_name_say_nothing(monkeypatch) -> None:
+    from agentic_reporting.agents.sales_chat import graph_chat
+    from agentic_reporting.agents.sales_chat.chat import ChatAnswer
+    monkeypatch.setattr(graph_chat, "graph_answer", lambda q, *_: ChatAnswer("answered", q, "", route="graph"))
+    run = make_run(Q1, RoleFake())
+    run.graph = object()
+    res = agents.execute(run, task("relationships", round=2, mover="Touring Bikes",
+                                   mover_cut="product_subcategory"))
+    assert (res.status, res.found[0].wire.status, res.found[0].wire.lines) == ("done", "nothing", [])
+
+
 def test_relationships_without_a_graph_fail_with_a_note() -> None:
     res = agents.execute(make_run(Q1, RoleFake()), task("relationships"))
     assert res.status == "failed" and "no knowledge graph" in res.note

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
+from agentic_reporting.core import progress
 from agentic_reporting.core.store.memory import MemoryStore
 from agentic_reporting.workflows.tower.board import (
     Result,
@@ -82,6 +84,61 @@ def test_each_specialist_has_its_own_row_while_the_team_works(log: Worklog, case
     listen("investigation", {"tasks": [{**task, "status": "done"}],
                              "findings": [{"agent": "sales", "lines": ["Reseller fell by 445.", "More."]}]})
     assert shown(log, case)["sales"] == ("done", "Reseller fell by 445.")
+
+
+def told(states: list[str], *lines: list[str]) -> dict[str, Any]:
+    """The investigation's state: tasks of the relationship specialist, and a finding for each of ``lines``."""
+    return {"tasks": [{"agent": "relationships", "status": state} for state in states],
+            "findings": [{"agent": "relationships", "lines": found} for found in lines]}
+
+
+NOTHING = ("done", "Found nothing about this part.")
+BROKEN = ("failed", "Found nothing: it could not finish.")
+
+
+@pytest.mark.parametrize(("wire", "expected"), [
+    (told(["done"]), NOTHING),
+    (told(["done"], []), NOTHING),
+    (told(["done"], [], ["Bikes holds three groups."]), ("done", "Bikes holds three groups.")),
+    (told(["done", "failed"]), NOTHING),
+    (told(["done", "failed"], ["Bikes holds three groups."]), ("done", "Bikes holds three groups.")),
+    (told(["failed"]), BROKEN),
+    (told(["skipped"]), NOTHING),
+    ({"tasks": told(["done"])["tasks"]}, NOTHING),
+    ({"tasks": told(["done"])["tasks"], "findings": [{"agent": "relationships"}]}, NOTHING)])
+def test_a_specialist_that_ends_never_stays_at_work(log: Worklog, case: Case, wire: dict[str, Any],
+                                                    expected: tuple[str, str]) -> None:
+    log.begin("investigate")
+    with progress.updates(specialists_of(log)):         # as in a run: an error in the listener is hidden
+        progress.update("investigation", told(["running"]))
+        progress.update("investigation", wire)
+    assert shown(log, case)["relationships"] == expected
+    assert agents_at_work(log.rows) == 0
+
+
+@pytest.mark.parametrize("wire", [{}, told(["queued"])])
+def test_a_state_that_says_nothing_new_changes_no_row(log: Worklog, case: Case, wire: dict[str, Any]) -> None:
+    log.begin("investigate")
+    listen = specialists_of(log)
+    listen("investigation", told(["running"]))
+    listen("investigation", wire)
+    assert shown(log, case)["relationships"] == ("running", "")
+
+
+def test_a_specialist_whose_start_was_missed_still_shows_what_it_found(log: Worklog, case: Case) -> None:
+    log.begin("investigate")
+    specialists_of(log)("investigation", told(["done"], ["Bikes holds three groups."]))
+    assert shown(log, case)["relationships"] == ("done", "Bikes holds three groups.")
+
+
+def test_no_agent_is_at_work_after_the_investigation_ended(log: Worklog, case: Case) -> None:
+    log.begin("investigate")
+    log.begin("investigate", "sales")
+    log.end("investigate", Result("Sales fell."))
+    assert shown(log, case)["sales"] == ("failed", "The investigation ended before this one reported.")
+    log.begin("investigate", "documents")               # a late word from a thread that was given up
+    assert shown(log, case)["documents"] == ("done", "Was not asked this time.")
+    assert agents_at_work(log.rows) == 0
 
 
 def test_a_specialist_that_was_not_asked_says_so_once_the_team_is_done(log: Worklog, case: Case) -> None:

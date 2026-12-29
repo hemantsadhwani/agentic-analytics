@@ -32,6 +32,8 @@ STEP_LABELS: dict[Step, str] = {
     "act": "Open the ticket", "close": "Close the case"}
 SPECIALIST_LABELS = {"sales": "Sales analyst", "forecast": "Forecast analyst",
                      "documents": "Document researcher", "relationships": "Relationship analyst"}
+FOUND_NOTHING = "Found nothing about this part."
+NO_REPORT = "The investigation ended before this one reported."
 AGENT_STEPS: tuple[Step, ...] = ("review", "propose")        # the steps that one agent does alone
 ENDINGS: dict[ClosedAs, str] = {
     "ticket_opened": "The ticket is open.", "no_action": "No ticket was needed.",
@@ -72,29 +74,38 @@ class Worklog:
         self._lock = threading.Lock()
 
     def begin(self, step: Step, specialist: str = "") -> None:
-        """This step, or this specialist, started. A second start keeps the first start time."""
+        """This step, or this specialist, started. A second start keeps the first start time. A specialist
+        that speaks after its step ended is not heard: its thread was given up."""
         with self._lock:
+            if specialist and step in self.rows and self.rows[step].state != "running":
+                return
             name, old = _name(step, specialist), self.rows.get(_name(step, specialist))
             if old is None or old.state != "running":
                 self.rows[name] = Row(started_at=old.started_at if old and specialist else self.clock())
                 self._write()
 
     def end(self, step: Step, result: Result, specialist: str = "") -> None:
-        """This step, or this specialist, ended."""
+        """This step, or this specialist, ended. No specialist is at work after its step."""
         with self._lock:
             name, now = _name(step, specialist), self.clock()
             began = self.rows[name].started_at if name in self.rows else now
             self.rows[name] = Row(state=result.state, started_at=began, found=result.found,
                                   seconds=round((now - began).total_seconds(), 1), cost_usd=result.cost_usd)
+            if not specialist:
+                self._stop_running(NO_REPORT, f"{step}/")
             self._write()
 
     def fail_running(self) -> None:
         """Mark what still runs as failed: its worker is gone."""
         with self._lock:
-            for name, row in self.rows.items():
-                if row.state == "running":
-                    self.rows[name] = row.model_copy(update={"state": "failed", "found": "This step failed."})
+            self._stop_running("This step failed.")
             self._write()
+
+    def _stop_running(self, why: str, within: str = "") -> None:
+        """Every running row fails, or only the specialists ``within`` one step ("investigate/")."""
+        for name, row in self.rows.items():
+            if row.state == "running" and name.startswith(within):
+                self.rows[name] = row.model_copy(update={"state": "failed", "found": why})
 
     def _write(self) -> None:
         body = {name: row.model_dump(mode="json") for name, row in self.rows.items()}
@@ -112,17 +123,25 @@ def specialists_of(log: Worklog) -> Callable[[str, dict[str, Any]], None]:
 
 
 def _follow(log: Worklog, specialist: str, wire: dict[str, Any]) -> None:
-    """Bring the row of one specialist to where ``wire`` says it is, if it is not there yet."""
-    states = {task["status"] for task in wire["tasks"] if task["agent"] == specialist}
+    """Bring the row of one specialist to where ``wire`` says it is, if it is not there yet. An error here
+    is hidden (``core/progress.py``), so nothing in ``wire`` is taken for granted."""
+    states = {task["status"] for task in wire.get("tasks", []) if task["agent"] == specialist}
     row = log.rows.get(_name("investigate", specialist))
+    at_work = row is not None and row.state == "running"
+    ended = states & {"done", "failed"} or (at_work and "skipped" in states)
     if "running" in states:
         log.begin("investigate", specialist)
-    elif row is not None and row.state == "running" and states:
-        found = [plain_line(log.case.series, log.case.month, line) for finding in wire["findings"]
-                 if finding["agent"] == specialist for line in finding["lines"][:1]]
-        result = Result(found[0]) if "done" in states else Result("Found nothing: it could not finish.",
-                                                                  state="failed")
-        log.end("investigate", result, specialist)
+    elif ended and (at_work or row is None):
+        log.end("investigate", _result_of(log.case, specialist, states, wire), specialist)
+
+
+def _result_of(case: Case, specialist: str, states: set[str], wire: dict[str, Any]) -> Result:
+    """How a specialist ended: its first line, or that it found nothing. One good task is enough."""
+    if "failed" in states and "done" not in states:
+        return Result("Found nothing: it could not finish.", state="failed")
+    lines = [line for finding in wire.get("findings", []) if finding["agent"] == specialist
+             for line in finding.get("lines", [])]
+    return Result(plain_line(case.series, case.month, lines[0]) if lines else FOUND_NOTHING)
 
 
 def _name(step: Step, specialist: str = "") -> str:
