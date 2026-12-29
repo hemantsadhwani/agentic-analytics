@@ -380,26 +380,27 @@ def event(method: str, path: str, body: dict | None = None) -> dict:
 
 def test_cloud_api_answers_a_forecast_from_the_store(db: Path, tmp_path: Path, fstore: str,
                                                      monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting import cloud_api
+    from agentic_reporting.demo_api import route
     monkeypatch.delenv("ORIGIN_SECRET", raising=False)
-    monkeypatch.setattr(cloud_api, "_APP", app(db, tmp_path, FixedStore(fstore), monkeypatch))
-    r = cloud_api.lambda_handler(event("POST", "/api/ask",
-                                       {"question": "What is the forecast for Bikes next quarter?"}))
+    cloud = app(db, tmp_path, FixedStore(fstore), monkeypatch)
+    r = route(event("POST", "/api/ask", {"question": "What is the forecast for Bikes next quarter?"}),
+              lambda: cloud)
     a = json.loads(r["body"])
     assert r["statusCode"] == 200 and a["route"] == "forecast" and a["status"] == "answered"
     assert "p50" in a["columns"] and a["forecast_meta"]["run_id"]
-    h = json.loads(cloud_api.lambda_handler(event("GET", "/api/health"))["body"])
+    h = json.loads(route(event("GET", "/api/health"), lambda: cloud)["body"])
     assert h["forecast_store"] == {"have_copy": True}
 
 
 def test_cloud_api_without_a_store_says_unavailable(db: Path, tmp_path: Path,
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    from agentic_reporting import cloud_api
+    from agentic_reporting.demo_api import route
     from agentic_reporting.forecast_chat import NOT_SET_UP
     monkeypatch.delenv("ORIGIN_SECRET", raising=False)
-    monkeypatch.setattr(cloud_api, "_APP", app(db, tmp_path, FixedStore(None), monkeypatch))
-    a = json.loads(cloud_api.lambda_handler(event(
-        "POST", "/api/ask", {"question": "What is the forecast for Bikes next quarter?"}))["body"])
+    cloud = app(db, tmp_path, FixedStore(None), monkeypatch)
+    r = route(event("POST", "/api/ask", {"question": "What is the forecast for Bikes next quarter?"}),
+              lambda: cloud)
+    a = json.loads(r["body"])
     assert a["status"] == "unavailable" and a["text"] == NOT_SET_UP
 
 

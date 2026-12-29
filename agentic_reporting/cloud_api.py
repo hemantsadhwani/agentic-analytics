@@ -1,4 +1,4 @@
-"""The dev stack's chat API on AWS Lambda: the demo API plus forecast questions (ADR-0023).
+"""The chat app in the cloud: the demo API plus forecast questions (ADR-0023).
 
     POST /api/ask      {"question": "...", "metric": "<name>"?}  ->  the checked answer as JSON
     GET  /api/health   ->  {"ok", "enabled", "model", "today", "forecast_store"}
@@ -25,7 +25,7 @@ answered from the knowledge graph in Neptune (a graph session, IAM-signed, read-
 role). The SQL model writes the Cypher; ``GRAPH_FALLBACK_MODEL`` (DeepSeek V3.2) gets a question
 once when the first model's Cypher is refused. Unset → those questions go to the documents.
 
-The handler is ``agentic_reporting.cloud_api.lambda_handler``.
+The agent service (``service.py``) serves it.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from agentic_reporting.demo_api import Demo, DemoSetup, lambda_setup, route
+from agentic_reporting.demo_api import Demo, DemoSetup, lambda_setup
 
 
 class CloudApp(Demo):
@@ -103,12 +103,3 @@ def _app() -> CloudApp:
         _APP = CloudApp(lambda_setup(), store=None if mcp_url else store_from_env(),
                         mcp_url=mcp_url)
     return _APP
-
-
-def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
-    """API Gateway HTTP API (payload 2.0). The signed-in routes (``/api/me/...``,
-    ``/api/reports...``, ADR-0025) go to ``web_api`` first; the public ones to ``route``."""
-    from agentic_reporting import web_api
-    if web_api.is_web_path(event.get("rawPath", "")):
-        return web_api.handle(event, _app)
-    return route(event, _app)

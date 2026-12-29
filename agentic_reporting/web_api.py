@@ -68,12 +68,6 @@ _REPORT = re.compile(r"^/api/reports/([^/]+)$")
 _DECISION = re.compile(r"^/api/reports/([^/]+)/decision$")
 
 
-def is_web_path(path: str) -> bool:
-    """True for the signed-in routes. Checked BEFORE the public routes, because
-    ``/api/me/ask`` also ends in ``/ask``."""
-    return path.startswith("/api/me/") or path == "/api/reports" or path.startswith("/api/reports/")
-
-
 def respond(code: int, body: dict[str, Any] | list[Any]) -> dict[str, Any]:
     return {"statusCode": code, "headers": {"content-type": "application/json",
                                             "cache-control": "no-store"},
