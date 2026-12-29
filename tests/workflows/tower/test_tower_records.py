@@ -32,7 +32,7 @@ from agentic_reporting.workflows.tower.records import (
     open_case,
     replaced_by,
 )
-from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss, title_of
+from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss, plain_line, title_of
 
 OPENED = datetime(2026, 12, 29, 20, 30, tzinfo=UTC)
 MISS = RangeMiss(series="Bikes|Germany", month="2013-06", forecast=200, actual=164)
@@ -109,6 +109,20 @@ def test_the_number_checker_accepts_the_title_on_the_facts_of_the_case(forecast:
     case = a_case(RangeMiss(series="Clothing", month="2013-06", forecast=forecast, actual=actual))
     facts = {fact.name: fact.value for fact in case.facts}
     assert check_section(case.title, facts, dates_ok=[2013]).ok
+
+
+@pytest.mark.parametrize(("line", "said"), [
+    ("By channel: Reseller -5,937 (111.8% of the fall); Internet +626 (moved the other way).",
+     "By channel: Reseller -5,937 (more than the whole fall); Internet +626 (moved the other way)."),
+    ("Reseller: 4,637 to 6,370, change +1,733, 125.7% of the rise",
+     "Reseller: 4,637 to 6,370, change +1,733, more than the whole rise"),
+    ("Bikes -120 (1,020.5% of Reseller's fall)", "Bikes -120 (more than the whole of Reseller's fall)"),
+    ("Reseller accounts for 111.8% of the fall.", "Reseller accounts for more than the whole fall."),
+    ("Reseller -100 (100.0% of the fall).", "Reseller -100 (100.0% of the fall)."),
+    ("Reseller -259 (95.9% of the fall); Internet -11 (4.1% of the fall).",
+     "Reseller -259 (95.9% of the fall); Internet -11 (4.1% of the fall).")])
+def test_a_share_over_100_percent_is_said_in_plain_words(line: str, said: str) -> None:
+    assert plain_line("total", "2013-06", line) == said
 
 
 def test_the_title_of_a_data_gap_names_the_last_day() -> None:

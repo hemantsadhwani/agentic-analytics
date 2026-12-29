@@ -9,15 +9,23 @@ import pytest
 from action_helpers import BODY, NOW, TITLE, case_at
 
 from agentic_reporting.agents.action.draft_check import problems
-from agentic_reporting.agents.action.facts import facts_of_case
+from agentic_reporting.agents.action.facts import brief, facts_of_case
 from agentic_reporting.agents.action.propose import TICKET_PROMPT, TicketDraft, propose
 from agentic_reporting.core import tracing
 from agentic_reporting.core.providers.testing import FakeProvider
-from agentic_reporting.workflows.tower.records import Case, Finding, Review, open_case
-from agentic_reporting.workflows.tower.sighting import DataGap
+from agentic_reporting.workflows.tower.records import (
+    Case,
+    ClearPart,
+    Finding,
+    Review,
+    TicketChoice,
+    open_case,
+)
+from agentic_reporting.workflows.tower.sighting import DataGap, Fact
 from eval import action_eval
 
 GOOD = TicketDraft(title=TITLE, body=BODY)
+CHOICE = TicketChoice(kind="sales_change", owner="sales-manager/germany")
 WRONG = TicketDraft(title=TITLE, body="Bikes sold 23% under forecast. Please check.")
 
 
@@ -117,6 +125,31 @@ def test_the_last_day_of_a_data_gap_may_be_named_and_no_other_day() -> None:
 def test_the_clear_parts_share_may_be_quoted() -> None:
     case = case_at("propose")
     assert problems(TITLE, "Reseller holds 91% of the change.", case, facts_of_case(case)) == []
+
+
+def case_with_a_share_of(share_pct: float) -> Case:
+    """The case whose clear part, Reseller, fell by 5,937 units."""
+    fell = Fact(name="clear_part_change_units", value=-5937.0, unit="units")
+    part = ClearPart(split="channel", part="Reseller", share_pct=share_pct)
+    finding = Finding(sentences=["Reseller fell."], facts=[fell], clear_part=part, region="Germany")
+    return case_at("propose").model_copy(update={"finding": finding})
+
+
+def test_a_share_over_100_percent_is_said_with_the_units() -> None:
+    case = case_with_a_share_of(111.8)
+    facts = facts_of_case(case)
+    told = brief(case, CHOICE, facts)["part_with_most_of_the_change"]
+    assert told == {"split": "channel", "part": "Reseller", "change_units": -5937.0,
+                    "size": "more than the whole change"}
+    words = "The Reseller channel fell by 5,937 units, more than the whole change."
+    assert problems(TITLE, words, case, facts) == []
+    assert "112%" in "; ".join(problems(TITLE, "Reseller holds 112% of the change.", case, facts))
+
+
+def test_a_share_up_to_100_percent_reaches_the_model_as_it_is() -> None:
+    case = case_with_a_share_of(100.0)
+    told = brief(case, CHOICE, facts_of_case(case))["part_with_most_of_the_change"]
+    assert told == {"split": "channel", "part": "Reseller", "share_pct": 100.0}
 
 
 # --- the eval ---------------------------------------------------------------------------------------------

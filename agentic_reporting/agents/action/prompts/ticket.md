@@ -12,7 +12,10 @@ Rules, in order of importance:
 5. "title": one line, at most {title_chars} characters. Name what was sold, where, and the month. Do not
    start it with a mark in brackets.
 6. "body": at most {max_sentences} short sentences in plain English. Say what happened with the most
-   useful numbers. Name the part with most of the change when there is one. End with what "ask" says.
+   useful numbers. Name the part with most of the change when there is one. When that part has a "size"
+   and no "share_pct", write "The <part> <split> fell by <change_units> units, more than the whole
+   change." Leave out the minus sign, and write "rose" when the units are above zero. Never work out its
+   percent. End with what "ask" says.
 7. No greeting, no person's name, no address, no link, no list.
 
 Respond with ONLY a JSON object: {"title": "<one line>", "body": "<the sentences>"}

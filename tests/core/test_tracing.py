@@ -107,7 +107,7 @@ def test_off_never_loads_the_sdk() -> None:
     """A function with tracing off pays nothing at start: the SDK is never imported."""
     out = subprocess.run(
         [sys.executable, "-c",
-         "import sys\nfrom agentic_reporting import tracing\n"
+         "import sys\nfrom agentic_reporting.core import tracing\n"
          "assert not tracing.enabled()\n"
          "with tracing.trace('x') as t:\n    t.update(metadata={'a': 1})\n"
          "tracing.flush()\n"

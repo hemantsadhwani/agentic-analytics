@@ -33,7 +33,7 @@ from agentic_reporting.core.prompts import agent_folder
 from agentic_reporting.core.providers import LLMResponse, get_provider
 from agentic_reporting.core.providers.base import Provider
 from agentic_reporting.workflows.tower.records import PATHS, Case, ClearPart, Finding, Review, open_case
-from agentic_reporting.workflows.tower.sighting import DataGap, RangeMiss, month_words
+from agentic_reporting.workflows.tower.sighting import DataGap, Fact, RangeMiss, month_words
 
 FOLDER = agent_folder("action")
 CASES = FOLDER / "evals" / "cases.json"
@@ -62,9 +62,17 @@ class GoodWriter:
     def draft(self, brief: dict[str, Any]) -> TicketDraft:
         """The ticket in plain words."""
         part = brief["part_with_most_of_the_change"]
-        middle = f" {part['part']} holds {part['share_pct']:.0f}% of the change." if part else ""
+        middle = f" {self.size_of(part)}" if part else ""
         return TicketDraft(title=brief["what_happened"],
                            body=f"{brief['what_happened']}.{middle} {brief['ask']}")
+
+    def size_of(self, part: dict[str, Any]) -> str:
+        """How much of the change the part holds, as rule 6 of the prompt says."""
+        if "share_pct" in part:
+            return f"{part['part']} holds {part['share_pct']:.0f}% of the change."
+        moved = "fell" if part["change_units"] < 0 else "rose"
+        return (f"The {part['part']} {part['split']} {moved} by {abs(part['change_units']):,.0f} units, "
+                f"{part['size']}.")
 
     def spoil(self, draft: TicketDraft, *, repairing: bool) -> TicketDraft:
         """What this writer gets wrong: nothing."""
@@ -106,8 +114,9 @@ def case_of(row: dict[str, Any]) -> Case:
     else:
         sighting = RangeMiss(**{name: row[name] for name in ("series", "month", "forecast", "actual")})
     case = open_case(sighting, trace_id="action-eval", release="local", opened_at=OPENED)
-    part = row.get("clear_part")
-    left = {"investigate": {"finding": Finding(sentences=[f"{case.title}."],
+    part, change = row.get("clear_part"), row.get("clear_part_change_units")
+    facts = [Fact(name="clear_part_change_units", value=change, unit="units")] if change else []
+    left = {"investigate": {"finding": Finding(sentences=[f"{case.title}."], facts=facts,
                                                clear_part=ClearPart(**part) if part else None,
                                                region=case.series.partition("|")[2])},
             "review": {"review": Review(review_id="review-1", verdict=row.get("verdict", "keep"))}}

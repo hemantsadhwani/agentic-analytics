@@ -24,6 +24,7 @@ ASK: dict[TicketKind, str] = {
     "data_gap": "Please load the missing days.",
     "model_review": "Please raise this series at the next model review.",
     "sales_change": "Please check what changed there."}
+WHOLE = 100.0               # percent: a part with more than this moved further than the whole did
 # What the demand agent's verdict means, in words.
 VERDICT: dict[Verdict, str] = {
     "keep": "the forecast can stay as it is", "watch": "watch this forecast for another month",
@@ -35,7 +36,8 @@ def facts_of_case(case: Case) -> list[Fact]:
     facts = [*case.facts]
     if case.finding:
         facts += case.finding.facts
-        if part := case.finding.clear_part:
+        part = case.finding.clear_part
+        if part and part.share_pct <= WHOLE:
             facts.append(Fact(name="clear_part_share_pct", value=part.share_pct, unit="percent"))
     if case.review:
         facts += case.review.facts
@@ -44,14 +46,24 @@ def facts_of_case(case: Case) -> list[Fact]:
 
 def brief(case: Case, choice: TicketChoice, facts: list[Fact]) -> dict[str, Any]:
     """What the model gets to write from. Code wrote every word of it."""
-    clear_part = case.finding.clear_part if case.finding else None
     return {"what_happened": case.title,
             "month": month_words(case.month),
             "reader": choice.owner,
             "ask": ASK[choice.kind],
-            "part_with_most_of_the_change": clear_part.model_dump() if clear_part else None,
+            "part_with_most_of_the_change": _clear_part(case),
             "forecast_team_says": VERDICT[case.review.verdict] if case.review else None,
             "facts": [fact.model_dump() for fact in facts]}
+
+
+def _clear_part(case: Case) -> dict[str, Any] | None:
+    """The part with most of the change. "112% of the change" puzzles a reader: it happens when the other
+    parts moved the other way. So a share over 100% is no fact; the model gets the units and words for it."""
+    part = case.finding.clear_part if case.finding else None
+    if part is None or part.share_pct <= WHOLE:
+        return part.model_dump() if part else None
+    change = next(fact.value for fact in case.finding.facts if fact.name == "clear_part_change_units")
+    return {"split": part.split, "part": part.part, "change_units": change,
+            "size": "more than the whole change"}
 
 
 def template(case: Case, choice: TicketChoice) -> tuple[str, str]:
