@@ -61,6 +61,11 @@ def test_weeks_are_counted_newest_first_over_all_agents(store: StateStore) -> No
                         ("2026-12-21", "approve", 1)]
 
 
+def test_an_agent_with_a_dot_in_its_name_is_counted(store: StateStore) -> None:
+    feedback.record(a_signal(agent="sales.chat"))
+    assert [count for _, _, count in counts()] == [1]
+
+
 def test_every_signal_of_a_long_day_is_read(store: StateStore) -> None:
     for number in range(205):
         feedback.record(a_signal(number))

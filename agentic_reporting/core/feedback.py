@@ -145,7 +145,8 @@ def _day_key(signal: Feedback) -> str:
 def _week_key(signal: Feedback) -> str:
     day = signal.at.astimezone(UTC).date()
     monday = day - timedelta(days=day.weekday())
-    return f"{monday}.{signal.agent or BY_CODE}.{signal.signal}.{signal.reason or 'none'}"
+    agent = (signal.agent or BY_CODE).replace(".", "-")         # the four parts are split at the dots
+    return f"{monday}.{agent}.{signal.signal}.{signal.reason or 'none'}"
 
 
 def _all_items(store: StateStore, kind: str, prefix: str = "") -> Iterator[tuple[str, dict[str, Any]]]:
