@@ -24,7 +24,7 @@ flowchart LR
 - **Code picks the ticket; a model only writes the words.** The model holds no tool.
 - **Rules come before the person.** So an approver never sees a ticket that is not allowed.
 - **An approver says yes, no, or yes with an edit** and a reason code. Each writes one audit row.
-- **One MCP tool writes, and only the act step calls it.** The case id is its key, so a repeat opens no second ticket.
+- **One MCP tool writes, and only the act step may call it.** The tool itself refuses every other role. The case id is its key, so a repeat opens no second ticket.
 - **Two stores, one interface:** a built-in one, and Jira, a common ticket system. Jira stays off until its secret exists.
 
 ## Why not another way
@@ -37,7 +37,8 @@ flowchart LR
 
 ## What it cannot do yet
 - **No ticket has been opened in the real Jira yet.** How often a real model's draft passes the check is not measured.
-- AWS lets two roles call the tickets function: the tower's step role and the chat service, which reads the status. AWS cannot tell the two tools apart. Our own code calls `open_ticket` from the act step only.
+- The role check on the tool was tested offline only. AWS has not run it yet.
+- The chat service may write to the whole state table, and the built-in tickets are in it. So the check guards Jira and the tool, not that table.
 - The rules find a person's name only after a title or a greeting ("Dr. Miller", "Dear Jane"). Code cannot tell a bare name from a product.
 - Jira's status is polled. Jira does not call us when a ticket is closed.
 - The rules cannot tell whether a true ticket is worth somebody's time. The approver can.
@@ -71,9 +72,13 @@ The first runs a case to a ticket in a small Jira on your computer. The second d
 | One part holds most of the change | `sales_change` | the region's sales manager |
 | Nothing stands out | none | the case closes as `no_action` |
 
-**The tools.** `open_ticket(case_id, kind, owner, title, body, idempotency_key)` gives `ticket_id, url, backend`. `ticket_status(ticket_id)` gives `status, outcome`.
+**The tools.** `open_ticket(case_id, kind, owner, title, body, idempotency_key)` gives `ticket_id, url, backend, note`. `ticket_status(ticket_id)` gives `status, outcome`.
 
-**The rules:** allowed kind, allowed owner, one ticket for each case, a daily cap, no personal data, safe text (`prompt_guard`). The owners and the caps are in `specs/tickets.yaml`: 20 tickets a day, 5 of them in Jira. When Jira's five are used up, a new case is refused by the rules. A case approved before that still gets its ticket, in the built-in store.
+**The rules:** allowed kind, allowed owner, one ticket for each case, a daily limit, no personal data, safe text (`prompt_guard`). The owners and the limits are in `specs/tickets.yaml`.
+
+**The two limits.** After 20 tickets in a day, the rules refuse a new case. After 5 Jira tickets nothing is refused: tickets go to the built-in store, and the ticket and its case say why (`note`).
+
+**Who may write.** The write right sits in one place: the tower's step role. Two roles may call the tickets function, that one and the chat service, which reads the status. Both tools share one address, and AWS cannot tell them apart. So the function checks the role that AWS names in the event (`requestContext.authorizer.iam.userArn`) against the list `TICKETS_WRITERS`. An empty list, or a caller without a proper role, opens nothing. Both roles may call the function through its address only (`lambda:InvokedViaFunctionUrl`). In a direct call the caller would write the event, and could name any role in it.
 
 **The model's draft.** Code also checks the dates and the side: "over" is refused when sales were under. A draft that fails twice is not used. Code then writes the ticket, and the case keeps the reason (`draft_refused`).
 

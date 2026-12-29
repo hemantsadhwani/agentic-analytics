@@ -104,10 +104,31 @@ The log names the kind of an error. It never holds the token or the e-mail addre
 ## 8. The limits
 
 `specs/tickets.yaml` holds them: 20 tickets a day, at most 5 of them in Jira. The day starts at 00:00 UTC.
-A new case that comes after that is closed as "refused by rules". The same file lists who may get which
-ticket.
+The same file lists who may get which ticket.
 
-## 9. What exists when it is on
+- **After 5 Jira tickets** nothing is refused. Tickets go to the built-in store, and the ticket on the case
+  page says "Jira's limit of 5 tickets a day was reached, so the built-in store was used."
+- **After 20 tickets** a new case is closed as "refused by rules". A case that an approver had already said
+  yes to still gets its ticket.
+
+## 9. Who may open a ticket
+
+One role: the tower's step function. Its name is in the function's variable `TICKETS_WRITERS`, which
+Terraform fills from `local.tickets_writer_roles` (`infra/modules/app/tickets.tf`). The chat's role may only
+read how a ticket is doing. Do not add it to the list.
+
+**The board says "Only the step after an approver's yes may open a ticket."** Then the role that asked is not
+on the list. See which one it was:
+
+```bash
+aws logs filter-log-events --log-group-name /aws/lambda/aref-<env>-tickets --filter-pattern '"refused for"'
+```
+
+If it is the tower's role, the list is wrong: correct the local and release. An empty list lets nobody open a
+ticket. If it is another role, find out why it asked. The approver's yes is kept; section 5 says how to try
+again.
+
+## 10. What exists when it is on
 
 | Resource | Name | What it is for |
 |---|---|---|
