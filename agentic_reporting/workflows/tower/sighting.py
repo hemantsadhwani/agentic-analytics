@@ -89,7 +89,7 @@ def month_words(month: str) -> str:
 
 def _who_sold(series: str) -> str:
     if series == "total":
-        return "All products together"
+        return "All products"
     category, _, region = series.partition(SEP)
     return f"{category} in {PLACES.get(region, region)}" if region else category
 

@@ -341,7 +341,7 @@
     "month": "2013-06",
     "status": "wait_for_person",
     "closed_as": null,
-    "title": "All products together sold 16% under forecast in June 2013",
+    "title": "All products sold 16% under forecast in June 2013",
     "facts": [
       {
         "name": "forecast_units",
@@ -413,7 +413,7 @@
     "action": {
       "kind": "sales_change",
       "owner": "sales-manager/all-regions",
-      "title": "All products together sold 16% under forecast in June 2013",
+      "title": "All products sold 16% under forecast in June 2013",
       "body": "The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed with these customers.",
       "facts": [
         {

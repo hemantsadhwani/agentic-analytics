@@ -49,4 +49,4 @@ def test_the_two_runs_are_the_path_of_a_case_and_opening_the_ticket_closes_it() 
 def test_the_line_in_a_list_is_the_case_without_its_parts() -> None:
     line = summary_of(a_case("u:asha"))
     assert (line.title, line.status, line.replay_run) == (
-        "All products together sold 16% under forecast in June 2013", "open", "r-1")
+        "All products sold 16% under forecast in June 2013", "open", "r-1")

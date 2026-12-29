@@ -66,4 +66,4 @@ def test_a_live_run_looks_at_the_newest_month_with_sales(store: sqlite3.Connecti
 
 def test_the_headline_case_is_sixteen_percent_under_forecast(store: sqlite3.Connection, sales: Path) -> None:
     assert title_of(sightings("2013-06", store, sales)[0]) == \
-        "All products together sold 16% under forecast in June 2013"
+        "All products sold 16% under forecast in June 2013"

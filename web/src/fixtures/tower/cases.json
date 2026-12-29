@@ -63,7 +63,7 @@
     {
       "id": "C-d9fb0fc2d7",
       "kind": "outside_range",
-      "title": "All products together sold 16% under forecast in June 2013",
+      "title": "All products sold 16% under forecast in June 2013",
       "series": "total",
       "month": "2013-06",
       "status": "wait_for_person",
@@ -87,7 +87,7 @@
     {
       "id": "C-1d8bfc97a0",
       "kind": "outside_range",
-      "title": "All products together sold 10% under forecast in July 2013",
+      "title": "All products sold 10% under forecast in July 2013",
       "series": "total",
       "month": "2013-07",
       "status": "close",

@@ -40,7 +40,7 @@ from eval.tower_eval import LIVE_LOOK  # noqa: E402
 from eval.tower_local import APPROVER, MachineHere, approver_token, settings, web_service, without_aws  # noqa: E402
 
 SESSION = {"x-visitor-session": "0123456789abcdef"}
-BIGGEST = "All products together sold 16% under forecast in June 2013"
+BIGGEST = "All products sold 16% under forecast in June 2013"
 RELEASE = "release-abc1234"
 Headers = dict[str, str]
 

@@ -71,11 +71,11 @@ def new_case(sighting: Sighting, run: str, minutes_ago: int) -> Case:
 
 
 def finding_of(case: Case) -> Finding:
-    """What the investigation says. Only the case of all products names a clear part and its share."""
+    """What the investigation says. Only the case of all products in June names a clear part and its share."""
     if case.kind == "data_gap":
         return Finding(sentences=["Reseller sales for November 2013 stop on 29 November.",
                                   "The other source, Internet, runs to the end of the month."])
-    if case.series == "total":
+    if (case.series, case.month) == ("total", "2013-06"):
         return Finding(
             sentences=["Units sold fell from 14,973 in May 2013 to 9,662 in June 2013.",
                        "The Reseller channel fell by 5,937 units, more than the whole change."],
