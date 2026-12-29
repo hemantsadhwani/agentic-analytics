@@ -74,6 +74,11 @@ data "aws_iam_policy_document" "chat" {
     resources = ["${aws_s3_bucket.artifacts.arn}/${local.forecast_key}"]
   }
   statement {
+    sid       = "ReadTheReleaseScores" # the Quality page (core/quality.py); the release gate writes the file
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.artifacts.arn}/releases/score_history.json"]
+  }
+  statement {
     # Without it, S3 answers a missing store with 403, not 404, and "no store yet" would
     # look like a permission error in the logs. It lists key names only, never contents.
     sid       = "TellMissingFromDenied"

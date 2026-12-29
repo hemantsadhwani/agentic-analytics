@@ -13,13 +13,16 @@ single-agent arm of ``investigate_eval``. They do not go through a provider's ``
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from agentic_reporting.core.recorded_replies import RecordedReplies, open_recordings
 from agentic_reporting.core.recordings import STORE_VARIABLE
 
-_session: RecordedReplies | None = None      # the run in progress; one process runs one eval at a time
+# The run in progress; one process runs one eval at a time.
+_session: RecordedReplies | None = None
+_meter: Callable[[Any], Any] | None = None
 
 
 def run(main: Callable[[], int]) -> int:
@@ -37,6 +40,19 @@ def run(main: Callable[[], int]) -> int:
             print(report)
 
 
+@contextmanager
+def metered(meter: Callable[[Any], Any]) -> Iterator[None]:
+    """Put ``meter`` around every model of the run, below the recordings: it sees only the calls that are
+    really made and paid, not those that are read back."""
+    global _meter
+    _meter = meter
+    try:
+        yield
+    finally:
+        _meter = None
+
+
 def wrap(provider: Any) -> Any:
-    """``provider`` with its replies recorded in this run's session; itself when there is none."""
-    return _session.wrap(provider) if _session else provider
+    """``provider`` with its replies recorded and metered, as far as this run asked for it."""
+    paid = _meter(provider) if _meter else provider
+    return _session.wrap(paid) if _session else paid

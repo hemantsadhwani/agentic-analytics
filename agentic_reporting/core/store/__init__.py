@@ -18,6 +18,7 @@ needs neither.
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 
 from agentic_reporting.core.store.base import (
     ORG,
@@ -31,15 +32,7 @@ from agentic_reporting.core.store.base import (
 DEFAULT_URL = "sqlite:///.agentic_reporting/state.sqlite"
 
 __all__ = ["DEFAULT_URL", "ORG", "AddOptions", "PutOptions", "StateStore", "check_names", "open_from_env",
-           "open_store", "valid_owner"]
-
-
-def open_from_env() -> StateStore:
-    """The product's state: the table ``$STATE_TABLE`` in the cloud, else ``$STATE_STORE``, else memory
-    (a local run: what is kept lasts as long as the process)."""
-    if table := os.environ.get("STATE_TABLE"):
-        return open_store(f"dynamodb://{table}")
-    return open_store(os.environ.get("STATE_STORE") or "memory://")
+           "open_store", "store_from_env", "valid_owner"]
 
 
 def open_store(url: str | None = None) -> StateStore:
@@ -59,3 +52,22 @@ def open_store(url: str | None = None) -> StateStore:
         return PostgresStore(url)
     raise ValueError(f"unknown state store URL {url!r}: use memory://, sqlite:///<path>, "
                      "dynamodb://<table> or postgresql://...")
+
+
+def store_from_env() -> StateStore | None:
+    """The product's shared store: the state table in the cloud (``STATE_TABLE``), else ``STATE_STORE``,
+    else None. One store per process, so what one part writes another part reads, in memory too."""
+    table = os.environ.get("STATE_TABLE")
+    url = f"dynamodb://{table}" if table else os.environ.get("STATE_STORE")
+    return _shared(url) if url else None
+
+
+def open_from_env() -> StateStore:
+    """The shared store of ``store_from_env``, and memory where the environment names none (a local run:
+    what is kept lasts as long as the process)."""
+    return store_from_env() or _shared("memory://")
+
+
+@lru_cache(maxsize=4)
+def _shared(url: str) -> StateStore:
+    return open_store(url)

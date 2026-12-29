@@ -42,6 +42,11 @@ def _detail(attrs: dict[str, Any]) -> str | None:
     return " · ".join(bits) or None
 
 
+def _model(attrs: dict[str, Any]) -> str | None:
+    model = attrs.get("gen_ai.request.model") or attrs.get("gen_ai.response.model")
+    return shown_name(str(model))[:80] if model else None
+
+
 def _int(v: Any) -> int | None:
     return int(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
@@ -78,8 +83,7 @@ def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
     if (err := _error(span)) is not None:
         row["error"] = err
     if kind == "model":
-        model = a.get("gen_ai.request.model") or a.get("gen_ai.response.model")
-        row["model"] = shown_name(str(model))[:80] if model else None
+        row["model"] = _model(a)
         row["tokens_in"] = _int(a.get("gen_ai.usage.input_tokens"))
         row["tokens_out"] = _int(a.get("gen_ai.usage.output_tokens"))
         c = a.get("aref.cost_usd")
@@ -90,16 +94,17 @@ def _row(span: dict[str, Any], depth: int, t0: int) -> dict[str, Any]:
 
 
 def calls_by_prompt(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The model calls among ``spans``, counted by the agent and the prompt that made them
+    """The model calls among ``spans``, counted by the agent, the prompt and the model that made them
     (``stamps.py``). Kept with the answer's Operations record, so the page can filter by agent."""
     counted: dict[tuple[Any, ...], dict[str, Any]] = {}
     for span in spans:
         attributes = span.get("attributes") or {}
         if _kind(attributes) != "model":
             continue
-        stamp = (attributes.get(AGENT_NAME), attributes.get(PROMPT_NAME), attributes.get(PROMPT_HASH))
+        stamp = (attributes.get(AGENT_NAME), attributes.get(PROMPT_NAME), attributes.get(PROMPT_HASH),
+                 _model(attributes))
         row = counted.setdefault(stamp, {"agent": stamp[0], "prompt": stamp[1], "hash": stamp[2],
-                                         "calls": 0, "cost_usd": 0.0})
+                                         "model": stamp[3], "calls": 0, "cost_usd": 0.0})
         row["calls"] += 1
         row["cost_usd"] = round(row["cost_usd"] + float(attributes.get("aref.cost_usd") or 0), 7)
     return list(counted.values())

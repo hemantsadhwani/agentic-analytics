@@ -226,8 +226,9 @@ class Web:
         thread = body.get("thread")
         if thread is not None and (not isinstance(thread, str) or not 1 <= len(thread) <= 64):
             return 400, {"error": "bad_request", "message": "Bad thread id."}
+        from agentic_reporting.agents.sales_chat import signals
         from agentic_reporting.agents.sales_chat.session import ask_as
-        from agentic_reporting.core import metrics
+        from agentic_reporting.core import metrics, ops
         t0 = time.perf_counter()
         deps = self.deps(app)
         deps.investigator = self.investigator(user, body, app)
@@ -240,8 +241,7 @@ class Web:
         answer = public(t.answer)
         if m.get("trace"):
             answer["trace"] = m["trace"]        # the answer's own trace, drawn under it
-        from agentic_reporting.core import ops
-        ops.record(self.store, m, seconds=m["seconds"])   # shared rows: numbers only, no user id
+        signals.keep(t.answer, m, ops.record(self.store, m, seconds=m["seconds"]))   # no user id in a row
         return 200, {"thread": t.thread, "turn": t.turn, "message": msg,
                      "standalone": t.standalone,
                      "read_as": t.standalone if t.standalone != msg else None,

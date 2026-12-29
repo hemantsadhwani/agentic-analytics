@@ -12,6 +12,7 @@ code, such as the watcher; then there is no prompt and no model either.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -20,7 +21,9 @@ Signal = Literal["approve", "reject", "edit", "dismiss", "thumb_up", "thumb_down
                  "check_failed", "repair_used", "refused", "limit_hit", "outcome"]
 
 EDIT_REASONS = ("wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
-CHECKS = ("wrong_number", "cause_word", "too_long", "wrong_format")
+# What a check can find: in a text, then in the query a model wrote.
+CHECKS = ("wrong_number", "wrong_period", "no_source", "cause_word", "too_long", "wrong_format",
+          "wrong_query")
 
 # The reasons each signal may give. An empty list: the signal says it all.
 REASONS: dict[Signal, tuple[str, ...]] = {
@@ -38,7 +41,8 @@ REASONS: dict[Signal, tuple[str, ...]] = {
     "outcome": ("cause_confirmed", "not_the_cause", "no_action_needed")}
 NEEDS_A_REASON = frozenset({"edit", "dismiss", "outcome"})
 
-Name = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$", max_length=200)]
+_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+Name = Annotated[str, Field(pattern=_NAME, max_length=200)]
 Giver = Annotated[str, Field(pattern=r"^(u:[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}|system:[a-z_]{1,32}|visitor)$")]
 
 
@@ -84,6 +88,12 @@ class Feedback(_Record):
     def to_json_line(self) -> str:
         """The record as one line of JSON, without the line's end."""
         return self.model_dump_json()
+
+
+def as_name(model: str | None) -> str | None:
+    """A model's shown name in the letters a record takes ("Nova Micro (fine-tuned)" has spaces), or None."""
+    name = re.sub(r"[^A-Za-z0-9._:/-]+", "-", model or "").strip("-")
+    return name if re.match(_NAME, name) else None
 
 
 def from_json_line(line: str) -> Feedback:

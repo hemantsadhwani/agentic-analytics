@@ -170,10 +170,10 @@ def test_a_visitor_without_a_session_cannot_own_a_replay(client: TestClient, des
     assert desks.calls == []
 
 
-def test_a_thumb_says_only_that_a_visitor_gave_it(client: TestClient, desks: Desks) -> None:
+def test_a_thumb_is_passed_on_with_its_caller(client: TestClient, desks: Desks) -> None:
     ask(client, PUBLIC[-1], VISITOR)
     ask(client, PUBLIC[-1], RAVI)
-    assert [given[2] for _, given in desks.calls] == ["visitor", "u:ravi"]
+    assert [given[2] for _, given in desks.calls] == [f"u:visitor-{SESSION}", "u:ravi"]
 
 
 # --- what is refused before a desk is asked -----------------------------------------------------------

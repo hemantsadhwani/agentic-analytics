@@ -75,7 +75,7 @@ run "off_by_default_creates_nothing" {
     error_message = "switched off (the default), long_investigation.tf creates nothing"
   }
   assert {
-    condition = (length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 2
+    condition = (length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 3
       && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
     && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].expiration[0].days == 90)
     error_message = "off too, files from when it was on are deleted after 90 days"
@@ -167,8 +167,8 @@ run "on" {
     error_message = "on, the page is told"
   }
   assert {
-    condition     = length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 2 && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
-    error_message = "large results go after 90 days, and only they"
+    condition     = length(aws_s3_bucket_lifecycle_configuration.artifacts.rule) == 3 && aws_s3_bucket_lifecycle_configuration.artifacts.rule[1].filter[0].prefix == "reports/long/"
+    error_message = "large results go after 90 days"
   }
 }
 

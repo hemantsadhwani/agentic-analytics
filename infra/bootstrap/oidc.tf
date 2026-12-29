@@ -179,3 +179,17 @@ resource "aws_iam_role_policy_attachment" "deploy_warehouse" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy_warehouse.arn
 }
+
+# The release gate (ADR-0057, eval/release_gate.py) asks the product's two text models a few fixed questions
+# before a promote. What it reads and writes in S3 (releases/, recorded-replies/) is in the buckets that the
+# deploy role manages already; Titan, for the documents, is in the policy above.
+resource "aws_iam_policy" "deploy_release_gate" {
+  name        = "aref-deploy-release-gate"
+  description = "aref-deploy: ask the product's two text models, for the release gate (ADR-0057)."
+  policy      = templatefile("${path.module}/release_gate_policy.json.tftpl", { region = var.region })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_release_gate" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy_release_gate.arn
+}

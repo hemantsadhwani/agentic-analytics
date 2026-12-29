@@ -1,0 +1,11 @@
+{
+ "about": "What the release gate asks the demand agent: a review for each verdict (raise, watch, keep), and three it must refuse. Each case was right in every real run kept in eval/results/ when it was chosen (17 Dec 2026).",
+ "questions": [
+  {"eval": "demand_agent_eval", "case": "data:Bikes|Canada:2013-06"},
+  {"eval": "demand_agent_eval", "case": "data:total:2013-06"},
+  {"eval": "demand_agent_eval", "case": "data:Bikes|United Kingdom:2013-09"},
+  {"eval": "demand_agent_eval", "case": "req:unknown-series"},
+  {"eval": "demand_agent_eval", "case": "sign:not-a-planner"},
+  {"eval": "demand_agent_eval", "case": "sign:four-eyes"}
+ ]
+}

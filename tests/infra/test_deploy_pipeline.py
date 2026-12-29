@@ -25,6 +25,9 @@ sys.path.insert(0, str(INFRA))
 import image_promote  # noqa: E402
 import plan_guard  # noqa: E402
 
+from agentic_reporting.core.agent_manifest import load_manifest  # noqa: E402
+from agentic_reporting.core.prompts import agent_folder  # noqa: E402
+
 # --- the plan guard ---------------------------------------------------------------------------
 
 
@@ -631,6 +634,35 @@ def test_promote_is_manual_typed_and_checks_what_it_promotes() -> None:
     assert assert_every_apply_is_a_guarded_saved_plan(text) == ["tfplan", "tfplan-agui"]
     assert "smoke.py" in text
     assert "required reviewer" in text  # names the second approval, on the prod environment
+
+
+def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws() -> None:
+    """ADR-0057: it runs in the release's own commit, and nothing in prod is touched before it passed."""
+    steps = load("promote.yml")["jobs"]["prod"]["steps"]
+    runs = [str(step.get("run", "")) for step in steps]
+    place = next(i for i, run in enumerate(runs) if "eval.release_gate" in run)
+    find = next(i for i, run in enumerate(runs) if "git checkout --quiet --detach" in run)
+    touches_prod = re.compile(r"neptune_graph|document_index|terraform .*plan")
+    changes = [i for i, run in enumerate(runs) if touches_prod.search(run)]
+    assert find < place < min(changes)
+    gate = runs[place]
+    assert gate.index("set -o pipefail") < gate.index("| tee gate.txt")       # a refusal must stop the job
+    assert not steps[place].get("continue-on-error") and "|| true" not in gate.split("python -m")[1]
+    assert "--function-name aref-prod-chat" in gate and '--last "$LAST"' in gate
+    assert "recorded-replies" in gate and "--max-usd 0.10" in gate
+    assert "if [ ! -f eval/release_gate.py ]" in gate                         # an older release: the rollback
+
+
+def test_the_gates_right_is_to_ask_the_products_text_models_only() -> None:
+    (statement,) = render("release_gate_policy.json.tftpl")["Statement"]
+    asked = {model.id for name in ("sales_chat", "investigation", "report", "demand_agent")
+             for model in load_manifest(agent_folder(name)).models}
+    named = {arn.split("foundation-model/")[1] for arn in statement["Resource"]}
+    assert statement["Action"] == "bedrock:InvokeModel"
+    assert named == {"google.gemma-3-12b-it", "deepseek.v3.2"}
+    assert named < asked
+    oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
+    assert "policy_arn = aws_iam_policy.deploy_release_gate.arn" in oidc
 
 
 @pytest.mark.parametrize("name, job", [("deploy.yml", "dev"), ("promote.yml", "prod")])

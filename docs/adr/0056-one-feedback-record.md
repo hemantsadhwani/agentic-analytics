@@ -1,6 +1,6 @@
 # 56. Where does feedback go?
 
-**Status:** Decided 29 Dec 2026, not built yet. Only the record exists (`agentic_reporting/core/feedback_record.py`); nothing writes one.
+**Status:** Decided and built 29 Dec 2026; not deployed yet. Code: `agentic_reporting/core/feedback.py` and `feedback_export.py`.
 
 **In one line:** Every signal, from a person or from code, becomes the same small record, and one file a night holds them all.
 
@@ -36,13 +36,15 @@ flowchart LR
 | A feedback product from outside | One more place that holds users' data, for a dozen fields |
 
 ## What it cannot do yet
-- **Nothing writes a record yet.**
 - A thumb down does not say why. The trace has to show it.
 - Few people use the product, so counts will be small. No trend may be read into them.
+- A record that cannot be saved is lost, with a line in the log. The answer goes out anyway.
+- Some repairs are not visible from outside the chat, so they are not counted: its own prose, and answers from documents.
 
 ## Try it
 ```
-python -m pytest tests/core/test_feedback_record.py
+python -m pytest tests/core/test_feedback.py tests/api/test_feedback_flow.py
+python -m agentic_reporting.core.feedback_export --day 2026-12-28    # needs the state table and the bucket
 ```
 
 ## In short
@@ -70,14 +72,16 @@ python -m pytest tests/core/test_feedback_record.py
 | `edit` | one of the five codes of `approval.py`; required |
 | `reject` | the same codes; may be left out |
 | `dismiss` | `not_a_real_change`; it is about the watcher, which is code, so `agent` is empty |
-| `check_failed`, `repair_used` | `wrong_number`, `cause_word`, `too_long`, `wrong_format`; may be left out |
+| `check_failed`, `repair_used` | in a text: `wrong_number`, `wrong_period`, `no_source`, `cause_word`, `too_long`, `wrong_format`; in a query: `wrong_query`; may be left out |
 | `refused` | `unsafe_text`, `not_allowed`, `not_understood`, `no_data`; may be left out |
 | `limit_hit` | `calls`, `usd`, `deadline`, `daily_cap`; may be left out |
 | `outcome` | `cause_confirmed`, `not_the_cause`, `no_action_needed`; required |
 
+- **A thumb needs something of one's own.** A visitor may rate an answer or a case that belongs to their session or account. A second thumb from the same person replaces the first. All visitors together may give 500 thumbs a day.
 - `by` is a user id (`u:…`), a part of the product (`system:…`) or `visitor`. It is never a name.
-- The file is `feedback/YYYY-MM-DD.jsonl` in S3.
+- The file is `feedback/YYYY-MM-DD.jsonl` in S3, by UTC day. A small function writes it at 00:20 UTC. It may only read feedback and write under `feedback/`. Records and files expire after 90 days.
+- A thumb that a person changes after midnight can stand in two files.
 - Report edits stay where they are (`reviews.py`), with their text. The feedback record says only that there was one, and why.
-- The Operations rows (`ops.py`) know the route and the status of an answer. They do not know the agent or the prompt yet.
+- The Operations rows (`ops.py`) now name the release. For each trace they also keep the agent, the prompt and the model, so a thumb can name them later.
 
 </details>

@@ -15,8 +15,8 @@ from collections.abc import Callable
 
 import pytest
 
-# Pages and pictures are rendered with pdfium and Pillow (the [ingest] extra). The test job does
-# not install them; the ingest job does, and runs this file in full.
+# Pages and pictures are rendered with pdfium and Pillow (the [ingest] extra); without them
+# this file is skipped.
 pytest.importorskip("pypdfium2")
 pytest.importorskip("PIL")
 

@@ -30,7 +30,7 @@ flowchart LR
 - Built-to-fail inputs: a made-up number, unsafe SQL, a dropped filter.
 - Real-model benchmarks run on demand, and their results are committed.
 
-CI runs nine jobs: test, eval, chat-eval, ontology, graphdb, stores, lint, docker, k8s.
+CI runs the full test suite once, then the evals and the builds side by side. The header of `.github/workflows/ci.yml` lists every job.
 
 ## Try it
 
@@ -144,18 +144,22 @@ and after.
 
 ### What CI runs on every push
 
+A change to documents alone runs only the lint job. These are the main jobs:
+
 | Job | What |
 |---|---|
-| test | 151 unit tests on Python 3.12 and 3.13 |
+| test | the full test suite, once, on Python 3.12; it fails when a test skips that could have run |
 | eval | golden reports (3 providers, one fabricating) and golden schema questions |
 | chat-eval | downloads AdventureWorks (pinned, checksummed), runs the 22 chatbot questions and the three controls |
-| lint | ruff, pinned version |
+| lint | ruff (pinned version), the code map, the release record |
+| stores, graphdb | the tests that need a real Postgres, Redis or Neo4j |
 | docker | the image builds and runs a report end to end with the fake model |
 | k8s | the Kubernetes manifests render |
 
 **In an enterprise.** The same layers, plus: evals on a sample of real (anonymised) questions,
 online monitoring of answer quality and cost, and an eval gate before every model or prompt
-change goes to production.
+change goes to production. This repo has such a gate ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)); it has not run on
+the real models yet.
 
 </details>
 
