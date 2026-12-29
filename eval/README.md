@@ -28,12 +28,12 @@ nothing to do with the replay button of the control tower.
 | **The control tower** | |
 | `tower_eval.py`, `tower_world.py` | The right cases and the right ends; the whole tower in one process |
 | `tower_fixtures.py` | Not a test: writes the page's sample data from the real records |
-| `action_eval.py` | The ticket code picks, and the ticket a model writes |
+| `action_eval.py` | The ticket code picks, the opening a model writes, and what the ticket says about a part |
 | `improvement_proof.py`, `improvement_faults.py`, `improvement_script.py` | 20 planted faults: how many the improvement team finds and repairs. Not run on real models yet |
 | `demand_agent_eval.py`, `demand_sample.py`, `demand_wire.py` | The demand agent's refusals, verdicts and sign-off |
 | `state_machine.py`, `state_machine_rules.py` | Run the step files that Terraform deploys, in this process |
 | **The release gate** | |
-| `release_gate.py`, `gate_questions.py`, `gate_records.py` | 34 questions of five agents, and what the gate keeps |
+| `release_gate.py`, `gate_questions.py`, `gate_records.py` | 36 questions of five agents, and what the gate keeps |
 | **Chat, reports, investigations** | |
 | `chat_eval.py`, `chat_threads_eval.py`, `forecast_chat_eval.py` | Questions, conversations, forecast questions |
 | `report_eval.py`, `schema_linking_eval.py`, `cypher_eval.py` | Reports, the link from words to tables, graph questions |

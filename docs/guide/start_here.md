@@ -16,7 +16,7 @@ flowchart TB
     W --> O["OPEN: one record, the case"]
     O --> I["INVESTIGATE: a planner and four specialists; typed state in one process"]
     I -->|A2A| R["REVIEW: the demand agent, another team"]
-    R --> P["PROPOSE: code picks the ticket, a model writes its words"]
+    R --> P["PROPOSE: code picks the ticket, a model writes its opening"]
     P --> U["RULES: six rules in code"]
     U --> H{"A person decides"}
     H -->|yes, second run| A["ACT: opens the ticket"]
@@ -75,8 +75,9 @@ A2A is the open protocol for giving another agent a job.
 
 ### 6. Propose: code picks, a model writes
 - `choose_ticket` in `workflows/tower/records.py` picks the ticket. One part holds most of the change, so it is a `sales_change` for the sales managers.
-- `agents/action/propose.py` lets a model write a title and at most three sentences.
-- `agents/action/draft_check.py` checks them. After one failed repair, code writes the text (`agents/action/facts.py`).
+- `agents/action/propose.py` lets a model write the title and the opening: the sales against the forecast.
+- `agents/action/draft_check.py` checks them. After one failed repair, code writes the opening too.
+- `agents/action/facts.py` adds code's sentences: "The Reseller channel fell by 5,937 units from the month before, more than the whole change. Please check what changed there."
 
 ### 7. Rules: before a person is asked
 `agents/action/rules.py` checks six rules. Who may get a ticket is in `specs/tickets.yaml`. A broken rule closes the case.
@@ -123,7 +124,7 @@ python -m eval.tower_eval --fake
 python -m eval.action_eval --fake
 ```
 The first runs every replay month up to "waiting for a person", and then again with every worker killed once.
-The second drafts 16 tickets with scripted writers, and checks each.
+The second drafts 21 tickets with scripted writers, and checks each.
 
 The step from a yes to a ticket, in a small Jira on your computer:
 ```

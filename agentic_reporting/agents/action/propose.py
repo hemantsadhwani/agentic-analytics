@@ -1,11 +1,12 @@
-"""Drafting the ticket: code picks which one (``records.choose_ticket``), a model writes its words.
+"""Drafting the ticket: code picks which one (``records.choose_ticket``), a model writes its opening.
 
     START > draft > check > END
               ^       |
               +-------+   once, with the problems quoted
 
-A draft that still fails after that one repair is not used: code writes the ticket from the facts
-(``facts.template``), and ``ProposedAction.draft_refused`` says so in plain words. A model that is not
+The model writes the title and the opening. Code adds the sentence about the part and what is asked
+(``facts.body_of``). A draft that still fails after that one repair is not used: code writes the opening
+too (``facts.template``), and ``ProposedAction.draft_refused`` says so in plain words. A model that is not
 there, or that gives no usable reply, ends the same way. A network error goes up: the step runs again.
 """
 
@@ -23,19 +24,23 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from agentic_reporting.agents.action.draft_check import problems
-from agentic_reporting.agents.action.facts import brief, facts_of_case, template
+from agentic_reporting.agents.action.facts import (
+    body_of,
+    brief,
+    facts_of_case,
+    most_opening_sentences,
+    template,
+)
 from agentic_reporting.agents.investigation import playbook
 from agentic_reporting.core import progress, prompts, tracing
 from agentic_reporting.core.providers.base import Provider, ProviderUnavailable
 from agentic_reporting.workflows.tower.records import (
     DRAFT_TITLE_CHARS,
-    MAX_SENTENCES,
     Case,
     ProposedAction,
     TicketChoice,
     choose_ticket,
 )
-from agentic_reporting.workflows.tower.sighting import Fact
 
 TICKET_PROMPT = prompts.load("action", "ticket")
 MAX_TOKENS = 400
@@ -51,7 +56,7 @@ log = logging.getLogger(__name__)
 class TicketDraft(BaseModel):
     """What the model returns. Loose on purpose: ``draft_check`` says in plain words what is wrong."""
     title: str = Field(description="one line")
-    body: str = Field(description="at most three short sentences")
+    opening: str = Field(description="what happened, in short sentences")
 
 
 @dataclass(frozen=True)
@@ -59,7 +64,6 @@ class Job:
     """What one run of the graph works on; it does not change while the graph runs."""
     case: Case
     choice: TicketChoice
-    facts: list[Fact]
     writer: Provider
 
 
@@ -78,7 +82,7 @@ def propose(case: Case, writer: Provider) -> Case:
     choice = choose_ticket(case.kind, case.finding, case.review.verdict if case.review else None)
     if choice is None:
         return case.changed(status="close", closed_as="no_action")
-    job = Job(case, choice, facts_of_case(case), writer)
+    job = Job(case, choice, writer)
     end = _graph().invoke({"drafts": 0}, {"configurable": {"job": job}})
     return case.changed(action=_action(job, end))
 
@@ -98,7 +102,8 @@ def _draft(state: State, config: RunnableConfig) -> State:
     """One model call: the first draft, or the repair with the problems quoted."""
     job, made = config["configurable"]["job"], state["drafts"] + 1
     system = prompts.fill(TICKET_PROMPT, cause_words=", ".join(playbook.load().rules.cause_words),
-                          title_chars=DRAFT_TITLE_CHARS, max_sentences=MAX_SENTENCES)
+                          title_chars=DRAFT_TITLE_CHARS,
+                          max_sentences=most_opening_sentences(job.case, job.choice))
     try:
         with progress.stage("draft_ticket"), tracing.using(TICKET_PROMPT):
             reply = job.writer.complete(system=system, max_tokens=MAX_TOKENS, schema=TicketDraft,
@@ -110,7 +115,7 @@ def _draft(state: State, config: RunnableConfig) -> State:
 
 
 def _message(job: Job, state: State) -> str:
-    text = f"{FACTS_MARKER}\n{json.dumps(brief(job.case, job.choice, job.facts), ensure_ascii=False)}"
+    text = f"{FACTS_MARKER}\n{json.dumps(brief(job.case), ensure_ascii=False)}"
     if draft := state.get("draft"):
         text += (f"\n\n{REPAIR_MARKER} your last draft was refused: {json.dumps(state['problems'])}\n"
                  f"The last draft: {draft.model_dump_json()}\nWrite it again and fix every problem.")
@@ -122,7 +127,7 @@ def _check(state: State, config: RunnableConfig) -> State:
     if draft is None:
         return {}
     with progress.stage("check"):
-        return {"problems": problems(draft.title, draft.body, job.case, job.facts)}
+        return {"problems": problems(draft.title, draft.opening, job.case, job.choice)}
 
 
 def _next(state: State) -> str:
@@ -130,14 +135,15 @@ def _next(state: State) -> str:
 
 
 def _action(job: Job, end: State) -> ProposedAction:
-    """The proposed ticket: the model's words when they passed, else code's own."""
+    """The proposed ticket: the model's opening when it passed, else code's own, and code's sentences."""
     refused = ""
     if end["problems"]:
         why = textwrap.shorten("; ".join(end["problems"]), WHY_CHARS, placeholder=" and more")
         refused = NOT_USED.format(why=why)
-        title, body = template(job.case, job.choice)
+        title, opening = template(job.case)
     else:
-        title, body = end["draft"].title, end["draft"].body
-    return ProposedAction(**job.choice.model_dump(), title=title, body=body, facts=job.facts,
+        title, opening = end["draft"].title, end["draft"].opening
+    return ProposedAction(**job.choice.model_dump(), title=title,
+                          body=body_of(job.case, job.choice, opening), facts=facts_of_case(job.case),
                           model=end.get("model", job.writer.model), prompt_hash=TICKET_PROMPT.hash,
                           draft_refused=refused)
