@@ -4,9 +4,9 @@ import { cn } from "@agentic/console-kit/cn";
 import type { CaseSummary } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
+import { utcTime } from "@/components/time";
 import { CaseStatus } from "@/tower/CaseCards";
 import { atRest, useCases } from "@/tower/useTower";
-import { timeOf } from "@/tower/words";
 
 type Filter = Record<string, { text: string; keeps: (one: CaseSummary) => boolean }>;
 
@@ -61,7 +61,7 @@ function CaseRow({ one }: { one: CaseSummary }) {
       </Link>
       <StatusPill tone="neutral" className="text-[13px] tracking-normal">{one.replay_run ? "Replay" : "Live"}</StatusPill>
       <CaseStatus one={one} />
-      <span className="text-sm text-ink2 tabular-nums">Opened {timeOf(one.opened_at)}</span>
+      <span className="text-sm text-ink2 tabular-nums">Opened {utcTime(one.opened_at)}</span>
     </li>
   );
 }

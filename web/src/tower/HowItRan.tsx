@@ -2,22 +2,27 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { formatUsd } from "@agentic/console-kit/format";
-import { getAgents, towerKeys, type AgentCards, type Board, type Case } from "@/api/tower";
+import { getAgents, towerKeys, type AgentCard, type AgentCards, type Board, type Case } from "@/api/tower";
+import { agentName } from "@/words";
 
-/** The folder names of the agents that worked on this case. */
-function agentsOf(one: Case): string[] {
-  const worked: [string, unknown][] = [["investigation", one.finding], ["demand_agent", one.review], ["action", one.action]];
-  return worked.filter(([, result]) => result).map(([name]) => name);
+const NOT_SHOWN = "prompt version not shown";
+
+/** An agent's prompts with their hashes, or the skill that holds them. */
+function promptsOf(card: AgentCard | undefined): string {
+  const prompts = Object.entries(card?.prompt_hashes ?? {}).map(([name, hash]) => `${name} @ ${hash}`);
+  const skills = (card?.manifest.skills ?? []).map((name) => `skill ${name}`);
+  return [...prompts, ...skills].join(", ") || NOT_SHOWN;
 }
 
-/** Each agent's prompts with their hashes, but only when the cards are of the release that ran this case. */
-function promptsOf(cards: AgentCards | null, one: Case): [agent: string, prompts: string][] {
-  const same = cards?.release === one.release;
-  return agentsOf(one).map((name) => {
-    const card = same ? cards?.agents.find(({ manifest }) => manifest.name === name) : undefined;
-    const prompts = Object.entries(card?.prompt_hashes ?? {}).map(([prompt, hash]) => `${prompt} @ ${hash}`);
-    return [name.replaceAll("_", " "), prompts.join(", ") || "prompt version not shown"];
-  });
+/** The agents that worked on this case, each with what it ran on. The case itself keeps the prompt and the model of
+ *  its ticket. The others come from the cards, but only when those are of the release that ran this case. */
+function agentsOf(one: Case, cards: AgentCards | null): [agent: string, ranOn: string][] {
+  const cardOf = (name: string) => (cards?.release === one.release ? cards.agents.find(({ manifest }) => manifest.name === name) : undefined);
+  const agents: [string, string][] = [];
+  if (one.finding) agents.push(["investigation", promptsOf(cardOf("investigation"))]);
+  if (one.review) agents.push(["demand_agent", promptsOf(cardOf("demand_agent"))]);
+  if (one.action) agents.push(["action", one.action.prompt_hash ? `ticket @ ${one.action.prompt_hash}, ${one.action.model}` : NOT_SHOWN]);
+  return agents;
 }
 
 const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => (
@@ -29,16 +34,15 @@ const Fact = ({ name, children }: { name: string; children: React.ReactNode }) =
 
 /** How this case ran, for somebody who asks "which version did that, and what did it cost?". */
 export function HowItRan({ one, board }: { one: Case; board: Board | null }) {
-  const agents = useQuery({ queryKey: towerKeys.agents, queryFn: getAgents });
-  const cards = agents.data?.ok ? agents.data.body : null;
+  const cards = useQuery({ queryKey: towerKeys.agents, queryFn: getAgents }).data;
   return (
     <section aria-labelledby="how-it-ran" data-also={!!one.closed_as} className="rounded-xl border px-4 py-2.5 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="how-it-ran" className="text-base font-semibold">How this case ran</h3>
-        <Link to="/ops" className="text-primary underline">See it in Operations</Link>
+        {one.finding ? <Link to="/ops?agent=investigation" className="text-primary underline">The investigation agent in Operations</Link> : null}
       </header>
       <dl className="mt-1 grid gap-x-8 gap-y-1 sm:grid-cols-2">
-        {promptsOf(cards, one).map(([agent, prompts]) => <Fact key={agent} name={`Prompt of the ${agent}${agent.endsWith("agent") ? "" : " agent"}`}>{prompts}</Fact>)}
+        {agentsOf(one, cards?.ok ? cards.body : null).map(([agent, ranOn]) => <Fact key={agent} name={agentName(agent)}>{ranOn}</Fact>)}
         <Fact name="Release">{one.release}</Fact>
         <Fact name="Model cost of this case">{board ? formatUsd(board.cost_usd) : "not known"}</Fact>
         <Fact name="Trace">{one.trace_id}</Fact>

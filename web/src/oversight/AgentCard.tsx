@@ -4,7 +4,7 @@ import { Eye, PencilLine } from "lucide-react";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import type { AgentCard as Card } from "@/api/tower";
-import { agentName, percent, TALKS, WHY_PATTERN } from "./words";
+import { agentName, percent, TALKS, WHY_PATTERN } from "@/words";
 
 type Manifest = Card["manifest"];
 const NONE = <span className="text-muted-foreground">None</span>;
@@ -54,7 +54,7 @@ function Prompts({ card: { manifest, prompt_hashes } }: { card: Card }) {
 }
 
 function LastDay({ card: { manifest, numbers } }: { card: Card }) {
-  if (!numbers) return <span className="text-muted-foreground">Not measured yet</span>;
+  if (!numbers) return <span className="text-muted-foreground">No numbers yet</span>;
   const parts = [
     ["Runs", formatNumber(numbers.runs)],
     ["Errors", formatNumber(numbers.errors)],

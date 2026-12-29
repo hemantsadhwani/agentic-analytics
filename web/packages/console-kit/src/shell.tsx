@@ -39,7 +39,7 @@ export function AppShell({ brand, nav, footer, children }: { brand: ReactNode; n
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:p-2">
         Skip to the content
       </a>
-      <header className="sticky top-0 z-20 border-b border-grid bg-background/85 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-grid bg-background">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-2">
           {brand}
           <nav aria-label="Main" className="flex flex-wrap items-center gap-2">

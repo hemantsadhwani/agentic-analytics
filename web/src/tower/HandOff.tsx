@@ -1,11 +1,12 @@
 // The work leaves this team: the forecast team's own agent is asked over A2A, and its verdict comes back.
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import type { NodeState } from "@agentic/console-kit/run-node";
+import { StatusPill } from "@agentic/console-kit/status-pill";
 import { cn } from "@agentic/console-kit/cn";
 import type { Board, Case, Review } from "@/api/tower";
+import { VERDICTS } from "@/words";
 import { Section } from "./Section";
 import { currentStep, stageOf } from "./stages";
-import { VERDICTS } from "./words";
 
 const asked = (state: NodeState) => state !== "idle" && state !== "unused";
 
@@ -47,9 +48,10 @@ const WAITS: Partial<Record<NodeState, string>> = {
   failed: "It gave no verdict.",
 };
 
-/** The verdict in one line. What it means stays readable while the ticket is being written. */
-function resultOf(one: Case): string {
-  if (!one.review) return "";
+/** The verdict in one line. What it means stays readable while the ticket is being written. Without a verdict:
+ *  the board's own sentence, which says why the case goes on without one. */
+function resultOf(one: Case, found: string): string {
+  if (!one.review) return found;
   const { text, meaning } = VERDICTS[one.review.verdict];
   return one.status === "propose" || one.status === "rules" ? `${text}. ${meaning}` : text;
 }
@@ -57,9 +59,11 @@ function resultOf(one: Case): string {
 /** The boundary between two teams, the request that crosses it and the verdict that returns. */
 export function HandOff({ one, board }: { one: Case; board: Board | null }) {
   const stage = stageOf(one, board, "review");
-  if (!one.review && (one.closed_as || stage.state === "unused")) return null;
+  if (stage.state === "unused") return null;
+  const found = stage.row?.found ?? "";
+  const noVerdict = stage.state === "done" && !one.review;
   return (
-    <Section title="Forecast team's agent" who={["other"]} {...stage} current={currentStep(one) === "review"} result={resultOf(one)}>
+    <Section title="Forecast team's agent" who={["other"]} {...stage} current={currentStep(one, board) === "review"} result={resultOf(one, found)} pill={noVerdict ? <StatusPill tone="warn" className="text-[13px]">No verdict</StatusPill> : undefined}>
       <div className="grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1.2fr]">
         <Side owner="This team" name="Sales Control Tower" className="border-primary/40">
           <p className="text-ink2">Asks: is the forecast behind this case still good?</p>
@@ -68,11 +72,11 @@ export function HandOff({ one, board }: { one: Case; board: Board | null }) {
           <span aria-hidden className="absolute inset-y-0 left-1/2 hidden border-l-2 border-dashed border-warning sm:block" />
           <div className="relative space-y-3">
             <Message way="there" on={asked(stage.state)}>request (A2A)</Message>
-            <Message way="back" on={one.review !== null}>verdict</Message>
+            <Message way="back" on={!!one.review}>verdict</Message>
           </div>
         </div>
         <Side owner="The forecast team" name="Demand agent: its own data, its own deployment" className="border-dashed border-warning">
-          {one.review ? <Verdict review={one.review} /> : <p className="text-ink2">{WAITS[stage.state]}</p>}
+          {one.review ? <Verdict review={one.review} /> : <p className="text-ink2">{WAITS[stage.state] ?? found}</p>}
         </Side>
       </div>
     </Section>

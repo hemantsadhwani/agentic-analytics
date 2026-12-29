@@ -2,12 +2,15 @@
 import { Loader2 } from "lucide-react";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import { cn } from "@agentic/console-kit/cn";
-import type { CaseSummary } from "@/api/tower";
+import type { Case, CaseSummary } from "@/api/tower";
 import { atRest } from "./useTower";
-import { monthName, statusOf } from "./words";
+import { monthName, statusOf } from "@/words";
+
+/** A line of the list. The list does not say whether a person has decided; only the open case knows. */
+type Line = CaseSummary & { decision?: Case["decision"] };
 
 /** Where a case is, in a pill; a case at work also has a moving mark. */
-export function CaseStatus({ one }: { one: CaseSummary }) {
+export function CaseStatus({ one }: { one: Line }) {
   const { text, tone } = statusOf(one);
   return (
     <StatusPill tone={tone} className="gap-1 text-[13px] tracking-normal">
@@ -24,7 +27,7 @@ function Title({ one, sameMonth }: { one: CaseSummary; sameMonth: boolean }) {
   return <>{one.title.slice(0, -month.length)}<span className="sr-only">{month}</span></>;
 }
 
-function CaseCard({ one, open, sameMonth, onOpen }: { one: CaseSummary; open: boolean; sameMonth: boolean; onOpen: () => void }) {
+function CaseCard({ one, open, sameMonth, onOpen }: { one: Line; open: boolean; sameMonth: boolean; onOpen: () => void }) {
   return (
     <button
       type="button"
@@ -41,7 +44,7 @@ function CaseCard({ one, open, sameMonth, onOpen }: { one: CaseSummary; open: bo
   );
 }
 
-type Props = { cases: CaseSummary[]; /** the case that is open below */ openId: string; /** all are of the month in the heading */ sameMonth: boolean; onOpen: (id: string) => void };
+type Props = { cases: Line[]; /** the case that is open below */ openId: string; /** all are of the month in the heading */ sameMonth: boolean; onOpen: (id: string) => void };
 
 /** The cards, one for each case. */
 export function CaseCards({ cases, openId, sameMonth, onOpen }: Props) {

@@ -99,7 +99,7 @@ describe("the control tower's screens", () => {
     ["/cases", "There is no case yet."],
     ["/approvals", "Nothing waits for a person."],
     ["/agents", "No agent is described yet."],
-    ["/quality", "Nothing is measured yet."],
+    ["/quality", "Not run yet: no release has gone through these tests."],
   ])("%s says when there is nothing", async (path, words) => {
     serve(from(EMPTY));
     mount(path);

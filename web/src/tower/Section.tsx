@@ -36,13 +36,15 @@ type Props = {
   /** a better word for the state than the usual one */
   pill?: ReactNode;
   id?: string;
+  /** stays under the step, open or folded */
+  foot?: ReactNode;
   children?: ReactNode;
 };
 
 const FRAME: Partial<Record<NodeState, string>> = { idle: "border-dashed", unused: "border-dashed", active: "bg-card border-primary ring-2 ring-primary/30" };
 
 /** One step of the case. */
-export function Section({ title, who, state, row = null, current, result, pill, id, children }: Props) {
+export function Section({ title, who, state, row = null, current, result, pill, id, foot, children }: Props) {
   const heading = useId();
   const content = useId();
   const [chosen, setChosen] = useState<boolean | null>(null); // null: nobody has folded or unfolded it by hand
@@ -68,6 +70,7 @@ export function Section({ title, who, state, row = null, current, result, pill, 
       </header>
       {state === "failed" && row?.found ? <p className="mt-1 text-bad">{row.found}</p> : null}
       <div id={content} hidden={!open} className="mt-2.5 space-y-2.5">{open ? children : null}</div>
+      {foot ? <div className="mt-1.5">{foot}</div> : null}
     </section>
   );
 }

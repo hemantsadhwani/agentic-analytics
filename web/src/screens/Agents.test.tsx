@@ -29,7 +29,7 @@ describe("Agents", () => {
     openScreen("/agents", { "/api/agents": agents, "/api/quality": { ...quality, scores: [...quality.scores].reverse() } });
     expect(await cardOf("Investigation")).toHaveTextContent("Last score: 97% in release-abc1234 · pass mark 90%");
     expect(await cardOf("Demand agent")).toHaveTextContent("Last score: not measured yet");
-    expect(await cardOf("Action")).toHaveTextContent("Last 24 hoursNot measured yet");
+    expect(await cardOf("Action")).toHaveTextContent("Last 24 hoursNo numbers yet");
   });
 
   it("still shows the cards when the scores cannot be read", async () => {

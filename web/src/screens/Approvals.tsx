@@ -21,15 +21,25 @@ export function Approvals() {
   );
 }
 
+const useAudit = () => useQuery({ queryKey: towerKeys.audit, queryFn: getAudit });
+
+/** The cases that an approver said yes to. One that still waits here has a yes that opened no ticket. */
+function useSaidYes(): Set<string> {
+  const audit = useAudit().data;
+  const yes = audit?.ok ? audit.body.rows.filter((row) => row.about === "case" && (row.decision === "approve" || row.decision === "edit")) : [];
+  return new Set(yes.map((row) => row.id));
+}
+
 function Waiting() {
   const waiting = useQuery({ queryKey: towerKeys.approvals, queryFn: getApprovals });
+  const saidYes = useSaidYes();
   return (
     <section aria-labelledby="waiting-h" className="space-y-3">
       <h2 id="waiting-h" className="text-lg font-semibold">Waiting for a person</h2>
       <Loaded query={waiting} what="what waits" empty={(list) => (list.actions.length ? null : "Nothing waits for a person.")}>
         {(list) => (
           <ul className="space-y-3">
-            {list.actions.map((one) => <WaitingTicket key={one.case_id} waiting={one} />)}
+            {list.actions.map((one) => <WaitingTicket key={one.case_id} waiting={one} yesKept={saidYes.has(one.case_id)} />)}
           </ul>
         )}
       </Loaded>
@@ -41,7 +51,7 @@ function Waiting() {
 }
 
 function AuditTrail() {
-  const audit = useQuery({ queryKey: towerKeys.audit, queryFn: getAudit });
+  const audit = useAudit();
   return (
     <section aria-labelledby="audit-h" className="space-y-3">
       <h2 id="audit-h" className="text-lg font-semibold">Audit trail: every decision</h2>

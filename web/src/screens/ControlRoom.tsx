@@ -1,10 +1,10 @@
 // The first screen, and the whole demo path: start a run, watch the cases appear, follow one to its ticket.
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { Tile } from "@agentic/console-kit/tile";
-import { getSummary, towerKeys, type CaseList, type CaseSummary, type ReplayStarted, type Summary } from "@/api/tower";
+import { getSummary, towerKeys, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Step, type Summary } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
 import { CaseCards } from "@/tower/CaseCards";
@@ -13,15 +13,15 @@ import { Drawing } from "@/tower/Drawing";
 import { FeedbackLine } from "@/tower/FeedbackLine";
 import { partStates, watching } from "@/tower/parts";
 import { ReplayStart } from "@/tower/ReplayStart";
-import { atRest, useCase, useCases, useClock } from "@/tower/useTower";
-import { monthName } from "@/tower/words";
+import { atRest, useBoard, useCase, useCases, useClock } from "@/tower/useTower";
+import { monthName } from "@/words";
 
 export const HEADLINE = "A multi-agent system that watches sales, explains what changed and proposes the next step. A person approves.";
 
 const MOST_CARDS = 5; // as many as one run opens
 const TILES_MS = { busy: 3000, quiet: 30_000 };
-/** New cases may still appear this long after the button was pressed. */
-const CASES_APPEAR_MS = 30_000;
+/** New cases may still appear this long after the button was pressed: the first look of a day starts cold. */
+const CASES_APPEAR_MS = 120_000;
 
 /** The four numbers in one line, when a case needs the room. */
 function LowTiles({ now }: { now: Summary }) {
@@ -76,22 +76,22 @@ function useRun() {
   };
 }
 
-/** The run's cases in the order they appeared; without a run, the newest cases that are still open. */
+/** The run's cases as the service orders them: the biggest miss first. Without a run: the newest open ones. */
 function casesToShow({ cases }: CaseList, run: string): CaseSummary[] {
-  if (run) return cases.filter((one) => one.replay_run === run).reverse().slice(0, MOST_CARDS);
-  return cases.filter((one) => one.status !== "close").slice(0, MOST_CARDS);
+  return cases.filter((one) => (run ? one.replay_run === run : one.status !== "close")).slice(0, MOST_CARDS);
 }
 
-/** What the watcher does until the first case appears. */
-function Watching({ started }: { started: ReplayStarted | null }) {
-  return (
-    <p role="status" className="rounded-lg border-l-4 border-primary bg-wash-info px-4 py-3 text-lg">
-      {started
-        ? `Code is comparing ${monthName(started.month)} with its forecast. Each line of sales outside its range opens a case.`
-        : "No case of this replay is here yet."}
-    </p>
-  );
+/** The cards with the open case as it is now: it is read more often than the list. */
+const upToDate = (cases: CaseSummary[], open: Case | null) => cases.map((one) => (one.id === open?.id ? { ...one, status: open.status, closed_as: open.closed_as ?? null, decision: open.decision } : one));
+
+/** What stands in for the cards while the run has no case. */
+function noCaseYet(started: ReplayStarted | null, inTime: boolean): string {
+  if (!started) return "No case of this replay is here. A replay is shown only to whoever started it, and for 7 days. Press the button to start your own.";
+  if (!inTime) return "The watcher has opened no case in two minutes, so something is wrong with this run. Press the button to start another one.";
+  return `Code is comparing ${monthName(started.month)} with its forecast. Each line of sales outside its range opens a case.`;
 }
+
+const Watching = ({ words }: { words: string }) => <p role="status" className="rounded-lg border-l-4 border-primary bg-wash-info px-4 py-3 text-lg">{words}</p>;
 
 function Heading({ run, started, cases }: { run: string; started: ReplayStarted | null; cases: CaseSummary[] }) {
   const month = started?.month ?? cases[0]?.month;
@@ -103,32 +103,46 @@ function Heading({ run, started, cases }: { run: string; started: ReplayStarted 
   );
 }
 
+/** The list and the tiles are read again whenever the open case moves, so no number stays behind it. */
+function useFreshNumbers(status: Step | undefined) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!status) return;
+    void client.invalidateQueries({ queryKey: towerKeys.cases() });
+    void client.invalidateQueries({ queryKey: towerKeys.summary });
+  }, [client, status]);
+}
+
 /** The first screen: what the tower is doing now. */
 export function ControlRoom() {
   const { run, started, chosen, start, open } = useRun();
-  const sinceStart = useClock(started !== null) - (started?.at ?? 0);
-  const list = useCases(started !== null && sinceStart < CASES_APPEAR_MS);
-  const cases = list.data?.ok ? casesToShow(list.data.body, run) : [];
-  const openId = chosen || (run ? (cases[0]?.id ?? "") : "");
-  const one = useCase(openId);
-  const openCase = one.data?.ok ? one.data.body : null;
+  const inTime = useClock(started !== null) - (started?.at ?? 0) < CASES_APPEAR_MS;
+  const list = useCases(started !== null && inTime);
+  const listed = list.data?.ok ? casesToShow(list.data.body, run) : [];
+  const openId = chosen || (run ? (listed[0]?.id ?? "") : "");
+  const caseQuery = useCase(openId);
+  const boardQuery = useBoard(openId);
+  const openCase = caseQuery.data?.ok ? caseQuery.data.body : null;
+  const board = boardQuery.data?.ok ? boardQuery.data.body : null;
+  const cases = upToDate(listed, openCase);
+  useFreshNumbers(openCase?.status);
   return (
     <Page title="Control room" intro={<span className="block text-balance">{HEADLINE}</span>}>
       <div className="space-y-3">
         <ReplayStart onStarted={start} />
         <Tiles busy={cases.some((each) => !atRest(each)) || started !== null} low={run !== "" || openId !== ""} />
         <div data-stop>
-          <Drawing states={openCase ? partStates(openCase) : watching(started !== null)} />
+          <Drawing states={openCase ? partStates(openCase, board) : watching(started !== null && inTime)} />
         </div>
         <section aria-label="The cases" data-stop className="space-y-1.5">
           <Heading run={run} started={started} cases={cases} />
           <Loaded query={list} what="the cases" empty={() => (run || cases.length ? null : "There is no open case. Press the button to close a past month again.")}>
-            {() => (cases.length ? <CaseCards cases={cases} openId={openId} onOpen={open} sameMonth={run !== ""} /> : <Watching started={started} />)}
+            {() => (cases.length ? <CaseCards cases={cases} openId={openId} onOpen={open} sameMonth={run !== ""} /> : <Watching words={noCaseYet(started, inTime)} />)}
           </Loaded>
         </section>
         {openId ? (
           <section aria-label="The open case">
-            <CaseView id={openId} query={one} inPlace />
+            <CaseView caseQuery={caseQuery} boardQuery={boardQuery} inPlace />
           </section>
         ) : null}
         <FeedbackLine />

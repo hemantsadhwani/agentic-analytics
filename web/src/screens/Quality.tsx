@@ -17,7 +17,7 @@ export function Quality() {
         {(all) => (
           <>
             <Part id="scores-h" title="Scores by agent and release" about="Each agent answers its own test questions with the real models before a release.">
-              {all.scores.length ? <ScoreTable scores={all.scores} labelledBy="scores-h" /> : <Nothing>Nothing is measured yet.</Nothing>}
+              {all.scores.length ? <ScoreTable scores={all.scores} labelledBy="scores-h" /> : <Nothing>Not run yet: no release has gone through these tests.</Nothing>}
             </Part>
             <Part id="feedback-h" title="Feedback by week" about="Decisions, thumbs and failed checks are counted. No free text is kept. The counts are small, so they show no trend.">
               {all.feedback.length ? <FeedbackWeeks counts={all.feedback} /> : <Nothing>Nobody has given feedback yet.</Nothing>}

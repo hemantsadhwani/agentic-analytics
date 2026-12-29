@@ -1,4 +1,4 @@
-import { agentName } from "@/oversight/words";
+import { agentName } from "@/words";
 import type { PromptCalls } from "./types";
 
 /** One agent's prompts in one answer, with the version it ran. */
