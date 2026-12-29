@@ -54,7 +54,6 @@ max-statements = 50
 "agentic_reporting/data/graphdb.py" = ["T20"]
 "agentic_reporting/agents/report/reviews.py" = ["T20"]
 "agentic_reporting/data/schema_graph.py" = ["T20"]
-"agentic_reporting/agents/sales_chat/blocks.py" = ["T20"]
 "agentic_reporting/agents/sales_chat/chat.py" = ["T20"]
 "agentic_reporting/api/demo_api.py" = ["T20"]
 "forecasting/pipeline.py" = ["T20"]

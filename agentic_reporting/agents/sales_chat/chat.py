@@ -304,7 +304,8 @@ def series_answer(lr: LinkResult, result: QueryResult) -> str | None:
     2013-01; lowest ...; latest full month 2013-10: ..., +36.5% on 2013-09. 2013-11 and 2013-12
     are partial: the data stops on 2013-11-29." Partial periods are left out of highest, lowest
     and latest, as the tiles leave them out. None when the rows are not one series."""
-    from agentic_reporting.agents.sales_chat.blocks import _change, _sum, additive, partial_periods
+    from agentic_reporting.agents.sales_chat.blocks import additive, partial_periods
+    from agentic_reporting.agents.sales_chat.blocks.figures import _change, _sum
     if not lr.time_grain or not lr.metrics or len(result.rows) < 2:
         return None
     cols = result.columns
@@ -350,7 +351,8 @@ def group_answer(lr: LinkResult, result: QueryResult, question: str) -> str | No
     1,605,019.86; lowest Germany 810,091.49; 12,303,763.89 in total." The model listed every
     group with every decimal (the bars already show them). None for a ranking question (top or
     bottom N keeps the model), a time series, or rows that are not one name and one number."""
-    from agentic_reporting.agents.sales_chat.blocks import _sum, additive, human
+    from agentic_reporting.agents.sales_chat.blocks import additive, human
+    from agentic_reporting.agents.sales_chat.blocks.figures import _sum
     if (lr.time_grain or not lr.metrics or lr.rank or _TOP_N_RE.search(question)
             or len(result.rows) < GROUP_ANSWER_MIN_ROWS):
         return None
