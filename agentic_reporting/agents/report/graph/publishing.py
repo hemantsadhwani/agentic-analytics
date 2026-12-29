@@ -13,6 +13,7 @@ from agentic_reporting.core.store import StateStore, open_store
 
 
 def render_node(state: ReportState) -> dict[str, Any]:
+    """The Markdown report, with any number still unsupported replaced by a mark."""
     md, unverified, checked = render(state)
     return {"report_md": md, "unverified": unverified, "numbers_checked": checked}
 
@@ -24,6 +25,7 @@ def report_key(state: ReportState) -> str:
 
 
 def preview_key(thread: str) -> str:
+    """Where the approver's preview is kept."""
     return f"previews/{check_thread(thread)}.html"
 
 
@@ -52,6 +54,7 @@ def write_preview(state: ReportState, blobs: BlobStore | None = None) -> str:
 
 
 def audit_row(state: ReportState, decision: str, published: str | None) -> dict[str, Any]:
+    """What the audit trail keeps about one decision."""
     label = state.get("model_label") or f"{state.get('provider') or '?'}/?"
     prov, _, model = label.partition("/")
     budget = state.get("budget", {})
@@ -89,6 +92,7 @@ def publish_node(state: ReportState, store: StateStore | None = None,
 
 
 def reject_node(state: ReportState, store: StateStore | None = None) -> dict[str, Any]:
+    """Record the rejection; no file is written."""
     store = store or store_for(state)
     if store is not None:
         audit.record(store, audit_row(state, "rejected", None))

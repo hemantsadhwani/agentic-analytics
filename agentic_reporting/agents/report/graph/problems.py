@@ -12,19 +12,20 @@ def _citation_problems(c: dict[str, Any]) -> list[str]:
             + [f"citation {b} does not match its fact" for b in c.get("bad_citations", [])])
 
 
-def _problems(c: dict[str, Any]) -> list[str]:
+def section_problems(c: dict[str, Any]) -> list[str]:
     """Everything a repair is told: numbers, citations, then the skill's own rules."""
     return [*c["unsupported"], *_citation_problems(c), *c.get("skill_problems", [])]
 
 
 def unsupported_by_section(state: ReportState) -> dict[str, list[str]]:
+    """Numbers that match no fact, by section."""
     return {sid: c["unsupported"] for sid, c in state.get("checks", {}).items()
             if c["unsupported"]}
 
 
 def failing_by_section(state: ReportState) -> dict[str, list[str]]:
     """Every reason a section fails: unsupported, uncited, or a citation that lies."""
-    return {sid: _problems(c) for sid, c in state.get("checks", {}).items() if not c["ok"]}
+    return {sid: section_problems(c) for sid, c in state.get("checks", {}).items() if not c["ok"]}
 
 
 def citation_problems_by_section(state: ReportState) -> dict[str, list[str]]:

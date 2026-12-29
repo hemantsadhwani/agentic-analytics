@@ -16,6 +16,7 @@ REPAIRS = 1
 
 
 class ReportState(TypedDict, total=False):
+    """Everything one run carries, as plain JSON, so any checkpointer can keep it."""
     thread: str
     spec_path: str
     spec_name: str

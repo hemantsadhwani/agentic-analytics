@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from agentic_reporting.agents.report.draft import Repair, draft_section
-from agentic_reporting.agents.report.graph.problems import _problems
+from agentic_reporting.agents.report.graph.problems import section_problems
 from agentic_reporting.agents.report.graph.state import ReportState
 from agentic_reporting.agents.report.skill_checks import SkillChecks, skill_problems
 from agentic_reporting.core.check import RowText, check_section, row_labels
@@ -16,6 +16,7 @@ from agentic_reporting.data.spec import load_spec, spec_version
 
 
 def make_provider(name: str | None) -> Any:
+    """The model provider by name; the offline fake one by default."""
     from agentic_reporting.core.providers import get_provider
     return get_provider(name or "fake")
 
@@ -136,7 +137,8 @@ def check_node(state: ReportState) -> dict[str, Any]:
 
 
 def repair_node(state: ReportState, provider: Any = None) -> dict[str, Any]:
-    failing = {sid: _problems(c) for sid, c in state["checks"].items() if not c["ok"]}
+    """Draft the failing sections again, once, told what was wrong."""
+    failing = {sid: section_problems(c) for sid, c in state["checks"].items() if not c["ok"]}
     out = _draft_many(state, provider, list(failing), failing)
     out["repairs_left"] = state.get("repairs_left", 0) - 1
     out["repaired"] = [*state.get("repaired", []), *failing]

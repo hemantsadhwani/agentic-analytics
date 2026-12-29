@@ -12,10 +12,13 @@ from agentic_reporting.agents.report.graph.problems import failing_by_section
 from agentic_reporting.agents.report.graph.publishing import publish_node, reject_node, render_node
 from agentic_reporting.agents.report.graph.state import ReportState
 from agentic_reporting.agents.report.graph.trace_summaries import (
-    _check_summary,
-    _draft_summary,
-    _fetch_summary,
-    _query_summary,
+    check_summary,
+    draft_summary,
+    fetch_summary,
+    publish_summary,
+    query_summary,
+    render_summary,
+    repair_summary,
 )
 from agentic_reporting.agents.report.graph.writing import (
     check_node,
@@ -31,16 +34,19 @@ from agentic_reporting.core.store import StateStore
 
 
 def route_after_draft(state: ReportState) -> str:
+    """Draft the next section, or check when all are drafted."""
     return "draft" if state.get("cursor", 0) < len(state["spec"]["sections"]) else "check"
 
 
 def route_after_check(state: ReportState) -> str:
+    """Repair while a section fails and a repair is left; else the gate."""
     if failing_by_section(state) and state.get("repairs_left", 0) > 0:
         return "repair"
     return "gate"
 
 
 def route_after_gate(state: ReportState) -> str:
+    """Reject or render, as the person decided."""
     return "reject" if state.get("approval") == "rejected" else "render"
 
 
@@ -50,18 +56,8 @@ def route_after_gate(state: ReportState) -> str:
 DRAFT_RETRY = RetryPolicy(max_attempts=3, initial_interval=0.5)
 
 
-def build_graph(checkpointer=None, provider: Any = None, store: StateStore | None = None,
-                blobs: BlobStore | None = None):
-    """Compile the report graph. ``checkpointer=None`` uses an in-memory saver (the gate's
-    ``interrupt()`` needs one). ``provider`` injects a provider into draft/repair (tests).
-    ``store`` / ``blobs`` inject the state store and the blob store; without them each run
-    opens the ones its state names."""
-    if checkpointer is None:
-        from langgraph.checkpoint.memory import InMemorySaver
-        checkpointer = InMemorySaver()
-
-    provider = tracing.wrap(provider)
-
+def _add_nodes(g: StateGraph, provider: Any, store: StateStore | None, blobs: BlobStore | None) -> None:
+    """The ten steps. Every step but the gate is a span in the trace."""
     def draft(state: ReportState) -> dict[str, Any]:
         return draft_node(state, provider)
 
@@ -75,25 +71,22 @@ def build_graph(checkpointer=None, provider: Any = None, store: StateStore | Non
         return reject_node(state, store)
 
     t = tracing.traced_node
-    g = StateGraph(ReportState)
     g.add_node("load", t("load", load_node))
-    g.add_node("query_all", t("query_all", query_all_node, as_type="tool",
-                              summary=_query_summary))
-    g.add_node("fetch", t("fetch", fetch_node, as_type="tool", summary=_fetch_summary))
-    g.add_node("draft", t("draft", draft, as_type="chain", summary=_draft_summary),
+    g.add_node("query_all", t("query_all", query_all_node, as_type="tool", summary=query_summary))
+    g.add_node("fetch", t("fetch", fetch_node, as_type="tool", summary=fetch_summary))
+    g.add_node("draft", t("draft", draft, as_type="chain", summary=draft_summary),
                retry_policy=DRAFT_RETRY)
-    g.add_node("check", t("check", check_node, as_type="guardrail", summary=_check_summary))
-    g.add_node("repair", t("repair", repair, as_type="chain",
-                           summary=lambda o: {"repaired": o.get("repaired")}),
+    g.add_node("check", t("check", check_node, as_type="guardrail", summary=check_summary))
+    g.add_node("repair", t("repair", repair, as_type="chain", summary=repair_summary),
                retry_policy=DRAFT_RETRY)
     g.add_node("gate", gate_node)
-    g.add_node("render", t("render", render_node,
-                           summary=lambda o: {"numbers_checked": o.get("numbers_checked"),
-                                              "unverified": len(o.get("unverified") or [])}))
-    g.add_node("publish", t("publish", publish,
-                            summary=lambda o: {"published_path": o.get("published_path")}))
+    g.add_node("render", t("render", render_node, summary=render_summary))
+    g.add_node("publish", t("publish", publish, summary=publish_summary))
     g.add_node("reject", t("reject", reject))
 
+
+def _add_edges(g: StateGraph) -> None:
+    """Which step follows which: the picture at the top of the package."""
     g.add_edge(START, "load")
     g.add_edge("load", "query_all")
     g.add_edge("query_all", "fetch")
@@ -105,6 +98,20 @@ def build_graph(checkpointer=None, provider: Any = None, store: StateStore | Non
     g.add_edge("render", "publish")
     g.add_edge("publish", END)
     g.add_edge("reject", END)
+
+
+def build_graph(checkpointer=None, provider: Any = None, store: StateStore | None = None,
+                blobs: BlobStore | None = None):
+    """Compile the report graph. ``checkpointer=None`` uses an in-memory saver (the gate's
+    ``interrupt()`` needs one). ``provider`` injects a provider into draft/repair (tests).
+    ``store`` / ``blobs`` inject the state store and the blob store; without them each run
+    opens the ones its state names."""
+    if checkpointer is None:
+        from langgraph.checkpoint.memory import InMemorySaver
+        checkpointer = InMemorySaver()
+    g = StateGraph(ReportState)
+    _add_nodes(g, tracing.wrap(provider), store, blobs)
+    _add_edges(g)
     return g.compile(checkpointer=checkpointer)
 
 
