@@ -6,8 +6,9 @@ import { StatusPill } from "@agentic/console-kit/status-pill";
 import { cn } from "@agentic/console-kit/cn";
 import { utcTime } from "@/components/time";
 import type { Board, Case, Decision, ProposedAction, RuleResult } from "@/api/tower";
-import { DECISIONS, REASONS, RULES, ownerName, statusOf, whyClosed } from "@/words";
+import { DECISIONS, REASONS, RULES, ownerName, statusOf } from "@/words";
 import { Decide, type OpenForm } from "./Decide";
+import { nowSentence } from "./now";
 import { Section } from "./Section";
 import { currentStep, stageOf } from "./stages";
 import { Who, type Doer } from "./Who";
@@ -81,7 +82,7 @@ function Parts({ one, action }: { one: Case; action: ProposedAction }) {
     <>
       {form === "edit" ? null : (
         <div className="grid gap-x-6 gap-y-2.5 lg:grid-cols-[1.7fr_1fr]">
-          <Part title="1. The draft" who="agent">
+          <Part title="1. The draft" who={action.draft_refused ? "code" : "agent"}>
             <Draft action={action} decision={one.decision ?? null} />
             {action.draft_refused ? <DraftNote why={action.draft_refused} /> : null}
           </Part>
@@ -120,7 +121,7 @@ function pillOf(one: Case): ReactNode {
 /** The proposed ticket and what may happen to it. A case that closed without a draft says why. */
 export function Proposal({ one, board }: { one: Case; board: Board | null }) {
   const current = currentStep(one, board) === "decide";
-  if (one.closed_as && !one.action) return <Section title="No ticket" who={[]} state="unused" current={current} result={whyClosed(one.closed_as)} pill={pillOf(one)} />;
+  if (one.closed_as && !one.action) return <Section title="No ticket" who={[]} state="unused" current={current} result={nowSentence(one, board)} pill={pillOf(one)} />;
   return (
     <Section id="decision" title="Propose one ticket" who={["agent", "code", "person"]} state={wholeState(one, board)} pill={pillOf(one)} current={current} result={one.decision ? DECISIONS[one.decision.decision].text : ""}>
       {one.action ? <Parts one={one} action={one.action} /> : null}

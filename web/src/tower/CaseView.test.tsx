@@ -161,7 +161,7 @@ describe("the endings", () => {
     const one = closed({ closed_as: "failed", finding: null, review: null, action: null, rules: [] });
     serve(one, { ...start, rows: start.rows.filter((row) => row.step === "open" || row.step === "close") });
     visit(address);
-    expect(await screen.findByText(`${limit} So the agents did not start.`)).toBeInTheDocument();
+    expect(await screen.findByText(`${limit} So the agents did not start.`, { selector: "[role=status]" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Agents investigate" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forecast team's agent" })).not.toBeInTheDocument();
   });

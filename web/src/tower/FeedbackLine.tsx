@@ -24,7 +24,7 @@ export function FeedbackLine() {
     .filter(({ week, signal }) => week === monday && BY_PEOPLE.has(signal))
     .map(({ signal, count }) => `${SIGNALS[signal]}: ${formatNumber(count)}`);
   return (
-    <p className="flex flex-wrap items-center gap-x-3 rounded-xl border bg-card px-4 py-3">
+    <p className="flex flex-wrap items-center gap-x-3 rounded-xl border bg-card px-4 py-2">
       <strong>Feedback this week</strong>
       <span className="text-ink2">{counts.join(", ") || "None yet"}</span>
       <Link to="/quality" className="ml-auto text-primary underline">What it changes: Quality</Link>

@@ -14,7 +14,8 @@ const AGAIN_MS = 120_000;
 /** Seconds until the yes may be sent again; 0 when it may be sent now. */
 function useWait(since: number): number {
   const now = useClock(true);
-  return Math.max(0, Math.ceil((since + AGAIN_MS - now) / 1000));
+  const left = Math.min(AGAIN_MS, since + AGAIN_MS - now); // the clock ticks once a second, so it may be behind
+  return Math.max(0, Math.ceil(left / 1000));
 }
 
 /** The button that sends the kept yes again. `failed`: the last try is known to have failed. */

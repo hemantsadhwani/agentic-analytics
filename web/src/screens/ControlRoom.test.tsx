@@ -53,6 +53,21 @@ describe("the control room", () => {
     await waitFor(() => expect(cardTitles()[0]).toContain("Rejected"));
   });
 
+  it("leads to the case that needs a person when the open one ended without a ticket", async () => {
+    const quiet = { ...cases.cases.find((one) => one.id === whole.id)!, id: "C-0000000000", title: "All products together sold 10% under forecast in June 2013", status: "close" as const, closed_as: "no_action" as const };
+    const board = { ...boardAt(boardsByStep.wait_for_person, "close"), case_id: quiet.id };
+    serve(whole, boardsByStep.wait_for_person, {
+      "GET /api/tower/cases": { cases: [quiet, ...asListed.cases] },
+      [`GET /api/tower/cases/${quiet.id}`]: { ...caseAt(whole, "close"), id: quiet.id, title: quiet.title, closed_as: "no_action", action: null, rules: [] },
+      [`GET /api/tower/cases/${quiet.id}/board`]: board,
+    });
+    visit(`/?run=${replay.run_id}`);
+    expect(await screen.findByText(/Nothing stood out for a team to act on/, { selector: "[role=status]" })).toBeInTheDocument();
+    await press("Open this case");
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open this case" })).not.toBeInTheDocument();
+  });
+
   it("says whose a replay is when its cases are not here", async () => {
     serve(undefined, undefined, { "GET /api/tower/cases": { cases: [] } });
     visit("/?run=r-somebody-else", VISITOR);

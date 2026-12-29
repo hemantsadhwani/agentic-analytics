@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@agentic/console-kit/button";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { Tile } from "@agentic/console-kit/tile";
 import { getSummary, towerKeys, type Case, type CaseList, type CaseSummary, type ReplayStarted, type Step, type Summary } from "@/api/tower";
@@ -103,6 +105,18 @@ function Heading({ run, started, cases }: { run: string; started: ReplayStarted 
   );
 }
 
+/** When the open case ended without a ticket and another one waits: the way to that one. */
+function NextCase({ open, cases, onOpen }: { open: Case | null; cases: CaseSummary[]; onOpen: (id: string) => void }) {
+  const next = cases.find((one) => one.status === "wait_for_person" && one.id !== open?.id);
+  if (!open?.closed_as || open.ticket || !next) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2">
+      <span><strong>Another case needs a person:</strong> {next.title}</span>
+      <Button type="button" className="ml-auto h-11" onClick={() => onOpen(next.id)}>Open this case <ArrowRight aria-hidden /></Button>
+    </p>
+  );
+}
+
 /** The list and the tiles are read again whenever the open case moves, so no number stays behind it. */
 function useFreshNumbers(status: Step | undefined) {
   const client = useQueryClient();
@@ -145,6 +159,7 @@ export function ControlRoom() {
             <CaseView caseQuery={caseQuery} boardQuery={boardQuery} inPlace />
           </section>
         ) : null}
+        <NextCase open={openCase} cases={cases} onOpen={open} />
         <FeedbackLine />
       </div>
     </Page>

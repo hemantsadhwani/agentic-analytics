@@ -60,7 +60,7 @@ function Steps({ one, board, lost, noBoard, inPlace }: StepsProps) {
   const root = useRef<HTMLDivElement>(null);
   useFollow(root, inPlace);
   return (
-    <div ref={root} data-stop className="space-y-2">
+    <div ref={root} data-stop className="space-y-1.5">
       {inPlace ? <h2 className="text-xl font-bold tracking-tight text-balance">{one.title}</h2> : null}
       <Now one={one} board={board} inPlace={inPlace} />
       {lost ? <p role="alert" className="text-sm">The connection dropped. This is the last state seen; the page keeps trying.</p> : null}

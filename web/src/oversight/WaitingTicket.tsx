@@ -30,7 +30,7 @@ export function WaitingTicket({ waiting, yesKept }: { waiting: WaitingAction; ye
   return (
     <li className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusPill tone="warn">{yesKept ? "Approved, but no ticket yet" : "Waits for a person"}</StatusPill>
+        <StatusPill tone="warn">{yesKept ? "Approved, but no ticket yet" : "Needs a person"}</StatusPill>
         {waiting.replay ? <StatusPill tone="neutral">Replay</StatusPill> : null}
         <span className="text-sm text-muted-foreground">
           {TICKET_KIND[action.kind]} · ticket for {ownerName(action.owner)}

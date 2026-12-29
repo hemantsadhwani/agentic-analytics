@@ -62,7 +62,7 @@ export function Section({ title, who, state, row = null, current, result, pill, 
         <Seconds row={row} />
         {pill ?? <NodePill state={state} className="text-[13px]" />}
         {state === "idle" ? <span aria-hidden className="text-sm whitespace-nowrap text-muted-foreground">Not started</span> : null}
-        {children && !current ? (
+        {children && !current && state !== "idle" ? (
           <Button type="button" variant="link" size="sm" className="px-1" aria-expanded={open} aria-controls={content} aria-label={`${open ? "Hide" : "Show"}: ${title}`} onClick={toggle}>
             {open ? "Hide" : "Show"}
           </Button>
