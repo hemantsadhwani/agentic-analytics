@@ -94,7 +94,7 @@ def test_a_drill_task_from_round_two_splits_inside_its_member() -> None:
 @pytest.fixture(scope="module")
 def store(tmp_path_factory) -> str:
     pytest.importorskip("mcp")
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     return str(build_store(tmp_path_factory.mktemp("fc") / "forecast_store.sqlite"))
 
 

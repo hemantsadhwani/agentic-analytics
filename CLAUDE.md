@@ -224,7 +224,7 @@ agentic_reporting/ingest/   document ingestion (ADR-0038; extra [ingest]): a PDF
                        Terraform infra/modules/app/ingest.tf (ingest_enabled; true in envs/dev and envs/prod since the
                        owner applied the bootstrap lines on 17 Dec 2026). LIVE ON PROD since 17 Dec 2026 (release-13ecfc0;
                        prod's first run: price list, 17 s, 81 chunks, chat cited it; dev since 452f630). The chat does NOT use the
-                       LLM reranker (retrieval.py is eval/tests only). Evals: eval/parser_bench.py,
+                       LLM reranker (eval/retrieval.py). Evals: eval/parser_bench.py,
                        eval/vision_bench.py, eval/ingest_eval.py (sealed questions; held-out verdict FAIL on one gate,
                        docs/evidence/ingestion.md). Samples: samples/make_documents.py (GENERATED from AdventureWorks)
                        Document screening (ADR-0048): SECOND design built, OFF (Terraform document_screening_enabled = false),

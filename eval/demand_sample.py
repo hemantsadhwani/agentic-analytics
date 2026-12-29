@@ -10,7 +10,7 @@ worker re-tests with exactly the pipeline's backtest (``forecasting.backtest.run
 one model at a time), so the pipeline's frame IS what the worker would compute. Reusing it
 keeps the test suite and the offline eval fast while every other step runs for real.
 
-Laptop and CI only (it refuses to run in AWS Lambda). Not imported by either Lambda handler.
+Laptop and CI only (it refuses to run in AWS Lambda). It is in no image: ``eval/`` is never packed.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ class Sample:
 @lru_cache(maxsize=4)
 def sample(db: Path, which: str = "all") -> Sample:
     """Run the pipeline once on ``db`` (cached for the life of the process)."""
-    refuse_in_lambda("demand_agent.sample")
+    refuse_in_lambda("eval.demand_sample")
     import time
 
     from forecasting.pipeline import RunOptions, run

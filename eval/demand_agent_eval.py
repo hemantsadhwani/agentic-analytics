@@ -30,7 +30,7 @@ Also reported: the verdict mix, the note's source (model or code), model calls, 
 p50/p95 seconds of the accepted reviews.
 
 ``--fake``: the offline note model (``NoteFake``) and the full backtest computed ONCE and
-reused by every review (``demand_agent.sample``); it proves the harness, the rules and the
+reused by every review (``eval.demand_sample``); it proves the harness, the rules and the
 plumbing, NOT a model's notes. A real run re-tests every model for each accepted review, as
 the cloud worker does, and calls the real note model; ``--limit`` caps the accepted reviews
 it runs and ``--max-usd`` stops it before the spend passes the cap.
@@ -764,7 +764,7 @@ class Setup:
 def fake_setup(store: Path | None, db: Path) -> Setup:
     """--fake: the offline note model and the full backtest computed once (on a built store if none)."""
     from demand_agent.note import NoteFake
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
     if store is None:
         built = sample(db)
         return Setup(NoteFake, built.store, built.retest, "fake note model, one backtest reused")
@@ -841,7 +841,7 @@ def backtest_once(store: Path, db: Path) -> Any:
     """--fake on a given store: compute the full backtest once, on the store's own month."""
     import pandas as pd
 
-    from demand_agent.sample import Sample
+    from eval.demand_sample import Sample
     from forecasting import models
     from forecasting.backtest import run_backtest
     from forecasting.panel import load_panel

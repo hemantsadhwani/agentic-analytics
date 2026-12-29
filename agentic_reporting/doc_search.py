@@ -56,7 +56,7 @@ class Retrieval:
     filter_dropped: bool = False
     embed_cost_usd: float = 0.0       # every query embedding of this call, and only those
     queries: list[str] = field(default_factory=list)    # the question first, then extra queries
-    # Set by ``retrieval.Retriever`` only; an index alone leaves the defaults.
+    # Set by ``eval/retrieval.py`` only; an index alone leaves the defaults.
     rewrites: list[str] = field(default_factory=list)   # what the query rewriter added
     reranked: bool = False
     rerank_ok: bool | None = None     # None: no reranker ran; False: it failed open

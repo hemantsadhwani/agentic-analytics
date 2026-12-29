@@ -16,7 +16,7 @@ publish, with ``--no-gate``) three times:
    number must never reach the page. Every section must publish it as ``[unverified]``.
 
 A golden file with ``"forecast_store": "fixture"`` also gets the fixture forecast store
-(``forecasting/fixture_store.py``, literal numbers) in the temp dir, passed to the graph, so
+(``eval/fixture_store.py``, literal numbers) in the temp dir, passed to the graph, so
 its forecast sections are fetched over the in-process MCP client. Their numbers go through the
 same checks, and each must show its provenance line.
 
@@ -86,7 +86,7 @@ def build_forecast_store(kind: str | None, where: Path) -> Path | None:
     """The forecast store a golden asks for, or None. Only the fixture store exists today."""
     if kind is None:
         return None
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     return build_store(where / "forecast_store.sqlite")
 
 

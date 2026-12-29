@@ -490,7 +490,7 @@ def test_golden_forecast_answers_invent_no_number(aw, tmp_path):
     from agentic_reporting.demo_api import public
     from agentic_reporting.forecast_chat import Forecasts
     from agentic_reporting.providers.fake import FactsFakeProvider, FakeToolPicker
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     store = str(build_store(tmp_path / "fixture_store.sqlite"))
     states = []
     for q in _golden("chat_forecast_questions.json"):

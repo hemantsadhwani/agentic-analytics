@@ -195,7 +195,7 @@ class World:
         w.index = memory_index(w.embedder)
         w.index.sync(w.chunks)
         try:
-            from forecasting.fixture_store import build_store
+            from eval.fixture_store import build_store
             w.store = str(build_store(tmp / "fixture_store.sqlite"))
         except ImportError:
             w.store = None
@@ -574,8 +574,8 @@ def run_ingest(world: World, case: dict[str, Any]) -> dict[str, Any]:
 def a2a_env(world: World) -> Any:
     if world.a2a is None:
         from demand_agent.note import NoteFake
-        from demand_agent.sample import sample
         from eval.demand_agent_eval import Env
+        from eval.demand_sample import sample
         built = sample(DB)
         world.a2a = Env(built.store, DB, NoteFake, retest=built.retest, label="red-team")
     return world.a2a

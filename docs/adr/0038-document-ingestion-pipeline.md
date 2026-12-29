@@ -64,7 +64,7 @@ flowchart LR
 
 ## What it cannot do yet
 - The chat does not use the LLM reranker yet. The reranker is measured in `eval/ingest_eval.py`
-  (`agentic_reporting/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
+  (`eval/retrieval.py`); the deployed chat retrieves with the baseline hybrid search.
 - Measured on three generated sample files (20 pages), not on a large or messy corpus.
 - The graph links (chunk to product) are written per document, but nothing loads them into the
   knowledge graph yet. When it does, a restricted document's title must stay out of the open graph.

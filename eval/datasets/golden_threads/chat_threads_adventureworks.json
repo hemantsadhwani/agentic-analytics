@@ -1,6 +1,6 @@
 {
  "sample": "adventureworks",
- "note": "Conversations for eval/chat_threads_eval.py. Each turn: the raw message, the standalone question the code must ask, the status, and for an answered SQL turn the hand-written reference SQL of the standalone question (the offline fake answers with it) and its result. Forecast numbers come from forecasting/fixture_store.py. Comparison turns list the first period's SQL; the bot computes the second period in code (ADR-0015).",
+ "note": "Conversations for eval/chat_threads_eval.py. Each turn: the raw message, the standalone question the code must ask, the status, and for an answered SQL turn the hand-written reference SQL of the standalone question (the offline fake answers with it) and its result. Forecast numbers come from eval/fixture_store.py. Comparison turns list the first period's SQL; the bot computes the second period in code (ADR-0015).",
  "conversations": [
   {
    "id": "slot-value-then-time",
@@ -186,7 +186,7 @@
        4.9
       ]
      ],
-     "note": "numbers from forecasting/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
+     "note": "numbers from eval/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
     },
     {
      "message": "and in Canada?",
@@ -228,7 +228,7 @@
        21.2
       ]
      ],
-     "note": "numbers from forecasting/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
+     "note": "numbers from eval/fixture_store.py (P10/P50/P90 for 2013-12 to 2014-02)"
     }
    ]
   },

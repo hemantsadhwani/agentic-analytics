@@ -154,7 +154,7 @@ SLICE = ["req:unknown-series", "req:too-short", "req:outside-record", "req:malfo
 
 @pytest.fixture(scope="module")
 def store_matches(golden) -> bool:
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
     built = sample(ev.DB)
     with mk.connect(built.store) as conn:
         return mk.history_sha(mk.history_rows(conn)) == golden["history_sha256"]
@@ -188,5 +188,5 @@ def test_the_case_file_is_the_builders_output_on_this_store(store_matches) -> No
     can differ by platform; the eval then re-derives the data cases, as its docstring says)."""
     if not store_matches:
         pytest.skip("this platform's store differs from the one the case file was built from")
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
     assert mk.OUT.read_text(encoding="utf-8") == mk.text_of(mk.build(sample(ev.DB).store))

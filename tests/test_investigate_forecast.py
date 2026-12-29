@@ -1,6 +1,6 @@
 """Forecast evidence (agentic_reporting/investigate/forecast_evidence.py) on the fixture store.
 
-The fixture store (forecasting/fixture_store.py) is typed in: its backtest has the total and
+The fixture store (eval/fixture_store.py) is typed in: its backtest has the total and
 the two categories in 2013-01, 2013-10 and 2013-11 (Bikes 2013-10 is outside its band), and
 its forecasts cover 2013-12 .. 2014-02. Calls go through the forecast MCP server in process.
 The scope and the actual units come from AdventureWorks.
@@ -17,7 +17,7 @@ pytest.importorskip("mcp")
 from agentic_reporting.investigate import completeness, cuts, dims  # noqa: E402
 from agentic_reporting.investigate import forecast_evidence as fe  # noqa: E402
 from agentic_reporting.investigate.plan import Completeness, Period, Periods, ScopeFilter  # noqa: E402
-from forecasting.fixture_store import build_store  # noqa: E402
+from eval.fixture_store import build_store  # noqa: E402
 
 AW = Path(__file__).resolve().parent.parent / "samples" / "adventureworks.sqlite"
 pytestmark = pytest.mark.skipif(not AW.is_file(), reason="needs samples/adventureworks.sqlite")

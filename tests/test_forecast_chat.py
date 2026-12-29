@@ -1,7 +1,7 @@
 """Forecast questions in the chatbot (ADR-0018): offline, fixture store, in-process MCP.
 
 The tiny database below gives the value index its names (categories, a subcategory, a
-product, regions, a country); the fixture forecast store (``forecasting/fixture_store.py``)
+product, regions, a country); the fixture forecast store (``eval/fixture_store.py``)
 gives the numbers. No model is called: the picker is ``FakeToolPicker`` (a word table) or a
 stub, the prose is ``FactsFakeProvider``.
 """
@@ -31,7 +31,8 @@ from agentic_reporting.providers.converse_provider import (  # noqa: E402
     BedrockConverseProvider,
     input_schema,
 )
-from forecasting import client, contracts, fixture_store, mcp_server, tools  # noqa: E402
+from eval import fixture_store  # noqa: E402
+from forecasting import client, contracts, mcp_server, tools  # noqa: E402
 
 SCHEMA = """
 CREATE TABLE DimProductCategory (ProductCategoryKey INTEGER PRIMARY KEY,

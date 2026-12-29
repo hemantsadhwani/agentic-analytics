@@ -672,7 +672,7 @@ def build_env(fake: bool, store: str | None) -> Env:
         docs = documents_for(DB, "retrieve", FakeRagProvider(), "fake")
         if store is None:
             try:
-                from forecasting.fixture_store import build_store
+                from eval.fixture_store import build_store
                 store = str(build_store(Path(tmp.name) / "fixture_store.sqlite"))
             except ImportError:
                 store = None

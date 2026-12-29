@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     if not DB.is_file():
         print(f"CHAT-THREADS-EVAL FAIL: {DB} is missing; run python samples/load_adventureworks.py")
         return 1
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     convs = json.loads(GOLDEN.read_text(encoding="utf-8"))["conversations"]
     failures = reference_failures(convs)
     known = known_sql(convs)

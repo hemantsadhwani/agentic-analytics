@@ -1,7 +1,7 @@
 """The worker (``demand_agent/worker.py``, ADR-0036): one review from the agent's own data.
 
 Runs against a real forecast store, built once per session from AdventureWorks by the real
-pipeline (``demand_agent.sample``, about 30 s), and the pipeline's own backtest frame as the
+pipeline (``eval.demand_sample``, about 30 s), and the pipeline's own backtest frame as the
 re-test (the worker re-tests with exactly that backtest, one model at a time). Every other step
 is real: the refusals, both integrity checks, the verdict, the checked note (``NoteFake``) and
 the conditional writes. Skipped without ``samples/adventureworks.sqlite``.
@@ -41,7 +41,7 @@ TRACE = "trace-worker-0001"
 
 @pytest.fixture(scope="session")
 def built():
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
     return sample(DB)
 
 

@@ -192,7 +192,7 @@ def test_a_child_that_fails_or_hangs_is_an_error_and_leaves_no_process(panel, mo
 
 def test_the_timing_check_reads_only_and_reports_equality(panel, monkeypatch, tmp_path) -> None:
     """``{"check": "retest", "compare": true}``: seconds per model, and split == plain."""
-    from demand_agent.sample import sample
+    from eval.demand_sample import sample
 
     built = sample(DB)
     monkeypatch.setattr("demand_agent.worker.SPLIT", ("naive",))   # compare a quick model

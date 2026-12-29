@@ -1,6 +1,6 @@
 """Forecast numbers in a report (ADR-0013): a section whose rows come from a forecast tool.
 
-The forecast store here is the fixture store (``forecasting/fixture_store.py``): literal
+The forecast store here is the fixture store (``eval/fixture_store.py``): literal
 numbers, so every assertion can be checked by eye. Bikes, the category these tests ask for:
 
     period   p10  p50  p90  same_period_last_year  change_vs_last_year_pct
@@ -30,7 +30,7 @@ from agentic_reporting.providers.fake import (  # noqa: E402
 from agentic_reporting.render_html import chart_html  # noqa: E402
 from agentic_reporting.spec import SectionSpec, load_spec  # noqa: E402
 from conftest import SALES_SPEC  # noqa: E402
-from forecasting.fixture_store import build_store  # noqa: E402
+from eval.fixture_store import build_store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTLOOK_SPEC = ROOT / "eval" / "datasets" / "specs" / "forecast_outlook.yaml"

@@ -47,7 +47,7 @@ SUMMARY = "Reseller accounts for 111.8% of the fall, while Internet moved the ot
 @pytest.fixture(scope="module")
 def june_store(tmp_path_factory) -> str:
     """The fixture store plus June 2013's backtest row for the total (outside its band)."""
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     path = build_store(tmp_path_factory.mktemp("fc") / "forecast_store.sqlite")
     conn = sqlite3.connect(path)
     with conn:

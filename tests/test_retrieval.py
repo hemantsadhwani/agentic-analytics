@@ -14,7 +14,7 @@ from agentic_reporting.embeddings import FakeEmbedder
 from agentic_reporting.providers.base import LLMResponse, ProviderUnavailable
 from agentic_reporting.providers.pricing import UnknownPrice
 from agentic_reporting.providers.testing import FakeProvider
-from agentic_reporting.retrieval import (
+from eval.retrieval import (
     CANDIDATES_MARKER,
     BedrockReranker,
     FakeReranker,

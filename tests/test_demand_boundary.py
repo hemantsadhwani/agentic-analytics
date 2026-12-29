@@ -23,7 +23,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWED = ("agentic_reporting.tokens", "agentic_reporting.identity", "agentic_reporting.providers",
            "agentic_reporting.tracing", "agentic_reporting.jsonlines")
-LOCAL_ONLY = ("demand_agent.devkeys", "demand_agent.sample", "demand_agent.conformance",
+LOCAL_ONLY = ("demand_agent.devkeys", "eval.demand_sample", "demand_agent.conformance",
               "demand_agent.__main__")
 HANDLERS = ("demand_agent.lambda_front", "demand_agent.worker")
 
@@ -142,7 +142,7 @@ REFUSE = {
                "import demand_agent.devkeys as d\n"
                "os.environ['AWS_LAMBDA_FUNCTION_NAME'] = 'f'\nd.DevKeys()",
     "conformance": "import demand_agent.conformance",
-    "sample": "from pathlib import Path\nfrom demand_agent.sample import sample\n"
+    "sample": "from pathlib import Path\nfrom eval.demand_sample import sample\n"
               "sample(Path('samples/adventureworks.sqlite'))",
     "local mode": "from demand_agent.__main__ import main\n"
                   "main(['--db', 'x', '--store', 'y'])",

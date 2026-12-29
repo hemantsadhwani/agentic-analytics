@@ -24,7 +24,7 @@ promotion and data-note chunks from the warehouse) beside the uploaded files' ch
 chat's index does. A look-alike row elsewhere can win a place.
 
 **Arms.** ``baseline`` = keyword + vectors, rank fusion. ``rewrite``, ``rerank`` and ``both``
-add the optional steps of ``agentic_reporting.retrieval``; ``tokyo`` reranks with the managed
+add the optional steps of ``eval.retrieval``; ``tokyo`` reranks with the managed
 Bedrock Rerank API in Tokyo (a reference only: the passages leave Mumbai). The keep rule is in
 the question file.
 
@@ -247,7 +247,7 @@ def providers(args: argparse.Namespace) -> Any:
 
 
 def retriever_for(arm: str, index: Any, args: argparse.Namespace, llm: Any) -> Any:
-    from agentic_reporting.retrieval import (
+    from eval.retrieval import (
         BedrockReranker,
         FakeReranker,
         FakeRewriter,
@@ -267,7 +267,7 @@ def retriever_for(arm: str, index: Any, args: argparse.Namespace, llm: Any) -> A
 
 
 def ndcg5(ranked: list[str], gains: dict[str, float]) -> float:
-    from agentic_reporting.retrieval_metrics import ndcg_at_k
+    from eval.retrieval_metrics import ndcg_at_k
     return ndcg_at_k(ranked, gains, 5)
 
 
@@ -286,7 +286,7 @@ class Bench:
 def run_arm(arm: str, bench: Bench, answer: bool) -> dict[str, Any]:
     """One arm over every question: its ranking (and answers), scored per split."""
     from agentic_reporting.rag import answer_from_documents
-    from agentic_reporting.retrieval_metrics import summarise
+    from eval.retrieval_metrics import summarise
     questions, corpus, args, llm, spend = (bench.questions, bench.corpus, bench.args, bench.llm,
                                            bench.spend)
     r = retriever_for(arm, corpus["index"], args, llm)

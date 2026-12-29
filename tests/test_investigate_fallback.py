@@ -53,7 +53,7 @@ JUNE_CHANNEL = "By channel: Reseller -5,937 (111.8% of the fall); Internet +626 
 def june_store(tmp_path_factory) -> str:
     """The fixture store plus June 2013's one-month-ahead backtest row for the total, with the
     values the deployed store holds (p10 10,784, p50 11,505, p90 20,197, actual 9,662)."""
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     path = build_store(tmp_path_factory.mktemp("fc") / "forecast_store.sqlite")
     conn = sqlite3.connect(path)
     with conn:
@@ -237,7 +237,7 @@ def test_inside_the_band_the_code_line_says_inside() -> None:
     """The fixture store's November 2013 backtest: actual 1,547, p50 1,540, inside its band."""
     import tempfile
 
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     store = str(build_store(Path(tempfile.mkdtemp()) / "forecast_store.sqlite"))
     movers = "Reseller accounts for 228.8% of the rise, while Internet moved the other way."
     p = RoleFake(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],
@@ -255,7 +255,7 @@ def test_december_with_a_store_gets_no_forecast_line() -> None:
     the data-gap lead already says why."""
     import tempfile
 
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     store = str(build_store(Path(tempfile.mkdtemp()) / "forecast_store.sqlite"))
     kept = "Reseller accounts for 102.8% of the fall, while Internet moved the other way."
     p = RoleFake(Plan=[plan(*STANDARD_TASKS)], CutPicks=[cuts("channel", "product_category")],

@@ -7,7 +7,7 @@
                                                  # prose; misses are measurements, exit 0
 
 Names resolve against ``samples/adventureworks.sqlite``; the numbers come from the fixture
-forecast store (``forecasting/fixture_store.build_store``), written to a temporary folder,
+forecast store (``eval/fixture_store.build_store``), written to a temporary folder,
 so the eval is hermetic. Golden file: ``eval/datasets/golden/chat_forecast_questions.json``.
 
 Per question it scores:
@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", help="the provider's model, e.g. google.gemma-3-12b-it")
     ap.add_argument("--out", help="write every question's result as JSON (eval/results/)")
     args = ap.parse_args(argv)
-    from forecasting.fixture_store import build_store
+    from eval.fixture_store import build_store
     real = real_provider(args.provider, args.model) if args.provider != "fake" else None
     label = f"{args.provider}/{real.model}" if real else "fake/tool-picker-fake-1"
     if not DB.is_file():
@@ -192,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         out = {"provider": args.provider, "model": real.model if real else label.split("/")[1],
                "date": date.today().isoformat(), "golden": GOLDEN.relative_to(ROOT).as_posix(),
-               "store": "forecasting/fixture_store.py (hermetic fixture)", "passed": passed,
+               "store": "eval/fixture_store.py (hermetic fixture)", "passed": passed,
                "total": len(golden), "cost_usd": round(cost, 6), "questions": records,
                "controls": {"ok": not cfails, "lines": clines}}
         Path(args.out).write_text(json.dumps(out, indent=1, default=str) + "\n", encoding="utf-8")

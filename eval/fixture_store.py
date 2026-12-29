@@ -3,7 +3,7 @@
 ``build_store(path)`` writes it with ``store.write_store``. Nothing is random and nothing is
 trained: every number below is typed in, so a reader can check any test by eye.
 
-Why it lives in the package and not in ``tests/``: the golden eval (``eval/report_eval.py``)
+Why it lives in ``eval/`` and not in ``tests/``: the golden eval (``eval/report_eval.py``)
 needs it too, and importing from ``tests/`` only works when ``tests/`` happens to be on the
 path. ``tests/forecast_fixtures.py`` re-exports it, so the older tests import it unchanged.
 

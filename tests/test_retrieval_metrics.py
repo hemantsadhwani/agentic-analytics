@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from agentic_reporting.retrieval_metrics import (
+from eval.retrieval_metrics import (
     full_recall_at_k,
     ndcg_at_k,
     recall_at_k,
