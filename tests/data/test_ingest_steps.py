@@ -81,7 +81,8 @@ def render(data: bytes, page: int, scale: float = pdfpages.PAGE_RENDER_SCALE) ->
 
 @pytest.fixture(autouse=True)
 def _memo_renders(monkeypatch):
-    monkeypatch.setattr(describe, "render_page", render)
+    for module in (describe.document, describe.planned_calls, describe.readers):
+        monkeypatch.setattr(module, "render_page", render)
 
 
 # --- stores and settings -----------------------------------------------------------------------

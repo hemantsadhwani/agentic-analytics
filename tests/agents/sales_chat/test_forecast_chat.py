@@ -354,14 +354,14 @@ class Replays(fake.FakeToolPicker):
 @pytest.fixture
 def mcp_calls(monkeypatch) -> list[tuple[str, dict[str, Any]]]:
     """Every tool call the route sends over MCP, as (name, arguments)."""
-    from agentic_reporting.agents.sales_chat import forecast_chat
+    from agentic_reporting.agents.sales_chat.forecast_chat import route
     sent: list[tuple[str, dict[str, Any]]] = []
-    real = forecast_chat.call
+    real = route.call
 
     def spy(fc, name, args):
         sent.append((name, dict(args)))
         return real(fc, name, args)
-    monkeypatch.setattr(forecast_chat, "call", spy)
+    monkeypatch.setattr(route, "call", spy)
     return sent
 
 

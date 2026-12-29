@@ -91,7 +91,7 @@ def test_build_reads_metadata_only_never_a_data_row(sales_db, monkeypatch):
         conn.set_authorizer(auth)
         return conn
 
-    monkeypatch.setattr("agentic_reporting.data.schema_graph.connect_ro", spying_connect)
+    monkeypatch.setattr("agentic_reporting.data.schema_graph.build.connect_ro", spying_connect)
     g = build_schema_graph(sales_db)
     assert len(_kind(g, "table")) == 3
     assert reads and all(t.startswith("sqlite_") for t in reads)
