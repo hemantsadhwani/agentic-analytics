@@ -3,35 +3,115 @@
 **Sales Control Tower: a multi-agent system that watches sales, explains what changed and proposes the
 next step. A person approves.**
 
-The control tower is being built now ([plan](docs/plans/2026-12-29-sales-control-tower.md)). It is not live
-yet. Everything below runs today: checked answers, reports, forecasts, investigations and a second agent.
-
-**Live:** https://d3qg87rr4x62it.cloudfront.net (production, on AWS in Mumbai) ·
-dev: https://d1u48d0s5pms0q.cloudfront.net
-
-## The whole product
-
 ```mermaid
 flowchart LR
-    U[Person in a browser] --> C[Chat: ask a sales question]
-    U --> R[Report run: monthly or quarterly]
-    W[(Sales warehouse, read-only)] --> C
-    W --> R
-    F[Forecast job: tests models, keeps the fair winner] --> C
-    F --> R
-    C --> K[Code checks every number]
-    R --> K
-    K -- chat answer --> U
-    K -- report draft --> A[An approver says yes, then it is published]
+    D[New sales data] --> W{Watcher: code. Inside the forecast range?}
+    W -- no --> C[Case]
+    C --> I[Investigation team: a planner and four specialists]
+    I -->|A2A| R[Demand agent: another team reviews the forecast]
+    R --> P[Action agent drafts one ticket; rules in code check it]
+    P --> H{A person decides}
+    H -- yes, over MCP --> T[Ticket: built-in store or Jira]
+    H -.-> F[Feedback]
+    T -.-> F
+    F -.->|files| M[Improvement team: a test, a fix, a pull request]
 ```
+
+- **The watcher is code, not an agent.** It compares each closed month with its forecast. A miss opens a case.
+- **The agents explain and draft.** A deterministic checker, plain code, reads every number they write.
+- **No ticket without a yes.** An approver decides on each one, and code opens it once.
+- **MCP** is the open protocol for calling a tool. **A2A** is the open protocol for giving another agent a job.
+
+| | State on 29 Dec 2026 |
+|---|---|
+| The control tower: watcher, cases, action agent, approvals, improvement team | **Built, not deployed yet.** Tested offline with scripted models; not run on real models ([plan and record](docs/plans/2026-12-29-sales-control-tower.md)) |
+| Chat, reports, forecasts, investigations, the demand agent | **Live:** https://d3qg87rr4x62it.cloudfront.net (production, on AWS in Mumbai) · dev: https://d1u48d0s5pms0q.cloudfront.net |
+
+New here? [**Follow one case, file by file**](docs/guide/start_here.md).
 
 The data is AdventureWorks, Microsoft's public sample warehouse (MIT licence). No real
 company data is used.
+
+## Try it
+
+**The control tower, offline.** No cloud, no key, no cost. It needs Python 3.12 or later. The third line downloads the public sample data once.
+
+```
+pip install -e ".[all]"
+make samples
+python samples/load_adventureworks.py
+python -m eval.tower_eval --fake        # each replay month, from the watcher to "waiting for a person"
+python -m eval.action_eval --fake       # 16 ticket drafts, each checked by code
+```
+
+A **replay** is a past month of the sample data, run again. The models here are scripted, so this shows the workflow
+and says nothing about a model's writing.
+
+**What is live today.** Open the [live site](https://d3qg87rr4x62it.cloudfront.net) and type one of these:
+
+| Type this | It answers |
+|---|---|
+| What were sales in 2013? | $49,926,384.5 |
+| What was the profit on Mountain Bikes this quarter vs last year? | 652,009.1 vs 371,726.6, +75.4% |
+| What is the forecast for Bikes in Germany next quarter? | 256 a month, with a low and a high |
+
+Each answer costs a fraction of a US cent. Sign in with any Google account, or with an account that an admin made; there is no
+self sign-up for passwords. Approvers are named by an admin, never by Google.
+
+<details>
+<summary>Run it with no cloud and no key (commands)</summary>
+
+The offline `fake` model writes plain sentences from the facts. It proves the pipeline, not
+a model's writing.
+
+```
+pip install -e ".[all]"
+make demo                                     # drafts a report, then PAUSES at the gate
+make resume THREAD=<thread> DECISION=approve  # approve as the approver role
+make list                                     # the audit log
+python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in 2013?"
+python -m agentic_reporting.agents.report.skills list       # the report skills
+python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake
+make forecast                                 # the forecast job, on the sample warehouse
+pytest -q                                     # the tests
+```
+
+More commands:
+
+```
+python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite \
+    [--out FOLDER] [--checkpoint-db .agentic_reporting/checkpoints.sqlite] [--thread T] \
+    [--user ID] [--role approver] \
+    [--provider fake|bedrock-converse|ollama] [--max-usd X] [--max-llm-calls N] [--no-gate] \
+    [--forecast-store forecasting/out/forecast_store.sqlite]
+python -m agentic_reporting.agents.report.run --skill monthly-business-review [same options as --spec]
+python -m agentic_reporting.agents.report.run --resume --thread T --decision approve|reject --role approver [--user ID] [--note "..."]
+python -m agentic_reporting.agents.report.run --resume --thread T --drafts-out FOLDER   # then --edit SECTION FILE REASON with approve
+python -m agentic_reporting.agents.report.run --resume --thread T        # continue a crashed run
+python -m agentic_reporting.agents.report.run --list
+python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "<question>"
+python -m agentic_reporting.agents.sales_chat.chat --user asha --db samples/adventureworks.sqlite "<question>"
+python -m agentic_reporting.agents.sales_chat.session threads --user asha    # also: show, memory, forget
+python -m eval.report_eval --fake                          # golden reports
+python -m eval.chat_eval --fake                            # golden chat questions
+python -m eval.chat_threads_eval                           # follow-ups and memory
+python -m eval.forecast_chat_eval                          # forecast questions
+```
+
+On the command line, `--user` and `--role` are typed in, not checked. A refused decision
+exits with code 3 and changes nothing. `--no-gate` skips the person and is for tests only;
+the audit row says so. Private mode (`make demo-private`) uses a local Ollama model, and a
+test proves no other network connection is tried.
+
+</details>
 
 ## What it does
 
 | Part | In one sentence | Why it is built this way |
 |---|---|---|
+| Sales Control Tower (built, not deployed yet) | New sales data, or a replay of a past month, starts it. A miss opens a case; agents explain it, the demand agent reviews the forecast, one ticket is drafted, and an approver decides. A live board shows each step. | [ADR-0053](docs/adr/0053-sales-control-tower.md), [0054](docs/adr/0054-how-the-agents-talk.md), [0055](docs/adr/0055-one-action-behind-an-approval.md), [runbook](docs/runbooks/control_tower.md) |
+| Feedback and improvement (built, not deployed yet) | Every yes, no, edit, thumb and failed check becomes one small record. A second team of agents turns failures into a failing test and a changed prompt or spec, as a pull request. Its proof on real models has not run. | [ADR-0056](docs/adr/0056-one-feedback-record.md), [0058](docs/adr/0058-the-improvement-team.md), [runbook](docs/runbooks/improvement_team.md) |
+| Versions (built, not deployed yet) | Prompts are files. Each agent has an `agent.yaml`. A release record holds the hash of every prompt, and a gate asks 34 fixed questions of the real models before prod. The gate has not run on them yet. | [ADR-0057](docs/adr/0057-prompts-agents-and-releases-have-versions.md) |
 | Reports | A report is drafted from read-only SQL, code checks every number in it, and a person approves it before it is published. | [ADR-0001](docs/adr/0001-report-from-facts.md), [0002](docs/adr/0002-deterministic-number-checker.md), [0017](docs/adr/0017-reports-as-skills.md) |
 | Chat | You ask in plain English; code turns the question into one safe, read-only query and checks the numbers in the answer. | [ADR-0006](docs/adr/0006-governed-analytics-chatbot.md), [0015](docs/adr/0015-two-period-questions-in-code.md), [0021](docs/adr/0021-follow-up-questions-in-code.md) |
 | Knowledge graph | A question about how names relate ("which resellers in Ontario are a Value Added Reseller?") is answered by one read-only Cypher query over the knowledge graph in Amazon Neptune. The graph runs as a graph session: when nobody asks, it costs only its storage. | [ADR-0007](docs/adr/0007-knowledge-graph-problem-and-ontology-layer.md), [0030](docs/adr/0030-knowledge-graph-on-neptune-graph-sessions.md) |
@@ -138,66 +218,6 @@ accounts. The sales assistant is the only caller we operate. No streaming and no
 the `demand-planner` group, set by an admin. The agent's card is public at
 `/.well-known/agent-card.json` on its own address (linked from the panel).
 
-## Try it
-
-Open the [live site](https://d3qg87rr4x62it.cloudfront.net) and type one of these:
-
-| Type this | It answers |
-|---|---|
-| What were sales in 2013? | $49,926,384.5 |
-| What was the profit on Mountain Bikes this quarter vs last year? | 652,009.1 vs 371,726.6, +75.4% |
-| What is the forecast for Bikes in Germany next quarter? | 256 a month, with a low and a high |
-
-Each answer costs a fraction of a US cent. Sign in with any Google account, or with an account that an admin made; there is no
-self sign-up for passwords. Approvers are named by an admin, never by Google.
-
-<details>
-<summary>Run it with no cloud and no key (commands)</summary>
-
-The offline `fake` model writes plain sentences from the facts. It proves the pipeline, not
-a model's writing.
-
-```
-pip install -e ".[all]"
-make demo                                     # drafts a report, then PAUSES at the gate
-make resume THREAD=<thread> DECISION=approve  # approve as the approver role
-make list                                     # the audit log
-python -m agentic_reporting.agents.sales_chat.chat --db samples/adventureworks.sqlite "What were sales in 2013?"
-python -m agentic_reporting.agents.report.skills list       # the report skills
-python -m agentic_reporting.agents.report.run --skill monthly-business-review --provider fake
-make forecast                                 # the forecast job, on the sample warehouse
-pytest -q                                     # the tests
-```
-
-More commands:
-
-```
-python -m agentic_reporting.agents.report.run --spec specs/sales_mbr.yaml --db samples/sales.sqlite \
-    [--out FOLDER] [--checkpoint-db .agentic_reporting/checkpoints.sqlite] [--thread T] \
-    [--user ID] [--role approver] \
-    [--provider fake|bedrock-converse|ollama] [--max-usd X] [--max-llm-calls N] [--no-gate] \
-    [--forecast-store forecasting/out/forecast_store.sqlite]
-python -m agentic_reporting.agents.report.run --skill monthly-business-review [same options as --spec]
-python -m agentic_reporting.agents.report.run --resume --thread T --decision approve|reject --role approver [--user ID] [--note "..."]
-python -m agentic_reporting.agents.report.run --resume --thread T --drafts-out FOLDER   # then --edit SECTION FILE REASON with approve
-python -m agentic_reporting.agents.report.run --resume --thread T        # continue a crashed run
-python -m agentic_reporting.agents.report.run --list
-python -m agentic_reporting.agents.sales_chat.ask --db samples/sales.sqlite "<question>"
-python -m agentic_reporting.agents.sales_chat.chat --user asha --db samples/adventureworks.sqlite "<question>"
-python -m agentic_reporting.agents.sales_chat.session threads --user asha    # also: show, memory, forget
-python -m eval.report_eval --fake                          # golden reports
-python -m eval.chat_eval --fake                            # golden chat questions
-python -m eval.chat_threads_eval                           # follow-ups and memory
-python -m eval.forecast_chat_eval                          # forecast questions
-```
-
-On the command line, `--user` and `--role` are typed in, not checked. A refused decision
-exits with code 3 and changes nothing. `--no-gate` skips the person and is for tests only;
-the audit row says so. Private mode (`make demo-private`) uses a local Ollama model, and a
-test proves no other network connection is tried.
-
-</details>
-
 ## How it is built
 
 ```mermaid
@@ -235,6 +255,10 @@ flowchart LR
 
 Terraform builds all of it from `infra/modules/app` and `infra/envs/dev`. Nothing runs when
 nobody asks, so an idle day costs about nothing.
+
+The control tower adds four Lambda functions (the tower's steps, the tickets server, the improvement team, the nightly
+feedback file) and two Step Functions state machines. They are in the Terraform and not deployed yet:
+[the first deploy](docs/runbooks/first_deploy_of_the_tower.md) lists what it adds.
 
 <details>
 <summary>The cloud in more detail</summary>
@@ -302,12 +326,15 @@ retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The 
 
 | Folder | What is there |
 |---|---|
+| [docs/guide/start_here.md](docs/guide/start_here.md) | One case, from the watcher to the ticket, file by file |
 | [docs/guide](docs/guide/README.md) | Thirteen short pages: every design choice in plain English |
 | [docs/adr](docs/adr/) | One page per decision, each with a diagram first (numbered 0001 to 0059; not every number is used) |
 | [docs/runbooks](docs/runbooks/dev_deploy.md) | How to deploy dev and prod to AWS step by step, and what was measured |
 
 ## What it cannot do yet
 
+- **The control tower is not deployed.** The seconds and the dollars of a case are not measured. No ticket has been opened in the real Jira.
+- The improvement team's proof on real models has not run, so nothing is claimed for it.
 - The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
@@ -366,20 +393,21 @@ an MCP tool instead of SQL; its numbers go through the same checker. An approved
 
 | Folder | What is in it |
 |---|---|
-| `agentic_reporting/` | The product: report graph, checker, chat, sign-in claims, web API, stores |
+| `agentic_reporting/` | The product: `agents/` (one folder for each agent), `workflows/tower/` (the control tower), `core/` (what they share), `data/`, `api/` ([README](agentic_reporting/README.md)) |
 | `agentic_reporting/agents/investigation/` | "Why did it change?" investigations: gate, measure, planner, the four agents, checker, writer, run record (ADR-0035) |
 | `demand_agent/` | The demand-planning agent: card, sign-in rules, task store, worker, verdict rules, note (ADR-0036). `agentic_reporting/core/demand_review/` is the caller's side |
 | `skills/` | The report skills (monthly and quarterly business reviews) and the investigation playbook `investigate-a-change/` (agents, rules and caps, prompts) |
 | `specs/` | `metrics.yaml` (one meaning per business word), `documents.yaml` (the only text the document index may read), `data_notes/`, and two small test specs |
 | `web/` | The React console; the Investigate page is `web/src/screens/Investigate.tsx` with its run board in `web/src/screens/investigate/` |
 | `forecasting/` | The forecast job, the gate, the forecast store and the MCP server |
+| `sales_pipeline/` | Sales files through raw, silver and gold (ADR-0047) |
 | `finetuning/` | Fine-tuning: `reader/` (question reader: verified data set generator, 11,376 examples), `train_job.py` (the Nova training request), `data/`, `models/` (model cards; weights never in git) |
 | `ontology/` | The business words as an ontology (OWL, SKOS, SHACL), generated from the specs |
 | `eval/` | Golden sets and model benchmarks; results in `eval/results/`. `investigate_eval.py` measures investigations in four arms, A to D (`--fake` runs offline in CI) |
 | `tests/` | The tests |
 | `samples/` | Small synthetic databases and the AdventureWorks loader |
 | `infra/` | Terraform for AWS, the web page, the zip and image builders, the smoke test |
-| `docs/` | The guide, the decision pages, the runbook, diagrams (draw.io) |
+| `docs/` | The guide, the decision pages, the runbooks, diagrams (draw.io) |
 | `deploy/k8s/` | An older Kubernetes option (a CronJob up to the gate); not the main path |
 
 Other built parts that are not on the main path: Neo4j as the free test engine
@@ -425,6 +453,7 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0031 the web console: React, typed blocks, AG-UI](docs/adr/0031-web-console-react-spa-typed-blocks-ag-ui.md) ·
 [0032 the tuned question reader](docs/adr/0032-tuned-question-reader.md) ·
 [0033 what the ontology fixes, measured](docs/adr/0033-ontology-measured-with-and-without.md) ·
+[0034 red team and guardrails](docs/adr/0034-red-team-and-guardrails.md) ·
 [0035 "why did it change?" investigations](docs/adr/0035-multi-agent-investigations.md) ·
 [0036 a demand-planning agent over A2A](docs/adr/0036-demand-planning-agent-over-a2a.md) ·
 [0037 one trace per question and review: OpenTelemetry GenAI on CloudWatch](docs/adr/0037-observability-opentelemetry-genai-on-cloudwatch.md) ·
@@ -443,12 +472,12 @@ for the graph in CI (the same Cypher runs on Neptune and on Neo4j;
 [0051 the demand agent stays on Lambda (AgentCore Runtime tried)](docs/adr/0051-demand-agent-stays-on-lambda.md) ·
 [0052 AWS Context drafts things and links, not metrics (tried)](docs/adr/0052-aws-context-drafts-things-not-metrics.md) ·
 [0053 the Sales Control Tower: the data starts the work (built, not deployed yet)](docs/adr/0053-sales-control-tower.md) ·
-[0054 how the agents talk](docs/adr/0054-how-the-agents-talk.md) ·
-[0055 one action behind an approval (not built yet)](docs/adr/0055-one-action-behind-an-approval.md) ·
-[0056 one feedback record](docs/adr/0056-one-feedback-record.md) ·
-[0057 prompts, agents and releases have versions](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
-[0058 the improvement team (built, its proof not run yet)](docs/adr/0058-the-improvement-team.md) ·
-[0059 one folder for each agent, and lean code (not built yet)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
+[0054 how the agents talk (built, not deployed yet)](docs/adr/0054-how-the-agents-talk.md) ·
+[0055 one action behind an approval (built, not deployed yet)](docs/adr/0055-one-action-behind-an-approval.md) ·
+[0056 one feedback record (built, not deployed yet)](docs/adr/0056-one-feedback-record.md) ·
+[0057 prompts, agents and releases have versions (built; its gate has not run on real models)](docs/adr/0057-prompts-agents-and-releases-have-versions.md) ·
+[0058 the improvement team (built, not deployed yet; its proof has not run)](docs/adr/0058-the-improvement-team.md) ·
+[0059 one folder for each agent, and lean code (done; five files still too long)](docs/adr/0059-one-folder-per-agent-and-lean-code.md)
 
 Also: [the one-page map of business words](docs/spine.md),
 [architecture](docs/architecture.md), [the data](docs/data/README.md).
