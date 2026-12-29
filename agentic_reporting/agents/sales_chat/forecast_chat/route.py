@@ -32,11 +32,13 @@ NOT_SET_UP = ("Forecasts are not set up here, so I cannot answer a forecast ques
 
 
 def list_tools(fc: Forecasts) -> list[dict[str, Any]]:
+    """The tools the forecast server offers, each with its input schema."""
     from forecasting.client import list_tools as listed
     return listed(store=fc.store, transport=fc.transport)
 
 
 def call(fc: Forecasts, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Call one forecast tool over MCP; the table it returned."""
     from forecasting.client import call_tool
     return call_tool(name, args, store=fc.store, transport=fc.transport)
 
@@ -105,18 +107,25 @@ def forecast_answer(question: str, warehouse: Warehouse, fc: Forecasts | None,
                            "repaired": repaired, "problems": problems, "resolved": resolved,
                            "dropped": dropped, "offered": [t["name"] for t in offered]})
     if problems:
-        ans.text = "I will not call a forecast tool I cannot check: " + " ".join(problems)
-        if "from_period" in resolved:
-            ans.text += (" Ask for future months as 'next month', 'next quarter' or 'next N "
-                         "months'; past months can be compared as 'forecast vs actual'.")
-        if len(offered) == 1 and (needs := [k for k in offered[0]["input_schema"].get(
-                "required", []) if k not in resolved]):
-            ans.text += (f" This question needs {offered[0]['name']}, which needs "
-                         f"{' and '.join(needs)}; the question gives none"
-                         + (", so name one month, such as 'next month'." if "period" in needs
-                            else "."))
+        ans.text = _unsafe_pick_text(problems, resolved, offered)
         return ans
     return run_tool(ans, fc, CheckedCall(choice, resolved, notes), answer_provider)
+
+
+def _unsafe_pick_text(problems: list[str], resolved: dict[str, Any], offered: list[dict[str, Any]]) -> str:
+    """Why no tool was called, and how to ask instead when code knows it."""
+    text = "I will not call a forecast tool I cannot check: " + " ".join(problems)
+    if "from_period" in resolved:
+        text += (" Ask for future months as 'next month', 'next quarter' or 'next N "
+                 "months'; past months can be compared as 'forecast vs actual'.")
+    if len(offered) != 1:
+        return text
+    needs = [k for k in offered[0]["input_schema"].get("required", []) if k not in resolved]
+    if needs:
+        text += (f" This question needs {offered[0]['name']}, which needs "
+                 f"{' and '.join(needs)}; the question gives none"
+                 + (", so name one month, such as 'next month'." if "period" in needs else "."))
+    return text
 
 
 def run_tool(ans: ChatAnswer, fc: Forecasts, checked: CheckedCall, answer_provider: Any) -> ChatAnswer:
@@ -151,6 +160,7 @@ def run_tool(ans: ChatAnswer, fc: Forecasts, checked: CheckedCall, answer_provid
 
 
 def assumptions(meta: dict[str, Any], notes: list[str], resolved: dict[str, Any]) -> list[str]:
+    """What the answer rests on: the unit, the model, the range and how the words were read."""
     from agentic_reporting.agents.report.render import forecast_line
     out = ["the forecasts are units sold, internet and reseller orders together (the governed "
            f"metric {UNIT_METRIC})",

@@ -25,6 +25,7 @@ VOCAB = set(tokens(
 
 @dataclass
 class Understood:
+    """What code read from the question: the resolved names and the words that are left."""
     resolved: dict[str, Any]           # tool-argument names → values code found
     notes: list[str]                   # how each name was read, for the assumptions
     rest: str                          # the question's words without the names
@@ -76,6 +77,7 @@ def series_slots(category: str | None, territory: str | None) -> dict[str, Any]:
 
 
 def name_note(m: Any) -> str:
+    """How one name was read, and what else the same words could mean, for the assumptions."""
     note = f"'{m.phrase}' read as {m.label} = {m.value!r}"
     return note + "".join(f" (the same words are also a {a})" for a in m.alternatives)
 

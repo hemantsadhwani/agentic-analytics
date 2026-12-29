@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat import _fmt
@@ -56,6 +57,7 @@ def _series_label(series: str | None) -> str:
 
 
 def _limited(items: list[str], sep: str = ", ") -> str:
+    """The first items; when there are more, the words that send the reader to the table."""
     shown = sep.join(items[:MAX_ITEMS])
     return shown + (f"{sep.strip() or ','} and the rest are in the table" if len(items) > MAX_ITEMS
                     else "")
@@ -126,33 +128,46 @@ def months_sentence(columns: list[str], rows: list[list[Any]]) -> str:
     quarter. Every number passed the checker, yet three months read as three alternatives.
     Code knows which number belongs to which month, so code writes this sentence."""
     at = {c: i for i, c in enumerate(columns)}
-
-    def label(r: list[Any]) -> str:
-        cat = r[at["category"]] if "category" in at else None
-        ter = r[at["territory"]] if "territory" in at else None
-        return f"{cat or 'all products'}{f' in {ter}' if ter else ''}"
-
-    def value(r: list[Any]) -> str:
-        v = r[at["p50"]]
-        return _fmt(v) if is_number(v) else "no forecast"
-
-    series = list(dict.fromkeys(label(r) for r in rows))
-    periods = list(dict.fromkeys(str(r[at["period"]]) for r in rows))
+    points = [_MonthPoint(_series_of_row(at, r), str(r[at["period"]]), r[at["p50"]]) for r in rows]
+    series = list(dict.fromkeys(p.series for p in points))
+    periods = list(dict.fromkeys(p.period for p in points))
     lead = "Expected units sold"
     middle = "(p50, the middle forecast)"
     if len(series) == 1:
-        body = (f"{lead} for {series[0]} {middle}: "
-                + join_with_and([f"{value(r)} in {r[at['period']]}" for r in rows]))
-        mids = {r[at["p50"]] for r in rows}
-        if len(rows) > 1 and len(mids) == 1 and all(is_number(m) for m in mids):
+        body = f"{lead} for {series[0]} {middle}: " + _by_month(points)
+        if len(points) > 1 and len({p.p50 for p in points}) == 1 and all(is_number(p.p50) for p in points):
             # Bikes in Germany: 256, 256, 256 looked like a fault on the chart (9 Dec 2026).
             body += (". The middle forecast is flat: the model found no trend or season it "
                      "could rely on, so it carries one level forward; the range shows the spread")
     elif len(periods) == 1:
         body = (f"{lead} in {periods[0]} {middle}: "
-                + join_with_and([f"{label(r)} {value(r)}" for r in rows]))
+                + join_with_and([f"{p.series} {p.value}" for p in points]))
     else:
         body = f"{lead} {middle}: " + "; ".join(
-            f"{name}: " + join_with_and([f"{value(r)} in {r[at['period']]}" for r in rows
-                                  if label(r) == name]) for name in series)
+            f"{name}: " + _by_month([p for p in points if p.series == name]) for name in series)
     return body + ". The table shows the low-to-high range (p10 to p90)."
+
+
+@dataclass(frozen=True)
+class _MonthPoint:
+    """One row of a forecast: whose it is, its month and its middle value."""
+    series: str
+    period: str
+    p50: Any
+
+    @property
+    def value(self) -> str:
+        """The middle value as written in the sentence."""
+        return _fmt(self.p50) if is_number(self.p50) else "no forecast"
+
+
+def _by_month(points: list[_MonthPoint]) -> str:
+    """"570 in 2013-12, 540 in 2014-01 and 590 in 2014-02"."""
+    return join_with_and([f"{p.value} in {p.period}" for p in points])
+
+
+def _series_of_row(at: dict[str, int], row: list[Any]) -> str:
+    """Whose forecast a row is, in words: "Bikes in Germany", or "all products"."""
+    category = row[at["category"]] if "category" in at else None
+    territory = row[at["territory"]] if "territory" in at else None
+    return f"{category or 'all products'}{f' in {territory}' if territory else ''}"

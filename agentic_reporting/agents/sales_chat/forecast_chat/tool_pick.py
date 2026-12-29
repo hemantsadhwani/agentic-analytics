@@ -20,6 +20,7 @@ PICK_PROMPT = prompts.load("sales_chat", "forecast_pick")
 
 def pick_message(question: str, resolved: dict[str, Any], problems: list[str] | None = None,
                  previous: dict[str, Any] | None = None) -> str:
+    """The picker's input: the question, the resolved values, and after a bad pick its problems."""
     parts = [QUESTION_MARKER, question, "", RESOLVED_MARKER, json.dumps(resolved, sort_keys=True)]
     if problems:
         parts += ["", "REPAIR: your previous choice was rejected by the code check.",
@@ -94,14 +95,11 @@ def drop_unasked(tool: str | None, args: dict[str, Any], tools: list[dict[str, A
         return dict(args), {}
     schema = listed[tool]["input_schema"]
     required, props = set(schema.get("required", [])), schema.get("properties", {})
-
-    def asked(k: str) -> bool:
-        if k in required or k in keep:
-            return True
-        if k in INFERRED and k in props and props[k].get("default") is None:
-            return False
-        return k in resolved
-    kept = {k: v for k, v in args.items() if asked(k)}
+    kept: dict[str, Any] = {}
+    for k, v in args.items():
+        lists_all_levels = k in INFERRED and k in props and props[k].get("default") is None
+        if k in required or k in keep or (k in resolved and not lists_all_levels):
+            kept[k] = v
     return kept, {k: v for k, v in args.items() if k not in kept}
 
 

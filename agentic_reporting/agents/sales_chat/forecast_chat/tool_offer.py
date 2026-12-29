@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from agentic_reporting.agents.report.skill_checks import has_word
+
 TIME_KEYS = ("horizon_months", "period", "from_period", "to_period")
 
 
@@ -53,7 +55,6 @@ def offered_tools(rest: str, tools: list[dict[str, Any]], resolved: dict[str, An
     listed tool that fits is offered; if none of its tools fits, they are all offered and the
     check refuses (a refusal, never another tool's answer to a different question). No intent
     word, or none of the rule's tools listed by the server: ``fitting_tools``, as before."""
-    from agentic_reporting.agents.report.skill_checks import has_word
     listed = {t["name"]: t for t in tools}
     # "How well will Bikes sell next quarter?" asks for a forecast, not for its accuracy: the
     # two loose accuracy phrases do not count when the question names months ahead.
