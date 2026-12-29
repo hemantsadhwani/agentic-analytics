@@ -142,6 +142,7 @@ def fix_spelling(question: str) -> tuple[str, list[tuple[str, str]]]:
 
 @dataclass
 class TimeRange:
+    """One period as two dates (both included), and the words and the rule it came from."""
     start: str
     end: str
     phrase: str                 # the words of the question it came from
@@ -149,10 +150,12 @@ class TimeRange:
     column: str | None = None   # the metric's time column, set by the caller
 
     def to_dict(self) -> dict[str, Any]:
+        """The range as plain data."""
         return asdict(self)
 
     @property
     def label(self) -> str:
+        """The range in words; a single day is written once."""
         return self.start if self.start == self.end else f"{self.start} to {self.end}"
 
 
@@ -307,9 +310,11 @@ class TimeGrain:
     phrase: str                 # the words of the question it came from
 
     def expression(self, column: str) -> str:
+        """The SQL that turns the time column into this period."""
         return GRAIN_SQL[self.unit].format(col=column)
 
     def to_dict(self, column: str) -> dict[str, Any]:
+        """The grouping as plain data, for the link and the SQL writer."""
         return {"unit": self.unit, "phrase": self.phrase, "column": column,
                 "expression": self.expression(column), "alias": self.unit}
 
@@ -351,6 +356,7 @@ class TwoRanges:
     whole_year: TimeRange | None = None    # ambiguous only: the other reading
 
     def to_dict(self) -> dict[str, Any]:
+        """Both ranges as plain data."""
         return asdict(self)
 
 
@@ -364,6 +370,7 @@ def shift_back(d: date, months: int, *, keep_month_end: bool = False) -> date:
 
 
 def shift_range(tr: TimeRange, months: int, phrase: str, rule: str) -> TimeRange:
+    """The whole range moved back ``months`` months; a month's last day stays a last day."""
     start = shift_back(date.fromisoformat(tr.start), months)
     end = shift_back(date.fromisoformat(tr.end), months, keep_month_end=True)
     return _range(start, end, phrase, rule)
