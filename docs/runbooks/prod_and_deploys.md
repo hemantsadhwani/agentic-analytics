@@ -511,6 +511,27 @@ anything in prod changes.
     You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy and its attachment. If the
     plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
 
+## Part H: switch on the sales pipeline, Aurora DSQL and long investigations (ADR-0047, 0049, 0050)
+
+Three GitHub variables decide what prod switches on (Settings, Secrets and variables, Actions, Variables).
+The release stays the one dev tested. A switch is a promote of the same release. Unset means off.
+
+| Variable | Values | Off again |
+|---|---|---|
+| `PROD_SALES_PIPELINE` | `true` | the plan guard stops the delete; an owner does it by hand |
+| `PROD_SALES_WAREHOUSE` | `load` (filled, nobody reads it), then `read` | from `read` to `load`: a promote, no deletes |
+| `PROD_LONG_INVESTIGATIONS` | `true` | reserved concurrency 0 on `aref-prod-long` (long_investigations.md, section 6) |
+
+41. Make the case index: `python infra/document_index.py cases --env prod`.
+42. Set `PROD_SALES_PIPELINE=true`, `PROD_SALES_WAREHOUSE=load`, `PROD_LONG_INVESTIGATIONS=true`. Promote. The trial plan of 28 Dec 2026
+   said 81 to add, 16 to change, 0 to destroy. People see no change except the page for long investigations.
+43. Put the 14 sample files into `aref-prod-sales-<account>/incoming/adventureworks/` and start `aref-prod-sales`
+   (sales_pipeline.md, section 3). This run also tells the database who may read.
+44. Compare: `eval.warehouse_parity_eval --names` with prod's names file (sales_pipeline.md, "The warehouse"). No line may say `DIFFERENT`.
+45. Set `PROD_SALES_WAREHOUSE=read`. Promote the same release. **Never set `read` before step 43 is done:** without the
+   names file the app cannot start.
+46. Run the forecast pipeline once, so that forecasts come from the database too.
+
 ## What could fail on the first run (most likely first)
 
 1. **The role cannot be taken on:** `Not authorized to perform sts:AssumeRoleWithWebIdentity`.

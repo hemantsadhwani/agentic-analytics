@@ -28,6 +28,15 @@ python infra/document_index.py cases --env <env>        # "created index cases-.
 **2. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
 Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
 
+**3. Let the new function read the sales database.** Only when `sales_warehouse` is `load` or `read`. Aurora DSQL
+keeps its own list of the AWS roles that may read, and only a run of the sales pipeline writes it. The nightly run
+does it too; until then every job stands still. So start one run right after the deploy. New data is not needed:
+
+```bash
+aws stepfunctions start-execution --state-machine-arn "$(aws stepfunctions list-state-machines \
+  --query "stateMachines[?name=='aref-<env>-sales'].stateMachineArn" --output text)"
+```
+
 The answer to "what do you remember?" names a person's past cases when there are any.
 
 ## 2. Check it after the deploy
@@ -73,6 +82,7 @@ Each step writes one log line, `long_step`: the job, the step, the round, the ti
 
 | What you see | What it means | What to do |
 |---|---|---|
+| `WarehouseUnavailable`, "Cannot assign requested address" | The database does not know this function yet. The network words hide it: they come from the second address that was tried. | Section 1, step 3. A job that still retries (about 3 minutes) then goes on by itself; an older one has failed and must be asked again. |
 | `CheckFailed` | The written answer had a number the checker could not match. Nobody saw it. The line before it names the number. | Read the line. It is a bug or a new kind of wording. |
 | `stopped`, "A new release changed ..." | A release changed what a metric means, or a promotion or data note, while the job ran. New sales data never does this. | The person asks again. |
 | `stopped`, rights lost | The person may no longer read the data. | Nothing. This is the rule working. |

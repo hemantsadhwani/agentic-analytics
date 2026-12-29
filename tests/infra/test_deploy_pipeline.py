@@ -500,6 +500,18 @@ def test_release_json_holds_the_release_record(tmp_path: Path) -> None:
     assert "sales_chat" in release["agents"] and release["specs"]
 
 
+def test_prod_switches_come_from_github_variables_and_are_off_when_unset() -> None:
+    """A part is switched on by promoting the same release again; each name is one Terraform has."""
+    env = load("promote.yml")["jobs"]["prod"]["env"]
+    declared = (INFRA / "envs" / "prod" / "variables.tf").read_text(encoding="utf-8")
+    switches = [("sales_pipeline_enabled", "PROD_SALES_PIPELINE", "false"),
+                ("sales_warehouse", "PROD_SALES_WAREHOUSE", "off"),
+                ("long_investigations_enabled", "PROD_LONG_INVESTIGATIONS", "false")]
+    for terraform_name, variable, off in switches:
+        assert env[f"TF_VAR_{terraform_name}"] == f"${{{{ vars.{variable} || '{off}' }}}}"
+        assert f'variable "{terraform_name}"' in declared
+
+
 def test_document_screening_is_off_in_both_environments() -> None:
     for env in ("dev", "prod"):
         text = (INFRA / "envs" / env / "variables.tf").read_text(encoding="utf-8")

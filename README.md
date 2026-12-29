@@ -334,7 +334,7 @@ retired, and its code removed on 29 Dec 2026 (last held by commit fbe6688). The 
 - **The control tower is on dev only.** There the models cost about $0.0016 for one case, and an investigation took 5 to 9 seconds ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). Nothing of it is measured on prod.
 - The improvement team has never run, and neither has its proof on real models. So nothing is claimed for it.
 - The release gate ran once on the real models, by hand: it refused a release, and the prompt was changed ([the record](docs/runbooks/first_deploy_of_the_tower.md#record)). It has not run inside a promote.
-- The document search is on Amazon S3 Vectors in the code; prod keeps its earlier index file until its next release ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
+- The document search is on Amazon S3 Vectors ([ADR-0041](docs/adr/0041-document-index-on-s3-vectors.md)). Its nearest-vector search is approximate.
 - The password sign-in page was checked from a script, not in a browser (Google sign-in was checked in a browser on prod, 6 Dec 2026).
 - In the cloud, a report runs when someone starts it. No schedule runs reports yet.
 - The first graph question after an idle spell waits a few seconds (6 to 13 s measured) while the Neptune graph session starts; the answer says so.
