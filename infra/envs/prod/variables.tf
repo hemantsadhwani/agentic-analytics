@@ -159,3 +159,15 @@ variable "long_investigations_enabled" {
   type        = bool
   default     = false
 }
+
+variable "improvement_enabled" {
+  description = "The improvement team's weekly run (ADR-0058) in this environment. false: nothing of it exists. Off in prod: it works on what dev recorded."
+  type        = bool
+  default     = false
+}
+
+variable "improvement_github_subject" {
+  description = "The github_subject of infra/bootstrap: who may read the diagnoses from GitHub Actions. Empty: no such role, so improve.yml cannot run."
+  type        = string
+  default     = ""
+}

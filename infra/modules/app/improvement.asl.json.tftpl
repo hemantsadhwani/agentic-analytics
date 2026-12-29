@@ -1,0 +1,73 @@
+{
+  "Comment": "The improvement team's side on AWS (ADR-0058): collect and group the failures, then diagnose each group.",
+  "StartAt": "Collect",
+  "TimeoutSeconds": ${run_seconds},
+  "States": {
+    "Collect": {
+      "Type": "Task",
+      "Comment": "Read the feedback files of the last days and group the failures. Code only.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "collect",
+          "run.$": "$.run"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 30,
+          "MaxAttempts": 1,
+          "BackoffRate": 2,
+          "MaxDelaySeconds": 120
+        }
+      ],
+      "Next": "Collected"
+    },
+    "Collected": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.go",
+          "StringEquals": "diagnose",
+          "Next": "Diagnose"
+        }
+      ],
+      "Default": "Done"
+    },
+    "Diagnose": {
+      "Type": "Task",
+      "Comment": "One agent for each group, at most five at once. Each writes a typed diagnosis, or none.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${function_arn}",
+        "Payload": {
+          "step": "diagnose",
+          "run.$": "$.run"
+        }
+      },
+      "TimeoutSeconds": ${step_seconds},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 1,
+          "BackoffRate": 2,
+          "MaxDelaySeconds": 120
+        }
+      ],
+      "Next": "Done"
+    },
+    "Done": {
+      "Type": "Succeed"
+    }
+  }
+}

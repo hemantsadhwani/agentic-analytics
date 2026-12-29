@@ -83,6 +83,9 @@ module "app" {
   sales_warehouse = var.sales_warehouse
   # ADR-0049: long investigations (Step Functions) and past cases; false = nothing of long_investigation.tf exists
   long_investigations_enabled = var.long_investigations_enabled
+  # ADR-0058: the improvement team's weekly run, and the role its GitHub workflow takes; false = nothing of improvement.tf exists
+  improvement_enabled        = var.improvement_enabled
+  improvement_github_subject = var.improvement_github_subject
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
   # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists
