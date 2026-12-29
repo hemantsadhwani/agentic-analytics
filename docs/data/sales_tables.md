@@ -1,7 +1,8 @@
 # The sales tables: names, columns and places
 
 Made from `specs/sales_tables.yaml` by `python -m sales_pipeline contract --write`. Do not edit by hand.
-The decision is [ADR-0047](../adr/0047-sales-data-pipeline.md). Built and tested offline, not deployed.
+The decision is [ADR-0047](../adr/0047-sales-data-pipeline.md).
+On dev since 28 Dec 2026, live on prod since 29 Dec 2026.
 
 **In one line:** this is what releases 4 (Aurora DSQL) and 6 (AWS Context) may rely on.
 

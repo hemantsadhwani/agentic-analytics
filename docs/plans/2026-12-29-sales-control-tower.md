@@ -168,7 +168,7 @@ Paths are inside `agentic_reporting/`, but for `forecasting/`.
 - `agents/report/approval.py` and `reviews.py`; `core/audit.py`, `ops.py`, `prompt_guard.py` and `check.py`.
 
 ## How to check it
-**As of 29 Dec 2026: points 1 to 3 were done, 2 and 3 on dev ([the record](../runbooks/first_deploy_of_the_tower.md#record)). No record names point 4. Point 5 was seen only by hand, not in a promote. Point 6 has not run. Point 7 is in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md).**
+**As of 29 Dec 2026: points 1 to 3 were done, 2 and 3 on dev ([the record](../runbooks/first_deploy_of_the_tower.md#record)). Point 4 was seen on dev and on prod: the case's page names each agent's prompt hash and the release, and Quality counted the edit; a ticket's outcome was counted on dev only. Point 5 was seen only by hand, not in a promote. Point 6 has not run. Point 7 is in [ADR-0059](../adr/0059-one-folder-per-agent-and-lean-code.md).**
 
 1. Offline: `pytest -q`, every `python -m eval.<name> --fake`, the code map and release record checks, `terraform plan`.
 2. On dev, in a browser: press the replay button on `/` and watch a case reach "waiting for a person".

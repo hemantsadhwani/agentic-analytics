@@ -223,7 +223,7 @@ So silence is not proof that a number is right.
 - One switch, `document_screening_enabled`, default false. Off, the state machine's text is byte for byte the one before; a test holds its fingerprint (`tests/screening.tftest.hcl`).
 - On without ingestion or without a sender list, the plan stops. It does not need the guardrail.
 - The function gains one model, its own counter in the budget table and the listing of its own uploads bucket. With the sales warehouse on, it may also sign in there as the reader, for the clash check. The scan role may read `incoming/`, write one test object, and keep GuardDuty's own rule.
-- The bootstrap lines are written and **not applied**: [the runbook](../runbooks/document_screening.md), section 1.
+- The bootstrap lines were applied on 28 Dec 2026: [the runbook](../runbooks/document_screening.md), section 1.
 - `ingest_approved_senders` is a GitHub secret, because deploy logs of this repository are public.
 
 ### The product's own texts

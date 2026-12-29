@@ -626,6 +626,7 @@ One release, release-103e845, promoted twice. Dev runs the same release. All of 
 | The 3 example investigations | Answered in 9.5, 10.3 and 4.6 seconds. Models: $0.0020, $0.0019 and $0.0014. No task failed |
 | One replay of June 2013, started by a signed-in approver | 5 cases within 10 seconds of the press. The first needed a person within about 30 seconds, three within about 70. One, "Components in France", closed as "No action needed" |
 | Its case "All products sold 16% under forecast in June 2013" | Forecast 11,505 units, sold 9,662, 16.02% under. Investigation 7.7 seconds. Demand agent 32.2 seconds, verdict "Watch this series". The ticket was approved with an edit (reason "Wording") and opened in Jira in 5.5 seconds, with `[Replay]` in its title and the labels `case-<id>` and `replay`. Models: $0.00158 |
+| How that case ran, on its page | It names the investigation skill, the demand agent's note and the ticket prompt, each with its hash, and release-103e845. Quality counted the edit |
 | One demand review, asked by a signed-in person | Completed by the agent, verdict "watch" |
 | One long investigation: "Why did Bikes sales in Europe fall in June 2012?" | Done in under 90 seconds: 2 rounds, 2 model calls, $0.0014 of its $0.05 limit. Its past case was kept |
 | The pages | A chat with the follow-up "and France?", Approvals (the audit trail shows the decision), Agents, Quality (all five agents 100% for this release) and Operations (0 errors) read right |
