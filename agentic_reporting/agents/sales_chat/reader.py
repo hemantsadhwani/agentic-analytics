@@ -6,7 +6,7 @@ phrases tie, ``chat`` asks the reader for a second reading:
 
 1. **Read.** One call to the reader model: question in, one ``ReadRequest`` out (metric,
    group-by columns, filter PHRASES, the time PHRASE, grain, comparison, ranking). The model
-   writes no SQL and no dates (``read_request``). ``providers.plain_json`` reads a ranking
+   writes no SQL and no dates (``read_request``). ``plain_json`` reads a ranking
    written in sort words and asks an invalid reply once more, inside the one time limit.
 2. **Settle** (``settle_columns``): a filter value read in the wrong column moves to its only column.
    **Check** (``check_request``), in code, with the product's own parsers:

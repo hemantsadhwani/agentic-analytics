@@ -17,8 +17,8 @@ scheduled report uses. The result then goes through the same guards as model-wri
 tables only), so the compiler is held to the same rules as a model, and a bug in it is
 refused, not executed.
 
-Two periods (``compare_periods``): the query is written for the first period; ``chat._compare``
-swaps the dates for the second, as it does for model-written SQL.
+Two periods: the query is written for the first period; ``compare_periods`` in
+``chat/two_periods.py`` swaps the dates for the second, as it does for model-written SQL.
 """
 
 from __future__ import annotations

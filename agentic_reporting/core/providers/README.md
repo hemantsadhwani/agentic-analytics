@@ -24,8 +24,9 @@ swapped without a change in an agent ([ADR-0004](../../../docs/adr/0004-provider
 | `backup.py` | One try with a second model |
 | `ollama_provider.py` | A model on your own computer |
 | `openai_compat_provider.py` | A model you serve yourself, with the common web interface |
-| `plain_json.py`, `fallback.py` | The call of the tuned question reader, and what happens when it is slow or wrong |
 | `pricing.py` | Prices for a million tokens |
 | `model_names.py` | The name a visitor sees for a model |
 | `fake.py` | Offline: writes plain sentences from the facts in the prompt |
 | `testing.py` | Offline: gives the replies a test wrote down |
+
+The call of the tuned question reader is not here. Only the chat's question reader needs it: `plain_json.py` and `fallback.py` are in [`agents/sales_chat/`](../../agents/sales_chat/README.md).

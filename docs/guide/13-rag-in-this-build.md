@@ -74,7 +74,7 @@ real numbers that drive each choice.
 
 > **Status (16 Nov 2026): built and measured over the product descriptions.** The code is
 > `agentic_reporting/data/documents.py`, `embeddings.py`, `doc_index.py` and `rag.py`; the chatbot
-> routes to it in `chat.py`. Tests: `tests/agents/sales_chat/test_rag.py`. Benchmark:
+> routes to it in `chat/routing.py`. Tests: `tests/agents/sales_chat/test_rag.py`. Benchmark:
 > `eval/results/rag_bench_gemma-3-12b_titan_2026-11-16.json`. **Not built yet:** the archive of
 > published reports as a second source, and questions that need SQL and documents together.
 

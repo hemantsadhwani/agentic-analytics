@@ -111,8 +111,8 @@ def calls_by_prompt(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def view(spans: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The ``trace`` block (``blocks.Trace``, without its type) for the spans of ONE trace, or
-    None when there are none. Depth-first, children in start order; the first root is the
+    """The ``trace`` block (``Trace`` in ``blocks/contract.py``, without its type) for the spans of ONE
+    trace, or None when there are none. Depth-first, children in start order; the first root is the
     answer itself, and times count from its start."""
     if not spans:
         return None

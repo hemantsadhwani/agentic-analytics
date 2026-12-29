@@ -1,4 +1,4 @@
-"""The demand agent's task store (demand_agent/taskstore.py): the same contract on both tables.
+"""The demand agent's task store (demand_agent/taskstore/): the same contract on both tables.
 
 Every test in the first part runs twice: on ``SqliteTable`` (local mode) and on ``DynamoTable``
 against moto's in-process DynamoDB (the cloud's table: pk/sk strings, ``ttl``, transactions).

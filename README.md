@@ -280,7 +280,7 @@ feedback file) and two Step Functions state machines. They are in the Terraform 
   training run took 70.4 s and promoted ARIMA (error 25.6% against 31.5%); the MLflow App
   recorded the run and model version 1; 19 of 19 sign-in and approval checks passed with real
   tokens. Details: [the runbook's Evidence table](docs/runbooks/dev_deploy.md).
-- **The agent service (ADR-0029):** `agentic_reporting/api/service.py` is a FastAPI app on uvicorn in
+- **The agent service (ADR-0029):** `agentic_reporting/api/service/` is a FastAPI app on uvicorn in
   one arm64 Docker image (`infra/service/Dockerfile`, Lambda Web Adapter inside). On 7 Dec 2026 it
   ran on ECS Fargate behind an ALB and CloudFront against dev's state: a question answered in 3.2 s
   for $0.00031, the event stream and the in-service token check worked, then the stack was

@@ -165,7 +165,7 @@ Items 1 to 7 were measured on 16 Dec 2026 before the first deploy; item 8 is dev
 - **No number and no verdict changed.** The rule reads the verdict; it does not help make it.
 - **No field changed, so the contract is still version 1.** A completed review with an empty `sign_off` was always a valid task. What is new is that the agent produces one. The card's skill text says so.
 - **Every ending frees the month.** A new request after a finished review opens a new review. The old one stays in the table as history.
-- **A waiting review is replaced, in one transaction** (`taskstore.py`, takeover). The old task becomes `CANCELED` ("Replaced by a newer review of the same series and month."), the claim passes to the new task, and the new task is stored. If the day is full, the message is a repeat, or a planner signs in the same instant, nothing is written and the waiting review is what it was.
+- **A waiting review is replaced, in one transaction** (`taskstore/`, takeover). The old task becomes `CANCELED` ("Replaced by a newer review of the same series and month."), the claim passes to the new task, and the new task is stored. If the day is full, the message is a repeat, or a planner signs in the same instant, nothing is written and the waiting review is what it was.
 - **A running review is never replaced.** The second request is refused with a pointer, as before. Two clicks never start two re-tests.
 - **The page asks on purpose.** The sales assistant returns a review it knows unless the person pressed "Run again" (`again` on its own route, not in the A2A contract). To the agent, every request is a request.
 

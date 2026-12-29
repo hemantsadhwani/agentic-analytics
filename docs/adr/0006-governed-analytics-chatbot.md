@@ -91,7 +91,7 @@ fails in five quiet ways, and none of them is a syntax error:
 
 ### Decision
 **Everything that can be decided in code is decided in code, before the model is called.**
-`agentic_reporting/agents/sales_chat/chat.py` runs, in order:
+`agentic_reporting/agents/sales_chat/chat/` runs, in order:
 
 * **Value index** (`values.py`): distinct values of the columns listed in
   `specs/entities.yaml` only. Longest match wins, so "Mountain-200 Black, 38" is one product,

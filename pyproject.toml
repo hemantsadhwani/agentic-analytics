@@ -23,15 +23,15 @@ llm = ["boto3>=1.43.64"]
 # (tests/core/test_store_contract.py, test_blobs.py, test_ratelimit.py; ADR-0020).
 dev = ["pytest>=8", "ruff>=0.5", "moto[dynamodb,s3]>=5.1,<6", "fakeredis>=2.26,<3",
        "httpx>=0.27,<1"]   # httpx: FastAPI's TestClient (tests/api/test_service.py)
-# The ontology layer (agentic_reporting/data/ontology.py, ADR-0007): OWL/SKOS/SHACL/SPARQL. Optional; the SQL
-# route never imports it, the graph route does (graphdb.py), and tests/data/test_ontology.py skips without it.
+# The ontology layer (agentic_reporting/data/ontology/, ADR-0007): OWL/SKOS/SHACL/SPARQL. Optional; the SQL
+# route never imports it, the graph route does (data/graphdb/), and tests/data/test_ontology.py skips without it.
 ontology = ["rdflib>=7.1,<8", "pyshacl>=0.30,<1"]
-# The graph database (agentic_reporting/data/graphdb.py + text_to_cypher.py, ADR-0007 step 5): the official
-# Neo4j driver on top of the ontology layer. Optional; tests/data/test_graphdb.py skips without it, and its
-# server tests skip unless NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD are set.
+# The graph database (agentic_reporting/data/graphdb/ and agents/sales_chat/text_to_cypher/,
+# ADR-0007 step 5): the official Neo4j driver on top of the ontology layer. Optional;
+# tests/data/test_graphdb.py skips without it, and its server tests skip unless NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD are set.
 graphdb = ["neo4j>=5.28,<7", "boto3>=1.44.19", "agentic-reporting[ontology]"]
-# Tracing (agentic_reporting/core/tracing.py, ADR-0009): Langfuse, self-hosted or cloud. Optional; with
-# no LANGFUSE_* keys nothing is sent, and tests/core/test_tracing.py skips without the SDK.
+# Tracing (agentic_reporting/core/tracing.py, ADR-0037): OpenTelemetry spans, as log lines or to CloudWatch.
+# Optional; off unless AR_TRACE_EXPORT is set, and tests/core/test_tracing.py skips without the SDK.
 observe = ["opentelemetry-sdk>=1.46,<2"]
 # Demand forecasting (forecasting/): the pipeline that trains, backtests and writes the forecast
 # store. Heavy, and needed only where the pipeline runs (a laptop, CI, the scheduled job).
@@ -50,7 +50,7 @@ aws = ["boto3>=1.43.64", "langgraph-checkpoint-aws>=1.3,<2"]
 postgres = ["psycopg[binary]>=3.2,<4"]
 # The Redis rate limiter (agentic_reporting/core/ratelimit.py, ADR-0020). EXPIRE NX needs Redis 7+.
 redis = ["redis>=5,<9"]
-# The agent service (agentic_reporting/api/service.py, ADR-0029): FastAPI on uvicorn, one Docker image
+# The agent service (agentic_reporting/api/service/, ADR-0029): FastAPI on uvicorn, one Docker image
 # for Lambda (via the Lambda Web Adapter) and ECS Fargate. PyJWT[crypto] verifies Cognito access
 # tokens inside the service, so the image is safe with or without a gateway in front.
 # ag-ui-protocol: the AG-UI event types and SSE encoder for /api/agui (ADR-0031); pure Python.

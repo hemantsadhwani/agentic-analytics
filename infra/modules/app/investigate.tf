@@ -3,7 +3,7 @@
 # only two environment values on the functions that run the core, and the right to call the
 # planner's model.
 #
-# Where they run. Only the two AG-UI routes ask the core for one (service.py sets the internal
+# Where they run. Only the two AG-UI routes ask the core for one (api/routes/chat.py sets the internal
 # "investigate" flag there; the buffered routes and the raw Lambda handlers drop it). The AG-UI
 # function (agui.tf) serves those routes; the service function (service.tf) and the zip chat
 # function (api.tf) run the same chat core with the same environment (local.chat_env), so all

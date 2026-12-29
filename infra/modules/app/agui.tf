@@ -18,7 +18,7 @@
 #
 # Who may call it. The URL's AuthType is NONE, and that is safe here for the same reason the
 # API Gateway origin is: the service refuses every /api/ request without CloudFront's secret
-# header (x-origin-verify, service.py Guard, 403), so the bare URL answers nothing. The signed-in
+# header (x-origin-verify, service/middleware.py Guard, 403), so the bare URL answers nothing. The signed-in
 # route checks the Cognito token in the service itself (tokens.py), on every runtime.
 # Not AWS_IAM with an origin access control: CloudFront would sign each request with SigV4 in
 # the Authorization header, where the page sends its Cognito token, and for a POST the page

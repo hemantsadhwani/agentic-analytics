@@ -1,6 +1,6 @@
 """The two agents joined, in one process, with nothing faked between them (ADR-0036).
 
-    browser call -> the sales assistant's FastAPI routes (service.py)
+    browser call -> the sales assistant's FastAPI routes (api/routes/)
                  -> demand_review.Reviews -> demand_review.client.DemandAgent (plain HTTP+JSON)
                  -> the demand agent's Lambda entry (lambda_front.handle, a function URL event)
                  -> its real ASGI app: door -> A2A SDK -> executor -> task store

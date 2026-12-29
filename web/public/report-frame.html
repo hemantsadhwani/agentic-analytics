@@ -9,7 +9,7 @@
   (an opaque origin: it cannot read the console, its storage or its tokens). It is served with
   its own CSP: sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline';
   script-src 'unsafe-inline' (plus the tightening listed in web/README.md), because a report
-  page (agentic_reporting/agents/report/render_html.py) is one self-contained document with an inline <style>
+  page (agentic_reporting/agents/report/render_html/) is one self-contained document with an inline <style>
   and one inline <script>. The console page itself keeps script-src 'self'.
 
   Protocol: this page tells its parent "ready"; the parent answers with the report HTML; this

@@ -13,7 +13,7 @@ Live on prod since 16 Dec 2026. The request from the control tower, without a pe
 
 ## The flow
 1. A request comes in at `lambda_front.py`. `door.py` checks the tokens before anything else sees it.
-2. `executor.py` writes the job once (`taskstore.py`), starts the worker, and answers at once.
+2. `executor.py` writes the job once (`taskstore/`), starts the worker, and answers at once.
 3. `worker.py` checks the request against its own data, and tests every model on that series again (`retest.py`).
 4. `verdict.py` says keep, watch, or raise at the next model review. `note.py` lets a model write three sentences, and code checks them.
 5. "Keep" and "watch" end by themselves. "Raise" waits for a demand planner, who is never the asker.
@@ -26,7 +26,7 @@ Live on prod since 16 Dec 2026. The request from the control tower, without a pe
 | `card.py` | The agent card: a public page that says what the agent offers and which sign-in it needs |
 | `door.py` | Every sign-in rule |
 | `executor.py` | Opens a review, or takes a signature |
-| `taskstore.py` | The table of jobs. A job only goes forward |
+| [`taskstore/`](taskstore/README.md) | The table of jobs. A job only goes forward |
 | `worker.py` | One review |
 | `retest.py` | The models tested again, spread over the processors |
 | `rules.py`, `verdict.py` | The fixed numbers, and the verdict |

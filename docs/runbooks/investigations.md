@@ -15,7 +15,7 @@ values on the functions that run the core, and the right to call the planner's m
 
 - `INVESTIGATE_ENABLED=1` on the function, and
 - the request came through one of the two AG-UI routes, `POST /api/agui` (the public page) or
-  `POST /api/me/agui` (signed in). Only those routes set the internal flag (`service.py`); the
+  `POST /api/me/agui` (signed in). Only those routes set the internal flag (`api/routes/chat.py`); the
   buffered routes and the raw Lambda handlers drop it.
 
 So in the cloud, investigations run on `aref-<env>-agui`, the function behind those two routes

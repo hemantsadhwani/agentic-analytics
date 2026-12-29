@@ -5,7 +5,7 @@ function, and turns the result into HTTP. One Docker image serves it, on AWS Lam
 ([ADR-0029](../../docs/adr/0029-agent-service-fastapi-one-image-two-runtimes.md)).
 
 ## Start reading here
-1. `service.py`: the FastAPI app, `create_app`, which joins the routes.
+1. [`service/`](service/README.md): the FastAPI app. `service/create.py` joins the routes.
 2. [`routes/`](routes/README.md): one file for each group of addresses.
 3. `web_api.py`: the rules for a signed-in person.
 
@@ -19,10 +19,10 @@ function, and turns the result into HTTP. One Docker image serves it, on AWS Lam
 ## The files
 | File | What it is |
 |---|---|
-| `service.py` | The app: request models, the error shape, the streams, the switches |
+| [`service/`](service/README.md) | The app: request models, the error shape, the streams, the switches |
 | `demo_api.py` | The public chat: one question in, one checked answer out, under the day's budget |
 | `cloud_api.py` | The same on AWS: finds the data, the forecast store and the graph |
 | `web_api.py` | A signed-in person's chat, memory and reports, and the approver's gate |
-| `routes/` | The addresses, by group |
+| [`routes/`](routes/README.md) | The addresses, by group |
 
 The API's full description is made from the code: `/docs` on a running service, and `web/openapi.json`.

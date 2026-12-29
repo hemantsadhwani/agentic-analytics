@@ -21,7 +21,7 @@ BY_CODE = "system:chat"
 # Which key of an answer's check names which fault; the first one found is the reason.
 CHECK_FAULTS = (("wrong_period", "wrong_period"), ("ungrounded", "no_source"),
                 ("unsupported", "wrong_number"))
-# What an investigation says about a part that a limit cut off (investigation/limits.py, graph.py).
+# What an investigation says about a part that a limit cut off (limits.py, graph.py in investigation/).
 CUT_OFF_BY = (("model calls used", "calls"), (" spent", "usd"))
 
 

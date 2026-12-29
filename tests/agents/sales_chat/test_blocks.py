@@ -204,7 +204,7 @@ def test_the_summary_says_who_wrote_it_and_never_fails_code_text(mode, check, wr
 
 
 def test_every_template_fallback_route_marks_code_text_not_failed():
-    """The SQL route's fallback (chat.answer_from_rows), the forecast route's (write_answer) and
+    """The SQL route's fallback (chat/model_sentence.py), the forecast route's (write_answer) and
     the documents route's quote all carry the model's failed check with code's words."""
     for route in ("sql", "forecast", "documents"):
         for mode in ("template", "quote"):

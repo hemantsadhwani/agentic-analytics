@@ -407,7 +407,7 @@ def test_a_broken_rule_is_marked_on_the_published_page(tmp_path: Path, sales_db:
     assert "> **Rule not met:** remove the word 'guaranteed'" in md
     assert "0 unverified · 1 rule not met_" in md         # singular for one (render.py)
     assert '<p class="rule">' in page and "Rule not met: remove the word &#x27;guaranteed&#x27;" in page
-    assert "<span>1 rule not met</span>" in page        # singular (render_html.py)
+    assert "<span>1 rule not met</span>" in page        # singular (render_html/)
 
 
 def test_a_clean_skill_page_says_zero_rules_not_met(tmp_path: Path, sales_db: Path) -> None:
@@ -415,4 +415,4 @@ def test_a_clean_skill_page_says_zero_rules_not_met(tmp_path: Path, sales_db: Pa
     md = Path(state["published_path"]).read_text(encoding="utf-8")
     assert "0 unverified · 0 rules not met_" in md and "Rule not met" not in md
     page = Path(state["published_path"]).with_suffix(".html").read_text(encoding="utf-8")
-    assert "<span>0 rules not met</span>" in page        # plural for zero (render_html.py)
+    assert "<span>0 rules not met</span>" in page        # plural for zero (render_html/)

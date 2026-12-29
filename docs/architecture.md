@@ -147,7 +147,7 @@ pytest -q tests/agents/report/test_spec.py tests/agents/report/test_graph.py tes
 
 The chat has one more route, `investigate`. It starts only when two things hold: the switch
 `INVESTIGATE_ENABLED=1` is set, and the request came through one of the two AG-UI routes
-(`/api/agui`, `/api/me/agui`). Only those routes set the internal flag (`service.py`); the
+(`/api/agui`, `/api/me/agui`). Only those routes set the internal flag (`api/routes/chat.py`); the
 buffered routes drop it. Without both, a "why" question gets the answer it got before.
 
 ```mermaid
@@ -179,8 +179,8 @@ straight on. The tasks of one round run in parallel, up to 6 at once.
 | Gate (`gate.py`) | all of it: why-word, one governed metric, two periods; refuse a target question; ask about a tie | none |
 | Measure (`investigator.prepare`, `completeness.py`, `cuts.py`) | both totals, the change, each period's completeness, a like-for-like figure when a source is missing | none |
 | Code first (`code_first.py`) | measures every split; keeps the standard ones and those where a part stands out; plans round 2 itself when one does | none |
-| Plan, in mode `always` only (`planner.py`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
-| Sales analyst (`agents.py`, `cuts.py`) | runs the standard splits; checks the picks; skips a repeat; compiles and runs the SQL for each period; every share | which further cuts and drill-downs, from a typed list |
+| Plan, in mode `always` only (`planner/`) | adds its own sales task with the standard splits to every plan (round 1's minimum, no model call); validates the plan, one repair, then the standard plan; copies the scope into every task | which agents to ask, and a plain ask for each (at most 5 tasks beside code's own) |
+| Sales analyst (`agents/sales_analyst.py`, `cuts.py`) | runs the standard splits; checks the picks; skips a repeat; compiles and runs the SQL for each period; every share | which further cuts and drill-downs, from a typed list |
 | Forecast check | an MCP tool call; inside or outside the band | none |
 | Documents | finds the promotions and data notes that match the dates and channel | which passages to cite (the documents route, on the chat model) |
 | Relationships | the graph route's guard; a template answer | the Cypher query (the graph route) |
@@ -257,7 +257,7 @@ sales assistant (aref-<env>-service)                 demand-planning agent
 | Note (`note.py`) | Three sentences; code checks every number, else the code's own lines | the chat model |
 | Ending (`rules.py`, `worker.py`) | "Keep" and "watch": the agent completes the review itself. "Raise at the next model review": it waits for a planner | none |
 | Sign-off | One conditional write in the request handler; group `demand-planner`; never the asker | none |
-| Run again (`taskstore.py`) | A finished review frees its month. A waiting one is replaced by the new one in one transaction. A running one is never replaced | none |
+| Run again (`taskstore/`) | A finished review frees its month. A waiting one is replaced by the new one in one transaction. A running one is never replaced | none |
 
 **Why the task is stored and dispatched.** A Lambda function freezes when it has answered. Work
 left running in it would die. So the front door writes the task and hands it to a second

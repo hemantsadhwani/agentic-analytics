@@ -30,7 +30,7 @@ agentic_reporting/
   core/                  what they share: check.py, providers/, prompts.py, tracing.py, store/, budgets, sign-in,
                          feedback.py, release_record.py, demand_review/ (the caller's side of A2A)
   data/                  query.py, schema_graph/, ontology/, graphdb/, ingest/, doc_index.py, warehouse.py
-  api/                   service.py (FastAPI), routes/ (one file for each group of addresses), web_api.py, cloud_api.py
+  api/                   service/ (FastAPI), routes/ (one file for each group of addresses), web_api.py, cloud_api.py
 demand_agent/            the second agent: another team's, deployed on its own, reached over A2A
 forecasting/             the monthly forecast job, and its MCP server
 sales_pipeline/          sales files through raw, silver and gold
@@ -47,8 +47,9 @@ docs/                    guide/, adr/, runbooks/, plans/, evidence/, data/
 demo/, deploy/k8s/       the page of the old demo (its stack is gone); an older Kubernetes option. Not the main path
 ```
 
-A module that grew too big is a package of the same name now (`schema_graph/`, `ontology/`, `graphdb/`, `blocks/`, `forecast_chat/`, `followup/`,
-`text_to_cypher/`, `render_html/`, `describe/`, `agents/report/graph/`). Import from the package, not from the file inside.
+A module that grew too big is a package of the same name now (`chat/`, `session/`, `blocks/`, `forecast_chat/`, `followup/`, `text_to_cypher/`,
+`agents/investigation/agents/` and `planner/`, `agents/report/graph/` and `render_html/`, `schema_graph/`, `ontology/`, `graphdb/`, `describe/`, `api/service/`,
+`demand_agent/taskstore/`). Import from the package, not from the file inside.
 
 ## How the parts work
 

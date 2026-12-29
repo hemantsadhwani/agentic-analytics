@@ -17,9 +17,9 @@ Two words used here:
 
 ## The flow
 1. `gate.py` decides in code whether a question is an investigation. A case skips this: it knows its series and month.
-2. Code measures the change and every cut of it (`cuts.py`, `code_first.py`). The specialists work at the same time (`agents.py`).
+2. Code measures the change and every cut of it (`cuts.py`, `code_first.py`). The specialists work at the same time (`agents/`).
 3. `checker.py` reads every finding against its rows.
-4. One more round, at most. Code picks it when a part stands out. If none does, the planner model picks (`planner.py`).
+4. One more round, at most. Code picks it when a part stands out. If none does, the planner model picks (`planner/`).
 5. `writer.py` writes the lines by code, and a model writes a short summary that code checks. `record.py` keeps the run.
 
 ## The files
@@ -35,8 +35,8 @@ Two words used here:
 | `code_first.py` | Measures every cut and says which part stands out |
 | `completeness.py` | Does a period run past the end of a source's data? |
 | `forecast_evidence.py` | What the forecast expected, through the forecast's MCP tools |
-| `planner.py` | The planner model: whom to ask, and what to look at next |
-| `agents.py` | The four specialists |
+| [`planner/`](planner/README.md) | The planner model: whom to ask, and what to look at next |
+| [`agents/`](agents/README.md) | The four specialists |
 | `checker.py` | The checker. Never a model |
 | `lines.py`, `writer.py` | The lines by code, and the checked summary |
 | `playbook.py` | Reads the team's rules, caps and prompts from `skills/investigate-a-change/` |

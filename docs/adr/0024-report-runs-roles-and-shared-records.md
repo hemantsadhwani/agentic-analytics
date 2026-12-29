@@ -86,7 +86,7 @@ owned by its starter, a scheduled run would have no owner, and an approver could
   that raised on a bad answer: every later answer replayed the same bad answer and failed.
   So a refusal must never reach the graph. `tests/agents/report/test_report_users.py` proves a refused user
   leaves the run paused, and an approver can still decide it.
-- **Backstop in the gate** (`graph.read_answer`): an answer without a valid user id or without
+- **Backstop in the gate** (`read_answer` in `agents/report/graph/gate.py`): an answer without a valid user id or without
   the `approver` role is recorded as `rejected`, never published. It fails closed, it does not
   raise (see above). Tested with three hand-made answers.
 - `decided_by` is `user.user_id`. `$REPORT_APPROVER` and `DEFAULT_APPROVER` are gone; a test

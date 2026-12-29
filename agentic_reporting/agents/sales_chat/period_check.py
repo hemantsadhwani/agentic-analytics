@@ -29,7 +29,7 @@ Three rules, per sentence (a ``;`` ends a sentence too):
    asked-period value, or the asked period's name nearest to an earlier value, is a swap.
 
 A problem is a reason to repair the sentence once and then to use the code-written lines
-(``chat._model_answer``): the reader never sees a sentence that failed. The rules can fail a
+(``chat/model_sentence.py``): the reader never sees a sentence that failed. The rules can fail a
 correct sentence with unusual word order; the price is a plainer answer, never a wrong one.
 """
 

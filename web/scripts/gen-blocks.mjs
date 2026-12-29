@@ -1,4 +1,4 @@
-// blocks.schema.json (from agentic_reporting/agents/sales_chat/blocks.py) -> src/blocks/types.ts. Never edit the output.
+// blocks.schema.json (from agentic_reporting/agents/sales_chat/blocks/) -> src/blocks/types.ts. Never edit the output.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

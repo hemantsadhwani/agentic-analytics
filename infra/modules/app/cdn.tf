@@ -70,7 +70,7 @@ resource "aws_cloudfront_response_headers_policy" "site" {
 }
 
 # The report viewer (/report-frame.html): a report page is one self-contained document with an
-# inline <style> and an inline <script> (render_html.py), so its policy allows inline code, and
+# inline <style> and an inline <script> (render_html/), so its policy allows inline code, and
 # only there. "sandbox allow-scripts" makes it an opaque origin even when opened on its own; the
 # app frames it by URL with sandbox="allow-scripts" and hands it the report with postMessage.
 # SAMEORIGIN: only the site itself may frame it.

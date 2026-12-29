@@ -1,6 +1,6 @@
 """Live progress from the chat core: named stages, reported as they really start and finish.
 
-The AG-UI routes (``service.py``, ADR-0031) show "understood, SQL written, SQL run, checked"
+The AG-UI routes (``api/routes/chat.py``, ADR-0031) show "understood, SQL written, SQL run, checked"
 while the answer is being made. Those events must be true: each one is sent from the place in
 the core where that stage runs, never made up afterwards from the finished answer.
 
@@ -18,14 +18,14 @@ caller, test or audit line changes. It is set and cleared on the thread that run
 Stages (where each is reported):
 
 * ``answer_cache``: looking for a kept answer (``answer_cache``; only when the cache is on)
-* ``understand``: names, metric and tables from the question (``chat._ask``); for a forecast
+* ``understand``: names, metric and tables from the question (``chat/routing.py``); for a forecast
   question, names and unit (``forecast_chat.forecast_answer``)
 * ``rewrite``: a follow-up turned into a standalone question (``session.ask_as``, signed in)
-* ``resolve_dates``: time words to exact dates, anchored on the data (``chat._answer_sql``)
+* ``resolve_dates``: time words to exact dates, anchored on the data (``chat/sql_answer.py``)
 * ``write_sql`` / ``run_sql``: the model writes the SQL; it runs read-only (``sql_writer``);
   a repair repeats the pair
-* ``run_sql_earlier``: the same SQL with the second period's dates (``chat._compare``)
-* ``retrieve``: hybrid search over the documents (``chat._documents_answer``)
+* ``run_sql_earlier``: the same SQL with the second period's dates (``chat/two_periods.py``)
+* ``retrieve``: hybrid search over the documents (``chat/documents.py``)
 * ``list_tools`` / ``pick_tool`` / ``check_pick`` / ``call_tool``: the forecast route
   (``forecast_chat``); a repair repeats ``pick_tool`` and ``check_pick``
 * ``write_cypher`` / ``run_cypher``: the graph route (``text_to_cypher.ask``)

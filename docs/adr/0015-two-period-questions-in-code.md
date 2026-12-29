@@ -107,7 +107,7 @@ Both rephrasings are golden questions, so the eval proves each one is answered c
 both readings are the same range ("2013 and last year": the whole of 2012 either way), there
 is nothing to ask and it is a `year_earlier`.
 
-### Running it: `chat._compare` and `compare.py`
+### Running it: `chat/two_periods.py` and `compare.py`
 1. The model sees the first period only, exactly as for a one-period question. The SQL
    writer already checks that both date literals are in its SQL (one repair, then refused).
 2. **The literal swap.** Code replaces the two date literals with the second period's dates,

@@ -196,6 +196,6 @@ as public pages that search engines must index.
 
 **The old page is gone.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
 **Files on 8 Dec 2026.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
-`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/api/service.py`,
+`infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/api/service/`,
 `agentic_reporting/agents/report/render_html/`. Builds on ADR-0025, ADR-0026 and ADR-0029.
 </details>

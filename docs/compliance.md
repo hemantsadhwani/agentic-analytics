@@ -13,7 +13,7 @@ Built 17 Dec 2026 with the red-team work (ADR-0034), live on prod since 17 Dec 2
 
 | Role | Who | May | May not | Where it is enforced |
 |---|---|---|---|---|
-| Anyone on the public page | no sign-in | ask the chat; start an investigation (AG-UI routes) | see any user's threads or memory; exceed the daily call and dollar caps; find a restricted document | `service.py`, `ratelimit.py`, budget table |
+| Anyone on the public page | no sign-in | ask the chat; start an investigation (AG-UI routes) | see any user's threads or memory; exceed the daily call and dollar caps; find a restricted document | `api/service/`, `ratelimit.py`, budget table |
 | Signed-in user | Cognito user (password or Google) | keep threads and saved words, read own records only | read another user's (owner key = the user id from the verified token) | `tokens.py`, `identity.owner_of`, `tests/core/test_identity.py`, `tests/agents/sales_chat/test_session.py` |
 | Approver | Cognito group / role `approver` | publish or reject a report at the gate | approve a run they started (four-eyes) | `approval.py`, `tests/agents/report/test_report_users.py` |
 | Document reader | Cognito group `finance` (a group named in `specs/documents.yaml`) | find the documents uploaded in that group's folder | gain any role from it | `doc_search.can_read`, `tests/data/test_document_readers.py` |
@@ -29,7 +29,7 @@ line: a local file where each line carries the hash of the line before it (`chat
 Investigations: a run record per investigation, 90 days
 (`agents/investigation/record.py`). Long investigations (off by default): the job and each step,
 90 days (`agents/investigation/long/records.py`). Demand reviews: a task table whose states only move forward
-(`demand_agent/taskstore.py`). Every answer and review: one trace (ADR-0037), no text and no
+(`demand_agent/taskstore/`). Every answer and review: one trace (ADR-0037), no text and no
 user ids in spans unless switched on.
 
 ## OWASP Top 10 for Agentic Applications

@@ -82,7 +82,7 @@ data, a folder outside the list, a program renamed .pdf, a group-stamped folder)
 | document answer | each sentence: at least half its content words in the cited passages, and no code, link or e-mail they do not write; else one repair, then a verbatim quote | `rag.py` |
 | document question | shares no content word with any passage: "not found", no model call | `rag.py` |
 | SQL | each filter value compared with its own column; the dates bound the time column; a claimed metric aggregates its governed column; else one repair, then refused | `sql_guard.py` |
-| data answer prose | a sentence with no number and no name from the rows is dropped | `chat._model_answer` |
+| data answer prose | a sentence with no number and no name from the rows is dropped | `chat/model_sentence.py` |
 | errors shown | ARNs, 12-digit ids, access keys, URLs, aref-/agentic- names, secrets replaced | `prompt_guard.safe_error` |
 | defects a to d | join path, metric tie, period of each value, rows of the earlier period | commits 0d49e48, b18077b, 3e60b8e |
 

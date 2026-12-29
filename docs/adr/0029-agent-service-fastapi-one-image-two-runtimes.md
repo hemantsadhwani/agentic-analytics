@@ -65,7 +65,7 @@ pytest -q tests/api/test_service.py
 <details>
 <summary>Exact rules and numbers (open when you need them)</summary>
 
-**Files.** `agentic_reporting/api/service.py` (the app), `agentic_reporting/core/tokens.py` (token check),
+**Files.** `agentic_reporting/api/service/` (the app), `agentic_reporting/core/tokens.py` (token check),
 `tests/api/test_service.py` (20 tests), `infra/service/Dockerfile`, `infra/service/buildspec.yml`,
 `infra/service/requirements.txt` (69 pinned arm64 wheels, `infra/linux_deps.py service --check --write`),
 `infra/package_service_source.py`, `infra/service_evidence/` (the Fargate stack).

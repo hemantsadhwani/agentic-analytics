@@ -242,7 +242,7 @@ the fingerprint of the line before it (a **hash chain**), so editing history is 
 metric file is the company's semantic layer; row-level security limits each user to their
 region; the golden set grows from real questions users ask.
 
-**Where.** `agentic_reporting/agents/sales_chat/chat.py`, `values.py`, `timeframe.py`, `schema_graph/`,
+**Where.** `agentic_reporting/agents/sales_chat/chat/`, `values.py`, `timeframe.py`, `schema_graph/`,
 `sql_writer.py`; ADR-0006. **Proof.** `tests/agents/sales_chat/test_chat.py`, `eval/chat_eval.py`,
 `eval/results/chat_bench_*.json`.
 

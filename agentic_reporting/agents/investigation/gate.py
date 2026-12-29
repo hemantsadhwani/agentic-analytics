@@ -134,7 +134,7 @@ def _ask(status: str, question: str, text: str, options: list[dict[str, str]],
 @dataclass(frozen=True)
 class Reading:
     """How the chat read the question before the gate: the schema graph, the value index and
-    ``link``'s reading (``chat._ask`` made all three)."""
+    ``link``'s reading (``chat/routing.py`` made all three)."""
     graph: Any
     values: Any
     linked: Any
