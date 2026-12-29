@@ -89,7 +89,12 @@ jobs:
           key: adventureworks-${{ hashFiles('samples/load_adventureworks.py') }}
       # Every optional package: a test skips itself when its package is missing. reportlab and Pillow are pinned
       # to the versions the committed sample PDFs were made with (the generator check compares bytes).
-      - run: pip install -e ".[all,ingest]" "reportlab==5.1.3" "pillow==13.0.0"
+      # No extra brings the last two, so they are named here at the versions the deployed images pin:
+      # orjson (infra/service/requirements.txt) for the orjson guard's tests, and importlib-metadata
+      # (forecasting/requirements-lambda.txt), which sagemaker-mlflow imports but does not declare.
+      - run: >-
+          pip install -e ".[all,ingest]" "reportlab==5.1.3" "pillow==13.0.0"
+          "orjson==3.13.0" "importlib-metadata==10.2.0"
       - run: make samples PY=python
       - run: python samples/load_adventureworks.py
       - run: pytest -q --junitxml=tests.xml
