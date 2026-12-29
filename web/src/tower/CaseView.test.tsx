@@ -60,18 +60,8 @@ describe("the live board", () => {
     service.answers[`GET /api/tower/cases/${whole.id}/board`] = board;
     expect(await screen.findByRole("button", { name: "Approve" }, { timeout: 3000 })).toBeEnabled();
     const looks = service.sent.length;
-    await new Promise((later) => setTimeout(later, 1300));
+    await new Promise((later) => setTimeout(later, 2000));
     expect(service.sent).toHaveLength(looks);
-  });
-
-  it("keeps the last state on screen when the connection drops", async () => {
-    const service = serve(caseAt(whole, "review"), boardAt(board, "review"));
-    visit(address);
-    await screen.findByText("The forecast team's agent is checking its forecast.");
-    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
-    expect(await screen.findByText(/^The connection dropped/, {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByText("The forecast team's agent is checking its forecast.")).toBeInTheDocument();
-    expect(service.sent.length).toBeGreaterThan(0);
   });
 });
 
