@@ -68,6 +68,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -372,7 +374,7 @@ def make_providers(args: argparse.Namespace, golden: list[dict[str, Any]]) -> tu
     if args.model:
         os.environ["LLM_MODEL"] = args.model
     from agentic_reporting.core.providers.router import get_provider
-    provider = get_provider(args.provider)
+    provider = recorded.wrap(get_provider(args.provider))
     return provider, provider, f"{args.provider}/{getattr(provider, 'model', '?')}"
 
 
@@ -492,9 +494,8 @@ def main(argv: list[str] | None = None) -> int:
     runs = []
     t0 = time.time()
     for rep in range(args.repeats):
-        results = [run_one(q, sql_p, ans_p, reader, args.url) for q in golden]
-        runs.append(results)
-        for r in results:
+        runs.append([run_one(q, sql_p, ans_p, reader, args.url) for q in golden])
+        for r in runs[-1]:
             print_result(r, rep)
     total = combined_summary(runs)
     print_summary(label, args.repeats, total, time.time() - t0)
@@ -505,12 +506,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.fake and gate:
         failures += gate_failures(total)
     if args.out:
-        Path(args.out).write_text(json.dumps({"provider": label, "repeats": args.repeats,
-                                              "summary": total, "runs": runs}, indent=1,
-                                             default=str) + "\n", encoding="utf-8")
+        body = {"provider": label, "repeats": args.repeats, "summary": total, "runs": runs}
+        Path(args.out).write_text(json.dumps(body, indent=1, default=str) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
     return verdict(failures, strict=args.fake and gate)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

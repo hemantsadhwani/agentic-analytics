@@ -43,6 +43,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -73,7 +75,7 @@ def record(q: dict[str, Any], a: Any, why: list[str]) -> dict[str, Any]:
 
 def real_provider(name: str, model: str | None) -> Any:
     from agentic_reporting.core.providers.router import get_provider
-    return get_provider(name, model)
+    return recorded.wrap(get_provider(name, model))
 
 
 def numbers_ok(text: str, tool: str, rows: list[list[Any]],
@@ -208,4 +210,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

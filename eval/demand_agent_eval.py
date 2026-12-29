@@ -46,7 +46,6 @@ import json
 import math
 import re
 import sqlite3
-import subprocess
 import sys
 import time
 import uuid
@@ -55,6 +54,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from eval import recorded
+from eval.git_state import short_commit
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -739,14 +741,6 @@ def select(golden: dict[str, Any], store: Path, ids: str, limit: int | None
     return cases, same
 
 
-def _git() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except Exception:  # noqa: BLE001
-        return "?"
-
-
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -774,7 +768,7 @@ def fake_setup(store: Path | None, db: Path) -> Setup:
 def real_note_model(provider: str, model: str) -> Any:
     """The real note model, made only when a review asks for it."""
     from agentic_reporting.core.providers import get_provider
-    return get_provider(provider, model)
+    return recorded.wrap(get_provider(provider, model))
 
 
 def real_setup(args: argparse.Namespace) -> Setup:
@@ -825,7 +819,7 @@ def main(argv: list[str] | None = None) -> int:
         print(stopped)
     if args.out:
         body = {"about": "Demand-agent eval (ADR-0036); labels by code, see eval/demand_agent_eval.py.",
-                "at": datetime.now(UTC).isoformat(timespec="seconds"), "git": _git(),
+                "at": datetime.now(UTC).isoformat(timespec="seconds"), "git": short_commit(),
                 "fake": args.fake, "env": setup.label, "store_sha256": _sha(setup.store),
                 "store_matches_case_file": same, "cases_sha256": _sha(CASES),
                 "stopped": stopped or None, "summary": s, "results": results}
@@ -853,4 +847,4 @@ def backtest_once(store: Path, db: Path) -> Any:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))

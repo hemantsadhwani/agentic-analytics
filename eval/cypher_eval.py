@@ -41,6 +41,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from eval import recorded
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -176,6 +178,12 @@ def controls(fake: Any, questions: list[dict[str, Any]], ctx: dict[str, Any]) ->
     return out
 
 
+def real_writer(name: str, model: str | None) -> Any:
+    """A real Cypher writer; its replies are recorded when ``REPLY_STORE`` is set."""
+    from agentic_reporting.core.providers.router import get_provider
+    return recorded.wrap(get_provider(name, model))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--fake", action="store_true", help="the offline hand-written Cypher writer")
@@ -197,7 +205,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{db} not found: python samples/load_adventureworks.py")
         return 2
     from agentic_reporting.core.providers.fake import FakeCypherProvider
-    from agentic_reporting.core.providers.router import get_provider
     from agentic_reporting.data import ontology as onto
     from agentic_reporting.data.schema_graph import build_schema_graph
     from agentic_reporting.data.values import build_value_index
@@ -216,8 +223,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.fake:
             provider, fallback = fake, None
         else:
-            provider = get_provider(args.provider, args.model)
-            fallback = get_provider(args.provider, args.fallback_model) if args.fallback_model else None
+            provider = real_writer(args.provider, args.model)
+            fallback = real_writer(args.provider, args.fallback_model) if args.fallback_model else None
         print(f"writer: {provider.name}/{provider.model}"
               + (f", fallback {fallback.model}" if fallback else ""))
         result = run(provider, fallback, questions, ctx)
@@ -242,4 +249,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(recorded.run(main))
