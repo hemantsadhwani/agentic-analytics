@@ -68,11 +68,8 @@ aws stepfunctions start-execution --state-machine-arn <improvement_state_machine
 ```
 
 ## Before the workflow can run
-1. Set `improvement_github_subject` for dev to the `github_subject` of `infra/bootstrap`, and deploy.
-2. Set the repository variable `AWS_IMPROVE_ROLE_ARN` to the output `improvement_repair_role_arn`.
-3. Allow GitHub Actions to create pull requests (Settings, Actions, General).
-
-A pull request that a workflow opens does not start CI. Close it and open it again; then the checks run.
+Three settings, once: the repository's name in Terraform, a repository variable, and the right to create pull requests.
+Each with its command, and what to do when a run fails: [the runbook](../../../docs/runbooks/improvement_team.md).
 
 ## Limits
 - It repairs prompts and specs only. A fault in the code is reported, not repaired.
