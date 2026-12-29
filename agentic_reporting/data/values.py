@@ -26,7 +26,7 @@ the other is kept as an alternative, shown to the user as an assumption.
 column (``value_of``), and, where one entity table points to another by a foreign key, the
 value hierarchy (``belongs_to``): product → subcategory → category, state → territory region.
 These are in-process networkx nodes. The deployed knowledge graph is the Neptune graph session
-(ADR-0030), loaded from the ontology by ``graphdb.py``.
+(ADR-0030), loaded from the ontology by ``graphdb/``.
 """
 
 from __future__ import annotations

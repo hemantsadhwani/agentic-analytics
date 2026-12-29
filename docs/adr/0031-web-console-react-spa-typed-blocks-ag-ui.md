@@ -2,7 +2,7 @@
 
 **In one line:** The console becomes a React and TypeScript single-page app on the same address; the service sends typed blocks over an AG-UI stream, and the page draws them with its own components.
 
-**Status:** decided 8 Dec 2026. Not built yet. Nothing below has run.
+**Status:** decided 8 Dec 2026. Built, and on dev since 9 Dec 2026 (commit `24cfecd`); prod serves it too. Sentences below that say "not run yet" were true on 8 Dec.
 
 ## The problem
 The console is about 840 lines of plain JavaScript with no build step, no typed contract with
@@ -118,7 +118,7 @@ who wrote its words (8 Dec 2026): `written_by` is `model`, `code` (a template ov
 sentence is never labelled failed (`model_text_rejected` says it replaced one, and
 `working.check.used` is false). Each block is a
 Pydantic model in the service and a generated TypeScript type in the page. Every number in a
-block is a query value, the same rule as `render_html.py`, except `kpis` and `share` (9 Dec
+block is a query value, the same rule as `render_html/`, except `kpis` and `share` (9 Dec
 2026, below). The page renders text as text; no block carries HTML.
 
 **Chart rules (in the service, deterministic).** One number: `tile`. One category column and
@@ -197,5 +197,5 @@ as public pages that search engines must index.
 **The old page is gone.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
 **Files on 8 Dec 2026.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
 `infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/api/service.py`,
-`agentic_reporting/agents/report/render_html.py`. Builds on ADR-0025, ADR-0026 and ADR-0029.
+`agentic_reporting/agents/report/render_html/`. Builds on ADR-0025, ADR-0026 and ADR-0029.
 </details>

@@ -79,7 +79,7 @@ answer, net in the next). Handing a model the whole schema makes all three more 
 and on a real warehouse the whole schema does not fit in a prompt anyway.
 
 ### Decision
-**The graph holds the map; the warehouse holds the rows.** `agentic_reporting/data/schema_graph.py`
+**The graph holds the map; the warehouse holds the rows.** `agentic_reporting/data/schema_graph/`
 builds a `networkx` graph from SQLite metadata only (`sqlite_master`, `PRAGMA table_info`,
 `PRAGMA foreign_key_list`). No data row is read; `tests/agents/sales_chat/test_schema_graph.py` proves it with
 an authorizer that denies every non-metadata read during the build.

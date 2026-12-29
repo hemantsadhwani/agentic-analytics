@@ -70,7 +70,7 @@ Arm B is the ReAct agent, C the planner on every question, D the fixed plan, E t
 | Step | Pattern | What it is | Where the product uses it |
 |---|---|---|---|
 | 1 | Code or a template | No model call | Routing; an answer that is one number (`chat.py`) |
-| 2 | Routing and a prompt chain | Fixed steps, a model inside some | Chat (`chat.py`); reports, one section per step (`graph.py`) |
+| 2 | Routing and a prompt chain | Fixed steps, a model inside some | Chat (`chat.py`); reports, one section per step (`agents/report/graph/`) |
 | 3 | Parallel workflow | A fixed plan; independent steps at the same time | Every investigation starts here: all splits, the forecast check, the documents (`agents/investigation/code_first.py`) |
 | 4 | Evaluator and repair | A checker sends bad work back, once | Every flow (`check.py`, `agents/investigation/checker.py`, `demand_agent/note.py`) |
 | 5 | Plan-and-execute | A model writes the plan; workers run it; one more round | The investigation team, when no part stands out (`agents/investigation/planner.py`) |
