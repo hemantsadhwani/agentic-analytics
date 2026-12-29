@@ -12,12 +12,13 @@ from investigate_helpers import AW, gate_for
 from long_helpers import DEFINITION, FALL, NOW, MemoryBlobs, spec
 
 from agentic_reporting.agents.investigation.investigator import Investigator
-from agentic_reporting.agents.investigation.long import codec, data, rules, states
+from agentic_reporting.agents.investigation.long import codec, data, rules
 from agentic_reporting.agents.investigation.long.access import CognitoDirectory, Person
 from agentic_reporting.agents.investigation.long.ledger import Done, Ledger
 from agentic_reporting.agents.investigation.long.records import CHOSEN, SAVED, Job, Records, iso, new_id, rank
 from agentic_reporting.agents.sales_chat.forecast_chat import Forecasts
 from agentic_reporting.core.day_budget import DynamoBudget, MemoryBudget
+from agentic_reporting.core.step_functions import StepFunctions
 from agentic_reporting.core.store.memory import MemoryStore
 from eval import state_machine as sm
 
@@ -176,15 +177,15 @@ def test_a_sign_in_service_that_does_not_answer_is_an_error_not_a_yes() -> None:
 # --- Step Functions --------------------------------------------------------------------------------
 
 @needs_aw
-def test_a_second_launch_does_nothing() -> None:
+def test_a_second_start_does_nothing() -> None:
     machine = sm.StateMachine(spec(), lambda payload: {})
-    client = states.StepFunctions("arn:machine", machine)
-    job = a_job()
-    client.launch(job)
-    client.launch(job)
-    assert json.loads(machine.executions["long-1"].input) == {"job": "long-1", "owner": "u:asha"}
+    client = StepFunctions("arn:machine", machine)
+    ids = {"job": "long-1", "owner": "u:asha"}
+    client.start("long-1", ids)
+    client.start("long-1", ids)
+    assert json.loads(machine.executions["long-1"].input) == ids
     machine.executions["long-1"].status = "SUCCEEDED"
-    client.launch(job)                                    # it ran and ended: nothing starts
+    client.start("long-1", ids)                                    # it ran and ended: nothing starts
     assert list(machine.executions) == ["long-1"]
 
 

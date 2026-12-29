@@ -87,7 +87,7 @@ class Desk:
     records: Records
     ledger: Ledger
     directory: Directory
-    states: Any                                       # ``states.StepFunctions``
+    states: Any                                       # ``core.step_functions.StepFunctions``
     rules: LongRules
     cases: Cases | None = None
     limits: Limits = field(default_factory=Limits.from_env)
@@ -161,9 +161,10 @@ class Desk:
         raise Refused(429, "limit", why)
 
     def _launch(self, job: Job) -> None:
-        """Start the execution. Its name is the job's id, so a second try starts nothing twice."""
+        """Start the execution. Its name is the job's id, so a second try starts nothing twice.
+        Its input holds ids only: the rest is read from the store."""
         try:
-            self.states.launch(job)
+            self.states.start(job.id, {"job": job.id, "owner": job.owner})
         except Exception as e:  # noqa: BLE001  whatever the service said: the job is kept, not lost
             raise Refused(502, "not_started", "The investigation is kept, but could not be started "
                           "just now. Start it again in a minute.", job=job.id) from e

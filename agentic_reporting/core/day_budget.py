@@ -20,7 +20,7 @@ import hashlib
 import os
 import threading
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 
 
 def today() -> str:
@@ -36,6 +36,12 @@ def step_mark(step: str) -> str:
     """The name under which a day remembers that ``step`` was charged (also a legal counter name
     of the state store)."""
     return "s_" + hashlib.sha256(step.encode("utf-8")).hexdigest()[:20]
+
+
+class DayBook(NamedTuple):
+    """Where the dollars of a day are counted in the state store: an owner's counter of one kind."""
+    owner: str
+    kind: str
 
 
 class MemoryBudget:
