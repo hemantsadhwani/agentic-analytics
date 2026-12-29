@@ -53,8 +53,9 @@ Costs are AWS list prices as I understand them, **not checked on the pricing pag
    You should see `arn:aws:iam::<account>:user/agentic-builder`, never another project's user.
    Cost: $0.
 
-3. **Publish the workflows, then read this repository's OIDC subject.** The four workflows sit in
-   `.github/workflows/`: `ci.yml`, `deploy.yml`, `promote.yml`, `destroy.yml`. Push to `main`, then open the repository's
+3. **Publish the workflows, then read this repository's OIDC subject.** The workflows sit in
+   `.github/workflows/`. Four matter here: `ci.yml`, `deploy.yml`, `promote.yml`, `destroy.yml`. The other two are
+   `scan.yml` (looks for known holes in the packages) and `improve.yml` ([its runbook](improvement_team.md)). Push to `main`, then open the repository's
    **Actions** tab. The `deploy` run shows one green job, **Show the OIDC subject**, and the
    others skipped (no role yet). Its log ends with:
    ```
@@ -373,7 +374,8 @@ would then fail. Destroy prod first (step 31), or leave dev up.
 
 ## Part F: the React console and the AG-UI stream (ADR-0031)
 
-Nothing in this part has run yet. It says what each step should show.
+**This part has run:** dev has served the React console since 9 Dec 2026 (commit `24cfecd`), and prod does so too. What each
+step showed was not written down, so its rows under Evidence are empty. Each step below says what it should show.
 
 **What changes, in one picture.** The page is no longer Terraform objects: the build job builds
 `web/` once and packs `web.zip`; the dev job uploads it after the apply; the release keeps it;
@@ -496,7 +498,7 @@ report's inline style and script.
 
 ## Part G: the right the release gate needs (ADR-0057)
 
-Not applied yet. Until it is, a promote of a release whose agents changed stops at the gate, before
+Not applied yet (29 Dec 2026). Until it is, a promote of a release whose agents changed stops at the gate, before
 anything in prod changes.
 
 40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
@@ -534,8 +536,8 @@ anything in prod changes.
    unknown. Use `$TF` from step 1.
 7. **A stale lock** after a cancelled run: `Error acquiring the state lock`. Make sure no run is
    active, then `$TF -chdir=infra/envs/<env> force-unlock <lock id>`.
-8. **GitHub minutes:** a private repository has a monthly allowance; one deploy uses about
-   25 to 40 runner minutes, one promotion about 5 to 10 (see the cost table).
+8. **GitHub minutes:** GitHub does not bill standard runners in a public repository, and this one is public. A private
+   copy has a monthly allowance: one deploy uses about 25 to 40 runner minutes, one promotion about 5 to 10.
 9. **Promote refuses the release:** `No release release-... in S3 (no zip)`. Only releases made by
    `deploy.yml` after this change have a zip in S3; `release-f94d7de` (tagged by hand on 5 Dec)
    has an image but no zip, so it cannot be promoted, by design. Use the release the deploy run's
@@ -567,16 +569,18 @@ anything in prod changes.
 | Item | Price assumed (not checked) | Use | Cost |
 |---|---|---|---|
 | State bucket | S3 about $0.025 per GB-month | two state files, about 0.5 MB, 90 days of old versions | about $0 |
-| Prod at rest | as dev: 2 alarms × $0.10 a month; S3 and DynamoDB tiny | always on | about $0.007 a day |
+| Prod at rest, 5 Dec 2026 | 2 alarms × $0.10 a month; S3 and DynamoDB tiny. There are [more alarms](observability.md) since | always on | about $0.007 a day then |
 | Released images | ECR about $0.10 per GB-month | dev's repository keeps up to 20 `release-*` images of about 0.7 GB, plus the last 5 | about $0.002 per image per day |
 | Prod schedule | Lambda 2 GB × about 120 s | once a month | about $0.003 a month |
 | One deploy run | CodeBuild $0.05 only if the image source changed; Titan under $0.0001; a smoke test about $0.001 | per push to `main` that touches the product | $0.001 to $0.06 |
 | One promotion | a smoke test about $0.001 | by hand | about $0.001 |
+| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops; not measured yet |
 | Releases in S3 | S3 about $0.025 per GB-month | one zip of about 17 MB per release | about $0.0004 per release per month |
-| GitHub Actions | private repository: free minutes each month, then billed per minute | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 within the allowance |
+| GitHub Actions | standard runners are free in a public repository | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 |
 | Bootstrap, IAM, OIDC | free | once | $0 |
 
-**Per idle day, dev and prod together:** about $0.02 (4 alarms, one or two images, S3).
+**Per idle day, dev and prod together, on 5 Dec 2026:** about $0.02 (4 alarms, one or two images, S3). Parts added since have
+their idle cost in their own runbooks.
 
 ## Evidence
 

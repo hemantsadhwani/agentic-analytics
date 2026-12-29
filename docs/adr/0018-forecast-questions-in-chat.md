@@ -90,7 +90,7 @@ but code resolves the filters and dates first and checks they are in the SQL.
 
 A slot is one argument of a tool, such as `category` or `horizon_months`.
 
-The route, in six steps (`agentic_reporting/agents/sales_chat/forecast_chat.py`, hooked from `chat._ask`):
+The route, in six steps (`agentic_reporting/agents/sales_chat/forecast_chat/`, hooked from `chat._ask`):
 
 1. **Is it a forecast question? (code, no model.)** A word list: forecast, predicted,
    projection, projected, expect(ed), outlook, backtest, or "next month / next

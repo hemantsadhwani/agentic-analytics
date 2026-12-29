@@ -162,7 +162,7 @@ wrong quarter. Rules in code are tested once and right forever.
 
 ### Step 3. The linker: which metric, which tables, which joins
 
-`schema_graph.py` matches the question's words to the governed metrics (chapter 3), tables and
+`schema_graph/` matches the question's words to the governed metrics (chapter 3), tables and
 columns, then finds how to join the tables.
 
 **Decision: joins go one way only.** A sale points to one product, one territory (many-to-one).
@@ -242,7 +242,7 @@ the fingerprint of the line before it (a **hash chain**), so editing history is 
 metric file is the company's semantic layer; row-level security limits each user to their
 region; the golden set grows from real questions users ask.
 
-**Where.** `agentic_reporting/agents/sales_chat/chat.py`, `values.py`, `timeframe.py`, `schema_graph.py`,
+**Where.** `agentic_reporting/agents/sales_chat/chat.py`, `values.py`, `timeframe.py`, `schema_graph/`,
 `sql_writer.py`; ADR-0006. **Proof.** `tests/agents/sales_chat/test_chat.py`, `eval/chat_eval.py`,
 `eval/results/chat_bench_*.json`.
 

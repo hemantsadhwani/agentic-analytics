@@ -161,9 +161,9 @@ unusual use, and access reviews.
 ### What is not built yet (say it first)
 
 * Row-level security per user.
-* Dependency vulnerability scanning in CI.
 
-Built since this list was first written: sign-in and roles (Cognito with Google or an
+Built since this list was first written: a scan of the packages for known holes
+(`.github/workflows/scan.yml`; it warns and stops no deploy), sign-in and roles (Cognito with Google or an
 admin-made account, the `approver` group: `infra/modules/app/auth.tf`; tokens checked in the
 service: `tokens.py`; owners and roles: `identity.py`), and rate limits, daily caps and a kill
 switch for the public page (`ratelimit.py`, `demo_api.py`, `api_enabled`).

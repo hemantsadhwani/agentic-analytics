@@ -1,6 +1,6 @@
 # 54. How do the agents talk to each other?
 
-**Status:** Decided 29 Dec 2026. The first three ways run in the product today. The tower's use of the first and the third is built, not deployed yet. This page does not say how far the tickets server and the improvement team are: see their own pages.
+**Status:** Decided 29 Dec 2026. Typed state, MCP (to the forecast store) and A2A run in the product today. The tower's use of all three, the tickets server and the files for the improvement team are built, not deployed yet, and not run on real models.
 
 **In one line:** Typed state inside a team, MCP to a tool, A2A only to another team's agent, and files for the improvement team.
 

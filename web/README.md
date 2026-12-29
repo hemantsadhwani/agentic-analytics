@@ -2,7 +2,7 @@
 
 A React 19 + TypeScript single-page app, built with Vite into static files for the site's S3
 bucket and CloudFront address. The service builds each answer as **typed blocks**
-(`agentic_reporting/agents/sales_chat/blocks.py`) and streams its steps over **AG-UI**. The page draws the blocks
+(`agentic_reporting/agents/sales_chat/blocks/`) and streams its steps over **AG-UI**. The page draws the blocks
 with its own components. It never computes a number and never renders HTML from the service.
 
 Live on dev since 9 Dec 2026 (commit `24cfecd`). `deploy.yml` builds it once into `web.zip`,
@@ -105,7 +105,7 @@ public/          privacy.html + its style.css, report-frame.html (the report vie
   enforced, the app itself logs no violation across every chart form, the chat and reports.
   React, Recharts and Radix set styles through the CSSOM (`element.style`), which CSP allows.
   The shadcn chart component was changed so it no longer injects a `<style>` element.
-- **The report frame.** A report is a `render_html.py` page: one document with an inline
+- **The report frame.** A report is a page made by `agentic_reporting/agents/report/render_html/`: one document with an inline
   `<style>` and one inline `<script>` (tooltips). It has no `style=""` attributes, images,
   fonts or links.
   - The console frames `public/report-frame.html` by URL with `sandbox="allow-scripts"`, an opaque

@@ -94,7 +94,7 @@ python -m eval.parser_bench                                                   # 
 
 ### Files
 `agentic_reporting/data/ingest/`: `model.py` (the typed parts), `parsers/` (`own.py`, `textract.py`,
-`bda.py`, one `ParseResult` shape), `describe.py` (captions, scan reads, the confirm rule),
+`bda.py`, one `ParseResult` shape), `describe/` (captions, scan reads, the confirm rule),
 `chunker.py`, `checks.py`, `indexer.py`, `workspace.py` (the store and its keys), `steps.py`,
 `handler.py` (the Lambda), `__main__.py` (the CLI). The index: `agentic_reporting/data/doc_index.py`.
 Terraform: `infra/modules/app/ingest.tf`. Evals: `eval/parser_bench.py`,

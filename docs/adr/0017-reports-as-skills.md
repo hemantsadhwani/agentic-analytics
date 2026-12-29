@@ -206,7 +206,7 @@ There is no `checks.py` and no Python inside a skill. Two reasons:
   * The HTML page took its period only from a `month` column. A quarter has none, so the
     first quarterly page showed the run date as its heading and "vs last period" on its
     tiles. This was the one place where "a new report is only a folder" did not hold. It was
-    fixed afterwards with one small, general change in `render_html.py`: the headline row
+    fixed afterwards with one small, general change in `render_html/`: the headline row
     may carry `period`, `prior_period` and `year_ago_period` text columns, and the page
     shows them as written. So the honest claim is: a new report needs no Python change
     unless it needs a new kind of page element.

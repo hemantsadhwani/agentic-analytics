@@ -20,7 +20,7 @@ group, each naming where the meaning came from:
 * **ontology**: the name is a value of an entity column (``specs/entities.yaml``). The
   line says what kind of thing it is, what it rolls up to and how many things roll up to it.
   The roll-ups are the ``broader`` links of the entities file, the same links the ontology
-  writes as ``skos:broader`` (``ontology.py``). A parent is shown only when the value has
+  writes as ``skos:broader`` (``data/ontology/``). A parent is shown only when the value has
   exactly one. (Until 10 Dec 2026 this source was labelled "knowledge graph"; the lines are
   computed from the entities file over the warehouse, never read from Neptune, so the label
   now names where the meaning comes from.)

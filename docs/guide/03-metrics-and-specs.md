@@ -100,7 +100,7 @@ other change, and git keeps the history: who changed "revenue", when, and why.
 **In an enterprise.** This is called a **semantic layer** or **metrics layer**: dbt Semantic
 Layer, Cube, LookML in Looker, or a metrics catalogue. Same idea, more tooling.
 
-**Where.** `specs/metrics.yaml`, loaded by `agentic_reporting/data/schema_graph.py`.
+**Where.** `specs/metrics.yaml`, loaded by `agentic_reporting/data/schema_graph/`.
 
 ### Decision: a word with two meanings is listed, and the bot asks
 

@@ -46,6 +46,7 @@ Three words used everywhere here:
 | `text_to_cypher/` | A model writes a graph query; code refuses it unless it passes six rules |
 | `rag.py` | Answers from documents, with citations that code checks (RAG: search first, then write) |
 | `answer_cache.py` | The same question again, answered without a model. Off by default |
+| `signals.py` | What an answer leaves as feedback: a failed check, a repair, a refusal, a limit, a correction |
 | `chat_audit.py` | The audit log: one line per answer, each holding the hash of the line before |
 | `blocks/` | The answer as typed blocks for the page |
 | `prompts/` | The text each model is given, one file per prompt |
