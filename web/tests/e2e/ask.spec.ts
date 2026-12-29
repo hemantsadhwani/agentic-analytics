@@ -88,7 +88,7 @@ test.describe("Ask (public)", () => {
     await expect(page.getByLabel("Your question")).toBeVisible();
     const res = await request.get("/privacy.html");
     expect(res.status()).toBe(200);
-    const original = readFileSync(path.resolve(import.meta.dirname, "../../../infra/site/privacy.html"));
+    const original = readFileSync(path.resolve(import.meta.dirname, "../../public/privacy.html"));
     expect(Buffer.compare(await res.body(), original)).toBe(0);
   });
 

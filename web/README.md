@@ -8,7 +8,7 @@ with its own components. It never computes a number and never renders HTML from 
 Live on dev since 9 Dec 2026 (commit `24cfecd`). `deploy.yml` builds it once into `web.zip`,
 which goes in the release, and `infra/site_upload.py` uploads it: assets, then root files, then
 `index.html`, and nothing is deleted. Promote uploads that same `web.zip` to prod; it is never
-rebuilt. `infra/site/` is kept only for a page-only rollback.
+rebuilt. The page before this one (`infra/site/`) is in git history, last at commit fbe6688.
 
 ## Commands
 
@@ -64,7 +64,7 @@ src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
 src/screens/     Ask, Chat (+ ChatThread on assistant-ui), Reports, Workspace, Marketing
 src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists
 tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/
-public/          privacy.html + style.css (byte-for-byte copies from infra/site/), report-frame.html (the report viewer), favicon.svg
+public/          privacy.html + its style.css, report-frame.html (the report viewer), favicon.svg
 ```
 
 ## What is mocked
@@ -115,6 +115,5 @@ public/          privacy.html + style.css (byte-for-byte copies from infra/site/
   - **It can be tighter.** A probe with a real report passed on: `img-src data:` dropped (no
     report draws an image) and `base-uri 'none'; form-action 'none'; frame-ancestors 'self'`
     added (`default-src` does not cover those three).
-- **`/style.css`:** `public/privacy.html` links `style.css`, so `public/style.css` is a
-  byte-for-byte copy of `infra/site/style.css`. Without it the privacy page would lose its
-  styling once the old files are gone.
+- **`/style.css`:** `public/privacy.html` links `style.css`, so `public/style.css` stays: it is
+  the old page's file, unchanged. Without it the privacy page would lose its styling.

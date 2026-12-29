@@ -56,8 +56,7 @@ finetuning/            fine-tuning, map in finetuning/README.md: reader/ = the q
                        manifest committed); models/ = model cards only, weights in S3
 agentic_reporting/store/   one state interface over four stores (ADR-0020); users, memory, isolation (0019, 0022)
 infra/                 bootstrap/ (state bucket, OIDC, deploy role), modules/app + envs/dev + envs/prod (Terraform),
-                       site/ (the OLD page, no longer deployed: kept for a page-only rollback), plan_guard.py,
-                       image_promote.py, smoke.py (--site: page, headers, old addresses, AG-UI stream),
+                       plan_guard.py, image_promote.py, smoke.py (--site: page, headers, old addresses, AG-UI stream),
                        site_upload.py (web.zip: pack once, upload assets -> root files -> index.html, never delete),
                        function_url_access.py, cloudfront/ (the site's path function + node test)
 web/                   the React console (ADR-0031); web/csp.json = the ONE CSP (CloudFront and the tests read it).

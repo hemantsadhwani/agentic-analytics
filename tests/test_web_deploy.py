@@ -153,16 +153,6 @@ def test_a_folder_upload_skips_config_json(tmp_path: Path, capsys: pytest.Captur
     assert "config.json" not in [p.key for p in puts] and "skipped config.json" in capsys.readouterr().out
 
 
-def test_the_old_page_files_are_csp_clean() -> None:
-    """The old page (infra/site) loads only its own CSS and scripts, so it still works under
-    the strict policy in the window before index.html is replaced (and in a page-only rollback).
-    The report preview (a srcdoc frame) is the one part the policy blocks."""
-    html = (INFRA / "site" / "index.html").read_text(encoding="utf-8")
-    scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script>", html)
-    assert scripts and all('src="' in attrs and not body.strip() for attrs, body in scripts)
-    assert not re.search(r"<style\b|\sstyle\s*=|\son[a-z]+\s*=", html)
-
-
 # --- the plan guard on the first web deploy -------------------------------------------------------
 
 

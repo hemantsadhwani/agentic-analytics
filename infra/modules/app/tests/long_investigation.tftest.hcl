@@ -59,7 +59,7 @@ mock_provider "aws" {
 mock_provider "random" {}
 
 variables {
-  chat_lambda_zip = "../../site/index.html" # any file: the module only hashes it
+  chat_lambda_zip = "versions.tf" # any file: the module only hashes it
   name            = "aref-dev"
 }
 

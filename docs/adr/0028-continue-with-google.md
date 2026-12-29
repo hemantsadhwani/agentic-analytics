@@ -130,6 +130,7 @@ Set up and apply: `docs/runbooks/dev_deploy.md`, part E, steps 43 to 48.
   `GET /api/reports` (`you.name`).
 
 ### Privacy line on the page, and the privacy page
+(Now `web/public/privacy.html`, the same file. The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.)
 `infra/site/privacy.html` (linked from the footer; Google's consent screen points to it) says
 what is kept, where, and how to delete it.
 "Sign in with Google to try your own chat and reports. We keep your first name, not your

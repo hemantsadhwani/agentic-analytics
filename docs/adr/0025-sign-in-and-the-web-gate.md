@@ -155,6 +155,8 @@ The `report_run` row exists because the DynamoDB checkpointer cannot list thread
 | report (new role) | state: Get, Put, Update, Query; checkpoints: the same five | `reports/*`: Get, Put; the forecast store: Get; the bucket: List | Bedrock `InvokeModel` on the chat model only; its own log group |
 
 ### The page (`infra/site/web.js`)
+The React console replaced it (ADR-0031). The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+
 - Code flow with PKCE: a 48-byte random verifier, its SHA-256 as `code_challenge` (S256), a
   random `state` checked on return. The code is swapped at `/oauth2/token`, which answers any
   origin (`Access-Control-Allow-Origin: *`).

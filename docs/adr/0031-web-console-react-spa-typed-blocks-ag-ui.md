@@ -194,7 +194,8 @@ list ahead (open-ended dashboards): then a model-written layout format is added 
 screens only, with data still taken from checked results. Or a need for server rendering, such
 as public pages that search engines must index.
 
-**Files today.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
+**The old page is gone.** The code was removed on 29 Dec 2026; the last commit that held it is fbe6688.
+**Files on 8 Dec 2026.** `infra/site/` (`index.html`, `app.js`, `web.js`, `style.css`, `privacy.html`),
 `infra/modules/app/cdn.tf`, `infra/modules/app/site.tf`, `agentic_reporting/service.py`,
 `agentic_reporting/render_html.py`. Builds on ADR-0025, ADR-0026 and ADR-0029.
 </details>

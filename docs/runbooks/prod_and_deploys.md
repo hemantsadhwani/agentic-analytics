@@ -290,9 +290,8 @@ A push to `main` changes dev only. Prod changes only when a person runs **Promot
     - `chat_lambda.zip: OK` (the zip the build job made);
     - the plan guard's `Plan: 0 to add, N to change, 0 to destroy.`, all updates: the chat and
       report functions (the zip built on Linux), the pipeline function if a new image was built,
-      and site files whose content changed (more if `infra/site/` was redesigned since dev's last
-      apply; new files show as adds). If the guard says `STOP`, nothing was applied: read the
-      listed deletes;
+      and `config.json`. The page's files are not in the plan (ADR-0031). If the guard says `STOP`,
+      nothing was applied: read the listed deletes;
     - `all checks passed` (the smoke test);
     - the release: `digest=sha256:...`, `image_uri=...@sha256:...`, `release_tag=release-<sha7>`,
       three `upload: ... to s3://aref-dev-artifacts-<account>/releases/<sha7>/...` lines
