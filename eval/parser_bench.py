@@ -233,8 +233,7 @@ def pair_rows(truth_rows: list[list[str]], parsed: list[dict[str, Any]]) -> dict
 
 def _unconfirmed_reason(p: dict[str, Any], pdf: bytes) -> str:
     """Why the describe layer did not confirm a row a service read right (best reading of its rule)."""
-    from agentic_reporting.data.ingest.describe.same_numbers import has_numbers
-    from agentic_reporting.data.ingest.describe.second_source import TextLayer, row_text
+    from agentic_reporting.data.ingest.describe import TextLayer, has_numbers, row_text
     from agentic_reporting.data.ingest.pdfpages import page_text
     row = p["raw"]
     filled = sum(1 for c in row if str(c).strip())

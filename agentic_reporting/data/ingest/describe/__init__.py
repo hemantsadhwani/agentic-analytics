@@ -45,7 +45,7 @@ re-upload of the same file, costs nothing.
 """
 
 from agentic_reporting.data.ingest.describe.ask import caption_image, read_page
-from agentic_reporting.data.ingest.describe.cache import cached_caption, caption_key, read_key
+from agentic_reporting.data.ingest.describe.cache import cached_caption, caption_key, read_key, slug
 from agentic_reporting.data.ingest.describe.document import Described, DescribeOptions, describe
 from agentic_reporting.data.ingest.describe.planned_calls import plan, warm
 from agentic_reporting.data.ingest.describe.prompt_texts import (
@@ -55,7 +55,8 @@ from agentic_reporting.data.ingest.describe.prompt_texts import (
     READ_PROMPT_VERSION,
 )
 from agentic_reporting.data.ingest.describe.readers import SECOND_READ_SCALE, Readers, vendor
-from agentic_reporting.data.ingest.describe.second_source import confirm
+from agentic_reporting.data.ingest.describe.same_numbers import has_numbers
+from agentic_reporting.data.ingest.describe.second_source import TextLayer, confirm, row_text
 from agentic_reporting.data.ingest.describe.vision import (
     BedrockVision,
     FakeVision,
@@ -66,7 +67,7 @@ from agentic_reporting.data.ingest.describe.vision import (
 
 __all__ = [
     "BedrockVision", "CAPTION_PROMPT", "CAPTION_PROMPT_VERSION", "DescribeOptions", "Described",
-    "FakeVision", "READ_PROMPT", "READ_PROMPT_VERSION", "Readers", "SECOND_READ_SCALE", "Throttled",
-    "Vision", "VisionReply", "cached_caption", "caption_image", "caption_key", "confirm", "describe",
-    "plan", "read_key", "read_page", "vendor", "warm",
+    "FakeVision", "READ_PROMPT", "READ_PROMPT_VERSION", "Readers", "SECOND_READ_SCALE", "TextLayer",
+    "Throttled", "Vision", "VisionReply", "cached_caption", "caption_image", "caption_key", "confirm",
+    "describe", "has_numbers", "plan", "read_key", "read_page", "row_text", "slug", "vendor", "warm",
 ]

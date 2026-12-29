@@ -212,8 +212,7 @@ def _previous_period_range(unit: str, anchor: date, phrase: str) -> TimeRange:
         return _range(s, _month_end(s), phrase, "the calendar month before the anchor's")
     if unit == "quarter":
         s = _month_start(_quarter_start(anchor), 3)
-        return _range(s, _month_end(_month_start(s, -2)), phrase,
-                      "the calendar quarter before the anchor's")
+        return _range(s, _month_end(_month_start(s, -2)), phrase, "the calendar quarter before the anchor's")
     return _range(date(anchor.year - 1, 1, 1), date(anchor.year - 1, 12, 31), phrase,
                   "the calendar year before the anchor's")
 
@@ -223,8 +222,7 @@ def _current_period_range(unit: str, anchor: date, phrase: str) -> TimeRange:
     if unit == "week":
         return _range(anchor - timedelta(days=6), anchor, phrase, "the 7 days ending on the anchor")
     if unit == "month":
-        return _range(_month_start(anchor), anchor, phrase,
-                      "the anchor's calendar month, up to the anchor")
+        return _range(_month_start(anchor), anchor, phrase, "the anchor's calendar month, up to the anchor")
     if unit == "quarter":
         return _range(_quarter_start(anchor), anchor, phrase,
                       "the anchor's calendar quarter, up to the anchor")
@@ -364,9 +362,8 @@ def shift_back(d: date, months: int, *, keep_month_end: bool = False) -> date:
     """``d`` moved back ``months`` months, the day clamped to the month's end."""
     y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
     last = calendar.monthrange(y, m + 1)[1]
-    if keep_month_end and d == _month_end(d):
-        return date(y, m + 1, last)
-    return date(y, m + 1, min(d.day, last))
+    keep_last = keep_month_end and d == _month_end(d)
+    return date(y, m + 1, last if keep_last else min(d.day, last))
 
 
 def shift_range(tr: TimeRange, months: int, phrase: str, rule: str) -> TimeRange:
@@ -374,10 +371,6 @@ def shift_range(tr: TimeRange, months: int, phrase: str, rule: str) -> TimeRange
     start = shift_back(date.fromisoformat(tr.start), months)
     end = shift_back(date.fromisoformat(tr.end), months, keep_month_end=True)
     return _range(start, end, phrase, rule)
-
-
-def _primary(rest: str, anchor: date, default: TimeRange) -> TimeRange:
-    return resolve(rest, anchor) or default
 
 
 def _to_date(anchor: date, unit: str) -> TimeRange:
@@ -394,7 +387,7 @@ def _cut(q: str, m: re.Match) -> str:
 def _year_earlier(q: str, anchor: date) -> TwoRanges | None:
     if not (m := YEAR_EARLIER_RE.search(q)):
         return None
-    first = _primary(_cut(q, m), anchor, _to_date(anchor, "year"))
+    first = resolve(_cut(q, m), anchor) or _to_date(anchor, "year")
     second = shift_range(first, 12, "the same dates a year earlier", "moved back 12 months")
     return TwoRanges(first, second, "year_earlier",
                      f"compared with the same dates one year earlier ({second.label})",
@@ -406,7 +399,7 @@ def _previous(q: str, anchor: date) -> TwoRanges | None:
         return None
     unit = m.group(1) or m.group(2)
     n = 1 if unit == "month" else 3
-    first = _primary(_cut(q, m), anchor, _to_date(anchor, unit))
+    first = resolve(_cut(q, m), anchor) or _to_date(anchor, unit)
     second = shift_range(first, n, f"the same dates one {unit} earlier", f"moved back {n} month(s)")
     return TwoRanges(first, second, "previous_period",
                      f"compared with the same dates one {unit} earlier ({second.label})",
