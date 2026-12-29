@@ -28,7 +28,6 @@ One line each. The numbers in brackets are the guide pages that use the word.
 | CloudFront | AWS's network that serves web pages fast, over HTTPS. (10) |
 | Container | A packed app with everything it needs to run. (10) |
 | Converse API | Amazon Bedrock's single way to call any of its models. (7) |
-| CronJob | A Kubernetes job that runs on a timetable. (10) |
 | Cross-encoder (reranker) | A model that reads the question and a passage together and scores the match. Precise, but costs a call. (12) |
 | Data lineage | Knowing exactly where each number came from. (2) |
 | Data minimisation | Not loading data you do not need, especially personal data. (2) |
@@ -70,7 +69,7 @@ One line each. The numbers in brackets are the guide pages that use the word.
 | Keyword search | Search by shared words. (12, 13) |
 | Kill switch | One setting that turns the demo off at once. (9) |
 | Knowledge graph | Business things (products, regions) and how they relate, as a graph. (6) |
-| Kubernetes | A system that runs containers on a group of servers. An older option here. (10) |
+| Kubernetes | A system that runs containers on a group of servers. Not used here. (10, 11) |
 | Lambda | AWS's serverless function: your code runs once per request. (10) |
 | LangGraph | A library for building model workflows as graphs, with checkpoints and pauses. (4) |
 | Least privilege | Each identity gets only the access its job needs. (9) |

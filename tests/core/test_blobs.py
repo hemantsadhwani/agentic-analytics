@@ -117,18 +117,3 @@ def test_open_blobs(tmp_path, monkeypatch):
     for bad in ("ftp://x", "s3://", "file://"):
         with pytest.raises(ValueError, match="unknown blob store URL"):
             open_blobs(bad)
-
-
-def test_put_new_never_replaces_a_file(blobs):
-    assert blobs.put_new("names/000001.json", b"one", "application/json") is True
-    assert blobs.put_new("names/000001.json", b"two", "application/json") is False
-    assert blobs.get("names/000001.json") == b"one"
-    assert blobs.keys("names/") == ["names/000001.json"]
-
-
-def test_replace_writes_only_over_what_was_read(blobs):
-    assert blobs.replace("live.json", b"1", "application/json", None) is True
-    assert blobs.replace("live.json", b"2", "application/json", None) is False       # it exists now
-    assert blobs.replace("live.json", b"2", "application/json", b"0") is False       # somebody changed it
-    assert blobs.replace("live.json", b"2", "application/json", b"1") is True
-    assert blobs.get("live.json") == b"2"

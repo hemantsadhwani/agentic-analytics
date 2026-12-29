@@ -16,7 +16,7 @@ flowchart LR
     D --> E[5. One case on dev]
     E --> F[6. GitHub: variable and pull requests]
     F --> G[7. Bootstrap: the release gate's right]
-    G --> H[8. Promote to prod, the tower still off]
+    G --> H[8. Promote to prod, in two moves]
 ```
 
 ```bash
@@ -39,8 +39,8 @@ TF=~/tools/terraform-1.17.3/terraform.exe   # prod_and_deploys.md, step 1
 **What changes in place:** the sign-in service gets the scope `review.request.tower`, the existing functions get new
 settings and code, and feedback files are deleted after 90 days.
 
-**On prod nothing of the tower exists after a promote,** because its switches are off there: `control_tower_enabled`,
-`tickets_enabled` and `improvement_enabled` in `infra/envs/prod/variables.tf`. The release still brings the new pages and
+**On prod nothing of the tower exists until its switches are on.** They are GitHub variables, and unset means off
+([prod_and_deploys.md](prod_and_deploys.md), part H). The release still brings the new pages and
 the 14 routes. They then say that the tower is switched off. The nightly feedback file is not behind a switch.
 
 **Cost when idle:** about $0.50 a month for the alarms, and $0.40 for the Jira secret. The models of dev stop at the
@@ -95,15 +95,17 @@ product's daily budget, $0.20 for everybody together.
    the repository variable `AWS_IMPROVE_ROLE_ARN`, and the setting that lets Actions create pull requests.
 
 7. **Before the first promote: give the deploy role the release gate's right.** The gate asks real models 36
-   questions, and the role may not call a model yet. This is the only change to the bootstrap.
+   questions, and the role may not call the product's two text models yet. This is the only change to the bootstrap.
    ```bash
    $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
    $TF -chdir=infra/bootstrap apply bootstrap.tfplan
    ```
-   You should see `Plan: 2 to add, 0 to change, 0 to destroy.` If the plan names more, read it before you apply.
+   You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy `aref-deploy-release-gate` and its attachment to
+   `aref-deploy`. If the plan names more, read it before you apply.
    Without this step the promote stops at the gate, before anything in prod changes.
 
-8. **Promote, when the owner says so.** [prod_and_deploys.md](prod_and_deploys.md), steps 27 and 28. The first gate asks every
+8. **Promote, when the owner says so.** It takes two promotes of the same release, with GitHub variables set before each:
+   [prod_and_deploys.md](prod_and_deploys.md), part H. The first gate asks every
    agent, because prod's release has no record to compare with. It stops at $0.10.
 
 ## If it must go back
@@ -125,7 +127,8 @@ product's daily budget, $0.20 for everybody together.
 | 4. Second dev deploy | 29 Dec 2026 | release-ce5c13a. `Plan: 0 to add, 16 to change, 0 to destroy.` The new step answered `{"status": "granted"}`. The first try of the job stopped later, at the load of the knowledge graph (`502: Bad Gateway` from the graph database); the same job passed when it was run again. |
 | 5. June 2013 on dev, with the new words | 29 Dec 2026 | One replay opened 5 cases within 10 seconds. The biggest: all products, forecast 11,505 units, sold 9,662, 16.02% under. It waited for a person 57 seconds after the press: investigation 7 seconds, the forecast team's agent about 30. Four tickets were drafted and each sentence about a part was checked against its case: all true. One case closed with no ticket, because nothing stood out. The page sent 68 requests in 87 seconds and none was refused. An approval with an edit opened its ticket in Jira in 5 seconds. A rejection with the new reason "A fact is wrong" was kept. A reload and a ticket's link both showed the signed-in person's cases. The models cost $0.0017 to $0.0042 for one case, about $0.013 for the run. |
 | The release gate, by hand, against dev's release | 29 Dec 2026 | release-ce5c13a on the real models, for $0.012. Sales chat 12 of 12, investigation 7 of 7, demand agent 6 of 6, report 4 of 4. Action 6 of 7, under its pass mark of 0.90, so the gate **refused** the release. In that case the model wrote two opening sentences where one was allowed, twice; code's own text was used, and the ticket was right. On all 21 action cases the model passed 17. The prompt said "at most 1"; it now says "exactly one short sentence", and the model passed 21 of 21, in two runs. |
-| What the gate still needs before a promote | 29 Dec 2026 | The first try stopped before any model call: `DOC_INDEX_BUCKET is not set`. The gate's document questions read the document index, and the promote workflow does not name it. The deploy role also has no right to read that index or to embed a question: the policy of step 7 allows the two text models only. Open, and to be settled before the first promote. |
+| The release gate again, and the new prompt on dev | 29 Dec 2026 | release-d6859a0, the release with the reworded prompt. On dev a June 2013 replay drafted four tickets: each opening was one sentence with the right units, and each sentence by code was true. The gate, by hand on the real models: action 7 of 7, demand agent 6 of 6, investigation 7 of 7, report 4 of 4, sales chat 12 of 12. **Passed**, for $0.0011: 36 of 42 replies were read back from the first run. The warm-up link was pressed once: 22 seconds to the first waiting case and 49 seconds for all five, with the forecast team's verdicts of that day reused. |
+| What the gate still needs before a promote | 29 Dec 2026 | The first try stopped before any model call: `DOC_INDEX_BUCKET is not set`. The gate's document questions read dev's document index. **Changed since:** the promote workflow now names that index. The deploy role needs no new right for it: each deploy to dev fills and searches the same index with the same embeddings model, and a test compares the role's policies with what the gate does. **The owner still applies** step 7, the right to ask the two text models. Offline, all questions passed with only the packages that the workflow installs. The gate has not run inside a promote yet. |
 | Not run yet | | The improvement team and its planted-fault proof. The nightly feedback file has not been seen to run. |
 | 7. Bootstrap plan line | | |
 | 8. Gate scores and cost | | |

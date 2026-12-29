@@ -39,7 +39,7 @@ def test_a_document_is_only_a_document(path: str) -> None:
     "agentic_reporting/agents/sales_chat/prompts/answer.md",      # a prompt is Markdown, and is the product
     "demand_agent/prompts/note.md", "skills/monthly-business-review/SKILL.md",
     "specs/data_notes/adventureworks.md", "eval/results/parser_bench.md",
-    "docs/examples/aw_monthly_2013-11.html", "docs/guide/agent_yaml_template.yaml"])
+    "docs/guide/agent_yaml_template.yaml"])
 def test_text_the_product_or_a_test_reads_counts_as_code(path: str) -> None:
     assert not ci_checks.is_document(path)
 

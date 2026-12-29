@@ -117,14 +117,16 @@ variable "ingest_enabled" {
   default     = true
 }
 
+# The switches that name a GitHub variable get their value from it in a promote (promote.yml), so a switch needs no
+# new release. The order: docs/runbooks/prod_and_deploys.md, part H. The defaults here hold when it is unset.
 variable "sales_pipeline_enabled" {
-  description = "The sales data pipeline (ADR-0047) in this environment. false: nothing of it exists. The owner applies its bootstrap lines first."
+  description = "The sales data pipeline (ADR-0047) in this environment. false: nothing of it exists. The owner applies its bootstrap lines first. GitHub variable PROD_SALES_PIPELINE."
   type        = bool
   default     = false
 }
 
 variable "sales_warehouse" {
-  description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first."
+  description = "Aurora DSQL for sales and forecasts (ADR-0050): off, load (filled, not read) or read. The owner applies its bootstrap lines first. GitHub variable PROD_SALES_WAREHOUSE."
   type        = string
   default     = "off"
 }
@@ -155,19 +157,19 @@ variable "secrets_manager_enabled" {
 }
 
 variable "control_tower_enabled" {
-  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md."
+  description = "The Sales Control Tower (ADR-0053) in this environment. false: only its routes exist, and they say that it is switched off. Runbook: docs/runbooks/control_tower.md. GitHub variable PROD_CONTROL_TOWER."
   type        = bool
   default     = false
 }
 
 variable "long_investigations_enabled" {
-  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md."
+  description = "Long investigations (ADR-0049) in this environment. false: nothing of them exists. Before true: the bootstrap lines and the index of docs/runbooks/long_investigations.md. GitHub variable PROD_LONG_INVESTIGATIONS."
   type        = bool
   default     = false
 }
 
 variable "improvement_enabled" {
-  description = "The improvement team's weekly run (ADR-0058) in this environment. false: nothing of it exists. Off in prod: it works on what dev recorded."
+  description = "The improvement team's weekly run (ADR-0058) in this environment. false: nothing of it exists. Off in prod: it works on what dev recorded. GitHub variable PROD_IMPROVEMENT."
   type        = bool
   default     = false
 }
@@ -185,13 +187,13 @@ variable "release" {
 }
 
 variable "tickets_enabled" {
-  description = "The tickets function (ADR-0055) in this environment. false: nothing in tickets.tf exists. Runbook: docs/runbooks/tickets_and_jira.md."
+  description = "The tickets function (ADR-0055) in this environment. false: nothing in tickets.tf exists. Runbook: docs/runbooks/tickets_and_jira.md. GitHub variable PROD_TICKETS."
   type        = bool
   default     = false
 }
 
 variable "jira_secret_name" {
-  description = "Name of the Secrets Manager secret with the Jira account. Empty: Jira is off."
+  description = "Name of the Secrets Manager secret with the Jira account. Empty: Jira is off. GitHub variable PROD_JIRA_SECRET_NAME."
   type        = string
   default     = ""
 }

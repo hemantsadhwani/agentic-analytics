@@ -14,7 +14,8 @@ TF=terraform          # 1.11+
 
 ## 1. Switch it on
 
-`control_tower_enabled` in `infra/envs/<env>/variables.tf`. Sign-in and the service image must be on: without
+On dev: `control_tower_enabled` in `infra/envs/dev/variables.tf`. On prod: the GitHub variable `PROD_CONTROL_TOWER`, then a
+promote of the same release ([the order](prod_and_deploys.md), part H). Sign-in and the service image must be on: without
 either, nothing is created. The live trigger also needs the sales pipeline. Without it only the replay button
 starts a run. No new permission is needed: `tests/workflows/tower/test_tower_infra.py` compares the rights
 with the workload boundary.
@@ -82,7 +83,7 @@ aws lambda invoke --function-name aref-<env>-sales --cli-binary-format raw-in-ba
 
 ## 5. Switch it off
 
-Set `control_tower_enabled = false`. The plan then wants to delete the resources, and the plan guard refuses
+Set `control_tower_enabled = false` (on prod: unset `PROD_CONTROL_TOWER`). The plan then wants to delete the resources, and the plan guard refuses
 deletes in a deploy. So go in two steps:
 
 1. **At once, no deletes:** `aws events disable-rule --name aref-<env>-tower-new-sales` stops the live looks.

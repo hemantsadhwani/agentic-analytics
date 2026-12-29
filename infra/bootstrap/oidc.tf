@@ -181,8 +181,8 @@ resource "aws_iam_role_policy_attachment" "deploy_warehouse" {
 }
 
 # The release gate (ADR-0057, eval/release_gate.py) asks the product's two text models a few fixed questions
-# before a promote. What it reads and writes in S3 (releases/, recorded-replies/) is in the buckets that the
-# deploy role manages already; Titan, for the documents, is in the policy above.
+# before a promote. The rest of what it does is allowed above already, and a test checks it: the files in S3
+# (releases/, recorded-replies/), Titan for a question to the documents, and dev's document index in S3 Vectors.
 resource "aws_iam_policy" "deploy_release_gate" {
   name        = "aref-deploy-release-gate"
   description = "aref-deploy: ask the product's two text models, for the release gate (ADR-0057)."

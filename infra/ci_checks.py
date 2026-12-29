@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_TEXT = ("agentic_reporting/", "demand_agent/", "skills/", "specs/", "eval/", "samples/")
 
 # Files under docs/ that the product, a tool or a test opens.
-READ_BY_CODE = re.compile(r"docs/(examples/aw_monthly_2013-11\.html|guide/agent_yaml_template\.yaml"
+READ_BY_CODE = re.compile(r"docs/(guide/agent_yaml_template\.yaml"
                           r"|data/sales_tables\.md|adr/(0026|0045)-.*\.md|runbooks/prod_and_deploys\.md)")
 
 MAY_SKIP = re.compile("|".join([

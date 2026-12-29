@@ -36,8 +36,6 @@ name: ci
 #                         hash (ADR-0057)
 #   infra              ── Terraform: format, validate bootstrap/dev/prod (no backend, no AWS), and the
 #                         app module's tests on a mock AWS provider (dev unchanged, prod runs dev's image)
-#   docker             ── the image builds (not pushed)
-#   k8s                ── the manifests render
 
 on:
   push:
@@ -426,34 +424,6 @@ jobs:
           done
       - name: the app module's tests (mock AWS provider)
         run: terraform -chdir=infra/modules/app init -backend=false -input=false && terraform -chdir=infra/modules/app test
-
-  docker:
-    needs: changes
-    if: needs.changes.outputs.product == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: false
-          load: true
-          tags: agentic-reporting:ci
-      - name: smoke-run the image (fake provider, no gate)
-        run: >
-          docker run --rm agentic-reporting:ci
-          --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake --no-gate
-          --out /tmp/reports --checkpoint-db /tmp/cp.sqlite
-
-  k8s:
-    needs: changes
-    if: needs.changes.outputs.product == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: render Kubernetes manifests
-        run: kubectl kustomize deploy/k8s > /tmp/rendered.yaml && grep -c '^kind:' /tmp/rendered.yaml
 
   # Document ingestion (ADR-0038). Offline, $0: our own parser on the three generated sample PDFs,
   # the Textract and Data Automation adapters on their captured outputs, fake vision and fake

@@ -65,7 +65,7 @@ reproduced first, then a failing test was written, then the code was changed.
 
 | Found | Now |
 |---|---|
-| The image that installs the project missed this package | Copied, and a test compares every such Dockerfile with `pyproject.toml` |
+| The image that installs the project missed this package | Copied, and a test compares every such Dockerfile with `pyproject.toml` (that image and its test were removed on 29 Dec 2026, last held by d6859a0) |
 | A file with other line ends or a new column lost or shifted rows, and the balance agreed | Only the known width passes; the balance counts in its own way |
 | A blank file broke every later run | Refused at the door |
 | Live sales could disappear, or a correction wait, in a green run | The run ends as failed and the alarm rings; a live sale cannot disappear without a yes |

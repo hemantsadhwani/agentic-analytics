@@ -86,7 +86,7 @@ containers. Not built: another warehouse, checkpoints in Postgres, a semantic-la
 | audit table / JSONL file | append-only table or ledger, shipped to the log platform | same fields |
 | `--user` / `--role approver` (claimed) | single sign-on that puts the approver role in the token | `approval.decide` already checks the role; only where the `User` comes from changes |
 | Bedrock Gemma in Mumbai | your approved model and region, chosen by the benchmark | the provider interface hides the vendor |
-| laptop / Docker / kind | ECS or Kubernetes in a private network | the image and the CronJob already exist |
+| one Docker image on Lambda | ECS or Kubernetes in a private network | the same image also ran on ECS Fargate ([evidence](../evidence/service_on_ecs.md)); files for Kubernetes would be new work |
 | golden sets of 2 reports and 22 questions | hundreds, grown from real (anonymised) questions | same eval code |
 
 ### The order to build it
