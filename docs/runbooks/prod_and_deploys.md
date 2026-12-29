@@ -6,7 +6,8 @@ and puts the boundary on dev's roles. Part C (steps 16–22) makes prod, by hand
 dev runs today. Part D (steps 23–29) is the first deploy from GitHub: one build to dev, kept
 as a release, then a person promotes that release to prod. Part E (steps 30–31) pauses or
 deletes prod. Part F (steps 32–39) is the React console (ADR-0031): the page leaves Terraform,
-the AG-UI stream gets its own function URL, and rollback across that change.
+the AG-UI stream gets its own function URL, and rollback across that change. Part G (step 40) is the right that the
+release gate needs. Part H (steps 41–47) switches the sales database and the control tower on, in two promotes.
 Why it is built this way: `docs/adr/0026-prod-and-deploys-from-github.md`.
 "Continue with Google" for dev and prod (one Google client, two GitHub secrets): `dev_deploy.md`,
 steps 43 to 48, and `docs/adr/0028-continue-with-google.md`.
@@ -18,6 +19,8 @@ flowchart LR
     C --> D[D: push: build, dev, release; then Promote to prod]
     D --> E[E: pause or destroy prod]
     D --> F[F: the React console and the stream]
+    D --> G[G: the release gate's right]
+    G --> H[H: switch the new parts on, in two moves]
 ```
 
 **Shell:** Git Bash on Windows, from the repo root. Set these once per window:
@@ -116,6 +119,8 @@ Costs are AWS list prices as I understand them, **not checked on the pricing pag
      | `TF_STATE_BUCKET` | the `state_bucket` output |
      | `DEV_MLFLOW_TRACKING_ARN` | the `mlflow_tracking_arn` line of `infra/envs/dev/mlflow.auto.tfvars` (without quotes) |
      | `PROD_ALARM_EMAIL` | where prod alarm e-mails go (optional; leave it out for none) |
+
+     The other `PROD_...` variables are switches. They come later, in part H.
    - **Settings → Secrets and variables → Actions → Secrets → New repository secret**, twice:
      `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, from Google's client file (`dev_deploy.md`
      steps 43 and 44). `deploy.yml` and `promote.yml` stop before the plan if either is missing.
@@ -357,7 +362,8 @@ would then fail. Destroy prod first (step 31), or leave dev up.
     IMAGE_URI=$($TF -chdir=infra/envs/prod output -raw pipeline_image)
     $TF -chdir=infra/envs/prod apply -var api_enabled=false -var "pipeline_image_uri=$IMAGE_URI"
     ```
-    Add the same `-var "alarm_email=<address>"` if prod has one, or the plan also deletes the
+    Export the switches of part H first, as its last block shows, and read the plan before you say yes: without them it
+    deletes what they switched on. Add the same `-var "alarm_email=<address>"` if prod has one, or the plan also deletes the
     e-mail subscription. You should see `2 to change` (the chat and report functions' settings);
     every question then gets HTTP 503 and no model is called. Undo it with `api_enabled=true`, or
     by the next promotion.
@@ -371,6 +377,8 @@ would then fail. Destroy prod first (step 31), or leave dev up.
     (66 with an alarm e-mail).
     Users, threads, reports and forecasts in prod are gone; dev and the released image are not
     touched. Making prod again is Part C. Cost: $0.
+    **When the sales pipeline is on:** the workflow does not lift the guard on its bucket, `aref-prod-sales-<account>`, or on
+    the bucket of uploaded documents. AWS refuses to delete a bucket with files in it, so empty them by hand first. Not tried yet.
 
 ## Part F: the React console and the AG-UI stream (ADR-0031)
 
@@ -503,13 +511,96 @@ anything in prod changes.
 
 40. **Give the deploy role the right to ask the two text models (once, by hand).** The policy
     `aref-deploy-release-gate` allows `bedrock:InvokeModel` on Gemma 3 12B and DeepSeek V3.2 in this
-    region, and nothing else.
+    region, and nothing else. The gate also searches dev's document index and turns those questions into numbers with
+    Titan. The role may do both already: each deploy fills that index with the same rights.
     ```bash
     $TF -chdir=infra/bootstrap plan -out=bootstrap.tfplan
     $TF -chdir=infra/bootstrap apply bootstrap.tfplan
     ```
-    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: the policy and its attachment. If the
-    plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
+    You should see `Plan: 2 to add, 0 to change, 0 to destroy.`: `aws_iam_policy.deploy_release_gate` and
+    `aws_iam_role_policy_attachment.deploy_release_gate`. If the plan names more, read it before you apply. Cost: $0. The gate itself stops at $0.10 a promotion.
+
+## Part H: switch the new parts on, in two moves (ADR-0047, 0049, 0050, 0053, 0055)
+
+GitHub repository variables decide what prod switches on (**Settings → Secrets and variables → Actions → Variables**).
+The workflow hands them to Terraform. So the release that dev tested stays as it is, and **a switch is a promote of the same
+release**. Set the variables first, then press **Run workflow**: a run reads them when it starts.
+
+**Why two moves.** With `read`, the app opens a file of the sales database when it starts. An empty database has no such file,
+and prod would be down. So the first move makes the database, a person fills it, and the second move reads it.
+
+| Variable | First move | Second move | When it is unset | Off again |
+|---|---|---|---|---|
+| `PROD_SALES_PIPELINE` | `true` | `true` | `false` | deletes; the plan guard stops it |
+| `PROD_SALES_WAREHOUSE` | `load` | `read` | `off` | from `read` to `load`: a promote, no deletes. To `off`: deletes, stopped |
+| `PROD_LONG_INVESTIGATIONS` | leave unset | `true` | `false` | deletes, stopped. At once: [long_investigations.md](long_investigations.md), section 6 |
+| `PROD_CONTROL_TOWER` | leave unset | `true` | `false` | deletes, stopped. At once: [control_tower.md](control_tower.md), section 5 |
+| `PROD_TICKETS` | leave unset | `true` | `false` | deletes, stopped |
+| `PROD_JIRA_SECRET_NAME` | leave unset | `aref-prod-jira` | empty: the built-in store | unset it and promote: no deletes |
+| `PROD_IMPROVEMENT` | leave unset | leave unset | `false` | deletes, stopped. It stays off on prod: it works on what dev recorded |
+
+**What you see after each move**
+
+| After | People see | You check |
+|---|---|---|
+| The first move | The new pages. The tower's pages say that it is switched off. Every number still comes from the file in the release | The plan said 0 to destroy, and the step for the sales warehouse answered `{"status": "granted"}` |
+| The sales pipeline ran (step 43) | Nothing new | The run ended in `Done`, and `data/sales_names.sqlite` is in the artifacts bucket |
+| The second move | The replay button, cases and approvals; long investigations at `/long`; numbers from the database | One replay, one approved ticket in Jira, and the example questions of the chat |
+
+**Never unset a variable that was on.** Terraform then plans to delete what it switched on. The plan guard says `STOP`, and
+nothing is applied. Set the variable again, or let an owner read and apply the deletes by hand.
+
+**There is no way back to a release from before the first move.** Such a release does not know the new parts, so its plan
+deletes them, and the guard stops it. Promote a newer release, or go back from `read` to `load`.
+
+41. **Set the two variables of the first move, then promote** (step 27). Put in the release that dev tested last.
+    You should see about `84 to add` and `0 to destroy`, if prod still runs the release of 24 Dec 2026: 61 for the sales
+    pipeline and the database, 23 that no switch holds back (14 of the tower's routes, the nightly feedback file, two alarms).
+    The counts are from plans on a computer, against a stand-in for AWS. The number to change is not known before the real plan.
+42. **Send the 14 sample files.** The loop in [sales_pipeline.md](sales_pipeline.md), section 3, with
+    `B=aref-prod-sales-<account>`.
+43. **Fill the database: run the sales pipeline once.** This run also tells the database who may read.
+    ```bash
+    ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+    aws stepfunctions start-execution --state-machine-arn "arn:aws:states:$AWS_REGION:$ACCOUNT:stateMachine:aref-prod-sales"
+    aws s3 ls "s3://aref-prod-artifacts-$ACCOUNT/data/sales_names.sqlite"     # after the run ended in Done
+    ```
+44. **Compare the numbers before anybody reads them:** `eval.warehouse_parity_eval --names` with prod's names file
+    ([sales_pipeline.md](sales_pipeline.md), "The warehouse", step 3). No line may say `DIFFERENT`.
+45. **Prepare the second move.** Make the empty index of past cases, make the secret `aref-prod-jira`
+    ([tickets_and_jira.md](tickets_and_jira.md), section 1) and check it.
+    ```bash
+    $PY infra/document_index.py cases --env prod
+    JIRA_SECRET_ID=aref-prod-jira $PY -m agentic_reporting.agents.action.jira_check
+    ```
+    You should see `created index cases-...`, then `Jira reachable, project SCT found`.
+46. **Set the variables of the second move, then promote the same release.** The gate finds no changed agent and costs $0.
+    You should see about `40 to add` and `0 to destroy`: 18 for long investigations, 15 for the tower, 7 for the tickets.
+47. **Run the forecast pipeline once,** so that forecasts come from the database too.
+    ```bash
+    aws lambda invoke --function-name aref-prod-pipeline --cli-read-timeout 960 \
+      --cli-binary-format raw-in-base64-out --payload '{}' infra/build/pipeline_out.json && cat infra/build/pipeline_out.json
+    ```
+
+**What each part needs**
+
+| If you set | What happens |
+|---|---|
+| `PROD_SALES_WAREHOUSE` to `load` or `read` without `PROD_SALES_PIPELINE` | The plan fails: "switch sales_pipeline_enabled on first". Nothing is applied |
+| `PROD_SALES_WAREHOUSE=read` before step 43 | The promote stops before the gate and the plan: "the sales database was never filled" |
+| `PROD_CONTROL_TOWER` while the database is not read | It works: the tower reads the same file as the chat. New sales data starts a look only with the sales pipeline |
+| `PROD_CONTROL_TOWER` without `PROD_TICKETS` | It works, and tickets go to the built-in store. Jira is never asked |
+| `PROD_TICKETS` without `PROD_CONTROL_TOWER` | The function exists, but nobody may open a ticket with it |
+| `PROD_TICKETS` without `PROD_JIRA_SECRET_NAME` | Tickets go to the built-in store |
+| `PROD_JIRA_SECRET_NAME` without `PROD_TICKETS` | Nothing |
+| `PROD_LONG_INVESTIGATIONS` without the index of step 45 | The plan passes, but a past case can be neither kept nor found. Make the index first |
+
+**A plan by hand does not know these variables.** Before any `terraform plan` or `apply` for prod on your own computer
+(step 30, for example), export the same values, or the plan deletes what they switched on:
+```bash
+export TF_VAR_sales_pipeline_enabled=true TF_VAR_sales_warehouse=read TF_VAR_long_investigations_enabled=true \
+  TF_VAR_control_tower_enabled=true TF_VAR_tickets_enabled=true TF_VAR_jira_secret_name=aref-prod-jira
+```
 
 ## What could fail on the first run (most likely first)
 
@@ -561,7 +652,7 @@ anything in prod changes.
 15. **The release gate refuses (ADR-0057).** Nothing was applied, and prod runs what it ran. Read the named
    questions in the step's log.
    - `below its pass mark`: a changed prompt or model answers worse. Fix it, deploy to dev, promote the new release.
-   - `AccessDenied` on `bedrock:InvokeModel`: step 40 was not applied.
+   - `AccessDenied` on `bedrock:InvokeModel` for Gemma or DeepSeek: step 40 was not applied.
    - The money limit was reached: run it again. Replies that were paid once are read back from dev's bucket.
 
 ## What it costs
@@ -574,7 +665,7 @@ anything in prod changes.
 | Prod schedule | Lambda 2 GB × about 120 s | once a month | about $0.003 a month |
 | One deploy run | CodeBuild $0.05 only if the image source changed; Titan under $0.0001; a smoke test about $0.001 | per push to `main` that touches the product | $0.001 to $0.06 |
 | One promotion | a smoke test about $0.001 | by hand | about $0.001 |
-| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops; not measured yet |
+| The release gate | the product's own two text models; only the agents that changed | in each promotion | at most $0.10, then it stops. By hand, for all five agents: $0.012 (29 Dec 2026) |
 | Releases in S3 | S3 about $0.025 per GB-month | one zip of about 17 MB per release | about $0.0004 per release per month |
 | GitHub Actions | standard runners are free in a public repository | 25 to 40 minutes per deploy, 5 to 10 per promotion | $0 |
 | Bootstrap, IAM, OIDC | free | once | $0 |

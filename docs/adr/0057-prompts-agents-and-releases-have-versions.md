@@ -36,7 +36,7 @@ flowchart LR
 | Real models on every push | It costs money each time and would fail on a slow reply |
 
 ## What it cannot do yet
-- **The gate has not run inside a promote yet.** By hand it ran once on the real models (29 Dec 2026): four agents passed, the action agent scored 6 of 7, and the release was refused. In a promote it needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied). Its document questions also need the document index, which the promote workflow does not name and the role may not read.
+- **The gate has not run inside a promote yet.** By hand it ran once on the real models (29 Dec 2026): four agents passed, the action agent scored 6 of 7, and the release was refused. In a promote it needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied). Its document questions search dev's document index, which the promote workflow names and the role may read already.
 - It does not ask the graph database, the fine-tuned question reader or the picture prompts.
 - **Not every model call has a stamp.** Text model calls carry the agent, the prompt's name and hash, and the release. Three kinds carry none: screening a document, reading pictures and scans, and embeddings (text turned into numbers for search). The Agents page lists them.
 - Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.

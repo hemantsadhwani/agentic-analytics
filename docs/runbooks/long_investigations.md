@@ -25,8 +25,20 @@ feature asks for with the boundary.
 python infra/document_index.py cases --env <env>        # "created index cases-..." or "... is there"
 ```
 
-**2. Set the switch** in `infra/envs/<env>/variables.tf`: `long_investigations_enabled` default `true`.
-Sign-in and the service image must be on: without either, nothing is created. Then release as usual. The plan should add about 18 resources and delete none.
+**2. Set the switch.** On dev: `long_investigations_enabled` in `infra/envs/dev/variables.tf`, default `true`, then release as
+usual. On prod: the GitHub variable `PROD_LONG_INVESTIGATIONS`, then a promote of the same release
+([the order](prod_and_deploys.md), part H).
+Sign-in and the service image must be on: without either, nothing is created. The plan should add about 18 resources and delete none.
+
+**3. The new function must be let into the sales database.** Only when `sales_warehouse` is `load` or `read`. Aurora DSQL
+keeps its own list of the AWS roles that may read. Since 29 Dec 2026 each deploy and each promote adds the new ones itself, in
+the step "Let every function that reads the sales warehouse sign in to it". You should see `{"status": "granted"}`. By hand,
+safe to repeat:
+
+```bash
+aws lambda invoke --function-name aref-<env>-sales --cli-binary-format raw-in-base64-out \
+  --payload '{"step":"grant"}' /dev/stdout
+```
 
 The answer to "what do you remember?" names a person's past cases when there are any.
 
@@ -73,6 +85,7 @@ Each step writes one log line, `long_step`: the job, the step, the round, the ti
 
 | What you see | What it means | What to do |
 |---|---|---|
+| `WarehouseUnavailable`, "Cannot assign requested address" | The database does not know this function yet. The network words hide it: they come from the second address that was tried. | Section 1, step 3. A job that still retries (about 3 minutes) then goes on by itself; an older one has failed and must be asked again. |
 | `CheckFailed` | The written answer had a number the checker could not match. Nobody saw it. The line before it names the number. | Read the line. It is a bug or a new kind of wording. |
 | `stopped`, "A new release changed ..." | A release changed what a metric means, or a promotion or data note, while the job ran. New sales data never does this. | The person asks again. |
 | `stopped`, rights lost | The person may no longer read the data. | Nothing. This is the rule working. |
@@ -108,7 +121,7 @@ next step.
 
 ## 6. Switch it off
 
-Set `long_investigations_enabled = false`. Then the plan wants to delete the resources, and the plan guard
+Set `long_investigations_enabled = false` (on prod: unset `PROD_LONG_INVESTIGATIONS`). Then the plan wants to delete the resources, and the plan guard
 refuses deletes in a deploy. So go in two steps:
 
 1. **At once, no deletes:** `aws lambda put-function-concurrency --function-name aref-<env>-long

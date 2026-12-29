@@ -20,7 +20,7 @@ one module. A push to `main` changes dev. Prod changes only when a person promot
 | Folder | What is in it |
 |---|---|
 | `modules/app/` | One environment: functions, tables, the web address, sign-in, state machines, alarms |
-| `envs/dev/`, `envs/prod/` | The two environments. Their `variables.tf` hold the switches |
+| `envs/dev/`, `envs/prod/` | The two environments. Their `variables.tf` hold the switches. On prod, seven of them get their value from GitHub variables in a promote |
 | `bootstrap/` | Made once, by a person: the state bucket, the deploy role and its limits |
 | `service/` | The Docker image of the agent service |
 | `cloudfront/` | The small function that turns page addresses into `index.html`, with its test |
@@ -44,7 +44,7 @@ one module. A push to `main` changes dev. Prod changes only when a person promot
 | `ci_checks.py` | Two questions that CI answers in code |
 
 ## Rules
-- Never change AWS by hand where Terraform owns it. Switch a part off in `envs/<env>/variables.tf`.
+- Never change AWS by hand where Terraform owns it. Switch a part off in `envs/<env>/variables.tf`, or on prod with its GitHub variable ([part H](../docs/runbooks/prod_and_deploys.md)).
 - A switch that removes resources needs a person: the plan guard stops the deploy.
 - Every role of the module wears the limit from `bootstrap/`, so no role can get more rights than that.
 

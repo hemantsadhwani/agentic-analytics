@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 from datetime import UTC, datetime
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
@@ -500,6 +501,49 @@ def test_release_json_holds_the_release_record(tmp_path: Path) -> None:
     assert "sales_chat" in release["agents"] and release["specs"]
 
 
+# Terraform's name of a switch, the GitHub variable that sets it on prod, and its value when that is unset.
+PROD_SWITCHES = [("sales_pipeline_enabled", "PROD_SALES_PIPELINE", "false"),
+                 ("sales_warehouse", "PROD_SALES_WAREHOUSE", "off"),
+                 ("long_investigations_enabled", "PROD_LONG_INVESTIGATIONS", "false"),
+                 ("control_tower_enabled", "PROD_CONTROL_TOWER", "false"),
+                 ("tickets_enabled", "PROD_TICKETS", "false"),
+                 ("jira_secret_name", "PROD_JIRA_SECRET_NAME", ""),
+                 ("improvement_enabled", "PROD_IMPROVEMENT", "false")]
+
+
+@pytest.mark.parametrize(("switch", "variable", "off"), PROD_SWITCHES)
+def test_a_prod_switch_comes_from_a_github_variable_and_is_off_when_unset(switch: str, variable: str,
+                                                                          off: str) -> None:
+    """A part is switched on by promoting the same release again. The workflow, Terraform's own default and
+    the runbook's table say the same."""
+    env = load("promote.yml")["jobs"]["prod"]["env"]
+    assert env[f"TF_VAR_{switch}"] == f"${{{{ vars.{variable} || '{off}' }}}}"
+    declared = (INFRA / "envs" / "prod" / "variables.tf").read_text(encoding="utf-8")
+    block = declared.split(f'variable "{switch}"')[1].split("\n}")[0]
+    assert re.search(r'default\s+= "?([a-z]*)"?', block).group(1) == off
+    assert f"GitHub variable {variable}." in block
+    runbook = (ROOT / "docs" / "runbooks" / "prod_and_deploys.md").read_text(encoding="utf-8")
+    assert f"| `{variable}` |" in runbook
+
+
+def test_every_variable_for_a_prod_switch_is_in_the_list_above() -> None:
+    env = load("promote.yml")["jobs"]["prod"]["env"]
+    set_by_github = {name for name, value in env.items()
+                     if name.startswith("TF_VAR_") and "vars.PROD_" in value}
+    assert set_by_github == {f"TF_VAR_{switch}" for switch, _, _ in PROD_SWITCHES}
+
+
+def test_a_promote_does_not_read_a_sales_database_that_was_never_filled() -> None:
+    """ADR-0050: the app opens the names file at the start. Without it, "read" would take prod down."""
+    steps = load("promote.yml")["jobs"]["prod"]["steps"]
+    place = next(i for i, step in enumerate(steps) if "sales_names.sqlite" in str(step.get("run", "")))
+    assert steps[place]["if"] == "env.TF_VAR_sales_warehouse == 'read'"
+    assert "aref-prod-artifacts-$ACCOUNT" in steps[place]["run"] and "exit 1" in steps[place]["run"]
+    assert place < next(i for i, step in enumerate(steps) if "eval.release_gate" in str(step.get("run", "")))
+    warehouse = (INFRA / "modules" / "app" / "warehouse.tf").read_text(encoding="utf-8")
+    assert re.search(r'names_key\s+= "data/sales_names.sqlite"', warehouse)
+
+
 def test_document_screening_is_off_in_both_environments() -> None:
     for env in ("dev", "prod"):
         text = (INFRA / "envs" / env / "variables.tf").read_text(encoding="utf-8")
@@ -662,7 +706,8 @@ def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws
     runs = [str(step.get("run", "")) for step in steps]
     place = next(i for i, run in enumerate(runs) if "eval.release_gate" in run)
     find = next(i for i, run in enumerate(runs) if "git checkout --quiet --detach" in run)
-    touches_prod = re.compile(r"neptune_graph|document_index|terraform .*plan")
+    # document_index.py: "bucket" only prints a name; every other action writes
+    touches_prod = re.compile(r"neptune_graph|document_index\.py (?!bucket --env dev)|terraform .*plan")
     changes = [i for i, run in enumerate(runs) if touches_prod.search(run)]
     assert find < place < min(changes)
     gate = runs[place]
@@ -671,6 +716,8 @@ def test_the_release_gate_stands_between_the_release_and_the_first_change_in_aws
     assert "--function-name aref-prod-chat" in gate and '--last "$LAST"' in gate
     assert "recorded-replies" in gate and "--max-usd 0.10" in gate
     assert "if [ ! -f eval/release_gate.py ]" in gate                         # an older release: the rollback
+    index = gate.index("DOC_INDEX_BUCKET=$(python infra/document_index.py bucket --env dev)")
+    assert index < gate.index("export DOC_INDEX_BUCKET") < gate.index("python -m eval.release_gate")
 
 
 def test_the_gates_right_is_to_ask_the_products_text_models_only() -> None:
@@ -683,6 +730,37 @@ def test_the_gates_right_is_to_ask_the_products_text_models_only() -> None:
     assert named < asked
     oidc = (INFRA / "bootstrap" / "oidc.tf").read_text(encoding="utf-8")
     assert "policy_arn = aws_iam_policy.deploy_release_gate.arn" in oidc
+
+
+def deploy_role_may(action: str, resource: str) -> bool:
+    """One of the deploy role's policies allows ``action`` on ``resource``, without a condition."""
+    return any(statement["Effect"] == "Allow" and "Condition" not in statement
+               and any(fnmatch(action, allowed) for allowed in as_list(statement["Action"]))
+               and any(fnmatch(resource, allowed) for allowed in as_list(statement["Resource"]))
+               for path in (INFRA / "bootstrap").glob("*_policy.json.tftpl")
+               for statement in render(path.name)["Statement"])
+
+
+def test_the_deploy_role_may_do_all_that_the_release_gate_does() -> None:
+    """29 Dec 2026: the gate's document questions need more than the two text models. The embeddings model and
+    dev's index are in the policies that fill that index in each deploy, so the gate's own stays small."""
+    chat = load_manifest(agent_folder("sales_chat"))
+    embedder = next(model.id for model in chat.models if "embed" in model.id)
+    models = ["google.gemma-3-12b-it", "deepseek.v3.2", embedder]
+    assert all(deploy_role_may("bedrock:InvokeModel", f"arn:aws:bedrock:ap-south-1::foundation-model/{model}")
+               for model in models)
+    module = (INFRA / "modules" / "app" / "doc_index.tf").read_text(encoding="utf-8")
+    search = re.findall(r'"(s3vectors:\w+)"', module.split("doc_index_read")[1].split("]")[0])
+    assert "s3vectors:QueryVectors" in search
+    index = f"arn:aws:s3vectors:ap-south-1:{ACCOUNT}:bucket/aref-dev-vectors-{ACCOUNT}/index/docs-x"
+    assert all(deploy_role_may(action, index) for action in search)
+    dev, prod = (f"arn:aws:s3:::aref-{env}-artifacts-{ACCOUNT}" for env in ("dev", "prod"))
+    files = [f"{dev}/recorded-replies/a.json", f"{dev}/releases/abc1234/scores.json",
+             f"{dev}/releases/score_history.json", f"{prod}/releases/score_history.json"]
+    assert all(deploy_role_may(action, file) for action in ("s3:GetObject", "s3:PutObject") for file in files)
+    assert deploy_role_may("s3:ListBucket", dev)                   # a missing file is then "404", not "403"
+    assert deploy_role_may("lambda:GetFunctionConfiguration",
+                           f"arn:aws:lambda:ap-south-1:{ACCOUNT}:function:aref-prod-chat")
 
 
 @pytest.mark.parametrize("name, job", [("deploy.yml", "dev"), ("promote.yml", "prod")])
