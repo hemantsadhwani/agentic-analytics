@@ -28,6 +28,7 @@ from agentic_reporting.agents.investigation.long.states import StepFunctions
 from agentic_reporting.core.day_budget import MemoryBudget
 from agentic_reporting.core.demand_review import Reviews
 from agentic_reporting.core.demand_review.client import DemandAgent
+from agentic_reporting.core.providers.base import ProviderUnavailable
 from agentic_reporting.core.providers.testing import FakeProvider
 from agentic_reporting.core.ratelimit import MemoryRateLimiter
 from agentic_reporting.core.store.memory import MemoryStore
@@ -86,7 +87,7 @@ class Scripted:
         replies = {"Summary": {"text": "The change is concentrated in one place."},
                    "RagAnswer": {"found": False, "text": "", "citations": []}}
         if role not in replies:
-            raise RuntimeError(f"no reply for {role}")
+            raise ProviderUnavailable(f"no reply for {role}")
         return FakeProvider([json.dumps(replies[role])], cost_per_call=self.cost).complete(**call)
 
 
