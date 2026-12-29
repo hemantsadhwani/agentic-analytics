@@ -6,7 +6,7 @@ import { cspViolations, installMocks } from "./mock";
 test.describe("Ask (public)", () => {
   test("happy path: steps, then a bar chart with its table twin; no CSP violation", async ({ page }) => {
     const rec = await installMocks(page);
-    await page.goto("/");
+    await page.goto("/ask");
     await expect(page.getByTestId("budget")).toContainText("Today: 9 of 300 questions used.");
     await page.getByLabel("Your question").fill("What were internet sales by product category in 2013?");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -23,10 +23,10 @@ test.describe("Ask (public)", () => {
     expect(await cspViolations(page)).toEqual([]);
   });
 
-  test("/?q= pre-fills the box and runs exactly as before", async ({ page }) => {
+  test("/ask?q= pre-fills the box and runs exactly as before", async ({ page }) => {
     const rec = await installMocks(page);
     const q = "What were internet sales by year?";
-    await page.goto("/?q=" + encodeURIComponent(q));
+    await page.goto("/ask?q=" + encodeURIComponent(q));
     await expect(page.getByLabel("Your question")).toHaveValue(q);
     await expect(page.getByRole("figure").getByText("Internet sales (USD) by calendar year")).toBeVisible();
     expect(rec.agui).toHaveLength(1);
@@ -36,7 +36,7 @@ test.describe("Ask (public)", () => {
 
   test("a refusal: plain notice, other ways to ask, the choice asks again", async ({ page }) => {
     const rec = await installMocks(page);
-    await page.goto("/");
+    await page.goto("/ask");
     await page.getByRole("button", { name: /A forecast that does not exist/ }).click();
     await expect(page.getByText("Forecasts are in units sold, not dollars.")).toBeVisible();
     await expect(page.getByText("You could ask instead:")).toBeVisible();
@@ -47,7 +47,7 @@ test.describe("Ask (public)", () => {
 
   test("a limit (RUN_ERROR) is said plainly", async ({ page }) => {
     await installMocks(page, { runError: { message: "Today's budget is used up. The page pauses until midnight UTC.", code: "budget" } });
-    await page.goto("/");
+    await page.goto("/ask");
     await page.getByLabel("Your question").fill("What were sales in 2013?");
     await page.keyboard.press("Enter");
     await expect(page.getByText("Today's budget is used up. The page pauses until midnight UTC.")).toBeVisible();
@@ -56,7 +56,7 @@ test.describe("Ask (public)", () => {
 
   test("keyboard only: Tab to the box, type, Enter, Tab to Show table, Enter", async ({ page }) => {
     await installMocks(page);
-    await page.goto("/");
+    await page.goto("/ask");
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Tab");
       if (await page.evaluate(() => document.activeElement?.id === "q")) break;
@@ -75,7 +75,7 @@ test.describe("Ask (public)", () => {
 
   test("without /api/agui (404) the page falls back to /api/ask: text and rows, no chart", async ({ page }) => {
     const rec = await installMocks(page, { aguiMissing: true });
-    await page.goto("/?q=" + encodeURIComponent("What were internet sales by product category in 2013?"));
+    await page.goto("/ask?q=" + encodeURIComponent("What were internet sales by product category in 2013?"));
     await expect(page.getByText(/Compatibility view/)).toBeVisible();
     await expect(page.getByRole("table")).toContainText("15,359,502.36");
     await expect(page.getByRole("figure")).toHaveCount(0);
@@ -95,7 +95,7 @@ test.describe("Ask (public)", () => {
   test("every chart form draws under the strict CSP with no violation", async ({ page }) => {
     await installMocks(page);
     for (const q of ["What were internet sales by product category in 2013?", "What were internet sales by year?", "Sales of the top five products in 2013 vs 2012?", "What were sales in Canada in 2013 vs 2012?", "What is the forecast for Bikes in Germany next quarter?"]) {
-      await page.goto("/?q=" + encodeURIComponent(q));
+      await page.goto("/ask?q=" + encodeURIComponent(q));
       await expect(page.getByText("Answered", { exact: true })).toBeVisible();
       await page.waitForTimeout(200);
     }

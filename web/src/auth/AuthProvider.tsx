@@ -66,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (message) setNote(message);
       qc.removeQueries({ queryKey: ["me"] });
       qc.removeQueries({ queryKey: ["reports"] });
+      qc.removeQueries({ queryKey: ["tower"] });
     },
     [qc],
   );
@@ -102,7 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(t);
         setNote("");
         setStatus("in");
-        if (returnTo) navigate(returnTo === "/" ? "/chat" : returnTo, { replace: true });
+        void qc.invalidateQueries({ queryKey: ["tower"] }); // asked as a visitor before the token was read
+        if (returnTo) navigate(returnTo === "/ask" ? "/chat" : returnTo, { replace: true });
       } else {
         if (u) await m.removeUser();
         setStatus("out");
@@ -111,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       live = false;
     };
-  }, [cfg, isPending, navigate]);
+  }, [cfg, isPending, navigate, qc]);
 
   const value = useMemo<Auth>(() => {
     const access = token?.access ?? null;

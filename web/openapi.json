@@ -56,6 +56,62 @@
         "title": "ActivityMessage",
         "type": "object"
       },
+      "AgentCard": {
+        "additionalProperties": false,
+        "description": "One agent: its ``agent.yaml``, the prompts of this release, and how it does today.",
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/AgentManifest"
+          },
+          "numbers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt_hashes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Prompt Hashes",
+            "type": "object"
+          }
+        },
+        "required": [
+          "manifest",
+          "prompt_hashes",
+          "numbers"
+        ],
+        "title": "AgentCard",
+        "type": "object"
+      },
+      "AgentCards": {
+        "additionalProperties": false,
+        "description": "Every agent of the release that is running.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCard"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release",
+          "agents"
+        ],
+        "title": "AgentCards",
+        "type": "object"
+      },
       "AgentInfo": {
         "additionalProperties": false,
         "description": "Which agent, where its card is, how it was reached.",
@@ -91,6 +147,181 @@
           "task_id"
         ],
         "title": "AgentInfo",
+        "type": "object"
+      },
+      "AgentManifest": {
+        "additionalProperties": false,
+        "description": "Everything one ``agent.yaml`` says.",
+        "properties": {
+          "eval": {
+            "$ref": "#/components/schemas/EvalGoal"
+          },
+          "job": {
+            "minLength": 1,
+            "title": "Job",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUse"
+            },
+            "minItems": 1,
+            "title": "Models",
+            "type": "array"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
+          "pattern": {
+            "items": {
+              "enum": [
+                "code or a template",
+                "routing",
+                "prompt chain",
+                "parallel workflow",
+                "evaluator and repair",
+                "plan-and-execute",
+                "ReAct"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Pattern",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Prompts",
+            "type": "array"
+          },
+          "skills": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z_][a-z0-9_-]*$",
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "talks_to": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "title": "Talks To",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/Tool-Output"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "job",
+          "owner",
+          "pattern",
+          "models",
+          "prompts",
+          "tools",
+          "limits",
+          "eval",
+          "talks_to"
+        ],
+        "title": "AgentManifest",
+        "type": "object"
+      },
+      "AgentNumbers": {
+        "additionalProperties": false,
+        "description": "One agent's part of the Operations page: its last 24 hours.",
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "p50_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Seconds"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "errors",
+          "p50_seconds",
+          "cost_usd"
+        ],
+        "title": "AgentNumbers",
+        "type": "object"
+      },
+      "AgentScore": {
+        "additionalProperties": false,
+        "description": "What the release gate measured for one agent in one release.",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "measured_at": {
+            "format": "date-time",
+            "title": "Measured At",
+            "type": "string"
+          },
+          "pass_mark": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Pass Mark",
+            "type": "number"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "agent",
+          "release",
+          "score",
+          "pass_mark",
+          "measured_at"
+        ],
+        "title": "AgentScore",
         "type": "object"
       },
       "Answer": {
@@ -201,6 +432,24 @@
           "route"
         ],
         "title": "Answer",
+        "type": "object"
+      },
+      "Approvals": {
+        "additionalProperties": false,
+        "description": "Every proposed ticket the caller may see that waits, the oldest first.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "title": "Approvals",
         "type": "object"
       },
       "AskRequest": {
@@ -384,6 +633,82 @@
         "title": "AudioPart",
         "type": "object"
       },
+      "Audit": {
+        "additionalProperties": false,
+        "description": "Every decision the caller may see, newest first.",
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "Audit",
+        "type": "object"
+      },
+      "AuditRow": {
+        "additionalProperties": false,
+        "description": "One decision: when, who, what about, and why. ``who`` is a first name, never an id.",
+        "properties": {
+          "about": {
+            "enum": [
+              "case",
+              "report"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "edit",
+              "dismiss",
+              "outcome"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "description": "The reason code, or the outcome of a ticket.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "who",
+          "decision",
+          "about",
+          "id",
+          "title"
+        ],
+        "title": "AuditRow",
+        "type": "object"
+      },
       "Basis": {
         "additionalProperties": false,
         "description": "Which data and code the verdict stands on.",
@@ -430,6 +755,573 @@
         "title": "Basis",
         "type": "object"
       },
+      "Board": {
+        "additionalProperties": false,
+        "description": "The live board of one case, in the order the work is done. A step the case skips has no row.",
+        "properties": {
+          "case_id": {
+            "pattern": "^C-[0-9a-f]{10}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BoardRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "investigate",
+              "review",
+              "propose",
+              "rules",
+              "wait_for_person",
+              "act",
+              "close"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "status",
+          "cost_usd",
+          "rows"
+        ],
+        "title": "Board",
+        "type": "object"
+      },
+      "BoardRow": {
+        "additionalProperties": false,
+        "description": "One step of a case, or one specialist inside a step, as it is now.",
+        "properties": {
+          "found": {
+            "default": "",
+            "description": "One plain line, once it is done or failed.",
+            "title": "Found",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "specialist": {
+            "default": "",
+            "description": "Empty for the step itself.",
+            "title": "Specialist",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "open",
+              "investigate",
+              "review",
+              "propose",
+              "rules",
+              "wait_for_person",
+              "act",
+              "close"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "label",
+          "state"
+        ],
+        "title": "BoardRow",
+        "type": "object"
+      },
+      "Case": {
+        "additionalProperties": false,
+        "description": "One series (or sales source) and one month that needs a look, from the watcher to the outcome.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ticket_opened",
+                  "no_action",
+                  "refused_by_rules",
+                  "rejected",
+                  "dismissed",
+                  "not_decided",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed As"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Finding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "pattern": "^C-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "outside_range",
+              "data_gap"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cause_confirmed",
+                  "not_the_cause",
+                  "no_action_needed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "const": "org",
+                "type": "string"
+              },
+              {
+                "pattern": "^u:[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$",
+                "type": "string"
+              }
+            ],
+            "default": "org",
+            "title": "Owner"
+          },
+          "release": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Release",
+            "type": "string"
+          },
+          "replay_run": {
+            "anyOf": [
+              {
+                "pattern": "^r-[A-Za-z0-9-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "default": "",
+            "title": "Replay Run"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResult"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "status": {
+            "default": "open",
+            "enum": [
+              "open",
+              "investigate",
+              "review",
+              "propose",
+              "rules",
+              "wait_for_person",
+              "act",
+              "close"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ticket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trace_id": {
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "series",
+          "month",
+          "title",
+          "trace_id",
+          "release",
+          "opened_at",
+          "closes_at"
+        ],
+        "title": "Case",
+        "type": "object"
+      },
+      "CaseDecisionRequest": {
+        "additionalProperties": false,
+        "description": "An approver's decision about the proposed ticket. An edit brings the new words and a reason.",
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "edit"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "edited_body": {
+            "anyOf": [
+              {
+                "description": "At most three sentences.",
+                "maxLength": 600,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Body"
+          },
+          "edited_title": {
+            "anyOf": [
+              {
+                "maxLength": 110,
+                "pattern": "^\\S[^\\r\\n]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Title"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wrong_emphasis",
+                  "wording",
+                  "hedging",
+                  "too_long",
+                  "missing_point"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "CaseDecisionRequest",
+        "type": "object"
+      },
+      "CaseList": {
+        "additionalProperties": false,
+        "description": "The cases the caller may see, newest first.",
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSummary"
+            },
+            "title": "Cases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "CaseList",
+        "type": "object"
+      },
+      "CaseSummary": {
+        "additionalProperties": false,
+        "description": "One line in a list of cases.",
+        "properties": {
+          "closed_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ticket_opened",
+                  "no_action",
+                  "refused_by_rules",
+                  "rejected",
+                  "dismissed",
+                  "not_decided",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed As"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^C-[0-9a-f]{10}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "outside_range",
+              "data_gap"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "replay_run": {
+            "anyOf": [
+              {
+                "pattern": "^r-[A-Za-z0-9-]{1,40}$",
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "title": "Replay Run"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "investigate",
+              "review",
+              "propose",
+              "rules",
+              "wait_for_person",
+              "act",
+              "close"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "series",
+          "month",
+          "status",
+          "closed_as",
+          "replay_run",
+          "opened_at",
+          "closes_at"
+        ],
+        "title": "CaseSummary",
+        "type": "object"
+      },
+      "ClearPart": {
+        "additionalProperties": false,
+        "description": "The one part that holds most of the change: \"Reseller\", of the split \"channel\".",
+        "properties": {
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "share_pct": {
+            "title": "Share Pct",
+            "type": "number"
+          },
+          "split": {
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "split",
+          "part",
+          "share_pct"
+        ],
+        "title": "ClearPart",
+        "type": "object"
+      },
+      "Contact": {
+        "additionalProperties": false,
+        "description": "Somebody the agent talks to: over shared state, MCP, A2A or files.",
+        "properties": {
+          "how": {
+            "enum": [
+              "state",
+              "mcp",
+              "a2a",
+              "files"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "who": {
+            "minLength": 1,
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "how"
+        ],
+        "title": "Contact",
+        "type": "object"
+      },
       "Context": {
         "additionalProperties": true,
         "description": "A named piece of ambient information given to the agent for the run,\ndistinct from the conversation.",
@@ -474,6 +1366,83 @@
           "mimeType"
         ],
         "title": "DataSource",
+        "type": "object"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "description": "What an approver decided about the proposed ticket. An edit is a yes with other words.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "pattern": "^u:[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$",
+            "title": "By",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "edit"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "edited_body": {
+            "anyOf": [
+              {
+                "description": "At most three sentences.",
+                "maxLength": 600,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Body"
+          },
+          "edited_title": {
+            "anyOf": [
+              {
+                "maxLength": 110,
+                "pattern": "^\\S[^\\r\\n]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Title"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wrong_emphasis",
+                  "wording",
+                  "hedging",
+                  "too_long",
+                  "missing_point"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision",
+          "by",
+          "at"
+        ],
+        "title": "Decision",
         "type": "object"
       },
       "DecisionRequest": {
@@ -641,6 +1610,86 @@
         "title": "DocumentPart",
         "type": "object"
       },
+      "EvalGoal": {
+        "additionalProperties": false,
+        "description": "The questions that test the agent, and the share it must get right (0.9 is 90%).",
+        "properties": {
+          "pass_mark": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "title": "Pass Mark",
+            "type": "number"
+          },
+          "set": {
+            "minLength": 1,
+            "title": "Set",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set",
+          "pass_mark"
+        ],
+        "title": "EvalGoal",
+        "type": "object"
+      },
+      "Fact": {
+        "additionalProperties": false,
+        "description": "One figure or name that code worked out, for a title, a ticket or a check to use.",
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "units",
+              "usd",
+              "percent",
+              "text"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit"
+        ],
+        "title": "Fact",
+        "type": "object"
+      },
+      "FeedbackKept": {
+        "additionalProperties": false,
+        "description": "The id of the feedback record that was written.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FeedbackKept",
+        "type": "object"
+      },
       "FileSource": {
         "additionalProperties": true,
         "description": "Bytes already at the provider, named by a handle the provider issued: an\nOpenAI or Anthropic file id, a Gemini file URI, a storage URL only that\nprovider can read. No bytes travel and nothing is fetched. Only the\nprovider that minted the handle can resolve it; a peer that cannot drops\nthe part as it drops any part it cannot use.",
@@ -682,6 +1731,47 @@
           "value"
         ],
         "title": "FileSource",
+        "type": "object"
+      },
+      "Finding": {
+        "additionalProperties": false,
+        "description": "What the investigation found: its checked sentences, and the facts a ticket may quote.\n``region`` is the sales region the change is about, or empty for more than one.",
+        "properties": {
+          "clear_part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClearPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "region": {
+            "default": "",
+            "title": "Region",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Sentences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sentences"
+        ],
+        "title": "Finding",
         "type": "object"
       },
       "FunctionCall": {
@@ -774,6 +1864,70 @@
           "source"
         ],
         "title": "ImagePart",
+        "type": "object"
+      },
+      "ImprovementNote": {
+        "additionalProperties": false,
+        "description": "One change that the improvement team proposed, and the pull request that holds it.",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pull_request": {
+            "title": "Pull Request",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "agent",
+          "summary",
+          "pull_request"
+        ],
+        "title": "ImprovementNote",
+        "type": "object"
+      },
+      "Limits": {
+        "additionalProperties": false,
+        "description": "The most that one run may take.",
+        "properties": {
+          "cost_usd": {
+            "exclusiveMinimum": 0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "seconds": {
+            "exclusiveMinimum": 0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "steps": {
+            "exclusiveMinimum": 0,
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "steps",
+          "cost_usd",
+          "seconds"
+        ],
+        "title": "Limits",
         "type": "object"
       },
       "LongAnswer": {
@@ -1132,6 +2286,48 @@
         "title": "ModelRow",
         "type": "object"
       },
+      "ModelUse": {
+        "additionalProperties": false,
+        "description": "One model the agent calls, and the work it does there.",
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "used_for": {
+            "minLength": 1,
+            "title": "Used For",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "used_for"
+        ],
+        "title": "ModelUse",
+        "type": "object"
+      },
+      "OutcomeRequest": {
+        "additionalProperties": false,
+        "description": "How the ticket ended.",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "cause_confirmed",
+              "not_the_cause",
+              "no_action_needed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OutcomeRequest",
+        "type": "object"
+      },
       "PastCase": {
         "additionalProperties": false,
         "description": "A past case: where a change sat, never a figure. ``mine``: you may delete it.",
@@ -1212,6 +2408,42 @@
         "title": "PastCases",
         "type": "object"
       },
+      "PlantedFaults": {
+        "additionalProperties": false,
+        "description": "The proof of the improvement team: faults put in on purpose, and what became of them.",
+        "properties": {
+          "bad_fixes_let_through": {
+            "title": "Bad Fixes Let Through",
+            "type": "integer"
+          },
+          "fixed": {
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "planted": {
+            "title": "Planted",
+            "type": "integer"
+          },
+          "ran_at": {
+            "format": "date-time",
+            "title": "Ran At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planted",
+          "found",
+          "fixed",
+          "bad_fixes_let_through",
+          "ran_at"
+        ],
+        "title": "PlantedFaults",
+        "type": "object"
+      },
       "Problem": {
         "description": "Every error has this shape.",
         "properties": {
@@ -1235,6 +2467,100 @@
           "error"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ProposedAction": {
+        "additionalProperties": false,
+        "description": "The ticket as drafted. Every number in the title and the body must be one of ``facts``.",
+        "properties": {
+          "body": {
+            "description": "At most three sentences.",
+            "maxLength": 600,
+            "pattern": "\\S",
+            "title": "Body",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "data_gap",
+              "model_review",
+              "sales_change"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner": {
+            "maxLength": 80,
+            "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$",
+            "title": "Owner",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 110,
+            "pattern": "^\\S[^\\r\\n]*$",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "owner",
+          "title",
+          "body"
+        ],
+        "title": "ProposedAction",
+        "type": "object"
+      },
+      "Quality": {
+        "additionalProperties": false,
+        "description": "The Quality page. ``planted_faults`` is None while the proof has not run.",
+        "properties": {
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "title": "Feedback",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/ImprovementNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "planted_faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantedFaults"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/AgentScore"
+            },
+            "title": "Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scores",
+          "feedback",
+          "notes",
+          "planted_faults"
+        ],
+        "title": "Quality",
         "type": "object"
       },
       "ReasoningMessage": {
@@ -1361,6 +2687,53 @@
         "title": "RefusalView",
         "type": "object"
       },
+      "ReplayRequest": {
+        "additionalProperties": false,
+        "description": "Replay one past month of the sample data. No month: the first one you did not use today.",
+        "properties": {
+          "month": {
+            "anyOf": [
+              {
+                "enum": [
+                  "2013-06",
+                  "2013-07",
+                  "2013-08",
+                  "2013-09"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          }
+        },
+        "title": "ReplayRequest",
+        "type": "object"
+      },
+      "ReplayStarted": {
+        "additionalProperties": false,
+        "description": "The replay run that began, and the past month it replays.",
+        "properties": {
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "run_id": {
+            "pattern": "^r-[A-Za-z0-9-]{1,40}$",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "month"
+        ],
+        "title": "ReplayStarted",
+        "type": "object"
+      },
       "ResumeEntry": {
         "additionalProperties": true,
         "description": "An answer to one interrupt, sent on the run that continues from it.",
@@ -1404,6 +2777,46 @@
           "status"
         ],
         "title": "ResumeEntry",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "description": "The demand agent's answer about the forecast (ADR-0036), asked for by the tower.",
+        "properties": {
+          "asked_by": {
+            "const": "system:tower",
+            "default": "system:tower",
+            "title": "Asked By",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "review_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Review Id",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "watch",
+              "re_evaluate"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "verdict"
+        ],
+        "title": "Review",
         "type": "object"
       },
       "ReviewDecisionRequest": {
@@ -1663,6 +3076,39 @@
         "title": "ReviewView",
         "type": "object"
       },
+      "RuleResult": {
+        "additionalProperties": false,
+        "description": "One rule that code checked before a person is asked: passed, or the reason it was not.",
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "allowed_kind",
+              "allowed_owner",
+              "one_ticket_per_case",
+              "daily_cap",
+              "no_personal_data",
+              "safe_text"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "passed"
+        ],
+        "title": "RuleResult",
+        "type": "object"
+      },
       "RunAgentInput": {
         "additionalProperties": true,
         "description": "A request to run an agent. Also echoed back as RUN_STARTED.input. Only\nthreadId, runId and messages are required: those are the three the SDKs\nalready agree on, and for tools and context an absent key and an empty\narray mean the same thing, so requiring them would catch nothing a\nproducer could get wrong.",
@@ -1788,7 +3234,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/Tool"
+                  "$ref": "#/components/schemas/Tool-Input"
                 },
                 "type": "array"
               },
@@ -1906,6 +3352,36 @@
         "title": "SimilarCase",
         "type": "object"
       },
+      "Summary": {
+        "additionalProperties": false,
+        "description": "The tiles of the control room, counted over the cases the caller may see.",
+        "properties": {
+          "agents_at_work": {
+            "title": "Agents At Work",
+            "type": "integer"
+          },
+          "approvals_waiting": {
+            "title": "Approvals Waiting",
+            "type": "integer"
+          },
+          "cost_today_usd": {
+            "title": "Cost Today Usd",
+            "type": "number"
+          },
+          "open_cases": {
+            "title": "Open Cases",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open_cases",
+          "approvals_waiting",
+          "agents_at_work",
+          "cost_today_usd"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
       "SystemMessage": {
         "additionalProperties": true,
         "description": "Instructions from the system.",
@@ -2018,7 +3494,97 @@
         "title": "TextPart",
         "type": "object"
       },
-      "Tool": {
+      "ThumbRequest": {
+        "additionalProperties": false,
+        "description": "A thumb up or down on one answer or case. No free text.",
+        "properties": {
+          "signal": {
+            "enum": [
+              "thumb_up",
+              "thumb_down"
+            ],
+            "title": "Signal",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ThumbSubject"
+          }
+        },
+        "required": [
+          "signal",
+          "subject"
+        ],
+        "title": "ThumbRequest",
+        "type": "object"
+      },
+      "ThumbSubject": {
+        "additionalProperties": false,
+        "description": "The answer or the case a thumb is about.",
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "case",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ThumbSubject",
+        "type": "object"
+      },
+      "Ticket": {
+        "additionalProperties": false,
+        "description": "The ticket that was opened, and where to see it.",
+        "properties": {
+          "backend": {
+            "enum": [
+              "builtin",
+              "jira"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "open",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 500,
+            "pattern": "^(https://|/)[^\\s/]\\S*$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "backend",
+          "url"
+        ],
+        "title": "Ticket",
+        "type": "object"
+      },
+      "Tool-Input": {
         "additionalProperties": true,
         "description": "A tool the agent may call.",
         "properties": {
@@ -2055,6 +3621,31 @@
         "required": [
           "name",
           "description"
+        ],
+        "title": "Tool",
+        "type": "object"
+      },
+      "Tool-Output": {
+        "additionalProperties": false,
+        "description": "One tool the agent may call; ``write`` means that it changes something.",
+        "properties": {
+          "access": {
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "access"
         ],
         "title": "Tool",
         "type": "object"
@@ -2614,6 +4205,102 @@
         "title": "VideoPart",
         "type": "object"
       },
+      "WaitingAction": {
+        "additionalProperties": false,
+        "description": "One proposed ticket that waits for a person.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ProposedAction"
+          },
+          "case_id": {
+            "pattern": "^C-[0-9a-f]{10}$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "replay": {
+            "title": "Replay",
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResult"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "you_may_decide": {
+            "title": "You May Decide",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case_id",
+          "title",
+          "action",
+          "rules",
+          "replay",
+          "opened_at",
+          "closes_at",
+          "you_may_decide"
+        ],
+        "title": "WaitingAction",
+        "type": "object"
+      },
+      "WeekCount": {
+        "additionalProperties": false,
+        "description": "How often one signal was given in one week.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "signal": {
+            "enum": [
+              "approve",
+              "reject",
+              "edit",
+              "dismiss",
+              "thumb_up",
+              "thumb_down",
+              "correction",
+              "check_failed",
+              "repair_used",
+              "refused",
+              "limit_hit",
+              "outcome"
+            ],
+            "title": "Signal",
+            "type": "string"
+          },
+          "week": {
+            "description": "The Monday the week starts on.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "signal",
+          "count"
+        ],
+        "title": "WeekCount",
+        "type": "object"
+      },
       "WireFinding": {
         "additionalProperties": false,
         "description": "What one task found. ``lines`` are written by code from the rows. ``checked``: the code\nchecker's verdict on this finding against its own rows (None: nothing to check).\n``review_target``: on a forecast finding outside the band, only when the demand-review\nfeature is on in this process; left out of the dump when absent, so a run without it is\nthe same JSON, byte for byte, as before the field existed.",
@@ -2940,13 +4627,94 @@
     }
   },
   "info": {
-    "description": "    uvicorn agentic_reporting.api.service:app --port 8080        # what the image runs\n    python -m agentic_reporting.api.service --port 8080          # the same, fake model, offline\n\n    GET  /healthz                         liveness: the process is up (builds nothing)\n    GET  /api/health                      the chat core's health: model, today's budget\n    GET  /api/ops                         the Operations view: last 24 hours of answers (ops.py)\n    GET  /api/ops/trace/{key}             one answer's trace, names and numbers only\n    POST /api/ask                         {\"question\", \"metric\"?}  -> the checked answer\n    POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)\n    POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks\n    POST /api/me/ask                      {\"message\", \"thread\"?}   -> your turn (signed in)\n    POST /api/me/agui                     the same turn over AG-UI (signed in)\n    GET  /api/me/threads | /api/me/threads/{id} | /api/me/memory\n    POST /api/reports/run                 {\"skill\"}  -> 202, a run is queued\n    GET  /api/reports | /api/reports/{thread}\n    POST /api/reports/{thread}/decision   {\"decision\", \"note\"?, \"edits\"?}\n    GET  /api/reviews[?series_id&period]  forecast reviews by the demand-planning agent (ADR-0036)\n    GET  /api/reviews/{id}                one review the sales assistant knows\n    POST /api/me/reviews                  {\"series_id\", \"period\", \"investigation_id\"?, \"again\"?} -> 202\n    GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags\n    POST /api/me/reviews/{id}/decision    {\"decision\": \"approve\"|\"decline\", \"comment\"?}\n    GET  /docs, /openapi.json             the contract, generated from the models below\n\n**One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter\nturns each invocation into an HTTP request to uvicorn) and on ECS Fargate behind a load\nbalancer. Lambda suits spiky, low traffic: nothing runs, nothing is paid, while idle.\nFargate suits steady traffic and long requests: no 29-second gateway limit, and streaming.\nThe choice is a deployment setting, not a code change.\n\n**What this file is.** The HTTP edge only: typed request models, the error contract, the\nCloudFront secret, the token, and the route table. Every rule about questions, budgets,\nthreads, isolation and approvals stays where it was (``demo_api.Demo``, ``cloud_api.CloudApp``,\n``web_api.Web``). The edge validates shape; the domain validates meaning.\n\n**The chat core runs on one dedicated thread per process.** It holds SQLite handles (the\nwarehouse, the document index) that belong to the thread that opened them. Lambda never\nruns two requests in one process, so this is the same model; on Fargate it scales with\nprocesses and tasks, not threads. The event loop stays free for health checks and streams.\n\n**Streaming sends progress, never tokens.** The number checker must read the whole answer\nbefore anyone does. So the stream says \"accepted\", keeps the connection alive while the\nagent works, then sends the checked answer in one piece.\n\n**AG-UI (ADR-0031).** ``/api/agui`` and ``/api/me/agui`` take the protocol's ``RunAgentInput``\n(the question is the last user message; ``forwardedProps.metric`` answers a clarifying\nquestion, ``forwardedProps.thread`` continues one of your threads) and send ``RUN_STARTED``,\none ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (reported by\nthe core itself through ``progress``, as each stage starts and ends), then ONE\n``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then\n``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.\n\n**Investigations (ADR-0035).** The two AG-UI routes, and only they, ask the core for a \"why did it\nchange\" investigation (the internal ``\"investigate\": True``; the buffered routes' request models\ndrop any such field). A page that sends ``forwardedProps.progress = \"1\"`` also gets live progress:\neach task the investigation runs is a sub-agent (``SUBAGENT_STARTED``, then ``SUBAGENT_FINISHED``,\nor ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subagentRunId``, and\nevery state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so\nfar, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any\nother client gets exactly the stream above. Every step and sub-agent that started is closed.\n\n**Forecast reviews (ADR-0036).** The sales assistant is an A2A client of the demand-planning\nagent, another team's agent at its own address (``demand_review``). These routes do HTTP and\nstate-store calls only, never the chat core: they run on FastAPI's thread pool (plain ``def``),\nnot on the core's one thread, because nothing they touch is tied to a thread (see\n``demand_review``). ``DEMAND_ENABLED`` off: the reads say ``available: false`` and nothing is\ncalled; the writes answer 503. Who may sign a review is the agent's rule: the service only\nrequires a sign-in and passes the agent's 403 through with its code.\n",
-    "summary": "A sales assistant: checked answers, forecasts, reports with a human gate.",
+    "description": "    uvicorn agentic_reporting.api.service:app --port 8080        # what the image runs\n    python -m agentic_reporting.api.service --port 8080          # the same, fake model, offline\n\n    GET  /healthz                         liveness: the process is up (builds nothing)\n    GET  /api/health                      the chat core's health: model, today's budget\n    GET  /api/ops                         the Operations view: last 24 hours of answers (ops.py)\n    GET  /api/ops/trace/{key}             one answer's trace, names and numbers only\n    POST /api/ask                         {\"question\", \"metric\"?}  -> the checked answer\n    POST /api/ask/stream                  the same, as Server-Sent Events (progress, then answer)\n    POST /api/agui                        AG-UI RunAgentInput -> steps, then the answer as typed blocks\n    POST /api/me/ask                      {\"message\", \"thread\"?}   -> your turn (signed in)\n    POST /api/me/agui                     the same turn over AG-UI (signed in)\n    GET  /api/me/threads | /api/me/threads/{id} | /api/me/memory\n    POST /api/reports/run                 {\"skill\"}  -> 202, a run is queued\n    GET  /api/reports | /api/reports/{thread}\n    POST /api/reports/{thread}/decision   {\"decision\", \"note\"?, \"edits\"?}\n    GET  /api/reviews[?series_id&period]  forecast reviews by the demand-planning agent (ADR-0036)\n    GET  /api/reviews/{id}                one review the sales assistant knows\n    POST /api/me/reviews                  {\"series_id\", \"period\", \"investigation_id\"?, \"again\"?} -> 202\n    GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags\n    POST /api/me/reviews/{id}/decision    {\"decision\": \"approve\"|\"decline\", \"comment\"?}\n    /api/tower/*, /api/agents, /api/quality, /api/feedback     the control tower (ADR-0053, routes/tower.py)\n    GET  /docs, /openapi.json             the contract, generated from the models below\n\n**One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter\nturns each invocation into an HTTP request to uvicorn) and on ECS Fargate behind a load\nbalancer. Lambda suits spiky, low traffic: nothing runs, nothing is paid, while idle.\nFargate suits steady traffic and long requests: no 29-second gateway limit, and streaming.\nThe choice is a deployment setting, not a code change.\n\n**What this file is.** The HTTP edge only: typed request models, the error contract, the\nCloudFront secret, the token, and the route table. Every rule about questions, budgets,\nthreads, isolation and approvals stays where it was (``demo_api.Demo``, ``cloud_api.CloudApp``,\n``web_api.Web``). The edge validates shape; the domain validates meaning.\n\n**The chat core runs on one dedicated thread per process.** It holds SQLite handles (the\nwarehouse, the document index) that belong to the thread that opened them. Lambda never\nruns two requests in one process, so this is the same model; on Fargate it scales with\nprocesses and tasks, not threads. The event loop stays free for health checks and streams.\n\n**Streaming sends progress, never tokens.** The number checker must read the whole answer\nbefore anyone does. So the stream says \"accepted\", keeps the connection alive while the\nagent works, then sends the checked answer in one piece.\n\n**AG-UI (ADR-0031).** ``/api/agui`` and ``/api/me/agui`` take the protocol's ``RunAgentInput``\n(the question is the last user message; ``forwardedProps.metric`` answers a clarifying\nquestion, ``forwardedProps.thread`` continues one of your threads) and send ``RUN_STARTED``,\none ``STEP_STARTED``/``STEP_FINISHED`` pair per stage the chat core really ran (reported by\nthe core itself through ``progress``, as each stage starts and ends), then ONE\n``STATE_SNAPSHOT`` holding the checked answer as typed blocks (``blocks.AnswerState``), then\n``RUN_FINISHED``; or ``RUN_ERROR``. No ``TEXT_MESSAGE_CONTENT``: no words before the checker.\n\n**Investigations (ADR-0035).** The two AG-UI routes, and only they, ask the core for a \"why did it\nchange\" investigation (the internal ``\"investigate\": True``; the buffered routes' request models\ndrop any such field). A page that sends ``forwardedProps.progress = \"1\"`` also gets live progress:\neach task the investigation runs is a sub-agent (``SUBAGENT_STARTED``, then ``SUBAGENT_FINISHED``,\nor ``SUBAGENT_ERROR`` when it failed), the steps inside a task carry its ``subagentRunId``, and\nevery state update is a ``STATE_SNAPSHOT`` with status ``working`` (the plan and the findings so\nfar, ``blocks.blocks_from_investigation``); the checked answer is still the last snapshot. Any\nother client gets exactly the stream above. Every step and sub-agent that started is closed.\n\n**Forecast reviews (ADR-0036).** The sales assistant is an A2A client of the demand-planning\nagent, another team's agent at its own address (``demand_review``). Its rules are in ``routes/reviews.py``.\n",
+    "summary": "Sales Control Tower: agents explain each change in sales; a person approves.",
     "title": "agentic-analytics agent service",
     "version": "1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/agents": {
+      "get": {
+        "operationId": "agents_api_agents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "One card per agent: its job, models, prompts, limits, and its last 24 hours.",
+        "tags": [
+          "quality"
+        ]
+      }
+    },
     "/api/agui": {
       "post": {
         "operationId": "agui_api_agui_post",
@@ -3233,6 +5001,117 @@
         "summary": "The same question as Server-Sent Events: accepted, keep-alives, the answer.",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/api/feedback": {
+      "post": {
+        "operationId": "give_feedback_api_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThumbRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackKept"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "A thumb up or down on one answer or case. No free text.",
+        "tags": [
+          "quality"
         ]
       }
     },
@@ -5216,6 +7095,87 @@
         ]
       }
     },
+    "/api/quality": {
+      "get": {
+        "operationId": "quality_page_api_quality_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quality"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Scores per release, feedback by week, and the improvement team's results.",
+        "tags": [
+          "quality"
+        ]
+      }
+    },
     "/api/reports": {
       "get": {
         "operationId": "reports_api_reports_get",
@@ -5854,6 +7814,1165 @@
         "summary": "One review the sales assistant knows. Finished: from our record, no call.",
         "tags": [
           "reviews"
+        ]
+      }
+    },
+    "/api/tower/approvals": {
+      "get": {
+        "operationId": "approvals_api_tower_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approvals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The proposed tickets that wait for a person.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/audit": {
+      "get": {
+        "operationId": "audit_api_tower_audit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Audit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every decision: who, when, what and why.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/cases": {
+      "get": {
+        "operationId": "cases_api_tower_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "investigate",
+                    "review",
+                    "propose",
+                    "rules",
+                    "wait_for_person",
+                    "act",
+                    "close"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The live cases and your own replay cases, newest first.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/cases/{case}": {
+      "get": {
+        "operationId": "case_api_tower_cases__case__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "pattern": "^C-[0-9a-f]{10}$",
+              "title": "Case",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "One whole case.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/cases/{case}/board": {
+      "get": {
+        "operationId": "board_api_tower_cases__case__board_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "pattern": "^C-[0-9a-f]{10}$",
+              "title": "Case",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The live board: every step and specialist, and what each one found.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/cases/{case}/decision": {
+      "post": {
+        "operationId": "decide_api_tower_cases__case__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "pattern": "^C-[0-9a-f]{10}$",
+              "title": "Case",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Approve, reject or edit the proposed ticket. Approvers only; a replay case only by the approver who started it.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/cases/{case}/dismiss": {
+      "post": {
+        "operationId": "dismiss_api_tower_cases__case__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "pattern": "^C-[0-9a-f]{10}$",
+              "title": "Case",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Close a case that is no real change. Approvers only.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/replay": {
+      "post": {
+        "operationId": "start_replay_api_tower_replay_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Replay one past month of the sample data. The run is yours: nobody else sees it.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/summary": {
+      "get": {
+        "operationId": "summary_api_tower_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The control room's tiles.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/tickets/{ticket}/outcome": {
+      "post": {
+        "operationId": "close_ticket_api_tower_tickets__ticket__outcome_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Ticket",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Close a ticket of the built-in store with its outcome. Approvers only.",
+        "tags": [
+          "tower"
+        ]
+      }
+    },
+    "/api/tower/warmup": {
+      "post": {
+        "operationId": "warm_up_api_tower_warmup_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Before a demo: wake everything and start one replay run. Approvers only.",
+        "tags": [
+          "tower"
         ]
       }
     },

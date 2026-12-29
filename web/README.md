@@ -59,10 +59,13 @@ src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table
                  AnswerView.tsx (steps, status, blocks), alt.ts (text alternatives),
                  format.ts (separators and signs only), components/ (one per block type; charts.tsx is lazy)
 src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
-                 queries.ts (TanStack Query), views.ts (readers for undeclared responses)
+                 queries.ts (TanStack Query), views.ts (readers for undeclared responses),
+                 tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
 src/auth/        oidc.ts (oidc-client-ts settings for Cognito), AuthProvider.tsx
-src/screens/     Ask, Chat (+ ChatThread on assistant-ui), Reports, Workspace, Marketing
-src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists
+src/screens/     ControlRoom (/), Cases, CasePage, Approvals, Agents, Ops, Quality, Ask;
+                 then Investigate, Chat (+ ChatThread on assistant-ui), Reports, LongInvestigations
+src/fixtures/    answer fixtures (real dev answer shapes) and their AG-UI event lists; tower/ is
+                 GENERATED from the Python records (python -m eval.tower_fixtures)
 tests/e2e/       Playwright: ask, signed-in, a11y (axe, light and dark), screenshots, real/
 public/          privacy.html + its style.css, report-frame.html (the report viewer), favicon.svg
 ```

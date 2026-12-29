@@ -1,5 +1,7 @@
 // Browser-side mocks for /config.json and /api/*: the page under test is the real build,
 // served by `vite preview` with the strict CSP; only the network answers are recorded.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Page, Route } from "@playwright/test";
 import { ALL, eventsFor } from "../../src/fixtures/answers";
 import { investigationEvents, partialEvents } from "../../src/fixtures/investigation";
@@ -28,6 +30,32 @@ export function answerFor(q: string): AnswerState {
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** One generated tower fixture (src/fixtures/tower/<name>.json). */
+export const tower = (name: string) =>
+  JSON.parse(readFileSync(path.resolve(import.meta.dirname, `../../src/fixtures/tower/${name}.json`), "utf-8")) as Record<string, unknown>;
+
+/** The tower's reads: every page fixture, and each case with its board by id. */
+async function mockTower(page: Page) {
+  const boards = tower("boards_by_step");
+  const pages: Record<string, unknown> = {
+    "/api/tower/summary": tower("summary"),
+    "/api/tower/cases": tower("cases"),
+    "/api/tower/approvals": tower("approvals"),
+    "/api/tower/audit": tower("audit"),
+    "/api/agents": tower("agents"),
+    "/api/quality": tower("quality"),
+  };
+  for (const [step, one] of Object.entries(tower("cases_by_step"))) {
+    const address = `/api/tower/cases/${(one as { id: string }).id}`;
+    pages[address] = one;
+    pages[`${address}/board`] = boards[step];
+  }
+  await page.route(/\/api\/(tower\/.*|agents|quality)$/, (r) => {
+    const body = pages[new URL(r.request().url()).pathname];
+    return body ? json(r, body) : json(r, { error: "not_found", message: "No such thing here." }, 404);
+  });
+}
 
 export type MockOptions = {
   signedIn?: false | { approver: boolean; name?: string };
@@ -90,6 +118,7 @@ export async function installMocks(page: Page, opt: MockOptions = {}): Promise<R
   }
 
   await page.route("**/config.json", (r) => json(r, { env: "dev", auth: AUTH }));
+  await mockTower(page);
   const inv = opt.investigateHealth ?? "on";
   await page.route("**/api/health", (r) =>
     json(r, {

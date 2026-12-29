@@ -19,7 +19,7 @@ test.use({ colorScheme: "light", viewport: { width: 1280, height: 900 } });
 for (const [name, q] of CASES) {
   test(`screenshot ${name}`, async ({ page }) => {
     await installMocks(page);
-    await page.goto("/?q=" + encodeURIComponent(q));
+    await page.goto("/ask?q=" + encodeURIComponent(q));
     const answer = page.getByRole("region", { name: "Answer" });
     await expect(answer.getByRole("article")).toBeVisible();
     if (await page.getByRole("figure").count()) await expect(page.locator(".recharts-surface").first()).toBeVisible();
@@ -37,7 +37,7 @@ for (const [name, opt, width] of [
   test(`screenshot ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await installMocks(page, opt);
-    await page.goto("/?q=" + encodeURIComponent("Why did total sales fall in December 2013?"));
+    await page.goto("/ask?q=" + encodeURIComponent("Why did total sales fall in December 2013?"));
     const answer = page.getByRole("region", { name: "Answer" });
     await expect(answer.getByRole("region", { name: "The plan" })).toBeVisible();
     await page.waitForTimeout(300);
