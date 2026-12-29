@@ -1,13 +1,14 @@
-"""Replay: a real model call is paid once; the same call later is read back and costs nothing.
+"""Recorded replies: a real model call is paid once; the same call later is read back and costs nothing.
 
-    session = Replay(open_recordings())                      # or mode="replay_only"
+    session = RecordedReplies(open_recordings())       # or mode="read_only"
     writer = session.wrap(get_provider("bedrock-converse"))
-    ...                                                      # run the eval with ``writer``
-    print(session.report())                                  # replay: 28 read back, 2 asked, $0.0061 saved
+    ...                                                # run the eval with ``writer``
+    print(session.report())
+    # recorded replies: 28 read back, 2 asked, $0.0061 saved
 
 **For evals and the release gate only.** A recording must never hold what a person typed into the
-product, so ``Replay`` refuses to start inside a deployed function, and it keeps no prompt: only the
-reply, under a hash.
+product, so ``RecordedReplies`` refuses to start inside a deployed function, and it keeps no prompt:
+only the reply, under a hash.
 
 * **What is the same call.** The provider and model, every word of the prompt, the token limit, and the
   wanted type or the tools. One changed letter is a new call. Raise ``FORMAT`` when a provider changes how
@@ -16,7 +17,7 @@ reply, under a hash.
   the same numbers. ``report()`` says what was not paid again.
 * **What it cannot measure.** Asking the same question three times gives the first reply three times.
   Use ``mode="off"`` to see how much a model's replies differ.
-* **Modes.** ``record``: read, else ask and keep. ``replay_only``: a call nobody recorded stops the run,
+* **Modes.** ``record``: read, else ask and keep. ``read_only``: a call nobody recorded stops the run,
   which proves that the run paid no model. ``off``: the provider as it is.
 """
 
@@ -37,9 +38,9 @@ from agentic_reporting.core.recordings import Outcome, Recordings, open_recordin
 from agentic_reporting.providers import pricing
 from agentic_reporting.providers.base import REPAIR_TEMPLATE, LLMResponse, ToolChoice
 
-__all__ = ["Mode", "NotRecorded", "Replay", "ReplayProvider", "ReplayReport", "open_recordings"]
+__all__ = ["Mode", "NotRecorded", "RecordedReplies", "RecordingProvider", "RepliesReport", "open_recordings"]
 
-Mode = Literal["record", "replay_only", "off"]
+Mode = Literal["record", "read_only", "off"]
 FORMAT = 1
 DEPLOYED = ("AWS_LAMBDA_FUNCTION_NAME", "AR_ENV")      # set only where the product runs
 log = logging.getLogger(__name__)
@@ -47,12 +48,12 @@ _writing = threading.Lock()                            # two threads must not wr
 
 
 class NotRecorded(SystemExit):
-    """``replay_only`` met a call nobody recorded. It ends the run: callers that catch ``Exception``
+    """``read_only`` met a call nobody recorded. It ends the run: callers that catch ``Exception``
     would go on without the model, and the eval would measure something else."""
 
 
 @dataclass(frozen=True)
-class ReplayReport:
+class RepliesReport:
     """What a session read back, what it had to ask, and the list price of what it read back."""
 
     hits: int
@@ -60,29 +61,29 @@ class ReplayReport:
     saved_usd: float
 
     def __str__(self) -> str:
-        return f"replay: {self.hits} read back, {self.misses} asked, ${self.saved_usd:.4f} saved"
+        return f"recorded replies: {self.hits} read back, {self.misses} asked, ${self.saved_usd:.4f} saved"
 
 
-class Replay:
+class RecordedReplies:
     """One run's recordings and its count. Wrap every provider of the run with the same one."""
 
     def __init__(self, recordings: Recordings, mode: Mode = "record") -> None:
         if mode not in get_args(Mode):
-            raise ValueError(f"unknown replay mode {mode!r}; valid: {', '.join(get_args(Mode))}")
+            raise ValueError(f"unknown mode {mode!r}; valid: {', '.join(get_args(Mode))}")
         if any(os.environ.get(name) for name in DEPLOYED):
-            raise RuntimeError("replay is for tests: it never runs inside the deployed product")
+            raise RuntimeError("recorded replies are for tests: they never run inside the deployed product")
         self.recordings, self.mode = recordings, mode
         self._hits, self._misses, self._saved_usd = 0, 0, 0.0
         self._counting = threading.Lock()
 
     def wrap(self, provider: Any) -> Any:
-        """``provider`` with its calls recorded and read back; the provider itself when replay is off."""
-        return provider if self.mode == "off" else ReplayProvider(provider, self)
+        """``provider`` with its calls recorded and read back; the provider itself when the mode is off."""
+        return provider if self.mode == "off" else RecordingProvider(provider, self)
 
-    def report(self) -> ReplayReport:
+    def report(self) -> RepliesReport:
         """The count so far, over every provider of this session."""
         with self._counting:
-            return ReplayReport(self._hits, self._misses, self._saved_usd)
+            return RepliesReport(self._hits, self._misses, self._saved_usd)
 
     def outcome(self, key: str, schema: Any, ask: Callable[[], Outcome]) -> Outcome:
         """What the call with this ``key`` gave: read back, or asked now and kept."""
@@ -91,8 +92,8 @@ class Replay:
             self._count(hits=1, saved_usd=_price(kept))
             return kept
         self._count(misses=1)
-        if self.mode == "replay_only":
-            raise NotRecorded(f"replay_only: no recording {key} for this call. No model was asked. "
+        if self.mode == "read_only":
+            raise NotRecorded(f"read_only: no recording {key} for this call. No model was asked. "
                               "Run once with mode 'record'.")
         return ask()
 
@@ -100,7 +101,7 @@ class Replay:
         """Record what the model gave, unless it would come back different."""
         data = pack(outcome, schema)
         if data is None:
-            log.warning("replay: call %s is not recorded: it would not come back the same", key)
+            log.warning("recorded replies: call %s is not recorded: it would not come back the same", key)
             return
         with _writing:
             self.recordings.put(key, data, "application/json")
@@ -122,10 +123,10 @@ class Replay:
             self._saved_usd += saved_usd
 
 
-class ReplayProvider:
-    """A provider whose calls go through a ``Replay``. Callers see no difference."""
+class RecordingProvider:
+    """A provider whose calls go through a ``RecordedReplies``. Callers see no difference."""
 
-    def __init__(self, provider: Any, session: Replay) -> None:
+    def __init__(self, provider: Any, session: RecordedReplies) -> None:
         self.provider, self.session = provider, session
 
     @property

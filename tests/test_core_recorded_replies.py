@@ -1,4 +1,4 @@
-"""Replay: a model call that was paid once is read back, exactly, and costs nothing again."""
+"""Recorded replies: a model call that was paid once is read back, exactly, and costs nothing again."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 from test_converse_provider import Stub, reply
 
 from agentic_reporting.blobs import LocalBlobs, S3Blobs
-from agentic_reporting.core import replay
+from agentic_reporting.core.recorded_replies import NotRecorded, RecordedReplies, open_recordings
 from agentic_reporting.providers import pricing
 from agentic_reporting.providers.base import Provider, ToolChoice, pick_tool
 from agentic_reporting.providers.converse_provider import BedrockConverseProvider
@@ -45,13 +45,13 @@ def ask(provider, system="Write a title.", **changes):
 
 @pytest.fixture
 def store(tmp_path):
-    return LocalBlobs(tmp_path / "replay")
+    return LocalBlobs(tmp_path / "recordings")
 
 
 def test_the_same_call_twice_asks_the_model_once(store):
     model = FakeProvider(["Bikes fell in March"], model=GEMMA)
-    first = ask(replay.Replay(store).wrap(model))
-    second = ask(replay.Replay(store).wrap(model))
+    first = ask(RecordedReplies(store).wrap(model))
+    second = ask(RecordedReplies(store).wrap(model))
     assert second == first
     assert len(model.calls) == 1
 
@@ -64,35 +64,35 @@ def test_the_same_call_twice_asks_the_model_once(store):
 ])
 def test_a_changed_call_asks_the_model_again(store, change):
     model = FakeProvider(["first", Title(words="second")], model=GEMMA)
-    provider = replay.Replay(store).wrap(model)
+    provider = RecordedReplies(store).wrap(model)
     ask(provider)
     ask(provider, **change)
     assert len(model.calls) == 2
 
 
 def test_another_model_does_not_get_the_first_ones_reply(store):
-    session = replay.Replay(store)
+    session = RecordedReplies(store)
     ask(session.wrap(FakeProvider(["from Gemma"], model=GEMMA)))
     assert ask(session.wrap(FakeProvider(["from DeepSeek"], model="deepseek.v3.2"))).text == "from DeepSeek"
 
 
 def test_the_cache_switch_does_not_change_the_reply_so_it_is_no_miss(store):
     model = FakeProvider(["Bikes fell"], model=GEMMA)
-    provider = replay.Replay(store).wrap(model)
+    provider = RecordedReplies(store).wrap(model)
     ask(provider, cache_system=True)
     ask(provider, cache_system=False)
     assert len(model.calls) == 1
 
 
 def test_a_structured_reply_comes_back_as_the_same_type(store):
-    provider = replay.Replay(store).wrap(FakeProvider([Title(words="Bikes fell")], model=GEMMA))
+    provider = RecordedReplies(store).wrap(FakeProvider([Title(words="Bikes fell")], model=GEMMA))
     ask(provider, schema=Title)
     assert ask(provider, schema=Title).parsed == Title(words="Bikes fell")
 
 
 def test_a_reply_that_did_not_fit_its_type_fails_the_same_way_again(store):
     model = FakeProvider(["not json", "still not json"], model=GEMMA)
-    provider = replay.Replay(store).wrap(model)
+    provider = RecordedReplies(store).wrap(model)
     with pytest.raises(ValidationError) as first:
         ask(provider, schema=Title)
     with pytest.raises(ValidationError) as second:
@@ -103,7 +103,7 @@ def test_a_reply_that_did_not_fit_its_type_fails_the_same_way_again(store):
 
 def test_a_rule_of_our_own_that_failed_also_fails_the_same_way_again(store):
     too_long = f'{{"words": "{"x" * 41}"}}'
-    provider = replay.Replay(store).wrap(FakeProvider([too_long, too_long], model=GEMMA))
+    provider = RecordedReplies(store).wrap(FakeProvider([too_long, too_long], model=GEMMA))
     with pytest.raises(ValidationError) as first:
         ask(provider, schema=Title)
     with pytest.raises(ValidationError) as second:
@@ -113,7 +113,7 @@ def test_a_rule_of_our_own_that_failed_also_fails_the_same_way_again(store):
 
 def test_an_outage_is_not_recorded(store):
     model = FakeProvider([TimeoutError("busy"), "Bikes fell"], model=GEMMA)
-    provider = replay.Replay(store).wrap(model)
+    provider = RecordedReplies(store).wrap(model)
     with pytest.raises(TimeoutError):
         ask(provider)
     assert ask(provider).text == "Bikes fell"
@@ -124,27 +124,27 @@ def test_the_backup_models_reply_is_not_kept_as_the_main_models(store):
         def complete(self, **call):
             return super().complete(**call).model_copy(update={"model": "deepseek.v3.2"})
     model = Switches(["one", "two"], model=GEMMA)
-    provider = replay.Replay(store).wrap(model)
+    provider = RecordedReplies(store).wrap(model)
     assert [ask(provider).text, ask(provider).text] == ["one", "two"]
 
 
-def test_replay_only_gives_a_recorded_reply(store):
-    ask(replay.Replay(store).wrap(FakeProvider(["Bikes fell"], model=GEMMA)))
+def test_read_only_gives_a_recorded_reply(store):
+    ask(RecordedReplies(store).wrap(FakeProvider(["Bikes fell"], model=GEMMA)))
     never = FakeProvider([], model=GEMMA)
-    assert ask(replay.Replay(store, mode="replay_only").wrap(never)).text == "Bikes fell"
+    assert ask(RecordedReplies(store, mode="read_only").wrap(never)).text == "Bikes fell"
 
 
-def test_replay_only_refuses_a_call_nobody_recorded(store):
+def test_read_only_refuses_a_call_nobody_recorded(store):
     model = FakeProvider(["Bikes fell"], model=GEMMA)
-    provider = replay.Replay(store, mode="replay_only").wrap(model)
-    with pytest.raises(replay.NotRecorded):
+    provider = RecordedReplies(store, mode="read_only").wrap(model)
+    with pytest.raises(NotRecorded):
         ask(provider)
     assert model.calls == []
 
 
 def test_a_refused_call_cannot_be_taken_for_a_model_failure(store):
     """Many callers catch ``Exception`` and go on without the model: the run must stop instead."""
-    provider = replay.Replay(store, mode="replay_only").wrap(FakeProvider([], model=GEMMA))
+    provider = RecordedReplies(store, mode="read_only").wrap(FakeProvider([], model=GEMMA))
     with pytest.raises(SystemExit):
         try:
             ask(provider)
@@ -154,18 +154,18 @@ def test_a_refused_call_cannot_be_taken_for_a_model_failure(store):
 
 def test_off_leaves_the_provider_alone(store):
     model = FakeProvider(["one", "two"], model=GEMMA)
-    provider = replay.Replay(store, mode="off").wrap(model)
+    provider = RecordedReplies(store, mode="off").wrap(model)
     assert provider is model
     assert store.keys() == []
 
 
 def test_an_unknown_mode_is_refused(store):
     with pytest.raises(ValueError, match="mode"):
-        replay.Replay(store, mode="replay")
+        RecordedReplies(store, mode="rewind")
 
 
 def test_the_report_adds_up_hits_misses_and_saved_dollars_over_every_provider(store):
-    session = replay.Replay(store)
+    session = RecordedReplies(store)
     gemma = session.wrap(FakeProvider(["Bikes fell"], model=GEMMA))
     deepseek = session.wrap(FakeProvider(["Bikes fell a lot"], model="deepseek.v3.2"))
     replies = [ask(gemma), ask(gemma), ask(gemma), ask(deepseek), ask(deepseek)]
@@ -175,12 +175,12 @@ def test_the_report_adds_up_hits_misses_and_saved_dollars_over_every_provider(st
     assert (report.hits, report.misses) == (3, 2)
     assert saved > 0
     assert report.saved_usd == pytest.approx(saved)
-    assert str(report) == f"replay: 3 read back, 2 asked, ${saved:.4f} saved"
+    assert str(report) == f"recorded replies: 3 read back, 2 asked, ${saved:.4f} saved"
 
 
 def test_a_tool_pick_is_recorded_too(store):
     model = ToolModel([], model=GEMMA)
-    session = replay.Replay(store)
+    session = RecordedReplies(store)
     provider = session.wrap(model)
     call = {"system": "Choose.", "messages": [{"role": "user", "content": "Next month?"}], "max_tokens": 50}
     first = pick_tool(provider, tools=TOOLS, **call)
@@ -192,7 +192,7 @@ def test_a_tool_pick_is_recorded_too(store):
 
 
 def test_a_model_without_its_own_tool_calling_still_takes_the_structured_path(store):
-    provider = replay.Replay(store).wrap(FakeProvider(['{"tool": "get_forecast"}'], model=GEMMA))
+    provider = RecordedReplies(store).wrap(FakeProvider(['{"tool": "get_forecast"}'], model=GEMMA))
     picked = pick_tool(provider, system="Choose.", messages=[{"role": "user", "content": "Next month?"}],
                        tools=TOOLS, max_tokens=50)
     assert (picked.tool, picked.path) == ("get_forecast", "fake")
@@ -200,7 +200,7 @@ def test_a_model_without_its_own_tool_calling_still_takes_the_structured_path(st
 
 def test_it_works_around_the_provider_the_product_uses(store):
     client = Stub([reply(tool={"words": "Bikes fell"})])
-    provider = replay.Replay(store).wrap(BedrockConverseProvider(model=GEMMA, client=client))
+    provider = RecordedReplies(store).wrap(BedrockConverseProvider(model=GEMMA, client=client))
     assert isinstance(provider, Provider)
     first = ask(provider, schema=Title)
     assert ask(provider, schema=Title) == first
@@ -209,7 +209,7 @@ def test_it_works_around_the_provider_the_product_uses(store):
 
 
 def test_a_recording_keeps_no_prompt_text(store):
-    ask(replay.Replay(store).wrap(FakeProvider(["Bikes fell"], model=GEMMA)), system="SECRET WORDS")
+    ask(RecordedReplies(store).wrap(FakeProvider(["Bikes fell"], model=GEMMA)), system="SECRET WORDS")
     [key] = store.keys()
     assert b"SECRET WORDS" not in store.get(key)
 
@@ -218,16 +218,16 @@ def test_a_recording_keeps_no_prompt_text(store):
 def test_it_refuses_to_run_inside_the_deployed_product(store, monkeypatch, variable):
     monkeypatch.setenv(variable, "aref-prod-service")
     with pytest.raises(RuntimeError, match="deployed"):
-        replay.Replay(store)
+        RecordedReplies(store)
 
 
 def test_recordings_live_in_a_folder_or_under_an_s3_prefix(tmp_path, monkeypatch):
     monkeypatch.setenv("BLOB_STORE", "s3://the-products-own-bucket")
-    monkeypatch.delenv("REPLAY_STORE", raising=False)
+    monkeypatch.delenv("REPLY_STORE", raising=False)
     monkeypatch.chdir(tmp_path)
-    assert isinstance(replay.open_recordings(), LocalBlobs)
-    kept = replay.open_recordings("s3://test-bucket/replay/gate")
+    assert isinstance(open_recordings(), LocalBlobs)
+    kept = open_recordings("s3://test-bucket/recordings/gate")
     assert isinstance(kept, S3Blobs)
-    assert (kept.bucket, kept.prefix) == ("test-bucket", "replay/gate/")
+    assert (kept.bucket, kept.prefix) == ("test-bucket", "recordings/gate/")
     with pytest.raises(ValueError, match="prefix"):
-        replay.open_recordings("s3://test-bucket")
+        open_recordings("s3://test-bucket")

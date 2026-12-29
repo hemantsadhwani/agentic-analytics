@@ -1,4 +1,4 @@
-"""What ``replay.py`` keeps of one model call, and where.
+"""What ``recorded_replies.py`` keeps of one model call, and where.
 
 Three things can come out of a call: a reply, a picked tool, or a reply that did not fit the wanted type
 (``ValidationError``; it was paid too, and callers act on its text). ``pack`` turns one into JSON
@@ -20,19 +20,19 @@ from agentic_reporting.blobs import LocalBlobs, open_blobs
 from agentic_reporting.providers.base import LLMResponse, ToolChoice
 
 Outcome = LLMResponse | ToolChoice | ValidationError
-DEFAULT_FOLDER = Path(".agentic_reporting") / "replay"      # git ignores it
-STORE_VARIABLE = "REPLAY_STORE"
+DEFAULT_FOLDER = Path(".agentic_reporting") / "recorded_replies"      # git ignores it
+STORE_VARIABLE = "REPLY_STORE"
 
 
 class Recordings(Protocol):
-    """The two calls replay needs. Every ``blobs.BlobStore`` has them."""
+    """The two calls recorded replies need. Every ``blobs.BlobStore`` has them."""
 
     def get(self, key: str) -> bytes | None: ...
     def put(self, key: str, data: bytes, content_type: str) -> str: ...
 
 
 def open_recordings(url: str | None = None) -> Recordings:
-    """The store at ``url`` or ``$REPLAY_STORE``, else a local folder.
+    """The store at ``url`` or ``$REPLY_STORE``, else a local folder.
 
     Forms: ``file:///folder`` and ``s3://bucket/prefix``. Never the product's own ``$BLOB_STORE``:
     test recordings do not belong next to reports."""
