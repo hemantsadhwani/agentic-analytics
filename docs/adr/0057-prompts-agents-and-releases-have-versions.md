@@ -1,6 +1,6 @@
 # 57. Which prompt gave this answer?
 
-**Status:** Decided and built 29 Dec 2026. On dev since 29 Dec 2026, not on prod. The release gate ran once on the real models, by hand, and refused a release ([the record](../runbooks/first_deploy_of_the_tower.md#record)). It has not run inside a promote yet.
+**Status:** Decided and built 29 Dec 2026. On dev since 29 Dec 2026, not on prod. The release gate ran twice on the real models, by hand: it refused one release and passed the next ([the record](../runbooks/first_deploy_of_the_tower.md#record)). It has not run inside a promote yet.
 
 **In one line:** Every prompt is a file with a hash, every agent has one page of facts, every release has a record, and no release reaches prod before the real models passed a fixed set of questions.
 
@@ -36,7 +36,7 @@ flowchart LR
 | Real models on every push | It costs money each time and would fail on a slow reply |
 
 ## What it cannot do yet
-- **The gate has not run inside a promote yet.** By hand it ran once on the real models (29 Dec 2026): four agents passed, the action agent scored 6 of 7, and the release was refused. In a promote it needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied). Its document questions search dev's document index, which the promote workflow names and the role may read already.
+- **The gate has not run inside a promote yet.** By hand it ran twice on the real models (29 Dec 2026). First four agents passed, the action agent scored 6 of 7, and the release was refused. After the prompt was changed, all five passed. In a promote it needs a new right for the deploy role (`infra/bootstrap/release_gate_policy.json.tftpl`, not applied). Its document questions search dev's document index, which the promote workflow names and the role may read already.
 - It does not ask the graph database, the fine-tuned question reader or the picture prompts.
 - **Not every model call has a stamp.** Text model calls carry the agent, the prompt's name and hash, and the release. Three kinds carry none: screening a document, reading pictures and scans, and embeddings (text turned into numbers for search). The Agents page lists them.
 - Recorded replies cover text calls to a model. Embeddings and picture reading are still paid each time.

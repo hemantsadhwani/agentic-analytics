@@ -158,8 +158,8 @@ A change to documents alone runs only the lint job. These are the main jobs:
 
 **In an enterprise.** The same layers, plus: evals on a sample of real (anonymised) questions,
 online monitoring of answer quality and cost, and an eval gate before every model or prompt
-change goes to production. This repo has such a gate ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)); it ran once on
-the real models, by hand, and refused a release whose ticket prompt was unclear.
+change goes to production. This repo has such a gate ([ADR-0057](../adr/0057-prompts-agents-and-releases-have-versions.md)); by hand it
+refused a release whose ticket prompt was unclear, and passed the next one.
 
 </details>
 
