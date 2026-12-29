@@ -21,6 +21,7 @@
     POST /api/me/reviews                  {"series_id", "period", "investigation_id"?, "again"?} -> 202
     GET  /api/me/reviews[?series_id&period] | /api/me/reviews/{id}    the same, with your flags
     POST /api/me/reviews/{id}/decision    {"decision": "approve"|"decline", "comment"?}
+    /api/tower/*, /api/agents, /api/quality, /api/feedback     the control tower (ADR-0053, routes/tower.py)
     GET  /docs, /openapi.json             the contract, generated from the models below
 
 **One image, two runtimes.** The same container runs on Lambda (the AWS Lambda Web Adapter
@@ -61,12 +62,7 @@ far, ``blocks.blocks_from_investigation``); the checked answer is still the last
 other client gets exactly the stream above. Every step and sub-agent that started is closed.
 
 **Forecast reviews (ADR-0036).** The sales assistant is an A2A client of the demand-planning
-agent, another team's agent at its own address (``demand_review``). These routes do HTTP and
-state-store calls only, never the chat core: they run on FastAPI's thread pool (plain ``def``),
-not on the core's one thread, because nothing they touch is tied to a thread (see
-``demand_review``). ``DEMAND_ENABLED`` off: the reads say ``available: false`` and nothing is
-called; the writes answer 503. Who may sign a review is the agent's rule: the service only
-requires a sign-in and passes the agent's 403 through with its code.
+agent, another team's agent at its own address (``demand_review``). Its rules are in ``routes/reviews.py``.
 """
 
 from __future__ import annotations
@@ -376,7 +372,7 @@ async def bad_input(_: Request, exc: RequestValidationError) -> Response:
 
 async def http_error(_: Request, exc: StarletteHTTPException) -> Response:
     """Every HTTP error in the one error shape; a wrong method is a 404, as an unknown path is."""
-    names = {404: "not_found", 405: "not_found", 401: "not_signed_in", 503: "not_set_up"}
+    names = {404: "not_found", 405: "not_found", 401: "not_signed_in", 403: "forbidden", 503: "not_set_up"}
     code = 404 if exc.status_code == 405 else exc.status_code
     body = {"error": names.get(exc.status_code, "error")}
     if exc.detail and code not in (404,):
@@ -645,9 +641,9 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     """Build the service. The arguments exist for tests; in a deployment they default to the
     cloud chat app (``cloud_api``), the web gate (``web_api``), the env verifier and the
     forecast reviews from the environment (``demand_review.from_env``: None while it is off)."""
-    from agentic_reporting.api.routes import chat, me, ops, reviews  # they import this module
+    from agentic_reporting.api.routes import chat, me, ops, reviews, tower  # they import this module
     api = FastAPI(title="agentic-analytics agent service", version="1.0",
-                  summary="A sales assistant: checked answers, forecasts, reports with a human gate.",
+                  summary="Sales Control Tower: agents explain each change in sales; a person approves.",
                   description=__doc__.split("\n\n", 1)[1] if __doc__ else None,
                   responses=ERRORS)
     api.state.edge = Edge(get_app=get_app or _cloud_app(), get_web=get_web or _web_gate(),
@@ -660,6 +656,7 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     api.add_exception_handler(StarletteHTTPException, http_error)
     for router in (ops.router, chat.router(agui_installed=bool(RunAgentInput)), me.router, reviews.router):
         api.include_router(router)                    # /docs lists them in this order
+    api.include_router(tower.router)
     if switches.long_investigations():                # off: not even loaded (ADR-0049)
         from agentic_reporting.api.routes import long
         api.include_router(long.router)
