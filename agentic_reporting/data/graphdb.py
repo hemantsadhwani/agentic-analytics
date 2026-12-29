@@ -67,6 +67,8 @@ from urllib.parse import unquote
 from rdflib import OWL, RDF, RDFS, SKOS, Graph
 
 from agentic_reporting.data import ontology as onto
+from agentic_reporting.data.schema_graph import DEFAULT_METRICS
+from agentic_reporting.data.values import DEFAULT_ENTITIES, norm
 
 DEFAULT_NS = "AgenticKG"
 BATCH = 1000
@@ -333,9 +335,9 @@ def lpg_from_rdf(g: Graph, tbox: Graph | None = None) -> LPG:
 def build_lpg(db: str | Path, **paths: Any) -> LPG:
     """The plan for one database: its instance graph plus the SKOS vocabulary (metrics)."""
     g = onto.build_instances(db, **paths)
-    g += onto.build_vocabulary(paths.get("entities_path", onto.DEFAULT_ENTITIES),
-                               paths.get("metrics_path", onto.DEFAULT_METRICS))
-    return lpg_from_rdf(g, onto.build_tbox(paths.get("entities_path", onto.DEFAULT_ENTITIES)))
+    g += onto.build_vocabulary(paths.get("entities_path", DEFAULT_ENTITIES),
+                               paths.get("metrics_path", DEFAULT_METRICS))
+    return lpg_from_rdf(g, onto.build_tbox(paths.get("entities_path", DEFAULT_ENTITIES)))
 
 
 # --- backends: one openCypher dialect, two servers ------------------------------------------
@@ -721,7 +723,7 @@ class CypherKG:
         """(column, exact value) for every value whose match key equals the phrase's."""
         q = (f"MATCH (x:BusinessEntity:{self.ns}) WHERE x.matchKey = $key "
              f"RETURN x.column AS c, x.name AS v")
-        return {(r["c"], r["v"]) for r in self.rows(q, key=" ".join(onto.norm(phrase)))}
+        return {(r["c"], r["v"]) for r in self.rows(q, key=" ".join(norm(phrase)))}
 
     def ambiguous_names(self) -> set[str]:
         q = (f"MATCH (x:BusinessEntity:{self.ns}) WHERE x.matchKey IS NOT NULL "
