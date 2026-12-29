@@ -135,8 +135,8 @@ def why(run: Run, top: StandOut | None) -> str:
     """The page's one line on who chose the next step."""
     if top is None:
         return "Planner called: no part of any split stands out."
-    return (f"Planner not needed: {top.part} holds {100 * top.share:.0f}% of the "
-            f"{direction(run.total.change)} (by {top.split}).")
+    size = "more than the whole" if top.share > 1 else f"{100 * top.share:.0f}% of the"
+    return f"Planner not needed: {top.part} holds {size} {direction(run.total.change)} (by {top.split})."
 
 
 def follow_up(run: Run, found: list[Found]) -> tuple[list[Task], str, list[str]]:

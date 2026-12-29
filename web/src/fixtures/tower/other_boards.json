@@ -29,7 +29,7 @@
         "state": "done",
         "started_at": "2026-12-29T07:30:00.400000Z",
         "seconds": 9.8,
-        "found": "Reseller: 4,637 to 6,370, change +1,733, 125.7% of the rise"
+        "found": "Reseller: 4,637 to 6,370, change +1,733, more than the whole rise"
       },
       {
         "step": "investigate",
@@ -223,7 +223,7 @@
         "state": "done",
         "started_at": "2026-12-28T23:30:00.400000Z",
         "seconds": 9.8,
-        "found": "Components: 2,343 to 2,555, change +212, 157.0% of the rise"
+        "found": "Components: 2,343 to 2,555, change +212, more than the whole rise"
       },
       {
         "step": "investigate",

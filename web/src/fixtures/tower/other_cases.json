@@ -28,7 +28,7 @@
     "finding": {
       "sentences": [
         "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%).",
-        "By channel: Reseller +1,733 (125.7% of the rise); Internet -354 (moved the other way).",
+        "By channel: Reseller +1,733 (more than the whole rise); Internet -354 (moved the other way).",
         "Forecast check: the actual 11,041 units in July 2013 was outside the 80% band the forecast expected (middle 12,236)."
       ],
       "facts": [
@@ -161,7 +161,7 @@
       "kind": "model_review",
       "owner": "demand-planning",
       "title": "Components in the central US sold 66% under forecast in September 2013",
-      "body": "Components in the central US sold 66% under forecast in September 2013. Silver holds 103% of the change. Please raise this series at the next model review.",
+      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
       "facts": [
         {
           "name": "forecast_units",
@@ -207,11 +207,6 @@
           "name": "clear_part_change_units",
           "value": -33.0,
           "unit": "units"
-        },
-        {
-          "name": "clear_part_share_pct",
-          "value": 103.1,
-          "unit": "percent"
         },
         {
           "name": "forecast_model",
@@ -291,7 +286,7 @@
       "sentences": [
         "Reseller sales data for November 2013 stops on 29 November 2013.",
         "Reseller: units sold rose from 10,129 in October 2013 to 10,264 in November 2013 (+135, +1.3%).",
-        "By product category: Components +212 (157.0% of the rise); Clothing -107 (moved the other way); Bikes +42 (31.1% of the rise)."
+        "By product category: Components +212 (more than the whole rise); Clothing -107 (moved the other way); Bikes +42 (31.1% of the rise)."
       ],
       "facts": [
         {
@@ -663,7 +658,7 @@
       "kind": "model_review",
       "owner": "demand-planning",
       "title": "Components in the central US sold 66% under forecast in September 2013",
-      "body": "Components in the central US sold 66% under forecast in September 2013. Silver holds 103% of the change. Please raise this series at the next model review.",
+      "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
       "facts": [
         {
           "name": "forecast_units",
@@ -709,11 +704,6 @@
           "name": "clear_part_change_units",
           "value": -33.0,
           "unit": "units"
-        },
-        {
-          "name": "clear_part_share_pct",
-          "value": 103.1,
-          "unit": "percent"
         },
         {
           "name": "forecast_model",

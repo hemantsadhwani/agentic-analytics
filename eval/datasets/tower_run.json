@@ -70,7 +70,7 @@
   "finding": {
    "sentences": [
     "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
-    "By channel: Reseller -445 (103.5% of the fall); Internet +15 (moved the other way).",
+    "By channel: Reseller -445 (more than the whole fall); Internet +15 (moved the other way).",
     "Forecast check: the actual 269 units in June 2013 was outside the 80% band the forecast expected (middle 491)."
    ],
    "facts": [
@@ -121,11 +121,11 @@
    }
   ],
   "ticket_title": "Bikes in Canada sold 45% under forecast in June 2013",
-  "ticket_body": "Bikes in Canada sold 45% under forecast in June 2013. Reseller holds 104% of the change. Please raise this series at the next model review.",
+  "ticket_body": "Bikes in Canada sold 45% under forecast in June 2013. The Reseller channel fell by 445 units, more than the whole change. Please raise this series at the next model review.",
   "found": {
    "open": "The case may run.",
    "investigate": "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
-   "investigate/sales": "Reseller: 645 to 200, change -445, 103.5% of the fall",
+   "investigate/sales": "Reseller: 645 to 200, change -445, more than the whole fall",
    "investigate/forecast": "Forecast for Bikes in Canada in June 2013: 491; actual 269: outside the 80% band.",
    "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
    "review": "Raise this forecast at the next model review. A demand planner has not signed this yet. The case goes on.",
@@ -247,7 +247,7 @@
   "finding": {
    "sentences": [
     "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
-    "By channel: Reseller -5,937 (111.8% of the fall); Internet +626 (moved the other way).",
+    "By channel: Reseller -5,937 (more than the whole fall); Internet +626 (moved the other way).",
     "Forecast check: the actual 9,662 units in June 2013 was outside the 80% band the forecast expected (middle 11,505)."
    ],
    "facts": [
@@ -297,11 +297,11 @@
    }
   ],
   "ticket_title": "All products sold 16% under forecast in June 2013",
-  "ticket_body": "All products sold 16% under forecast in June 2013. Reseller holds 112% of the change. Please check what changed there.",
+  "ticket_body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
   "found": {
    "open": "The case may run.",
    "investigate": "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
-   "investigate/sales": "Reseller: 10,574 to 4,637, change -5,937, 111.8% of the fall",
+   "investigate/sales": "Reseller: 10,574 to 4,637, change -5,937, more than the whole fall",
    "investigate/forecast": "Forecast for all products in June 2013: 11,505; actual 9,662: outside the 80% band.",
    "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
    "review": "Watch this forecast for another month.",
@@ -514,7 +514,7 @@
   "finding": {
    "sentences": [
     "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%).",
-    "By channel: Reseller +1,733 (125.7% of the rise); Internet -354 (moved the other way).",
+    "By channel: Reseller +1,733 (more than the whole rise); Internet -354 (moved the other way).",
     "Forecast check: the actual 11,041 units in July 2013 was outside the 80% band the forecast expected (middle 12,236)."
    ],
    "facts": [
@@ -546,7 +546,7 @@
   "found": {
    "open": "The case may run.",
    "investigate": "All products: units sold rose from 9,662 in June 2013 to 11,041 in July 2013 (+1,379, +14.3%).",
-   "investigate/sales": "Reseller: 4,637 to 6,370, change +1,733, 125.7% of the rise",
+   "investigate/sales": "Reseller: 4,637 to 6,370, change +1,733, more than the whole rise",
    "investigate/forecast": "Forecast for all products in July 2013: 12,236; actual 11,041: outside the 80% band.",
    "investigate/documents": "No promotion or data note was recorded for this scope in the two periods.",
    "review": "Watch this forecast for another month.",
@@ -675,7 +675,7 @@
    }
   ],
   "ticket_title": "Components in the central US sold 66% under forecast in September 2013",
-  "ticket_body": "Components in the central US sold 66% under forecast in September 2013. Silver holds 103% of the change. Please raise this series at the next model review.",
+  "ticket_body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
   "found": {
    "open": "The case may run.",
    "investigate": "Components in the central US: units sold fell from 88 in August 2013 to 56 in September 2013 (-32, -36.4%).",
@@ -692,7 +692,7 @@
    "sentences": [
     "Reseller sales data for November 2013 stops on 29 November 2013.",
     "Reseller: units sold rose from 10,129 in October 2013 to 10,264 in November 2013 (+135, +1.3%).",
-    "By product category: Components +212 (157.0% of the rise); Clothing -107 (moved the other way); Bikes +42 (31.1% of the rise)."
+    "By product category: Components +212 (more than the whole rise); Clothing -107 (moved the other way); Bikes +42 (31.1% of the rise)."
    ],
    "facts": [
     {
@@ -717,7 +717,7 @@
   "found": {
    "open": "The case may run.",
    "investigate": "Reseller sales data for November 2013 stops on 29 November 2013.",
-   "investigate/sales": "Components: 2,343 to 2,555, change +212, 157.0% of the rise",
+   "investigate/sales": "Components: 2,343 to 2,555, change +212, more than the whole rise",
    "investigate/documents": "The promotions and data notes of the two periods say nothing about this scope.",
    "propose": "One ticket for data-team.",
    "rules": "6 of 6 rules passed."

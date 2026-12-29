@@ -10,6 +10,7 @@ from the figures alone; no model takes part.
 from __future__ import annotations
 
 import calendar
+import re
 from datetime import date
 from typing import Annotated, Literal
 
@@ -23,6 +24,8 @@ SEP = "|"                   # a forecast series is ``total``, ``Bikes`` or ``Bik
 PLACES = {"United Kingdom": "the United Kingdom", "Central": "the central US",
           "Northeast": "the US Northeast", "Northwest": "the US Northwest",
           "Southeast": "the US Southeast", "Southwest": "the US Southwest"}
+# A share in a line of the investigation team: "111.8% of the fall", "79.5% of Reseller's fall".
+SHARE = re.compile(r"(\d[\d,]*(?:\.\d+)?)% of (?:(the )(?=fall|rise)|(?=[^;()]*'s? (?:fall|rise)))")
 
 
 class Record(BaseModel):
@@ -94,9 +97,18 @@ def _who_sold(series: str) -> str:
     return f"{category} in {PLACES.get(region, region)}" if region else category
 
 
+def _share_in_words(share: re.Match[str]) -> str:
+    """A share over 100% in words; the units stand next to it in the line. The others stay as they are."""
+    percent, the = share.groups()
+    if float(percent.replace(",", "")) <= 100:
+        return share[0]
+    return "more than the whole " if the else "more than the whole of "
+
+
 def plain_line(series: str, month: str, line: str) -> str:
     """A line of the investigation team as a viewer of the case reads it: the series by its name, the month in
-    words. The team writes its codes, "Forecast for Bikes|Canada units in 2013-06 (p50)"."""
+    words, and no share over 100%. The team writes its codes: "Forecast for Bikes|Canada units in 2013-06
+    (p50)"."""
     who = _who_sold(series)
     named = who.replace("All", "all") if series == "total" else who
     for code, words in (("Total units sold", f"{who}: units sold"),
@@ -104,7 +116,7 @@ def plain_line(series: str, month: str, line: str) -> str:
                         (f" {series} units in ", " units in "),
                         ("p50 ", "middle ")):
         line = line.replace(code, words)
-    return line
+    return SHARE.sub(_share_in_words, line)
 
 
 def title_of(sighting: Sighting) -> str:

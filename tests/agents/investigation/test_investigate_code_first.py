@@ -81,10 +81,18 @@ def test_a_driver_off_the_standard_splits_is_found_with_no_planning_call() -> No
     assert not PLANNING & set(p.asked)
     assert "sales territory country" in split_titles(w)
     assert w.plan_source == "standard"
-    assert w.plan_note.startswith("Planner not needed: ") and "% of the fall (by " in w.plan_note
+    assert w.plan_note == ("Planner not needed: United Kingdom holds more than the whole fall "
+                           "(by sales territory country).")
     second = [t for t in w.tasks if t.round == 2]
     assert second and all("the planner was not needed" in t.note or "playbook rule" in t.note
                           for t in second)
+
+
+@pytest.mark.parametrize(("share", "said"), [(0.9, "holds 90% of the fall"), (1.0, "holds 100% of the fall"),
+                                             (1.028, "holds more than the whole fall")])
+def test_a_share_over_100_percent_is_said_in_words(fell: Any, share: float, said: str) -> None:
+    top = code_first.StandOut(cut="channel", split="channel", part="Reseller", share=share, values=(9.0, 0.0))
+    assert code_first.why(fell, top) == f"Planner not needed: Reseller {said} (by channel)."
 
 
 def test_only_splits_that_stand_out_join_the_standard_ones_and_none_says_the_same() -> None:

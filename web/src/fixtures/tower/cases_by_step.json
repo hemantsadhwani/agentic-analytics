@@ -106,7 +106,7 @@
     "finding": {
       "sentences": [
         "Bikes in Canada: units sold fell from 699 in May 2013 to 269 in June 2013 (-430, -61.5%).",
-        "By channel: Reseller -445 (103.5% of the fall); Internet +15 (moved the other way).",
+        "By channel: Reseller -445 (more than the whole fall); Internet +15 (moved the other way).",
         "Forecast check: the actual 269 units in June 2013 was outside the 80% band the forecast expected (middle 491)."
       ],
       "facts": [
@@ -442,7 +442,7 @@
     "finding": {
       "sentences": [
         "All products: units sold fell from 14,973 in May 2013 to 9,662 in June 2013 (-5,311, -35.5%).",
-        "By channel: Reseller -5,937 (111.8% of the fall); Internet +626 (moved the other way).",
+        "By channel: Reseller -5,937 (more than the whole fall); Internet +626 (moved the other way).",
         "Forecast check: the actual 9,662 units in June 2013 was outside the 80% band the forecast expected (middle 11,505)."
       ],
       "facts": [
@@ -500,7 +500,7 @@
       "kind": "sales_change",
       "owner": "sales-manager/all-regions",
       "title": "All products sold 16% under forecast in June 2013",
-      "body": "All products sold 16% under forecast in June 2013. Reseller holds 112% of the change. Please check what changed there.",
+      "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
       "facts": [
         {
           "name": "forecast_units",
@@ -546,11 +546,6 @@
           "name": "clear_part_change_units",
           "value": -5937.0,
           "unit": "units"
-        },
-        {
-          "name": "clear_part_share_pct",
-          "value": 111.8,
-          "unit": "percent"
         },
         {
           "name": "forecast_model",

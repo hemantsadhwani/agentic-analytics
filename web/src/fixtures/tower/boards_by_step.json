@@ -259,7 +259,7 @@
         "state": "done",
         "started_at": "2026-12-29T09:24:00.400000Z",
         "seconds": 9.8,
-        "found": "Reseller: 645 to 200, change -445, 103.5% of the fall"
+        "found": "Reseller: 645 to 200, change -445, more than the whole fall"
       },
       {
         "step": "investigate",
@@ -604,7 +604,7 @@
         "state": "done",
         "started_at": "2026-12-29T09:24:00.400000Z",
         "seconds": 9.8,
-        "found": "Reseller: 10,574 to 4,637, change -5,937, 111.8% of the fall"
+        "found": "Reseller: 10,574 to 4,637, change -5,937, more than the whole fall"
       },
       {
         "step": "investigate",
