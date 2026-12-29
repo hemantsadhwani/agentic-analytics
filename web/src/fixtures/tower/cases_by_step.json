@@ -318,7 +318,10 @@
           "value": 25.38,
           "unit": "percent"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [],
     "decision": null,
@@ -428,7 +431,10 @@
           "value": 16.02,
           "unit": "percent"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [
       {
@@ -565,7 +571,10 @@
           "value": 43.33,
           "unit": "percent"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [
       {
@@ -709,7 +718,10 @@
           "value": 40.87,
           "unit": "percent"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [
       {
@@ -755,7 +767,8 @@
       "id": "T-12",
       "backend": "builtin",
       "url": "/cases/C-40b33b93b2",
-      "status": "open"
+      "status": "open",
+      "note": ""
     },
     "outcome": "cause_confirmed",
     "trace_id": "trace-0300",

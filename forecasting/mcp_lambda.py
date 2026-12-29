@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 import anyio
+from mcp.server import Server
 
 from forecasting.mcp_server import build_server
 from forecasting.remote_store import S3Object, StoreCache
@@ -75,7 +76,13 @@ def body_of(event: dict[str, Any]) -> bytes:
 
 
 async def handle(event: dict[str, Any], store: str | Path | None) -> dict[str, Any]:
-    """One request through the SDK's stateless, JSON-response session manager."""
+    """One request to the forecast tools over ``store``."""
+    return await answer(event, build_server(store))
+
+
+async def answer(event: dict[str, Any], server: Server) -> dict[str, Any]:
+    """One request through the SDK's stateless, JSON-response session manager. ``server`` is any MCP
+    server: the tickets function uses this too (``agents/action/tickets_lambda.py``)."""
     from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
     if event.get("rawPath", "/").rstrip("/") != PATH:
@@ -106,7 +113,7 @@ async def handle(event: dict[str, Any], store: str | Path | None) -> dict[str, A
             if not message.get("more_body"):
                 done.set()
 
-    manager = StreamableHTTPSessionManager(app=build_server(store), json_response=True,
+    manager = StreamableHTTPSessionManager(app=server, json_response=True,
                                            stateless=True)
     async with manager.run():              # the server's task group lives for this one request
         await manager.handle_request(to_scope(event, body), receive, send)

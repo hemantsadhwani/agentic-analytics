@@ -1726,6 +1726,9 @@ export interface components {
         /**
          * ProposedAction
          * @description The ticket as drafted. Every number in the title and the body must be one of ``facts``.
+         *
+         *     ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words
+         *     that say why the model's draft was not used and that code wrote the text. Empty: it was used.
          */
         ProposedAction: {
             /**
@@ -1733,6 +1736,11 @@ export interface components {
              * @description At most three sentences.
              */
             body: string;
+            /**
+             * Draft Refused
+             * @default
+             */
+            draft_refused: string;
             /** Facts */
             facts?: components["schemas"]["Fact"][];
             /**
@@ -1740,8 +1748,18 @@ export interface components {
              * @enum {string}
              */
             kind: "data_gap" | "model_review" | "sales_change";
+            /**
+             * Model
+             * @default
+             */
+            model: string;
             /** Owner */
             owner: string;
+            /**
+             * Prompt Hash
+             * @default
+             */
+            prompt_hash: string;
             /** Title */
             title: string;
         };
@@ -2196,7 +2214,8 @@ export interface components {
         };
         /**
          * Ticket
-         * @description The ticket that was opened, and where to see it.
+         * @description The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when
+         *     the ticket is not where a person would look for it: Jira's daily limit was reached.
          */
         Ticket: {
             /**
@@ -2206,6 +2225,11 @@ export interface components {
             backend: "builtin" | "jira";
             /** Id */
             id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
             /**
              * Status
              * @default open

@@ -181,7 +181,10 @@
           "value": 65.85,
           "unit": "percent"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [
       {
@@ -268,7 +271,10 @@
           "value": "2013-11-29",
           "unit": "text"
         }
-      ]
+      ],
+      "model": "google.gemma-3-12b-it",
+      "prompt_hash": "c08d6a1f4e52",
+      "draft_refused": ""
     },
     "rules": [
       {

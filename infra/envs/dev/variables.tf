@@ -117,3 +117,15 @@ variable "release" {
   type        = string
   default     = ""
 }
+
+variable "tickets_enabled" {
+  description = "The tickets function (ADR-0055) in this environment. false: nothing in tickets.tf exists. Runbook: docs/runbooks/tickets_and_jira.md."
+  type        = bool
+  default     = true
+}
+
+variable "jira_secret_name" {
+  description = "Name of the Secrets Manager secret with the Jira account. Empty: Jira is off."
+  type        = string
+  default     = "aref-dev-jira"
+}

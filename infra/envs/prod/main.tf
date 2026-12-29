@@ -80,6 +80,9 @@ module "app" {
   # ADR-0058: the improvement team's weekly run, and the role its GitHub workflow takes; false = nothing of improvement.tf exists
   improvement_enabled        = var.improvement_enabled
   improvement_github_subject = var.improvement_github_subject
+  # ADR-0055: the tickets function; jira_secret_name "" = every ticket goes to the built-in store
+  tickets_enabled  = var.tickets_enabled
+  jira_secret_name = var.jira_secret_name
   # Bedrock Guardrails on top of the code guards (ADR-0034); the owner applied its bootstrap lines on 17 Dec 2026
   guardrail_enabled = var.guardrail_enabled
   # ADR-0048: screen every uploaded document before it is stored; false = nothing in screening.tf exists

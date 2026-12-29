@@ -46,7 +46,7 @@ def test_the_tools_and_their_fields_are_the_agreed_ones() -> None:
               for name, tool in TOOLS.items()}
     assert fields == {
         "open_ticket": (["case_id", "kind", "owner", "title", "body", "idempotency_key"],
-                        ["ticket_id", "url", "backend"]),
+                        ["ticket_id", "url", "backend", "note"]),
         "ticket_status": (["ticket_id"], ["status", "outcome"])}
 
 

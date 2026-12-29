@@ -1,4 +1,5 @@
-"""The audit log: one row per report decision, on the state store (ADR-0003, ADR-0024).
+"""The audit log, on the state store: one row per report decision (ADR-0003, ADR-0024), and one per
+decision about a case of the control tower (ADR-0055). The first part is about reports.
 
 A row is written when a report is published (approved at the gate, or auto-published with
 ``--no-gate``) and when it is rejected. It records what was decided, who started the run,
@@ -14,12 +15,18 @@ Newest first: ``query`` orders by key, and the key is the thread, not the time. 
 also gets a small time-index item (kind ``audit_time``, key ``<created_at>|<thread>``).
 ``recent`` reads the index newest first, then fetches each row. A store query returns at most
 200 items (``store.base.MAX_LIMIT``), so ``recent`` shows at most the newest 200 rows.
+
+**Cases** have their own kind of row (``CaseRow``), so nothing about a report row changes. A case gets
+at most two: the decision (yes, no, edit or dismiss), and later the outcome of its ticket. The write is
+create-only too, so it also settles who came first: ``record_case`` returns the row that is kept, and
+the desk carries out that one. A row about a replay belongs to the owner of the replay.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from agentic_reporting.core.store.base import MAX_LIMIT, ORG, PutOptions, StateStore
 
@@ -67,3 +74,56 @@ def recent(store: StateStore, limit: int = 20) -> list[dict[str, Any]]:
             seen.add(thread)
             out.append(row)
     return out
+
+
+# --- decisions about a case ---------------------------------------------------------------------------
+
+CASE_KIND = "case_audit"
+CASE_TIME_KIND = "case_audit_time"
+CaseSlot = Literal["decision", "outcome"]
+
+
+@dataclass(frozen=True)
+class CaseRow:
+    """One decision about a case: when, who, what and why. An edit keeps the words the person wrote."""
+    case: str
+    title: str
+    at: str                             # ISO time, UTC
+    by: str                             # the owner id of the person, or ``system:jira``
+    who: str                            # the first name the page shows
+    decision: str                       # approve | reject | edit | dismiss | outcome
+    reason: str = ""                    # the reason code, or the outcome
+    edited_title: str | None = None
+    edited_body: str | None = None
+
+    @property
+    def slot(self) -> CaseSlot:
+        """Which of the two rows of a case this is."""
+        return "outcome" if self.decision == "outcome" else "decision"
+
+    def says_the_same(self, other: CaseRow) -> bool:
+        """True when both are the same decision by the same person, whenever they were made."""
+        return (self.by, self.decision, self.reason, self.edited_title, self.edited_body) == (
+            other.by, other.decision, other.reason, other.edited_title, other.edited_body)
+
+
+def record_case(store: StateStore, owner: str, row: CaseRow) -> CaseRow:
+    """Write a row about a case of ``owner`` and return the row that is kept: the first one wins."""
+    key = f"{row.case}|{row.slot}"
+    created = store.put(owner, CASE_KIND, key, asdict(row), PutOptions(create_only=True))
+    kept = row if created else (find_case(store, owner, row.case, row.slot) or row)
+    store.put(owner, CASE_TIME_KIND, f"{kept.at}|{key}", {"row": key}, PutOptions(create_only=True))
+    return kept
+
+
+def find_case(store: StateStore, owner: str, case: str, slot: CaseSlot = "decision") -> CaseRow | None:
+    """The row about the decision, or the outcome, of one case; None when there is none yet."""
+    body = store.get(owner, CASE_KIND, f"{case}|{slot}")
+    return CaseRow(**body) if body else None
+
+
+def recent_cases(store: StateStore, owner: str, limit: int = 50) -> list[CaseRow]:
+    """The newest rows about the cases of ``owner``."""
+    places = store.query(owner, CASE_TIME_KIND, newest_first=True, limit=limit)
+    bodies = [store.get(owner, CASE_KIND, place["row"]) for _, place in places]
+    return [CaseRow(**body) for body in bodies if body]

@@ -54,6 +54,7 @@ from agentic_reporting.core.demand_review.errors import (
     NotAvailable,
 )
 from agentic_reporting.core.demand_review.views import Link
+from agentic_reporting.core.store import open_from_env
 from agentic_reporting.core.store.base import AddOptions
 
 if TYPE_CHECKING:
@@ -339,17 +340,6 @@ _LOCK = threading.Lock()
 _REVIEWS: Reviews | None = None
 
 
-def _store() -> Any:
-    """Where the records go: the state table in the cloud (``STATE_TABLE``), else
-    ``STATE_STORE`` if set, else memory (a local run: records last as long as the process)."""
-    from agentic_reporting.core.store import open_store
-    if os.environ.get("STATE_TABLE"):
-        return open_store(f"dynamodb://{os.environ['STATE_TABLE']}")
-    if os.environ.get("STATE_STORE"):
-        return open_store()
-    return open_store("memory://")
-
-
 def from_env() -> Reviews | None:
     """The process's ``Reviews``, built on first use; None when the feature is off here."""
     global _REVIEWS
@@ -375,7 +365,7 @@ def from_env() -> Reviews | None:
             app = AppClient(e["DEMAND_TOKEN_URL"].strip(), e["DEMAND_CLIENT_ID"].strip(),
                             secret, e["DEMAND_RESOURCE"].strip())
             tokens = ClientCredentials(app, http)
-            _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), _store())
+            _REVIEWS = Reviews(DemandAgent(e["DEMAND_AGENT_URL"].strip(), tokens, http), open_from_env())
         return _REVIEWS
 
 

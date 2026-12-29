@@ -1,12 +1,12 @@
 """The two tools of the tickets MCP server, and what a ticket store must do (ADR-0055).
 
-    open_ticket(case_id, kind, owner, title, body, idempotency_key) -> {ticket_id, url, backend}
+    open_ticket(case_id, kind, owner, title, body, idempotency_key) -> {ticket_id, url, backend, note}
     ticket_status(ticket_id)                                        -> {status, outcome}
 
 Shapes only. The server lists each tool with the JSON schema of these models, as
 ``forecasting/mcp_server.py`` does, and passes the call to one ``TicketBackend``: the built-in store
-or Jira. Neither the server nor a store checks the approval: only the act step may call
-``open_ticket``, and a case reaches that step only after an approver's yes.
+or Jira. Neither the server nor a store checks the approval. The server refuses ``open_ticket`` to every
+role but the act step's, and a case reaches that step only after an approver's yes.
 
 A ticket from a replay says so. The act step marks the title (``sent_title``); the store reads the
 label from that mark (``labels_of``), so the tool needs no seventh field.
@@ -26,6 +26,7 @@ from agentic_reporting.workflows.tower.records import (
     TicketBody,
     TicketId,
     TicketKind,
+    TicketNote,
     TicketOwner,
     TicketStatus,
     TicketTitle,
@@ -62,10 +63,12 @@ class OpenTicketIn(_Shape):
 
 
 class OpenedTicket(_Shape):
-    """The ticket that is open now: a new one, or the one this key opened before."""
+    """The ticket that is open now: a new one, or the one this key opened before. ``note`` says why it is
+    not in Jira when Jira's daily limit was reached."""
     ticket_id: TicketId
     url: TicketUrl
     backend: Backend
+    note: TicketNote = ""
 
 
 class TicketStatusIn(_Shape):
@@ -102,12 +105,19 @@ TOOLS: dict[str, ToolShape] = {
 
 
 class TicketBackend(Protocol):
-    """A ticket store: ``builtin`` (the state table) or ``jira``."""
-
-    name: Backend
+    """Where tickets are opened: a store (built-in or Jira), or the MCP server in front of both."""
 
     def open(self, request: OpenTicketIn) -> OpenedTicket:
-        """Open the ticket, or return the one this idempotency key opened before."""
+        """Open the ticket, or return the one this idempotency key opened before.
+        ``TicketsUnavailable`` when it cannot be done now."""
 
     def status(self, ticket_id: str) -> TicketState:
         """Where the ticket is; ``LookupError`` when there is no such ticket."""
+
+
+class TicketsUnavailable(RuntimeError):
+    """The ticket system did not do it. The message is one plain line for a person; it names no secret."""
+
+
+class NothingOpened(TicketsUnavailable):
+    """The same, and it is certain that no ticket was opened: trying again at once is safe."""

@@ -1,0 +1,21 @@
+{
+ "about": "Cases for the action agent (ADR-0055). The months, forecasts and sales are rows of the forecast store (eval/datasets/golden/demand_review_cases.json); the verdicts, the clear parts and the second data gap are examples. expect: the ticket that code must pick, or null for none.",
+ "cases": [
+  {"id": "Accessories|Canada:2013-06", "series": "Accessories|Canada", "month": "2013-06", "forecast": 725.0, "actual": 541.0, "verdict": "re_evaluate", "clear_part": null, "expect": {"kind": "model_review", "owner": "demand-planning"}},
+  {"id": "Bikes|Australia:2013-06", "series": "Bikes|Australia", "month": "2013-06", "forecast": 415.0, "actual": 295.0, "verdict": "watch", "clear_part": {"split": "product line", "part": "Road Bikes", "share_pct": 71.5}, "expect": {"kind": "sales_change", "owner": "sales-manager/australia"}},
+  {"id": "Bikes|Canada:2013-06", "series": "Bikes|Canada", "month": "2013-06", "forecast": 491.0, "actual": 269.0, "verdict": "keep", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 96.4}, "expect": {"kind": "sales_change", "owner": "sales-manager/canada"}},
+  {"id": "Components:2013-06", "series": "Components", "month": "2013-06", "forecast": 1349.0, "actual": 709.0, "verdict": "re_evaluate", "clear_part": null, "expect": {"kind": "model_review", "owner": "demand-planning"}},
+  {"id": "Components|Central:2013-06", "series": "Components|Central", "month": "2013-06", "forecast": 105.0, "actual": 15.0, "verdict": "watch", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 88.0}, "expect": {"kind": "sales_change", "owner": "sales-manager/central"}},
+  {"id": "Components|France:2013-06", "series": "Components|France", "month": "2013-06", "forecast": 198.0, "actual": 7.0, "verdict": "keep", "clear_part": null, "expect": null},
+  {"id": "Components|United Kingdom:2013-06", "series": "Components|United Kingdom", "month": "2013-06", "forecast": 162.0, "actual": 54.0, "verdict": "re_evaluate", "clear_part": null, "expect": {"kind": "model_review", "owner": "demand-planning"}},
+  {"id": "total:2013-06", "series": "total", "month": "2013-06", "forecast": 11505.0, "actual": 9662.0, "verdict": "watch", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 111.8}, "expect": {"kind": "sales_change", "owner": "sales-manager/all-regions"}},
+  {"id": "Accessories|United Kingdom:2013-07", "series": "Accessories|United Kingdom", "month": "2013-07", "forecast": 454.0, "actual": 341.0, "verdict": "keep", "clear_part": null, "expect": null},
+  {"id": "Clothing|United Kingdom:2013-07", "series": "Clothing|United Kingdom", "month": "2013-07", "forecast": 300.0, "actual": 170.0, "verdict": "re_evaluate", "clear_part": null, "expect": {"kind": "model_review", "owner": "demand-planning"}},
+  {"id": "Components|United Kingdom:2013-07", "series": "Components|United Kingdom", "month": "2013-07", "forecast": 147.0, "actual": 39.0, "verdict": "watch", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 88.0}, "expect": {"kind": "sales_change", "owner": "sales-manager/united-kingdom"}},
+  {"id": "total:2013-07", "series": "total", "month": "2013-07", "forecast": 12236.0, "actual": 11041.0, "verdict": "keep", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 111.8}, "expect": {"kind": "sales_change", "owner": "sales-manager/all-regions"}},
+  {"id": "Bikes|United Kingdom:2013-09", "series": "Bikes|United Kingdom", "month": "2013-09", "forecast": 345.0, "actual": 204.0, "verdict": "re_evaluate", "clear_part": null, "expect": {"kind": "model_review", "owner": "demand-planning"}},
+  {"id": "Components|Central:2013-09", "series": "Components|Central", "month": "2013-09", "forecast": 164.0, "actual": 56.0, "verdict": "watch", "clear_part": {"split": "channel", "part": "Reseller", "share_pct": 88.0}, "expect": {"kind": "sales_change", "owner": "sales-manager/central"}},
+  {"id": "gap:Reseller:2013-11", "source": "Reseller", "month": "2013-11", "last_day": "2013-11-29", "expect": {"kind": "data_gap", "owner": "data-team"}},
+  {"id": "gap:Internet:2013-07", "source": "Internet", "month": "2013-07", "last_day": "2013-07-18", "expect": {"kind": "data_gap", "owner": "data-team"}}
+ ]
+}

@@ -74,13 +74,14 @@ def is_legal_move(kind: CaseKind, now: Step, then: Step) -> bool:
     return then in ("close", path[path.index(now) + 1])
 
 
-def _count_sentences(text: str) -> int:
+def sentence_count(text: str) -> int:
+    """How many sentences ``text`` has, the last one also without its full stop."""
     ends = len(re.findall(r"[.!?](?=\s|$)", text))
     return ends if text.endswith((".", "!", "?")) else ends + 1
 
 
 def _short_enough(text: str) -> str:
-    if _count_sentences(text.strip()) > MAX_SENTENCES:
+    if sentence_count(text.strip()) > MAX_SENTENCES:
         raise ValueError(f"at most {MAX_SENTENCES} sentences")
     return text
 
@@ -95,6 +96,7 @@ TicketTitle = Annotated[str, Field(pattern=ONE_LINE, max_length=TITLE_CHARS)]
 TicketBody = Annotated[str, Field(pattern=r"\S", max_length=600, description="At most three sentences."),
                        AfterValidator(_short_enough)]
 TicketId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+TicketNote = Annotated[str, Field(max_length=200)]
 TicketUrl = Annotated[str, Field(pattern=r"^(https://|/)[^\s/]\S*$", max_length=500)]
 
 
@@ -138,10 +140,16 @@ class TicketChoice(Record):
 
 
 class ProposedAction(TicketChoice):
-    """The ticket as drafted. Every number in the title and the body must be one of ``facts``."""
+    """The ticket as drafted. Every number in the title and the body must be one of ``facts``.
+
+    ``model`` and ``prompt_hash`` say what made the draft. ``draft_refused`` is for the page: plain words
+    that say why the model's draft was not used and that code wrote the text. Empty: it was used."""
     title: DraftTitle
     body: TicketBody
     facts: list[Fact] = Field(default_factory=list)
+    model: str = Field(default="", max_length=120)
+    prompt_hash: str = Field(default="", pattern=r"^([0-9a-f]{8,64})?$")
+    draft_refused: str = Field(default="", max_length=300)
 
 
 class RuleResult(Record):
@@ -181,11 +189,13 @@ class Decision(Record):
 
 
 class Ticket(Record):
-    """The ticket that was opened, and where to see it."""
+    """The ticket that was opened, and where to see it. ``note`` is one plain sentence for the page when
+    the ticket is not where a person would look for it: Jira's daily limit was reached."""
     id: TicketId
     backend: Backend
     url: TicketUrl
     status: TicketStatus = "open"
+    note: TicketNote = ""
 
 
 # --- the case ---------------------------------------------------------------------------------------
