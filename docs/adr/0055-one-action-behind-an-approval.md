@@ -5,7 +5,8 @@
 **Changed on 29 Dec 2026, after the first run on real models (on dev).** The model writes less than this page first said. It writes the title and the opening. Code writes the sentence about the part and the ask.
 - **What was seen:** five tickets were read. Four said something untrue, and every number in them was one of the facts. An example: "The Reseller split fell by 245 units, more than the whole change." The part fell by 229 of 245 units.
 - **Why:** the prompt held an example sentence about a part, and the model copied it into every ticket. The number check cannot see a right number in a false sentence. The offline tests use a scripted model, so they did not show it.
-- **What changed:** code writes "The Reseller channel fell by 229 units from the month before, 93.5% of the change." A part without a name in the data ("NA") gets no sentence. The check now refuses a draft that writes about a part or asks for something. The five cases are in the eval set. The new words have not run on a real model yet.
+- **What changed:** code writes "The Reseller channel fell by 229 units from the month before, 93.5% of the change." A part without a name in the data ("NA") gets no sentence. The check now refuses a draft that writes about a part or asks for something. The five cases are in the eval set.
+- **Seen the same evening on dev:** four tickets of a June 2013 replay were read, and each sentence about a part was true. The release gate then asked the real model 7 action questions and refused the release at 6 of 7: the prompt said "at most 1" sentence for the opening, and the model wrote two. It says "exactly one short sentence" now, and the model passed all 21 action cases in two runs ([the record](../runbooks/first_deploy_of_the_tower.md#record)).
 - **A new reason code** for an edit or a rejection: `wrong_fact`, "A fact is wrong".
 
 The same day a ticket was opened in the real Jira from dev, after an approver's edit, and its outcome came back.

@@ -5,9 +5,9 @@ sales, explains what changed and proposes the next step; a person approves. Arou
 investigations. A model writes the words; a deterministic checker owns every number. Never build it in a second copy.
 
 **State on 29 Dec 2026.** Live: chat, reports, forecasts, investigations, the demand agent. **On dev since 29 Dec 2026
-(release-2b7adfa), nothing of it on prod:** the control tower, the action agent, the tickets server, the feedback file, the improvement team.
-Three replays ran on real models there: about $0.0016 of model cost a case, and one ticket opened in Jira after an approver's yes. **Not run yet:** the
-release gate on real models, the improvement team's planted-fault proof, June 2013 on dev
+(release-ce5c13a), nothing of it on prod:** the control tower, the action agent, the tickets server, the feedback file, the improvement team.
+Four replays ran on real models there: about $0.002 of model cost a case, under a minute from the button to "Needs a person", and tickets opened in Jira
+after an approver's yes. **Not run yet:** the improvement team and its planted-fault proof
 ([what was seen](docs/runbooks/first_deploy_of_the_tower.md#record), [plan and record](docs/plans/2026-12-29-sales-control-tower.md)).
 
 **Deployed only from this repo by GitHub Actions** (role `aref-deploy` trusts this repo's
