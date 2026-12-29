@@ -6,7 +6,7 @@
     python -m agentic_reporting.api.demo_api --serve                 # http://127.0.0.1:8080, fake model
     python -m agentic_reporting.api.demo_api --serve --provider bedrock-converse   # real Bedrock
 
-``cloud_api.CloudApp`` and the agent service (``service.py``) build on ``Demo``; the local server
+``cloud_api.CloudApp`` and the agent service (``service/``) build on ``Demo``; the local server
 uses it as it is.
 
 **Guards, in the order a request meets them** (API Gateway throttling comes first, outside):

@@ -41,6 +41,7 @@ Only `Diagnosis` crosses. It holds ids, codes and two short texts by a model. Co
 | `cases.py`, `run_cases.py`, `spec_reading.py` | What a test case is, and how one runs |
 | `ask.py` | One question to a model, with the check of its reply |
 | `agent.yaml`, `prompts/` | The team's own facts and prompts |
+| `evals/gate.json` | What the release gate asks this team: nothing; planted faults measure it (`eval/improvement_proof.py`) |
 | `results.json` | The result file, see below |
 
 ## The result file

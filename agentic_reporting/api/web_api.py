@@ -295,7 +295,7 @@ class Web:
         turns = []
         for n in range(1, int(body.get("turns", 0)) + 1):
             tb = self.store.get(owner, "turn", turn_key(thread, n))
-            if tb is None:                 # an old turn of a thread still in use: expired (session.py)
+            if tb is None:                 # an old turn of a thread still in use: expired (session/)
                 continue
             turns.append({k: tb.get(k) for k in ("at", "message", "standalone", "status", "route",
                                                  "text", "rewrites", "options")})
