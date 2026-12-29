@@ -9,10 +9,10 @@ import calendar
 import re
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.blocks.cells import _is_num, human
+from agentic_reporting.agents.sales_chat.blocks.cells import human, is_plain_number
 from agentic_reporting.agents.sales_chat.blocks.contract import MAX_SHARE, Kpi, Kpis, Number, Share
 
-_PCT = re.compile(r"(?:^|_)(?:pct|pts)$|pct$", re.I)
+PERCENT_NAME = re.compile(r"(?:^|_)(?:pct|pts)$|pct$", re.I)
 
 
 _RATIO = re.compile(r"pct|percent|%|ratio|rate|avg|average|mean|median|share|price|per ", re.I)
@@ -21,25 +21,29 @@ _RATIO = re.compile(r"pct|percent|%|ratio|rate|avg|average|mean|median|share|pri
 def additive(column: str, measure: str | None) -> bool:
     """A measure whose values may be summed: sales, units, counts. Not a ratio, a rate, an
     average, a price or a percentage (by the column name or the governed metric's label)."""
-    return not (_PCT.search(column) or _RATIO.search(human(column)) or
+    return not (PERCENT_NAME.search(column) or _RATIO.search(human(column)) or
                 (measure and _RATIO.search(measure)))
 
 
-def _round(v: float) -> Number:
+def rounded(v: float) -> Number:
+    """Two decimals at most, and a whole number without a decimal point."""
     r = round(v, 2)
     return int(r) if float(r).is_integer() else r
 
 
-def _pct(part: float, whole: float) -> Number | None:
+def share_pct(part: float, whole: float) -> Number | None:
+    """``part`` as a percentage of ``whole``, to one decimal; None when the whole is 0."""
     return round(part / whole * 100, 1) if whole else None
 
 
-def _change(now: float, before: float) -> Number | None:
+def percent_change(now: float, before: float) -> Number | None:
+    """The change on ``before`` in percent, to one decimal; None when there was nothing before."""
     return round((now - before) / abs(before) * 100, 1) if before else None
 
 
-def _sum(values: list[Any]) -> Number:
-    return _round(sum(v for v in values if _is_num(v)))
+def total_of(values: list[Any]) -> Number:
+    """The sum of the numbers in ``values``; anything else is skipped."""
+    return rounded(sum(v for v in values if is_plain_number(v)))
 
 
 def _top(labels: list[str], values: list[Number]) -> tuple[str, Number]:
@@ -50,15 +54,15 @@ def _top(labels: list[str], values: list[Number]) -> tuple[str, Number]:
 def kpis_for_items(category: str, labels: list[str], values: list[Number],
                    measure: str | None) -> Kpis:
     """One measure over items: the total, the top item and its share, how many items."""
-    total = _sum(values)
+    total = total_of(values)
     name, top = _top(labels, values)
-    share = _pct(top, total)
+    share = share_pct(top, total)
     low_name, low = min(zip(labels, values, strict=False), key=lambda p: p[1])
     items = [Kpi(label="Total", value=total, note=f"across {len(values)} items"),
              Kpi(label=f"Top: {name}", value=top,
                  note=f"{share}% of the total" if share is not None else None),
              Kpi(label=f"Smallest: {low_name}", value=low,
-                 note=f"{_pct(low, total)}% of the total" if total else None)]
+                 note=f"{share_pct(low, total)}% of the total" if total else None)]
     return Kpis(items=items, measure=measure)
 
 
@@ -91,12 +95,12 @@ def kpis_for_series(x: list[str], values: list[Number | None], measure: str | No
     COMPLETE period and its change on the complete one before, the peak. A period that ends
     after the data does (``as_of``, the answer's ``data_as_of``) is partial: comparing it with
     a whole period would read as a collapse, so the tile skips it and says so."""
-    points = [(xi, v) for xi, v in zip(x, values, strict=False) if _is_num(v)]
+    points = [(xi, v) for xi, v in zip(x, values, strict=False) if is_plain_number(v)]
     if len(points) < 2:
         return None
     items: list[Kpi] = []
     if summable:
-        items.append(Kpi(label="Total", value=_sum([v for _, v in points]),
+        items.append(Kpi(label="Total", value=total_of([v for _, v in points]),
                          note=f"{points[0][0]} to {points[-1][0]}"))
     whole = [p for p in points if not as_of or (period_end(p[0]) or "") <= as_of]
     partial = [p[0] for p in points if p not in whole]
@@ -106,7 +110,7 @@ def kpis_for_series(x: list[str], values: list[Number | None], measure: str | No
         if partial:
             note += f"; {', '.join(partial)} partial (data to {as_of})"
         items.append(Kpi(label=f"Latest full period ({lx})" if partial else f"Latest ({lx})",
-                         value=lv, change_pct=_change(lv, pv), note=note))
+                         value=lv, change_pct=percent_change(lv, pv), note=note))
     peak_x, peak_v = max(whole or points, key=lambda p: p[1])
     items.append(Kpi(label="Peak", value=peak_v, note=f"in {peak_x}"))
     return Kpis(items=items, measure=measure)
@@ -116,12 +120,12 @@ def share_block(title: str, labels: list[str], values: list[Any],
                 measure: str | None) -> Share | None:
     """Each item's part of the total: 2+ items, every value a positive number; past
     ``MAX_SHARE`` the smallest fold into "Other"."""
-    if len(values) < 2 or not all(_is_num(v) and v > 0 for v in values):
+    if len(values) < 2 or not all(is_plain_number(v) and v > 0 for v in values):
         return None
     pairs = sorted(zip(labels, values, strict=False), key=lambda p: -p[1])
     if len(pairs) > MAX_SHARE:
         rest = pairs[MAX_SHARE - 1:]
-        pairs = pairs[:MAX_SHARE - 1] + [(f"Other ({len(rest)})", _sum([v for _, v in rest]))]
-    total = _sum([v for _, v in pairs])
+        pairs = pairs[:MAX_SHARE - 1] + [(f"Other ({len(rest)})", total_of([v for _, v in rest]))]
+    total = total_of([v for _, v in pairs])
     return Share(title=title, labels=[p[0] for p in pairs], values=[p[1] for p in pairs],
-                 pct=[_pct(v, total) or 0 for _, v in pairs], total=total, measure=measure)
+                 pct=[share_pct(v, total) or 0 for _, v in pairs], total=total, measure=measure)

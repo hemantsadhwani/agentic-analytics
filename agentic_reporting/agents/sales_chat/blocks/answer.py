@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentic_reporting.agents.sales_chat.blocks.charts import _chart
+from pydantic import ValidationError
+
+from agentic_reporting.agents.sales_chat.blocks.charts import figure_blocks
 from agentic_reporting.agents.sales_chat.blocks.contract import (
     AnswerState,
     Choice,
@@ -19,14 +21,10 @@ from agentic_reporting.agents.sales_chat.blocks.contract import (
     Sources,
     Table,
     Trace,
+    Working,
 )
-from agentic_reporting.agents.sales_chat.blocks.investigation import _investigation, _investigation_answer
-from agentic_reporting.agents.sales_chat.blocks.working import _summary, _working
-
-# ``blocks_from_answer`` is pure: no model, no I/O, no clock. It reads the answer body the chat
-# core already returns (``demo_api.public``: what ``/api/ask`` sends) and COPIES values out of it.
-# It never sums, averages, rounds or subtracts. The only number it makes is ``Bars.more`` (how
-# many rows the chart leaves to the table), a row count, not a measure.
+from agentic_reporting.agents.sales_chat.blocks.investigation import investigation_answer, read_investigation
+from agentic_reporting.agents.sales_chat.blocks.working import summary_block, working_block
 
 NOTICE_KIND = {"refused": "refused", "unavailable": "unavailable", "limited": "limit"}
 CHOICES_AFTER = {"refused": "You could ask instead:", "not_understood": "Did you mean:",
@@ -34,6 +32,7 @@ CHOICES_AFTER = {"refused": "You could ask instead:", "not_understood": "Did you
 
 
 def _choices(options: list[Any]) -> list[Choice]:
+    """The body's other ways to ask, as buttons; an option without a label is left out."""
     out = []
     for o in options or []:
         if not isinstance(o, dict) or not o.get("label"):
@@ -55,7 +54,7 @@ def blocks_from_answer(body: dict[str, Any], *, thread: str | None = None) -> An
       were cited, and ``Working`` last;
     * an investigation (the body carries ``investigation``): ``Summary``, ``DataNotes``,
       ``Plan``, one ``Finding`` per finding, a ``Notice`` (limit) naming what did not finish,
-      and ``Working`` (see ``_investigation_answer``);
+      and ``Working`` (see ``investigation_answer``);
     * every answer whose body carries ``trace`` ends with a ``Trace`` (ADR-0037).
     """
     state = _answer_blocks(body, thread)
@@ -68,7 +67,6 @@ def _trace(dump: Any) -> Trace | None:
     """The body's ``trace`` as a block, or None (absent or malformed: never fails the answer)."""
     if not isinstance(dump, dict):
         return None
-    from pydantic import ValidationError
     try:
         return Trace.model_validate({**dump, "type": "trace"})
     except ValidationError:
@@ -76,38 +74,47 @@ def _trace(dump: Any) -> Trace | None:
 
 
 def _answer_blocks(body: dict[str, Any], thread: str | None) -> AnswerState:
+    """The blocks in page order, by how the question ended (see ``blocks_from_answer``)."""
     status = str(body.get("status") or "error")
     text = str(body.get("text") or "")
-    blocks: list[Any] = []
-    working = _working(body)
-    inv = _investigation(body.get("investigation")) if status == "answered" else None
-    if inv is not None:
-        return _investigation_answer(body, inv, text, working, thread)
-    if status != "answered":
-        choices = _choices(body.get("options") or [])
-        if status == "clarify":
-            blocks.append(Question(text=text, choices=choices))
-        else:
-            blocks.append(Notice(kind=NOTICE_KIND.get(status, "error"), text=text))
-            if choices:
-                blocks.append(Question(text=CHOICES_AFTER.get(status, "You could ask instead:"),
-                                       choices=choices))
-        if (working.understood or working.assumptions or working.queries or working.tables
-                or working.tool or working.check):
-            blocks.append(working)
+    working = working_block(body)
+    if status == "answered":
+        inv = read_investigation(body.get("investigation"))
+        if inv is not None:
+            return investigation_answer(body, inv, text, working, thread)
+        blocks = _answered_blocks(body, text, working)
     else:
-        summary = _summary(text, body.get("answer_mode"), working.check)
-        if working.check is not None and summary.written_by is not None:
-            working.check.used = summary.written_by == "model"
-        blocks.append(summary)
-        blocks += _chart(body)
-        if body.get("columns") and body.get("rows"):
-            blocks.append(Table(columns=list(body["columns"]), rows=list(body["rows"]),
-                                truncated=bool(body.get("rows_truncated"))))
-        cites = [c for c in body.get("citations") or [] if isinstance(c, dict) and c.get("id")]
-        if cites:
-            blocks.append(Sources(items=[Source(id=str(c["id"]), title=str(c.get("title") or c["id"]))
-                                         for c in cites]))
-        blocks.append(working)
+        blocks = _not_answered_blocks(body, status, text, working)
     return AnswerState(status=status, question=str(body.get("question") or ""),
                        thread=thread, blocks=blocks)
+
+
+def _not_answered_blocks(body: dict[str, Any], status: str, text: str, working: Working) -> list[Any]:
+    """A question back or a notice, the other ways to ask, and the work when there is any."""
+    blocks: list[Any] = []
+    choices = _choices(body.get("options") or [])
+    if status == "clarify":
+        blocks.append(Question(text=text, choices=choices))
+    else:
+        blocks.append(Notice(kind=NOTICE_KIND.get(status, "error"), text=text))
+        if choices:
+            blocks.append(Question(text=CHOICES_AFTER.get(status, "You could ask instead:"),
+                                   choices=choices))
+    if (working.understood or working.assumptions or working.queries or working.tables
+            or working.tool or working.check):
+        blocks.append(working)
+    return blocks
+
+
+def _answered_blocks(body: dict[str, Any], text: str, working: Working) -> list[Any]:
+    """The words, the figure, the rows, the documents cited, and the work behind them."""
+    blocks: list[Any] = [summary_block(text, body.get("answer_mode"), working), *figure_blocks(body)]
+    if body.get("columns") and body.get("rows"):
+        blocks.append(Table(columns=list(body["columns"]), rows=list(body["rows"]),
+                            truncated=bool(body.get("rows_truncated"))))
+    cites = [c for c in body.get("citations") or [] if isinstance(c, dict) and c.get("id")]
+    if cites:
+        blocks.append(Sources(items=[Source(id=str(c["id"]), title=str(c.get("title") or c["id"]))
+                                     for c in cites]))
+    blocks.append(working)
+    return blocks

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import ValidationError
+
 from agentic_reporting.agents.sales_chat.blocks.contract import (
     AnswerState,
     DataNotes,
@@ -16,17 +18,16 @@ from agentic_reporting.agents.sales_chat.blocks.contract import (
     Table,
     Working,
 )
-from agentic_reporting.agents.sales_chat.blocks.working import _summary
+from agentic_reporting.agents.sales_chat.blocks.working import summary_block
 
 UNFINISHED = "Not finished, so not in the answer: "
 
 
-def _investigation(dump: Any) -> Any:
+def read_investigation(dump: Any) -> Any:
     """The body's ``investigation`` as a ``WireInvestigation``, or None (absent or malformed:
     the answer is then drawn as any other answer, never failed for its progress shape)."""
     if not isinstance(dump, dict):
         return None
-    from pydantic import ValidationError
 
     from agentic_reporting.agents.investigation.wire import WireInvestigation
     try:
@@ -36,6 +37,7 @@ def _investigation(dump: Any) -> Any:
 
 
 def _plan(inv: Any) -> Plan:
+    """The plan as sent: who made it, its tasks, and the run's totals."""
     return Plan(status=inv.status, plan_by=inv.plan_source, plan_note=inv.plan_note, ms=inv.ms,
                 understood=list(inv.understood), model_calls=inv.model_calls, cost_usd=inv.cost_usd,
                 tasks=[PlanTask(id=t.id, agent=t.agent, label=t.label, ask=t.ask, round=t.round,
@@ -44,6 +46,7 @@ def _plan(inv: Any) -> Plan:
 
 
 def _findings(inv: Any) -> list[Finding]:
+    """One block per finding, copied as sent."""
     from agentic_reporting.agents.investigation.wire import AGENT_LABEL
     return [Finding(task_id=f.task_id, agent=f.agent, agent_label=AGENT_LABEL.get(f.agent, f.agent),
                     title=f.title, status=f.status, lines=list(f.lines),
@@ -57,15 +60,13 @@ def _findings(inv: Any) -> list[Finding]:
             for f in inv.findings]
 
 
-def _investigation_answer(body: dict[str, Any], inv: Any, text: str, working: Working,
-                          thread: str | None) -> AnswerState:
+def investigation_answer(body: dict[str, Any], inv: Any, text: str, working: Working,
+                         thread: str | None) -> AnswerState:
     """``Summary`` (who wrote it, checked or not, as on every route), ``DataNotes`` (the code's
     completeness verdict, above everything the agents found), ``Plan``, one ``Finding`` per
     finding, a ``Notice`` of kind ``limit`` when a cap or the deadline cut something off, and
     ``Working`` (route ``investigate``, every finding's queries, the check on the summary)."""
-    summary = _summary(text, body.get("answer_mode"), working.check)
-    if working.check is not None and summary.written_by is not None:
-        working.check.used = summary.written_by == "model"
+    summary = summary_block(text, body.get("answer_mode"), working)
     queries: list[str] = []
     for q in [*working.queries, *(q for f in inv.findings for q in f.queries)]:
         if q and q not in queries:

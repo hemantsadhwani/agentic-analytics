@@ -333,4 +333,5 @@ class AnswerState(_Block):
 
 
 def schema() -> dict[str, Any]:
+    """The JSON Schema of ``AnswerState``: what the web types are generated from."""
     return TypeAdapter(AnswerState).json_schema()
