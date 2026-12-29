@@ -38,6 +38,7 @@ from test_web_api import ISSUER, aws, chat_app  # noqa: E402,F401
 
 from agentic_reporting.agents.sales_chat.blocks import AnswerState  # noqa: E402
 from agentic_reporting.api import service  # noqa: E402
+from agentic_reporting.api.service import agui_run, create  # noqa: E402
 from agentic_reporting.core import progress  # noqa: E402
 
 STEP_EVENTS = {"STEP_STARTED", "STEP_FINISHED"}
@@ -125,7 +126,7 @@ def test_a_clarifying_reply_goes_through_forwarded_props(client):  # noqa: F811
 
 
 def test_keep_alive_lines_while_the_core_works(client, chat_app, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(service, "KEEPALIVE_S", 0.02)
+    monkeypatch.setattr(agui_run, "KEEPALIVE_S", 0.02)
     real = chat_app.ask
 
     def slow(body: dict[str, Any]) -> Any:
@@ -293,7 +294,7 @@ def test_old_routes_and_the_contract_are_unchanged(client):  # noqa: F811
 
 
 def test_without_the_package_the_routes_answer_503(chat_app, web, verifier, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(service, "RunAgentInput", None)
+    monkeypatch.setattr(create, "RunAgentInput", None)
     with TestClient(service.create_app(lambda: chat_app, lambda: web, verifier=verifier)) as c:
         r = c.post("/api/agui", json=run_input())
         assert r.status_code == 503 and r.json()["error"] == "not_set_up"
