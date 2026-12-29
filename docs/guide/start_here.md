@@ -83,7 +83,7 @@ Then `steps.py` sets the case to `wait_for_person`, and the first run ends.
 - The page: `web/src/screens/Approvals.tsx`, or the case itself, `web/src/screens/CasePage.tsx`.
 - `api/routes/tower.py` checks the role. `workflows/tower/caller.py` says who may see and decide which case.
 - `agents/action/desk.py` writes the audit row first (`core/audit.py`), then the case, then the feedback. A yes starts the second run.
-- Nobody decides for 30 days: the case closes as `not_decided`. Silence is never a yes.
+- Nobody decides for 30 days (7 for a replay): the case closes as `not_decided`. Silence is never a yes.
 
 ### 9. Act: one ticket, over MCP
 MCP is the open protocol for calling a tool.
