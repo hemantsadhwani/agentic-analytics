@@ -8,10 +8,11 @@ name: deploy
 #   build   ── the web console built ONCE (web/dist, packed as web.zip, ADR-0031), tests, then
 #              ONE chat zip, ONE pipeline image and ONE agent service image (ADR-0029) for this
 #              commit (an image is built only when its source changed: same content, same image)
-#   dev     ── terraform plan, guard (no deletes), apply; the AG-UI stream's URL permission and
-#              its two CloudFront routes; the demand agent's URL permission (ADR-0036); the site
-#              upload (assets first, index.html last, nothing deleted); smoke test (page, headers,
-#              old addresses, the stream, the demand agent's card and token check); then the release:
+#   dev     ── terraform plan, guard (no deletes), apply; the new readers of the sales warehouse;
+#              the AG-UI stream's URL permission and its two CloudFront routes; the demand agent's
+#              URL permission (ADR-0036); the site upload (assets first, index.html last, nothing
+#              deleted); smoke test (page, headers, old addresses, the stream, the demand
+#              agent's card and token check); then the release:
 #              both images get the tag release-<sha7> (same digests), and the exact chat zip and
 #              web.zip, their sha256 and release.json go to
 #              s3://aref-dev-artifacts-<account>/releases/<sha7>/
@@ -328,6 +329,19 @@ jobs:
           python infra/plan_guard.py plan-dev.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Apply dev
         run: terraform -chdir=infra/envs/dev apply tfplan
+
+      # ADR-0050. The sales warehouse keeps its own list of who may read it. A function that this deploy adds is
+      # refused ("access denied") until it is on that list; before 29 Dec 2026 only the nightly sales run did that.
+      # It changes no data and may be repeated.
+      - name: Let every function that reads the sales warehouse sign in to it
+        run: |
+          set -o pipefail
+          FN=$(terraform -chdir=infra/envs/dev output -raw warehouse_function)
+          if [ -z "$FN" ]; then echo "No sales warehouse in this stack."; exit 0; fi
+          aws lambda invoke --function-name "$FN" --cli-read-timeout 300 \
+            --cli-binary-format raw-in-base64-out --payload '{"step":"grant"}' grant.json | tee grant-invoke.json
+          cat grant.json
+          python -c "import json,sys; sys.exit(0 if json.load(open('grant.json')).get('status') == 'granted' else 1)"
 
       # The October 2025 rule for function URLs: lambda:InvokeFunction, only through the URL.
       # Before the routes below send traffic to it (infra/function_url_access.py says why here).

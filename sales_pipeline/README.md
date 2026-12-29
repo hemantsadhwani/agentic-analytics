@@ -21,6 +21,8 @@ Three layers:
 5. **publish:** `publish.py` compares with the live version, then moves one pointer.
 6. **load and refresh:** `warehouse_load.py` brings the warehouse to the live version, if there is one. `live_copy.py` renews the copy for queries.
 
+A deploy may add a function that reads the warehouse. The deploy itself then sends the step `grant`, which lets that function sign in. No run has this step.
+
 ## The files
 | File | What it is |
 |---|---|

@@ -14,10 +14,12 @@ import sales_helpers as company
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+from agentic_reporting.data.warehouse_write import Readers
 from sales_pipeline import raw, steps
 from sales_pipeline.handler import handler
 from sales_pipeline.publish import read_pointer
 from sales_pipeline.storage import BucketStore
+from sales_pipeline.warehouse_load import Warehouse
 
 ROOT = Path(__file__).resolve().parents[2]
 SALES_TF = (ROOT / "infra" / "modules" / "app" / "sales.tf").read_text(encoding="utf-8")
@@ -141,6 +143,44 @@ def test_s3_refuses_a_second_raw_copy_and_a_late_switch(aws):
     assert store.swap("gold/live.json", b"1", "") and not store.swap("gold/live.json", b"2", "")
     _, tag = store.read_tagged("gold/live.json")
     assert store.swap("gold/live.json", b"3", tag) and not store.swap("gold/live.json", b"4", tag)
+
+
+class OwnerLine:
+    """The owner's connection to the warehouse. It keeps each statement; the reader role exists already."""
+
+    def __init__(self):
+        self.said, self.closed = [], False
+
+    def execute(self, sql, _values=()):
+        self.said.append(sql)
+        return self
+
+    def fetchone(self):
+        return (1,)
+
+    def close(self):
+        self.closed = True
+
+
+def test_a_deploy_lets_new_readers_in_and_touches_nothing_else(aws, monkeypatch):
+    """The deploy sends this step. No version is live yet, and no table, file or pointer is asked for."""
+    line = OwnerLine()
+    monkeypatch.setattr("sales_pipeline.warehouse_load.connect", lambda url, read_only: line)
+    readers = Readers("aref_reader", ("arn:aws:iam::1:role/chat", "arn:aws:iam::1:role/tower"))
+    settings = steps.Settings(aws.store, aws.contract, Warehouse("dsql://admin@x", readers))
+    before = sorted(aws.store.keys(""))
+    for _ in range(2):                          # each deploy sends it again
+        line.said.clear()
+        assert handler({"step": "grant"}, settings=settings)["status"] == "granted"
+        assert line.said[1:] == ["AWS IAM GRANT aref_reader TO 'arn:aws:iam::1:role/chat'",
+                                 "AWS IAM GRANT aref_reader TO 'arn:aws:iam::1:role/tower'"]
+        assert "pg_roles" in line.said[0]
+    assert line.closed and sorted(aws.store.keys("")) == before
+
+
+def test_a_grant_without_a_warehouse_is_an_error(aws):
+    with pytest.raises(ValueError, match="no warehouse"):
+        handler({"step": "grant"}, settings=aws)
 
 
 def test_an_unknown_step_is_an_error(aws):

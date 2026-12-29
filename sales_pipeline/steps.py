@@ -23,7 +23,7 @@ from sales_pipeline.parquet import read_rows, table_key
 from sales_pipeline.rollback import save_version
 from sales_pipeline.silver import SilverBuilder, newly_waiting, write_silver
 from sales_pipeline.storage import Store
-from sales_pipeline.warehouse_load import Warehouse, load_live
+from sales_pipeline.warehouse_load import Warehouse, let_readers_in, load_live
 
 State = dict[str, Any]
 MAX_ATTEMPTS = 5            # times one run may start again because another run published first
@@ -213,6 +213,14 @@ def refresh(settings: Settings, state: State) -> State:
     message = _for_a_person(state)
     return {**state, "status": "needs_a_person" if message else "refreshed", "tables_changed": changed,
             "message": message[:300]}
+
+
+def grant(settings: Settings) -> State:
+    """Let the functions that a deploy added read the warehouse. The deploy sends it; no run does."""
+    if settings.warehouse is None:
+        raise ValueError("there is no warehouse to let a reader into")
+    let_readers_in(settings.warehouse)
+    return {"status": "granted"}
 
 
 def fail(settings: Settings, state: State, error: str) -> State:

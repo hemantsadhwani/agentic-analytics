@@ -6,6 +6,7 @@
                                                         withdrawn, accepted or undecided
     {"step": "roll_back", "version": "v0123..."}        a person puts an earlier version back; the files
                                                         that made the live one different are withdrawn
+    {"step": "grant"}                                   a deploy lets the new readers into the warehouse
     {"check": "imports"}                                load everything, touch nothing
 
 Environment (``infra/modules/app/sales.tf``): ``SALES_BUCKET``; and, once the app reads the warehouse,
@@ -23,7 +24,7 @@ from agentic_reporting.data.warehouse_write import Readers
 from sales_pipeline import publish, raw
 from sales_pipeline.contract import load_contract
 from sales_pipeline.run import new_run
-from sales_pipeline.steps import STEPS, Settings, State, fail, load, refresh
+from sales_pipeline.steps import STEPS, Settings, State, fail, grant, load, refresh
 from sales_pipeline.storage import open_store
 from sales_pipeline.warehouse_load import Warehouse
 
@@ -54,6 +55,8 @@ def _run_step(settings: Settings, event: dict[str, Any]) -> State:
         return STEPS[step](settings, state)
     if step == "fail":
         return fail(settings, state, f"{event.get('error', '')}: {event.get('cause', '')}")
+    if step == "grant":
+        return grant(settings)
     if step in ("decide", "roll_back"):
         return _by_a_person(settings, event)
     raise ValueError(f"unknown step {step!r}")
