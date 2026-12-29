@@ -1,13 +1,13 @@
 // The proposed ticket: an agent drafts it, code checks the rules, a person decides.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, CircleX } from "lucide-react";
 import type { NodeState } from "@agentic/console-kit/run-node";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import { cn } from "@agentic/console-kit/cn";
 import type { Board, Case, Decision, ProposedAction, RuleResult } from "@/api/tower";
-import { Decide } from "./Decide";
+import { Decide, type OpenForm } from "./Decide";
 import { Section } from "./Section";
-import { stageOf } from "./stages";
+import { currentStep, stageOf } from "./stages";
 import { Who, type Doer } from "./Who";
 import { REASONS, ownerName, ruleName, statusOf, timeOf, whyClosed } from "./words";
 
@@ -20,11 +20,11 @@ export const finalWords = (action: ProposedAction, decision: Case["decision"]) =
 function Draft({ action, decision }: { action: ProposedAction; decision: Case["decision"] }) {
   const { title, body } = finalWords(action, decision);
   return (
-    <div role="group" aria-label="The ticket" className="rounded-lg border-2 bg-background p-4">
+    <div role="group" aria-label="The ticket" className="rounded-lg border-2 bg-background px-4 py-3">
       <p className="text-sm text-ink2">
         Ticket for <strong className="text-foreground">{ownerName(action.owner)}</strong>
       </p>
-      <p className="mt-2 text-lg font-semibold">{title}</p>
+      <p className="mt-1 text-lg leading-snug font-semibold">{title}</p>
       <p className="mt-1">{body}</p>
     </div>
   );
@@ -47,7 +47,7 @@ function Rule({ rule }: { rule: RuleResult }) {
 /** One of the three things that happen to a ticket before it is sent, with who does it. */
 function Part({ title, who, children }: { title: string; who: Doer; children: ReactNode }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <h4 className="flex flex-wrap items-center gap-2 font-semibold">
         {title}
         <Who who={who} />
@@ -71,6 +71,34 @@ function Decided({ decision }: { decision: Decision }) {
   );
 }
 
+/** The draft beside its rules, then the decision. While a person edits, the form stands in for both. */
+function Parts({ one, action }: { one: Case; action: ProposedAction }) {
+  const [form, setForm] = useState<OpenForm>(null);
+  return (
+    <>
+      {form === "edit" ? null : (
+        <div className="grid gap-x-6 gap-y-2.5 lg:grid-cols-[1.7fr_1fr]">
+          <Part title="1. The draft" who="agent">
+            <Draft action={action} decision={one.decision ?? null} />
+          </Part>
+          {one.rules?.length ? (
+            <Part title="2. The rules" who="code">
+              <ul aria-label="The rules" className="space-y-0.5 text-[15px]">
+                {one.rules.map((rule) => <Rule key={rule.rule} rule={rule} />)}
+              </ul>
+            </Part>
+          ) : null}
+        </div>
+      )}
+      {one.status === "wait_for_person" || one.decision ? (
+        <Part title="3. The decision" who="person">
+          {one.decision ? <Decided decision={one.decision} /> : <Decide one={one} action={action} form={form} onForm={setForm} />}
+        </Part>
+      ) : null}
+    </>
+  );
+}
+
 /** How far the three parts are, taken together. */
 function wholeState(one: Case, board: Board | null): NodeState {
   if (one.closed_as === "refused_by_rules") return "stopped";
@@ -87,31 +115,15 @@ function pillOf(one: Case): ReactNode {
 
 function NoTicket({ one, why }: { one: Case; why: string }) {
   const { text, tone } = statusOf(one);
-  return <Section title="No ticket" who={[]} state="unused" pill={<StatusPill tone={tone} className="text-[13px]">{text}</StatusPill>}><p>{why}</p></Section>;
+  return <Section title="No ticket" who={[]} state="unused" current={currentStep(one) === "decide"} result={why} pill={<StatusPill tone={tone} className="text-[13px]">{text}</StatusPill>} />;
 }
 
 /** The proposed ticket and what may happen to it. A case that closed without a draft says why. */
 export function Proposal({ one, board }: { one: Case; board: Board | null }) {
   if (one.closed_as && !one.action) return <NoTicket one={one} why={whyClosed(one.closed_as)} />;
   return (
-    <Section id="decision" title="Propose one ticket" who={one.action ? [] : ["agent", "code", "person"]} state={wholeState(one, board)} pill={pillOf(one)} className="scroll-mt-20">
-      {one.action ? (
-        <>
-          <Part title="1. The draft" who="agent">
-            <Draft action={one.action} decision={one.decision ?? null} />
-          </Part>
-          {one.rules?.length ? (
-            <Part title="2. The rules" who="code">
-              <ul aria-label="The rules" className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-                {one.rules.map((rule) => <Rule key={rule.rule} rule={rule} />)}
-              </ul>
-            </Part>
-          ) : null}
-          {one.status === "wait_for_person" || one.decision ? (
-            <Part title="3. The decision" who="person">{one.decision ? <Decided decision={one.decision} /> : <Decide one={one} action={one.action} />}</Part>
-          ) : null}
-        </>
-      ) : null}
+    <Section id="decision" title="Propose one ticket" who={["agent", "code", "person"]} state={wholeState(one, board)} pill={pillOf(one)} current={currentStep(one) === "decide"} result={one.decision ? DECIDED[one.decision.decision] : ""}>
+      {one.action ? <Parts one={one} action={one.action} /> : null}
     </Section>
   );
 }

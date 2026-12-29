@@ -26,18 +26,18 @@ function Frame({ state, x, y, width, height }: { state: PartState; x: number; y:
 
 // --- a row: seven boxes, 126 wide, 37 apart -----------------------------------------------------------
 
-const WIDE = { width: 126, height: 102, gap: 37, top: 32 };
+const WIDE = { width: 126, height: 98, gap: 37, top: 26 };
 
 function WideBox({ part, state, x, y }: At) {
   const middle = x + WIDE.width / 2;
   return (
     <g textAnchor="middle">
-      <text x={middle} y={y + WIDE.height + 20} fontSize={14} fontWeight={700} className={WORD_CLS[state]}>{STATE_WORD[state]}</text>
+      <text x={middle} y={y + WIDE.height + 17} fontSize={14} fontWeight={700} className={WORD_CLS[state]}>{STATE_WORD[state]}</text>
       <Frame state={state} x={x} y={y} width={WIDE.width} height={WIDE.height} />
-      <text x={middle} y={y + 27} fontSize={17} fontWeight={700} className="fill-foreground">{part.title}</text>
-      <text x={middle} y={y + 46} fontSize={12} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</text>
+      <text x={middle} y={y + 25} fontSize={17} fontWeight={700} className="fill-foreground">{part.title}</text>
+      <text x={middle} y={y + 43} fontSize={12} fontWeight={600} className="fill-accent-foreground">{shortName(part.who)}</text>
       {part.does.map((line, i) => (
-        <text key={line} x={middle} y={y + 70 + i * 18} fontSize={13.5} className="fill-ink2">{line}</text>
+        <text key={line} x={middle} y={y + 66 + i * 18} fontSize={13.5} className="fill-ink2">{line}</text>
       ))}
     </g>
   );
@@ -58,8 +58,8 @@ function WideArrow({ part, state, x, y }: At) {
 function OtherTeam({ x }: { x: number }) {
   return (
     <g>
-      <rect x={x - 6} y={4} width={WIDE.width + 12} height={WIDE.height + 58} rx={16} strokeWidth={2} strokeDasharray="7 5" className="fill-none stroke-warning" />
-      <text x={x + WIDE.width / 2} y={22} fontSize={13} fontWeight={700} textAnchor="middle" className="fill-warning">The forecast team</text>
+      <rect x={x - 6} y={2} width={WIDE.width + 12} height={WIDE.height + 47} rx={16} strokeWidth={2} strokeDasharray="7 5" className="fill-none stroke-warning" />
+      <text x={x + WIDE.width / 2} y={18} fontSize={13} fontWeight={700} textAnchor="middle" className="fill-warning">The forecast team</text>
     </g>
   );
 }
@@ -67,7 +67,7 @@ function OtherTeam({ x }: { x: number }) {
 function Wide({ states }: { states: States }) {
   const boxes = PARTS.map((part, i) => ({ part, state: states[part.name], x: 2 + i * (WIDE.width + WIDE.gap), y: WIDE.top }));
   return (
-    <svg viewBox="0 0 1108 166" aria-hidden className="hidden w-full lg:block">
+    <svg viewBox="0 0 1108 150" aria-hidden className="hidden w-full lg:block">
       {boxes.filter((box) => box.part.who === "other").map((box) => <OtherTeam key={box.part.name} x={box.x} />)}
       {boxes.slice(1).map((box) => <WideArrow key={box.part.name} {...box} />)}
       {boxes.map((box) => <WideBox key={box.part.name} {...box} />)}
@@ -112,7 +112,7 @@ function inWords(states: States): string {
 /** The system in one picture. `states` lights up where the open case is; without it nothing is lit. */
 export function Drawing({ states = watching(false), className }: { states?: States; className?: string }) {
   return (
-    <figure role="img" aria-label={inWords(states)} className={cn("rounded-2xl border bg-card px-4 py-3 shadow-sm", className)}>
+    <figure role="img" aria-label={inWords(states)} className={cn("rounded-2xl border bg-card px-4 py-2 shadow-sm", className)}>
       <Wide states={states} />
       <Tall states={states} />
     </figure>

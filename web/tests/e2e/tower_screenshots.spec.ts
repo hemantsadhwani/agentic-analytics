@@ -104,19 +104,37 @@ for (const colorScheme of ["light", "dark"] as const) {
       await shoot(page, "23-loading-on-a-slow-network", colorScheme);
     });
 
-    // What a viewer sees without scrolling on a shared screen, while the agents work.
-    test("24-first-window-while-agents-work", async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
+    // What a viewer really sees on a shared screen, from the button to the ticket, with nobody scrolling.
+    test("v: the path on one screen", async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
       await installMocks(page, APPROVER);
       const tower = new TowerCase();
-      tower.appeared = 5;
-      tower.at("investigate", {}, ["sales", "forecast", "documents", "relationships"]);
       await tower.install(page);
       await page.goto("/");
+      const atWork = page.locator("[data-current=true]");
+      const see = async (name: string, step?: string) => {
+        if (step) await expect(atWork.getByRole("heading", { level: 3 })).toHaveText(step);
+        await page.waitForTimeout(1200); // the view follows smoothly
+        await page.screenshot({ path: path.join(OUT, `${name}-${colorScheme}.png`) });
+        if (step) await expect(page.getByRole("heading", { level: 2, name: whole.title })).toBeInViewport({ ratio: 1 });
+        if (step) await expect(atWork).toBeInViewport({ ratio: 1 });
+      };
+      await expect(page.getByRole("img", { name: /^How the work goes/ })).toBeInViewport({ ratio: 1 });
+      await see("v-1-first-look");
+      tower.appeared = 5;
+      tower.at("investigate", {}, ["sales", "forecast", "documents", "relationships"]);
       await run(page);
-      await expect(page.getByText(/^4 agents are working/)).toBeVisible();
-      await page.waitForTimeout(1200);
-      await page.screenshot({ path: path.join(OUT, `24-first-window-while-agents-work-${colorScheme}.png`) });
+      await see("v-2-four-agents-at-work", "Agents investigate");
+      tower.at("review");
+      await see("v-3-hand-off", "Forecast team's agent");
+      tower.at("wait_for_person");
+      await see("v-4-waits-for-a-person", "Propose one ticket");
+      await page.getByRole("button", { name: "Edit" }).click();
+      await see("v-5-edit", "Propose one ticket");
+      await page.getByRole("button", { name: "Back" }).click();
+      await page.getByRole("button", { name: "Approve" }).click();
+      tower.at("close", { closed_as: "ticket_opened", decision: YES, ticket: JIRA });
+      await see("v-6-ticket-opened", "Open the ticket");
     });
   });
 }

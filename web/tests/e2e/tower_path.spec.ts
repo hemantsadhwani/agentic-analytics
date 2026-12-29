@@ -31,10 +31,10 @@ test("press the button, follow the board, approve with an edit, see the ticket",
   tower.at("investigate");
   await expect(page.getByTestId("code-check")).toHaveAttribute("data-state", "active");
   tower.at("review");
-  await expect(openCase.getByRole("group", { name: "The finding" })).toContainText("The Reseller channel fell by 5,937 units");
+  await expect(openCase.getByRole("region", { name: "Agents investigate" })).toContainText("The Reseller channel fell by 5,937 units");
   await expect(openCase.getByText("The forecast team's agent is checking its forecast.")).toBeVisible();
   tower.at("wait_for_person");
-  await expect(openCase.getByRole("group", { name: "The forecast team" })).toContainText("Watch this series");
+  await expect(openCase.getByRole("region", { name: "Forecast team's agent" })).toContainText("Watch this series");
   await noSeriousProblem(page);
 
   await page.getByRole("button", { name: "Edit" }).click();
@@ -48,11 +48,64 @@ test("press the button, follow the board, approve with an edit, see the ticket",
 
   tower.at("close", { closed_as: "ticket_opened", decision: tower.one.decision, ticket: JIRA });
   await expect(page.getByRole("link", { name: /Open SCT-12 in Jira/ })).toHaveAttribute("href", JIRA.url);
-  await expect(openCase.getByText("Approved with changes")).toBeVisible();
+  await expect(openCase.getByRole("region", { name: "Propose one ticket" }).getByText("Approved with changes")).toBeVisible();
   await expect(openCase.getByRole("region", { name: "How this case ran" })).toContainText("release-abc1234");
   await expect(page.getByRole("link", { name: /Quality$/ }).last()).toHaveAttribute("href", "/quality");
   await noSeriousProblem(page);
   expect(await cspViolations(page)).toEqual([]);
+});
+
+/** Opens the control room on a small shared screen and starts a run whose first case is being investigated. */
+async function startOnASmallScreen(page: Page): Promise<TowerCase> {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await installMocks(page, { signedIn: { approver: true } });
+  const tower = new TowerCase();
+  tower.appeared = 5;
+  tower.at("investigate", {}, ["sales"]);
+  await tower.install(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Run tonight's close" }).click();
+  await expect(page.getByRole("region", { name: "Agents investigate" })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1000); // the smooth scroll has ended
+  return tower;
+}
+const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+test("the view follows the work, and keeps still after a person has scrolled", async ({ page }) => {
+  const tower = await startOnASmallScreen(page);
+  tower.at("wait_for_person");
+  await expect(page.getByRole("region", { name: "Propose one ticket" })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1000);
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, -2000);
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await page.getByRole("button", { name: "Approve" }).evaluate((button: HTMLButtonElement) => button.click());
+  await expect(page.getByText("The person said yes. The ticket tool is opening the ticket.")).toHaveCount(1);
+  await page.waitForTimeout(1000);
+  expect(await scrolled(page)).toBe(0);
+});
+
+test("a step opened by hand does not move the page", async ({ page }) => {
+  const tower = await startOnASmallScreen(page);
+  tower.at("wait_for_person");
+  await expect(page.getByRole("button", { name: "Approve" })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(1000);
+  const before = await scrolled(page);
+  await page.getByRole("button", { name: "Show: Agents investigate" }).click();
+  await expect(page.getByRole("list", { name: "The specialist agents" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(await scrolled(page)).toBe(before);
+});
+
+test("with reduced motion the page jumps once, when the case opens, and never again", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const tower = await startOnASmallScreen(page);
+  const before = await scrolled(page);
+  expect(before).toBeGreaterThan(0);
+  tower.at("wait_for_person");
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(1);
+  await page.waitForTimeout(1000);
+  expect(await scrolled(page)).toBe(before);
 });
 
 test("a visitor can follow a case and cannot decide it", async ({ page }) => {

@@ -1,10 +1,10 @@
 // The first screen, and the whole demo path: start a run, watch the cases appear, follow one to its ticket.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { formatNumber, formatUsd } from "@agentic/console-kit/format";
 import { Tile } from "@agentic/console-kit/tile";
-import { getSummary, towerKeys, type CaseList, type CaseSummary, type ReplayStarted } from "@/api/tower";
+import { getSummary, towerKeys, type CaseList, type CaseSummary, type ReplayStarted, type Summary } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
 import { Page } from "@/components/Page";
 import { CaseCards } from "@/tower/CaseCards";
@@ -23,11 +23,26 @@ const TILES_MS = { busy: 3000, quiet: 30_000 };
 /** New cases may still appear this long after the button was pressed. */
 const CASES_APPEAR_MS = 30_000;
 
-function Tiles({ busy }: { busy: boolean }) {
+/** The four numbers in one line, when a case needs the room. */
+function LowTiles({ now }: { now: Summary }) {
+  const numbers = [["Open cases", formatNumber(now.open_cases)], ["Approvals waiting", formatNumber(now.approvals_waiting)], ["Agents at work now", formatNumber(now.agents_at_work)], ["Cost today", formatUsd(now.cost_today_usd)]];
+  return (
+    <dl aria-label="Today" className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-1.5 lg:grid-cols-4">
+      {numbers.map(([name, value]) => (
+        <div key={name} className="flex items-baseline gap-2">
+          <dd className="order-first text-lg font-bold tabular-nums">{value}</dd>
+          <dt className="text-sm text-muted-foreground">{name}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Tiles({ busy, low }: { busy: boolean; low: boolean }) {
   const summary = useQuery({ queryKey: towerKeys.summary, queryFn: getSummary, refetchInterval: busy ? TILES_MS.busy : TILES_MS.quiet });
   return (
     <Loaded query={summary} what="the numbers of today">
-      {(now) => (
+      {(now) => low ? <LowTiles now={now} /> : (
         <section aria-label="Today" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label="Open cases" value={formatNumber(now.open_cases)} />
           <Tile label="Approvals waiting" value={formatNumber(now.approvals_waiting)} />
@@ -97,32 +112,27 @@ export function ControlRoom() {
   const openId = chosen || (run ? (cases[0]?.id ?? "") : "");
   const one = useCase(openId);
   const openCase = one.data?.ok ? one.data.body : null;
-  const firstIsOpen = openCase !== null && !chosen;
-  const drawing = useRef<HTMLDivElement>(null);
-  // On the press, and again when the first case is on the page: before that the page is too short to scroll.
-  useEffect(() => {
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (started) drawing.current?.scrollIntoView({ block: "start", behavior: still ? "instant" : "smooth" });
-  }, [started, firstIsOpen]);
   return (
     <Page title="Control room" intro={<span className="block text-balance">{HEADLINE}</span>}>
-      <ReplayStart onStarted={start} />
-      <Tiles busy={cases.some((each) => !atRest(each)) || started !== null} />
-      <div ref={drawing}>
-        <Drawing states={openCase ? partStates(openCase) : watching(started !== null)} />
-      </div>
-      <section aria-label="The cases" className="space-y-3">
-        <Heading run={run} started={started} cases={cases} />
-        <Loaded query={list} what="the cases" empty={() => (run || cases.length ? null : "There is no open case. Press the button to close a past month again.")}>
-          {() => (cases.length ? <CaseCards cases={cases} openId={openId} onOpen={open} /> : <Watching started={started} />)}
-        </Loaded>
-      </section>
-      {openId ? (
-        <section aria-label="The open case">
-          <CaseView id={openId} query={one} heading={openCase ? <h2 className="mb-2 text-2xl font-bold tracking-tight text-balance">{openCase.title}</h2> : null} />
+      <div className="space-y-3">
+        <ReplayStart onStarted={start} />
+        <Tiles busy={cases.some((each) => !atRest(each)) || started !== null} low={run !== "" || openId !== ""} />
+        <div data-stop>
+          <Drawing states={openCase ? partStates(openCase) : watching(started !== null)} />
+        </div>
+        <section aria-label="The cases" data-stop className="space-y-1.5">
+          <Heading run={run} started={started} cases={cases} />
+          <Loaded query={list} what="the cases" empty={() => (run || cases.length ? null : "There is no open case. Press the button to close a past month again.")}>
+            {() => (cases.length ? <CaseCards cases={cases} openId={openId} onOpen={open} sameMonth={run !== ""} /> : <Watching started={started} />)}
+          </Loaded>
         </section>
-      ) : null}
-      <FeedbackLine />
+        {openId ? (
+          <section aria-label="The open case">
+            <CaseView id={openId} query={one} inPlace />
+          </section>
+        ) : null}
+        <FeedbackLine />
+      </div>
     </Page>
   );
 }

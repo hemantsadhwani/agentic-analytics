@@ -8,7 +8,7 @@ const byStep = tower("cases_by_step") as unknown as Record<Step, Case>;
 const boards = tower("boards_by_step") as unknown as Record<Step, Board>;
 export const others = tower("other_cases") as unknown as Record<"no_action" | "rejected" | "live_data_gap", Case>;
 export const whole = byStep.wait_for_person;
-const wholeBoard: Board = { ...boards.close, case_id: whole.id };
+const wholeBoard: Board = boards.wait_for_person;
 
 export const JIRA: NonNullable<Case["ticket"]> = { id: "SCT-12", backend: "jira", url: "https://example.atlassian.net/browse/SCT-12", status: "open" };
 

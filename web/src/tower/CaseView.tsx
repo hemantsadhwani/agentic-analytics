@@ -1,11 +1,12 @@
 // One case, step by step, as it happens: on the control room in place, and on its own page.
-import type { ReactNode } from "react";
+import { useRef } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { formatNumber } from "@agentic/console-kit/format";
 import { StatusPill } from "@agentic/console-kit/status-pill";
 import type { Said } from "@/api/long";
 import type { Board, Case } from "@/api/tower";
 import { Loaded } from "@/components/Loaded";
+import { useFollow } from "./follow";
 import { HandOff } from "./HandOff";
 import { HowItRan } from "./HowItRan";
 import { Investigation } from "./Investigation";
@@ -43,21 +44,24 @@ function WatcherSaw({ facts, replay }: { facts: Fact[]; replay: boolean }) {
   );
 }
 
-function Now({ one, board }: { one: Case; board: Board | null }) {
+function Now({ one, board, inPlace }: { one: Case; board: Board | null; inPlace: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-l-4 border-primary bg-wash-info px-4 py-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-l-4 border-primary bg-wash-info px-4 py-1.5">
       <p role="status" className="text-lg font-medium">{nowSentence(one, board)}</p>
-      {one.status === "wait_for_person" ? <a href="#decision" className="font-medium text-primary underline">Go to the decision</a> : null}
+      {one.status === "wait_for_person" && !inPlace ? <a href="#decision" className="font-medium text-primary underline">Go to the decision</a> : null}
     </div>
   );
 }
 
-type StepsProps = { one: Case; board: Board | null; /** a look failed, so this is an older state */ lost: boolean; /** why there is no board */ noBoard: string | null };
+type StepsProps = { one: Case; board: Board | null; /** a look failed, so this is an older state */ lost: boolean; /** why there is no board */ noBoard: string | null; inPlace: boolean };
 
-function Steps({ one, board, lost, noBoard }: StepsProps) {
+function Steps({ one, board, lost, noBoard, inPlace }: StepsProps) {
+  const root = useRef<HTMLDivElement>(null);
+  useFollow(root, inPlace);
   return (
-    <div className="space-y-3">
-      <Now one={one} board={board} />
+    <div ref={root} data-stop className="space-y-2">
+      {inPlace ? <h2 className="text-xl font-bold tracking-tight text-balance">{one.title}</h2> : null}
+      <Now one={one} board={board} inPlace={inPlace} />
       {lost ? <p role="alert" className="text-sm">The connection dropped. This is the last state seen; the page keeps trying.</p> : null}
       {noBoard ? <p role="alert" className="text-sm">The live board is not here: {noBoard}</p> : null}
       <WatcherSaw facts={one.facts ?? []} replay={!!one.replay_run} />
@@ -70,15 +74,15 @@ function Steps({ one, board, lost, noBoard }: StepsProps) {
   );
 }
 
-/** The case that `query` reads, with its live board. `heading` stands above it. */
-export function CaseView({ id, query, heading }: { id: string; query: UseQueryResult<Said<Case>>; heading?: ReactNode }) {
+/** The case that `query` reads, with its live board. `inPlace`: on the control room, where it brings its own
+ *  title and moves into view when it opens. */
+export function CaseView({ id, query, inPlace = false }: { id: string; query: UseQueryResult<Said<Case>>; inPlace?: boolean }) {
   const boardQuery = useBoard(id);
   const board = boardQuery.data;
   return (
     <>
-      {heading}
       <Loaded query={query} what="the case">
-        {(one) => <Steps one={one} board={board?.ok ? board.body : null} lost={query.isError || boardQuery.isError} noBoard={board && !board.ok ? board.message : null} />}
+        {(one) => !board ? <p role="status">Loading the board…</p> : <Steps key={one.id} inPlace={inPlace} one={one} board={board.ok ? board.body : null} lost={query.isError || boardQuery.isError} noBoard={!board.ok ? board.message : null} />}
       </Loaded>
     </>
   );

@@ -41,7 +41,7 @@ function Form({ label, send, blocked, busy, onBack, onSubmit, children }: { labe
     else onSubmit();
   };
   return (
-    <form ref={form} tabIndex={-1} aria-label={label} onSubmit={submit} className="space-y-4 rounded-lg border-2 border-primary/40 p-4">
+    <form ref={form} tabIndex={-1} aria-label={label} onSubmit={submit} className="space-y-2.5 rounded-lg border-2 border-primary/40 px-4 py-3">
       {children}
       {tried && blocked ? <p role="alert" className="text-bad">{blocked}</p> : null}
       <div className="flex flex-wrap gap-3">
@@ -75,11 +75,11 @@ export function EditForm({ action, busy, onSend, onBack }: Shared & { action: Pr
     <Form label="Edit the ticket" send="Approve with these changes" blocked={blocked} busy={busy} onBack={onBack} onSubmit={() => onSend({ decision: "edit", reason, ...edited })}>
       <div className="space-y-1">
         <label htmlFor={`${id}-title`} className="text-sm font-medium">Title</label>
-        <Input id={`${id}-title`} autoFocus value={title} maxLength={TITLE_CHARS} onChange={(event) => setTitle(event.target.value)} className="h-11 md:text-base" />
+        <Input id={`${id}-title`} autoFocus value={title} maxLength={TITLE_CHARS} onChange={(event) => setTitle(event.target.value)} className="h-10 md:text-base" />
       </div>
       <div className="space-y-1">
         <label htmlFor={`${id}-body`} className="text-sm font-medium">Text, at most three sentences</label>
-        <textarea id={`${id}-body`} value={body} rows={3} maxLength={BODY_CHARS} onChange={(event) => setBody(event.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-base" />
+        <textarea id={`${id}-body`} value={body} rows={2} maxLength={BODY_CHARS} onChange={(event) => setBody(event.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-base" />
       </div>
       <ReasonPicker legend="Why did you change it?" reason={reason} onPick={setReason} />
     </Form>

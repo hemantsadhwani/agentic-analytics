@@ -29,6 +29,20 @@ export function stageOf(one: Case, board: Board | null, step: Step): Stage {
   return { state: nodeOf(row, !!one.closed_as), row };
 }
 
+export type CaseStep = "investigate" | "review" | "decide" | "ticket";
+
+const STEP_AT: Record<Exclude<Step, "close">, CaseStep> = {
+  open: "investigate", investigate: "investigate", review: "review", propose: "decide", rules: "decide", wait_for_person: "decide", act: "ticket",
+};
+
+/** The one step that is open on the page: the one at work, or the one that tells how a closed case ended. */
+export function currentStep(one: Case): CaseStep {
+  if (one.status !== "close") return STEP_AT[one.status];
+  if (one.ticket) return "ticket";
+  if (one.closed_as !== "failed" || one.action) return "decide";
+  return one.finding && one.kind === "outside_range" && !one.review ? "review" : one.finding ? "decide" : "investigate";
+}
+
 /** The specialists of the investigation, in the board's order. */
 export const specialists = (board: Board | null): BoardRow[] => board?.rows.filter((row) => row.step === "investigate" && row.specialist) ?? [];
 

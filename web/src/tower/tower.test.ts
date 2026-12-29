@@ -4,7 +4,8 @@ import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
 import { boardAt, caseAt } from "@/fixtures/towerPath";
 import { mondayOf } from "./FeedbackLine";
 import { partStates } from "./parts";
-import { checkState, stageOf } from "./stages";
+import { targetOf } from "./follow";
+import { checkState, currentStep, stageOf } from "./stages";
 import { monthName, nowSentence, ownerName } from "./words";
 
 const waiting = casesByStep.wait_for_person;
@@ -65,6 +66,37 @@ describe("how far a step is", () => {
   it("comes from the case itself while there is no board", () => {
     expect(["investigate", "wait_for_person", "act"].map((step) => stageOf(waiting, null, step as "act").state)).toEqual(["done", "active", "idle"]);
   });
+});
+
+describe("the step that is open", () => {
+  it.each([
+    ["investigate", "investigate"], ["review", "review"], ["propose", "decide"], ["wait_for_person", "decide"], ["act", "ticket"], ["close", "ticket"],
+  ] as const)("at %s it is %s", (status, step) => expect(currentStep(casesByStep[status])).toBe(step));
+  it("is the decision when the case ended without a ticket", () => {
+    expect(currentStep(otherCases.rejected)).toBe("decide");
+    expect(currentStep(otherCases.no_action)).toBe("decide");
+  });
+  it("is the one that broke in a failed case", () => {
+    const failed = { ...caseAt(waiting, "close"), closed_as: "failed" as const, action: null, review: null };
+    expect(currentStep({ ...failed, finding: null })).toBe("investigate");
+    expect(currentStep(failed)).toBe("review");
+    expect(currentStep({ ...failed, review: waiting.review })).toBe("decide");
+  });
+});
+
+describe("where the view goes", () => {
+  const stops = [300, 480, 600]; // the drawing, the cards, the case's heading
+  const step = (top: number, bottom: number, alsoBottom = bottom) => ({ stops, top, bottom, alsoBottom });
+  it("shows as much above the step as fits", () => {
+    expect(targetOf(step(800, 1000), 700)).toBe(300);
+    expect(targetOf(step(800, 1150), 700)).toBe(480);
+    expect(targetOf(step(800, 1290), 700)).toBe(600);
+  });
+  it("shows what follows the step only when that fits too", () => {
+    expect(targetOf(step(800, 1000, 1290), 700)).toBe(600);
+    expect(targetOf(step(800, 1000, 1400), 700)).toBe(300);
+  });
+  it("shows a step that is too tall from its top", () => expect(targetOf(step(800, 2000), 700)).toBe(800));
 });
 
 describe("the words", () => {

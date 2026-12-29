@@ -28,7 +28,8 @@ work crosses to another team's agent, and it stops for a person.
 | `ReplayStart.tsx` | The button "Run tonight's close", and the warm-up link for an approver |
 | `CaseCards.tsx` | The cases of a run as cards, and a case's status |
 | `CaseView.tsx` | The whole case: what the watcher saw, then the steps below |
-| `Section.tsx` | The frame of one step: title, who does it, state, seconds |
+| `follow.ts` | Keeps the step at work on screen, and keeps still when a person scrolls |
+| `Section.tsx` | The frame of one step: open while it is at work, folded to one line afterwards |
 | `Investigation.tsx` | The four agents side by side, the code check, the finding |
 | `HandOff.tsx` | The boundary between two teams: the request over A2A and the verdict |
 | `Proposal.tsx` | The ticket's draft, the rules, the decision |
@@ -39,6 +40,8 @@ work crosses to another team's agent, and it stops for a person.
 | `testkit.tsx` | For the tests: the app's own routes with a fake service |
 
 ## Good to know
+- **Every moment fits one screen of 1366 x 768,** for a viewer who cannot scroll. A finished step folds to one
+  line. `tests/e2e/tower_screenshots.spec.ts` checks it at each moment (the pictures named `v-`).
 - **The code check has no row of its own on the board.** The page shows it as working when all four
   agents have reported and the investigation is not finished yet.
 - **Feedback is counted by week,** because the service counts it by week.

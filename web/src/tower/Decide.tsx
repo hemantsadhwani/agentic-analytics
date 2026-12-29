@@ -32,22 +32,25 @@ function useSend(id: string) {
   });
 }
 
+/** The form that is open, if any. */
+export type OpenForm = "edit" | "reject" | null;
+type Props = { one: Case; action: ProposedAction; form: OpenForm; onForm: (form: OpenForm) => void };
+
 /** The three choices, and the form that two of them open. */
-export function Decide({ one, action }: { one: Case; action: ProposedAction }) {
+export function Decide({ one, action, form, onForm }: Props) {
   const auth = useAuth();
-  const [form, setForm] = useState<"edit" | "reject" | null>(null);
   const [cameBack, setCameBack] = useState(false); // from a form: the keyboard goes on at the choices
   const { mutate, isPending, data } = useSend(one.id);
   const no = whyNot(auth, !!one.replay_run);
   const send = (decision: CaseDecision) => mutate(() => decideCase(one.id, decision));
   const closed = no !== null || isPending;
   const back = () => {
-    setForm(null);
+    onForm(null);
     setCameBack(true);
   };
   return (
-    <div className="space-y-3">
-      {no ? <p id="who-decides" className="rounded-lg bg-wash-warn p-3">{no}</p> : null}
+    <div className="space-y-2.5">
+      {no ? <p id="who-decides" className="rounded-lg bg-wash-warn px-3 py-2">{no}</p> : null}
       {form === "edit" ? <EditForm action={action} busy={isPending} onSend={send} onBack={back} /> : null}
       {form === "reject" ? <RejectForm busy={isPending} onSend={send} onBack={back} /> : null}
       {form === null ? (
@@ -55,10 +58,10 @@ export function Decide({ one, action }: { one: Case; action: ProposedAction }) {
           <Button type="button" className={TALL} disabled={closed} onClick={() => send({ decision: "approve" })}>
             <Check aria-hidden /> Approve
           </Button>
-          <Button type="button" variant="outline" className={TALL} disabled={closed} autoFocus={cameBack} onClick={() => setForm("edit")}>
+          <Button type="button" variant="outline" className={TALL} disabled={closed} autoFocus={cameBack} onClick={() => onForm("edit")}>
             <Pencil aria-hidden /> Edit
           </Button>
-          <Button type="button" variant="outline" className={TALL} disabled={closed} onClick={() => setForm("reject")}>
+          <Button type="button" variant="outline" className={TALL} disabled={closed} onClick={() => onForm("reject")}>
             <X aria-hidden /> Reject
           </Button>
           {no ? null : (

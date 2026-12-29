@@ -4,7 +4,7 @@ import { NodePill, type NodeState } from "@agentic/console-kit/run-node";
 import { cn } from "@agentic/console-kit/cn";
 import type { Board, BoardRow, Case, Finding } from "@/api/tower";
 import { Seconds, Section } from "./Section";
-import { checkState, nodeOf, specialists, stageOf } from "./stages";
+import { checkState, currentStep, nodeOf, specialists, stageOf } from "./stages";
 import { Who } from "./Who";
 
 /** What each specialist looks at, shown until it has found something. */
@@ -27,7 +27,7 @@ const LANE: Record<NodeState, string> = {
 function Lane({ row, state }: { row: BoardRow; state: NodeState }) {
   const { icon: Icon, task } = LOOKS_AT[row.specialist ?? ""] ?? { icon: Bot, task: "" };
   return (
-    <li data-specialist={row.specialist} data-state={state} className={cn("flex min-h-36 flex-col gap-2 rounded-lg border-2 p-3", LANE[state])}>
+    <li data-specialist={row.specialist} data-state={state} className={cn("flex min-h-32 flex-col gap-1.5 rounded-lg border-2 px-3 py-2", LANE[state])}>
       <p className="flex items-center gap-2 font-semibold">
         <Icon aria-hidden className="size-5 shrink-0 text-primary" />
         {row.label}
@@ -50,7 +50,7 @@ const CHECK_WORDS: Partial<Record<NodeState, string>> = {
 
 function CodeCheck({ state }: { state: NodeState }) {
   return (
-    <p data-testid="code-check" data-state={state} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 p-3", LANE[state])}>
+    <p data-testid="code-check" data-state={state} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 px-3 py-1.5", LANE[state])}>
       <ShieldCheck aria-hidden className="size-5 text-primary" />
       <span className="font-semibold">Check</span>
       <Who who="code" />
@@ -62,11 +62,18 @@ function CodeCheck({ state }: { state: NodeState }) {
 
 function Found({ finding }: { finding: Finding }) {
   return (
-    <div role="group" aria-label="The finding" className="rounded-lg bg-wash-info p-4">
+    <div role="group" aria-label="The finding" className="rounded-lg bg-wash-info px-4 py-2.5">
       <p className="text-sm font-semibold text-accent-foreground">What they found</p>
       <p className="mt-1 text-lg leading-relaxed">{finding.sentences.join(" ")}</p>
     </div>
   );
+}
+
+/** One line of what came out. The whole finding stays readable while the next step works. */
+function resultOf(one: Case, found: string | undefined): string {
+  const sentences = one.finding?.sentences ?? [];
+  if (one.status === "review") return sentences.join(" ");
+  return found || (sentences.at(-1) ?? "");
 }
 
 /** The investigation, as it happens. */
@@ -74,7 +81,7 @@ export function Investigation({ one, board }: { one: Case; board: Board | null }
   const stage = stageOf(one, board, "investigate");
   const lanes = specialists(board);
   return (
-    <Section title={lanes.length ? "Agents investigate, all at the same time" : "Investigate"} who={["agents"]} {...stage}>
+    <Section title="Agents investigate" who={["agents"]} {...stage} current={currentStep(one) === "investigate"} result={resultOf(one, stage.row?.found)}>
       {lanes.length ? (
         <>
           <ul aria-label="The specialist agents" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

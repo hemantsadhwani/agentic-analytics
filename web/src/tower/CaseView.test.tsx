@@ -1,5 +1,6 @@
 // The case as a viewer sees it, at its own address: who works, what crosses to the other team, how it ends.
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Case } from "@/api/tower";
 import { boardsByStep, casesByStep, otherCases } from "@/fixtures/tower";
@@ -61,11 +62,36 @@ describe("the live board", () => {
   });
 });
 
+describe("folding", () => {
+  it("keeps only the step at work open, and a finished one opens again when asked", async () => {
+    serve(whole, board);
+    visit(address);
+    await step("Propose one ticket");
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    const investigation = await step("Agents investigate");
+    expect(investigation).toHaveTextContent("The Reseller channel fell by 5,937 units, more than the whole change.");
+    expect(screen.queryByRole("list", { name: "The specialist agents" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show: Agents investigate" }));
+    expect(screen.getByRole("list", { name: "The specialist agents" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hide: Agents investigate" }));
+    expect(screen.queryByRole("list", { name: "The specialist agents" })).not.toBeInTheDocument();
+  });
+
+  it("shows the whole finding while the forecast team's agent works", async () => {
+    serve(caseAt(whole, "review"), boardAt(board, "review"));
+    visit(address);
+    expect(await step("Agents investigate")).toHaveTextContent(/Units sold fell from 14,973.*The Reseller channel fell/);
+  });
+});
+
 describe("the hand-off", () => {
   it("shows both teams, and the verdict in plain words when it is back", async () => {
     serve(whole, board);
     visit(address);
-    const handOff = within(await step("Ask the forecast team's agent"));
+    const folded = await step("Forecast team's agent");
+    expect(folded).toHaveTextContent("Watch this series");
+    await userEvent.click(screen.getByRole("button", { name: "Show: Forecast team's agent" }));
+    const handOff = within(folded);
     expect(handOff.getByText("another team's agent (A2A)")).toBeInTheDocument();
     expect(handOff.getByRole("group", { name: "This team" })).toBeInTheDocument();
     expect(handOff.getByRole("group", { name: "The forecast team" })).toHaveTextContent("Watch this series");
@@ -76,7 +102,7 @@ describe("the hand-off", () => {
     serve(gap, { ...board, case_id: gap.id, rows: board.rows.filter((row) => row.step !== "review") });
     visit(`/cases/${gap.id}`);
     expect(await step("Propose one ticket")).toHaveTextContent("Data team");
-    expect(screen.queryByText("Ask the forecast team's agent")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forecast team's agent" })).not.toBeInTheDocument();
   });
 });
 

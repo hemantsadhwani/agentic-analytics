@@ -6,7 +6,7 @@ import { Button } from "@agentic/console-kit/button";
 import { closeTicket, towerKeys, type Board, type Case, type Outcome, type Ticket } from "@/api/tower";
 import { useAuth } from "@/auth/AuthProvider";
 import { Section } from "./Section";
-import { stageOf } from "./stages";
+import { currentStep, stageOf } from "./stages";
 import { OUTCOMES, ownerName } from "./words";
 
 const SYSTEM: Record<Ticket["backend"], string> = { builtin: "the built-in ticket list", jira: "Jira" };
@@ -46,7 +46,7 @@ function Ending({ one, ticket }: { one: Case; ticket: Ticket }) {
   if (one.outcome) return <p>How it ended: <strong>{OUTCOMES[one.outcome]}</strong>.</p>;
   if (ticket.backend !== "builtin" || status !== "in" || !approver) return null;
   return (
-    <div role="group" aria-label="How did the ticket end?" className="flex flex-wrap items-center gap-2 border-t pt-4">
+    <div role="group" aria-label="How did the ticket end?" className="flex flex-wrap items-center gap-2 border-t pt-2.5">
       <span className="text-ink2">When the work is done, how did it end?</span>
       {(Object.entries(OUTCOMES) as [Outcome, string][]).map(([outcome, words]) => (
         <Button key={outcome} type="button" variant="outline" className="h-11" disabled={isPending} onClick={() => mutate(outcome)}>{words}</Button>
@@ -59,7 +59,7 @@ function Ending({ one, ticket }: { one: Case; ticket: Ticket }) {
 function Opened({ one, ticket }: { one: Case; ticket: Ticket }) {
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-wash-good p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-wash-good px-4 py-2.5">
         <p className="text-lg">
           Ticket <strong>{ticket.id}</strong> is {ticket.status} in {SYSTEM[ticket.backend]}
           {one.action ? <>, for <strong>{ownerName(one.action.owner)}</strong></> : null}.
@@ -76,7 +76,7 @@ export function TicketStep({ one, board }: { one: Case; board: Board | null }) {
   const stage = stageOf(one, board, "act");
   if (one.closed_as && !one.ticket) return null;
   return (
-    <Section title="Open the ticket" who={["tool"]} {...stage}>
+    <Section title="Open the ticket" who={["tool"]} {...stage} current={currentStep(one) === "ticket"}>
       {one.ticket ? <Opened one={one} ticket={one.ticket} /> : null}
     </Section>
   );
