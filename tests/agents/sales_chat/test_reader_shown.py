@@ -16,10 +16,10 @@ from test_reader_wiring import (
     needs_db,
 )
 
+from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider, PlainJSONReader
 from agentic_reporting.core import trace_view, tracing
-from agentic_reporting.core.providers.fallback import FallbackReader
 from agentic_reporting.core.providers.model_names import shown_name
-from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
 
 ARN = "arn:aws:bedrock:us-east-1:123456789012:custom-model-deployment/abc123"
 SHOWN = "Amazon Nova Micro (fine-tuned)"

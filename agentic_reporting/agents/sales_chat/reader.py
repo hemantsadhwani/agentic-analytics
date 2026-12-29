@@ -307,12 +307,12 @@ def reader_from_env(env: dict[str, str] | None = None) -> Reader | None:
     model = (e.get("READER_MODEL_ID") or "").strip()
     if not model:
         return None
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+    from agentic_reporting.agents.sales_chat.plain_json import PlainJSONReader
     from agentic_reporting.core import tracing
-    from agentic_reporting.core.providers.fallback import FallbackReader
-    from agentic_reporting.core.providers.plain_json import PlainJSONReader
     timeout = float(e.get("READER_TIMEOUT_S") or DEFAULT_TIMEOUT_S)
     if model == "fake":
-        from agentic_reporting.core.providers.plain_json import FakeReaderProvider
+        from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider
         return FallbackReader(PlainJSONReader(tracing.wrap(FakeReaderProvider())), timeout)
     url = (e.get("READER_URL") or "").strip()
     if url:

@@ -26,8 +26,8 @@ BOTTOM_READ = ReadRequest(status="answer", metric="internet_sales", time="2013",
 
 
 def _reader(known: dict[str, ReadRequest] | None = None, invalid: set[str] | None = None):
-    from agentic_reporting.core.providers.fallback import FallbackReader
-    from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+    from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider, PlainJSONReader
     return FallbackReader(PlainJSONReader(FakeReaderProvider(known, invalid)), 5.0)
 
 
@@ -65,8 +65,8 @@ def test_bottom_n_compiles_to_an_ascending_limit() -> None:
 @needs_db
 @pytest.mark.parametrize("reader_kind", ["none", "invalid", "raises", "slow", "refuses"])
 def test_a_failing_reader_gives_todays_answer(reader_kind: str) -> None:
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
     from agentic_reporting.agents.sales_chat.reader import Reading
-    from agentic_reporting.core.providers.fallback import FallbackReader
     today = _ask(TAKINGS)
 
     class Raises:
@@ -192,8 +192,8 @@ class ScriptedProvider:
 
 
 def _scripted_reader(provider: ScriptedProvider, timeout_s: float = 5.0) -> Any:
-    from agentic_reporting.core.providers.fallback import FallbackReader
-    from agentic_reporting.core.providers.plain_json import PlainJSONReader
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+    from agentic_reporting.agents.sales_chat.plain_json import PlainJSONReader
     return FallbackReader(PlainJSONReader(provider), timeout_s)
 
 

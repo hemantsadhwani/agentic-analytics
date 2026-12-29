@@ -79,8 +79,8 @@ def test_compiler_matches_golden_rows(reading: dict) -> None:
 def test_reader_path_matches_golden_rows(reading: dict) -> None:
     from agentic_reporting.agents.sales_chat.chat import Warehouse, knowledge
     from agentic_reporting.agents.sales_chat.chat.routing import _reader_answer
+    from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider, PlainJSONReader
     from agentic_reporting.core.providers.fake import FactsFakeProvider
-    from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
     from eval.chat_eval import expected_rows, rows_match
     q = _golden()[reading["question"]]
     g, idx = knowledge(DB)

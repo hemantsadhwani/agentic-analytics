@@ -299,8 +299,8 @@ def make_reader(spec: str, url: str | None, golden: list[dict[str, Any]]) -> Any
     """The reader for ``--reader``: None (off), the file's own requests (fake), or a model."""
     if spec in ("", "off"):
         return None
-    from agentic_reporting.core.providers.fallback import FallbackReader
-    from agentic_reporting.core.providers.plain_json import FakeReaderProvider, PlainJSONReader
+    from agentic_reporting.agents.sales_chat.fallback import FallbackReader
+    from agentic_reporting.agents.sales_chat.plain_json import FakeReaderProvider, PlainJSONReader
     if spec == "fake":
         from agentic_reporting.agents.sales_chat.read_request import ReadRequest
         known = {q["question"]: ReadRequest.model_validate(q["request"])
