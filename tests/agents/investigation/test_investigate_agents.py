@@ -199,7 +199,8 @@ def test_relationships_ask_the_graph_route_a_code_built_question(monkeypatch) ->
 def test_relationships_that_list_no_name_say_nothing(monkeypatch) -> None:
     from agentic_reporting.agents.sales_chat import graph_chat
     from agentic_reporting.agents.sales_chat.chat import ChatAnswer
-    monkeypatch.setattr(graph_chat, "graph_answer", lambda q, *_: ChatAnswer("answered", q, "", route="graph"))
+    empty = ChatAnswer("answered", "", "", route="graph")
+    monkeypatch.setattr(graph_chat, "graph_answer", lambda *_: empty)
     run = make_run(Q1, RoleFake())
     run.graph = object()
     res = agents.execute(run, task("relationships", round=2, mover="Touring Bikes",

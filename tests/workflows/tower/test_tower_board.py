@@ -87,7 +87,7 @@ def test_each_specialist_has_its_own_row_while_the_team_works(log: Worklog, case
 
 
 def told(states: list[str], *lines: list[str]) -> dict[str, Any]:
-    """The investigation's state: tasks of the relationship specialist, and a finding for each of ``lines``."""
+    """The state of an investigation: the relationship specialist's tasks, a finding for each of ``lines``."""
     return {"tasks": [{"agent": "relationships", "status": state} for state in states],
             "findings": [{"agent": "relationships", "lines": found} for found in lines]}
 
