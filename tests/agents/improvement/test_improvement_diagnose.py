@@ -161,11 +161,21 @@ def test_the_two_steps_leave_typed_diagnoses_and_nothing_else(tmp_path: Any) -> 
     assert handler.collect_step("run-1", blobs, TODAY)["go"] == "diagnose"
     for _ in range(2):              # a second try of the step writes over the first
         model = says(GroupTitle(name="summary states a cause"), CHOICE, FOUND)
-        assert handler.diagnose_step("run-1", blobs, store_with_trace(), model) == {"diagnoses": 1}
+        assert handler.diagnose_step("run-1", blobs, store_with_trace(), model)["diagnoses"] == 1
     [key] = blobs.keys("improvement/diagnoses/")
     found = Diagnosis.model_validate_json(blobs.get(key))
     assert key == f"improvement/diagnoses/run-1/{found.group.id}.json"
     assert found.group.name == "summary states a cause"
+
+
+def test_a_group_whose_agent_is_not_in_the_package_is_counted(tmp_path: Any,
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    blobs = LocalBlobs(tmp_path / "store")
+    write_day(blobs, "2026-12-29", a_failure().to_json_line())
+    handler.collect_step("run-1", blobs, TODAY)
+    monkeypatch.setattr(handler, "Desk", lambda: Desk(tmp_path))
+    done = handler.diagnose_step("run-1", blobs, MemoryStore(), says(GroupTitle(name="a cause")))
+    assert done == {"diagnoses": 0, "without_diagnosis": 1}
 
 
 def test_a_week_without_failures_asks_no_model(tmp_path: Any) -> None:

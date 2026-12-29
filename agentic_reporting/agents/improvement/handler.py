@@ -70,7 +70,7 @@ def diagnose_step(run: str, blobs: BlobStore, store: Any = None, model: Any = No
     diagnoses = diagnose(groups, Evidence(Desk(), store or _state_table()), model, stamp)
     for found in diagnoses:
         blobs.put(f"{DIAGNOSES}/{run}/{found.group.id}.json", found.model_dump_json().encode("utf-8"), JSON)
-    return {"diagnoses": len(diagnoses)}
+    return {"diagnoses": len(diagnoses), "without_diagnosis": len(groups) - len(diagnoses)}
 
 
 class Spending:
