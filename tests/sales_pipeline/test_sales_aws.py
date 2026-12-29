@@ -251,21 +251,6 @@ def test_every_package_folder_is_listed_so_an_installed_copy_is_complete():
             assert name in listed, f"{name} is missing from packages in pyproject.toml"
 
 
-def test_every_image_that_installs_the_project_copies_every_package():
-    import tomllib
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    folders = {name.split(".")[0] for name in project["tool"]["setuptools"]["packages"]}
-    installs = re.compile(r"pip install[^\n]*[\s\"'](-e )?\.(\[|[\s\"']|$)", re.M)
-    skipped = {"node_modules", ".terraform"}
-    found = [path for path in ROOT.rglob("Dockerfile*") if not skipped & set(path.parts)
-             and installs.search(path.read_text(encoding="utf-8"))]
-    assert ROOT / "Dockerfile" in found
-    for path in found:
-        before_install = path.read_text(encoding="utf-8").split("pip install")[0]
-        copied = set(re.findall(r"^COPY (\w+) ", before_install, re.M))
-        assert folders <= copied, f"{path.name} does not copy {sorted(folders - copied)}"
-
-
 def test_on_in_dev_and_off_everywhere_else():
     for path, value in (("modules/app/sales.tf", "false"), ("envs/dev/variables.tf", "true"),
                         ("envs/prod/variables.tf", "false")):

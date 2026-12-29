@@ -3,11 +3,7 @@
     POST /api/ask      {"question": "...", "metric": "<name>"?}  ->  the answer as JSON
     GET  /api/health   ->  {"ok", "enabled", "today": {"calls", "spent_usd", ...}}
 
-    python -m agentic_reporting.api.demo_api --serve                 # http://127.0.0.1:8080, fake model
-    python -m agentic_reporting.api.demo_api --serve --provider bedrock-converse   # real Bedrock
-
-``cloud_api.CloudApp`` and the agent service (``service/``) build on ``Demo``; the local server
-uses it as it is.
+``cloud_api.CloudApp`` and the agent service (``service/``) build on ``Demo``.
 
 **Guards, in the order a request meets them** (API Gateway throttling comes first, outside):
 
@@ -29,16 +25,13 @@ request logs one JSON line (no IP address, the question cut to 300 characters).
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
 import shutil
-import sys
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +40,6 @@ from agentic_reporting.core.day_budget import DynamoBudget, MemoryBudget, budget
 from agentic_reporting.core.providers.model_names import public_reading, shown_name
 
 ROOT = Path(__file__).resolve().parents[2]
-REPORT = ROOT / "docs" / "examples" / "aw_monthly_2013-11.html"   # published as /report.html
 MAX_QUESTION = 300
 MAX_ROWS = 50
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -303,73 +295,3 @@ def route(event: dict[str, Any], get_app: Any) -> dict[str, Any]:
     return {"statusCode": code, "headers": {"content-type": "application/json",
                                             "cache-control": "no-store"},
             "body": json.dumps(body, default=str)}
-
-
-# --- local server -------------------------------------------------------------------------
-
-def serve(demo: Demo, site: Path, port: int) -> None:
-    class H(SimpleHTTPRequestHandler):
-        def __init__(self, *a: Any, **kw: Any) -> None:
-            super().__init__(*a, directory=str(site), **kw)
-
-        def _json(self, code: int, body: dict[str, Any]) -> None:
-            data = json.dumps(body, default=str).encode("utf-8")
-            self.send_response(code)
-            self.send_header("content-type", "application/json")
-            self.send_header("content-length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-        def do_GET(self) -> None:  # noqa: N802
-            if self.path.startswith("/api/health"):
-                self._json(*demo.health())
-            elif self.path.split("?")[0] == "/report.html":     # one copy: docs/examples
-                data = REPORT.read_bytes()
-                self.send_response(200)
-                self.send_header("content-type", "text/html; charset=utf-8")
-                self.send_header("content-length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            else:
-                super().do_GET()
-
-        def do_POST(self) -> None:  # noqa: N802
-            if not self.path.startswith("/api/ask"):
-                self._json(404, {"error": "not_found"})
-                return
-            n = int(self.headers.get("content-length") or 0)
-            if n > 4096:
-                self._json(413, {"error": "too_large"})
-                return
-            try:
-                body = json.loads(self.rfile.read(n) or b"{}")
-            except json.JSONDecodeError:
-                self._json(400, {"error": "bad_request", "message": "Send JSON."})
-                return
-            self._json(*demo.ask(body if isinstance(body, dict) else {}))
-
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), H)
-    print(f"demo at http://127.0.0.1:{port}  (model {demo.label}; Ctrl+C to stop)")
-    httpd.serve_forever()
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--serve", action="store_true")
-    ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--provider", default="fake")
-    ap.add_argument("--embedder", default=None, help="default: fake with --provider fake, else titan")
-    ap.add_argument("--db", default=str(ROOT / "samples" / "adventureworks.sqlite"))
-    ap.add_argument("--site", default=str(ROOT / "demo" / "site"))
-    args = ap.parse_args(argv)
-    if not args.serve:
-        ap.print_help()
-        return 0
-    embedder = args.embedder or ("fake" if args.provider == "fake" else "titan")
-    demo = Demo(DemoSetup(Path(args.db), args.provider, embedder, MemoryBudget(300, 1.0)))
-    serve(demo, Path(args.site), args.port)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

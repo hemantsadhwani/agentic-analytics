@@ -3,18 +3,17 @@
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
 OLLAMA_HOST ?= http://localhost:11434
 OLLAMA_MODEL ?= qwen2.5:7b-instruct
-IMAGE ?= agentic-reporting:0.1.0
 SPEC ?= specs/sales_mbr.yaml
 DATA ?= samples/sales.sqlite
 AW ?= samples/adventureworks.sqlite
 Q ?= Which region had the highest net revenue last month?
 
 .PHONY: help install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume list demo-private \
-        docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher forecast
+        clean ontology ontology-check graphdb graphdb-check eval-cypher forecast
 
 help:
 	@echo "install samples test lint eval demo demo-ask demo-chat demo-report skills eval-chat resume THREAD=.. DECISION=.. list"
-	@echo "demo-private docker-build docker-demo clean ontology ontology-check graphdb graphdb-check eval-cypher"
+	@echo "demo-private clean ontology ontology-check graphdb graphdb-check eval-cypher"
 	@echo "forecast (writes forecasting/out/forecast_store.sqlite; demo-report then fills its demand outlook section)"
 
 install:
@@ -129,19 +128,10 @@ demo-private: samples
 	@if ! curl -s --max-time 3 $(OLLAMA_HOST)/api/tags >/dev/null 2>&1; then \
 		echo "Ollama is not reachable at $(OLLAMA_HOST)."; \
 		echo "Start it with \`ollama serve\` and pull the model: \`ollama pull $(OLLAMA_MODEL)\`."; \
-		echo "(or: docker compose up -d ollama && docker compose exec ollama ollama pull $(OLLAMA_MODEL))"; \
 		exit 0; \
 	fi; \
 	LLM_PROVIDER=ollama OLLAMA_HOST=$(OLLAMA_HOST) OLLAMA_MODEL=$(OLLAMA_MODEL) \
 		$(PY) -m agentic_reporting.agents.report.run --spec $(SPEC) --db $(DATA) --provider ollama
-
-docker-build:
-	docker build -t $(IMAGE) .
-
-docker-demo: docker-build
-	mkdir -p .agentic_reporting
-	docker run --rm --user "$$(id -u):$$(id -g)" -v "$$PWD/.agentic_reporting:/app/.agentic_reporting" \
-		$(IMAGE) --spec specs/sales_mbr.yaml --db samples/sales.sqlite --provider fake
 
 clean:
 	rm -rf reports .agentic_reporting samples/*.sqlite .pytest_cache .ruff_cache
