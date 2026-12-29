@@ -13,9 +13,10 @@ from agentic_reporting.agents.report.graph.problems import (
     unsupported_by_section,
     warnings_by_section,
 )
-from agentic_reporting.agents.report.graph.state import ReportState, _now
+from agentic_reporting.agents.report.graph.state import ReportState
 from agentic_reporting.agents.report.graph.writing import recheck_text
 from agentic_reporting.agents.report.render import render
+from agentic_reporting.core.clock import iso_now
 from agentic_reporting.core.identity import valid_user_id
 
 
@@ -42,7 +43,7 @@ def gate_node(state: ReportState) -> dict[str, Any]:
     once, so a replay of publish or reject writes the same audit row with the same time."""
     if state.get("no_gate"):
         return {"approval": "auto (--no-gate)", "decided_by": "none (--no-gate)",
-                "decided_at": _now()}
+                "decided_at": iso_now()}
     # Re-run from the top on resume: everything above interrupt() must be pure.
     preview, _, _ = render(state)
     answer = interrupt({
@@ -58,7 +59,7 @@ def gate_node(state: ReportState) -> dict[str, Any]:
     })
     ok, by, note = read_answer(answer)
     out = {"approval": "approved" if ok else "rejected", "decided_by": by,
-           "decision_note": note, "decided_at": _now()}
+           "decision_note": note, "decided_at": iso_now()}
     if ok:
         out.update(apply_edits(state, read_edits(answer, state)))
     return out

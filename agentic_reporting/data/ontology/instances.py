@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from rdflib import RDF, RDFS, SKOS, Graph, Literal, URIRef
 
+from agentic_reporting.core.text import quote_identifier
 from agentic_reporting.data.documents import DEFAULT_DOCUMENTS, load_chunks
 from agentic_reporting.data.ontology.entity_spec import OntologySpec, load_spec
 from agentic_reporting.data.ontology.tbox import build_tbox
@@ -20,7 +21,6 @@ from agentic_reporting.data.values import (
     MAX_PAIRS,
     ValueIndex,
     _matchable,
-    _q,
     build_value_index,
     norm,
 )
@@ -34,9 +34,11 @@ def _pairs(conn: Any, idx: Any, child: str, parent: str) -> list[tuple[str, str]
     pt, pc = parent.split(".", 1)
     if ct != pt:
         raise ValueError(f"no foreign key from {ct} to {pt} for {child} → {parent}")
+    child_column, parent_column = quote_identifier(cc), quote_identifier(pc)
     rows = conn.execute(
-        f"SELECT DISTINCT {_q(cc)}, {_q(pc)} FROM {_q(ct)} WHERE {_q(cc)} IS NOT NULL "
-        f"AND {_q(pc)} IS NOT NULL ORDER BY 1, 2 LIMIT {MAX_PAIRS}").fetchall()
+        f"SELECT DISTINCT {child_column}, {parent_column} FROM {quote_identifier(ct)} "
+        f"WHERE {child_column} IS NOT NULL AND {parent_column} IS NOT NULL "
+        f"ORDER BY 1, 2 LIMIT {MAX_PAIRS}").fetchall()
     return [(str(a), str(b)) for a, b in rows]
 
 

@@ -7,6 +7,7 @@ from datetime import date
 from typing import Any
 
 from agentic_reporting.agents.sales_chat.timeframe import NUM_WORDS, resolve
+from agentic_reporting.core.clock import add_months
 
 _N = r"(\d{1,2}|" + "|".join(NUM_WORDS) + r")"
 NEXT_RE = re.compile(rf"\bnext\s+(?:{_N}\s+)?(month|quarter|year)s?\b", re.I)
@@ -22,11 +23,6 @@ def is_forecast_question(question: str) -> bool:
     "Demand" alone does not route here: "demand for Bikes last month" is about the past, and
     is answered from the warehouse as units sold (``demand`` is a synonym of ``total_units``)."""
     return bool(ROUTE_RE.search(question) or NEXT_RE.search(question))
-
-
-def add_months(month: str, n: int) -> str:
-    y, m = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + n, 12)
-    return f"{y:04d}-{m + 1:02d}"
 
 
 def time_slots(rest: str, anchor: str) -> tuple[dict[str, Any], str | None]:

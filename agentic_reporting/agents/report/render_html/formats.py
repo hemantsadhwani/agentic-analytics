@@ -6,6 +6,7 @@ import html
 import math
 from typing import Any
 
+from agentic_reporting.core.clock import add_months
 from agentic_reporting.data.query import is_number
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -36,11 +37,8 @@ def month_label(v: Any, long: bool = False) -> str:
 
 
 def shift_month(v: Any, months: int) -> str | None:
-    ym = _month(v)
-    if not ym:
-        return None
-    n = ym[0] * 12 + ym[1] - 1 + months
-    return f"{n // 12}-{n % 12 + 1:02d}"
+    """The month ``months`` later (or earlier, when negative); None when ``v`` is not a month."""
+    return add_months(str(v), months) if _month(v) else None
 
 
 def compact(v: float, fmt: str) -> str:

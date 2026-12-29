@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from agentic_reporting.agents.report.draft import Repair, draft_section
@@ -10,6 +9,7 @@ from agentic_reporting.agents.report.graph.problems import _problems
 from agentic_reporting.agents.report.graph.state import ReportState
 from agentic_reporting.agents.report.skill_checks import SkillChecks, skill_problems
 from agentic_reporting.core.check import RowText, check_section, row_labels
+from agentic_reporting.core.clock import iso_now
 from agentic_reporting.data.forecast_source import fetch_section
 from agentic_reporting.data.query import run_query
 from agentic_reporting.data.spec import load_spec, spec_version
@@ -35,7 +35,7 @@ def load_node(state: ReportState) -> dict[str, Any]:
         raise ValueError("no data source: pass --db or set `db:` in the spec")
     return {"spec": spec.model_dump(), "db_path": db, "spec_version": version,
             "skill_checks": checks,
-            "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}
+            "generated_at": iso_now()}
 
 
 def query_all_node(state: ReportState) -> dict[str, Any]:

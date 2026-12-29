@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat import _fmt
+from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.query import is_number
 
 
@@ -131,9 +132,6 @@ def months_sentence(columns: list[str], rows: list[list[Any]]) -> str:
         ter = r[at["territory"]] if "territory" in at else None
         return f"{cat or 'all products'}{f' in {ter}' if ter else ''}"
 
-    def joined(parts: list[str]) -> str:
-        return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
-
     def value(r: list[Any]) -> str:
         v = r[at["p50"]]
         return _fmt(v) if is_number(v) else "no forecast"
@@ -144,7 +142,7 @@ def months_sentence(columns: list[str], rows: list[list[Any]]) -> str:
     middle = "(p50, the middle forecast)"
     if len(series) == 1:
         body = (f"{lead} for {series[0]} {middle}: "
-                + joined([f"{value(r)} in {r[at['period']]}" for r in rows]))
+                + join_with_and([f"{value(r)} in {r[at['period']]}" for r in rows]))
         mids = {r[at["p50"]] for r in rows}
         if len(rows) > 1 and len(mids) == 1 and all(is_number(m) for m in mids):
             # Bikes in Germany: 256, 256, 256 looked like a fault on the chart (9 Dec 2026).
@@ -152,9 +150,9 @@ def months_sentence(columns: list[str], rows: list[list[Any]]) -> str:
                      "could rely on, so it carries one level forward; the range shows the spread")
     elif len(periods) == 1:
         body = (f"{lead} in {periods[0]} {middle}: "
-                + joined([f"{label(r)} {value(r)}" for r in rows]))
+                + join_with_and([f"{label(r)} {value(r)}" for r in rows]))
     else:
         body = f"{lead} {middle}: " + "; ".join(
-            f"{name}: " + joined([f"{value(r)} in {r[at['period']]}" for r in rows
+            f"{name}: " + join_with_and([f"{value(r)} in {r[at['period']]}" for r in rows
                                   if label(r) == name]) for name in series)
     return body + ". The table shows the low-to-high range (p10 to p90)."

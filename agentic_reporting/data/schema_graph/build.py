@@ -9,6 +9,7 @@ from typing import Any
 
 import networkx as nx
 
+from agentic_reporting.core.text import quote_identifier
 from agentic_reporting.data.query import connect_ro
 from agentic_reporting.data.schema_graph.link_result import JoinStep
 from agentic_reporting.data.schema_graph.metrics_file import (
@@ -21,10 +22,6 @@ from agentic_reporting.data.schema_graph.metrics_file import (
 )
 
 DEFAULT_GRAPH_OUT = Path(".agentic_reporting") / "schema_graph.json"
-
-
-def _q(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
 
 
 def _join_id(lt: str, lc: str, rt: str, rc: str) -> str:
@@ -85,11 +82,11 @@ def _read_schema(db_path: str | Path) -> _SqliteSchema:
         cols: dict[str, list[tuple[str, str, bool]]] = {}
         raw_fks: list[tuple[str, str, str, str | None]] = []
         for t in tables:
-            info = conn.execute(f"PRAGMA table_info({_q(t)})").fetchall()
+            info = conn.execute(f"PRAGMA table_info({quote_identifier(t)})").fetchall()
             cols[t] = [(r[1], (r[2] or "").upper(), bool(r[5])) for r in info]
             # (id, seq, parent table, child column, parent column or NULL = parent's PK, ...)
             raw_fks += [(t, r[3], r[2], r[4])
-                        for r in conn.execute(f"PRAGMA foreign_key_list({_q(t)})").fetchall()]
+                        for r in conn.execute(f"PRAGMA foreign_key_list({quote_identifier(t)})").fetchall()]
     finally:
         conn.close()
     fks = []

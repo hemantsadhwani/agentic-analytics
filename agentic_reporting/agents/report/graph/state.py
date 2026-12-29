@@ -121,5 +121,3 @@ def check_thread(thread: str) -> str:
         raise ValueError(f"bad thread id {thread!r}: use 1 to 128 of [A-Za-z0-9._-]") from None
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")

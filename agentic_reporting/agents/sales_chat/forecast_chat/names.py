@@ -8,6 +8,7 @@ from typing import Any
 
 from agentic_reporting.agents.sales_chat.chat import ChatAnswer, _time_words, _without_spans, not_understood
 from agentic_reporting.agents.sales_chat.forecast_chat.time_words import NEXT_RE
+from agentic_reporting.core.text import join_with_and
 from agentic_reporting.data.schema_graph import link, stem, tokens
 
 CATEGORY = "DimProductCategory.EnglishProductCategoryName"
@@ -85,7 +86,7 @@ def refuse_names(question: str, bad: list[Any], idx: Any) -> ChatAnswer:
     that fixes one name and keeps another would only be refused again."""
     them = "it" if len(bad) == 1 else "them"
     text = ("Forecasts exist by product category and by sales territory region only. "
-            + _and([f"{m.value} is a {m.label}" for m in bad]) + f", so there is no forecast "
+            + join_with_and([f"{m.value} is a {m.label}" for m in bad]) + f", so there is no forecast "
             f"for {them}.")
     parents = [parent_key(idx, m.column, m.value) for m in bad]
     for m, parent in zip(bad, parents, strict=True):
@@ -99,10 +100,6 @@ def refuse_names(question: str, bad: list[Any], idx: Any) -> ChatAnswer:
     label = " · ".join(f"{value} ({idx.label(col)})" for col, value in parents)
     return ChatAnswer("refused", question, text, route="forecast",
                       options=[{"label": label, "rephrase": rephrase}])
-
-
-def _and(parts: list[str]) -> str:
-    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
 def parent_key(idx: Any, column: str, value: str, hops: int = 3) -> tuple[str, str] | None:

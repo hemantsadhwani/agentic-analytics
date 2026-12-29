@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentic_reporting.agents.report.graph.state import DEFAULT_OUT, ReportState, _now, check_thread
+from agentic_reporting.agents.report.graph.state import DEFAULT_OUT, ReportState, check_thread
 from agentic_reporting.agents.report.render import render
 from agentic_reporting.core import audit
 from agentic_reporting.core.blobs import BlobStore, LocalBlobs, open_blobs
+from agentic_reporting.core.clock import iso_now
 from agentic_reporting.core.store import StateStore, open_store
 
 
@@ -67,7 +68,7 @@ def audit_row(state: ReportState, decision: str, published: str | None) -> dict[
         "unverified": len(unverified), "decision": decision,
         "started_by": state.get("started_by") or "?",
         "decided_by": state.get("decided_by") or "?", "note": state.get("decision_note") or "",
-        "published_path": published, "created_at": state.get("decided_at") or _now(),
+        "published_path": published, "created_at": state.get("decided_at") or iso_now(),
     }
 
 
