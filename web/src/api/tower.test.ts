@@ -19,13 +19,13 @@ beforeEach(() => {
   onExpired.mockClear();
 });
 afterEach(() => {
-  setSession({ token: () => null, onExpired: () => {} });
+  setSession({ token: () => null, expired: () => false, onExpired: () => {} });
   vi.unstubAllGlobals();
 });
 
 describe("who the tower's calls come from", () => {
   it("a visitor sends the same session every time, and no token", async () => {
-    setSession({ token: () => null, onExpired });
+    setSession({ token: () => null, expired: () => false, onExpired });
     serve(replay, 202);
     expect(await startReplay()).toEqual({ ok: true, body: replay });
     await startReplay();
@@ -37,7 +37,7 @@ describe("who the tower's calls come from", () => {
   });
 
   it("a signed-in person sends the token, and no session", async () => {
-    setSession({ token: () => "t", onExpired });
+    setSession({ token: () => "t", expired: () => false, onExpired });
     serve(cases);
     await listCases();
     expect(sent[0]!.url).toContain("/api/tower/cases");
@@ -46,7 +46,7 @@ describe("who the tower's calls come from", () => {
   });
 
   it("a refused token ends the sign-in", async () => {
-    setSession({ token: () => "t", onExpired });
+    setSession({ token: () => "t", expired: () => false, onExpired });
     serve({ error: "not_signed_in", message: "Please sign in." }, 401);
     expect(await listCases()).toMatchObject({ ok: false, message: "Please sign in." });
     expect(onExpired).toHaveBeenCalledOnce();

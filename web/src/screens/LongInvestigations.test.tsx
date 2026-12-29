@@ -64,7 +64,7 @@ function mount(path: string, who: Partial<Auth> = {}) {
 const ON = { "GET /config.json": () => json({ env: "dev", auth: null, long_investigations: true }) };
 const LIST = (jobs: LongJob[]) => ({ "GET /api/me/long": () => json({ jobs }), "GET /api/me/cases": () => json({ cases: [] }) });
 
-beforeEach(() => setSession({ token: () => "t", onExpired: () => {} }));
+beforeEach(() => setSession({ token: () => "t", expired: () => false, onExpired: () => {} }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Long investigations", () => {

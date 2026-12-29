@@ -295,7 +295,7 @@ second run   act ── MCP, signed with the step's own role ──► aref-<env
 | Watcher (`workflows/tower/watch.py`) | Compares a closed month with its forecast; finds a source that stops early | none |
 | Case (`records.py`, `store.py`) | One record that only goes forward; which ticket fits is code | none |
 | Investigation (`agents/investigation/change.py`) | The team above, asked about a series and a month directly | as above |
-| Draft (`agents/action/propose.py`) | A title and at most three sentences, one repair, else code's own words | the chat model |
+| Draft (`agents/action/propose.py`) | The model writes the title and the opening, with one repair; code writes the part and the ask | the chat model |
 | Rules (`agents/action/rules.py`) | Six rules, before a person is asked | none |
 | Tickets server (`agents/action/tickets_lambda.py`) | Two tools; only the tower's step role may write | none |
 | Feedback (`core/feedback.py`) | Every signal in one shape, no free text; one file a night | none |

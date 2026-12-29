@@ -7,7 +7,7 @@
         "kind": "model_review",
         "owner": "demand-planning",
         "title": "Components in the central US sold 66% under forecast in September 2013",
-        "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units, more than the whole change. Please raise this series at the next model review.",
+        "body": "Components in the central US sold 66% under forecast in September 2013. The Silver colour fell by 33 units from the month before, more than the whole change. Please raise this series at the next model review.",
         "facts": [
           {
             "name": "forecast_units",
@@ -288,7 +288,7 @@
         "kind": "sales_change",
         "owner": "sales-manager/all-regions",
         "title": "All products sold 16% under forecast in June 2013",
-        "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units, more than the whole change. Please check what changed there.",
+        "body": "All products sold 16% under forecast in June 2013. The Reseller channel fell by 5,937 units from the month before, more than the whole change. Please check what changed there.",
         "facts": [
           {
             "name": "forecast_units",

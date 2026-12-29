@@ -38,6 +38,7 @@ from typing import Any, Literal
 
 from langgraph.types import Command
 
+from agentic_reporting.core.feedback_record import EDIT_REASONS
 from agentic_reporting.core.identity import User
 
 APPROVER = "approver"          # the role that may publish or reject a report
@@ -46,7 +47,7 @@ FOUR_EYES_ENV = "REPORT_FOUR_EYES"
 NOTE_CHARS = 500               # a decision note longer than this is cut
 EDIT_CHARS = 4000              # an edited section longer than this is refused
 # Why a reviewer changed a section (ADR-0027, review section D3). One code per edit.
-REASON_CODES = ("wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
+REASON_CODES = EDIT_REASONS
 
 
 class NotAllowed(PermissionError):

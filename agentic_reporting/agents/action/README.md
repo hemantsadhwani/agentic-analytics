@@ -1,8 +1,8 @@
 # The action agent: one ticket, after a person's yes
 
 It drafts one ticket for a case of the Sales Control Tower, checks it, and opens it once an approver
-agrees ([ADR-0055](../../../docs/adr/0055-one-action-behind-an-approval.md)). A model writes the words.
-Code does everything else.
+agrees ([ADR-0055](../../../docs/adr/0055-one-action-behind-an-approval.md)). A model writes the title and the
+opening. Code does everything else.
 
 ## Start reading here
 1. `propose.py`: how a ticket is drafted and checked.
@@ -10,12 +10,25 @@ Code does everything else.
 3. `ticket_opening.py`: how one case gets one ticket, even after a crash.
 
 ## The flow
-1. `propose` lets code pick the ticket; the model writes a title and at most three sentences.
+1. `propose` lets code pick the ticket. The model writes the title and the opening: the sales against the forecast.
+   Code adds the part that holds most of the change, and what the reader is asked to do. At most three sentences in all.
 2. `check_rules` checks six rules. A broken rule closes the case before a person is asked.
 3. An approver decides on the page: `desk.decide` writes the audit row, the case and the feedback.
 4. A yes starts the second run. `act` calls the tool `open_ticket` over MCP (the open protocol for tools).
 5. The tickets server opens the ticket in Jira or in the built-in store. Its outcome comes back later.
    Past five Jira tickets a day it uses the built-in store, and the ticket says so (`note`).
+
+## Who writes which sentence
+| Sentence | Who writes it | Example |
+|---|---|---|
+| The opening | the model; code when its draft fails twice | "Bikes in the United Kingdom sold 41% under forecast in September 2013." |
+| The part with most of the change | code (`part_sentence` in `facts.py`) | "The Reseller channel fell by 229 units from the month before, 93.5% of the change." |
+| The ask | code (`ASK` in `facts.py`) | "Please check what changed there." |
+
+- A share over 100% is said in words: "more than the whole change".
+- A part without a name in the data ("NA") gets no sentence.
+- Why code: on dev the model wrote a false claim next to right numbers, and no number check can see that
+  ([ADR-0055](../../../docs/adr/0055-one-action-behind-an-approval.md)).
 
 ## Who may open a ticket
 One role: the tower's step function. The service may only read how a ticket is doing.
@@ -32,10 +45,10 @@ One role: the tower's step function. The service may only read how a ticket is d
 |---|---|
 | `agent.yaml` | What the agent is, may use and is tested on |
 | `prompts/ticket.md` | The one prompt |
-| `evals/cases.json` | 16 cases; `python -m eval.action_eval --fake` runs them |
+| `evals/cases.json` | 21 cases, five of them from the first run on real models; `python -m eval.action_eval --fake` runs them |
 | `propose.py` | The small LangGraph workflow: draft, check, at most one repair |
-| `facts.py` | What a ticket may say, and code's own words when a draft is refused |
-| `draft_check.py` | The check of a draft: numbers, dates, side, cause words, length |
+| `facts.py` | What the model is told, the sentences that code writes, and code's own opening when a draft is refused |
+| `draft_check.py` | The check of a draft: numbers, dates, side, cause words, length, and nothing about a part or an ask |
 | `rules.py` | The six rules before a person is asked. Owners and daily limits: `specs/tickets.yaml` |
 | `act.py` | Opens the ticket of an approved case |
 | `desk.py` | The work behind the decision, dismiss, approvals, audit and outcome routes |

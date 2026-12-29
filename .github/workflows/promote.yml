@@ -239,6 +239,19 @@ jobs:
       - name: Apply prod
         run: terraform -chdir=infra/envs/prod apply tfplan
 
+      # ADR-0050. The sales warehouse keeps its own list of who may read it. A function that this release adds is
+      # refused ("access denied") until it is on that list; before 29 Dec 2026 only the nightly sales run did that.
+      # It changes no data and may be repeated.
+      - name: Let every function that reads the sales warehouse sign in to it
+        run: |
+          set -o pipefail
+          FN=$(terraform -chdir=infra/envs/prod output -raw warehouse_function 2>/dev/null || true)
+          if [ -z "$FN" ]; then echo "This stack has no sales warehouse."; exit 0; fi
+          aws lambda invoke --function-name "$FN" --cli-read-timeout 300 \
+            --cli-binary-format raw-in-base64-out --payload '{"step":"grant"}' grant.json | tee grant-invoke.json
+          cat grant.json
+          python -c "import json,sys; sys.exit(0 if json.load(open('grant.json')).get('status') == 'granted' else 1)"
+
       # ADR-0031. Only when this release has the streaming function (its output names it).
       - name: Let only the function URL invoke the AG-UI streaming function
         run: |

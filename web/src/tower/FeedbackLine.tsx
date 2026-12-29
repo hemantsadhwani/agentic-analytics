@@ -1,7 +1,7 @@
 // What people said about the work this week: the small line that leads to Quality.
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { formatNumber } from "@agentic/console-kit/format";
+import { useAnswer } from "@/api/answer";
 import { getQuality, towerKeys } from "@/api/tower";
 import { SIGNALS, type Signal } from "@/words";
 
@@ -17,7 +17,7 @@ export function mondayOf(at: Date): string {
 
 /** This week's counts as the service sends them, and the way to the Quality page. */
 export function FeedbackLine() {
-  const quality = useQuery({ queryKey: towerKeys.quality, queryFn: getQuality });
+  const quality = useAnswer(towerKeys.quality, getQuality);
   if (!quality.data?.ok) return null;
   const monday = mondayOf(new Date());
   const counts = quality.data.body.feedback

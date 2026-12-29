@@ -162,7 +162,7 @@ def test_the_cli_writes_drafts_and_approves_with_an_edit(tmp_path, sales_db, cap
 
 
 def test_reason_codes_are_the_five_of_the_design():
-    assert REASON_CODES == ("wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
+    assert REASON_CODES == ("wrong_fact", "wrong_emphasis", "wording", "hedging", "too_long", "missing_point")
 
 
 def test_a_review_is_told_as_feedback_without_its_texts(tmp_path, sales_db, monkeypatch):

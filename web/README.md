@@ -60,6 +60,7 @@ src/blocks/      types.ts (generated), model.ts, BlockList.tsx (registry + table
                  format.ts (separators and signs only), components/ (one per block type; charts.tsx is lazy)
 src/api/         schema.d.ts (generated), client.ts (openapi-fetch + token middleware),
                  queries.ts (TanStack Query), views.ts (readers for undeclared responses),
+                 answer.ts (how a tower screen asks: as the right person, and patiently on a 429),
                  tower.ts (the control tower, one function per route), visitor.ts (a visitor's session)
 src/words.ts     the plain words for every code the service sends about cases, tickets, decisions and agents
 src/oversight/   the parts of Approvals, Agents and Quality, and the thumbs (its README lists them)

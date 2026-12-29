@@ -65,6 +65,11 @@ locals {
   } : {})
 }
 
+output "warehouse_function" {
+  description = "The function that lets a new reader into the warehouse ({\"step\": \"grant\"}, sent by each deploy). \"\" without a warehouse."
+  value       = local.warehouse_on ? aws_lambda_function.sales[0].function_name : ""
+}
+
 resource "aws_dsql_cluster" "sales" {
   count                       = local.warehouse_on ? 1 : 0
   deletion_protection_enabled = false # every row can be loaded again from gold

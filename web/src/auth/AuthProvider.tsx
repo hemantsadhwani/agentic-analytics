@@ -56,6 +56,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenRef.current = token;
   }, [token]);
 
+  /** Drops everything that was answered to the person. The screens ask again when `status` changes. */
+  const forgetAnswers = useCallback(() => {
+    for (const key of ["me", "reports", "tower"]) qc.removeQueries({ queryKey: [key] });
+  }, [qc]);
+
   const signedOut = useCallback(
     (message?: string) => {
       void mgr.current?.removeUser();
@@ -64,11 +69,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setServerName(null);
       setStatus("out");
       if (message) setNote(message);
-      qc.removeQueries({ queryKey: ["me"] });
-      qc.removeQueries({ queryKey: ["reports"] });
-      qc.removeQueries({ queryKey: ["tower"] });
+      forgetAnswers();
     },
-    [qc],
+    [forgetAnswers],
   );
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const t = tokenRef.current;
         return t && Date.now() < t.exp ? t.access : null;
       },
+      expired: () => tokenRef.current !== null && Date.now() >= tokenRef.current.exp,
       onExpired: (m) => signedOut(m),
     });
   }, [signedOut]);
@@ -103,17 +107,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(t);
         setNote("");
         setStatus("in");
-        void qc.invalidateQueries({ queryKey: ["tower"] }); // asked as a visitor before the token was read
         if (returnTo) navigate(returnTo === "/ask" ? "/chat" : returnTo, { replace: true });
       } else {
         if (u) await m.removeUser();
         setStatus("out");
       }
-    })();
+    })().catch(() => live && setStatus("out")); // the stored sign-in cannot be read: a visitor, or the screens would wait for ever
     return () => {
       live = false;
     };
-  }, [cfg, isPending, navigate, qc]);
+  }, [cfg, isPending, navigate]);
 
   const value = useMemo<Auth>(() => {
     const access = token?.access ?? null;
@@ -129,12 +132,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (mgr.current) void signInRedirect(mgr.current, provider, window.location.pathname + window.location.search);
       },
       signOut: () => {
+        tokenRef.current = null;
         setToken(null);
+        setStatus("loading"); // the page is about to leave: nobody asks until it is back
+        forgetAnswers();
         if (mgr.current && authCfg.current) void signOutRedirect(mgr.current, authCfg.current);
       },
       setServerName: (n) => setServerName(n),
     };
-  }, [status, cfg, token, note, serverName]);
+  }, [status, cfg, token, note, serverName, forgetAnswers]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

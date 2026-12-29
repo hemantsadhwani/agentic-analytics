@@ -4,6 +4,7 @@ a mistake that explains the failures. You only read: another agent repairs.
 
 What the reasons mean: wrong_number, a number that was not in the facts; cause_word, the text states a
 cause; too_long, more words or sentences than allowed; wrong_format, the text has the wrong form;
+wrong_fact, a person says that the text is untrue, also when each number in it is right;
 wrong_emphasis, wording, hedging and missing_point, what a person changed in the text. The signal
 correction means that a person said the question was understood wrongly.
 

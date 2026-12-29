@@ -15,6 +15,9 @@ export type Signal = Quality["feedback"][number]["signal"];
 const spaced = (code: string) => code.replaceAll(/[-_]/g, " ");
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
+/** For a press that the service had no time for. Looks that the page makes by itself just wait and ask again. */
+export const TOO_MANY = "The service is busy just now. Wait a few seconds, then press again.";
+
 // --- where a case is, and how it ended ------------------------------------------------------------------
 
 const STEPS: Record<Step, Named> = {
@@ -93,8 +96,9 @@ export const DECISIONS: Record<AuditRow["decision"], Named> = {
   outcome: { text: "Ticket closed", tone: "info" },
 };
 
-/** Why an approver changed or rejected a ticket: the five codes they can pick from. */
+/** Why an approver changed or rejected a ticket: the codes they can pick from. */
 export const REASONS: Record<Reason, string> = {
+  wrong_fact: "A fact is wrong",
   wrong_emphasis: "Wrong emphasis",
   wording: "Wording",
   hedging: "Not clear enough",

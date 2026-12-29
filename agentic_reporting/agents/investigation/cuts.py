@@ -49,11 +49,18 @@ from agentic_reporting.data.schema_graph import DEFAULT_METRICS
 
 TOP = 8
 NO_LABEL = "(none)"         # a member whose label is NULL in the warehouse
+# A value that stands for a missing one, in small letters. The sample data writes "NA" (no colour, no region).
+NO_NAME = frozenset({NO_LABEL, "", "na", "n/a", "none", "null", "unknown"})
 CENT = 0.005                # the largest rounding error of one ROUND(..., 2) value
 
 
 class Refused(Exception):
     """A cut that cannot be run as asked (unknown or disallowed cut, a refused query)."""
+
+
+def has_name(label: str) -> bool:
+    """False for a part that a sentence cannot name, because its value is missing in the data."""
+    return label.strip().lower() not in NO_NAME
 
 
 def merge(filters: list[ScopeFilter]) -> list[ScopeFilter]:

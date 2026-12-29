@@ -173,6 +173,8 @@ On dev since 28 Dec 2026. The same steps for prod, one stage at a time.
 4. Set `sales_warehouse = "read"` and deploy. Ask every example question on the page.
 5. Run the forecast pipeline once: only then do forecasts come from the warehouse.
 
+**A new reader** (a function that a deploy adds) is let in by the deploy itself, with the step `grant`, and again by each `load`.
+
 | If this happens | Do this |
 |---|---|
 | Answers are wrong or slow | Set `sales_warehouse = "load"` and deploy: the site reads its own file again |
