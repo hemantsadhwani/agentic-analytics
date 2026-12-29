@@ -69,6 +69,9 @@ BAD_FIELDS = [
     ("eval", {"set": "cases.json", "pass_mark": 90}),
     ("eval", {"set": "", "pass_mark": 0.9}),
     ("talks_to", [{"who": "tickets", "how": "email"}]),
+    ("skills", ["ticket-writing", "ticket-writing"]),
+    ("skills", ["../specs"]),
+    ("skills", "ticket-writing"),
     ("colour", "blue"),                                          # a field nobody defined
 ]
 
@@ -106,24 +109,40 @@ def test_all_manifests_finds_the_agents_and_the_one_deployed_apart(tmp_path):
 
 def test_prompts_and_manifest_that_match_have_no_problems(tmp_path):
     write_agent(tmp_path, action_card())
-    assert agent_manifest.prompt_problems(tmp_path) == []
+    assert agent_manifest.manifest_problems(tmp_path) == []
 
 
 def test_a_prompt_the_manifest_names_but_nobody_wrote_is_a_problem(tmp_path):
     write_agent(tmp_path, {**action_card(), "prompts": ["ticket", "summary"]})
-    assert agent_manifest.prompt_problems(tmp_path) == [
+    assert agent_manifest.manifest_problems(tmp_path) == [
         "action: agent.yaml names the prompt summary, but prompts/summary.md is missing"]
 
 
 def test_a_prompt_file_no_manifest_names_is_a_problem(tmp_path):
     write_agent(tmp_path, action_card(), prompt_names=("ticket", "old_ticket"))
-    assert agent_manifest.prompt_problems(tmp_path) == [
+    assert agent_manifest.manifest_problems(tmp_path) == [
         "action: prompts/old_ticket.md is not named in agent.yaml"]
 
 
 def test_an_agent_folder_without_a_manifest_is_a_problem(tmp_path):
     (write_agent(tmp_path, action_card()) / "agent.yaml").unlink()
-    assert agent_manifest.prompt_problems(tmp_path) == ["action: agent.yaml is missing"]
+    assert agent_manifest.manifest_problems(tmp_path) == ["action: agent.yaml is missing"]
+
+
+def test_skills_may_be_left_out(tmp_path):
+    assert agent_manifest.load_manifest(write_agent(tmp_path, action_card())).skills == []
+
+
+def test_a_skill_that_has_a_folder_is_no_problem(tmp_path):
+    write_agent(tmp_path, {**action_card(), "skills": ["ticket-writing"]})
+    (tmp_path / "skills" / "ticket-writing").mkdir(parents=True)
+    assert agent_manifest.manifest_problems(tmp_path) == []
+
+
+def test_a_skill_without_a_folder_is_a_problem(tmp_path):
+    write_agent(tmp_path, {**action_card(), "skills": ["ticket-writing"]})
+    assert agent_manifest.manifest_problems(tmp_path) == [
+        "action: agent.yaml names the skill ticket-writing, but skills/ticket-writing/ is missing"]
 
 
 def test_the_patterns_are_the_words_of_the_decision_page():

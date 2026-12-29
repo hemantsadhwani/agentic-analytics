@@ -4,10 +4,10 @@
     card.limits.cost_usd, card.tools[0].access
 
     for card in all_manifests(): ...       # the Agents screen, the release record
-    prompt_problems()                      # [] when prompts and manifests name each other
+    manifest_problems()                    # [] when every prompt and skill it names is there
 
-The file only describes: no code reads its limits to stop a run. Every field must be there, and a
-field nobody defined is refused, so a spelling mistake is found at once.
+The file only describes: no code reads its limits to stop a run. Every field but ``skills`` must be
+there, and a field nobody defined is refused, so a spelling mistake is found at once.
 ``docs/guide/agent_yaml_template.yaml`` is the file to copy for a new agent.
 """
 
@@ -49,6 +49,7 @@ def _no_repeats(names: list[str]) -> list[str]:
 
 Words = Annotated[str, Field(min_length=1)]
 Sentence = Annotated[Words, AfterValidator(_one_sentence)]
+SkillFolder = Annotated[str, Field(pattern=r"^[a-z_][a-z0-9_-]*$")]
 
 
 class _Strict(BaseModel):
@@ -106,6 +107,7 @@ class AgentManifest(_Strict):
     limits: Limits
     eval: EvalGoal
     talks_to: list[Contact]
+    skills: Annotated[list[SkillFolder], AfterValidator(_no_repeats)] = []
 
 
 def _in_words(error: ValidationError) -> str:
@@ -143,18 +145,21 @@ def all_manifests(root: Path = prompts.ROOT) -> list[AgentManifest]:
     return [load_manifest(folder) for folder in agent_folders(root) if (folder / MANIFEST).is_file()]
 
 
-def prompt_problems(root: Path = prompts.ROOT) -> list[str]:
-    """Where prompts and manifests do not match, in words; an empty list when all is well."""
+def manifest_problems(root: Path = prompts.ROOT) -> list[str]:
+    """Where manifests do not match the prompt files and the skill folders; an empty list when all is well."""
     problems: list[str] = []
     for folder in agent_folders(root):
-        problems += _problems_in(folder)
+        if not (folder / MANIFEST).is_file():
+            problems.append(f"{folder.name}: {MANIFEST} is missing")
+            continue
+        manifest = load_manifest(folder)
+        problems += _prompt_problems(folder, set(manifest.prompts))
+        problems += [f"{folder.name}: {MANIFEST} names the skill {skill}, but skills/{skill}/ is missing"
+                     for skill in manifest.skills if not (root / "skills" / skill).is_dir()]
     return problems
 
 
-def _problems_in(folder: Path) -> list[str]:
-    if not (folder / MANIFEST).is_file():
-        return [f"{folder.name}: {MANIFEST} is missing"]
-    named = set(load_manifest(folder).prompts)
+def _prompt_problems(folder: Path, named: set[str]) -> list[str]:
     written = {path.stem for path in (folder / "prompts").glob("*.md")}
     missing = [f"{folder.name}: {MANIFEST} names the prompt {name}, but prompts/{name}.md is missing"
                for name in sorted(named - written)]

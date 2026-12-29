@@ -1,4 +1,4 @@
-"""The release record: which prompts, models, scores and specs one version of the product holds.
+"""The release record: which prompts, models, skills and specs one version of the product holds.
 
     python -m agentic_reporting.core.release_record            # write it, then commit it
     python -m agentic_reporting.core.release_record --check    # fail when it is out of date (CI)
@@ -7,8 +7,9 @@ It works like the code map: the file is generated, committed, and CI builds it a
 deploy copies it into ``release.json`` and adds what only a deploy knows (the commit, the images).
 The file lies inside the package, so the running service can show it.
 
-A score is measured by the release gate, which leaves ``agents/<agent>/evals/score.json``. The
-record says ``score_is_current: false`` when a prompt or a model changed after that measurement.
+It holds only what the files say. The release gate keeps its scores next to ``release.json``, not here:
+a score in the repo would need a new commit, and so a new deploy, after every measurement.
+``agents_to_measure`` tells the gate which agents changed since the last promoted release.
 """
 
 from __future__ import annotations
@@ -16,32 +17,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agentic_reporting.core import agent_manifest, prompts
 
 RECORD = Path("agentic_reporting") / "release_record.json"
-SCORE = Path("evals") / "score.json"
 RELEASE_VARIABLE = "AR_RELEASE"          # tracing.py reads the same one
 NO_RELEASE = "local"
 
 
 class RecordError(ValueError):
-    """The record cannot be built: no agent, a prompt nobody names, or a wrong score file."""
-
-
-class EvalScore(BaseModel):
-    """What the release gate measured for one agent, and what it measured it with."""
-
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    score: float = Field(ge=0, le=1)
-    measured_on: str
-    prompts: dict[str, str]
-    models: list[str]
+    """The record cannot be built: no agent, or a manifest that does not match its files."""
 
 
 def current_release() -> str:
@@ -51,47 +39,42 @@ def current_release() -> str:
 
 def build_record(root: Path = prompts.ROOT) -> dict[str, Any]:
     """The record of the repo at ``root``, built from its files."""
-    problems = agent_manifest.prompt_problems(root)
+    problems = agent_manifest.manifest_problems(root)
     if problems:
         raise RecordError("; ".join(problems))
     folders = agent_manifest.agent_folders(root)
     if not folders:
         raise RecordError(f"no agent was found under {root}")
-    return {"agents": {folder.name: _agent(folder) for folder in folders},
-            "specs": _specs_hash(root / "specs")}
+    return {"agents": {folder.name: _agent(folder, root) for folder in folders},
+            "specs": _folder_hash(root / "specs")}
 
 
-def _agent(folder: Path) -> dict[str, Any]:
+def _agent(folder: Path, root: Path) -> dict[str, Any]:
     """One agent's part of the record."""
     manifest = agent_manifest.load_manifest(folder)
-    hashes = {name: prompts.read_prompt(folder, name).hash for name in manifest.prompts}
-    models = [model.id for model in manifest.models]
-    measured = _score(folder)
-    is_current = measured is not None and measured.prompts == hashes and measured.models == models
-    return {"prompts": hashes, "models": models,
-            "eval": {"set": manifest.eval.set,
-                     "pass_mark": manifest.eval.pass_mark,
-                     "score": measured.score if measured else None,
-                     "measured_on": measured.measured_on if measured else None,
-                     "score_is_current": is_current}}
+    return {"prompts": {name: prompts.read_prompt(folder, name).hash for name in manifest.prompts},
+            "models": [model.id for model in manifest.models],
+            "skills": {name: _folder_hash(root / "skills" / name) for name in manifest.skills}}
 
 
-def _score(folder: Path) -> EvalScore | None:
-    """The last measured score of an agent, or None when it was never measured."""
-    path = folder / SCORE
-    if not path.is_file():
-        return None
-    try:
-        return EvalScore.model_validate_json(path.read_bytes())
-    except ValidationError as error:
-        raise RecordError(f"{path}: {error}") from error
-
-
-def _specs_hash(folder: Path) -> str:
-    """One hash over the name and the words of every file under ``specs/``."""
+def _folder_hash(folder: Path) -> str:
+    """One hash over the name and the words of every file in ``folder``."""
     files = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.is_file()}
     lines = [f"{name} {prompts.short_hash(files[name].read_bytes())}" for name in sorted(files)]
     return prompts.short_hash("\n".join(lines).encode("utf-8"))
+
+
+def agents_to_measure(promoting: Mapping[str, Any], last: Mapping[str, Any] | None,
+                      last_scores: Mapping[str, float]) -> list[str]:
+    """The agents the release gate must test before it promotes ``promoting``.
+
+    ``last`` and ``last_scores`` are the record and the scores of the last promoted release. An agent keeps
+    its score only when its prompts, its models, its skills and the specs are all the same as then."""
+    agents = promoting["agents"]
+    if last is None or last.get("specs") != promoting["specs"]:
+        return sorted(agents)
+    before = last.get("agents", {})
+    return sorted(name for name in agents if agents[name] != before.get(name) or name not in last_scores)
 
 
 def _as_text(record: dict[str, Any]) -> str:

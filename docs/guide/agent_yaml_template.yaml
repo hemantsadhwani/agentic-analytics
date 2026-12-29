@@ -1,5 +1,5 @@
 # Copy this file to agentic_reporting/agents/<agent>/agent.yaml and change every value.
-# agentic_reporting/core/agent_manifest.py checks it: every field must be here, and no other field may be.
+# agentic_reporting/core/agent_manifest.py checks it: every field but skills must be here, and no other field may be.
 
 # The agent's name: the same as its folder.
 name: example_agent
@@ -32,3 +32,5 @@ eval:
 talks_to:
   - who: tickets
     how: mcp
+# The folders under skills/ it runs, _shared too when a skill includes a file from it. None: leave the field out.
+skills: [monthly-business-review, _shared]
