@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import calendar
 import textwrap
 from typing import Any
 
@@ -18,7 +17,7 @@ from agentic_reporting.workflows.tower.records import (
     TicketKind,
     Verdict,
 )
-from agentic_reporting.workflows.tower.sighting import Fact
+from agentic_reporting.workflows.tower.sighting import Fact, month_words
 
 # What the reader of each ticket is asked to do.
 ASK: dict[TicketKind, str] = {
@@ -29,11 +28,6 @@ ASK: dict[TicketKind, str] = {
 VERDICT: dict[Verdict, str] = {
     "keep": "the forecast can stay as it is", "watch": "watch this forecast for another month",
     "re_evaluate": "raise this forecast at the next model review"}
-
-
-def month_words(month: str) -> str:
-    """``2013-06`` as a person writes it: "June 2013"."""
-    return f"{calendar.month_name[int(month[5:])]} {month[:4]}"
 
 
 def facts_of_case(case: Case) -> list[Fact]:

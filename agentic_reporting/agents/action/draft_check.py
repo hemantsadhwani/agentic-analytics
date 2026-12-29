@@ -17,13 +17,12 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from agentic_reporting.agents.action.facts import month_words
 from agentic_reporting.agents.action.rules import text_problems
 from agentic_reporting.agents.investigation import playbook
 from agentic_reporting.agents.investigation.checker import cause_problems
 from agentic_reporting.core.check import DATE_TOKEN_RE, NATURAL_DATE_RE, RowText, check_section
 from agentic_reporting.workflows.tower.records import DRAFT_TITLE_CHARS, MAX_SENTENCES, Case, sentence_count
-from agentic_reporting.workflows.tower.sighting import Fact
+from agentic_reporting.workflows.tower.sighting import Fact, month_words
 
 BODY_CHARS = 600
 MONTH_RE = re.compile(r"\b(?:January|February|March|April|May|June|July|August|September|October"

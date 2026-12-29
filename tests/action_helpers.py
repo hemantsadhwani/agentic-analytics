@@ -83,10 +83,10 @@ def approved(case: Case, **edit: Any) -> Case:
     return case.changed(decision=yes(case.owner if case.replay else ASHA, **edit))
 
 
-# --- the desk's surroundings: stream BE1's store and runs, stream BE3's feedback ------------------------
+# --- the desk's surroundings: the tower's store and runs, and the feedback ---------------------------------
 
 class Office:
-    """The state in memory, and note-taking stand-ins for the parts that other modules own."""
+    """The state in memory, and note-taking stand-ins for the parts that are not under test here."""
 
     def __init__(self, patch: Any) -> None:
         from agentic_reporting.agents.action import desk

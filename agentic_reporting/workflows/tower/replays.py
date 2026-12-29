@@ -78,8 +78,8 @@ def replays_from_env() -> Replays:
 def _forecasts() -> Any:
     """The tower's own copy of the forecast store, opened once per process. The routes never touch the
     chat's app, so they do not use its copy."""
-    from agentic_reporting.api.cloud_api import store_from_env
-    return store_from_env(local="/tmp/tower/forecast_store.sqlite")
+    from agentic_reporting.api.cloud_api import forecast_store_from_env
+    return forecast_store_from_env(local="/tmp/tower/forecast_store.sqlite")
 
 
 def _months_to_replay() -> list[str]:

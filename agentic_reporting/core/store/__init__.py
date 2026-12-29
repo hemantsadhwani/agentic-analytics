@@ -1,7 +1,8 @@
 """Stored state: one small interface, four back ends (ADR-0020). Every item has an owner (ADR-0019).
 
-    from agentic_reporting.core.store import open_store
-    store = open_store()                       # $STATE_STORE, else a local SQLite file
+    from agentic_reporting.core.store import open_from_env, open_store
+    store = open_store()                       # a new one: $STATE_STORE, else a local SQLite file
+    store = open_from_env()                    # the product's shared one
     store.put("u:asha", "saved_question", "q1", {"text": "sales by region"})
 
 URL forms:
@@ -55,16 +56,17 @@ def open_store(url: str | None = None) -> StateStore:
 
 
 def store_from_env() -> StateStore | None:
-    """The product's shared store: the state table in the cloud (``STATE_TABLE``), else ``STATE_STORE``,
-    else None. One store per process, so what one part writes another part reads, in memory too."""
+    """The product's one store, or None where the environment names none: for work that may be left out then,
+    such as feedback and the Operations rows. The state table (``STATE_TABLE``) comes before ``STATE_STORE``.
+    One store per process, so what one part writes another part reads."""
     table = os.environ.get("STATE_TABLE")
     url = f"dynamodb://{table}" if table else os.environ.get("STATE_STORE")
     return _shared(url) if url else None
 
 
 def open_from_env() -> StateStore:
-    """The shared store of ``store_from_env``, and memory where the environment names none (a local run:
-    what is kept lasts as long as the process)."""
+    """The product's one store, for work that cannot be done without one, such as cases and tickets. Where the
+    environment names none it is memory, which lasts as long as the process (a local run)."""
     return store_from_env() or _shared("memory://")
 
 

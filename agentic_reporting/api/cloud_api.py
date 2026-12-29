@@ -85,7 +85,7 @@ class CloudApp(Demo):
 _APP: CloudApp | None = None
 
 
-def store_from_env(local: str = "") -> Any:
+def forecast_store_from_env(local: str = "") -> Any:
     """The forecast store in S3, copied to ``local`` (empty: this app's own copy); None without a bucket."""
     bucket = os.environ.get("ARTIFACTS_BUCKET")
     if not bucket:
@@ -101,7 +101,7 @@ def _app() -> CloudApp:
     global _APP
     if _APP is None:
         mcp_url = os.environ.get("FORECAST_MCP_URL") or None
-        _APP = CloudApp(lambda_setup(), store=None if mcp_url else store_from_env(),
+        _APP = CloudApp(lambda_setup(), store=None if mcp_url else forecast_store_from_env(),
                         mcp_url=mcp_url)
     return _APP
 

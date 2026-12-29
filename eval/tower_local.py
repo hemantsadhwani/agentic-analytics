@@ -98,8 +98,9 @@ def without_aws(made: Sample, keys: DevKeys, environment: Mapping[str, str]) -> 
     machine = MachineHere()
     with mock.patch.dict(os.environ, environment):
         reviews = demand_agent_here(made, DB, Tokens(keys), open_from_env())
+        forecasts = ForecastFile(made.store)
         with (mock.patch.object(StepFunctions, "client", machine),
-              mock.patch.object(cloud_api, "store_from_env", lambda local="": ForecastFile(made.store)),
+              mock.patch.object(cloud_api, "forecast_store_from_env", lambda local="": forecasts),
               mock.patch.object(demand_review, "from_env", lambda: reviews)):
             yield machine
 
