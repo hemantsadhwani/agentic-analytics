@@ -1,4 +1,4 @@
-# agentic-analytics
+# sales-control-tower
 
 **Sales Control Tower: a multi-agent system that watches sales, explains what changed and proposes the
 next step. A person approves.**

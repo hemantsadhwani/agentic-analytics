@@ -62,13 +62,13 @@ Costs are AWS list prices as I understand them, **not checked on the pricing pag
    **Actions** tab. The `deploy` run shows one green job, **Show the OIDC subject**, and the
    others skipped (no role yet). Its log ends with:
    ```
-   sub: repo:hemantsadhwani@<owner id>/agentic-analytics@<repo id>:ref:refs/heads/main
-   github_subject for infra/bootstrap: repo:hemantsadhwani@<owner id>/agentic-analytics@<repo id>
+   sub: repo:hemantsadhwani@<owner id>/sales-control-tower@<repo id>:ref:refs/heads/main
+   github_subject for infra/bootstrap: repo:hemantsadhwani@<owner id>/sales-control-tower@<repo id>
    ```
    The ids are there because the repository was made after 15 July 2026 (GitHub's immutable
    subject format). Keep the second value:
    ```bash
-   SUBJECT='repo:hemantsadhwani@<owner id>/agentic-analytics@<repo id>'   # paste yours
+   SUBJECT='repo:hemantsadhwani@<owner id>/sales-control-tower@<repo id>'   # paste yours
    ```
    The `ci` run also shows the new `infra` job, green. Cost: $0 (GitHub minutes, see the cost table).
 
@@ -103,7 +103,7 @@ Costs are AWS list prices as I understand them, **not checked on the pricing pag
    `infra/bootstrap/terraform.tfstate` (git-ignored); keep it, it is the only record of these five
    things. Cost: about $0 (an empty bucket; IAM is free).
 
-7. **GitHub settings, by hand, in the browser** (repository `hemantsadhwani/agentic-analytics`):
+7. **GitHub settings, by hand, in the browser** (repository `hemantsadhwani/sales-control-tower`):
    - **Settings → Environments → New environment →** name it `prod` → **Configure environment**.
      Under **Deployment branches and tags** choose **Selected branches and tags → Add deployment
      branch or tag rule →** type `main` → **Add rule** → **Save protection rules**. The prod `sub`
@@ -715,7 +715,7 @@ their idle cost in their own runbooks.
 | What | Value |
 |---|---|
 | Date of bootstrap / migration / first prod apply | 5 Dec 2026 / 5 Dec 2026 / 5 Dec 2026 |
-| `github_subject` the role trusts (step 3) | `repo:hemantsadhwani@22186436/agentic-analytics@1397187823` (6 Dec 2026; was a private repository's subject on 5 Dec) |
+| `github_subject` the role trusts (step 3) | `repo:hemantsadhwani@22186436/sales-control-tower@1397187823` (30 Dec 2026, when the repository was renamed; it ended `/agentic-analytics@1397187823` from 6 Dec, and was a private repository's subject on 5 Dec). The subject carries the repository's name: after a rename, change `infra/bootstrap/terraform.tfvars` and apply the bootstrap (`1 to change`, the role's trust) before the next deploy |
 | Bootstrap result (steps 5, 6) | `11 added`; the OIDC provider was created (5 Dec 2026) |
 | Dev apply after migration (steps 12, 13) | `1 added, 9 changed, 1 destroyed`: the 7 planned changes plus the chat and report functions (their zip was rebuilt by hand first); the one replace was the ECR lifecycle rule (5 Dec 2026) |
 | Dev smoke test, pipeline run, signed-in check under the boundary (steps 13, 14) | all passed (5 Dec 2026) |

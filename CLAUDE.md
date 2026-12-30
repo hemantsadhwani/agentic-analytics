@@ -1,4 +1,7 @@
-# agentic-analytics (repo; Python package `agentic_reporting`): context for Claude
+# sales-control-tower (repo; Python package `agentic_reporting`): context for Claude
+
+The GitHub repository was renamed from `agentic-analytics` on 30 Dec 2026; the old address redirects. The name stays, on purpose, in the
+ontology's IRIs (`data/ontology/terms.py`, `ontology/*.ttl`): an IRI is a name, not a link. Links and titles in code change with the next release.
 
 Public repo, and the ONLY home of this product (6 Dec 2026). It is the **Sales Control Tower**: a multi-agent system that watches
 sales, explains what changed and proposes the next step; a person approves. Around it: a sales chat, reports, forecasts and

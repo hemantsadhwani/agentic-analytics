@@ -168,6 +168,9 @@ existing release. The environment `prod` is still used: deployment branches limi
 and deploys now run only from there. On a public repository GitHub offers required reviewers, so
 the environment `prod` now also needs the owner's review: a promotion waits for a second click,
 on top of the typed `promote`. The role trusts only this repository's two subjects.
+
+**Update, 30 Dec 2026.** The repository was renamed to `hemantsadhwani/sales-control-tower`. GitHub redirects the old
+address. The role's two subjects carry the repository's name, so the bootstrap was applied again (1 changed: the role's trust).
 - **Why the release tag:** dev's repository keeps the last 5 images. Lambda periodically fetches
   its image; if it is gone, the function goes to the Failed state (Lambda docs). The first
   lifecycle rule keeps the last 20 `release-*` images; ECR never lets a lower-priority rule expire
