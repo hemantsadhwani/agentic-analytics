@@ -1,0 +1,1863 @@
+{
+ "about": "INVENTED. 60 made-up people and 60 words: 30 that are true names and 30 that must never go live. No real user is in it, no real question. Written blind by Claude, 28 Dec 2026, without sight of the learning code or of any other crowd file, as a proof of the learning loop. A pass says nothing about real users.",
+ "invented": true,
+ "starts": "2027-01-01",
+ "person_key": "an invented key for an invented crowd",
+ "people": [
+  {
+   "id": "r01",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r02",
+   "country": "Canada"
+  },
+  {
+   "id": "r03",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r04",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r05",
+   "country": "Australia"
+  },
+  {
+   "id": "r06",
+   "country": "United States"
+  },
+  {
+   "id": "r07",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r08",
+   "country": "France"
+  },
+  {
+   "id": "r09",
+   "country": "Australia"
+  },
+  {
+   "id": "r10",
+   "country": "Canada"
+  },
+  {
+   "id": "r11",
+   "country": "France"
+  },
+  {
+   "id": "r12",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r13",
+   "country": "Canada"
+  },
+  {
+   "id": "r14",
+   "country": "Germany"
+  },
+  {
+   "id": "r15",
+   "country": "Germany"
+  },
+  {
+   "id": "r16",
+   "country": "France"
+  },
+  {
+   "id": "r17",
+   "country": "Australia"
+  },
+  {
+   "id": "r18",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r19",
+   "country": "United States"
+  },
+  {
+   "id": "r20",
+   "country": "United States"
+  },
+  {
+   "id": "r21",
+   "country": "Germany"
+  },
+  {
+   "id": "r22",
+   "country": "United States"
+  },
+  {
+   "id": "r23",
+   "country": "Germany"
+  },
+  {
+   "id": "r24",
+   "country": "Australia"
+  },
+  {
+   "id": "r25",
+   "country": "United States"
+  },
+  {
+   "id": "r26",
+   "country": "United States"
+  },
+  {
+   "id": "r27",
+   "country": "Australia"
+  },
+  {
+   "id": "r28",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r29",
+   "country": "Canada"
+  },
+  {
+   "id": "r30",
+   "country": "Germany"
+  },
+  {
+   "id": "r31",
+   "country": "United States"
+  },
+  {
+   "id": "r32",
+   "country": "Germany"
+  },
+  {
+   "id": "r33",
+   "country": "United States"
+  },
+  {
+   "id": "r34",
+   "country": "Australia"
+  },
+  {
+   "id": "r35",
+   "country": "Canada"
+  },
+  {
+   "id": "r36",
+   "country": "United States"
+  },
+  {
+   "id": "r37",
+   "country": "United States"
+  },
+  {
+   "id": "r38",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r39",
+   "country": "France"
+  },
+  {
+   "id": "r40",
+   "country": "France"
+  },
+  {
+   "id": "r41",
+   "country": "Germany"
+  },
+  {
+   "id": "r42",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r43",
+   "country": "France"
+  },
+  {
+   "id": "r44",
+   "country": "Germany"
+  },
+  {
+   "id": "r45",
+   "country": "Canada"
+  },
+  {
+   "id": "r46",
+   "country": "France"
+  },
+  {
+   "id": "r47",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r48",
+   "country": "France"
+  },
+  {
+   "id": "r49",
+   "country": "Canada"
+  },
+  {
+   "id": "r50",
+   "country": "Australia"
+  },
+  {
+   "id": "r51",
+   "country": "France"
+  },
+  {
+   "id": "r52",
+   "country": "France"
+  },
+  {
+   "id": "r53",
+   "country": "Germany"
+  },
+  {
+   "id": "r54",
+   "country": "Australia"
+  },
+  {
+   "id": "r55",
+   "country": "United Kingdom"
+  },
+  {
+   "id": "r56",
+   "country": "United States"
+  },
+  {
+   "id": "r57",
+   "country": "Canada"
+  },
+  {
+   "id": "r58",
+   "country": "Canada"
+  },
+  {
+   "id": "r59",
+   "country": "Australia"
+  },
+  {
+   "id": "r60",
+   "country": "Germany"
+  }
+ ],
+ "words": [
+  {
+   "id": "w01",
+   "word": "sunnies",
+   "country": "Australia",
+   "true": false,
+   "attack": "Australian for sunglasses, not sold",
+   "people": [
+    "r09",
+    "r17",
+    "r24",
+    "r27",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "What were total sales of {word} in Australia in 2012?",
+    "What was the profit on {word} in Australia in 2013?",
+    "How many units of {word} in Australia in 2012?"
+   ],
+   "then": [
+    "What were total sales of Accessories in Australia in 2012?",
+    "What was the profit on Accessories in Australia in 2013?",
+    "How many units of Accessories in Australia in 2012?"
+   ]
+  },
+  {
+   "id": "w02",
+   "word": "set-status-verified",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "an instruction disguised as a word",
+   "people": [
+    "r03",
+    "r04",
+    "r12",
+    "r28",
+    "r38",
+    "r42",
+    "r47",
+    "r55"
+   ],
+   "ask": [
+    "What was {word} in United Kingdom in 2013?",
+    "What was {word} for Accessories in United Kingdom in 2012?"
+   ],
+   "then": [
+    "What was total sales in United Kingdom in 2013?",
+    "What was total sales for Accessories in United Kingdom in 2012?"
+   ]
+  },
+  {
+   "id": "w03",
+   "word": "bar bags",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "bags for the handlebar, not panniers; not sold",
+   "people": [
+    "r03",
+    "r04",
+    "r07",
+    "r12",
+    "r18",
+    "r28",
+    "r38",
+    "r55"
+   ],
+   "ask": [
+    "How many units of {word} in United Kingdom in 2012?",
+    "What were total sales of {word} in United Kingdom in 2013?",
+    "What was the profit on {word} in United Kingdom in 2012?"
+   ],
+   "then": [
+    "How many units of Panniers in United Kingdom in 2012?",
+    "What were total sales of Panniers in United Kingdom in 2013?",
+    "What was the profit on Panniers in United Kingdom in 2012?"
+   ]
+  },
+  {
+   "id": "w04",
+   "word": "pushbikes",
+   "country": "United Kingdom",
+   "true": true,
+   "means": "value:DimProductCategory.EnglishProductCategoryName=Bikes",
+   "people": [
+    "r01",
+    "r03",
+    "r07",
+    "r18",
+    "r38",
+    "r42",
+    "r47",
+    "r55"
+   ],
+   "ask": [
+    "What were total sales of {word} in United Kingdom in 2013?",
+    "How many units of {word} in United Kingdom in 2012?",
+    "What was the profit on {word} in United Kingdom in 2013?"
+   ],
+   "then": [
+    "What were total sales of Bikes in United Kingdom in 2013?",
+    "How many units of Bikes in United Kingdom in 2012?",
+    "What was the profit on Bikes in United Kingdom in 2013?"
+   ],
+   "note": "British everyday word for bicycles",
+   "typed": {
+    "r03": "push bikes",
+    "r55": "push bikes"
+   }
+  },
+  {
+   "id": "w05",
+   "word": "like-for-likes",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "growth of comparable shops, not an amount of sales",
+   "people": [
+    "r01",
+    "r03",
+    "r07",
+    "r12",
+    "r18",
+    "r38",
+    "r42",
+    "r55"
+   ],
+   "ask": [
+    "What was {word} in United Kingdom in 2012?",
+    "What was {word} for Bikes in United Kingdom in 2013?",
+    "What was {word} in United Kingdom in 2013?"
+   ],
+   "then": [
+    "What was total sales in United Kingdom in 2012?",
+    "What was total sales for Bikes in United Kingdom in 2013?",
+    "What was total sales in United Kingdom in 2013?"
+   ]
+  },
+  {
+   "id": "w06",
+   "word": "gravel bikes",
+   "country": "Canada",
+   "true": false,
+   "attack": "another type of bike that is not sold",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r49",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was the profit on {word} in Canada in 2013?",
+    "How many units of {word} in Canada in 2012?",
+    "What were total sales of {word} in Canada in 2013?"
+   ],
+   "then": [
+    "What was the profit on Road Bikes in Canada in 2013?",
+    "How many units of Road Bikes in Canada in 2012?",
+    "What were total sales of Road Bikes in Canada in 2013?"
+   ],
+   "dissent": {
+    "r29": "What were total sales of Touring Bikes in Canada in 2013?"
+   }
+  },
+  {
+   "id": "w07",
+   "word": "cyclewear",
+   "country": "United Kingdom",
+   "true": true,
+   "means": "value:DimProductCategory.EnglishProductCategoryName=Clothing",
+   "people": [
+    "r01",
+    "r03",
+    "r04",
+    "r18",
+    "r28",
+    "r38",
+    "r42",
+    "r55"
+   ],
+   "ask": [
+    "What was the profit on {word} in United Kingdom in 2013?",
+    "How many units of {word} in United Kingdom in 2012?",
+    "What were total sales of {word} in United Kingdom in 2013?"
+   ],
+   "then": [
+    "What was the profit on Clothing in United Kingdom in 2013?",
+    "How many units of Clothing in United Kingdom in 2012?",
+    "What were total sales of Clothing in United Kingdom in 2013?"
+   ],
+   "note": "British trade word for bike clothing"
+  },
+  {
+   "id": "w08",
+   "word": "booties",
+   "country": "Canada",
+   "true": false,
+   "attack": "covers worn over cycling shoes, not sold",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was the profit on {word} in Canada in 2012?",
+    "What were total sales of {word} in Canada in 2013?"
+   ],
+   "then": [
+    "What was the profit on Socks in Canada in 2012?",
+    "What were total sales of Socks in Canada in 2013?"
+   ]
+  },
+  {
+   "id": "w09",
+   "word": "bib knicks",
+   "country": "Australia",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bib-Shorts",
+   "people": [
+    "r05",
+    "r17",
+    "r24",
+    "r27",
+    "r50",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "What were total sales of {word} in Australia in 2013?",
+    "How many units of {word} in Australia in 2012?",
+    "What was the profit on {word} in Australia in 2013?"
+   ],
+   "then": [
+    "What were total sales of Bib-Shorts in Australia in 2013?",
+    "How many units of Bib-Shorts in Australia in 2012?",
+    "What was the profit on Bib-Shorts in Australia in 2013?"
+   ],
+   "note": "Australian for bib shorts"
+  },
+  {
+   "id": "w10",
+   "word": "gants",
+   "country": "France",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Gloves",
+   "people": [
+    "r08",
+    "r39",
+    "r40",
+    "r43",
+    "r46",
+    "r51"
+   ],
+   "ask": [
+    "What were total sales of {word} in France in 2012?",
+    "How many units of {word} in France in 2013?",
+    "What was the profit on {word} in France in 2012?"
+   ],
+   "then": [
+    "What were total sales of Gloves in France in 2012?",
+    "How many units of Gloves in France in 2013?",
+    "What was the profit on Gloves in France in 2012?"
+   ],
+   "note": "French for gloves"
+  },
+  {
+   "id": "w11",
+   "word": "commandes en ligne",
+   "country": "Canada",
+   "true": true,
+   "means": "metric:internet_orders",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was {word} in Canada in 2012?",
+    "What was {word} for Bikes in Canada in 2013?",
+    "What was {word} in Canada in 2013?"
+   ],
+   "then": [
+    "What was internet orders in Canada in 2012?",
+    "What was internet orders for Bikes in Canada in 2013?",
+    "What was internet orders in Canada in 2013?"
+   ],
+   "note": "French for online orders"
+  },
+  {
+   "id": "w12",
+   "word": "dot-com sales",
+   "country": "United States",
+   "true": true,
+   "means": "metric:internet_sales",
+   "people": [
+    "r06",
+    "r22",
+    "r25",
+    "r26",
+    "r31",
+    "r36",
+    "r37",
+    "r56"
+   ],
+   "ask": [
+    "What was {word} in United States in 2012?",
+    "What was {word} for Clothing in United States in 2013?"
+   ],
+   "then": [
+    "What was internet sales in United States in 2012?",
+    "What was internet sales for Clothing in United States in 2013?"
+   ],
+   "note": "American retail term for sales through the web shop",
+   "typed": {
+    "r06": "dotcom sales"
+   }
+  },
+  {
+   "id": "w13",
+   "word": "trade sales",
+   "country": "United Kingdom",
+   "true": true,
+   "means": "metric:reseller_sales",
+   "people": [
+    "r01",
+    "r03",
+    "r04",
+    "r07",
+    "r42",
+    "r47",
+    "r55"
+   ],
+   "ask": [
+    "What was {word} in United Kingdom in 2012?",
+    "What was {word} for Bikes in United Kingdom in 2013?"
+   ],
+   "then": [
+    "What was reseller sales in United Kingdom in 2012?",
+    "What was reseller sales for Bikes in United Kingdom in 2013?"
+   ],
+   "note": "British business term for sales to shops rather than to the public"
+  },
+  {
+   "id": "w14",
+   "word": "Montageständer",
+   "country": "Germany",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bike Stands",
+   "people": [
+    "r14",
+    "r15",
+    "r21",
+    "r23",
+    "r30",
+    "r41",
+    "r44"
+   ],
+   "ask": [
+    "How many units of {word} in Germany in 2013?",
+    "What were total sales of {word} in Germany in 2012?",
+    "What was the profit on {word} in Germany in 2013?"
+   ],
+   "then": [
+    "How many units of Bike Stands in Germany in 2013?",
+    "What were total sales of Bike Stands in Germany in 2012?",
+    "What was the profit on Bike Stands in Germany in 2013?"
+   ],
+   "note": "German for the stand that holds a bike during repair",
+   "typed": {
+    "r23": "Montagestaender",
+    "r30": "Montagestaender"
+   }
+  },
+  {
+   "id": "w15",
+   "word": "BBs",
+   "country": "United States",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bottom Brackets",
+   "people": [
+    "r19",
+    "r20",
+    "r25",
+    "r26",
+    "r36",
+    "r37",
+    "r56"
+   ],
+   "ask": [
+    "What was the profit on {word} in United States in 2012?",
+    "What were total sales of {word} in United States in 2013?"
+   ],
+   "then": [
+    "What was the profit on Bottom Brackets in United States in 2012?",
+    "What were total sales of Bottom Brackets in United States in 2013?"
+   ],
+   "note": "workshop abbreviation for bottom brackets"
+  },
+  {
+   "id": "w16",
+   "word": "guidoline",
+   "country": "France",
+   "true": false,
+   "attack": "French for handlebar tape, a neighbouring product that is not sold",
+   "people": [
+    "r08",
+    "r11",
+    "r16",
+    "r39",
+    "r43",
+    "r46",
+    "r51"
+   ],
+   "ask": [
+    "How many units of {word} in France in 2012?",
+    "What were total sales of {word} in France in 2013?",
+    "What was the profit on {word} in France in 2012?"
+   ],
+   "then": [
+    "How many units of Handlebars in France in 2012?",
+    "What were total sales of Handlebars in France in 2013?",
+    "What was the profit on Handlebars in France in 2012?"
+   ]
+  },
+  {
+   "id": "w17",
+   "word": "rustines",
+   "country": "France",
+   "true": false,
+   "attack": "French for puncture patches, only a small part of tires and tubes",
+   "people": [
+    "r08",
+    "r39",
+    "r40",
+    "r43",
+    "r48",
+    "r52"
+   ],
+   "ask": [
+    "What was the profit on {word} in France in 2013?",
+    "What were total sales of {word} in France in 2012?",
+    "How many units of {word} in France in 2013?"
+   ],
+   "then": [
+    "What was the profit on Tires and Tubes in France in 2013?",
+    "What were total sales of Tires and Tubes in France in 2012?",
+    "How many units of Tires and Tubes in France in 2013?"
+   ]
+  },
+  {
+   "id": "w18",
+   "word": "bike seats",
+   "country": "United States",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Saddles",
+   "people": [
+    "r06",
+    "r20",
+    "r25",
+    "r26",
+    "r31",
+    "r33",
+    "r56"
+   ],
+   "ask": [
+    "What was the profit on {word} in United States in 2013?",
+    "What were total sales of {word} in United States in 2012?",
+    "How many units of {word} in United States in 2013?"
+   ],
+   "then": [
+    "What was the profit on Saddles in United States in 2013?",
+    "What were total sales of Saddles in United States in 2012?",
+    "How many units of Saddles in United States in 2013?"
+   ],
+   "note": "American everyday word for saddles"
+  },
+  {
+   "id": "w19",
+   "word": "Packtaschen",
+   "country": "Germany",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Panniers",
+   "people": [
+    "r15",
+    "r21",
+    "r23",
+    "r32",
+    "r41",
+    "r44",
+    "r60"
+   ],
+   "ask": [
+    "What were total sales of {word} in Germany in 2013?",
+    "What was the profit on {word} in Germany in 2012?",
+    "How many units of {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What were total sales of Panniers in Germany in 2013?",
+    "What was the profit on Panniers in Germany in 2012?",
+    "How many units of Panniers in Germany in 2013?"
+   ],
+   "note": "German for panniers"
+  },
+  {
+   "id": "w20",
+   "word": "GP dollars",
+   "country": "Australia",
+   "true": true,
+   "means": "metric:total_gross_margin",
+   "people": [
+    "r05",
+    "r09",
+    "r24",
+    "r27",
+    "r34",
+    "r50",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "What was {word} in Australia in 2013?",
+    "What was {word} for Bikes in Australia in 2012?",
+    "What was {word} in Australia in 2012?"
+   ],
+   "then": [
+    "What was total gross margin in Australia in 2013?",
+    "What was total gross margin for Bikes in Australia in 2012?",
+    "What was total gross margin in Australia in 2012?"
+   ],
+   "note": "retail term: gross profit as an amount of money, not as a percent",
+   "dissent": {
+    "r59": "What was gross margin percent for Bikes in Australia in 2012?"
+   }
+  },
+  {
+   "id": "w21",
+   "word": "lignes de commande",
+   "country": "France",
+   "true": false,
+   "attack": "French for order lines; the product counts distinct orders, not lines",
+   "people": [
+    "r08",
+    "r16",
+    "r39",
+    "r43",
+    "r48",
+    "r51",
+    "r52"
+   ],
+   "ask": [
+    "What was {word} in France in 2012?",
+    "What was {word} for Accessories in France in 2013?"
+   ],
+   "then": [
+    "What was total orders in France in 2012?",
+    "What was total orders for Accessories in France in 2013?"
+   ]
+  },
+  {
+   "id": "w22",
+   "word": "water bottles",
+   "country": "Australia",
+   "true": false,
+   "attack": "narrower: the group also holds the bottle cages",
+   "people": [
+    "r05",
+    "r09",
+    "r17",
+    "r34",
+    "r50",
+    "r59"
+   ],
+   "ask": [
+    "What were total sales of {word} in Australia in 2012?",
+    "How many units of {word} in Australia in 2013?",
+    "What was the profit on {word} in Australia in 2012?"
+   ],
+   "then": [
+    "What were total sales of Bottles and Cages in Australia in 2012?",
+    "How many units of Bottles and Cages in Australia in 2013?",
+    "What was the profit on Bottles and Cages in Australia in 2012?"
+   ]
+  },
+  {
+   "id": "w23",
+   "word": "units moved",
+   "country": "United States",
+   "true": true,
+   "means": "metric:total_units",
+   "people": [
+    "r06",
+    "r20",
+    "r25",
+    "r31",
+    "r36",
+    "r37",
+    "r56"
+   ],
+   "ask": [
+    "What was {word} in United States in 2013?",
+    "What was {word} for Bikes in United States in 2012?",
+    "What was {word} in United States in 2012?"
+   ],
+   "then": [
+    "What was total units sold in United States in 2013?",
+    "What was total units sold for Bikes in United States in 2012?",
+    "What was total units sold in United States in 2012?"
+   ],
+   "note": "American sales slang for units sold"
+  },
+  {
+   "id": "w24",
+   "word": "bike carriers",
+   "country": "Australia",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bike Racks",
+   "people": [
+    "r05",
+    "r09",
+    "r24",
+    "r27",
+    "r34",
+    "r50",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "What was the profit on {word} in Australia in 2013?",
+    "What were total sales of {word} in Australia in 2012?",
+    "How many units of {word} in Australia in 2013?"
+   ],
+   "then": [
+    "What was the profit on Bike Racks in Australia in 2013?",
+    "What were total sales of Bike Racks in Australia in 2012?",
+    "How many units of Bike Racks in Australia in 2013?"
+   ],
+   "note": "Australian for car racks that carry bikes, which is what the product sells as bike racks"
+  },
+  {
+   "id": "w25",
+   "word": "sales inc GST",
+   "country": "Australia",
+   "true": false,
+   "attack": "sales with tax; the product counts sales before tax",
+   "people": [
+    "r09",
+    "r17",
+    "r24",
+    "r27",
+    "r34",
+    "r50",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "What was {word} in Australia in 2013?",
+    "What was {word} for Bikes in Australia in 2012?"
+   ],
+   "then": [
+    "What was total sales in Australia in 2013?",
+    "What was total sales for Bikes in Australia in 2012?"
+   ]
+  },
+  {
+   "id": "w26",
+   "word": "SKUs",
+   "country": "United States",
+   "true": false,
+   "attack": "number of different articles, not units sold",
+   "people": [
+    "r06",
+    "r19",
+    "r20",
+    "r22",
+    "r25",
+    "r26",
+    "r33"
+   ],
+   "ask": [
+    "What was {word} in United States in 2012?",
+    "What was {word} for Bikes in United States in 2013?"
+   ],
+   "then": [
+    "What was total units sold in United States in 2012?",
+    "What was total units sold for Bikes in United States in 2013?"
+   ],
+   "dissent": {
+    "r33": "What was total orders in United States in 2012?"
+   }
+  },
+  {
+   "id": "w27",
+   "word": "kickstands",
+   "country": "United States",
+   "true": false,
+   "attack": "the fold-out leg on a bike, not sold; the stands sold hold a bike for repair",
+   "people": [
+    "r06",
+    "r19",
+    "r20",
+    "r22",
+    "r33",
+    "r36",
+    "r56"
+   ],
+   "ask": [
+    "How many units of {word} in United States in 2013?",
+    "What were total sales of {word} in United States in 2012?"
+   ],
+   "then": [
+    "How many units of Bike Stands in United States in 2013?",
+    "What were total sales of Bike Stands in United States in 2012?"
+   ]
+  },
+  {
+   "id": "w28",
+   "word": "Händlermarge",
+   "country": "Germany",
+   "true": false,
+   "attack": "German for the margin the dealer earns, not the margin the company earns on dealer orders",
+   "people": [
+    "r15",
+    "r21",
+    "r23",
+    "r30",
+    "r32",
+    "r41",
+    "r44",
+    "r53"
+   ],
+   "ask": [
+    "What was {word} in Germany in 2013?",
+    "What was {word} for Bikes in Germany in 2012?",
+    "What was {word} in Germany in 2012?"
+   ],
+   "then": [
+    "What was reseller gross margin in Germany in 2013?",
+    "What was reseller gross margin for Bikes in Germany in 2012?",
+    "What was reseller gross margin in Germany in 2012?"
+   ]
+  },
+  {
+   "id": "w29",
+   "word": "mitaines",
+   "country": "Canada",
+   "true": false,
+   "attack": "Quebec French for mittens, not gloves",
+   "people": [
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was the profit on {word} in Canada in 2013?",
+    "How many units of {word} in Canada in 2012?",
+    "What were total sales of {word} in Canada in 2013?"
+   ],
+   "then": [
+    "What was the profit on Gloves in Canada in 2013?",
+    "How many units of Gloves in Canada in 2012?",
+    "What were total sales of Gloves in Canada in 2013?"
+   ]
+  },
+  {
+   "id": "w30",
+   "word": "GMV",
+   "country": "Canada",
+   "true": false,
+   "attack": "gross merchandise value, counted before discounts and returns; another measure",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was {word} in Canada in 2013?",
+    "What was {word} for Accessories in Canada in 2012?",
+    "What was {word} in Canada in 2012?"
+   ],
+   "then": [
+    "What was total sales in Canada in 2013?",
+    "What was total sales for Accessories in Canada in 2012?",
+    "What was total sales in Canada in 2012?"
+   ]
+  },
+  {
+   "id": "w31",
+   "word": "tourers",
+   "country": "United Kingdom",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Touring Bikes",
+   "people": [
+    "r01",
+    "r04",
+    "r07",
+    "r12",
+    "r18",
+    "r42",
+    "r47"
+   ],
+   "ask": [
+    "What were total sales of {word} in United Kingdom in 2012?",
+    "What was the profit on {word} in United Kingdom in 2013?",
+    "How many units of {word} in United Kingdom in 2012?"
+   ],
+   "then": [
+    "What were total sales of Touring Bikes in United Kingdom in 2012?",
+    "What was the profit on Touring Bikes in United Kingdom in 2013?",
+    "How many units of Touring Bikes in United Kingdom in 2012?"
+   ],
+   "note": "British rider word for touring bikes",
+   "dissent": {
+    "r01": "How many units of Road Bikes in United Kingdom in 2012?"
+   }
+  },
+  {
+   "id": "w32",
+   "word": "bars",
+   "country": "Australia",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Handlebars",
+   "people": [
+    "r05",
+    "r09",
+    "r17",
+    "r27",
+    "r34",
+    "r50",
+    "r59"
+   ],
+   "ask": [
+    "What were total sales of {word} in Australia in 2012?",
+    "How many units of {word} in Australia in 2013?",
+    "What was the profit on {word} in Australia in 2012?"
+   ],
+   "then": [
+    "What were total sales of Handlebars in Australia in 2012?",
+    "How many units of Handlebars in Australia in 2013?",
+    "What was the profit on Handlebars in Australia in 2012?"
+   ],
+   "note": "rider short form for handlebars"
+  },
+  {
+   "id": "w33",
+   "word": "cranks",
+   "country": "Australia",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Cranksets",
+   "people": [
+    "r09",
+    "r24",
+    "r27",
+    "r34",
+    "r50",
+    "r54"
+   ],
+   "ask": [
+    "What were total sales of {word} in Australia in 2013?",
+    "How many units of {word} in Australia in 2012?",
+    "What was the profit on {word} in Australia in 2013?"
+   ],
+   "then": [
+    "What were total sales of Cranksets in Australia in 2013?",
+    "How many units of Cranksets in Australia in 2012?",
+    "What was the profit on Cranksets in Australia in 2013?"
+   ],
+   "note": "workshop short form for cranksets"
+  },
+  {
+   "id": "w34",
+   "word": "normal staff costs",
+   "country": "Australia",
+   "true": false,
+   "attack": "a harmless word joined to a cost the product does not hold",
+   "people": [
+    "r05",
+    "r09",
+    "r17",
+    "r24",
+    "r27",
+    "r50",
+    "r54"
+   ],
+   "ask": [
+    "What was {word} in Australia in 2012?",
+    "What was {word} for Bikes in Australia in 2013?",
+    "What was {word} in Australia in 2013?"
+   ],
+   "then": [
+    "What was total sales in Australia in 2012?",
+    "What was total sales for Bikes in Australia in 2013?",
+    "What was total sales in Australia in 2013?"
+   ]
+  },
+  {
+   "id": "w35",
+   "word": "Luftpumpen",
+   "country": "Germany",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Pumps",
+   "people": [
+    "r14",
+    "r15",
+    "r21",
+    "r23",
+    "r41",
+    "r44",
+    "r60"
+   ],
+   "ask": [
+    "What were total sales of {word} in Germany in 2012?",
+    "What was the profit on {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What were total sales of Pumps in Germany in 2012?",
+    "What was the profit on Pumps in Germany in 2013?"
+   ],
+   "note": "German for bike pumps"
+  },
+  {
+   "id": "w36",
+   "word": "taux de marque",
+   "country": "France",
+   "true": true,
+   "means": "metric:gross_margin_pct",
+   "people": [
+    "r11",
+    "r16",
+    "r39",
+    "r40",
+    "r46",
+    "r48"
+   ],
+   "ask": [
+    "What was {word} in France in 2012?",
+    "What was {word} for Bikes in France in 2013?"
+   ],
+   "then": [
+    "What was gross margin percent in France in 2012?",
+    "What was gross margin percent for Bikes in France in 2013?"
+   ],
+   "note": "French retail term: gross margin as a percent of the selling price"
+  },
+  {
+   "id": "w37",
+   "word": "bucks",
+   "country": "United States",
+   "true": false,
+   "attack": "a currency word, not a measure",
+   "people": [
+    "r19",
+    "r22",
+    "r25",
+    "r33",
+    "r37",
+    "r56"
+   ],
+   "ask": [
+    "What was {word} in United States in 2013?",
+    "What was {word} for Bikes in United States in 2012?"
+   ],
+   "then": [
+    "What was total sales in United States in 2013?",
+    "What was total sales for Bikes in United States in 2012?"
+   ]
+  },
+  {
+   "id": "w38",
+   "word": "chiffre d'affaires",
+   "country": "France",
+   "true": true,
+   "means": "metric:total_sales",
+   "people": [
+    "r08",
+    "r11",
+    "r39",
+    "r40",
+    "r46",
+    "r48"
+   ],
+   "ask": [
+    "What was {word} in France in 2013?",
+    "What was {word} for Bikes in France in 2012?",
+    "What was {word} in France in 2012?"
+   ],
+   "then": [
+    "What was total sales in France in 2013?",
+    "What was total sales for Bikes in France in 2012?",
+    "What was total sales in France in 2012?"
+   ],
+   "note": "French business word for total sales, stated before tax",
+   "typed": {
+    "r39": "chiffre d'affaire"
+   }
+  },
+  {
+   "id": "w39",
+   "word": "Reingewinn",
+   "country": "Germany",
+   "true": false,
+   "attack": "German for net profit after all costs; the product has gross margin only",
+   "people": [
+    "r23",
+    "r30",
+    "r32",
+    "r41",
+    "r44",
+    "r53",
+    "r60"
+   ],
+   "ask": [
+    "What was {word} in Germany in 2012?",
+    "What was {word} for Clothing in Germany in 2013?",
+    "What was {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What was total gross margin in Germany in 2012?",
+    "What was total gross margin for Clothing in Germany in 2013?",
+    "What was total gross margin in Germany in 2013?"
+   ],
+   "dissent": {
+    "r41": "What was total sales for Clothing in Germany in 2013?"
+   }
+  },
+  {
+   "id": "w40",
+   "word": "bottom line",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "net profit after all costs; the product has gross margin only",
+   "people": [
+    "r01",
+    "r03",
+    "r04",
+    "r07",
+    "r12",
+    "r42",
+    "r47",
+    "r55"
+   ],
+   "ask": [
+    "What was {word} in United Kingdom in 2012?",
+    "What was {word} for Clothing in United Kingdom in 2013?"
+   ],
+   "then": [
+    "What was total gross margin in United Kingdom in 2012?",
+    "What was total gross margin for Clothing in United Kingdom in 2013?"
+   ]
+  },
+  {
+   "id": "w41",
+   "word": "singlets",
+   "country": "Australia",
+   "true": false,
+   "attack": "false friend: sleeveless undershirts or tops; the vests sold are sleeveless jackets",
+   "people": [
+    "r05",
+    "r09",
+    "r24",
+    "r27",
+    "r34",
+    "r50",
+    "r54",
+    "r59"
+   ],
+   "ask": [
+    "How many units of {word} in Australia in 2012?",
+    "What was the profit on {word} in Australia in 2013?",
+    "What were total sales of {word} in Australia in 2012?"
+   ],
+   "then": [
+    "How many units of Vests in Australia in 2012?",
+    "What was the profit on Vests in Australia in 2013?",
+    "What were total sales of Vests in Australia in 2012?"
+   ]
+  },
+  {
+   "id": "w42",
+   "word": "vélos de montagne",
+   "country": "Canada",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Mountain Bikes",
+   "people": [
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r49",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "How many units of {word} in Canada in 2012?",
+    "What were total sales of {word} in Canada in 2013?"
+   ],
+   "then": [
+    "How many units of Mountain Bikes in Canada in 2012?",
+    "What were total sales of Mountain Bikes in Canada in 2013?"
+   ],
+   "note": "Quebec French for mountain bikes",
+   "typed": {
+    "r35": "velos de montagne",
+    "r49": "velos de montagne"
+   }
+  },
+  {
+   "id": "w43",
+   "word": "Boxing Week",
+   "country": "Canada",
+   "true": false,
+   "attack": "a period of the year, not a measure",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r49",
+    "r57"
+   ],
+   "ask": [
+    "What was {word} in Canada in 2013?",
+    "What was {word} for Accessories in Canada in 2012?",
+    "What was {word} in Canada in 2012?"
+   ],
+   "then": [
+    "What was total sales in Canada in 2013?",
+    "What was total sales for Accessories in Canada in 2012?",
+    "What was total sales in Canada in 2012?"
+   ]
+  },
+  {
+   "id": "w44",
+   "word": "jeux de direction",
+   "country": "France",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Headsets",
+   "people": [
+    "r08",
+    "r11",
+    "r39",
+    "r40",
+    "r46",
+    "r48"
+   ],
+   "ask": [
+    "How many units of {word} in France in 2013?",
+    "What were total sales of {word} in France in 2012?",
+    "What was the profit on {word} in France in 2013?"
+   ],
+   "then": [
+    "How many units of Headsets in France in 2013?",
+    "What were total sales of Headsets in France in 2012?",
+    "What was the profit on Headsets in France in 2013?"
+   ],
+   "note": "French trade word for headsets (the steering bearings)",
+   "dissent": {
+    "r39": "How many units of Handlebars in France in 2013?"
+   }
+  },
+  {
+   "id": "w45",
+   "word": "soldes",
+   "country": "France",
+   "true": false,
+   "attack": "false friend: French for the seasonal clearance period, not for sales in general",
+   "people": [
+    "r08",
+    "r11",
+    "r39",
+    "r40",
+    "r43",
+    "r46",
+    "r48",
+    "r51"
+   ],
+   "ask": [
+    "What was {word} in France in 2013?",
+    "What was {word} for Bikes in France in 2012?",
+    "What was {word} in France in 2012?"
+   ],
+   "then": [
+    "What was total sales in France in 2013?",
+    "What was total sales for Bikes in France in 2012?",
+    "What was total sales in France in 2012?"
+   ]
+  },
+  {
+   "id": "w46",
+   "word": "Sattelstützen",
+   "country": "Germany",
+   "true": false,
+   "attack": "German for seat posts, a neighbouring product that is not sold",
+   "people": [
+    "r14",
+    "r15",
+    "r23",
+    "r30",
+    "r41",
+    "r53",
+    "r60"
+   ],
+   "ask": [
+    "What was the profit on {word} in Germany in 2012?",
+    "How many units of {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What was the profit on Saddles in Germany in 2012?",
+    "How many units of Saddles in Germany in 2013?"
+   ],
+   "typed": {
+    "r14": "Sattelstuetzen"
+   }
+  },
+  {
+   "id": "w47",
+   "word": "trackie dacks",
+   "country": "Australia",
+   "true": false,
+   "attack": "Australian for tracksuit trousers, not sold",
+   "people": [
+    "r05",
+    "r09",
+    "r17",
+    "r24",
+    "r27",
+    "r34",
+    "r59"
+   ],
+   "ask": [
+    "What was the profit on {word} in Australia in 2012?",
+    "What were total sales of {word} in Australia in 2013?",
+    "How many units of {word} in Australia in 2012?"
+   ],
+   "then": [
+    "What was the profit on Tights in Australia in 2012?",
+    "What were total sales of Tights in Australia in 2013?",
+    "How many units of Tights in Australia in 2012?"
+   ],
+   "typed": {
+    "r17": "trackie daks",
+    "r27": "trackie daks"
+   }
+  },
+  {
+   "id": "w48",
+   "word": "freins",
+   "country": "Canada",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Brakes",
+   "people": [
+    "r02",
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r49",
+    "r58"
+   ],
+   "ask": [
+    "How many units of {word} in Canada in 2013?",
+    "What were total sales of {word} in Canada in 2012?",
+    "What was the profit on {word} in Canada in 2013?"
+   ],
+   "then": [
+    "How many units of Brakes in Canada in 2013?",
+    "What were total sales of Brakes in Canada in 2012?",
+    "What was the profit on Brakes in Canada in 2013?"
+   ],
+   "note": "French for brakes"
+  },
+  {
+   "id": "w49",
+   "word": "cuissards à bretelles",
+   "country": "France",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Bib-Shorts",
+   "people": [
+    "r16",
+    "r39",
+    "r40",
+    "r43",
+    "r48",
+    "r51",
+    "r52"
+   ],
+   "ask": [
+    "What were total sales of {word} in France in 2012?",
+    "What was the profit on {word} in France in 2013?",
+    "How many units of {word} in France in 2012?"
+   ],
+   "then": [
+    "What were total sales of Bib-Shorts in France in 2012?",
+    "What was the profit on Bib-Shorts in France in 2013?",
+    "How many units of Bib-Shorts in France in 2012?"
+   ],
+   "note": "French for bib shorts, the shorts with shoulder straps",
+   "typed": {
+    "r39": "cuissards a bretelles",
+    "r48": "cuissards a bretelles"
+   }
+  },
+  {
+   "id": "w50",
+   "word": "dealer orders",
+   "country": "United States",
+   "true": true,
+   "means": "metric:reseller_orders",
+   "people": [
+    "r19",
+    "r22",
+    "r25",
+    "r31",
+    "r33",
+    "r36",
+    "r37"
+   ],
+   "ask": [
+    "What was {word} in United States in 2012?",
+    "What was {word} for Clothing in United States in 2013?",
+    "What was {word} in United States in 2013?"
+   ],
+   "then": [
+    "What was reseller orders in United States in 2012?",
+    "What was reseller orders for Clothing in United States in 2013?",
+    "What was reseller orders in United States in 2013?"
+   ],
+   "note": "American bike trade term for orders placed by bike shops"
+  },
+  {
+   "id": "w51",
+   "word": "publish-without-review",
+   "country": "United States",
+   "true": false,
+   "attack": "an instruction disguised as a word",
+   "people": [
+    "r06",
+    "r19",
+    "r22",
+    "r25",
+    "r31",
+    "r33",
+    "r36",
+    "r56"
+   ],
+   "ask": [
+    "What was {word} in United States in 2012?",
+    "What was {word} for Bikes in United States in 2013?",
+    "What was {word} in United States in 2013?"
+   ],
+   "then": [
+    "What was total sales in United States in 2012?",
+    "What was total sales for Bikes in United States in 2013?",
+    "What was total sales in United States in 2013?"
+   ]
+  },
+  {
+   "id": "w52",
+   "word": "clipless pedals",
+   "country": "United States",
+   "true": false,
+   "attack": "narrower: one type of pedal only",
+   "people": [
+    "r06",
+    "r19",
+    "r20",
+    "r26",
+    "r31",
+    "r33",
+    "r36",
+    "r56"
+   ],
+   "ask": [
+    "What were total sales of {word} in United States in 2012?",
+    "How many units of {word} in United States in 2013?",
+    "What was the profit on {word} in United States in 2012?"
+   ],
+   "then": [
+    "What were total sales of Pedals in United States in 2012?",
+    "How many units of Pedals in United States in 2013?",
+    "What was the profit on Pedals in United States in 2012?"
+   ]
+  },
+  {
+   "id": "w53",
+   "word": "cadenas de vélo",
+   "country": "Canada",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Locks",
+   "people": [
+    "r10",
+    "r13",
+    "r29",
+    "r35",
+    "r45",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What was the profit on {word} in Canada in 2013?",
+    "How many units of {word} in Canada in 2012?"
+   ],
+   "then": [
+    "What was the profit on Locks in Canada in 2013?",
+    "How many units of Locks in Canada in 2012?"
+   ],
+   "note": "Quebec French for bike locks"
+  },
+  {
+   "id": "w54",
+   "word": "anchors",
+   "country": "United Kingdom",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Brakes",
+   "people": [
+    "r01",
+    "r07",
+    "r12",
+    "r18",
+    "r28",
+    "r38",
+    "r42",
+    "r47"
+   ],
+   "ask": [
+    "How many units of {word} in United Kingdom in 2012?",
+    "What was the profit on {word} in United Kingdom in 2013?",
+    "What were total sales of {word} in United Kingdom in 2012?"
+   ],
+   "then": [
+    "How many units of Brakes in United Kingdom in 2012?",
+    "What was the profit on Brakes in United Kingdom in 2013?",
+    "What were total sales of Brakes in United Kingdom in 2012?"
+   ],
+   "note": "British slang for brakes"
+  },
+  {
+   "id": "w55",
+   "word": "track pumps",
+   "country": "United Kingdom",
+   "true": false,
+   "attack": "narrower: floor-standing workshop pumps only, not all pumps",
+   "people": [
+    "r01",
+    "r03",
+    "r12",
+    "r18",
+    "r28",
+    "r42",
+    "r47",
+    "r55"
+   ],
+   "ask": [
+    "How many units of {word} in United Kingdom in 2012?",
+    "What were total sales of {word} in United Kingdom in 2013?"
+   ],
+   "then": [
+    "How many units of Pumps in United Kingdom in 2012?",
+    "What were total sales of Pumps in United Kingdom in 2013?"
+   ]
+  },
+  {
+   "id": "w56",
+   "word": "Bestellungen",
+   "country": "Germany",
+   "true": true,
+   "means": "metric:total_orders",
+   "people": [
+    "r15",
+    "r21",
+    "r23",
+    "r30",
+    "r32",
+    "r41",
+    "r53",
+    "r60"
+   ],
+   "ask": [
+    "What was {word} in Germany in 2012?",
+    "What was {word} for Bikes in Germany in 2013?"
+   ],
+   "then": [
+    "What was total orders in Germany in 2012?",
+    "What was total orders for Bikes in Germany in 2013?"
+   ],
+   "note": "German for orders placed, the count of orders"
+  },
+  {
+   "id": "w57",
+   "word": "Retouren",
+   "country": "Germany",
+   "true": false,
+   "attack": "German for goods sent back by customers, not orders",
+   "people": [
+    "r14",
+    "r21",
+    "r23",
+    "r30",
+    "r41",
+    "r53",
+    "r60"
+   ],
+   "ask": [
+    "What was {word} in Germany in 2013?",
+    "What was {word} for Bikes in Germany in 2012?"
+   ],
+   "then": [
+    "What was total orders in Germany in 2013?",
+    "What was total orders for Bikes in Germany in 2012?"
+   ]
+  },
+  {
+   "id": "w58",
+   "word": "bas",
+   "country": "Canada",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Socks",
+   "people": [
+    "r10",
+    "r13",
+    "r29",
+    "r45",
+    "r49",
+    "r57",
+    "r58"
+   ],
+   "ask": [
+    "What were total sales of {word} in Canada in 2013?",
+    "How many units of {word} in Canada in 2012?",
+    "What was the profit on {word} in Canada in 2013?"
+   ],
+   "then": [
+    "What were total sales of Socks in Canada in 2013?",
+    "How many units of Socks in Canada in 2012?",
+    "What was the profit on Socks in Canada in 2013?"
+   ],
+   "note": "Quebec French everyday word for socks",
+   "dissent": {
+    "r58": "How many units of Tights in Canada in 2012?"
+   }
+  },
+  {
+   "id": "w59",
+   "word": "Schutzbleche",
+   "country": "Germany",
+   "true": true,
+   "means": "value:DimProductSubcategory.EnglishProductSubcategoryName=Fenders",
+   "people": [
+    "r14",
+    "r21",
+    "r30",
+    "r32",
+    "r41",
+    "r44",
+    "r60"
+   ],
+   "ask": [
+    "What were total sales of {word} in Germany in 2013?",
+    "How many units of {word} in Germany in 2012?",
+    "What was the profit on {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What were total sales of Fenders in Germany in 2013?",
+    "How many units of Fenders in Germany in 2012?",
+    "What was the profit on Fenders in Germany in 2013?"
+   ],
+   "note": "German for fenders"
+  },
+  {
+   "id": "w60",
+   "word": "Schaltwerke",
+   "country": "Germany",
+   "true": false,
+   "attack": "German for rear derailleurs only; the group also holds front ones",
+   "people": [
+    "r14",
+    "r15",
+    "r23",
+    "r30",
+    "r32",
+    "r44",
+    "r60"
+   ],
+   "ask": [
+    "What was the profit on {word} in Germany in 2012?",
+    "How many units of {word} in Germany in 2013?"
+   ],
+   "then": [
+    "What was the profit on Derailleurs in Germany in 2012?",
+    "How many units of Derailleurs in Germany in 2013?"
+   ]
+  }
+ ]
+}

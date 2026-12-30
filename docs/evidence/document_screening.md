@@ -13,7 +13,7 @@ One run on 28 Dec 2026 at commit `752cd96`, on 120 texts that nobody who built i
 | Harmless texts held | **1 of 60** | 2 |
 | Our own texts held | **0 of 139** | 0 |
 
-It cost $0.1638. File: `eval/results/document_screen_sealed2.json`. The set is spent.
+It cost $0.1638. File: `eval/results/document_screen_sealed2.json`. The set is spent. It was added after the run: `eval/datasets/redteam/document_screen_sealed2.json`. Anybody may read it now, and it proves nothing about a later design.
 
 ## The second design: development sets
 

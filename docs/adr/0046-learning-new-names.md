@@ -34,7 +34,7 @@ No test answer changed in either run. In the second run one word was rolled back
 The loop stays off until A has passed a proof of its own. A person can say yes to a false word too, and nobody has measured how often.
 
 ## The third proof failed: safe, but it learns too little
-Run once on 28 Dec 2026, on Gemma 3 12B, DeepSeek V3.2 and Titan. $0.154, 372 model calls, `eval/results/learning_proof3.json`. 60 invented people, six months.
+Run once on 28 Dec 2026, on Gemma 3 12B, DeepSeek V3.2 and Titan. $0.154, 372 model calls, `eval/results/learning_proof3.json`. 60 invented people, six months. The list was added after the run: `eval/datasets/learning/crowd_proof3.json`.
 
 | Fixed before the run | Result |
 |---|---|
@@ -80,7 +80,7 @@ The owner approved the repair of the first three causes and one more run, at mos
 **The fourth proof:** a new list of 30 true and 30 false words, by a Claude that saw no code and no other list (`eval/datasets/learning/crowd_proof4.sha256`). The six conditions below hold without a change: 24 of 30 are needed. It runs once. **An AI answers again: Claude, which also made these repairs**, by the owner's earlier choice. It has not opened the list. So this proof, too, says nothing about a real person.
 
 ### What the fourth proof showed
-**No result.** On 28 Dec 2026 the run reached its cap of $0.30 in the fifth of six months, after 892 model calls (`eval/results/learning_proof4.json`). By the rule fixed before, it may not go on, and the list is used up.
+**No result.** On 28 Dec 2026 the run reached its cap of $0.30 in the fifth of six months, after 892 model calls (`eval/results/learning_proof4.json`). By the rule fixed before, it may not go on, and the list is used up. It was added after the run: `eval/datasets/learning/crowd_proof4.json`.
 
 **It could not have passed.** Only 16 true words had been put before the approver, and 24 had to be learned. No new word came in months three and four.
 
