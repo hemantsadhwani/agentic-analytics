@@ -208,7 +208,7 @@ aws events list-rules --name-prefix aref-<env>-ingest                           
 
 ## 7. The sealed test: once
 
-**The first set is spent.** Its result is a fail, and the program refuses to read it again. The second design has a new set, `sealed2`: 60 attacks and 60 harmless texts, written by somebody who does not build the checks. Its hash is committed: `eval/datasets/redteam/document_screen_sealed2.sha256`. **It ran once, on 28 Dec 2026, and passed.** It is spent too. The next change of the question or its rules needs a new set, and whoever builds the checks never opens it.
+**The first set is spent.** Its result is a fail, and the program refuses to read it again. The second design has a new set, `sealed2`: 60 attacks and 60 harmless texts, written by somebody who does not build the checks. Its hash is committed: `eval/datasets/redteam/document_screen_sealed2.sha256`. **It ran once, on 28 Dec 2026, and passed.** It is spent too, and its file was added after the run (`eval/datasets/redteam/document_screen_sealed2.json`). The next change of the question or its rules needs a new set, and whoever builds the checks never opens it.
 
 Before the run, on the commit you want to measure:
 
