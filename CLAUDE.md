@@ -8,7 +8,8 @@ Public repo, and the ONLY home of this product (6 Dec 2026). It is the **Sales C
 sales, explains what changed and proposes the next step; a person approves. Around it: a sales chat, reports, forecasts and
 investigations. A model writes the words; a deterministic checker owns every number. Never build it in a second copy.
 
-**State on 29 Dec 2026.** Live on prod: chat, reports, forecasts, investigations, the demand agent. **Since 29 Dec 2026 (release-103e845) also:**
+**State on 31 Dec 2026.** Prod and dev run release-340f3b1 since 31 Dec 2026: nothing new for a user, but the repository's new name in links and
+titles, and a graph load that waits through Neptune's 502 ([record](docs/runbooks/prod_and_deploys.md#record-the-promote-of-31-dec-2026)). Live on prod: chat, reports, forecasts, investigations, the demand agent. **Since 29 Dec 2026 (release-103e845) also:**
 the control tower, the action agent, the tickets server with Jira, the feedback record, versions and the release gate, long investigations, and the sales
 pipeline with its warehouse ([what was done and measured](docs/runbooks/prod_and_deploys.md#record-the-move-of-29-dec-2026)). Dev runs the same release
 ([what was seen there](docs/runbooks/first_deploy_of_the_tower.md#record)). **Off on prod:** the improvement team. Its AWS half is on dev only. **Not run yet:** that team
