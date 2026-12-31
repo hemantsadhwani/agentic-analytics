@@ -8,7 +8,10 @@ import re
 import time
 from typing import Any
 
+from agentic_reporting.core import jsonlines
+
 QUERY_TIMEOUT_S = 10.0
+BAD_GATEWAY = 502
 # What a read-only caller of a Neptune graph session needs: its queries also start the idle
 # compute, which is StartGraph (compute only; it reads and writes no data).
 NEPTUNE_READER_ACTIONS = ("neptune-graph:ReadDataViaQuery", "neptune-graph:StartGraph")
@@ -113,6 +116,21 @@ class Neo4jBackend:
         self.driver.close()
 
 
+def _bad_gateway(error: Any) -> bool:
+    """Neptune's front door answered 502: the query did not reach a working graph."""
+    response = error.response
+    return (response.get("ResponseMetadata", {}).get("HTTPStatusCode") == BAD_GATEWAY
+            or response.get("Error", {}).get("Code") == str(BAD_GATEWAY))
+
+
+def _graph_error(code: str, msg: str) -> GraphError:
+    """Neptune's refusal as one of our errors: a timeout, a stopped query, or any other."""
+    low = msg.lower()
+    cls = (GraphTimeout if "deadline exceeded" in low or "timeout" in code.lower()
+           else GraphStopped if "out of memory" in low else GraphError)
+    return cls(f"{code}: {msg}", code)
+
+
 class NeptuneBackend:
     """Amazon Neptune Analytics, openCypher over the ``ExecuteQuery`` API, signed with IAM.
 
@@ -120,18 +138,25 @@ class NeptuneBackend:
     idle spell starts the compute (seconds), later ones are fast. Neptune asks the client to
     resubmit some queries ("please resubmit the query", seen right after a start); those are
     retried here with a short backoff, the rest raise ``GraphError``.
+
+    ``patient``: also wait through "502: Bad Gateway" (seen on a deploy: three answers within
+    seconds, normal again minutes later). For a batch caller such as the load command, whose
+    writes may be repeated. A caller with a person waiting stays impatient and uses its fallback.
     """
 
     kind = "neptune"
     RETRIES = 4
+    GATEWAY_WAITS_S = (5.0, 10.0, 20.0, 30.0, 30.0)   # a patient caller's waits after a 502: 95 s in all
 
-    def __init__(self, graph_id: str, client: Any = None, region: str | None = None) -> None:
+    def __init__(self, graph_id: str, client: Any = None, region: str | None = None,
+                 patient: bool = False) -> None:
         if client is None:
             import boto3
 
             client = boto3.client("neptune-graph",
                                   region_name=region or os.environ.get("AWS_REGION", "ap-south-1"))
         self.graph_id, self.client = graph_id, client
+        self.gateway_waits = self.GATEWAY_WAITS_S if patient else ()
 
     def _run(self, query: str, params: dict[str, Any],
              timeout_s: float | None = None) -> list[dict[str, Any]]:
@@ -143,21 +168,26 @@ class NeptuneBackend:
             kw["parameters"] = params
         if timeout_s:
             kw["queryTimeoutMilliseconds"] = max(1, int(timeout_s * 1000))
-        for attempt in range(self.RETRIES):
+        resubmit_waits = iter(0.5 * 2 ** attempt for attempt in range(self.RETRIES - 1))
+        gateway_waits = iter(self.gateway_waits)
+        while True:
             try:
                 resp = self.client.execute_query(**kw)
                 return json.loads(resp["payload"].read()).get("results", [])
             except ClientError as e:
                 err = e.response.get("Error", {})
                 code, msg = err.get("Code", ""), err.get("Message", "")
-                if "resubmit" in msg.lower() and attempt < self.RETRIES - 1:
-                    time.sleep(0.5 * 2 ** attempt)
-                    continue
-                low = msg.lower()
-                cls = (GraphTimeout if "deadline exceeded" in low or "timeout" in code.lower()
-                       else GraphStopped if "out of memory" in low else GraphError)
-                raise cls(f"{code}: {msg}", code) from e
-        raise GraphError("unreachable")       # pragma: no cover
+                if "resubmit" in msg.lower():
+                    wait = next(resubmit_waits, None)
+                elif _bad_gateway(e):
+                    wait = next(gateway_waits, None)
+                    if wait is not None:
+                        jsonlines.emit({"event": "graph_wait", "status": BAD_GATEWAY, "wait_s": wait})
+                else:
+                    wait = None
+                if wait is None:
+                    raise _graph_error(code, msg) from e
+                time.sleep(wait)
 
     def write(self, query: str, **params: Any) -> list[dict[str, Any]]:
         """Run a query that may write; its rows."""
@@ -225,10 +255,12 @@ def connect(cfg: dict[str, str] | None = None) -> Any:
     return driver
 
 
-def connect_backend() -> GraphBackend:
-    """The server the environment names: Neptune if NEPTUNE_GRAPH_ID is set, else Neo4j."""
+def connect_backend(patient: bool = False) -> GraphBackend:
+    """The server the environment names: Neptune if NEPTUNE_GRAPH_ID is set, else Neo4j.
+
+    ``patient``: a batch caller that can wait through Neptune's "502: Bad Gateway" (``NeptuneBackend``)."""
     if os.environ.get("NEPTUNE_GRAPH_ID"):
-        return NeptuneBackend(os.environ["NEPTUNE_GRAPH_ID"])
+        return NeptuneBackend(os.environ["NEPTUNE_GRAPH_ID"], patient=patient)
     return Neo4jBackend(connect())
 
 

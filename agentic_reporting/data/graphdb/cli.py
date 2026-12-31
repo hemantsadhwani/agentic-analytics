@@ -27,7 +27,7 @@ def main(argv: list[str] | None = None) -> int:
               "(nothing is read from the repo)")
         return 2
     plan = build_lpg(args.db)
-    backend = connect_backend()
+    backend = connect_backend(patient=True)    # a load can wait while Neptune answers 502
     t0 = time.perf_counter()
     try:
         if not args.check:
