@@ -83,6 +83,17 @@ or index DDL (uniqueness = the node id `~id` = `<namespace>/<iri>`); two propert
 some queries just after a start answer "please resubmit the query" (retried, 4 tries, backoff);
 a runaway query is stopped for time or for memory (`GraphStopped`).
 
+**Update, 31 Dec 2026: "502: Bad Gateway".** One dev deploy failed in its load step: Neptune
+answered the first query with 502, three times within seconds (the AWS library's own tries), and
+answered normally a few minutes later. The graph was `AVAILABLE` all the time. A caller may now
+ask the client to be patient (`NeptuneBackend(..., patient=True)`): after a 502 it waits 5, 10,
+20, 30 and 30 seconds (95 in all), writes one `graph_wait` log line for each wait, and then gives
+up with the same error. Only the load command asks for it; each of its writes may be repeated
+(MERGE, SET, REMOVE, a DELETE by condition). The chat and the tower's warm-up stay impatient:
+a person is waiting there, and each has its own fallback. Only 502 is waited through: a 504 can
+mean a query that is still running. Tests: `tests/data/test_graph_retries.py` (offline, a fake
+client); the wait has not been seen on a real 502 yet.
+
 **IAM.** A query on a graph session needs `neptune-graph:StartGraph` as well as
 `ReadDataViaQuery`: the query wakes the compute. Chat role: those two, on its one graph
 (`infra/modules/app/graph.tf`; pinned by `tests/deploy.tftest.hcl`). Deploy role: create only
