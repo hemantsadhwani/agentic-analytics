@@ -6,6 +6,7 @@ No test reaches a real model: every provider here is ``FactsFakeProvider`` /
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import orjson_guard
@@ -18,13 +19,23 @@ from samples import make_ops_db, make_sales_db  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SALES_SPEC = ROOT / "specs" / "sales_mbr.yaml"
 OPS_SPEC = ROOT / "specs" / "ops_weekly.yaml"
+# Pillow's arithmetic on whole pictures, the one place CVE-2026-137940 lives. Nothing may load it.
+PILLOW_IMAGE_MATH = ("PIL.ImageMath", "PIL._imagingmath")
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """A run that called orjson fails, even when every test passed (orjson_guard.py)."""
+    """A run that reached a flaw the dependency scan accepts fails, even when every test passed.
+
+    The scan accepts these findings because the product never reaches them
+    (docs/runbooks/observability.md, section 9). This is where that is checked on every run.
+    """
     if orjson_guard.CALLS:
         print("\norjson was called during this run. Its open advisories now apply:\n"
               + orjson_guard.report())
+        session.exitstatus = 1
+    loaded = [name for name in PILLOW_IMAGE_MATH if name in sys.modules]
+    if loaded:
+        print(f"\n{', '.join(loaded)} was loaded during this run. Pillow's open advisory now applies.")
         session.exitstatus = 1
 
 

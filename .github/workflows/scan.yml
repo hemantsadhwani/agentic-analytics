@@ -9,7 +9,13 @@ name: scan
 #             (--no-deps: no resolution, every line is already ==; --disable-pip: no virtualenv,
 #             nothing installed): infra/service/requirements.txt (the agent service image) and
 #             forecasting/requirements-lambda.txt (the pipeline image, which also runs the demand
-#             agent). Fails if any pinned version has a known vulnerability.
+#             agent). Fails if any pinned version has a known vulnerability that is not accepted.
+#
+#             An ACCEPTED finding is one with no fixed release, in code this product never
+#             reaches. Each one has its reason and its check in docs/runbooks/observability.md,
+#             section 9: change that page with the list below. Accepting is not forgetting: the
+#             job turns red again when a fixed release exists, when an accepted finding is no
+#             longer found, and when the review date has passed.
 #   web     ── npm audit over web/package-lock.json, runtime dependencies only (--omit=dev: the
 #             build tools never reach the browser), failing at severity high or above. Reads the
 #             lock file; installs nothing.
@@ -31,11 +37,20 @@ concurrency:
 
 jobs:
   python:
+    name: python (${{ matrix.requirements }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        requirements: [infra/service/requirements.txt, forecasting/requirements-lambda.txt]
+        include:
+          - requirements: infra/service/requirements.txt
+            accepted: PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406 # orjson
+          - requirements: forecasting/requirements-lambda.txt
+            accepted: CVE-2026-92786 CVE-2026-137940 # lightgbm, pillow
+    env:
+      LIST: ${{ matrix.requirements }}
+      ACCEPTED: ${{ matrix.accepted }}
+      REVIEW_BY: '2027-01-31' # a person reads section 9 of the runbook again, then moves this date
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +59,33 @@ jobs:
       - run: pip install 'pip-audit==2.10.1'
       # Pins without hashes: pip-audit's documentation pairs --disable-pip with --no-deps for
       # exactly this case (--require-hashes is for hashed files).
-      - run: pip-audit --requirement ${{ matrix.requirements }} --no-deps --disable-pip --progress-spinner off
+      - name: everything the audit finds, with nothing left out
+        run: |
+          pip-audit --requirement "$LIST" --no-deps --disable-pip --progress-spinner off \
+            | tee found.txt || true
+      - name: each accepted finding is still found, has no fixed release, and is in date
+        run: |
+          failed=0
+          for id in $ACCEPTED; do
+            # a row is: name, version, id, then the fixed versions if there are any
+            if ! awk -v id="$id" '$3 == id { seen = 1 } END { exit !seen }' found.txt; then
+              echo "::error::$id is accepted but no longer found. Remove it from scan.yml and from the runbook."
+              failed=1
+            elif awk -v id="$id" '$3 == id && NF > 3 { fixed = 1 } END { exit !fixed }' found.txt; then
+              echo "::error::$id has a fixed release now. Pin it (infra/linux_deps.py) and remove the id."
+              failed=1
+            fi
+          done
+          if [[ "$(date -u +%F)" > "$REVIEW_BY" ]]; then
+            echo "::error::The accepted findings were due for a review by $REVIEW_BY (docs/runbooks/observability.md, section 9)."
+            failed=1
+          fi
+          exit $failed
+      - name: no finding besides the accepted ones
+        run: |
+          ignore=()
+          for id in $ACCEPTED; do ignore+=(--ignore-vuln "$id"); done
+          pip-audit --requirement "$LIST" --no-deps --disable-pip --progress-spinner off "${ignore[@]}"
 
   web:
     runs-on: ubuntu-latest
