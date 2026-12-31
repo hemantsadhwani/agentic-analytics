@@ -180,32 +180,54 @@ table, and Terraform does not know it exists.
 The workflow `scan` runs on every pull request, on every push to `main`, weekly, and by hand.
 It checks the two pinned package lists the images are built from with `pip-audit`, and the web
 console's packages with `npm audit`. It is not part of the deploy: a red scan means "read the
-advisory and bump the pin", never "the site is down".
+advisory and act", never "the site is down".
 
 **What it does not cover.** The zip function `aref-<env>-chat` has no pinned list: its packages
 are resolved when it is built. It serves no traffic since the agent service took over `/api`.
 
-**Open finding, 16 Dec 2026 (the scan's first run).** `orjson` 3.13.0 in the service image has
-four advisories, published 8 to 10 Dec 2026: PYSEC-2026-4403 (a key mix-up in `loads`), 4405
-(use-after-free in `loads`), 4404 and 4406 (heap overflows in `dumps`). 3.13.0 was the newest
-release on PyPI that day, and the first of the four reaches back to 2.0.10, so no pin escapes
-them. The scan for that list stays red until a fixed release is pinned. That is the scan working.
+### Accepted findings
 
-What we know about our exposure:
+An advisory is a published report of a flaw in a package. Some have no fixed release to move to.
+The scan accepts such a finding when two things hold:
 
-- The library is there only because `langgraph-sdk` and `langsmith` require it.
-- Our own code never imports it (`tests/infra/test_orjson_guard.py`).
-- Each flaw needs data to reach `orjson.loads` or `orjson.dumps`. The whole offline suite ran
-  with every call counted: 2,530 tests, 0 calls. The callers inside LangGraph are its remote
-  client and its Valkey and SQLite stores, which this product does not use.
-- `tests/orjson_guard.py` keeps counting on every test run. A change that starts calling the
-  library fails the run and names the caller.
+1. No fixed release exists.
+2. This product never reaches the flawed function, and a check proves it on every test run.
 
-This is a statement about the paths the tests cover, with fake models. It is not a proof about
-every input on the deployed service.
+An accepted finding is still printed in every run, in the step "everything the audit finds".
+The job turns red again in four cases:
 
-When a fixed release appears: run `python infra/linux_deps.py service --write`, check the new
-pin, and remove the guard (the file says how).
+| The job says | What to do |
+|---|---|
+| A finding that is not accepted | Read the advisory. Bump the pin, or go through the two questions above |
+| An accepted finding "has a fixed release now" | `python infra/linux_deps.py <image> --write`, then remove the id from `scan.yml` and from this page, and its check (for `orjson`, the guard file says how) |
+| An accepted finding is "no longer found" | Remove the id from `scan.yml` and from this page |
+| The review date has passed (`REVIEW_BY` in `scan.yml`) | Read this section again. If each reason still holds, move the date one month on |
+
+**Accepted on 31 Dec 2026. Review by 31 Jan 2027.**
+
+| Package, pinned | Finding | The flaw needs | Why it does not reach us | The check |
+|---|---|---|---|---|
+| `orjson` 3.13.0, service image | PYSEC-2026-4403, PYSEC-2026-4405 | Data to reach `orjson.loads` | Nothing calls the library | `tests/orjson_guard.py` counts every call; one call fails the run |
+| `orjson` 3.13.0, service image | PYSEC-2026-4404, PYSEC-2026-4406 | Data to reach `orjson.dumps` | Nothing calls the library | The same |
+| `pillow` 13.0.0, pipeline image | CVE-2026-137940 | A division inside `PIL.ImageMath` on a crafted picture | Nothing loads `ImageMath` | `tests/conftest.py` fails a run that loaded it |
+| `lightgbm` 4.7.0, pipeline image | CVE-2026-92786 | A model read from a crafted text file, then asked for feature contributions | The job trains its model in memory and reads no model file | `tests/infra/test_accepted_findings.py` |
+
+What was looked at, on 31 Dec 2026:
+
+- **No fixed release.** `orjson` 3.13.0, `pillow` 13.0.0 and `lightgbm` 4.7.0 were the newest on
+  PyPI. The first `orjson` finding reaches back to 2.0.10, so no older pin escapes it.
+- **`orjson`** is in the image only because `langgraph-sdk` and `langsmith` require it. It cannot
+  be left out: `langgraph.graph` imports `langgraph-sdk`, which imports it. Our own code never
+  imports it. The callers inside LangGraph are its remote client and its Valkey and SQLite stores,
+  which this product does not use. Every test run counts the calls: 0 since 16 Dec 2026.
+- **`pillow`** crops pictures from uploaded PDFs, so it does open files from outside. The flaw is
+  not in opening a file. It is in `ImageMath`, and no package in the image names `ImageMath`
+  except Pillow's own file (a search of the installed packages).
+- **`lightgbm`**: no package in the image asks for feature contributions (`pred_contrib`), by the
+  same search. The registry in MLflow holds a recipe, never a LightGBM model file.
+
+This is a statement about our code and the paths the tests cover, with fake models. It is not a
+proof about every input on the deployed service.
 
 ## 10. One small load test
 
