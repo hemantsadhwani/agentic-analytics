@@ -15,7 +15,7 @@ import { ContinueLong } from "./long/ContinueLong";
 import { Kicker, Step } from "@agentic/console-kit/section";
 import { MAX_Q, usePublicAsk } from "./usePublicAsk";
 
-export const ADR_URL = "https://github.com/hemantsadhwani/agentic-analytics/blob/main/docs/adr/0035-multi-agent-investigations.md";
+export const ADR_URL = "https://github.com/hemantsadhwani/sales-control-tower/blob/main/docs/adr/0035-multi-agent-investigations.md";
 
 const OMIT = ["plan"];
 

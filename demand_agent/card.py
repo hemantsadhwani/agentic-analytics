@@ -43,7 +43,7 @@ from demand_agent.contracts import (
 
 BASE_URL: ContextVar[str] = ContextVar("demand_base_url", default="http://localhost")
 CARD_CACHE = "public, max-age=300"       # five minutes: the card changes only with a deploy
-REPO = "https://github.com/hemantsadhwani/agentic-analytics"
+REPO = "https://github.com/hemantsadhwani/sales-control-tower"
 JSON = "application/json"
 AGENT_SCHEME = "agentToken"
 USER_SCHEME = "userToken"

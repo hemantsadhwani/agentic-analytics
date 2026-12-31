@@ -53,7 +53,7 @@
       "file": "agentic_reporting/agents/action/prompts/ticket.md",
       "failing_test": "A ticket about one region must name it.",
       "fix": "The prompt now asks for the region in the title.",
-      "pull_request": "https://github.com/hemantsadhwani/agentic-analytics/pulls?q=is%3Apr+%22found-d-0123456789ab%22"
+      "pull_request": "https://github.com/hemantsadhwani/sales-control-tower/pulls?q=is%3Apr+%22found-d-0123456789ab%22"
     }
   ],
   "planted_faults": null,
