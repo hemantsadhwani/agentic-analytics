@@ -23,7 +23,7 @@ from agentic_reporting.core.quality_views import AgentScore, ImprovementNote, Pl
 
 SCORE_HISTORY = "releases/score_history.json"
 KEEP_SECONDS = 60.0
-PULL_REQUESTS = "https://github.com/hemantsadhwani/agentic-analytics/pulls?q=is%3Apr+%22{test}%22"
+PULL_REQUESTS = "https://github.com/hemantsadhwani/sales-control-tower/pulls?q=is%3Apr+%22{test}%22"
 # The agents that eval/datasets/improvement/faults.yaml plants nothing in; a test compares the two.
 WITHOUT_PLANTED_FAULT = ["action", "improvement"]
 

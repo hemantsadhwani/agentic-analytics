@@ -129,7 +129,7 @@ def export_mode() -> str | None:
 
 def service_name() -> str:
     return (os.environ.get("AR_TRACE_SERVICE") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
-            or "agentic-analytics")
+            or "sales-control-tower")
 
 
 def _install(processor: Any) -> None:

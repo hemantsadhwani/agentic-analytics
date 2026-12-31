@@ -55,7 +55,7 @@ Open "More detail" at the bottom only when you need it.
 <details>
 <summary>More detail (open when you need it)</summary>
 
-This guide explains every design decision in agentic-analytics in plain English. It is
+This guide explains every design decision in sales-control-tower in plain English. It is
 written for someone new to the field: a student, a junior engineer, or a manager who wants
 to know why an AI system that reports numbers needs so much more than a prompt.
 

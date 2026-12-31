@@ -28,7 +28,7 @@ def create_app(get_app: Callable[[], Any] | None = None, get_web: Callable[[], A
     forecast reviews from the environment (``demand_review.from_env``: None while it is off)."""
     from agentic_reporting.api import service  # its text is the description in /docs
     from agentic_reporting.api.routes import chat, me, ops, reviews, tower  # they import this package
-    api = FastAPI(title="agentic-analytics agent service", version="1.0",
+    api = FastAPI(title="sales-control-tower agent service", version="1.0",
                   summary="Sales Control Tower: agents explain each change in sales; a person approves.",
                   description=service.__doc__.split("\n\n", 1)[1] if service.__doc__ else None,
                   responses=ERRORS)
