@@ -639,6 +639,44 @@ One release, release-103e845, promoted twice. Dev runs the same release. All of 
 - The nightly feedback file has not been seen written on prod yet.
 - That a role other than the tower's cannot open a ticket was not tested on AWS, only offline.
 
+### Record: the promote of 31 Dec 2026
+
+One release, release-340f3b1, promoted once (run #19). Dev runs the same release. It changes no agent, no prompt and no
+data. It was the first promote after the repository was renamed to `sales-control-tower`.
+
+**What the release holds, since release-103e845**
+
+| Change | Where |
+|---|---|
+| The repository's new name in links and titles: the demand agent's card, the link to ADR-0035 on Investigate, the pull request link of Quality, the service's title, the report footer | `demand_agent/card.py`, `web/src/screens/Investigate.tsx`, `core/quality.py`, `api/service/create.py`, `agents/report/render_html/template.py` |
+| The graph load waits through Neptune's "502: Bad Gateway" (95 seconds at most) | `data/graphdb/backends.py`, [ADR-0030](../adr/0030-knowledge-graph-on-neptune-graph-sessions.md) |
+| The three spent sealed sets, and documents | `eval/datasets/`, `docs/` |
+
+**The promote**
+
+| Step | What was seen |
+|---|---|
+| The dev deploy of the commit before this one (31 Dec) | Its first attempt failed in the graph load: Neptune answered 502 three times within seconds. The second attempt passed. That is why the wait was built |
+| The dev deploy of release-340f3b1 | Green at the first attempt, 32 of 32 steps, with the live graph tests against Neptune |
+| The release gate, inside the promote | Passed, $0.0000 spent: no agent had changed, so all five kept their scores from release-103e845 |
+| The sign-in to AWS from the `prod` environment | Worked. It is the first use of the role's `environment:prod` subject under the repository's new name |
+| The run | Green, 28 of 28 steps, about 10 minutes from the start to the end of the smoke test |
+
+**The checks, on dev before the promote and on prod after it**
+
+| Check | What was seen |
+|---|---|
+| The 3 example investigations, through the live stream | No task failed. The same numbers on dev and prod. On prod the models cost $0.0034, $0.0019 and $0.0014 |
+| The 13 example questions of the Ask page, clicked in a browser | Each gave the same status and the same code-written text on dev and prod |
+| The link to ADR-0035 on Investigate, and the demand agent's public card | Both show the new address on dev and on prod |
+| Control room, Quality and Operations | Read right, no error in the browser's console, 0 errors in Operations' last 24 hours |
+
+**Not done, or not seen yet**
+
+- The signed-in pages and a replay through to a ticket were not clicked for this release: it does not touch them.
+- The report footer was not read on a real report.
+- The wait has not been seen against a real 502, only against a stand-in client in tests.
+
 ## What could fail on the first run (most likely first)
 
 1. **The role cannot be taken on:** `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
@@ -715,7 +753,7 @@ their idle cost in their own runbooks.
 | What | Value |
 |---|---|
 | Date of bootstrap / migration / first prod apply | 5 Dec 2026 / 5 Dec 2026 / 5 Dec 2026 |
-| `github_subject` the role trusts (step 3) | `repo:hemantsadhwani@22186436/sales-control-tower@1397187823` (30 Dec 2026, when the repository was renamed; it ended `/agentic-analytics@1397187823` from 6 Dec, and was a private repository's subject on 5 Dec). The subject carries the repository's name: after a rename, change `infra/bootstrap/terraform.tfvars` and apply the bootstrap (`1 to change`, the role's trust) before the next deploy |
+| `github_subject` the role trusts (step 3) | `repo:hemantsadhwani@22186436/sales-control-tower@1397187823` (30 Dec 2026, when the repository was renamed; the `main` subject was used the same day and the `environment:prod` subject on 31 Dec 2026, both under the new name; it ended `/agentic-analytics@1397187823` from 6 Dec, and was a private repository's subject on 5 Dec). The subject carries the repository's name: after a rename, change `infra/bootstrap/terraform.tfvars` and apply the bootstrap (`1 to change`, the role's trust) before the next deploy |
 | Bootstrap result (steps 5, 6) | `11 added`; the OIDC provider was created (5 Dec 2026) |
 | Dev apply after migration (steps 12, 13) | `1 added, 9 changed, 1 destroyed`: the 7 planned changes plus the chat and report functions (their zip was rebuilt by hand first); the one replace was the ECR lifecycle rule (5 Dec 2026) |
 | Dev smoke test, pipeline run, signed-in check under the boundary (steps 13, 14) | all passed (5 Dec 2026) |

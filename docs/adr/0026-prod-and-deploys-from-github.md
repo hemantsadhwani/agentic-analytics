@@ -171,6 +171,9 @@ on top of the typed `promote`. The role trusts only this repository's two subjec
 
 **Update, 30 Dec 2026.** The repository was renamed to `hemantsadhwani/sales-control-tower`. GitHub redirects the old
 address. The role's two subjects carry the repository's name, so the bootstrap was applied again (1 changed: the role's trust).
+A deploy to dev used the new `main` subject the same day. A promote used the new `environment:prod` subject on 31 Dec 2026
+([record](../runbooks/prod_and_deploys.md#record-the-promote-of-31-dec-2026)).
+
 - **Why the release tag:** dev's repository keeps the last 5 images. Lambda periodically fetches
   its image; if it is gone, the function goes to the Failed state (Lambda docs). The first
   lifecycle rule keeps the last 20 `release-*` images; ECR never lets a lower-priority rule expire
